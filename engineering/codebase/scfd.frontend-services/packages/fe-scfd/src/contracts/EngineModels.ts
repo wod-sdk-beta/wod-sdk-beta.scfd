@@ -81,7 +81,7 @@ export interface RunModel {
   readonly id: string;
   readonly pipelineId: string;
   readonly type: WorkType;
-  /** What queued the run; a server that predates the field leaves it out, and the console then counts the run as manual. */
+  /** What queued the run; absent from a server that predates it, which the console counts as manual. */
   readonly triggerType?: RunTriggerType;
   readonly status: RunStatus;
   readonly queuedAtUtc: string;
@@ -98,10 +98,7 @@ export interface RunModel {
   readonly fetchOutcomeType?: FetchOutcomeType;
   readonly completionReasonType?: RunReasonType;
   readonly message?: string;
-  /**
-   * Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`): failed, interrupted, or partial for a reason other than
-   * `pageLimit` / `itemLimit`. A server that predates the field leaves it out.
-   */
+  /** Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`); a server that predates the field leaves it out. */
   readonly isAttentionNeeded?: boolean;
 }
 
@@ -123,7 +120,7 @@ export interface PostDuplicateModel {
   readonly referenceUrl: string;
   readonly matchType: PostDuplicateMatchType;
   readonly similarity: number;
-  /** The source of the reference link, when the read knows it; a tenant's copy drops a reference to a source it may not see. */
+  /** The reference link's source, when the read knows it; a tenant's copy drops a source it may not see. */
   readonly referencePostSourceId?: string;
 }
 

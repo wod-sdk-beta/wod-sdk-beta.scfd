@@ -32,9 +32,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The inference log's read side on the source host with shared AI off: the host composes the log and nothing
-/// that calls a model, and the processed read prices each model pass from the log's row, as on a lane that keeps the
-/// answers of an earlier run. The answers come from one run with shared AI on and a scripted model; no live call.</summary>
+/// <summary>The inference log's read side with shared AI off: the processed read prices passes from the log.</summary>
 public sealed class InferenceLogReadTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
@@ -145,8 +143,7 @@ public sealed class InferenceLogReadTests
         pass.Attempts.Should().BeEmpty();
     }
 
-    /// <summary>A lane database the host first migrated under a former name: its <c>ai</c> schema's marker names the old
-    /// instance, and a local boot moves the claim to this host's instance, then prices the pass from the log.</summary>
+    /// <summary>A lane database migrated under a former name: a local boot moves the claim and prices it.</summary>
     [Theory]
     [InlineData("HarvestSources.Api")]
     [InlineData("SCFD.Api")]
@@ -188,8 +185,7 @@ public sealed class InferenceLogReadTests
         (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(Foreign);
     }
 
-    /// <summary>Tags one post on a host with shared AI on and a scripted model, then stops the host, leaving the answer and
-    /// its priced, timed log row in the database.</summary>
+    /// <summary>Tags one post on a scripted shared-AI host, then stops it; the answer and its log row remain.</summary>
     private static async Task<(Guid PostSourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
     {
         var caller = new ScriptedAiModelCaller();
@@ -289,7 +285,7 @@ public sealed class InferenceLogReadTests
         await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Composes the source host as it deploys, over a database that is unreachable unless the settings name one.</summary>
+    /// <summary>Composes the deployed source host over an unreachable database unless the settings name one.</summary>
     private static WebApplicationBuilder Compose(Dictionary<string, string?> settings)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions

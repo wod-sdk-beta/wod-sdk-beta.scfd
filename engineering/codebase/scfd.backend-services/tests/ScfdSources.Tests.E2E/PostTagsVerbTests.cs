@@ -26,8 +26,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>post-tags</c> host verb on the source host: prompt registration, a run, a backfill and a report,
-/// answered by the scripted caller — no live model call, and no post text in the report.</summary>
+/// <summary>The <c>post-tags</c> host verb: prompts, a run, a backfill and a report, via the scripted caller.</summary>
 public sealed class PostTagsVerbTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";

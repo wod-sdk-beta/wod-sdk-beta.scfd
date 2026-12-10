@@ -7,10 +7,10 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
-/// <summary>Projects media records without metrics, paging URLs or credentials. Publication time is never an event date.</summary>
+/// <summary>Projects media records without metrics, paging URLs or credentials; its time is no event date.</summary>
 public static partial class InstagramCaptureReader
 {
-    /// <summary>Reads one media record into a durable capture; malformed identity or off-platform permalinks are rejected.</summary>
+    /// <summary>Reads one media record into a capture; a malformed identity or foreign permalink is rejected.</summary>
     /// <param name="record">The bounded API media record.</param>
     /// <param name="username">The verified requested publisher.</param>
     /// <param name="profileUrl">The public profile being collected, never the authenticated API request URL.</param>

@@ -27,8 +27,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
-/// <summary>rental-terms@2 over PostgreSQL: a newer capture whose description did not change keeps the earlier answer
-/// without a model call; a changed description is sent again.</summary>
+/// <summary>rental-terms@2 over PostgreSQL: an unchanged description reuses the earlier answer.</summary>
 [Collection(PostSourceDeliveryCollection.Name)]
 public sealed class RentalTermsReuseTests
 {

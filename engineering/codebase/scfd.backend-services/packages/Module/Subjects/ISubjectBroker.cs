@@ -4,30 +4,24 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Runs the subject layer: binds each extracted post, with a role, to the one real-world event or listing it is
-/// about, keeps events' editions with a cadence and a predicted next run and listings' offers across authors and sites,
-/// and lets an operator read, merge and split subjects. It never writes the post.</summary>
+/// <summary>Binds each extracted post, with a role, to the event or listing it is about.</summary>
 public interface ISubjectBroker
 {
-    /// <summary>Resolves a post's done extraction answers for its current title and text now, whatever the queue holds;
-    /// a dry run decides and writes nothing.</summary>
+    /// <summary>Resolves a post's done answers for its current content now; a dry run writes nothing.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="dryRun">Whether to roll every write back.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The outcome per use case; a failure when the post does not exist, is merged or purged, or has no done
-    /// extraction answer for its current content.</returns>
+    /// <returns>The outcome per use case; a failure when the post is missing, merged, purged or unanswered.</returns>
     Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Queues stored posts whose current content has a done extraction answer and no relation or flag yet: the
-    /// backfill for answers stored before the layer was enabled.</summary>
+    /// <summary>Queues posts with a done answer and no relation or flag yet, for answers stored earlier.</summary>
     /// <remarks>Request 1–100,000 resolutions. The newest answers are queued first.</remarks>
     /// <param name="request">Which posts.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The number of resolutions queued or re-armed; a failure while the layer is disabled.</returns>
     Task<Result<int>> BackfillAsync(SubjectBackfillRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Reads a subject with its occurrences by year and every relation; a merged subject reads as the one it was
-    /// merged into.</summary>
+    /// <summary>Reads a subject, its occurrences by year and its relations; a merged one reads as its target.</summary>
     /// <param name="subjectId">The subject.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<SubjectDetailModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default);
@@ -38,23 +32,20 @@ public interface ISubjectBroker
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<IReadOnlyList<SubjectSearchHitModel>>> SearchAsync(SubjectSearchRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Merges one subject into another of the same container and type: relations, occurrences, aliases and
-    /// facts move, and the cadence is inferred again.</summary>
+    /// <summary>Merges a subject into another of its container and type; the cadence is inferred again.</summary>
     /// <param name="fromId">The subject that stops existing on its own.</param>
     /// <param name="intoId">The subject that stays.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The merge; a conflict when either is merged already or the pair is kept apart.</returns>
     Task<Result<SubjectMergeModel>> MergeAsync(Guid fromId, Guid intoId, CancellationToken cancellationToken = default);
 
-    /// <summary>Records that two subjects are different things: resolution never binds a post across the pair and a
-    /// merge of the pair is refused.</summary>
+    /// <summary>Records that two subjects differ: no post binds across the pair and a merge is refused.</summary>
     /// <param name="leftId">One subject.</param>
     /// <param name="rightId">The other, in the same container.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<SubjectKeepApartModel>> SplitAsync(Guid leftId, Guid rightId, CancellationToken cancellationToken = default);
 
-    /// <summary>Counts subjects by type, cadence and status, occurrences by status, relations by role, open unsure flags
-    /// and the queue; never post text.</summary>
+    /// <summary>Counts subjects, occurrences, relations, open unsure flags and the queue; never post text.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<SubjectReportModel>> ReportAsync(CancellationToken cancellationToken = default);
 
@@ -83,7 +74,7 @@ public sealed record SubjectSearchRequest
     /// <summary>Gets the subject type to keep, or null to include all types.</summary>
     public string? SubjectType { get; init; }
 
-    /// <summary>Gets the taxonomy key the primary domain must equal or sit under, such as <c>style-fashion</c>.</summary>
+    /// <summary>Gets the taxonomy key the primary domain equals or sits under, such as <c>style-fashion</c>.</summary>
     public string? Domain { get; init; }
 
     /// <summary>Gets the maximum number of subjects to return.</summary>
@@ -109,8 +100,7 @@ public sealed record SubjectResolveOutcome
     /// <summary>Gets the extraction use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
     public required string UseCase { get; init; }
 
-    /// <summary>Gets the outcome: <c>created</c> a new subject, <c>bound</c> to an existing one, or <c>unsure</c> with a
-    /// flag and no binding.</summary>
+    /// <summary>Gets the outcome: <c>created</c>, <c>bound</c> or <c>unsure</c> with a flag and no binding.</summary>
     public required string Outcome { get; init; }
 
     /// <summary>Gets the subject bound to, or the best candidate of an unsure outcome.</summary>
@@ -160,8 +150,7 @@ public sealed record SubjectModel
     /// <summary>Gets its status; only a listing is <c>Sold</c> or <c>Withdrawn</c>.</summary>
     public required SubjectStatus Status { get; init; }
 
-    /// <summary>Gets how often it runs: <c>annual</c>, <c>semiannual</c>, <c>quarterly</c>, <c>monthly</c>,
-    /// <c>irregular</c> or <c>unknown</c>.</summary>
+    /// <summary>Gets its cadence: <c>annual</c> to <c>monthly</c>, <c>irregular</c> or <c>unknown</c>.</summary>
     public required string Cadence { get; init; }
 
     /// <summary>Gets how sure the cadence is, 0 to 1.</summary>
@@ -312,7 +301,7 @@ public sealed record SubjectMergeModel
     /// <summary>Gets how many relations moved.</summary>
     public int Relations { get; init; }
 
-    /// <summary>Gets how many occurrences moved; an occurrence of the same edition folds into the one that stays.</summary>
+    /// <summary>Gets how many occurrences moved; a same-edition occurrence folds into the one that stays.</summary>
     public int Occurrences { get; init; }
 }
 

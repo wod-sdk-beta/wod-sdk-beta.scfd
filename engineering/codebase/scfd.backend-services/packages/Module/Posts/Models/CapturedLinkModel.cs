@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 
-/// <summary>Represents a link as a capture finds it by its source-local key: its post, latest content and state.</summary>
+/// <summary>Represents a link as a capture finds it by its source-local key: post, latest content and state.</summary>
 internal sealed record CapturedLinkModel
 {
     /// <summary>Gets the link.</summary>

@@ -56,28 +56,7 @@ import { PostSourceTab } from './PostSourceTab';
 
 import { RunsFilter } from './RunsFilter';
 
-/**
- * A source's runs, newest first: when (its tooltip adds how long the run took), which section with its stage's
- * pipeline under it by initials (`PPC`; the full name in its tooltip and accessible name), how it ended as a toned pill,
- * and what it found by its stage — pages and found posts for Post Preview Capture, captured or processed and unchanged
- * items for the others — with its failed items in red and why it stopped.
- * A failure's kind is a small label and its message its own sentence. The pills narrow the list on the server to the
- * runs that need attention or one section, and count the source's whole history. On desktop the pills, the day tag and
- * the count pill (its icon-only refresh inside) are one strip, the pills scrolling sideways when the strip is short;
- * below desktop the strip wraps. The filter summary counts the runs the pill matches against all
- * of them and clears the pill back to All; the tab has no advanced filters, so it shows no filters button. A `day`
- * (`?day=YYYY-MM-DD`, from the Overview's activity grid) narrows the read to the runs that finished on that UTC day, on
- * top of the chip, and shows as a removable tag beside the summary; removing it, or clearing, drops it from the
- * address. Pages load
- * through `useLoadMore`; a run that starts or changes state in the console's session refreshes the head, and new runs
- * wait behind the `N new` pill while the reader is away from the top.
- *
- * Touch: the runs table is a dense list (`data-touch-change="dense"`). In the card layout, below 46rem, a run's link,
- * section and finding sit 4px apart, too close for 44px each; every hit area grows by half the gap only, so neighbours
- * never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table layout's 48px rows leave room for the
- * full 44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never
- * grow taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
- */
+/** A source's runs, newest first, under the shared filter bar; `day` narrows them to one UTC day. */
 defineOptions({ name: 'PostSourceRunsTab' });
 const props = defineProps<{
   source: PostSourceOverviewModel;
@@ -101,10 +80,7 @@ const expanded = ref<string>();
 const table = useTemplateRef<HTMLTableElement>('table');
 /** A run's targets: the full 44px reach in the table layout, the card layout's 4px gap split between neighbours. */
 const denseHitArea = `relative ${CoarseHitArea.After} @max-[46rem]:pointer-coarse:after:min-h-0! @max-[46rem]:pointer-coarse:after:h-[calc(100%+4px)]!`;
-/**
- * The last counts the server sent; kept across a filter change so the chips stay while the new page loads. Until the
- * first counts land the chips show a stand-in, not a zero.
- */
+/** The last counts the server sent, kept across a filter change; until the first land the chips show a stand-in. */
 const counts = shallowRef<PostSourceRunCounts>();
 
 const pipelineIds = computed(
@@ -207,10 +183,7 @@ const filterModel = computed({
   get: () => [filter.value] as readonly string[],
   set: (values: readonly string[]) => (filter.value = values[0] ?? 'all'),
 });
-/**
- * What a run found: a waiting or working run says so, since its counts are not final; a finished one gives its counts,
- * its failed items and why it stopped.
- */
+/** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
   if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
   if (run.status === RunStatus.Running) return [{ text: 'reading the source' }];

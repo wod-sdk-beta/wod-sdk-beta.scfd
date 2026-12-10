@@ -46,11 +46,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Migrations;
 
-/// <summary>Rows in the shape 066 left them, migrated to the latest schema and read back through the app's own brokers and
-/// repositories, so a renamed column or document key the code cannot read fails here; then rolled back to that shape.
-/// Rows are written by the app at the latest schema, and after the rollback to 066 take the old column names, keys and
-/// values, each boolean set away from its default so that a lost one shows. A renamed column the app has no read of is
-/// checked by SQL instead. The 070 to 072 test goes back to 069 over rows that hold every name the three rewrite.</summary>
+/// <summary>Rows in the shape 066 left, migrated to the latest schema, read through the app and rolled back.</summary>
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
@@ -205,8 +201,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         one.LastUpdatedAtUtc.Should().Be(Stamp);
         (await posts.GetPostAsync(post.Id)).ValueOrThrow().LastUpdatedAtUtc.Should().Be(Stamp);
 
-        // Post search: the saved snapshot, then the keyword query and the page of evidence, which the source's catalog
-        // entry gates. The entry is turned on for the two reads and off again.
+        // Post search: the saved snapshot, then the keyword query and the evidence page, which the catalog entry gates.
         var snapshot = await search.ReadSnapshotAsync(snapshotId, tenant.Id, DateTimeOffset.UtcNow, CancellationToken.None);
         snapshot!.IsCandidateLimitReached.Should().BeTrue();
         (await KeywordSearchAsync(search)).Should().BeEmpty("the source's catalog entry is turned off");
@@ -372,8 +367,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         listing.Publisher!.IsVerified.Should().BeTrue();
         (await overview.ListPostRevisionsAsync(post.Id)).ValueOrThrow().Should().BeEquivalentTo(revisions);
 
-        // The delivered event projection, which passes the stored extras.event through.
-        // A feed shows an event once no older transaction of the server is open, which another test's may be.
+        // The delivered event passes the stored extras.event through; the feed waits for older transactions to close.
         var delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
         for (var wait = 0; wait < 300 && delivered.Count == 0; wait++)
         {
@@ -558,8 +552,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             return (await posts.SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
 
-        // The nodes the Telegram and Instagram readers return today; the page reader's metadata is stored as extras.openGraph, an
-        // Instagram announcement is a schema.org event whose evidence 074 renamed, and the decoy holds the old names elsewhere.
+        // The nodes the Telegram and Instagram readers return today; the decoy holds the old names elsewhere.
         var telegram = await SaveAsync("telegram", """
             {"reader":"page","title":"Fashion week","text":"Fashion week opens in Tashkent.","author":"@fashion",
             "telegram":{"recordKind":"post","channel":"fashion","messageId":7,"wasEdited":true,"eventDateStatus":"not-extracted-from-text","coverage":"bounded-recent-messages"}}
@@ -639,8 +632,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             delivered = (await delivery.PullAsync(subscription.Id)).ValueOrThrow().Data;
         }
 
-        // The delivered data is the stored extras.event: the announcement's schemaOrg copy carries the 074 name, and no event
-        // carries an old name or the openGraph node, which stays in the stored payload.
+        // The delivered data is the stored extras.event: the schemaOrg copy has the 074 name, and no event an old one.
         var texts = delivered.Select(item => item.Data!.Value.GetRawText()).ToList();
         texts.Should().Contain(text => text.Contains("\"isReviewRequired\":true"));
         texts.Should().OnlyContain(text => !text.Contains("\"requiresReview\"") && !text.Contains("\"edited\"") && !text.Contains("\"openGraph\""));
@@ -730,8 +722,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             """);
     }
 
-    /// <summary>A publisher with no description whose key no declaration names stops the migration with that key, and nothing
-    /// is filled or recorded.</summary>
+    /// <summary>A publisher with no description and no declared key stops the migration, naming the key.</summary>
     [Fact]
     public async Task ApplyPending_ShouldStopNamingTheKey_WhenAPublisherWithoutADescriptionHasNoDeclaration()
     {
@@ -914,7 +905,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return subject.Id;
     }
 
-    /// <summary>Builds the SQL that gives a run's frozen settings the keys and values the code wrote before 069.</summary>
+    /// <summary>Builds the SQL that gives a run's frozen settings the keys the code wrote before 069.</summary>
     private static string Frozen(string column)
     {
         var sql = $"{column}::text";
@@ -971,7 +962,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             return reader.ReadToEnd();
         }));
 
-    /// <summary>Builds the SQL that gives a stored document the keys and pointers the code wrote before 070 and 071.</summary>
+    /// <summary>Builds the SQL that gives a stored document the keys and pointers written before 070 and 071.</summary>
     private static string OldNames(string column)
     {
         var sql = $"{column}::text";
@@ -999,8 +990,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return $"({sql})::jsonb";
     }
 
-    /// <summary>An envelope that holds a true value under every key 074 renames. The other one holds the keys' old names
-    /// where the migration looks for none: another source schema and another node of the extras.</summary>
+    /// <summary>An envelope with a true value under every key 074 renames, or with their old names elsewhere.</summary>
     private static PostEnvelope ReaderEnvelope(string title, bool isOther = false) => Envelope() with
     {
         Title = title,
@@ -1021,8 +1011,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
     private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
 
-    /// <summary>Builds the SQL that gives a stored post envelope the Instagram and Telegram evidence keys, in the page metadata
-    /// the extractor stores as <c>extras.openGraph</c>, that the code wrote before 075.</summary>
+    /// <summary>Builds the SQL that gives <c>extras.openGraph</c> the evidence keys written before 075.</summary>
     /// <param name="column">The document column.</param>
     /// <param name="under">The path of the envelope inside the column, as a comma-ended list of keys.</param>
     private static string OldOpenGraphKeys(string column, string under)
@@ -1037,7 +1026,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return sql;
     }
 
-    /// <summary>Writes a capture of a reader that returns the structured node, which the real extractor turns into the envelope.</summary>
+    /// <summary>Writes a capture of a reader's structured node, which the extractor wraps in the envelope.</summary>
     private static Capture ReaderCapture(string key, string node) => new()
     {
         ExternalKey = key, Url = $"https://mstar.uz/{key}", RequestUrl = $"https://mstar.uz/{key}", FinalUrl = $"https://mstar.uz/{key}",
@@ -1045,8 +1034,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         HttpStatus = 200, ContentType = "text/html", Structured = [Json(node)],
     };
 
-    /// <summary>Walks every json and jsonb column of the scfd schema and lists, as <c>table.column:path</c>, each distinct path
-    /// that ends in one of the keys; an array index reads as N.</summary>
+    /// <summary>Lists each json path ending in one of the keys, as <c>table.column:path</c>.</summary>
     private async Task<string[]> PathsAsync(params string[] keys)
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -1087,9 +1075,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         return [.. found];
     }
 
-    /// <summary>Saves a rental-terms result of a link's capture, the saved reading's result with its copy of the reading's
-    /// listing, and beside them another processor's result with such keys under their old names, which no migration
-    /// renames.</summary>
+    /// <summary>Saves a link's rental-terms result and another processor's result under the old key names.</summary>
     private Task SeedResultsAsync(Guid linkId, Guid runId) => ExecuteAsync($$$"""
         INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at,processed_at,result)
         SELECT reading.capture_id,item.processor,reading.link_id,'{{{runId}}}',now(),now(),item.result::jsonb
@@ -1102,7 +1088,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         WHERE reading.link_id='{{{linkId}}}'
         """);
 
-    /// <summary>An envelope that holds a true value under every renamed key of the post envelope and its extras.</summary>
+    /// <summary>An envelope with a true value under every renamed key of the post envelope and its extras.</summary>
     private static PostEnvelope NamedEnvelope(string title) => Envelope() with
     {
         Title = title,
@@ -1143,7 +1129,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     private static void SameJson(string actual, string expected) =>
         JsonNode.DeepEquals(JsonNode.Parse(actual), JsonNode.Parse(expected)).Should().BeTrue($"{actual} should read as {expected}");
 
-    /// <summary>Writes every row of a schema as JSON, column names included, leaving out the migrations' own records.</summary>
+    /// <summary>Writes every row of a schema as JSON, column names included, but not the migrations' records.</summary>
     private async Task<string> DumpAsync(string schema)
     {
         await using var connection = new NpgsqlConnection(connectionString);

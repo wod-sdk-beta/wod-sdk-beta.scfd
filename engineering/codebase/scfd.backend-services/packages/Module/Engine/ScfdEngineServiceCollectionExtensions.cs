@@ -37,7 +37,7 @@ public static class ScfdEngineServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registers a source adapter explicitly in code; later adapters take precedence over generic readers.</summary>
+    /// <summary>Registers a source adapter in code; a later one takes precedence over the generic readers.</summary>
     public static IServiceCollection AddScfdBroker<T>(this IServiceCollection services) where T : class, ISourceAdapter
     {
         services.AddSingleton<ISourceAdapter, T>();

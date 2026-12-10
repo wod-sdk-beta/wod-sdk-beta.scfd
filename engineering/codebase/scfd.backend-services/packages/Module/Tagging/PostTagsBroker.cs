@@ -81,8 +81,7 @@ internal sealed class PostTagsBroker(
         return Result<PostTagsReportModel>.Ok(report with { Attempts = attempts, CostMicroUsd = cost, P95LatencyMs = p95, LatencySample = sampled });
     }
 
-    /// <summary>Reads the use case's attempts and cost since a time, and the p95 latency over the newest attempts; all
-    /// null when the host composes no inference log.</summary>
+    /// <summary>Reads the use case's attempts, cost and p95 latency; null with no inference log.</summary>
     private async Task<(long? Attempts, long? Cost, long? P95, int Sampled)> InferenceStatsAsync(DateTimeOffset since, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -126,14 +125,13 @@ internal sealed class PostTagsBroker(
             {
                 var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
 
-                // The mode is read now, not when the row was queued: auto for any row, and for a row an operator named
-                // any mode but off.
+                // Read now, not at queue time: any row needs auto, one an operator named any mode but off.
                 if (subject is null || !subject.IsCurrent || !subject.IsAllowed(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
                 {
                     await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
                     continue;
                 }
-                // A post whose source sections imply its tags gets them in code, not from a model, unless an operator named it.
+                // Section-implied tags are written in code, with no model call, unless an operator named the post.
                 if (!claim.IsExplicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
                 {
                     await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
@@ -227,7 +225,7 @@ internal sealed class PostTagsBroker(
             : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null);
     }
 
-    /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
+    /// <summary>Whether the registered use case keeps versions and outputs and uses the code's schema.</summary>
     internal static bool IsCompatible(UseCaseModel useCase)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema })

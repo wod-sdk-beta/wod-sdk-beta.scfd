@@ -11,11 +11,7 @@ import { plural } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * A publisher at a glance above the sources, as Wheelhouse draws a workspace: its name and source count, its
- * description, how its sources are read, one pill for what their last collections found and their 14-day chart. The whole
- * card is one button that scrolls to the publisher's sources below; a publisher has no page of its own.
- */
+/** A publisher at a glance above the sources; the whole card scrolls to its sources below. */
 defineOptions({ name: 'PostPublisherTile' });
 const props = defineProps<{ publisher: GalleryPublisher; matchingCount?: number }>();
 const emit = defineEmits<{ open: [] }>();

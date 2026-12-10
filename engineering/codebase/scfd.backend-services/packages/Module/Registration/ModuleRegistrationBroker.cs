@@ -25,8 +25,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Integrates the registry over the module's store: validates, normalizes and writes the registry tables.</summary>
-/// <remarks>Duplicates are checked before the insert for a readable error, and the unique indexes catch the race.</remarks>
+/// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
+/// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
     PostgresPostPublisherRepository publishers, PostgresPostSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
     IEnumerable<ISourceAdapter> adapters, IValidator<PostPublisherSpec> publisherValidator, IValidator<PostSourceSpec> sourceValidator)
@@ -38,7 +38,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Holds PostgreSQL's foreign-key-violation state.</summary>
     private const string ForeignKeyViolation = "23503";
 
-    /// <summary>Holds the name of the foreign key from a source's retention class to the seeded retention policies.</summary>
+    /// <summary>Holds the name of the foreign key from a source's retention class to the retention policies.</summary>
     private const string PostSourceRetentionConstraint = "fk_post_sources_retention";
 
     /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
@@ -70,7 +70,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         return null;
     }
 
-    /// <summary>Mints SCFD-shaped secrets with core's factory, independent of any key scheme the host registers.</summary>
+    /// <summary>Mints SCFD-shaped secrets with core's factory, whatever key scheme the host registers.</summary>
     private static readonly ApiKeySecretFactory Secrets = new(Options.Create(new ApiKeyOptions
     {
         Marker = ApiKeyConstants.Marker,
@@ -549,12 +549,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Drops the ticks below a microsecond, which timestamptz does not keep.</summary>
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
-    /// <summary>Saves the pending rows, mapping a unique violation that raced the pre-check to <paramref name="conflict"/>.</summary>
+    /// <summary>Saves the pending rows; a raced unique violation maps to <paramref name="conflict"/>.</summary>
     private Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull =>
         SaveAsync(model, _ => conflict(), cancellationToken);
 
-    /// <summary>Saves the pending rows, mapping a unique violation that raced the pre-check to <paramref name="conflict"/>
-    /// and, when <paramref name="unseededRetention"/> is given, a retention class the store does not seed to it.</summary>
+    /// <summary>Saves the pending rows; a raced unique violation or unseeded retention maps to its error.</summary>
     private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<PostgresException, AppError> conflict, CancellationToken cancellationToken,
         Func<AppError>? unseededRetention = null) where T : notnull
     {

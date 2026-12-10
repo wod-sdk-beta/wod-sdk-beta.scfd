@@ -28,14 +28,12 @@ public abstract class RunBrokerConformance
     /// <summary>Gets the run implementation under test; no worker may execute queued work.</summary>
     protected abstract IRunBroker Runs { get; }
 
-    /// <summary>Writes runs into the history as a worker would have left them: at their own queue times, states and reasons.
-    /// A store gives each its own schedule slot; at most one run per pipeline and kind is queued, running or paused.</summary>
+    /// <summary>Writes runs into the history as a worker would have left them, at their own times and states.</summary>
     /// <param name="runs">The runs; each names a pipeline the case registered.</param>
     /// <returns>A task that completes when the runs are readable.</returns>
     protected abstract Task SeedRunsAsync(IReadOnlyList<RunModel> runs);
 
-    /// <summary>A source's runs page newest first across its pipelines; runs that share a queue time, within a pipeline and
-    /// across pipelines, follow the run id, so the token's round trip neither skips nor repeats one.</summary>
+    /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
     {
@@ -65,8 +63,7 @@ public abstract class RunBrokerConformance
         tokens[^1].Should().BeNull("the last page has no token");
     }
 
-    /// <summary>The pipeline and attention filters run on the server; counts cover the whole history per pipeline, a pipeline
-    /// without runs included, and stay the same whatever the filters.</summary>
+    /// <summary>The pipeline and attention filters run on the server; counts ignore them.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldFilterByPipelineAndAttention_AndCountTheWholeHistoryPerPipeline()
     {
@@ -129,8 +126,7 @@ public abstract class RunBrokerConformance
         foreign.TotalCount.Should().Be(0);
     }
 
-    /// <summary>The attention filter keeps exactly the runs <see cref="RunAttention.IsMatch"/> keeps, for every status and
-    /// every completion reason, so a store's own predicate never drifts from the contract's.</summary>
+    /// <summary>The attention filter keeps what <see cref="RunAttention.IsMatch"/> keeps, for every status.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldFilterAttentionAsRunAttentionMatches_ForEveryStatusAndReason()
     {
@@ -170,7 +166,7 @@ public abstract class RunBrokerConformance
         counts.NeedsAttention.Should().Be(matches.Length);
     }
 
-    /// <summary>A page holds 30 runs unless asked otherwise, and an asked size is clamped to 1–100 rather than refused.</summary>
+    /// <summary>A page holds 30 runs by default; an asked size is clamped to 1–100, never refused.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldServeThirtyByDefault_AndClampThePageSize()
     {
@@ -212,10 +208,7 @@ public abstract class RunBrokerConformance
             .Which.QueuedAtUtc.Should().Be(SeedStart);
     }
 
-    /// <summary>A range keeps the runs that finished in <c>[from, to)</c>, by the finish time the activity grid counts its
-    /// days by — a run queued the evening before counts on the day it finished, an active run on none — and pages, totals
-    /// and filters inside it; counts stay the whole history, and a range whose <c>from</c> is not before its <c>to</c> is
-    /// refused.</summary>
+    /// <summary>A range keeps the runs that finished in <c>[from, to)</c>; counts stay the whole history.</summary>
     [Fact]
     public async Task ListByPostSource_ShouldKeepTheRunsThatFinishedInTheRange_ByTheGridsFinishTime()
     {
@@ -394,7 +387,7 @@ public abstract class RunBrokerConformance
         Value(await Runs.ListAsync(context.Pipeline)).Should().BeEmpty();
     }
 
-    /// <summary>The reading pace is set on the source's host within its range and read back as the host's health.</summary>
+    /// <summary>The reading pace is set on the source's host within its range and reads back as its health.</summary>
     [Fact]
     public async Task SetReadingPace_ShouldStoreTheHostsGap_WhenItIsInRange()
     {

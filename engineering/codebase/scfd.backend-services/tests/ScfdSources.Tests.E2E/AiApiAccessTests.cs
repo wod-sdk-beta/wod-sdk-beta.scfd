@@ -20,8 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The AI module's API under <c>api/ai</c> serves SCFD operators only: a tenant's service token is refused even
-/// when it lists an <c>ai.*</c> scope, because the group's operator policy and each route's scope must both pass.</summary>
+/// <summary>The <c>api/ai</c> routes serve operators only: a tenant token is refused, even with <c>ai.*</c>.</summary>
 public sealed class AiApiAccessTests
 {
     private const string OperatorKey = "hv_AiApiAccessOperator0000000000000";

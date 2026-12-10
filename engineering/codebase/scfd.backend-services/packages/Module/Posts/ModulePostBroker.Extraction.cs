@@ -11,12 +11,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 internal sealed partial class ModulePostBroker
 {
-    /// <summary>Stores an extraction answer and, for a done <c>extract-event</c> answer about the post's current title and
-    /// text, resolves the post again so the answer's kind and estimated dates become a new revision with
-    /// <c>post.changed</c>; for a done <c>extract-listing</c> answer about that content, appends <c>post.extracted</c> carrying
-    /// <c>extras.listingAi</c> to the subscriptions that hold the post; all in one transaction.</summary>
-    /// <remarks>An answer that changes nothing on the post — a listing, the same kind, a stated start — raises no
-    /// revision. A failed or unavailable answer, and an answer about content the post has moved past, delivers nothing.</remarks>
+    /// <summary>Stores an extraction answer and resolves the post again when it is done and current.</summary>
+    /// <remarks>A failed, unavailable or stale answer delivers nothing.</remarks>
     /// <returns>The revision the answer raised, or null.</returns>
     internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, bool queueSubjects, CancellationToken ct)
     {
@@ -47,12 +43,8 @@ internal sealed partial class ModulePostBroker
         return revised;
     }
 
-    /// <summary>Queues Layer 2 extraction for a post's content once its tags are done: the use case of the tagged subject
-    /// type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the
-    /// content has no done answer for it.</summary>
-    /// <remarks>Runs inside the write's transaction; a host without AI or demand, or a container nothing is wanted in,
-    /// skips it before any query. Tags an operator asked for (<paramref name="explicitRow"/>) queue extraction under a
-    /// <c>manual</c> source too.</remarks>
+    /// <summary>Queues extraction for a tagged post when the demand gate wants it and no done answer exists.</summary>
+    /// <remarks>Operator-asked tags (<paramref name="explicitRow"/>) queue it under a <c>manual</c> source.</remarks>
     private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, bool explicitRow = false)
     {
@@ -70,11 +62,7 @@ internal sealed partial class ModulePostBroker
                 explicitRow: explicitRow);
     }
 
-    /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run: forced (a done answer is replaced)
-    /// when the run asked for the tagged type's use case, or when the tags extraction reads changed and the demand wants
-    /// the pair in the post's container; otherwise as after any tags.</summary>
-    /// <remarks>A run over listed or all sources asks only for what the demand wants; one over named posts for any post
-    /// tagged with the use case's subject type.</remarks>
+    /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run.</summary>
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
         bool changed, DateTimeOffset now, CancellationToken ct)
     {

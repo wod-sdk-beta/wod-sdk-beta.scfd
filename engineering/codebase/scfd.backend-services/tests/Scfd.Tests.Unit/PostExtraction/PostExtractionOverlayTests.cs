@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The event kind and the estimated dates an <c>extract-event</c> answer writes onto a post, and how the wire and
-/// the prompts read them.</summary>
+/// <summary>The event kind and dates an <c>extract-event</c> answer writes onto a post and its wire.</summary>
 public sealed class PostExtractionOverlayTests
 {
     private const string Occurrence = """{"starts":"2026-12","ends":"2027-01","precisionLevel":"month","certaintyType":"estimated","evidence":"in December"}""";

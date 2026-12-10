@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
-/// <summary>Turns a message's HTML body into plain text and keeps its links: each web link stays in the text beside
-/// its label and joins the capture's links; hashtag and mention links add nothing.</summary>
+/// <summary>Turns a message's HTML body into plain text and keeps its web links beside their labels.</summary>
 internal static partial class TelegramMessageText
 {
     private const int MaxLinks = 50;
@@ -84,8 +83,7 @@ internal static partial class TelegramMessageText
         return new UriBuilder(url) { Fragment = string.Empty }.Uri.AbsoluteUri;
     }
 
-    /// <summary>Tells whether a link's label already is its address: the same without the scheme or a trailing slash, or
-    /// the address cut short by an ellipsis. A word such as a site's name is not.</summary>
+    /// <summary>Tells whether a link's label already is its address, bar scheme, slash or ellipsis.</summary>
     private static bool IsNaming(string label, string url)
     {
         static string Bare(string value) => SchemePrefix().Replace(value.Trim(), string.Empty).TrimEnd('…', '.', '/').ToLowerInvariant();

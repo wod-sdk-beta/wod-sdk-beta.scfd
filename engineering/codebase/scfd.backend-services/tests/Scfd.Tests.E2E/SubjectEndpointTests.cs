@@ -8,8 +8,7 @@ using Npgsql;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The subject routes through the real API: <c>posts:read</c> gates them, a tenant reads the pool and its own
-/// subjects only, and each route answers its page shape.</summary>
+/// <summary>The subject routes through the real API: <c>posts:read</c> gates them, each has its page shape.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 {
@@ -102,8 +101,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync($"/api/subjects/events"), HttpStatusCode.OK);
     }
 
-    /// <summary>Writes one event with a held 2025 run and a predicted 2026 run, a bound post and its two creation events,
-    /// as resolution would.</summary>
+    /// <summary>Writes an event with a held 2025 run, a predicted 2026 run, a bound post and creation events.</summary>
     private async Task<(Guid Id, Guid PostId)> SeedAsync(HttpClient operatorClient, Lane lane, string name)
     {
         var postId = await CaptureAsync(operatorClient, lane, "Visa Fashion Week opens");
@@ -216,7 +214,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         return await DataOfAsync(response);
     }
 
-    /// <summary>Reads a feed page until it holds an event: the feed shows rows below the snapshot horizon only.</summary>
+    /// <summary>Reads a feed page until it has an event; the feed shows only rows below the snapshot horizon.</summary>
     private static async Task<JsonElement> PollAsync(HttpClient client, string path)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();

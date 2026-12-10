@@ -80,24 +80,7 @@ import { PlaceKind } from './PlaceKind';
 
 import { PostSourceTab } from './PostSourceTab';
 
-/**
- * A source's posts under the shared `PostSourceFilterBar` (search, type pills, the Posted · Collected · Deleted sort, and
- * the summary counting the matches against the source's posts, `12 of 88`, whose filters button opens the section,
- * language and availability panel), as rows or cards. A card drops a pill a single-value filter, or the source's one
- * language, already states. A row's dates cell reads the publication and first collection ages, each with its exact
- * time on hover; the section and dates columns drop when the tab is narrower than 46rem. A card is filled edge to edge by the post's first image, its text at the bottom where the blur
- * fades into the image. The publication and first collection ages share a line when they fit. Missing images show the source icon
- * and failed images show an unavailable-image icon. The grid shares its card width with the Processed tab. The pool
- * keeps posts of every kind; a subscriber receives only its matches. A post opens on its own page, with its facts and
- * revisions — revisions never show in the list. This is the raw view: only what the source gave and its reader mapped,
- * no AI tag or extraction; those show on the Processed tab. Pages load through `useLoadMore`: `Show more` once,
- * then by scroll, which stays automatic across a filter, sort or search change. A new or finished collection, tab focus
- * and a return to the tab refresh the head; new posts wait behind the `N new` pill while the reader is away from the top.
- *
- * Touch: a finger has no hover, so under `(hover: none)` a card's image arrows and its photo dots show at rest
- * (`data-touch-change="reveal"`, opacity only); the arrows keep their 32px look and reach 44px through
- * `CoarseHitArea`. Everything else looks as it does under a mouse at the same width.
- */
+/** A source's posts under the shared `PostSourceFilterBar`, as rows or cards, loaded through `useLoadMore`. */
 defineOptions({ name: 'PostSourcePostsTab' });
 const props = withDefaults(defineProps<{ source: PostSourceOverviewModel; view?: GalleryView }>(), {
   view: GalleryView.Rows,

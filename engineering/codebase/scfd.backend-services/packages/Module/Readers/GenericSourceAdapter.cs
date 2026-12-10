@@ -8,7 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 /// <summary>Declares the public direct-fetch plans for the web sources one read method serves.</summary>
 public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCatalog
 {
-    /// <summary>Creates an adapter for web sources read as a page, as a whole site through its sitemap, or as a feed.</summary>
+    /// <summary>Creates an adapter for web sources read as a page, a site through its sitemap, or a feed.</summary>
     /// <param name="readMethod">The read method this adapter serves.</param>
     public GenericSourceAdapter(PostSourceReadMethod readMethod)
     {
@@ -29,7 +29,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
     };
 
     /// <inheritdoc />
-    /// <remarks>An import-only source, a web source whose permission is restricted, has nothing to read, so no generic adapter serves it.</remarks>
+    /// <remarks>An import-only source (restricted) has nothing to read, so no generic adapter serves it.</remarks>
     public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.ReadMethod == ReadMethod
         && source.Permission != PostSourcePermission.Restricted;
 

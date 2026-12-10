@@ -3,18 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
-/// <summary>Reads and writes enums by their member names in one casing, rejecting unknown names, integer values and, for an
-/// enum without <see cref="FlagsAttribute"/>, comma-separated names.</summary>
-/// <remarks>The framework's string enum converter does the writing and the name matching; on its own it also reads
-/// <c>"off,gaps"</c> as the members combined, which can be a third member. A generated JSON schema loses the value list of an
-/// enum read through this converter, so options that build a schema keep the framework's and read through a
-/// <see cref="ReadCopy"/> of themselves.</remarks>
+/// <summary>Reads and writes enums by name in one casing, refusing unknown names, numbers and lists of names.</summary>
+/// <remarks>Options that build a schema keep the framework's converter and read via <see cref="ReadCopy"/>.</remarks>
 /// <param name="namingPolicy">The casing of the names; null keeps them as declared.</param>
 internal class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverterFactory
 {
     private readonly JsonStringEnumConverter _names = new(namingPolicy, allowIntegerValues: false);
 
-    /// <summary>Copies options for reading: the same shape and rules, with camelCase enum names read strictly.</summary>
+    /// <summary>Copies options for reading, with camelCase enum names read strictly.</summary>
     /// <param name="options">The options that write and build schemas; left as they are.</param>
     internal static JsonSerializerOptions ReadCopy(JsonSerializerOptions options)
     {

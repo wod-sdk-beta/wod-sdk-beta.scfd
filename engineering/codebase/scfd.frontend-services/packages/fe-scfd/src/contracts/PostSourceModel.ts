@@ -7,7 +7,7 @@ import type {
   PostSourceType,
 } from './RegistrationEnums';
 
-/** Mirrors `PostSourceModel`: where posts come from, with its permission switch. The capability policy stays opaque here. */
+/** Mirrors `PostSourceModel`: where posts come from, with its permission switch; the capability policy stays opaque. */
 export interface PostSourceModel {
   readonly id: string;
   /** The source's unique snake_case key. */
@@ -24,7 +24,7 @@ export interface PostSourceModel {
   readonly postPublisherId: string;
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
-  /** False while the source's catalog entry is off on this instance; such a source collects, processes and delivers nothing. */
+  /** False while its catalog entry is off on this instance: the source collects, processes and delivers nothing. */
   readonly isTurnedOn: boolean;
   readonly permission: PostSourcePermission;
   /** Whether a model may read the source's text at all: `modelProcessingModeType` is not `off`. */

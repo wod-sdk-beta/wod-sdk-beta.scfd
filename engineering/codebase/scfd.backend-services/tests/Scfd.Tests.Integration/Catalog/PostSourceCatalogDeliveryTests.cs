@@ -10,9 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>Delivery for a source whose entry the instance turned off: no event is written for a post whose every link is an off
-/// source, however the write is reached, and a selector change leaves the posts it already holds alone. Turning the entry on
-/// resumes delivery.</summary>
+/// <summary>Delivery for a source whose entry is off: no event for a post whose every link is off.</summary>
 [Collection("Post delivery transactions")]
 public sealed class PostSourceCatalogDeliveryTests
 {

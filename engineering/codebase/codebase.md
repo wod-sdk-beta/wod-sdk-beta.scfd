@@ -56,6 +56,106 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `https://localhost:8400`); `--ca-file` trusts its development certificate, API redirects are refused and the
   operator key stays out of evidence and errors. Offline tests: `python3 -m unittest discover -s tools/tests`.
 
+## Tests
+
+The tiers are in § Backend; below are the facts a test name or a one-line summary cannot carry.
+
+### Shared helpers and database tiers
+
+- `tests/Shared/PostgresServer.cs`: one throwaway server per test assembly, a fresh database per fixture, so suites run in
+  parallel and never share rows by accident; the container outlives the fixtures and the Testcontainers reaper removes it
+  with the test process; every tier that needs a database references it.
+- `PostgresServer.CreateDatabaseAsync(prefix, encoding)` creates a database with an explicit encoding and the C locale, such
+  as `SQL_ASCII`; `NewDatabase(prefix)` only names one that does not exist yet, and SCFD's boot creates it.
+- PostgreSQL's snapshot horizon spans the cluster: a feed or pull shows an event only once no older transaction of the
+  server is open, which another parallel test's transaction may be, so a concurrent test can briefly hide a committed event.
+  - Tests that read a feed wait for it: `SectionImpliedTagsTests` pulls for up to five seconds, `MigratedRowReadTests` polls
+    the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events.
+  - `Delivery/PostDeliveryCollection` isolates the test that holds a transaction open on purpose.
+- `tests/Shared/ModuleSourceDeclarer.cs`: `PostSourceDeclarations.Declarer(registry)` reaches a registry's code declarations
+  the way the test kit's suites do.
+  - The fake declares for itself (`IPostSourceDeclarer`); the module declares through its internal
+    `IPostSourceDeclarations`, wrapped by `ModuleSourceDeclarer`.
+  - `HostSourceDeclarer` declares through an in-process service host, one scope per call; the host's module declares for it.
+- `Engine/ScfdWorkerTests` helpers: the wait helper waits in real time; a worker clock passed in lets one poll interval pass
+  for each check that finds the work undone, so no claim waits on a poll that stands still.
+  - The fake clock counts the timers it hands out, one per wait on the worker's poll interval; the scope counter counts one
+    scope per tick and one per claim.
+- `Engine/EngineIsolationTests` plays the generic site adapter's enumerate step as a capture that resumes after a rate limit:
+  each claim takes the next answer.
+  - A real 429 sends a request and reports its status; a gated answer is the host cooldown refusing before any request, as
+    the request gate reports it.
+
+### E2E and Conformance tiers
+
+- `Scfd.Tests.E2E` `EndpointAuthorizationTests` checks every endpoint both hosts map: the status, console-access and health
+  routes let an anonymous caller in, every other route answers 401 without a key; the tier's own `api/_test` probe is not
+  part of a host.
+  - Routes the core SDK's API defaults map with `AllowAnonymous` outside that allowlist: the OpenAPI document (served in
+    full without a key), `.well-known`, the API's JSON 404 and the console's fallback; they wait for the security lane's
+    decision; an entry is dropped once it is made, and none is added without one.
+- `HostVerbGuardTests`: a first word that names no verb exits 2 with the verb list and builds no host; `help` lists the
+  verbs; a host setting or no argument still serves; a host verb's store error exits 1 with one line; a cancelled verb exits
+  130.
+- `RequestSizeLimitTests` boots Kestrel because the in-memory test server enforces no body limit; `POST api/posts/captures`
+  declares no limit yet, so it has no case.
+  - Kestrel refuses an over-limit body with 413, but the API's error handler answers 500 Unexpected until core maps
+    `BadHttpRequestException` to its status; a removed or raised limit lets the body reach the action, which answers its
+    usual status, so the case turns red.
+  - The usual answer to a body at the limit: both source queries bind the padding to a query of defaults
+    (`PostSourcePostQuery` and `PostSourceProcessedQuery` have no required member, and the SDK's wire options ignore an
+    unknown property) and the unknown source is `RegistrationErrors.PostSourceNotFound`, a 404
+    (`PostSourceOverviewRequestHandler`); the listing import is refused with 400 by `[ApiController]` on
+    `MarketplaceController` before the action, since `MarketplaceListingImport`'s non-nullable `ExternalId`, `Url` and
+    `Title` are absent.
+- `ScfdApiFixture` settings go in as host configuration, so the host's composition reads them while it builds; the host
+  boots on the first client.
+  - `EverySource` registers the sources the deployed host leaves out: the host registers Afisha's and OLX's websites only, a
+    test registers every other reader, Instagram and every source's registered sets; a null configuration leaves Instagram's
+    settings unvalidated.
+- `StrictEnumInputEndpointTests`: a comma-combined or numeric value for an enum without `[Flags]` is refused with 400 in a
+  body and in a query, nothing is stored, and a single name still binds.
+- `IdentityConsoleTests` starts at the validated-principal boundary: `SignInAsync` uses the actual BFF cookie events,
+  PostgreSQL session repository, protection and CSRF; no production route or authentication bypass is added.
+- `ApiSurfaceTests`: an unmatched API route answers the API's own status, never the console's page; the console's routes and
+  fallback are `ScfdSources.Tests.E2E` `ConsoleHostingTests`.
+- `ScfdSources.Tests.E2E` `ConsoleHostingTests`: every client route falls back to its `index.html` so a deep link reloads;
+  `/api`, reserved paths and missing files never answer the page; the web root holds a stand-in bundle, as the image's
+  console stage writes one.
+- `Scfd.Tests.Conformance` `ServiceFixture`: by default the host runs in process (`WebApplicationFactory`) over a fresh
+  PostgreSQL database; with `CONFORMANCE_BASE_URL` and `CONFORMANCE_API_KEY` set the client calls that running host or image
+  on the real clock. The in-process operator key is a test value, never a deployed one.
+  - A running host or image declares its own sources in code and no route seeds one, so a case that declares a source
+    through `IPostSourceDeclarer` raises `ImageRunSkipException` and is reported skipped, until the startup registry sync is
+    designed.
+  - xunit 2 has no skip from inside a running case, so `SkippingTestFramework`'s executor sink turns that one failure into a
+    skip, and the framework otherwise runs the cases as xunit does.
+  - Subjects are seeded straight into the host's database, so `SubjectClientFixture` never targets a running image.
+- Conformance seed writers leave rows as the product does:
+  - `ProcessedAnswerSeedWriter` writes a `scfd.post_tags` row and, when seeded, a `scfd.post_extractions` row whose answer has
+    the use case's own shape, both keyed by the post's current title-and-text hash.
+  - `SubjectSeedWriter` writes the subject, its occurrences, its relations and the creation events of its change feed
+    through the subject layer's own writers.
+  - The discovery seed holds the queued discoveries, the failed ones (the first parked, as the eighth failure leaves it) and
+    one captured and one gone that no count includes.
+
+### Source tiers
+
+- `ScfdSources.Tests.E2E` `PipelinesVerbTests`: the `pipelines` verb queues, lists and cancels runs, pauses and resumes a
+  pipeline, lists the host lanes' pauses, sets a host's reading pace and one schedule's interval, cron or switch, sets how
+  many failed runs turn a pipeline's schedules off and reads a pipeline, on the deployed host's own services with no operator
+  token; its Post Preview Capture and Post FollowUp Capture kinds walk a whole catalog; `unpause-host` lifts a host's pause.
+  - An enabled Post FollowUp Capture stage would conflict with the capture schedule, so the schedule-edit fixture adds a
+    disabled one.
+  - A capture run plans no Post Content Processing item, so a test copies it as a Post Content Processing run with one queued
+    item in the process lane; the claim judges the run's kind and only claimable items, so finished capture items hold
+    nothing and the host's pause holds no item left.
+- `PostSourceAssetsTests` declares a source by family: `instagram` an Instagram account, `site` a sitemap-read website,
+  anything else a website read as a page; the posture a caller states is no longer stored.
+- `AssetsReportTests`: a copy made before the release has no recorded bytes or outcome; the report prints counts only.
+- `ListingRouteTests` and `MarketplaceHostTests` ads carry the key in the title so two ads never read as one post; OLX's step
+  pace spaces the reads, so a capture helper waits out idle turns.
+
 ## Frontend
 
 The pnpm workspace publishes `packages/fe-scfd` as `@wow-two-beta/fe-scfd` with `./contracts`, `./kit` and

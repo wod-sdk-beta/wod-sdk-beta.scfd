@@ -13,9 +13,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 /// <summary>The reviewed marketplace profiles setup can apply.</summary>
 public static class MarketplaceProfiles
 {
-    /// <summary>Haven's Tashkent residential rent (<c>rent-res</c>): long-term apartments and houses, and daily rent.</summary>
-    /// <remarks>Category slugs as OLX's own category tree names them (read 2026-11-14). Haven v1.0 read every Tashkent
-    /// apartment and ListingShelf the same category; rent-only categories leave sales out before classification.</remarks>
+    /// <summary>Haven's Tashkent residential rent (<c>rent-res</c>): long-term and daily rent.</summary>
+    /// <remarks>Category slugs as OLX's own category tree names them (read 2026-11-14).</remarks>
     public static MarketplaceProfile Haven { get; } = new()
     {
         Key = "haven",
@@ -42,15 +41,8 @@ public static class MarketplaceProfiles
         ],
     };
 
-    /// <summary>A local listing sample (<c>listings</c>) for a schema analysis of the posts' own fields: every catalog of OLX,
-    /// Joymee, HATA, Realting, Realt24, SalomUy, Etagi and Immo, rent and sale where the site has both, with no AI.</summary>
-    /// <remarks>Uybor is left out while its route changes. Registration caps a run's pages at 100, and a capture run counts
-    /// every ad it reads as a page, so a capture run never reaches 500 ads. The sample is collected in two stages per search:
-    /// a Post Preview Capture run (catalog pages only, bounded by <c>MaxRequests</c>; 80 pages hold at least 500 ads on every catalog,
-    /// Joymee's eight a page included), then a Post FollowUp Capture run that reads <c>MaxItems</c> (500, the Post FollowUp Capture batch cap) pending
-    /// ads. Immo's apartment catalog yields its ads on the catalog pages, so its Post Preview Capture run saves them directly. Etagi's
-    /// rent catalog holds 74 ads, so its sale search carries the source. Budgets allow a 500-ad run at a five-second pace
-    /// on a host two searches share.</remarks>
+    /// <summary>A local listing sample (<c>listings</c>) for a schema analysis of post fields, no AI.</summary>
+    /// <remarks>Uybor is left out while its route changes.</remarks>
     public static MarketplaceProfile Listings { get; } = new()
     {
         Key = "listings",

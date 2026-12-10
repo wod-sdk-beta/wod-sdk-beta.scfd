@@ -15,8 +15,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Normalizes and validates registration requests — the registry's pure rules, with no store access.</summary>
-/// <remarks>Each rule returns the error for the first problem it finds, or null; normalizers return the stored form. A source's address is
-/// not normalized: the source validator refuses any address not in its exact form, and the registry stores the declared one.</remarks>
+/// <remarks>Each rule returns the first problem's error, or null; normalizers return the stored form.</remarks>
 internal static partial class RegistrationRules
 {
     internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
@@ -70,24 +69,14 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Validates the post source fields beyond its handle and the gates of a code declaration
-    /// (<see cref="ValidateDeclaredPostSource"/>).</summary>
-    /// <remarks>The retention class is not checked here: the store's retention policies decide which classes are seeded,
-    /// and the declaration path refuses an unseeded one when it writes the row.</remarks>
+    /// <summary>Validates the post source fields beyond its handle and the code-declaration gates.</summary>
+    /// <remarks>The retention class is not checked here; the declaration write refuses an unseeded one.</remarks>
     public static AppError? ValidatePostSource(PostSourceRegistration registration)
     {
         return Enum.IsDefined(registration.ModelProcessingModeType) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
     }
 
-    /// <summary>Holds a code declaration to the gates the removed registration handler enforced, which no caller can
-    /// pass any more: its robots posture and its capability policy. Every refusal names the post source by its key and the
-    /// rule.</summary>
-    /// <remarks>The handler refused only callers that were not operators. A declaration has no caller, so each gate keeps its
-    /// declaration half: the post source reads inside <c>robots.txt</c> with no operator to waive it
-    /// (<see cref="RobotsIgnoreRule"/>), and carries only a capability policy that passes <see cref="ValidateCapabilityPolicy"/>
-    /// (<see cref="CapabilityPolicyRule"/>). The publisher gate (<see cref="PublisherNamingRule"/>) is held where the broker resolves
-    /// the specification's publisher key (<see cref="PublisherNotDeclared"/>). The tenant-bound refusal has nothing left to check:
-    /// a declaration carries no tenant and no route takes one.</remarks>
+    /// <summary>Holds a declaration to the robots and capability-policy gates; a refusal names key and rule.</summary>
     /// <param name="declaration">The declared post source.</param>
     public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration)
     {
@@ -129,8 +118,7 @@ internal static partial class RegistrationRules
         return policy.MonthUsd is < 0 ? RegistrationErrors.Invalid("A monthly cap must not be negative.") : null;
     }
 
-    /// <summary>Validates a pipeline's display name, schedules, step overrides and limits; a schedule's first slot is computed
-    /// from <c>now</c>, the system clock when null.</summary>
+    /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
         IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
     {
@@ -141,8 +129,7 @@ internal static partial class RegistrationRules
             ?? ValidateStepOverrides(declaration.Steps) ?? ValidateLimits(declaration.Limits);
     }
 
-    /// <summary>Validates schedule rows: schedulable kinds, one row per kind, the spec each mode needs, a known zone, and a
-    /// first slot for every row that is not manual, computed from <c>now</c>, the system clock when null.</summary>
+    /// <summary>Validates schedule rows: kinds, one row per kind, mode specs, a known zone and a first slot.</summary>
     public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules,
         Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
     {
@@ -238,8 +225,7 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Merges an update's limits into the stored ones: each stated value replaces the stored one, and a
-    /// stated maximum of pages must be 1–<see cref="PipelineConstants.MaxPagesOnUpdate"/>.</summary>
+    /// <summary>Merges an update's limits into the stored ones; each stated value replaces the stored one.</summary>
     /// <param name="stored">The pipeline's limits.</param>
     /// <param name="update">The limits the update states; null keeps every stored value.</param>
     public static (PipelineLimits Limits, AppError? Error) MergeLimits(PipelineLimits stored, PipelineLimits? update)
@@ -262,8 +248,7 @@ internal static partial class RegistrationRules
         return ValidateLimits(merged) is { } error ? (stored, error) : (merged, null);
     }
 
-    /// <summary>Builds the canonical scope key: <c>*</c> for the whole source, else the normalized URL and the parameters
-    /// sorted by name, query-encoded.</summary>
+    /// <summary>Builds the canonical scope key; <c>*</c> stands for the whole source.</summary>
     public static (string? ScopeKey, AppError? Error) CanonicalScopeKey(PipelineScope? scope)
     {
         var url = scope?.Url?.Trim();
@@ -297,7 +282,7 @@ internal static partial class RegistrationRules
             : (null, RegistrationErrors.Invalid($"A pipeline's scope must stay within {PipelineConstants.MaxScopeKeyLength} characters."));
     }
 
-    /// <summary>Normalizes a scope URL: lowercase scheme and host, no default port or fragment, query sorted by name.</summary>
+    /// <summary>Normalizes a scope URL: lowercase host, no default port or fragment, sorted query.</summary>
     private static string? NormalizeScopeUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
@@ -352,8 +337,7 @@ internal static partial class RegistrationRules
     private static bool IsCron(string? cron) =>
         cron is not null && cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6;
 
-    /// <summary>Refuses a row that is not manual when the scheduler could compute no first slot for it, such as a cron that
-    /// never names a time inside its daily window, or a date that never occurs.</summary>
+    /// <summary>Refuses a non-manual row for which the scheduler can compute no first slot.</summary>
     private static AppError? ValidateFirstSlot(ScheduleDeclaration schedule, DateTimeOffset now)
     {
         if (schedule.ModeType == ScheduleModeType.Manual)
@@ -373,7 +357,7 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Names a schedule kind in messages and log text: a stage by its full name, any other kind in lower case.</summary>
+    /// <summary>Names a schedule kind in messages: a stage by its full name, any other kind in lower case.</summary>
     internal static string ScheduleKindName(WorkType kind) => kind switch
     {
         WorkType.PostPreviewCapture => "Post Preview Capture",

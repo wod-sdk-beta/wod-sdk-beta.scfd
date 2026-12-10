@@ -21,11 +21,8 @@ using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Specifies selector subscriptions shared by the in-process module, HTTP form and consumer fakes: what a selector
-/// delivers, the verdict each event carries, the change window on the same cursor, and the state machine. Posts carry their
-/// Layer 1 tags in the capture's envelope, as a stored answer writes them.</summary>
-/// <remarks>Taxonomy existence is the module's alone to check, so no case here refuses an unknown domain key; the keys the
-/// cases use are active nodes of the module's taxonomy.</remarks>
+/// <summary>Specifies selector subscriptions shared by the in-process module, HTTP form and consumer fakes.</summary>
+/// <remarks>Taxonomy existence is the module's alone to check, so no case here refuses an unknown domain key.</remarks>
 public abstract class SelectorDeliveryConformance
 {
     private const string Beauty = "style-fashion/beauty";
@@ -42,7 +39,7 @@ public abstract class SelectorDeliveryConformance
 
     private readonly List<Guid> ownPostSources = [];
 
-    /// <summary>The fashion selector over this case's own sources: the shared pool holds the other cases' posts too.</summary>
+    /// <summary>The fashion selector over this case's own sources; the pool holds other cases' posts too.</summary>
     private SubscriptionSelector Fashion => Own(EveryFashion);
 
     /// <summary>The sports selector over this case's own sources.</summary>
@@ -69,12 +66,10 @@ public abstract class SelectorDeliveryConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
-    /// <summary>Gets whether the implementation keeps the <see cref="SelectorUpdate.UpdatedBy"/> its caller gives. The HTTP
-    /// route names the changer itself from the calling key, so the client's runner turns this off.</summary>
+    /// <summary>Gets whether the implementation keeps the caller's <see cref="SelectorUpdate.UpdatedBy"/>.</summary>
     protected virtual bool IsKeepingTheGivenUpdatedBy => true;
 
-    /// <summary>A selector backfills the posts that carry the type and a domain at or under it, and later writes of such
-    /// posts arrive as <c>post.new</c> with the verdict, the selector version and the subscription's context.</summary>
+    /// <summary>A selector backfills the posts it matches; later such posts arrive as <c>post.new</c>.</summary>
     [Fact]
     public async Task Subscribe_ShouldDeliverTaggedMatches_WhenTypeAndDomainAgree()
     {
@@ -108,8 +103,7 @@ public abstract class SelectorDeliveryConformance
         page.Data.Select(item => item.ItemId).Should().Equal(Item(before.Post.Id, 1, DeliveryEventType.PostNew), Item(after.Post.Id, 1, DeliveryEventType.PostNew));
     }
 
-    /// <summary>A post the selector cannot judge yet sends nothing; the revision that brings its tags arrives as
-    /// <c>post.new</c>, not <c>post.changed</c>.</summary>
+    /// <summary>An untagged post sends nothing; the revision that tags it arrives as <c>post.new</c>.</summary>
     [Fact]
     public async Task Subscribe_ShouldHoldUntaggedPosts_UntilTaggedRevisionArrivesAsPostNew()
     {
@@ -135,9 +129,7 @@ public abstract class SelectorDeliveryConformance
         item.ItemId.Should().Be(Item(waiting.Post.Id, 2, DeliveryEventType.PostNew));
     }
 
-    /// <summary>The beauty rule: an <c>except</c> on a domain include holds a post whose most specific node sits under it,
-    /// unless a topic term of the selector matches; deleting that topic sends the post away once, and restoring it brings it
-    /// back as <c>post.changed</c>.</summary>
+    /// <summary>The beauty rule: an <c>except</c> holds a post whose most specific node sits under it.</summary>
     [Fact]
     public async Task Selector_ShouldExceptBeauty_UnlessAClothingTopicMatches()
     {
@@ -171,9 +163,7 @@ public abstract class SelectorDeliveryConformance
         next.Data[1].Match!.Clauses.Should().Equal("type:event", "topic:fashion-show");
     }
 
-    /// <summary>A source ref names a publisher, a source or a section; an exclude wins over an include, each post is judged per
-    /// link, and the contexts of the include refs that matched the post's link render as the payload's top-level
-    /// <c>context</c>, later levels winning on a shared key.</summary>
+    /// <summary>A source ref names a publisher, a source or a section; an exclude wins over an include.</summary>
     [Fact]
     public async Task Selector_ShouldLetPostSourceExcludeWin_AndRenderRefContext()
     {
@@ -221,9 +211,7 @@ public abstract class SelectorDeliveryConformance
         }
     }
 
-    /// <summary>Changing the selector re-judges the window on the subscription's own cursor: a held post that no longer
-    /// matches leaves as <c>post.unmatched</c>, a post that now matches enters as <c>post.new</c>, and an untagged post is
-    /// counted as pending.</summary>
+    /// <summary>Changing the selector re-judges the window on the subscription's own cursor.</summary>
     [Fact]
     public async Task SetSelector_ShouldBackfillAndUnmatchOnTheSameCursor()
     {
@@ -263,8 +251,7 @@ public abstract class SelectorDeliveryConformance
         page.Data.Should().OnlyContain(item => item.Match!.SelectorVersion == 2);
     }
 
-    /// <summary>Leaving a selector and coming back to it at the same revision writes three events with three item ids, the
-    /// change's version keeping each distinct.</summary>
+    /// <summary>Leaving a selector and returning at one revision writes three events with three item ids.</summary>
     [Fact]
     public async Task SetSelector_ShouldRematchAnUnmatchedPost_WithADistinctItemId()
     {
@@ -287,7 +274,7 @@ public abstract class SelectorDeliveryConformance
             Item(saved.Post.Id, 1, DeliveryEventType.PostUnmatched, ":s2"), Item(saved.Post.Id, 1, DeliveryEventType.PostChanged, ":s3"));
     }
 
-    /// <summary>A selector equal to the stored one, once normalized, writes nothing: the version stays and no event follows.</summary>
+    /// <summary>A selector equal to the stored one, once normalized, writes nothing and keeps its version.</summary>
     [Fact]
     public async Task SetSelector_ShouldKeepTheVersion_WhenUnchanged()
     {
@@ -310,8 +297,7 @@ public abstract class SelectorDeliveryConformance
         Value(await Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle();
     }
 
-    /// <summary>A selector subscription refuses what it cannot be: a pipeline or a filter beside the selector, a missing,
-    /// malformed or taken name, a bad rule or source ref, and an unknown tenant; nothing is written.</summary>
+    /// <summary>A selector subscription refuses what it cannot be and writes nothing.</summary>
     [Fact]
     public async Task Subscribe_ShouldRefuseInvalidSelectors()
     {
@@ -348,10 +334,7 @@ public abstract class SelectorDeliveryConformance
         Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
 
-    /// <summary>A selector change refuses a window reaching back more than <see cref="SelectorRules.MaxWindowDays"/> days or
-    /// starting in the future, a bad rule, a publisher, source or pipeline that does not exist, and a channel
-    /// subscription; an unknown subscription is not found, and an archived one refuses any change. Nothing is written: the
-    /// selector and its version stay.</summary>
+    /// <summary>A selector change refuses a bad window, rule, reference or subscription and writes nothing.</summary>
     [Fact]
     public async Task SetSelector_ShouldRefuseInvalidUpdates()
     {
@@ -376,8 +359,7 @@ public abstract class SelectorDeliveryConformance
         stored.Selector.Should().BeEquivalentTo(Fashion);
     }
 
-    /// <summary>A selector change refuses a changer's name over 200 characters and writes nothing, while a name of 200 is
-    /// kept. It asserts nothing where <see cref="IsKeepingTheGivenUpdatedBy"/> is off, as xunit v2 has no runtime skip.</summary>
+    /// <summary>A selector change refuses a changer's name over 200 characters and keeps one of 200.</summary>
     [Fact]
     public async Task SetSelector_ShouldRefuseAnOverlongUpdatedBy()
     {
@@ -393,8 +375,7 @@ public abstract class SelectorDeliveryConformance
             .Subscription.SelectorVersion.Should().Be(2);
     }
 
-    /// <summary>A subscription moves between active and suspended and stops delivering while it is not active; archived
-    /// is final, frees the name, and refuses a selector change.</summary>
+    /// <summary>A subscription moves between active and suspended and delivers only while active.</summary>
     [Fact]
     public async Task SetState_ShouldStopDelivery_WhenArchived_AndRefuseReactivation()
     {
@@ -465,8 +446,7 @@ public abstract class SelectorDeliveryConformance
         return id;
     }
 
-    /// <summary>Saves one capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer, none leaving it
-    /// untagged; a higher <paramref name="revision"/> is a later, different capture of the same link.</summary>
+    /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as its Layer 1 answer.</summary>
     private async Task<CaptureSaveResult> SaveAsync(Context context, string key, string[]? tags = null, int revision = 0, Guid? source = null, string? origin = null)
     {
         var projection = revision == 0 ? $"{key} {context.Unique}" : $"{key} {context.Unique} revision {revision}";

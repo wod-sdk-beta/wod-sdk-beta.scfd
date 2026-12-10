@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The summary's stage and backlog rules: the Post FollowUp Capture stage keeps its queued and failed details
-/// apart, and the backlog warning counts both.</summary>
+/// <summary>Summary stage and backlog rules: queued and failed details stay apart, the warning counts both.</summary>
 public sealed class PostSourceSummaryRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);

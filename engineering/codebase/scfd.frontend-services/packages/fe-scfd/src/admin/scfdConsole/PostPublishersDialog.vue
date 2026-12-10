@@ -12,10 +12,7 @@ import {
 import { useScfdConsole } from './ScfdConsole';
 import { plural } from './PostSourceWords';
 
-/**
- * A small dialog over the Sources page: the publishers whose channels or branches are sources, with how many sources
- * each holds. The list is read-only: setup declares publishers, and a source joins one on its Settings.
- */
+/** A small dialog over the Sources page: the publishers whose channels or branches are sources, read-only. */
 defineOptions({ name: 'PostPublishersDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();

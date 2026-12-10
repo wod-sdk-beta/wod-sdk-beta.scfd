@@ -21,10 +21,7 @@ using Xunit.Abstractions;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>pipelines</c> host verb: it queues, lists and cancels runs, pauses and resumes a pipeline, lists the host
-/// lanes' pauses, sets a host's reading pace and one schedule's interval, cron or switch, sets how many failed runs turn a
-/// pipeline's schedules off and reads a pipeline, on the deployed host's own services with no operator token; its Post Preview
-/// Capture and Post FollowUp Capture kinds walk a whole catalog; <c>unpause-host</c> lifts a host's pause.</summary>
+/// <summary>The <c>pipelines</c> host verb on the deployed host's own services, with no operator token.</summary>
 /// <param name="log">The test's output, which carries the verb's lines of the <c>unpause-host</c> cases.</param>
 public sealed class PipelinesVerbTests(ITestOutputHelper log)
 {
@@ -866,8 +863,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
-        // A capture run plans no Post Content Processing item, so the capture run is copied as a Post Content Processing run and
-        // one queued item is copied into the process lane those items use, under the copied run: the claim judges the run's kind.
+        // A capture run plans no processing item: copy it as a Processing run with a queued item.
         (await SqlAsync(host.Services, """
             INSERT INTO scfd.runs
             SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'type', 'post_content_processing'))).*
@@ -930,7 +926,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
-        // A source policy may name a capture step's lane "process"; its items stay the capture run's, which the host's pause holds.
+        // A policy may name a capture step's lane "process"; its items stay the capture run's, held by its pause.
         (await SqlAsync(host.Services, """
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
             UPDATE scfd.work_item SET lane='process' WHERE host_key='www.afisha.uz'
@@ -954,8 +950,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
         await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
-        // The capture items finish in the lane named process, and one queued Post Content Processing item joins them there: the
-        // claim judges only claimable items, so the finished capture items hold nothing and the host's pause holds no item left.
+        // Finished capture items in the process lane plus one queued processing item: the claim judges claimable ones.
         (await SqlAsync(host.Services, """
             INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
             UPDATE scfd.work_item SET lane='process',state='done',finished_at=now(),lease_owner=NULL,lease_until=NULL WHERE host_key='www.afisha.uz';
@@ -1349,8 +1344,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         return LastLine(output.ToString()).GetProperty("subscriptions")[0].GetProperty("pipelineId").GetGuid();
     }
 
-    /// <summary>Names the pipeline and sets a page limit, and adds a disabled Post FollowUp Capture stage with its own settings, so a schedule
-    /// edit has a name, a limit and a stage to keep; an enabled Post FollowUp Capture stage would conflict with the capture schedule.</summary>
+    /// <summary>Names the pipeline, sets a page limit and adds a disabled Post FollowUp Capture stage.</summary>
     private static async Task TuneAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
@@ -1451,7 +1445,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 
-    /// <summary>Builds and configures the source host without starting it, so no worker runs whatever <paramref name="isWorkerEnabled"/> says.</summary>
+    /// <summary>Builds and configures the source host without starting it, so no worker runs.</summary>
     private static async Task<WebApplication> StartAsync(bool isWorkerEnabled = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions

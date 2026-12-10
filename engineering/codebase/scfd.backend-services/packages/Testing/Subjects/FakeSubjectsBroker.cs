@@ -11,10 +11,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
-/// <summary>Implements the subject reads in memory for consumer tests, by the module's rules, over the registry and post
-/// fakes: <see cref="Seed"/> stands in for resolution, and <see cref="Append"/> adds a change event of a test's own.</summary>
-/// <remarks>Search scores by shared words of the name and aliases, where the module uses trigram similarity; both keep a
-/// hit at 0.35 or more.</remarks>
+/// <summary>Implements the subject reads in memory, over the registry and post fakes, by the module's rules.</summary>
+/// <remarks>Search scores by shared words, not by the module's trigram similarity; both cut at 0.35.</remarks>
 public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker posts) : ISubjectsBroker
 {
     private const decimal MinScore = 0.35m;
@@ -193,7 +191,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return [.. subjects.Values];
     }
 
-    /// <summary>Reads the subject's surviving bound posts as the module shows them, with each one's sort key and sources.</summary>
+    /// <summary>Reads the subject's surviving posts as the module shows them, with sort keys and sources.</summary>
     private async Task<List<BoundPost>> PostsAsync(SubjectSeed subject, CancellationToken ct)
     {
         var bound = new List<BoundPost>();

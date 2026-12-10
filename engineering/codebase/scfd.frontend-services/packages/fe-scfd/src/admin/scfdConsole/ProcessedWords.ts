@@ -58,7 +58,7 @@ export function modelLabel(model?: string) {
   return aiModelLabel(model);
 }
 
-/** What names an answer's mark: the model label led by the brand unless it already starts with it (`OpenAI GPT-5 mini`). */
+/** What names an answer's mark: the model label led by the brand unless it starts with it (`OpenAI GPT-5 mini`). */
 export function markLabel(provider?: string, model?: string, rule?: string) {
   if (rule) return rule === SectionImpliedRule ? 'Section rule' : 'Rule-based';
   const brand = providerName(provider, model);
@@ -67,7 +67,7 @@ export function markLabel(provider?: string, model?: string, rule?: string) {
   return label.toLowerCase().startsWith(brand.toLowerCase()) ? label : `${brand} ${label}`;
 }
 
-/** A mark's reading: an image named by its label. The SDK pill declares neither attribute, so both pass as attributes. */
+/** A mark's reading: an image named by its label; the SDK pill declares neither attribute, so both pass through. */
 export function markAttrsOf(label: string): Record<string, string> {
   return { role: 'img', 'aria-label': label };
 }
@@ -142,10 +142,7 @@ export function answeredAt(tags: ProcessedTagsModel, extraction?: ProcessedExtra
     .at(-1);
 }
 
-/**
- * The brand mark tooltip's lines: one per answer, the pass named first — `tags haiku-5-5 · …`, `event haiku-5-5 · …` —
- * then when the card was last answered, `answered 3 hours ago`.
- */
+/** The brand mark tooltip's lines: one per answer, the pass named first, then `answered 3 hours ago`. */
 export function provenanceLines(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel, now = new Date()) {
   const lines = [`tags ${answerLine(tags.answer)}`];
   if (extraction)
@@ -261,7 +258,7 @@ const RentalTermLabels = {
   utilities: 'Utilities',
 } as const;
 
-/** One labelled row of the extraction section: a field's value, how sure the answer is, its quotes and its unsure flags. */
+/** One labelled row of the extraction section: a field's value, certainty, quotes and unsure flags. */
 export interface ExtractionRow {
   /** The field's JSON path, as the flags and the evidence name it. */
   readonly key: string;
@@ -280,12 +277,7 @@ function flagNames(field: string, key: string) {
   return field === key || field.startsWith(`${key}.`) || field.startsWith(`${key}[`);
 }
 
-/**
- * The extraction section's rows from a done answer: each extracted field as a label and a value, with the quotes the
- * answer keeps behind it and its unsure flags attached. A field the answer left empty has no row. Registration dates
- * and rental terms come from the evidence alone, which carries their value. Flags that name no row come back apart,
- * so no flag is lost.
- */
+/** The extraction rows of a done answer, each with its quotes and unsure flags; flags with no row come apart. */
 export function extractionRows(
   extraction: ProcessedExtractionModel,
   evidence: readonly ProcessedEvidenceModel[],

@@ -14,11 +14,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 /// <summary>Composes private marketplace sources over SCFD without subscribing them to the Ocharo event feed.</summary>
 public static class MarketplaceServiceCollectionExtensions
 {
-    /// <summary>Registers OLX's website broker, the only marketplace reader the instance registers until it and Afisha's website run
-    /// cleanly for a week (<see cref="MarketplaceRegisteredSites"/>; another site is registered again by adding its broker here and its
-    /// site key to that set), the listing delivery filter, the profile provisioner and the site catalog
-    /// (<see cref="MarketplacePostSourceCatalog"/>). A host that composes another set registers a <see cref="MarketplaceRegisteredSites"/>
-    /// singleton, as the host tests do; the deployed host registers none and gets <see cref="MarketplaceRegisteredSites.Current"/>.</summary>
+    /// <summary>Registers OLX's website broker, the listing filter, the provisioner and the site catalog.</summary>
+    /// <remarks>Register a <see cref="MarketplaceRegisteredSites"/> singleton to compose another set.</remarks>
     public static IServiceCollection AddScfdListingPostSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();

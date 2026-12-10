@@ -4,26 +4,20 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over a run and its work: <c>scfd.runs</c>, <c>scfd.work_item</c> and <c>scfd.step_attempts</c>.</summary>
+/// <summary>Holds the SQL over <c>scfd.runs</c>, <c>scfd.work_item</c> and <c>scfd.step_attempts</c>.</summary>
 internal static class PostgresRunRepository
 {
-    /// <summary>Holds one keyset page of a source's runs, one more than <c>@take</c> asked for so the extra row tells a next
-    /// page exists. Each pipeline reads its own newest runs through <c>ix_runs_pipeline_keyset</c>, so a page costs
-    /// at most <c>@take</c> rows per pipeline whatever the history's length.</summary>
+    /// <summary>Holds one keyset page of a source's runs: <c>@take</c> rows plus one that marks a next page.</summary>
     internal static readonly string PostSourceRunPageSql = PostSourceRunPage(ranged: false);
 
-    /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.
-    /// <c>ix_runs_pipeline_finished</c> serves the range per pipeline.</summary>
+    /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.</summary>
     internal static readonly string PostSourceRunRangePageSql = PostSourceRunPage(ranged: true);
 
-    /// <summary>Holds the range predicate of <see cref="PostSourceRunQuery.From"/> and <see cref="PostSourceRunQuery.To"/> on
-    /// <c>finished_at</c>, the column the summary's activity grid buckets its days by; an active run has none and drops out.</summary>
+    /// <summary>Holds the <c>finished_at</c> range of the query's From and To; an active run drops out.</summary>
     private const string RunRangeSql =
         "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
 
-    /// <summary>Counts a source's runs that finished in <c>[@from, @to)</c> under the page's pipeline and attention filters:
-    /// a ranged page's total. <c>ix_runs_pipeline_finished</c> answers it, its included status and reason deciding
-    /// attention.</summary>
+    /// <summary>Counts a ranged page's total: runs finished in <c>[@from, @to)</c> under its filters.</summary>
     internal static readonly string PostSourceRunRangeCountSql = $"""
         SELECT coalesce(sum(c.n), 0)::int
         FROM scfd.pipelines p
@@ -51,7 +45,7 @@ internal static class PostgresRunRepository
         LIMIT @take
         """;
 
-    /// <summary>Holds the source's runs counted per pipeline over the whole history; a pipeline without runs counts zero.</summary>
+    /// <summary>Holds the source's runs counted per pipeline over the whole history; none counts zero.</summary>
     internal static readonly string PostSourceRunCountsSql = $"""
         SELECT p.id, c.total, c.attention
         FROM scfd.pipelines p
@@ -105,8 +99,7 @@ internal static class PostgresRunRepository
         return pipelines;
     }
 
-    /// <summary>Reads one keyset page of a source's runs, <paramref name="take"/> rows at most; <paramref name="ranged"/> picks
-    /// the runs that finished in <c>[from, to)</c>.</summary>
+    /// <summary>Reads one keyset page of a source's runs, optionally those finished in <c>[from, to)</c>.</summary>
     internal static async Task<List<RunModel>> ReadPostSourcePageAsync(NpgsqlConnection connection, Guid postSourceId, PostSourceRunQuery query,
         bool ranged, (DateTimeOffset QueuedAt, Guid Id)? after, int take, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
@@ -121,7 +114,7 @@ internal static class PostgresRunRepository
         return runs;
     }
 
-    /// <summary>Counts a source's runs that finished in <c>[from, to)</c> under the query's pipeline and attention filters.</summary>
+    /// <summary>Counts a source's runs finished in <c>[from, to)</c> under the query's filters.</summary>
     internal static async Task<int> CountPostSourceRangeAsync(NpgsqlConnection connection, Guid postSourceId, PostSourceRunQuery query,
         DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
@@ -131,7 +124,7 @@ internal static class PostgresRunRepository
         return (int)(await command.ExecuteScalarAsync(ct))!;
     }
 
-    /// <summary>Takes the scheduler's advisory lock until the transaction ends, so a run queues one at a time against the scheduler.</summary>
+    /// <summary>Takes the scheduler's advisory lock until the transaction ends.</summary>
     internal static async Task LockSchedulerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
@@ -142,7 +135,7 @@ internal static class PostgresRunRepository
             "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", ct,
             ("run", runId), ("source", postSourceId)) is not null;
 
-    /// <summary>Cancels a run that has not finished, blocks its queued and running work and closes its open attempts.</summary>
+    /// <summary>Cancels an unfinished run, blocks its queued and running work and closes its open attempts.</summary>
     internal static async Task CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,

@@ -8,11 +8,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Names the Post FollowUp Capture section a post's text came from, for the <c>{{section}}</c> variable of an <c>extract-listing</c>
-/// prompt: the source adapter's catalog key (<c>apartments-rent</c>, <c>houses-rent</c>, <c>daily-rent</c> for OLX) when the
-/// pipeline's address is one of the catalog's sections, else the pipeline's own name, else none.</summary>
-/// <remarks>The catalog is the adapter's (<see cref="IPostSourceSectionCatalog"/>), read for the post's source as the Posts query
-/// reads it; a host without the source adapters or without the module's database context falls back to the pipeline's name.</remarks>
+/// <summary>Names the section a post came from, for the <c>{{section}}</c> prompt variable.</summary>
+/// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
 internal sealed class PostSections(IServiceProvider services)
 {
     /// <summary>Names the section of <paramref name="subject"/>.</summary>
@@ -41,8 +38,7 @@ internal sealed class PostSections(IServiceProvider services)
     internal static string? Key(IPostSourceSectionCatalog? catalog, PostSourceModel source, string address) =>
         catalog?.Sections(source).FirstOrDefault(section => IsSameSection(section.Url, address))?.Key;
 
-    /// <summary>Whether two addresses name one section: the same host without <c>www.</c>, the same path and query, a trailing
-    /// slash aside.</summary>
+    /// <summary>Whether two addresses name one section.</summary>
     internal static bool IsSameSection(string expected, string? actual) =>
         Uri.TryCreate(expected, UriKind.Absolute, out var left) && Uri.TryCreate(actual, UriKind.Absolute, out var right)
         && Host(left) == Host(right) && left.PathAndQuery.TrimEnd('/') == right.PathAndQuery.TrimEnd('/');

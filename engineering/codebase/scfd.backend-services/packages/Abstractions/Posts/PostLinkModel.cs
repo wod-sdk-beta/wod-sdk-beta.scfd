@@ -47,6 +47,6 @@ public sealed record PostLinkModel
     public WorkType? LastCheckRunType { get; init; }
     /// <summary>Gets the count of recorded availability observations, excluding inconclusive fetch failures.</summary>
     public int CheckCount { get; init; }
-    /// <summary>Gets this link's latest native source field envelope, independently of the merged post's mapped fields.</summary>
+    /// <summary>Gets this link's latest native source fields, apart from the merged post's mapped fields.</summary>
     public JsonElement? SourceFields { get; init; }
 }

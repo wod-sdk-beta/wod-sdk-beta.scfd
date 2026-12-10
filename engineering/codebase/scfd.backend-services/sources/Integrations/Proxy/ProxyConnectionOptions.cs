@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 /// <summary>Holds a fixed proxy endpoint and optional credentials from a private host file or vault.</summary>
 public sealed class ProxyConnectionOptions
 {
-    /// <summary>Gets or sets an HTTP, HTTPS, SOCKS4, SOCKS4a or SOCKS5 proxy URL without embedded credentials.</summary>
+    /// <summary>Gets or sets the HTTP, HTTPS, SOCKS4, SOCKS4a or SOCKS5 proxy URL, without credentials.</summary>
     public string Server { get; set; } = string.Empty;
     /// <summary>Gets or sets the proxy username; this is never a source-site header.</summary>
     public string? Username { get; set; }

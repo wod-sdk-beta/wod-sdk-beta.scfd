@@ -29,16 +29,8 @@ internal sealed record PostTagsWriteResult(bool IsStored, int? NewRevision);
 
 internal sealed partial class ModulePostBroker
 {
-    /// <summary>Stores a post-tags answer and, for a done answer about the post's current title and text, resolves the
-    /// post again so the tags become a new revision with <c>post.changed</c>; all in one transaction.</summary>
-    /// <remarks>
-    ///   - the answer is keyed by <c>(post_id, content_hash)</c>; a failed or unavailable answer never replaces a done one
-    ///   - the write-back keeps the title and text, so its content hash already has a done answer and queues nothing
-    ///   - the same resolve writes the event kind of a done <c>extract-event</c> answer about the same content: one revision
-    ///   - identical tags leave <c>base</c> unchanged: no revision and no event
-    ///   - a done answer clears the queue row for its hash; any other outcome sets the row's retry time and error
-    ///   - a done answer about the current content queues the extraction its demand wants (<see cref="QueueExtractionAsync"/>)
-    /// </remarks>
+    /// <summary>Stores a post-tags answer and resolves the post again when it is done and current.</summary>
+    /// <remarks>A failed or unavailable answer never replaces a done one.</remarks>
     internal async Task<PostTagsWriteResult> WriteTagsAsync(PostTagsRecord record, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -78,17 +70,8 @@ internal sealed partial class ModulePostBroker
         return new(true, revised);
     }
 
-    /// <summary>Writes the tags the post's source sections imply, in code, when its current title and text have no done answer:
-    /// a done <c>scfd.post_tags</c> row with no model, which the resolve then overlays as tier <c>Rules</c> tags in the same
-    /// write, so the post raises no extra revision and no event, and queues no tagging.</summary>
-    /// <remarks>
-    ///   - applies only when tagging is on, and only when every link supplying the title and text sits in a section that
-    ///     declares tags (<see cref="ImpliedTagResolver"/>); any other post is left to the model
-    ///   - a done answer for the content, a model's included, is never replaced; a failed or unavailable one is
-    ///   - the row's <c>prompt_hash</c> reads <c>rule:section-implied@1</c>, which tells it from a model answer
-    ///   - the row records the revision the write gives the post (<c>bump</c> more than its stored one); the result is the
-    ///     stored tags to overlay, or null when the post is not section-implied
-    /// </remarks>
+    /// <summary>Writes the tags a post's source sections imply, in code, when its text has no done answer.</summary>
+    /// <remarks>Applies only when every link supplying its title and text sits in a tag-declaring section.</remarks>
     private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
         int bump, DateTimeOffset now, CancellationToken ct)
     {
@@ -107,10 +90,8 @@ internal sealed partial class ModulePostBroker
         return stored;
     }
 
-    /// <summary>Gives a post whose source sections imply tags those tags now instead of a tagging call, for a worker that
-    /// claimed its queued <c>post-tags</c> row (<c>post-tags backfill</c>, or a re-run no operator named a post or source for):
-    /// the post resolves again, and a changed <c>base</c> raises its revision with <c>post.changed</c>, as any tag write does.</summary>
-    /// <returns>Whether the post's current title and text now have tags a rule wrote, so no model need tag them.</returns>
+    /// <summary>Gives a post whose sections imply tags those tags now, for a worker that claimed its row.</summary>
+    /// <returns>Whether the post's current title and text now have tags a rule wrote.</returns>
     internal async Task<bool> ApplyImpliedTagsAsync(Guid postId, CancellationToken ct)
     {
         if (!tagging.IsEnabled)
@@ -141,8 +122,7 @@ internal sealed partial class ModulePostBroker
         return ruleTagged;
     }
 
-    /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on and every source
-    /// supplying them processes automatically; a waiting row takes the newer content and starts its attempts over.</summary>
+    /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on.</summary>
     private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
     {

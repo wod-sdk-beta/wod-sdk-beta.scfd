@@ -14,9 +14,7 @@ using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>The gates a code declaration passes (<c>publisher-naming</c>, <c>robots-ignore</c>, <c>capability-policy</c>), for every
-/// registry the host declares sources from: the Ocharo registry and the marketplace profiles are the two, and the instance catalogs
-/// reach them through their provisioners. A provisioner's setup is the boot path: it fails with the refusal's source and rule.</summary>
+/// <summary>The gates a code declaration passes, for every registry the host declares sources from.</summary>
 public sealed class DeclaredPostSourceGateTests
 {
     [Fact]

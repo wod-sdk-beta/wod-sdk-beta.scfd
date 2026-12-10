@@ -113,10 +113,7 @@ function reading(wrapper: ReturnType<typeof mount>) {
 function runControl(wrapper: ReturnType<typeof mount>) {
   return wrapper.get('[data-source-run]');
 }
-/**
- * The control's look: its state, which side the knob sits on, the track's and the knob's tones, and whether the knob
- * holds an icon.
- */
+/** The control's look: its state, the knob's side, the track's and knob's tones, and whether the knob holds an icon. */
 function look(control: ReturnType<typeof reading>) {
   const knob = control.get('[data-knob]');
   return {

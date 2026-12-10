@@ -38,14 +38,7 @@ import {
 import { sameFilters, withoutEmptyFilters } from './UsePostSourcePostPages';
 import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * What the AI passes made of a source's posts, one card per tagged post, under the shared `PostSourceFilterBar` the Posts
- * tab uses too: a search, type pills, the Posted · Collected · Deleted sort, and the summary counting the matches
- * against every processed post (`12 of 88`), whose filters button opens the section, language and availability panel.
- * Pages load through `useLoadMore`, 30 to 90 cards at a time: the first page ends in `Show more`, and once pressed the
- * grid loads on by scroll. The tab reads again when it opens and when the browser tab regains focus; it never polls.
- * The Posts tab beside it shows what the source gave, untouched.
- */
+/** What the AI passes made of a source's posts, one card per tagged post, under the shared `PostSourceFilterBar`. */
 defineOptions({ name: 'PostSourceProcessedTab' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();

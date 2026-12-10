@@ -10,7 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Registers the private official-API adapter; registration performs no network calls.</summary>
 public static class InstagramServiceCollectionExtensions
 {
-    /// <summary>Registers an isolated Meta client and source broker; only saved, explicitly run pipelines collect posts.</summary>
+    /// <summary>Registers an isolated Meta client and source broker; only saved, explicit runs collect posts.</summary>
     /// <param name="services">The host services.</param>
     public static OptionsBuilder<InstagramOptions> AddScfdInstagram(this IServiceCollection services)
     {

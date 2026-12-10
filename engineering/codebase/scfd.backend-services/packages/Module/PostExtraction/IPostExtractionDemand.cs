@@ -6,12 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Says which (subject type, domain) pairs some subscriber wants extracted, and in which container: the demand
-/// gate of Layer 2.</summary>
-/// <remarks>The module's default reads <c>Scfd:Processing:Extraction:Wanted</c>; the subscription selector replaces
-/// it by registering its own implementation before <c>AddScfdPostExtraction</c>. A post qualifies for a pair when its
-/// done <c>post-tags</c> answer has the pair's subject type and a domain node at or under the pair's key, and the pair
-/// names no container or the post's own.</remarks>
+/// <summary>Says which (subject type, domain) pairs are wanted extracted: the demand gate of Layer 2.</summary>
+/// <remarks>The default reads <c>Scfd:Processing:Extraction:Wanted</c>; a selector replaces it.</remarks>
 public interface IPostExtractionDemand
 {
     /// <summary>Lists the pairs wanted now.</summary>
@@ -20,15 +16,14 @@ public interface IPostExtractionDemand
     ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>Represents one wanted pair: a subject type and a taxonomy key prefix, in one container or in every one.</summary>
-/// <remarks>Example: <c>event</c> with <c>style-fashion</c> for a fashion events feed, <c>listing</c> with <c>real-estate</c> for a
-/// housing app.</remarks>
+/// <summary>Represents one wanted pair: a subject type and a taxonomy key prefix.</summary>
+/// <remarks>Example: <c>event</c> with <c>style-fashion</c>, or <c>listing</c> with <c>real-estate</c>.</remarks>
 public sealed record PostExtractionWant
 {
     /// <summary>Gets or sets the subject type: <c>event</c> or <c>listing</c>.</summary>
     public string SubjectType { get; set; } = "";
 
-    /// <summary>Gets or sets the taxonomy key the post's domain must equal or sit under, such as <c>style-fashion</c>.</summary>
+    /// <summary>Gets or sets the taxonomy key a post's domain must equal or sit under.</summary>
     public string Domain { get; set; } = "";
 
 }
@@ -52,21 +47,18 @@ internal static partial class PostExtractionDemand
             .Distinct()];
     }
 
-    /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it: <c>style-fashion/womens-fashion</c>
-    /// is under <c>style-fashion</c>; <c>style-fashion-x</c> is not.</summary>
+    /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
     internal static bool IsAtOrUnder(string node, string key) =>
         node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/';
 
-    /// <summary>Returns the use case a post's tags qualify for, or null: its subject type must be wanted, in its container
-    /// or in every one, with a domain that one of its nodes equals or sits under.</summary>
+    /// <summary>Returns the use case a post's tags qualify for, or null.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
     internal static string? Match(IReadOnlyList<PostExtractionWant> wanted, string? subjectType, IEnumerable<PostTagsDomain> domains) =>
         MatchPair(wanted, subjectType, domains) is not null ? PostExtractionConstants.UseCaseFor(subjectType) : null;
 
-    /// <summary>Returns the first wanted pair a post's tags match, or null: a pair that applies to its container, its
-    /// subject type, and a domain one of its nodes equals or sits under.</summary>
+    /// <summary>Returns the first wanted pair a post's tags match, or null.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
@@ -85,9 +77,7 @@ internal static partial class PostExtractionDemand
     private static partial Regex TaxonomyKey();
 }
 
-/// <summary>Reads demand from <see cref="PostExtractionOptions.Wanted"/> alone, each pair for every post; a host that
-/// composes the subscription selectors replaces it with one that adds each active selector's pairs and keeps this list for
-/// pairs no selector names.</summary>
+/// <summary>Reads demand from <see cref="PostExtractionOptions.Wanted"/> alone, each pair for every post.</summary>
 internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtractionOptions> options) : IPostExtractionDemand
 {
     /// <inheritdoc />

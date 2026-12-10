@@ -21,18 +21,15 @@ internal static class PostgresDiscoveryRepository
     /// <summary>Holds the maximum retry delay after a failed detail fetch.</summary>
     internal static readonly TimeSpan MaxDetailRetry = TimeSpan.FromHours(24);
 
-    // The waits after failures 1 to DetailAttemptLimit - 1, indexed by the stored attempt count + 1 in CompleteDetailAsync;
-    // the failure after them parks the discovery. Declared after the two waits it reads, which initialize first.
+    // The waits after failures 1 to DetailAttemptLimit - 1, by stored attempt count + 1; declared after its waits.
     private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(DetailRetryAfter)];
 
-    // A catalog observation that changes a saved listing's fingerprint: a new URL, a later source modification time, or
-    // other native fields. Read inside StoreListingAsync's ON CONFLICT update, where saved is the stored row.
+    // A catalog observation that changes a saved listing's fingerprint; read in StoreListingAsync's ON CONFLICT update.
     private const string ListingChanged = "(saved.url<>excluded.url"
         + " OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')"
         + " OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields))";
 
-    /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch in a row:
-    /// <see cref="FirstDetailRetry"/> × 2^(attempt − 1), capped at <see cref="MaxDetailRetry"/>.</summary>
+    /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch.</summary>
     internal static TimeSpan DetailRetryAfter(int attempt)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
@@ -43,8 +40,7 @@ internal static class PostgresDiscoveryRepository
         return wait < MaxDetailRetry ? wait : MaxDetailRetry;
     }
 
-    // Seeds a Post Preview Capture run's catalog pages: the cursor's unfinished pages, or the entry page when none is left. With restart, the
-    // run clears every cursor row of the pipeline first and starts at the entry page, as a full or new walk does on every run.
+    // Seeds a Post Preview Capture run's catalog pages; restart clears the pipeline's cursor first.
     internal static async Task SeedCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         FrozenRun frozen, Guid run, string step, string entry, bool restart, DateTimeOffset now, CancellationToken ct)
     {
@@ -130,10 +126,7 @@ internal static class PostgresDiscoveryRepository
         return (found, isPageLimit);
     }
 
-    /// <summary>Saves one listing and reports whether it is new: saved <c>pending</c> for the first time, or put back to
-    /// <c>pending</c> by a changed fingerprint. A listing already pending, captured, failed or gone and unchanged is not.
-    /// A parked discovery (<see cref="DetailAttemptLimit"/>) is due again only when its fingerprint changes; it keeps its
-    /// attempt count, so one more failed fetch parks it again.</summary>
+    /// <summary>Saves one listing; true when it is new or its fingerprint changed.</summary>
     private static async Task<bool> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         StepTarget target, string address, DateTimeOffset now, CancellationToken ct)
     {
@@ -182,8 +175,7 @@ internal static class PostgresDiscoveryRepository
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come, the
-    // earliest first. A parked discovery's time is infinity, so it never comes; a failing one's moves out by its backoff.
+    // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come.
     internal static async Task SeedDetailsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
         Guid run, string step, DateTimeOffset now, CancellationToken ct)
     {
@@ -216,8 +208,7 @@ internal static class PostgresDiscoveryRepository
         }
     }
 
-    /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now: a pending or failed discovery of
-    /// the pipeline whose next detail time has come and that no queued, running or paused run holds. A parked one's never comes.</summary>
+    /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now.</summary>
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
@@ -233,10 +224,7 @@ internal static class PostgresDiscoveryRepository
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    /// <summary>Records a detail fetch on its discovery. A failure counts one attempt and waits <see cref="DetailRetryAfter"/>, or
-    /// longer when the host asked for <paramref name="retry"/>; the <see cref="DetailAttemptLimit"/>th failure in a row parks the
-    /// discovery. A capture or a gone finding resets the count. A listing that changed meanwhile goes back to pending, due now,
-    /// and keeps its count, since the fetch read an older revision.</summary>
+    /// <summary>Records a detail fetch: a failure counts an attempt, a capture or a gone finding resets.</summary>
     internal static Task<int> CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         FetchOutcomeType outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
     {

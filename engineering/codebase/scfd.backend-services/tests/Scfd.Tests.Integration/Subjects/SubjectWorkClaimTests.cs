@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Tests.Integration.Subjects;
 
-/// <summary>The subject-resolve queue under concurrent workers: claims never overlap, a settle touches only the row its own
-/// lease and queue time hold, and a re-run's re-queue during a claim survives it.</summary>
+/// <summary>The subject-resolve queue under concurrent workers: claims never overlap, a re-queue survives.</summary>
 public sealed class SubjectWorkClaimTests
 {
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
@@ -141,7 +140,7 @@ public sealed class SubjectWorkClaimTests
     private static Task<IReadOnlyList<SubjectClaim>> ClaimAsync(TagsHost host, string owner, DateTimeOffset now, int batch = 1) =>
         PostgresSubjectRepository.ClaimAsync(Data(host), owner, now, Lease, batch, CancellationToken.None);
 
-    /// <summary>Starts <paramref name="workers"/> claimers behind one gate, releases them at once and returns every claim.</summary>
+    /// <summary>Releases <paramref name="workers"/> claimers from one gate together and returns every claim.</summary>
     private static async Task<List<SubjectClaim>> RaceAsync(TagsHost host, int workers, DateTimeOffset now, int batch)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

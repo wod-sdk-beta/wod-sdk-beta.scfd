@@ -184,7 +184,7 @@ public sealed class MarketplaceSetupVerbTests
         output.ToString().Should().BeEmpty();
     }
 
-    /// <summary>Reads the model-processing mode of the haven container's sources: the collected ones, and the import-only ones.</summary>
+    /// <summary>Reads the model-processing modes of the haven container's collected and import-only sources.</summary>
     private static async Task<(IReadOnlyList<ModelProcessingModeType> Collected, IReadOnlyList<ModelProcessingModeType> Imports)> ModesAsync(WebApplication host)
     {
         using var scope = host.Services.CreateScope();

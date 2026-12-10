@@ -71,8 +71,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
                 () => Task.FromResult(Complete(input, RentalTermsAnswer.Empty, truncated: false, run: null)),
                 _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No saved description to process."));
 
-        // A newer capture of the link whose description did not change (a price or photo edit) keeps the answer already checked
-        // against that description under the same route and prompt, so the model is not paid again for it.
+        // A newer capture whose description did not change keeps the answer already checked, so the model is not paid again.
         if (await PostgresProcessingRepository.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
                 _ => new(StepOperationStatus.Skipped, Input: 1, Output: 1,
@@ -87,8 +86,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         if (promptHash is null)
             return Failure(FetchOutcomeType.CapabilityUnavailable, PromptUnavailableMessage);
 
-        // The spend guard (Scfd:Processing:Budget), when the host composes it: at its limit the model is not called, and
-        // the stage reports its unavailable outcome so a later run retries once the window resets.
+        // The spend guard, when composed: at its limit the model is not called and the stage reports unavailable.
         var spend = services.GetService<IProcessingBudget>() is { } guard ? await guard.ReadAsync(cancellationToken) : null;
 
         if (spend is { Status: BudgetStatus.Hard })
@@ -283,8 +281,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
     }
 
-    /// <summary>Names the saved description a result answers: the lowercase hex SHA-256 of its UTF-8 text, the whole text and
-    /// not only the part sent to the model, as the evidence check reads both.</summary>
+    /// <summary>Names the saved description a result answers: the lowercase hex SHA-256 of its UTF-8 text.</summary>
     internal static string DescriptionHash(string description) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(description)));
 

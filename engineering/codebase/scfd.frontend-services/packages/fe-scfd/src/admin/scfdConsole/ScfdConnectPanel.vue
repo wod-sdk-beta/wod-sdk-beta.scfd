@@ -6,11 +6,7 @@ import { PasswordInput } from '@wow-two-beta/fe/presentation/forms';
 import { useScfdConsole } from './ScfdConsole';
 import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
-/**
- * The signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form for a console that
- * owns its connection. It shows while the session connects, too; a managed connection that failed for a reason other
- * than access offers **Retry**.
- */
+/** The signed-out card: Identity sign-in, the host's message or an API key form; may offer **Retry**. */
 defineOptions({ name: 'ScfdConnectPanel' });
 const props = defineProps<{
   /** Identity's sign-in address; with it the card offers sign-in instead of a key form. */

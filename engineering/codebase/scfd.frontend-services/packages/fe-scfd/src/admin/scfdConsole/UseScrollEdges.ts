@@ -29,11 +29,7 @@ export function scrollEdgeMask(edges: ScrollEdges, size: string = EdgeFadeSize):
   return stops.length ? `linear-gradient(to right, ${stops.join(', ')})` : undefined;
 }
 
-/**
- * Tracks whether a horizontally scrolling element has more to scroll to on its left and right, for edge cues. It
- * re-reads on scroll, when the element or one of its children changes size, when children come or go, and on window
- * resize. The edges are physical (left and right), for a left-to-right strip.
- */
+/** Tracks whether a horizontal scroller has more past its left or right edge, for edge cues (a left-to-right strip). */
 export function useScrollEdges(target: Ref<HTMLElement | null | undefined>) {
   const left = ref(false);
   const right = ref(false);

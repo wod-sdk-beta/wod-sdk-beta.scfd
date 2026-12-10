@@ -1,18 +1,16 @@
 namespace ScfdAdapters.Tests.Unit.Sources.Domtut;
 
-/// <summary>Domtut pages trimmed from live captures (2026-11-14): the markup the reader needs, with every phone number,
-/// person's name and email replaced by synthetic values and the description shortened.</summary>
+/// <summary>Domtut pages trimmed from live captures (2026-11-14), with every phone, name and email replaced.</summary>
 internal static class DomtutPages
 {
-    /// <summary>Two catalog cards as <c>/catalog-nedvijimosty</c> renders them; the first card's slug differs from its
-    /// photo folder, as on the live page.</summary>
+    /// <summary>Two <c>/catalog-nedvijimosty</c> cards; the first card's slug differs from its photo folder.</summary>
     public const string Cards =
         """
         <article class="col-md-3 property-card card-2 item " itemscope itemtype="http://schema.org/Product" data-slug="yunusabad-plaza"> <div class="property-inner "> <link itemprop="url" href="/nedvizhimost/zhiloj-komleks-yunusabad-plaza"> <div class="images"> <div class="label-list"> <a href="/comfort-class" class="label label-default go-link">Комфорт</a> </div> <div class="card-carousel skeleton-box"> <div class="carousel__slide hover"> <img itemprop="image" content="/resources/uploads/thumbs/yunusabad-plaza/main_2.webp" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-lazy-src="/resources/uploads/thumbs/yunusabad-plaza/main_2.webp?r=1679981368" alt="Жилой Комплекс Yunusabad Plaza | Новостройки в Ташкенте | Domtut"> </div> </div> </div> <div class="content"> <a href="/nedvizhimost/zhiloj-komleks-yunusabad-plaza" title="ЖК «Yunusabad Plaza»" class="go-link"></a> <meta itemprop="name" content="ЖК «Yunusabad Plaza»"> <div class="labels-row"> <span>Сдан 2023</span>, <span>Yunusabad-plaza</span> </div> <div class="h3">ЖК «Yunusabad Plaza» </div> <div class="line-offers"> <a href="/catalog-nedvijimosty/rassrochka" class="offer-inst go-link"> Рассрочка </a> </div> <address>Юнусабадский, ТКАДорога, Юнусaбад-10</address> <div itemprop="offers" itemtype="http://schema.org/Offer" itemscope> <meta itemprop="priceValidUntil" content="2023-03-28" /> <meta itemprop="priceCurrency" content="USD" /> <meta itemprop="availability" content="http://schema.org/InStock" /> <div class="plan-row"> <div class="nukta"> <b>1 — комн.</b> <span class="area">от 82 м²</span> </div> <span class="pricing">от <span class="price" uzs="672400000">672 млн</span> <span class="price_postfix">сум</span></span> </div> <meta itemprop="lowPrice" content="672400000"/> <meta itemprop="price" content="672400000"/> </div> </div> <div class="footer"> <a href="javascript:void(0);" class="btn btn-warning phone btn-contact track" data-track="phone" data-target=".property-card[data-slug=yunusabad-plaza] .phone span"> <span itemprop="telephone" content="99800000"> <b class="me-2" v-once v-text="formatPhone(99800000+'',1)"></b> </span> </a> </div> </div></article>
         <article class="col-md-3 property-card card-2 item " itemscope itemtype="http://schema.org/Product" data-slug="zhiloj-kompleks-assalom-sohil"> <div class="property-inner "> <link itemprop="url" href="/nedvizhimost/zhiloj-kompleks-assalom-sohil"> <div class="content"> <a href="/nedvizhimost/zhiloj-kompleks-assalom-sohil" title="ЖК «Assalom Sohil»" class="go-link"></a> <div class="labels-row"> <span>Сдан 2026</span>, <span>Golden-house</span> </div> <div class="h3">ЖК «Assalom Sohil» </div> <div class="line-offers"> <a href="/catalog-nedvijimosty/ipoteka" class="offer-mort go-link"> Ипотека 0% </a> </div> <address>Яшнабадский, ул Фаргона йули, д. 6</address> </div> <div class="footer"> <a href="javascript:void(0);" class="btn btn-warning phone btn-contact track" data-track="phone"> <span itemprop="telephone" content="99800001"></span> </a> </div> </div></article>
         """;
 
-    /// <summary>Catalog page 1: the cards, the live pagination (a disabled previous link) and a listing link outside the list.</summary>
+    /// <summary>Catalog page 1: the cards, a disabled previous link and a listing link outside the list.</summary>
     public const string Catalog =
         """
         <!DOCTYPE html><html lang="ru" prefix="og: http://ogp.me/ns#"><head><title>Новостройки в Ташкенте | Domtut</title><base href="https://domtut.uz"></head><body>
@@ -24,9 +22,7 @@ internal static class DomtutPages
         </body></html>
         """;
 
-    /// <summary>A residential-complex page: JSON-LD (an Organization, an SEO <c>SaleEvent</c> and the Product), the
-    /// gallery, price block, specs (some inside Vue templates), layouts, location, description, a realtor offer carousel
-    /// and a review.</summary>
+    /// <summary>A residential-complex page: JSON-LD, gallery, price, specs, layouts, location and a review.</summary>
     public const string Detail =
         """
         <!DOCTYPE html><html lang="ru" prefix="og: http://ogp.me/ns#"><head>

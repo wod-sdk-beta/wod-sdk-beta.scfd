@@ -177,10 +177,7 @@ export interface PostSourceProcessedPostModel {
 
 /** Mirrors `ProcessedEvidenceModel`: the verbatim quotes an extraction answer keeps behind one field. */
 export interface ProcessedEvidenceModel {
-  /**
-   * The field's JSON path, as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`,
-   * `registration.deadline`, `price` or `rentalTerms.deposit`.
-   */
+  /** The field's JSON path, as the flags name it: `occurrences[0]`, `registration.opens` or `rentalTerms.deposit`. */
   readonly field: string;
   /** The value in short words, for a field the extraction summary does not carry; absent for a date or a price. */
   readonly value?: string;
@@ -200,11 +197,7 @@ export interface ProcessedPassModel {
   /** The AI module's inference id the answer ran as — its run in the inference log. */
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;
-  /**
-   * Every call the inference log holds for this pass over the revision its answer is about, oldest first: failed calls
-   * and earlier re-runs beside the one whose id is `inferenceId`. Empty for a rule's answer or without an inference
-   * log; omitted by an older host.
-   */
+  /** Every call the inference log holds for this pass over the revision, oldest first; empty for a rule's answer. */
   readonly attempts?: readonly ProcessedAttemptModel[];
 }
 
@@ -232,7 +225,7 @@ export interface ProcessedAttemptModel {
   readonly outputTokens: number;
 }
 
-/** Mirrors `PostSourceProcessedPostDetailsModel`: one processed post opened in full, from `GET api/post-sources/{id}/processed/{postId}`. */
+/** Mirrors `PostSourceProcessedPostDetailsModel`: one processed post opened in full. */
 export interface PostSourceProcessedPostDetailsModel {
   /** The post exactly as the processed list reads it: every tag, the unsure flags. */
   readonly post: PostSourceProcessedPostModel;
@@ -242,10 +235,7 @@ export interface PostSourceProcessedPostDetailsModel {
   readonly passes: readonly ProcessedPassModel[];
 }
 
-/**
- * Mirrors `PostSourceProcessedQuery`: the general query of `POST api/post-sources/{id}/processed/query`, the posts query's
- * shape without its one-post narrowing.
- */
+/** Mirrors `PostSourceProcessedQuery`: the posts query's shape, without its one-post narrowing. */
 export type PostSourceProcessedQuery = Omit<PostSourcePostQuery, 'postId'>;
 
 /** Mirrors `PostSourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */

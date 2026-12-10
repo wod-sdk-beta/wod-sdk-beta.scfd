@@ -54,10 +54,10 @@ const busy = ref(false);
 const error = ref('');
 const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
 const name = computed(() => WorkLabels[props.stage.type]);
-/** A Post FollowUp Capture stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind sets minutes. */
+/** The interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
 const everyMinimum = computed(() => minimumInterval(props.stage.type) / (inSeconds.value ? 1 : 60));
-/** The gap and the parallel fetches pace a host every tenant shares, so only an operator edits them; a tenant's save keeps them. */
+/** Only an operator edits the gap and the parallel fetches, which pace a host every tenant shares. */
 const canSetPacing = computed(() => session.canOperate.value);
 const Walks = (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) }));
 const Repeats = [
@@ -170,7 +170,7 @@ function intervalValue(count: number, previous?: string) {
     : `PT${count}${inSeconds.value ? 'S' : 'M'}`;
 }
 
-/** What a save sends for the stage's requests: an operator's gap and parallel fetches, else the stored ones, so a save never drops them. */
+/** What a save sends for the stage's requests: an operator's gap and parallel fetches, else the stored ones. */
 function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOptions, 'gapMs' | 'parallel'> | string {
   const stored = props.stage.options;
   if (!canSetPacing.value) {

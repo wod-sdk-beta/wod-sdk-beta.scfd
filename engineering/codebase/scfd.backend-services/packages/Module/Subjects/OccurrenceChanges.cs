@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Tracks which occurrences a resolution or a merge added, changed and removed, by id, so the save writes them.</summary>
+/// <summary>Tracks which occurrences a resolution or merge added, changed and removed, by id, for the save.</summary>
 internal sealed class OccurrenceChanges
 {
     /// <summary>Gets the ids of the occurrences the change created.</summary>

@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Extensions;
 /// <summary>Extends FluentValidation rule builders with the checks of a post source's platform.</summary>
 public static class PostSourceAddressValidationExtensions
 {
-    /// <summary>Requires an address that is exactly its platform's: the platform's prefix, a handle it accepts and its suffix; a type with no address shape passes.</summary>
+    /// <summary>Requires an address exactly of its platform's shape; a type with no address shape passes.</summary>
     /// <param name="rule">The rule builder of the address member.</param>
     /// <param name="type">Reads the post source type from the validated object.</param>
     /// <typeparam name="T">The validated type.</typeparam>

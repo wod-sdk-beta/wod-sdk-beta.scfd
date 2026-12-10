@@ -8,7 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Exercises the operator's lift of a host pause, <see cref="ScfdEngine.UnpauseHostAsync"/>, over the real engine.</summary>
+/// <summary>The host-pause lift, <see cref="ScfdEngine.UnpauseHostAsync"/>, over the real engine.</summary>
 public sealed class HostUnpauseTests
 {
     [Fact]
@@ -33,7 +33,7 @@ public sealed class HostUnpauseTests
         await host.ExecuteAsync(
             "UPDATE scfd.host_state SET paused_until=@paused,retry_after_until=@retry,pause_reason='Challenge' WHERE host_key='mstar.uz'",
             ("paused", hostPause), ("retry", retryAfter));
-        // A manual run's slot is its queue time, so the clock moves on (well inside every pause) for the next run to be a new one.
+        // A manual run's slot is its queue time, so the clock moves on (inside every pause) for the next run to be new.
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         Fixtures(host, count: 2);
         var next = EngineHost.Data(await runs.StartAsync(registration.PipelineId));

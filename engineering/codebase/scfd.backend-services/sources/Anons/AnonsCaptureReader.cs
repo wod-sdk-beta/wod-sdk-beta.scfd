@@ -36,9 +36,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
-        // The evidence is about the requested event, whatever key the item carries (a link's canonical URL or a
-        // discovery's url:<sha>). Only its own page answers for it; a redirect to the events list, the home page or
-        // another event proves nothing.
+        // Only the requested event's own page answers for it; a redirect elsewhere proves nothing.
         string requested = AnonsUrls.Identity(document.RequestUrl);
 
         if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || AnonsUrls.Identity(document.FinalUrl) != requested)
@@ -118,9 +116,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
     }
 
     /// <summary>Writes the content projection the capture's hash is taken from.</summary>
-    /// <remarks>The projection keeps the key name <c>timeConflict</c>, which the stored hashes of Anons posts were taken from;
-    /// the evidence a post stores reads <c>hasTimeConflict</c>. A renamed key here would make every stored post look changed
-    /// at its next capture.</remarks>
+    /// <remarks>Keep the key <c>timeConflict</c>: the stored hashes of Anons posts were taken from it.</remarks>
     private static string HashedProjection(string identity, string? title, string? text, string? locale,
         IReadOnlyList<JsonElement> structured, IReadOnlyList<CaptureLink> links, IReadOnlyList<CaptureMedia> media) =>
         JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media })
@@ -128,10 +124,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)
     {
-        // A listing leads only to its own locale's events, articles first: the engine admits targets in this order
-        // within the run's page budget, which counts detail pages too. Tag and day filters, the other locale's list
-        // and the home page repeat the same window (one events page links 100+ of them) and would spend the budget
-        // on listings before any event. Calendar days and Events fragments follow the articles.
+        // A listing leads only to its own locale's events, articles first, within the run's page budget.
         string locale = AnonsUrls.Locale(basis);
         bool fromEvents = AnonsUrls.IsEvents(basis);
         string current = AnonsUrls.Listing(basis);

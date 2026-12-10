@@ -10,16 +10,7 @@ import { CategoryWords } from './PostSourceWords';
 import { isSectionOn, usePostSourceSectionRows } from './UsePostSourceSectionRows';
 import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * A source's categories on its Overview: every section its reader lists, and any section a pipeline collects outside
- * that list, as one tile each, a selected tile meaning the category is collected. A tap applies at once through the
- * session, as the Settings switch does; turning a category off only stops its capture, so its pipeline and settings
- * stay. The tile shows the state it asked for while its call is on its way and falls back to the saved state when the
- * call fails, which the session reports where the console shows every failed action. The tiles take no taps without
- * the right to manage sections, while any change is pending, or while the source cannot be read; one this server's
- * reader cannot start takes none either. A category its stages collect is on while its pipeline runs, and a tap pauses
- * or resumes that pipeline, its stages kept.
- */
+/** A source's categories on its Overview: one tile per section, a selected tile meaning it is collected. */
 defineOptions({ name: 'SourceCategoriesPanel' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();

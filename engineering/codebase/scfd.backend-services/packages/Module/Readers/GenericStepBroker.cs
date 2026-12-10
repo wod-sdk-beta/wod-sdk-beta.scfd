@@ -7,9 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Fetches one direct web step, selects a parser and reports refusal or link evidence unchanged. A check that lands
-/// on another page proves nothing about the link, a detail page the source marks removed retires it, and a parse failure
-/// carries the reader's own reason.</summary>
+/// <summary>Fetches one direct web step, selects a parser and reports refusal or link evidence unchanged.</summary>
 public sealed class GenericStepBroker : IStepBroker
 {
     private const string NoReader = "No reader recognized this response.";
@@ -74,8 +72,7 @@ public sealed class GenericStepBroker : IStepBroker
             ChallengeType = response.ChallengeType, RetryAfter = response.RetryAfter,
         });
 
-        // A 304 replays the stored body of the last 200 from this address: readers judge it as that 200, so a reader that
-        // accepts only 200 still reads an unchanged page. The fetch trace and the signal above keep the 304.
+        // A 304 replays the last 200's stored body, so a reader that accepts only 200 still reads an unchanged page.
         if (response.IsNotModified && document is { Body.IsEmpty: false })
             document = document with { StatusCode = 200 };
         var resourceUsage = response.ResourceUsage;
@@ -104,7 +101,7 @@ public sealed class GenericStepBroker : IStepBroker
                 Links = response.OutcomeType == FetchOutcomeType.Gone && document?.StatusCode is 404 or 410
                     ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode }] : [],
             };
-        // A check proves only the page it asked for: a redirect to a listing or the home page says nothing about the link.
+        // A check proves only the page it asked for: a redirect elsewhere says nothing about the link.
         bool landedElsewhere = document is not null && !IsSamePage(uri, document.FinalUrl);
         if (response.IsNotModified && (document is null || document.Body.IsEmpty))
         {
@@ -156,7 +153,7 @@ public sealed class GenericStepBroker : IStepBroker
         if (parsed is null) return new() { OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage, Message = NoReader };
         if (parsed is not Result<CaptureReadResult>.Success success)
         {
-            // A source that marks the item removed answers 200 with a page its reader refuses; that page retires the link.
+            // A source that marks the item removed answers 200 with a page its reader refuses; that retires the link.
             if (StepKey == "detail" && availability is not null
                 && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { SignalType: LinkSignalType.StrongNegative } removed)
                 return new() { OutcomeType = FetchOutcomeType.Gone, ResourceUsage = resourceUsage, Links = [removed] };
@@ -216,8 +213,7 @@ public sealed class GenericStepBroker : IStepBroker
         Message = "The known link redirected to another page; its availability is unknown.",
     };
 
-    /// <summary>Tells whether a response landed on the page a step asked for: path and query after normalisation, tracking
-    /// parameters, the fragment and a trailing slash ignored. Scheme and host are not compared: redirects stay on the host.</summary>
+    /// <summary>Tells whether a response landed on the page the step asked for, scheme and host aside.</summary>
     private static bool IsSamePage(Uri target, Uri landed) => PageKey(target) is { } expected && expected == PageKey(landed);
 
     private static string? PageKey(Uri address) =>
@@ -225,7 +221,7 @@ public sealed class GenericStepBroker : IStepBroker
             ? Uri.UnescapeDataString(page.AbsolutePath.TrimEnd('/')) + Uri.UnescapeDataString(page.Query)
             : null;
 
-    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most <see cref="ReasonLimit"/> characters.</summary>
+    /// <summary>Keeps the reader's reason on one line within <see cref="ReasonLimit"/> characters.</summary>
     private static string ParseFailure(string? reason)
     {
         string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))

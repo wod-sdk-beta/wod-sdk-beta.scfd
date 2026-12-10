@@ -3,23 +3,15 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
-/// <summary>Gives operators control over the AI passes (<c>post-tags</c>, <c>extract-event</c>, <c>extract-listing</c>): re-runs
-/// over named posts, listed sources or every source, their progress, and eval sets built from stored posts.</summary>
-/// <remarks>Re-runs queue through the passes' own work queue, so the workers, the source modes and the retries apply as to
-/// any queued post; nothing here calls a model.</remarks>
+/// <summary>Gives operators control over the AI passes: re-runs, their progress and eval sets.</summary>
+/// <remarks>Re-runs queue through the passes' own work queue; nothing here calls a model.</remarks>
 public interface IPostReprocessingBroker
 {
     /// <summary>Queues a re-run, or counts it and estimates its cost without queueing anything (a dry run).</summary>
-    /// <remarks>
-    /// - choose one scope: named posts, listed sources, or all sources
-    /// - use an explicit scope to include posts of a <c>manual</c> source
-    /// - omit use cases to run all of them. Extraction follows tagging when both are requested.
-    /// </remarks>
-    /// <param name="request">The scope, filters and use cases. Scope limits are
-    /// <see cref="PostReprocessingConstants.MaxPosts"/>
-    /// posts or <see cref="PostReprocessingConstants.MaxPostSources"/> sources.</param>
+    /// <remarks>Choose one scope; omit the use cases to run all of them.</remarks>
+    /// <param name="request">The scope, filters and use cases.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The run with its counts per use case; a failure for a malformed request or a host without the AI passes.</returns>
+    /// <returns>The run with its counts per use case; a failure for a malformed request or no AI passes.</returns>
     Task<Result<PostRerunModel>> RerunAsync(PostRerunRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a re-run with the counts it queued and what of it the queues still hold.</summary>
@@ -28,15 +20,11 @@ public interface IPostReprocessingBroker
     /// <returns>The run's progress; not found for an unknown run.</returns>
     Task<Result<PostRerunStatusModel>> GetRunAsync(Guid runId, CancellationToken cancellationToken = default);
 
-    /// <summary>Adds a seeded sample of stored posts to an eval set of the AI module, creating the set when it is missing;
-    /// each item's input resolves from its <c>scfd:post:{id}@{revision}</c> subject, its expected answer starts empty
-    /// or as the current done answer, marked unreviewed.</summary>
-    /// <remarks>Use a lowercase set key with letters, digits and internal hyphens. Request one to
-    /// <see cref="PostReprocessingConstants.MaxSample"/> posts from up to
-    /// <see cref="PostReprocessingConstants.MaxPostSources"/> sources.</remarks>
+    /// <summary>Adds a seeded sample of stored posts to an eval set, creating the set when it is missing.</summary>
+    /// <remarks>Use a lowercase set key of letters, digits and internal hyphens.</remarks>
     /// <param name="request">The set, the use case, the sources and the sample.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>What was added; a failure for a malformed request, a set of another use case, or a host without evals.</returns>
+    /// <returns>What was added; a failure for a malformed request, a set of another use case, or no evals.</returns>
     Task<Result<PostEvalSetModel>> BuildEvalSetAsync(PostEvalSetRequest request, CancellationToken cancellationToken = default);
 }
 
@@ -87,14 +75,13 @@ public sealed record PostRerunModel
     /// <summary>Gets the posts queued over every use case; for a dry run, the posts that would be.</summary>
     public long Queued { get; init; }
 
-    /// <summary>Gets the posts skipped over every use case: a <c>manual</c> source in a run over every source, a row a worker
-    /// holds, or a named post the use case cannot take.</summary>
+    /// <summary>Gets the posts skipped over every use case: manual-source, in-flight and not-eligible ones.</summary>
     public long Skipped { get; init; }
 
-    /// <summary>Gets the posts refused over every use case because a source supplying their title or text is <c>off</c>.</summary>
+    /// <summary>Gets the posts refused over every use case because a source of theirs is <c>off</c>.</summary>
     public long Refused { get; init; }
 
-    /// <summary>Gets the estimated cost in micro-USD of the queued posts, over the use cases with a cost history.</summary>
+    /// <summary>Gets the estimated micro-USD cost of the queued posts, over use cases with a cost history.</summary>
     public long? EstimatedCostMicroUsd { get; init; }
 
     /// <summary>Gets the counts and estimate of each use case, by key.</summary>
@@ -103,8 +90,7 @@ public sealed record PostRerunModel
     /// <summary>Gets when the run was asked for (UTC).</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }
 
-    /// <summary>Gets the AI spend guard's reading (state, spent, limit) beside a dry run's estimate; none for a queued run.
-    /// A run queues at any state: the workers hold the spend back at <c>hard</c>.</summary>
+    /// <summary>Gets the AI spend guard's reading beside a dry run's estimate; none for a queued run.</summary>
     public BudgetReading? Budget { get; init; }
 }
 
@@ -114,18 +100,16 @@ public sealed record PostRerunCounts
     /// <summary>Gets the posts queued; for a dry run, the posts that would be.</summary>
     public long Queued { get; init; }
 
-    /// <summary>Gets the posts skipped: <see cref="Manual"/>, <see cref="InFlight"/> and <see cref="NotEligible"/> together.</summary>
+    /// <summary>Gets the posts skipped: manual, in-flight and not-eligible ones together.</summary>
     public long Skipped { get; init; }
 
-    /// <summary>Gets the posts of a <c>manual</c> source left out of a run over every source; named posts and listed sources
-    /// run them.</summary>
+    /// <summary>Gets the posts of a <c>manual</c> source left out of a run over every source.</summary>
     public long Manual { get; init; }
 
     /// <summary>Gets the posts a worker holds right now.</summary>
     public long InFlight { get; init; }
 
-    /// <summary>Gets the named posts the use case cannot take: missing, merged, purged, empty, or (extraction) without done
-    /// tags of the use case's subject type.</summary>
+    /// <summary>Gets the named posts the use case cannot take: missing, merged, purged, empty or untagged.</summary>
     public long NotEligible { get; init; }
 
     /// <summary>Gets the posts refused because a source supplying their title or text is <c>off</c>.</summary>
@@ -134,15 +118,13 @@ public sealed record PostRerunCounts
     /// <summary>Gets the model route the estimate prices: the first configured route of the use case.</summary>
     public string? Model { get; init; }
 
-    /// <summary>Gets the recent cost per post of the use case on <see cref="Model"/> from the inference log, in micro-USD;
-    /// none without history.</summary>
+    /// <summary>Gets the recent cost per post on <see cref="Model"/> in micro-USD; none without history.</summary>
     public long? CostPerPostMicroUsd { get; init; }
 
-    /// <summary>Gets how many posts the cost per post averages, from the newest production calls of the last 30 days.</summary>
+    /// <summary>Gets how many posts the cost per post averages, from the last 30 days of production calls.</summary>
     public int CostBasis { get; init; }
 
-    /// <summary>Gets <see cref="Queued"/> × <see cref="CostPerPostMicroUsd"/>: an upper bound, as a cached answer costs
-    /// nothing.</summary>
+    /// <summary>Gets <see cref="Queued"/> × <see cref="CostPerPostMicroUsd"/>, an upper bound.</summary>
     public long? EstimatedCostMicroUsd { get; init; }
 }
 
@@ -174,8 +156,7 @@ public sealed record PostRerunStatusModel
     /// <summary>Gets the counts the run queued with, by use case.</summary>
     public required IReadOnlyDictionary<string, PostRerunCounts> Requested { get; init; }
 
-    /// <summary>Gets the queue rows the run still has, by work kind — its own use cases and the extraction and subject
-    /// resolution that followed them.</summary>
+    /// <summary>Gets the run's rows still queued, by work kind, including the passes that follow.</summary>
     public required IReadOnlyDictionary<string, PostRerunProgress> Remaining { get; init; }
 
     /// <summary>Gets whether the queues hold nothing of the run any more.</summary>

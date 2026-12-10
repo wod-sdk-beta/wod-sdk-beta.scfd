@@ -15,7 +15,7 @@ public sealed record PostSourceRunQuery
     /// <summary>Gets the pipeline whose runs to keep; none keeps every pipeline of the source.</summary>
     public Guid? PipelineId { get; init; }
 
-    /// <summary>Gets the optional filter for runs that need attention.</summary>
+    /// <summary>Gets the attention filter: true keeps runs needing attention, false the rest, none both.</summary>
     public bool? IsAttentionNeeded { get; init; }
 
     /// <summary>Gets the optional inclusive lower bound of run completion times.</summary>
@@ -24,10 +24,10 @@ public sealed record PostSourceRunQuery
     /// <summary>Gets the optional exclusive upper bound of run completion times.</summary>
     public DateTimeOffset? To { get; init; }
 
-    /// <summary>Gets the <see cref="PostSourceRunPage.NextPageToken"/> of the previous page; none reads the first page.</summary>
+    /// <summary>Gets the previous page's <see cref="PostSourceRunPage.NextPageToken"/>; none reads the first.</summary>
     public string? PageToken { get; init; }
 
-    /// <summary>Gets the requested page size.</summary>
+    /// <summary>Gets the requested page size, clamped to 1 through <see cref="MaxPageSize"/>.</summary>
     public int? PageSize { get; init; }
 }
 
@@ -47,8 +47,7 @@ public sealed record PostSourceRunPage(
 /// <summary>Represents a source's all-time run counts in total and by pipeline.</summary>
 /// <param name="All">Every run of the source.</param>
 /// <param name="NeedsAttention">The runs that need attention.</param>
-/// <param name="Pipelines">The same counts for each pipeline of the source, ordered by pipeline id; a pipeline without
-/// runs counts zero.</param>
+/// <param name="Pipelines">The counts per pipeline, ordered by pipeline id; one without runs counts zero.</param>
 public sealed record PostSourceRunCounts(int All, int NeedsAttention, IReadOnlyList<PostSourceRunPipelineCount> Pipelines)
 {
     /// <summary>Sums per-pipeline counts into the source's counts.</summary>
@@ -91,8 +90,7 @@ public static class RunErrors
     public const string PageTokenInvalidKey = "PageTokenInvalid";
 
     /// <summary>Builds the <c>Validation</c> error of a malformed or foreign page token.</summary>
-    /// <returns>The error, carrying <c>messageKey</c> <see cref="PageTokenInvalidKey"/> for message translation and, through
-    /// <c>problemExtensions</c>, on the HTTP problem a client reads.</returns>
+    /// <returns>The error, keyed <see cref="PageTokenInvalidKey"/> for translation and the HTTP problem.</returns>
     public static AppError PageTokenInvalid() => AppError.Of(
         AppErrorType.Validation,
         "The page token is not valid; start again from the first page.",
@@ -102,12 +100,11 @@ public static class RunErrors
             ["problemExtensions"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["messageKey"] = PageTokenInvalidKey },
         });
 
-    /// <summary>Builds the <c>Validation</c> error of a <see cref="PostSourceRunQuery"/> whose <c>from</c> is not before its
-    /// <c>to</c>.</summary>
+    /// <summary>Builds the <c>Validation</c> error of a range whose <c>from</c> is not before its <c>to</c>.</summary>
     /// <returns>The error.</returns>
     public static AppError RangeInvalid() => AppErrorFactory.Validation("The range's from must come before its to.");
 
-    /// <summary>Tells whether a query's range is empty or reversed: both ends set and <c>from</c> not before <c>to</c>.</summary>
+    /// <summary>Tells whether a query's range is empty or reversed: <c>from</c> is not before <c>to</c>.</summary>
     /// <param name="query">The query.</param>
     /// <returns>Whether every form refuses it with <see cref="RangeInvalid"/>.</returns>
     public static bool IsRangeInvalid(PostSourceRunQuery query)

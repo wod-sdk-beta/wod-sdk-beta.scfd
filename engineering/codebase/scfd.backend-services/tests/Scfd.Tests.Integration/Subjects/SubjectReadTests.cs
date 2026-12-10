@@ -17,9 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.Subjects;
 
-/// <summary>The subject reads (step D) over PostgreSQL on subjects resolution made from scripted extraction rows: an
-/// event's years and every source's posts per year, the calendar with its predicted run, the change feed every change
-/// appends to and its replaying cursor.</summary>
+/// <summary>The subject reads (step D) over PostgreSQL on subjects resolved from scripted extraction rows.</summary>
 public sealed class SubjectReadTests
 {
     private const string Tfw = "Tashkent Fashion Week";

@@ -1,10 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Serializes a host's fetches and keeps the host state the fetcher's politeness policy reads and writes.</summary>
-/// <remarks>A lease holds the host's lock until it is disposed. An unpaced request keeps one lease through its robots read, its
-/// wait, its request and its reply; a paced request (<c>RequestPace</c>) holds one only to reserve its start time and again,
-/// briefly, to record its result, and sends outside the lock. <see cref="InMemoryFetchHostRepository"/> is the default; a host that
-/// needs the state to survive restarts or to be shared by workers registers its own repository before <c>AddSourceCollection</c>.</remarks>
+/// <summary>Serializes a host's fetches and keeps the host state the politeness policy reads and writes.</summary>
+/// <remarks>Register your own before <c>AddSourceCollection</c> for restart-proof or shared state.</remarks>
 public interface IFetchHostRepository
 {
     /// <summary>Waits for the host's lock and returns a lease over its state.</summary>
@@ -17,7 +14,7 @@ public interface IFetchHostRepository
 /// <summary>Owns a host's lock until its asynchronous disposal.</summary>
 public interface IFetchHostLease : IAsyncDisposable
 {
-    /// <summary>Gets the host state, read when the lease was acquired; changes persist on <see cref="SaveAsync"/>.</summary>
+    /// <summary>Gets the host state as read at acquisition; changes persist on <see cref="SaveAsync"/>.</summary>
     FetchHostState State { get; }
 
     /// <summary>Persists the changes made to <see cref="State"/>.</summary>
@@ -45,10 +42,10 @@ public sealed class FetchHostState
     /// <summary>Gets or sets the earliest start of the next request to the host.</summary>
     public DateTimeOffset NextAllowedAt { get; set; }
 
-    /// <summary>Gets or sets the host's own permission: <c>open</c> or <c>granted</c> allow a fetch, any other value refuses it.</summary>
+    /// <summary>Gets or sets the host's own permission; only <c>open</c> or <c>granted</c> allows a fetch.</summary>
     public string Permission { get; set; } = "open";
 
-    /// <summary>Gets or sets the permission of the nearest operator host policy, read like <see cref="Permission"/>.</summary>
+    /// <summary>Gets or sets the nearest operator policy's permission, read like <see cref="Permission"/>.</summary>
     public string PolicyPermission { get; set; } = "open";
 
     /// <summary>Gets or sets the end of the wait a <c>Retry-After</c> asked for.</summary>

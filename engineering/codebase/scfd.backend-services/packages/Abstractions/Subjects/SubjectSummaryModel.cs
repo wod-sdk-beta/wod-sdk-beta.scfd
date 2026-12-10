@@ -24,14 +24,13 @@ public sealed record SubjectSummaryModel
     /// <summary>Gets its status: <c>active</c>, or <c>sold</c> or <c>withdrawn</c> for a listing.</summary>
     public required SubjectStatus Status { get; init; }
 
-    /// <summary>Gets how often an event runs: <c>annual</c>, <c>semiannual</c>, <c>quarterly</c>, <c>monthly</c>,
-    /// <c>irregular</c> or <c>unknown</c>.</summary>
+    /// <summary>Gets how often an event runs.</summary>
     public required CadenceType CadenceType { get; init; }
 
-    /// <summary>Gets how similar its name or an alias is to the query, 0 to 1; null when the search had no query.</summary>
+    /// <summary>Gets how similar its name or an alias is to the query, 0 to 1; null without a query.</summary>
     public decimal? Score { get; init; }
 
-    /// <summary>Gets the years it has an occurrence or a bound post in, earliest first, predicted ones marked.</summary>
+    /// <summary>Gets the years it has an occurrence or a bound post in, earliest first.</summary>
     public required IReadOnlyList<SubjectYearSummaryModel> Years { get; init; }
 
     /// <summary>Gets the predicted next start, when the cadence predicts one.</summary>

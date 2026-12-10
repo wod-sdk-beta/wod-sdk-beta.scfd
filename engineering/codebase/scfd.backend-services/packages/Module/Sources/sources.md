@@ -17,7 +17,7 @@ implementation. Post publishers and display names are the registry's (`Registrat
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention
-  (`PostSourceSummaryRules.NeedsAttention`: its newest finished run failed — the summary's `stageFailed` item; a late
+  (`PostSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a late
   schedule does not count); else `healthy` when a section collects; else `idle`
   (`PostSourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
   read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
@@ -52,5 +52,33 @@ implementation. Post publishers and display names are the registry's (`Registrat
 - Processed post (`ModulePostSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
   (`@only`), so a post another source holds or one with no tags row is not found. `EvidenceOf` reads the quotes from the
   stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and
-  `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty is left out. Each pass's
-  `inferenceId` is the row's stored `inference_id`.
+  `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty (a repaired or dropped one)
+  is left out. Each pass's `inferenceId` is the row's stored `inference_id`.
+- The overview is one query per table for the whole container, so it costs the same few round trips however many sources
+  it holds; it reads the run, post and delivery tables whether or not the host registers their brokers.
+- The overview's state and the summary's sections share `SectionStages`, so a failed stage means the same in both;
+  `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query; `SectionCountsAsync` counts a
+  section's backlog (queued and failed) by the stage list's own count.
+- `LastPostFollowUpCapturesAsync` takes each source's newest run of the kinds across its pipelines, with `successful`
+  the newest completed or partial one (`PostSourceCollectionSelection.IsSuccessful`); `SummaryRunsAsync` reads the runs
+  needing attention in the window by `RunAttention.IsMatch`, as the store repeats it, and the last successful details
+  run, the overview's `lastSuccessfulPostFollowUpCapture`; `RunReadProjection.Captured` prefers the new-post count to
+  the capture count.
+- `PostSourceOverviewRules.SeriesStart` is midnight UTC `OverviewDays` − 1 days before today; `DailySeries` drops days
+  outside the window and counts a missing day zero; a host's pause that has ended reads as none, its stored pause reason
+  reads in snake_case or in the member name an older writer left, and a lane backs off only for a challenge it recorded.
+- Post list reads: a scan of every post (no ids, no exact post, no media) starts from the source's links
+  (`PostSourceLinksStart`: each post's first link by `first_seen_at`, then id, the row `PostsStart`'s lateral join
+  picks, so both starts select the same posts with the same link); a newest-first list, named posts and one exact post
+  start from the posts; without media the event dates, images and places are left out. A filtered page reads over one
+  repeatable-read snapshot: a scan of every post feeds the selection, which settles the page, and the page's posts are
+  then read again with their images, listings and event dates. A list scan's estimate passes the JIT thresholds, so
+  `WithoutJitAsync` turns JIT off for the transaction.
+- Processed page reads in two phases over one snapshot: `ProcessedScanSql` gives the general filter set every processed
+  post's filter, sort and facet fields, each with the subject type of the tags answer it picks (the done answer about
+  the current title and text, else the newest done one; the content hash is worked out only for a post with more than
+  one done answer); then `ProcessedSql` reads the page's posts in full, in the page's order, with the extraction of the
+  tagged type about that answer's content, newest first seen first. `ProcessedCountsAsync` counts the source's
+  non-merged posts with a completed `scfd.post_tags` row, the rule the unfiltered total uses.
+- `ProcessedAnswerText.StoredKind` reads text naming no kind, comma-separated names included, as other; a listing
+  price's currency shows in capitals, none for an unsure one (an answer of the first version wrote the code itself).

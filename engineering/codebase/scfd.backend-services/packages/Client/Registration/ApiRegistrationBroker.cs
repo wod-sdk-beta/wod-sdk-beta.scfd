@@ -14,9 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
 
 /// <summary>Integrates the running SCFD service's registration API.</summary>
-/// <remarks>Maps the service's problems back onto the contract: 400 → <c>Validation</c>, 401 → <c>Unauthorized</c>,
-/// 403 → <c>Forbidden</c>, 404 → <c>NotFound</c>, 409 → <c>Conflict</c>; an unreachable or failing service is
-/// <c>ExternalUnavailable</c>.</remarks>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/packages/Client/README.md</c>.</remarks>
 internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBroker
 {
     /// <inheritdoc />

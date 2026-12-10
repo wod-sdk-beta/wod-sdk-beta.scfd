@@ -24,6 +24,11 @@ matching the platform's pattern, and the suffix: no query, fragment or other seg
 package, so it still references the kernel alone; the FluentValidation rule over them is
 [`WoW2.Sdk.Beta.Be.SocialMedia.Validation`](../Validation/README.md).
 
+- The address has no query, fragment or trailing slash, except Instagram's own trailing `/`; a Telegram address has no `/s/` preview segment.
+- A handle is written without `@`; a WhatsApp channel id keeps the case WhatsApp issues.
+- `AllowsReadMethod` is false for any other pair, an undefined type or an undefined read method; `Matches` is false for a query, a fragment or another segment.
+- `Describe()` returns text such as `https://x.com/{handle} where the handle matches ^[a-z0-9_]{1,15}$`.
+
 The package is bound for its own social media repo. Until that repo exists it lives in the SCFD repository under
 `to-extract/social-media/`, is packed and published on SCFD's `be-v*` line, and is read by SCFD (never the other way).
 

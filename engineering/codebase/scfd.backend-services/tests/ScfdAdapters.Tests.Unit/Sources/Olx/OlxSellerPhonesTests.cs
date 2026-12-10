@@ -11,8 +11,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 
-/// <summary>Reads an OLX ad through the real reader and extractor, to show that the phones a seller published in the display name,
-/// the listing attributes and a <c>tel:</c> link reach the post's contacts as plain E.164 text. The numbers are invented.</summary>
+/// <summary>An OLX ad through the real reader and extractor: seller phones reach the contacts as E.164.</summary>
 public sealed class OlxSellerPhonesTests
 {
     private const string Ad = "https://www.olx.uz/d/oz/obyavlenie/desk-IDAb12.html";

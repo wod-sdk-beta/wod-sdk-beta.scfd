@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
-/// <summary>Turns a fetched or rendered page into a collected page: availability evidence, the reader, the required fields,
-/// the shell check. An ad page the reader refuses is gone when the availability evidence says it was removed.</summary>
+/// <summary>Turns a fetched or rendered page into a collected page through the reader and its checks.</summary>
 internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
@@ -77,8 +76,7 @@ internal static class PageReading
         return new() { OutcomeType = FetchOutcomeType.Ok, Document = document, Read = parsed.Value, ResourceUsage = resourceUsage };
     }
 
-    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most 300 characters; the text matches
-    /// SCFD's step broker.</summary>
+    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most 300 characters.</summary>
     private static string ParseFailure(string? reason)
     {
         string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))

@@ -13,9 +13,8 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-/// <summary>Applies a marketplace profile: the consumer's tenant, sources by marketplace and intake mode,
-/// one pipeline and one listing subscription per saved search, and the consumer's key. Existing rows and operator settings
-/// are kept.</summary>
+/// <summary>Applies a marketplace profile: its tenant, sources, per-search pipelines, subscriptions and key.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Module/module.md</c>.</remarks>
 public sealed class MarketplaceProvisioner
 {
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
@@ -26,13 +25,12 @@ public sealed class MarketplaceProvisioner
     private readonly IPostSourceCatalogRecords? records;
     private readonly MarketplaceRegisteredSites registered;
 
-    /// <summary>Composes setup over the registry, the host's publisher declarations, delivery and the instance's catalog
-    /// records. Internal: publishers are declared inside the host only, so DI builds the provisioner.</summary>
+    /// <summary>Composes setup over the registry, the host's declarations, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
     /// <param name="declarations">The host's publisher and source declarations.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
-    /// <param name="registered">The sites setup provisions, or none for the instance's (<see cref="MarketplaceRegisteredSites.Current"/>).</param>
+    /// <param name="registered">The sites to provision, or none for the instance's set.</param>
     internal MarketplaceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
         IPostSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
     {
@@ -43,30 +41,17 @@ public sealed class MarketplaceProvisioner
         this.registered = registered ?? MarketplaceRegisteredSites.Current;
     }
 
-    /// <summary>Creates what the profile names and is missing, for the registered sites only (<see cref="MarketplaceRegisteredSites"/>):
-    /// a search on a site outside the set is left alone. Schedules start disabled unless requested; a request also
-    /// switches on the profile's cadences of pipelines that already exist, keeping an operator-tuned interval.</summary>
-    /// <remarks>Repeat calls reuse identities and issue no key unless <paramref name="keys"/> asks. Call setup through one
-    /// operator host at a time; the registry rejects conflicting creates. Collected sources start closed to models
-    /// (<see cref="ModelProcessingModeType.Off"/>); <paramref name="modelProcessing"/> sets the mode of every collected source, new or
-    /// existing, as <c>ocharo setup --model-processing</c> does, and without it an existing source keeps the mode it has.
-    /// <paramref name="allowAi"/> alone is the older switch: it opens a closed collected source to
-    /// <see cref="ModelProcessingModeType.Auto"/> and never changes a <c>manual</c> or <c>auto</c> one. Import-only sources keep their
-    /// submitter-consent posture and their mode.</remarks>
+    /// <summary>Creates what the profile names and is missing, for the registered sites only.</summary>
+    /// <remarks>Repeat calls reuse identities and issue no key unless <paramref name="keys"/> asks.</remarks>
     /// <param name="profile">The profile to apply.</param>
     /// <param name="enableSchedules">Whether the capture and check cadences run.</param>
     /// <param name="keys">Whether to issue or rotate the consumer's key.</param>
-    /// <param name="allowAi">The older switch that opens closed collected sources to <see cref="ModelProcessingModeType.Auto"/>; with
-    /// <paramref name="modelProcessing"/> it is refused unless that is <see cref="ModelProcessingModeType.Auto"/>.</param>
-    /// <param name="modelProcessing">The model-processing mode to set on the profile's collected sources, or none to keep each as it is.</param>
+    /// <param name="allowAi">The older switch that opens closed collected sources to <c>auto</c>.</param>
+    /// <param name="modelProcessing">The mode for the collected sources, or none to keep each as it is.</param>
     /// <param name="cancellationToken">The token that cancels setup.</param>
-    /// <param name="siteKey">The one site to set up, as the catalog names an entry: only that site's searches, wherever the profile lists
-    /// them, and its entry turns on even when it was off; none sets up the whole profile.</param>
-    /// <param name="recordCatalog">Whether setup stamps the instance's catalog key on the sources it sets up and turns their entries on
-    /// (<c>setup</c>); false leaves both to the caller, as the catalog's own set-up does. Without the instance's catalog records
-    /// (<see cref="IPostSourceCatalogRecords"/>) setup neither stamps nor skips.</param>
-    /// <returns>The IDs, the entries a whole-profile setup skipped because the instance turned them off
-    /// (<see cref="MarketplaceSetup.Skipped"/>), and a key secret only when this call issued one.</returns>
+    /// <param name="siteKey">The one site to set up, as the catalog names an entry, or none for the profile.</param>
+    /// <param name="recordCatalog">Whether setup stamps the catalog key and turns the entries on.</param>
+    /// <returns>The IDs, the skipped entries and a key secret only when this call issued one.</returns>
     public async Task<Result<MarketplaceSetup>> EnsureAsync(MarketplaceProfile profile, bool enableSchedules = false,
         MarketplaceKeyActionType keys = MarketplaceKeyActionType.None, bool allowAi = false, ModelProcessingModeType? modelProcessing = null,
         CancellationToken cancellationToken = default, string? siteKey = null, bool recordCatalog = true)
@@ -179,8 +164,7 @@ public sealed class MarketplaceProvisioner
     }
 
     /// <summary>Reads what setup owns for a profile, writing nothing.</summary>
-    /// <remarks>A tenant setup has not created answers <c>NotFound</c>; a search without a pipeline reads as a
-    /// row with no pipeline.</remarks>
+    /// <remarks>Answers <c>NotFound</c> for a tenant setup has not created.</remarks>
     /// <param name="profile">The profile to read.</param>
     /// <param name="cancellationToken">The token that cancels the read.</param>
     /// <returns>The tenant and one row per search.</returns>
@@ -215,8 +199,7 @@ public sealed class MarketplaceProvisioner
         catch (ProvisioningFailure failure) { return Result<MarketplaceStatus>.Fail(failure.Error); }
     }
 
-    /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console; an
-    /// operator's name or publisher is kept, and a collected source takes the requested model-processing mode.</summary>
+    /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console.</summary>
     private async Task<PostSourceModel> EnsurePostSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
@@ -266,8 +249,7 @@ public sealed class MarketplaceProvisioner
         }, cancellationToken));
     }
 
-    /// <summary>Finds the stored source of a site: the one with the site's source key, else the web source at the site's host that is
-    /// read the same way and is import-only exactly when the site is.</summary>
+    /// <summary>Finds the stored source of a site by its source key, else by host, read method and mode.</summary>
     /// <param name="sources">The stored sources.</param>
     /// <param name="site">The marketplace site.</param>
     /// <returns>The source, or none when the site has none yet.</returns>
@@ -282,14 +264,12 @@ public sealed class MarketplaceProvisioner
                     : item.Permission != PostSourcePermission.Restricted && item.ReadMethod == site.ReadMethod));
     }
 
-    /// <summary>Gets the permission a site's source registers with: restricted for an import-only site, else open.</summary>
+    /// <summary>Gets the permission a site's source registers with: restricted if import-only, else open.</summary>
     /// <param name="site">The marketplace site.</param>
     internal static PostSourcePermission PermissionOf(MarketplaceSite site) =>
         site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open;
 
-    /// <summary>Builds the declaration specification of a site's source: a web source at the site's root, read by the
-    /// site's read method; an import-only site's source sits at <c>/import</c>, so it does not share an address with the collection
-    /// source of the same host.</summary>
+    /// <summary>Builds a site's source spec: a web source at its root, or <c>/import</c> if import-only.</summary>
     /// <param name="site">The marketplace site.</param>
     internal static PostSourceSpec SpecOf(MarketplaceSite site) => new()
     {
@@ -301,7 +281,7 @@ public sealed class MarketplaceProvisioner
         ReadMethod = site.ReadMethod,
     };
 
-    /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked, and reports the newest active one.</summary>
+    /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked; reports the newest active.</summary>
     private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(Guid tenantId, string consumer, MarketplaceKeyActionType action,
         CancellationToken cancellationToken)
     {

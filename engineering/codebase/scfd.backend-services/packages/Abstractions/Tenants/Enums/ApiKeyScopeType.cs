@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
 
 /// <summary>Refers to what a tenant's API key may do.</summary>
-/// <remarks>The wire strings are <see cref="ScfdScopeConstants.TenantScopes"/>; a tenant key never holds an operator
-/// scope.</remarks>
+/// <remarks>The wire strings are <see cref="ScfdScopeConstants.TenantScopes"/>.</remarks>
 [JsonConverter(typeof(PascalCaseEnumConverter<ApiKeyScopeType>))]
 public enum ApiKeyScopeType
 {

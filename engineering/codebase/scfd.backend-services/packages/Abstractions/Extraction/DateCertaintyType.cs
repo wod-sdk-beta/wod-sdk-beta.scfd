@@ -6,6 +6,6 @@ public enum DateCertaintyType
     /// <summary>The post states the date.</summary>
     Stated,
 
-    /// <summary>The date is estimated from the post, such as from a weekday or "next month", by a model's reading.</summary>
+    /// <summary>The date is estimated from the post, such as from a weekday or "next month".</summary>
     Estimated,
 }

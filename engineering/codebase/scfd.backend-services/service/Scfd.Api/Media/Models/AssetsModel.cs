@@ -1,6 +1,6 @@
 namespace Scfd.Api.Media.Models;
 
-/// <summary>Represents what the store holds for the image copies and linked posts of one source, or of every listed source at once.</summary>
+/// <summary>Represents the store's image copies and linked posts of one source, or of every listed source.</summary>
 internal sealed record AssetsModel
 {
     /// <summary>Gets the image jobs.</summary>
@@ -15,7 +15,7 @@ internal sealed record AssetsModel
     /// <summary>Gets the images not copied and waiting.</summary>
     public required long Deferred { get; init; }
 
-    /// <summary>Gets the images by their recorded outcome, <c>unrecorded</c> for an attempt older than the outcome column or not yet made.</summary>
+    /// <summary>Gets the images by recorded outcome; <c>unrecorded</c> for an attempt with none.</summary>
     public required SortedDictionary<string, long> ByOutcome { get; init; }
 
     /// <summary>Gets the copied images whose size is known.</summary>

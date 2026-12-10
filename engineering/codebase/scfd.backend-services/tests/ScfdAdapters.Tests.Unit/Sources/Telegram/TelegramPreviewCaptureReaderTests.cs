@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Telegram;
 
-/// <summary>Reads synthetic preview pages shaped like the markup of <c>t.me/s/{username}</c>, with an invented channel and
-/// invented text. A fixture parse establishes the markup shape, not live access.</summary>
+/// <summary>Reads invented <c>t.me/s/{username}</c> preview pages; a fixture parse is no live access.</summary>
 public sealed class TelegramPreviewCaptureReaderTests
 {
     private const string Channel = "demo_channel";

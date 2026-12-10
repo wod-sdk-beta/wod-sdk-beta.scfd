@@ -9,7 +9,7 @@ import { createScfdIdentity, ScfdIdentityKey } from '../application/identity/Use
 import { ThemeStorageKey } from './theme';
 
 defineOptions({ name: 'AppRoot' });
-/** The classes the console serves, as `## Screens` in the frontend guidelines declares; `AppFrame` follows this class. */
+/** The classes the console serves; `AppFrame` follows the one provided here. */
 provideDeviceTargets([DeviceClass.Phone, DeviceClass.Tablet, DeviceClass.Desktop], TailwindBreakpoints);
 const demo = import.meta.env.MODE === 'demo';
 const identity = createScfdIdentity(!demo);

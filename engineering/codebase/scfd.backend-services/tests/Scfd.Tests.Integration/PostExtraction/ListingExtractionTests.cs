@@ -21,9 +21,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace Scfd.Tests.Integration.PostExtraction;
 
-/// <summary>An OLX ad through both passes over PostgreSQL with a scripted model: the phone never reaches a prompt, the listing prompt
-/// receives the ad's attributes, its section key and its seller category, an eval subject resolves the same inputs, and a quote
-/// copied from the attributes backs a rental term. The ad, its numbers and its attributes are invented.</summary>
+/// <summary>An OLX ad through both passes over PostgreSQL with a scripted model; the ad is invented.</summary>
 public sealed class ListingExtractionTests
 {
     private const string Title = "2-комнатная квартира, Чиланзар";
@@ -112,7 +110,7 @@ public sealed class ListingExtractionTests
         var host = await TagsHost.StartAsync(enabled: true, configure: services =>
         {
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [PostExtractionTests.Want("listing", "real-estate")]);
-            // The OLX reader's field map reads the ad's attributes and seller; only the catalog below names its sections.
+            // The OLX field map reads the ad's attributes and seller; only the catalog below names its sections.
             services.AddSingleton<IListingFieldMap>(new OlxSourceAdapter());
             if (withCatalog)
                 services.AddSingleton<ISourceAdapter>(new OlxCatalog());
@@ -214,7 +212,7 @@ public sealed class ListingExtractionTests
     private static string Render(string template, IReadOnlyDictionary<string, string?> variables) =>
         Regex.Replace(template, @"\{\{\s*(?<name>[A-Za-z0-9_.\-]+)\s*\}\}", match => variables[match.Groups["name"].Value] ?? "");
 
-    /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares its three catalog sections.</summary>
+    /// <summary>Stands in for the OLX adapter: serves <c>olx.uz</c> and declares its three catalog sections.</summary>
     private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
         public string Key => "olx_uz_website";

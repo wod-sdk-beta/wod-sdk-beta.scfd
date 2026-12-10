@@ -16,8 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
-/// <summary>Exposes the console's Sources reads inside the containers a caller may see: the overview, a source's summary and
-/// publishers take <c>pipelines:read</c>, a source's posts and a post's revisions take <c>posts:read</c>.</summary>
+/// <summary>Exposes the console's Sources reads inside the containers a caller may see.</summary>
 [ApiController]
 public sealed class PostSourceOverviewController(ISender sender, CallerResolver callers) : ControllerBase
 {
@@ -36,8 +35,7 @@ public sealed class PostSourceOverviewController(ISender sender, CallerResolver 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a visible source's Overview tab summary: what needs the operator, each section's available stages now
-    /// and next, and its activity by UTC day over 53 weeks.</summary>
+    /// <summary>Reads a visible source's Overview tab summary.</summary>
     /// <param name="postSourceId">The source.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Summary)]
@@ -89,8 +87,7 @@ public sealed class PostSourceOverviewController(ISender sender, CallerResolver 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Queries one page of the visible source's processed posts with the Posts query's search, filters and
-    /// order: tags and extraction summary, with each answer's provider, model, prompt version, cost and latency.</summary>
+    /// <summary>Queries one page of the visible source's processed posts, as the Posts query does.</summary>
     /// <param name="postSourceId">The source.</param>
     /// <param name="query">The search, filters, order and page request.</param>
     /// <param name="ct">The token that cancels the request.</param>
@@ -108,8 +105,7 @@ public sealed class PostSourceOverviewController(ISender sender, CallerResolver 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads one processed post of the visible source in full: the post as the list shows it, the quotes behind its
-    /// extracted fields and each AI pass with its inference id.</summary>
+    /// <summary>Reads one processed post of the visible source in full.</summary>
     /// <param name="postSourceId">The source.</param>
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the request.</param>
@@ -126,8 +122,7 @@ public sealed class PostSourceOverviewController(ISender sender, CallerResolver 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a visible post's revisions, newest first; the container may be named, else the caller's visible
-    /// containers are searched.</summary>
+    /// <summary>Lists a visible post's revisions, newest first.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + PostRouteConstants.Posts + "/{postId:guid}/" + PostSourceRouteConstants.Revisions)]

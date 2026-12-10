@@ -39,11 +39,7 @@ import { PostDateKind } from './PostDateKind';
 
 import { PostTimestampKey } from './PostTimestampKey';
 
-/**
- * The captured post, with shared provenance and the evidence sections selected by its source registry. On a wide page
- * the photos and the listing's facts fill the main column and the offer, place, capture and revisions sit beside them;
- * the processing answers live on the processed post, which the header links when it exists.
- */
+/** The captured post, with shared provenance and the evidence sections its source registry selects. */
 defineOptions({ name: 'PostPanel' });
 const props = defineProps<{ postSourceId: string; postId: string }>();
 const session = useScfdConsole();
@@ -210,10 +206,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
         Removed from the source: its last check found no live link. SCFD keeps the post as it was collected.
       </p>
 
-      <!--
-        Wide: the main column (photos, then the facts) beside a 22rem side column that spans both rows; the second row
-        takes the side column's extra height, so the facts follow the photos directly. Narrow: one column, photos first.
-      -->
+      <!-- Wide: the main column beside a 22rem side column spanning both rows. Narrow: one column, photos first. -->
       <div
         class="grid min-w-0 items-start gap-5"
         :class="hasMain && '@5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:grid-rows-[auto_1fr]'"

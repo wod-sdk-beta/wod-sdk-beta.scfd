@@ -3,11 +3,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-/// <summary>Names one internal category of OLX.uz, the curated set a product picks from; each member's summary is its English
-/// label.</summary>
-/// <remarks>A member's parent and the OLX categories it merges are its <c>[ParentCategory]</c> and
-/// <c>[ExternalCategories]</c>. A deal is a child, such as <c>RealEstateApartmentsRental</c>. Stored and sent by
-/// name.</remarks>
+/// <summary>Names one internal category of OLX.uz; each member's summary is its English label.</summary>
+/// <remarks>A deal is a child category, such as <c>RealEstateApartmentsRental</c>.</remarks>
 [JsonConverter(typeof(JsonStringEnumConverter<OlxInternalCategoryType>))]
 public enum OlxInternalCategoryType
 {

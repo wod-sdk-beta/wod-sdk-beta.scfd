@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
-/// <summary>Every Post FollowUp Capture fetch asks for <c>gzip</c> and <c>br</c>, meters the bytes on the wire, and reads the decoded body under the
-/// size limit; the downstream sees the bytes an unencoded reply would have carried.</summary>
+/// <summary>Pins how a fetch asks for, meters and decodes an encoded body.</summary>
 public sealed class FetchEncodingTests
 {
     [Theory]
@@ -279,7 +278,7 @@ public sealed class FetchEncodingTests
         return output.ToArray();
     }
 
-    /// <summary>A private route that is not the host's: what a fixed proxy exit looks like to the fetch handler.</summary>
+    /// <summary>A private route that is not the host's, as a fixed proxy exit looks to the fetch handler.</summary>
     private sealed class ProxyRoutes(HttpMessageHandler handler) : IFetchTransportFactory
     {
         public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>

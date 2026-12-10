@@ -100,10 +100,7 @@ const SocialTypes: readonly string[] = [
   PostSourceType.X,
 ];
 
-/**
- * The words the Sources area speaks: source, publisher, section, collection, subscriber. Every engine term — pipeline, host
- * lane, tenant, scope names — is turned into one of these before it reaches the screen.
- */
+/** The words the Sources area speaks (source, publisher, section, collection, subscriber), never engine terms. */
 
 /** Defines how a source is read, as its icon shows it. */
 export const ReadMethod = {
@@ -162,8 +159,7 @@ export const PostSourceControlLabels = {
   StopFailed: "couldn't stop",
 } as const;
 
-/** One fact of a stacked tooltip, one per line: a `muted` line names the control's action, a `warning` or `danger` one a
- * run that did not succeed. */
+/** One fact of a stacked tooltip, one per line; a `muted` line names the action, `warning` or `danger` a failed run. */
 export interface TipLine {
   text: string;
   tone?: TipTone;
@@ -228,10 +224,7 @@ function endInstant(value?: string) {
   return DateOnlyRegex.test(value) ? new Date(date.getTime() + MillisecondsPerDay) : date;
 }
 
-/**
- * Whether an event the post states is still on: `ongoing` from its start to its end, `finished` after its end. With
- * no stated end it says nothing, since a start alone cannot tell a one-evening show from a month-long exhibition.
- */
+/** Whether a post's event is still on: `ongoing` from its start to its end, `finished` after; no end says nothing. */
 export function timingOf(startsAt?: string, endsAt?: string, now = new Date()): 'ongoing' | 'finished' | undefined {
   const end = endInstant(endsAt);
   if (!end) return undefined;
@@ -240,9 +233,7 @@ export function timingOf(startsAt?: string, endsAt?: string, now = new Date()): 
   return start && start.getTime() <= now.getTime() ? 'ongoing' : undefined;
 }
 
-/**
- * Formats elapsed time for an icon-led label. Counts completed units from minutes through calendar months and years.
- */
+/** Formats elapsed time for an icon-led label, from minutes through calendar months and years. */
 export function ageOf(value?: string, now = new Date(), compact = false) {
   const date = instant(value);
   if (!date) return NoValue;
@@ -270,10 +261,7 @@ export function updatedAtOf(firstSeenAt?: string, lastUpdatedAt?: string) {
   return first && last && last.getTime() - first.getTime() > 60_000 ? lastUpdatedAt : undefined;
 }
 
-/**
- * A collection's next scheduled time, rounded up to the next minute, hour or day. Once it has passed, the compact words
- * read `due`, and `due · 4 min late` from a minute late on.
- */
+/** A collection's next time, rounded up to the minute, hour or day; once passed, `due`, then `due · 4 min late`. */
 export function nextPostFollowUpCaptureWords(value?: string, now = new Date(), compact = false) {
   const due = instant(value);
   if (!due) return compact ? PostSourceControlLabels.NotScheduled : 'No collection scheduled';
@@ -315,10 +303,7 @@ const NextRunLateMinutes = 15;
 /** How long past its time a next run waits before it reads `late`: 15 minutes (ms). */
 export const NextRunLateMs = NextRunLateMinutes * MillisecondsPerMinute;
 
-/**
- * Where a next run stands: `scheduled` while its time is ahead, or when no time is known; `due` once it has passed;
- * `late` from 15 minutes past on. The words stay those of `nextPostFollowUpCaptureWords`.
- */
+/** Where a next run stands: `scheduled` while ahead or unknown, `due` once passed, `late` from 15 minutes past. */
 export function nextRunTiming(value?: string, now = new Date()): NextRunTiming {
   const at = instant(value);
   if (!at) return NextRunTiming.Scheduled;
@@ -343,14 +328,7 @@ type CalendarParts = NonNullable<ReturnType<typeof calendarPartsOf>>;
 const dayKey = (parts: CalendarParts) => (parts.year * 12 + parts.month) * 32 + (parts.day ?? 0);
 const monthName = (parts: CalendarParts) => monthShort.format(new Date(Date.UTC(parts.year, parts.month - 1, 1)));
 
-/**
- * An event's dates as the card writes them: one day `21 Nov`, a range in one month `21–23 Nov`, across months
- * `28 Nov – 2 Dec`. A year appears only when it is not the current one, once, at the end. A range over New Year of
- * under twelve months writes no start year, since the order of the months gives it: `30 Dec – 1 Jan 2027`, or
- * `30 Dec – 1 Jan` when the end is this year. Only a range longer than a year writes both years. A month-only start
- * reads `Nov`; an end before the start, or with no day, is ignored; text that names no date gives nothing. The days
- * are read from the stated text, never shifted into the viewer's time zone.
- */
+/** An event's dates as the card writes them: `21 Nov`, `21–23 Nov`, `28 Nov – 2 Dec`; a year only when not current. */
 export function eventDatesOf(startsAt?: string, endsAt?: string, now = new Date()) {
   const start = calendarPartsOf(startsAt);
   if (!start) return undefined;
@@ -464,10 +442,7 @@ export function reasonWords(reason?: RunReasonType, maxPages?: number) {
   return codeWords(reason);
 }
 
-/**
- * The filter summary's words on the source lists (Sources, Available): `12 of 40 sources`, `12 / 40` when narrow; the
- * clear and filters names stay the SDK's.
- */
+/** The filter summary's words on the source lists: `12 of 40 sources`, `12 / 40` when narrow. */
 export const PostSourceListSummaryLabels = { match: '{matched} of {total} sources' } as const;
 
 /** A source's state, as its pill reads. */
@@ -483,11 +458,7 @@ export function statusWords(status: PostSourcePostFollowUpCaptureStatus | RunMod
   return status === RunStatus.Running ? 'running' : codeWords(status);
 }
 
-/**
- * What the last collection found, as one pill reads: `3 hours ago · +4 new · 23 found`. The pill's icon says `last
- * collection`, `found` counts the links the collection listed and `new` those never seen before. The last label names
- * outcomes such as `partial` or `failed`.
- */
+/** What the last collection found, as one pill reads: `3 hours ago · +4 new · 23 found`. */
 export function lastPostFollowUpCaptureText(collection?: PostSourcePostFollowUpCaptureModel, now = new Date()) {
   if (!collection) return PostSourceControlLabels.NoCollectionYet;
   if (collection.status === RunStatus.Running) return 'collecting now';
@@ -496,10 +467,7 @@ export function lastPostFollowUpCaptureText(collection?: PostSourcePostFollowUpC
   return collection.status === RunStatus.Completed ? found : `${found} · ${statusWords(collection.status)}`;
 }
 
-/**
- * How the last collection ended, when it stopped short: `partial · page limit`; nothing for a clean one. A reason that
- * says the same as the status (`cancelled · cancelled`) is dropped.
- */
+/** How the last collection ended when it stopped short: `partial · page limit`; nothing for a clean one. */
 export function lastPostFollowUpCaptureNote(collection?: PostSourcePostFollowUpCaptureModel) {
   if (
     !collection ||
@@ -618,10 +586,7 @@ export function addressOf(url: string) {
   return url.replace(AddressPrefix, '').replace(TrailingSlash, '');
 }
 
-/**
- * An image address the console may draw: a public web address, or an inline raster or SVG image. Anything else —
- * another scheme, embedded credentials, an unreadable value — gives nothing, so no image block shows.
- */
+/** An image address the console may draw: a public web address or an inline raster or SVG image; else nothing. */
 export function imageSrcOf(value?: string) {
   if (!value) return undefined;
   if (PostSourceAssetPath.test(value)) return value;
@@ -685,10 +650,7 @@ export function shortAgeOf(value?: string, now = new Date()) {
   return minutes < 1 ? 'just now' : spanWords(minutes, false);
 }
 
-/**
- * How long a run took, from its start to its end: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both
- * times are known.
- */
+/** How long a run took: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both times are known. */
 export function tookWords(startedAt?: string, finishedAt?: string) {
   const start = instant(startedAt);
   const end = instant(finishedAt);
@@ -704,10 +666,7 @@ export function dueInWords(value?: string, now = new Date()) {
   return `in ${spanWords(Math.max(1, Math.ceil((date.getTime() - now.getTime()) / MillisecondsPerMinute)))}`;
 }
 
-/**
- * Why a run stopped, only when that says more than its status: a `cancelled` run's `cancelled` reason is dropped, and
- * a `partial` run's `pageLimit` reads `page limit`.
- */
+/** Why a run stopped, only when that says more than its status; `pageLimit` reads `page limit`. */
 export function distinctReasonWords(
   status: PostSourcePostFollowUpCaptureStatus | RunModel['status'],
   reason?: RunReasonType,
@@ -716,21 +675,14 @@ export function distinctReasonWords(
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
 }
 
-/**
- * What an attention row's fact names: its stage and that stage's backlog, split into the items queued and those that
- * failed. Its section is the group heading.
- */
+/** What an attention row's fact names: its stage and that stage's backlog, split into queued and failed items. */
 export interface AttentionNames {
   readonly stage?: string;
   readonly pending?: number;
   readonly failed?: number;
 }
 
-/**
- * One problem in one line, without its section, which heads the row's group: `Post Preview Capture failed · rate limited`,
- * `Post FollowUp Capture backlog · 12 queued · 3 failed`, `3 failures in a row`, `Reading is paused · rate limited`. A
- * reason that says the same as the status is dropped; a backlog names its failed items only when there are some.
- */
+/** One problem in one line, without its section: `Post Preview Capture failed · rate limited`. */
 export function attentionFact(row: PostSourceAttentionModel, names: AttentionNames = {}) {
   const stage = names.stage ?? 'A stage';
   const why = (reason?: string) => (reason ? ` · ${reason}` : '');

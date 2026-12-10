@@ -21,9 +21,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Catalog;
 
-/// <summary>The Ocharo and marketplace catalogs over a real store: setup stamps <c>catalog_key</c> and turns its entries on, a bulk
-/// setup keeps an off entry off, the boot reconcile keeps existing sources on, and turning a <c>new</c> entry on sets it up with
-/// schedules and model processing off.</summary>
+/// <summary>The Ocharo and marketplace catalogs over a real store: setup stamps <c>catalog_key</c>.</summary>
 [Collection(PostSourceDeliveryCollection.Name)]
 public sealed class PostSourceCatalogSetupTests
 {

@@ -5,21 +5,8 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Repairs a model answer's JSON before the strict read, so a value the model is unsure of, or one the enum lacks,
-/// becomes <c>unsure</c> plus a flag instead of discarding the whole answer (scfd-entity-model #9).</summary>
-/// <remarks>
-///   - walks the answer along the answer type's own wire shape, nested objects and lists included, and fixes three things
-///   - an enum value outside the enum becomes the enum's <c>unsure</c> member, else its <c>unknown</c> member, else <c>null</c>
-///     where the field is nullable; with none of these the value stays and the strict read rejects the answer, as before
-///   - in a list, an item outside the enum is dropped, and duplicates are removed
-///   - matching ignores case and the separators <c>-</c>, <c>_</c> and space, so <c>trade fair</c> reads as <c>trade-fair</c>,
-///     silently
-///   - an unknown object property is removed
-///   - every drop and replacement adds a <c>{field, reason, proposed}</c> flag to the answer's own <c>flags</c> list, which
-///     the checks that follow carry on like the model's flags
-///   - a listing minimum-stay claim with an invalid count turns that term unknown and adds a flag
-///   - other wrong types and missing properties go to the strict read
-/// </remarks>
+/// <summary>Repairs a model answer's JSON before the strict read, flagging every repair.</summary>
+/// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
 internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
 {
     internal const string OutsideList = "value outside the list";
@@ -31,8 +18,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
 
     private readonly ConcurrentDictionary<Type, EnumMap> maps = new();
 
-    /// <summary>Returns the JSON to read as <paramref name="answer"/>: <paramref name="output"/> itself when nothing needed
-    /// repair or it is not a JSON object, else the repaired text.</summary>
+    /// <summary>Returns the JSON to read as <paramref name="answer"/>, repaired when it needs it.</summary>
     /// <param name="output">The model's answer.</param>
     /// <param name="answer">The answer record type, read with the wire options.</param>
     internal string Normalize(string output, Type answer)
@@ -57,7 +43,7 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         }
         catch (Exception error) when (error is JsonException or ArgumentException)
         {
-            // Not JSON, or a repeated property name (the node tree throws when it first reads one): the strict read decides.
+            // Not JSON, or a repeated property name: the strict read decides.
             return output;
         }
     }
@@ -249,13 +235,13 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         }
     }
 
-    /// <summary>Holds one enum's wire names by their separator- and case-free key, and the member a stray value becomes.</summary>
+    /// <summary>Holds one enum's wire names by a separator- and case-free key, and its fallback member.</summary>
     private sealed class EnumMap(Dictionary<string, string> members, string? fallback)
     {
-        /// <summary>Gets the member a value outside the enum becomes: <c>unsure</c>, else <c>unknown</c>, else none.</summary>
+        /// <summary>Gets the member a stray value becomes: <c>unsure</c>, else <c>unknown</c>, else none.</summary>
         internal string? Fallback { get; } = fallback;
 
-        /// <summary>Returns the enum member's wire name that <paramref name="text"/> spells, or null for none.</summary>
+        /// <summary>Returns the wire name <paramref name="text"/> spells, or null for none.</summary>
         internal string? Match(string text) => members.GetValueOrDefault(Key(text));
 
         internal static EnumMap Build(Type type, JsonSerializerOptions wire)

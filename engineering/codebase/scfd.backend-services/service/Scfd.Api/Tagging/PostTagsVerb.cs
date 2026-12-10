@@ -11,16 +11,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Api.Tagging;
 
-/// <summary>Operates the Layer 1 post-tags pass: registers its prompt, tags one post, queues stored posts and reports.</summary>
-/// <remarks>
-///   - <c>prompt --file &lt;draft.json | -&gt; [--by &lt;actor&gt;]</c> creates the versioned use case with the code-owned
-///     schema (<c>KeepOutputs</c> true) and saves an immutable version; no prompt text lives in code
-///   - <c>run --post &lt;id&gt; [--dry-run]</c> tags one post and prints the answer; a dry run writes nothing
-///   - <c>backfill [--since &lt;date&gt;] [--limit N] [--source &lt;id&gt;]</c> queues stored posts without a done answer
-///   - <c>report [--since &lt;date&gt;]</c> prints counts, flags, cost and p95 latency as one JSON line, no post text
-///
-/// Comparing the tags with a delivery filter is <c>subscriptions diff</c>, not this verb.
-/// </remarks>
+/// <summary>Operates the Layer 1 post-tags pass: registers its prompt, tags a post, queues posts and reports.</summary>
+/// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Tagging/tagging.md</c>.</remarks>
 public static class PostTagsVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

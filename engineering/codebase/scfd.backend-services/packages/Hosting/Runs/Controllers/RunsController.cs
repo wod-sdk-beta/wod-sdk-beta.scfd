@@ -50,12 +50,11 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads one keyset page of a visible source's runs across its pipelines, newest queued first, with the source's
-    /// run counts per pipeline over its whole history.</summary>
+    /// <summary>Reads one keyset page of a visible source's runs across its pipelines, newest queued first.</summary>
     /// <param name="postSourceId">The source.</param>
     /// <param name="pipelineId">The pipeline whose runs to keep; none keeps every pipeline of the source.</param>
-    /// <param name="isAttentionNeeded">Keep only the runs that need attention (<c>true</c>) or only the others (<c>false</c>).</param>
-    /// <param name="from">Keep the runs that finished at or after this ISO-8601 moment; with <paramref name="to"/>, before it.</param>
+    /// <param name="isAttentionNeeded"><c>true</c> keeps runs needing attention, <c>false</c> the others.</param>
+    /// <param name="from">Keep the runs that finished at or after this ISO-8601 moment.</param>
     /// <param name="to">Keep the runs that finished before this ISO-8601 moment, excluded.</param>
     /// <param name="pageToken">The <c>nextPageToken</c> of the previous page; none reads the first page.</param>
     /// <param name="pageSize">The page size, clamped to 1–100; none takes 30.</param>
@@ -145,7 +144,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Sets the reading pace of a source's host, which every source on that host shares (operator only).</summary>
+    /// <summary>Sets the reading pace of a source's host, shared by every source on it (operator only).</summary>
     [HttpPut("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Reading)]
     [Authorize(Policy = AccessPolicies.ManagePostSources)]
     public async Task<IActionResult> SetReadingPace(Guid postSourceId, [FromBody] SetReadingPaceRequest request, CancellationToken ct)

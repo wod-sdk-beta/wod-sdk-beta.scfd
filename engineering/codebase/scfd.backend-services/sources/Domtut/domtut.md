@@ -17,3 +17,9 @@ disappearance policy. Removed listings redirect to `/404`, which robots.txt disa
 inconclusive; so do unknown layouts, challenges and unrelated redirects. No contact-reveal endpoint is used. The reader is
 also the source's `IChallengeDetector`, joined to the fetch's chain by `AddScfdWebBroker`: a Domtut challenge page pauses
 the host as a challenge, a 200 included.
+
+## Reader notes
+
+- `DomtutUrls` refuses the query fragments Domtut's `robots.txt` disallows (read 2026-11-14): a fetch robots would refuse backs the whole host off.
+- The server-rendered routes are the new-build catalog, its sections (instalments, mortgage, special offers) and the housing-class pages.
+- A challenge page is recognised by its title or challenge form and is a `Challenge` outcome even at 200.

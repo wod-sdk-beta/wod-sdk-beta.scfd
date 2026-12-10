@@ -24,7 +24,7 @@ public static partial class RentalTermsPromptVerb
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    /// <summary>Reads a prompt draft from the named file or standard input and prints its saved version metadata.</summary>
+    /// <summary>Reads a prompt draft from the named file or standard input and prints its saved version.</summary>
     /// <param name="services">The built internal host's services.</param>
     /// <param name="arguments">The arguments after the verb name.</param>
     /// <param name="input">Standard input, used when the file argument is <c>-</c>.</param>

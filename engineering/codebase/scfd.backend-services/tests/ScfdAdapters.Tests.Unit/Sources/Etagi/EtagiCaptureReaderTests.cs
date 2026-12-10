@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Etagi;
 
-// Synthetic fixtures shaped like the live tashkent.etagi.com pages probed on 2026-11-27: server-rendered blocks marked
-// with data-testid, and the page state as JSON in a `var data=` script. No real phone number or name appears here.
+// Synthetic fixtures shaped like tashkent.etagi.com pages probed 2026-11-27: data-testid blocks and a JSON state.
 public sealed class EtagiCaptureReaderTests
 {
     private const string SaleAd = "https://tashkent.etagi.com/realty/100/";

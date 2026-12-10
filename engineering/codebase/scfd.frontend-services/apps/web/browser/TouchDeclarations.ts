@@ -4,10 +4,7 @@ import type { ElementShot, ReachMiss } from './Probe';
 export interface TouchAllowance {
   id: string;
   why: string;
-  /**
-   * The element that changes by its own styles (the origin), or the control that misses its reach; a reach miss also
-   * names the box that scrolls sideways around it (`scroller`).
-   */
+  /** The element that changes by its own styles (the origin), or the control that misses its reach. */
   matches: (
     element: Pick<ElementShot, 'tag' | 'label' | 'role' | 'cls' | 'touchChange'> & { scroller?: string },
   ) => boolean;
@@ -21,10 +18,7 @@ export interface TouchAllowance {
 /** The class only the SDK's `SidebarMenuItem` and `SidebarMenuGroup` rows carry: their drawer touch height. */
 export const SidebarRowClass = 'pointer-coarse:[[data-sidebar-drawer]_&]:h-11';
 
-/**
- * The touch changes our components declare in their docs. Each element carries `data-touch-change` with the kind, so
- * the code, the doc and this list name the same thing.
- */
+/** The touch changes our components declare in their docs, each by its `data-touch-change` kind. */
 export const declared: readonly TouchAllowance[] = [
   {
     id: 'reveal',
@@ -68,10 +62,7 @@ export const declared: readonly TouchAllowance[] = [
   },
 ];
 
-/**
- * The size where the shell itself differs by input, declared in `responsive.md` § Screen classes: a screen under
- * 500px high with a coarse pointer is a phone, with a fine one it is not. Those sizes compare nothing between inputs.
- */
+/** The size where the shell itself differs by input (`responsive.md` § Screen classes); it compares nothing. */
 export const declaredDeviceClass = 'a short landscape screen with a coarse pointer is a phone (responsive.md)';
 
 /** The allowance that lets an origin's changed styles through, if any. `element` is the touch-rules run's. */
@@ -87,10 +78,7 @@ export function allowanceFor(element: ElementShot, changed: readonly string[]): 
   );
 }
 
-/**
- * The allowance that lets a reach miss through, if any. A reach allowance marks a dense list: its controls need only
- * the central 24px square of their own (WCAG 2.5.8 by spacing), never less.
- */
+/** The allowance that lets a reach miss through, if any; a reach allowance marks a dense list. */
 export function reachAllowanceFor(miss: ReachMiss): TouchAllowance | undefined {
   if (!miss.core24) return undefined;
   return declared.find((allowance) => allowance.kind === 'reach' && allowance.matches(miss));

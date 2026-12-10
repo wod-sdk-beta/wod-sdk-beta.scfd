@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Realting;
 
-/// <summary>Synthetic pages shaped like realting.uz markup observed on 2026-11-27; every name, address and number is invented.</summary>
+/// <summary>Synthetic pages shaped like realting.uz markup of 2026-11-27; all names and numbers are invented.</summary>
 internal static class RealtingFixtures
 {
     internal const string SaleAd = "https://realting.uz/property/1001";
@@ -73,7 +73,7 @@ internal static class RealtingFixtures
         <html lang="ru"><body><main><div class="objects-list"><div class="row"></div></div></main></body></html>
         """;
 
-    /// <summary>A sale ad with the JSON-LD graph, a price history, both parameter blocks and the publisher card.</summary>
+    /// <summary>A sale ad: the JSON-LD graph, a price history, both parameter blocks and the publisher card.</summary>
     internal const string SaleDetail = """
         <html lang="ru"><head>
         <meta property="og:url" content="https://realting.uz/property/1001">
@@ -176,7 +176,7 @@ internal static class RealtingFixtures
         </body></html>
         """;
 
-    /// <summary>A rental ad as the live rental pages publish it: no property JSON-LD, an Offer in microdata, a map marker script.</summary>
+    /// <summary>A live-style rental ad: no property JSON-LD, an Offer in microdata, a map marker script.</summary>
     internal const string RentDetail = """
         <html lang="ru"><head>
         <meta property="og:url" content="https://realting.uz/property-to-rent/2002">

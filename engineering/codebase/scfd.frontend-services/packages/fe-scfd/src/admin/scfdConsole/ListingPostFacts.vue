@@ -12,11 +12,7 @@ const PointerTilde = /~0/g;
 /** Every underscore. @internal */
 const Underscores = /_/g;
 
-/**
- * A listing's parsed facts as separate panels -- the unit, the building and its finish, one per feature group, the
- * description and the values needing review -- with no wrapper of their own, so the page's grid places each one. The
- * offer is `ListingOfferPanel` and the place the page's own Place panel.
- */
+/** A listing's parsed facts as separate panels, one per feature group, with no wrapper for the page's grid. */
 defineOptions({ name: 'ListingPostFacts' });
 const props = defineProps<{ listing: ListingProjection; description?: string }>();
 

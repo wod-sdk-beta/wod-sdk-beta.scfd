@@ -6,11 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
-/// <summary>Holds the listing field maps a host's readers declare (<see cref="IListingFieldMap"/>), keyed by source-fields
-/// schema, so listing work reads each site's native fields through that site's own reader.</summary>
-/// <remarks>A host collects every source adapter that implements <see cref="IListingFieldMap"/> and every map registered on its
-/// own; a later map for the same schema wins. A post whose schema no map names has no listing facts, attribute lines or
-/// seller.</remarks>
+/// <summary>Holds the host's <see cref="IListingFieldMap"/> maps, keyed by source-fields schema.</summary>
+/// <remarks>A later map for the same schema wins; a post whose schema no map names has no listing facts.</remarks>
 public sealed class ListingFieldMaps
 {
     private readonly Dictionary<string, IListingFieldMap> maps = new(StringComparer.Ordinal);
@@ -36,8 +33,7 @@ public sealed class ListingFieldMaps
         return services;
     }
 
-    /// <summary>Finds the map for a post's native fields: the <c>source</c> extra's string <c>schema</c> names a map and its
-    /// <c>fields</c> is an object.</summary>
+    /// <summary>Finds the map a post's <c>source</c> extra names by its <c>schema</c>, or null.</summary>
     internal (IListingFieldMap Map, JsonElement PostSource, JsonElement Fields)? Find(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue("source", out var source) && source.ValueKind == JsonValueKind.Object
         && source.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String

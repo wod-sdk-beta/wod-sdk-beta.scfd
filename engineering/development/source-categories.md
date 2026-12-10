@@ -118,6 +118,34 @@ declares its own enums, with the attributes on the members.
   and catalog keys such as `marketplace.olx-uz`. The OLX adapter links to a marketplace site by the site's host
   (`CanServe`), not by key, so the source key rename leaves the link working.
 
+## Lookups and paths
+
+- a route is a path on the source's host (`/nedvizhimost/kvartiry/`); a lookup also takes an absolute URL on the host of
+  the source's URL. The query, the fragment, a trailing `/` and a leading `www.` on the host do not matter
+  (`CategoryPaths.PathOf`).
+  - `CategoryPaths.RelativePathOf` reads a route that names no host: null for an absolute URL, a host or a non-path.
+  - a relative route resolves against one placeholder root, so it reads as the same path whichever source it is bound to.
+- `TryFindExternal(pathOrUrl)` finds the external whose route is the path, or the deepest segment prefix of it; false for a
+  URL on another host.
+- `ExternalsOf(internal)` lists the externals the category and its descendants map: its own, then each child's in member
+  order; each covers its whole route subtree. `RoutesFor` lists their routes as declared.
+- `InternalOf(external)` is the internal leaf that maps the external, else the leaf of its nearest mapped route ancestor;
+  null when neither maps it or the external has no route. An external two internals map belongs to the first in member order.
+- `Routes`, `Parents` and `Mappings` expose the declarations as read, in member order, for the validator: a member without a
+  route has no `Routes` entry, a top category no `Parents` entry, and a `Mappings` list is as written, duplicates kept.
+- each attribute sits on one enum only; the other enum's member carrying one is a declaration-shape error:
+  - `[CategoryRoute]` on an external member.
+  - `[ParentCategory]` on an internal member that has a parent; a top category carries none.
+  - `[ExternalCategories]` on an internal leaf; a parent carries none, since it gets its descendants'.
+- `[ParentCategory]` and `[ExternalCategories]` take `object` arguments to keep a call site short
+  (`[ExternalCategories(OlxExternalCategoryType.Jobs)]`); the registry's constructor checks each is a defined member of
+  the registry's enum.
+- a ref's key is the name of the registry's enum member for its layer. Equality reads the source, the layer and the key
+  alone, ordinally, whatever the runtime type, so a ref equals the same ref read from the wire.
+  - wire form: `{"source":"olx_uz_website","layerType":"internal","key":"RealEstateApartments"}`.
+  - `ToString()`: `{source}:{layer}:{key}`, such as `olx_uz_website:internal:RealEstateApartments`.
+  - the constructor checks no data: a ref read from the wire is valid only after its validator passed it.
+
 ## Where they come from
 
 - must declare a registry's categories in C# only, in its library: the enums `{Registry}ExternalCategoryType` and

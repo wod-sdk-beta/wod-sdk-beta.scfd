@@ -12,22 +12,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <summary>Represents a subject as it was before a change: what the change feed compares against.</summary>
 /// <param name="Status">The subject's status.</param>
 /// <param name="Cadence">The event's cadence.</param>
-/// <param name="Price">The listing's price spread and the event's prices; compared by value, since jsonb reorders keys.</param>
+/// <param name="Price">The price spread and the event's prices, compared by value since jsonb reorders keys.</param>
 /// <param name="Occurrences">Each occurrence's state, by id.</param>
 internal sealed record SubjectSnapshot(SubjectStatus Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
 
-/// <summary>Turns what resolution and the operator's corrections change into the subject change feed
-/// (<c>scfd.subject_events</c>, 015), appended in the changing transaction.</summary>
-/// <remarks>
-///   - a snapshot taken before a change is compared with the rows after it: a new subject is <c>subject.created</c>; a new
-///     real occurrence <c>occurrence.added</c>; a predicted one that turned real <c>occurrence.confirmed</c>; a real one
-///     whose dates, status or place moved <c>occurrence.updated</c>; a new predicted one <c>occurrence.predicted</c>,
-///     naming the prediction it replaces; a prediction gone with no replacement <c>occurrence.removed</c>; the subject's
-///     status, cadence or prices <c>subject.updated</c>
-///   - a merge appends <c>subject.merged</c> for the subject merged away, then the one that stays as compared; a split
-///     appends <c>subject.split</c> for each subject of the pair
-///   - payloads carry names, dates, statuses and places, never post text
-/// </remarks>
+/// <summary>Turns resolution and operator corrections into change feed rows in their transaction.</summary>
+/// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
 internal static class SubjectEventLog
 {
     /// <summary>Takes the state the feed compares a change against.</summary>
@@ -37,7 +27,7 @@ internal static class SubjectEventLog
     /// <summary>Lists the events a change made, in the order a consumer applies them.</summary>
     /// <param name="before">The state before the change; null for a subject the change created.</param>
     /// <param name="subject">The subject after the change.</param>
-    /// <param name="rows">Its occurrences after the change; rows <paramref name="changes"/> removed are skipped.</param>
+    /// <param name="rows">Its occurrences after the change, without those <paramref name="changes"/> removed.</param>
     /// <param name="postId">The post whose resolution made the change.</param>
     /// <param name="at">When.</param>
     /// <param name="changes">The occurrences the change removed; none when null.</param>
@@ -133,7 +123,7 @@ internal static class SubjectEventLog
         return model is { Venue: null, City: null, Country: null } ? null : model;
     }
 
-    /// <summary>Names what moved between two states of one occurrence: <c>dates</c>, <c>status</c>, <c>place</c>.</summary>
+    /// <summary>Names what moved in an occurrence: <c>dates</c>, <c>status</c>, <c>place</c>.</summary>
     internal static List<SubjectEventUpdateType> Updates(OccurrenceModel old, OccurrenceModel now)
     {
         var changes = new List<SubjectEventUpdateType>();

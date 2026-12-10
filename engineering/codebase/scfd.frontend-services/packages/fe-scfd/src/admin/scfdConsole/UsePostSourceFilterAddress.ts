@@ -76,15 +76,7 @@ function windowQuery(): Record<string, string[]> {
   return Object.fromEntries([...new Set(params.keys())].map((key) => [key, params.getAll(key)]));
 }
 
-/**
- * Keeps the source filter bar in its address, Ocharo's `bindAddressFilters` model: it owns `q`, `type`, `section`,
- * `language`, `availability` and `sort` and never touches another key. On mount an address that holds any of them
- * wins (a shared link); otherwise the bar's state — a source's remembered browsing — is written to it. A choice is
- * written at once, replacing the entry so the back button does not step through each click; the address changing
- * (back, a link) is read back. Each side acts only when the other differs, so a write never reads itself back. With
- * the host's Vue Router it goes through the router; without one, through `history.replaceState` and `popstate`.
- * Leaving the page removes the owned keys, so a sibling tab does not inherit them.
- */
+/** Keeps the source filter bar in its address, owning `q`, `type`, `section`, `language`, `availability` and `sort`. */
 export function bindPostSourceFilterAddress(state: PostSourceFilterAddressState): void {
   if (typeof window === 'undefined') return;
   const router = getCurrentInstance()?.appContext.config.globalProperties.$router as AddressRouter | undefined;

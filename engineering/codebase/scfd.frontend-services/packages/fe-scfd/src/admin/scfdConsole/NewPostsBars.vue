@@ -15,12 +15,7 @@ const DefaultBarWidth = 5;
 /** The reach that already fills a coarse-pointer hit area (px). @internal */
 const CoarseReach = 8;
 
-/**
- * Daily post counts as one strip that reads by position, with an immediate date and value readout: the pointer, a tap
- * or the arrow keys pick the day. One target, not one per bar — 14 bars cannot each be 44px wide on a phone — so it is
- * a single tab stop and, under a coarse pointer, an invisible pseudo-element stretches its hit area to at least 44px
- * high while the strip keeps its drawn height, so the layout does not move.
- */
+/** Daily post counts as one strip read by position, with a date and value readout and one tab stop. */
 defineOptions({ name: 'NewPostsBars' });
 const props = withDefaults(
   defineProps<{
@@ -45,7 +40,7 @@ const columns = computed(() =>
   })),
 );
 const last = computed(() => props.values.length - 1);
-/** The coarse-pointer hit area above and below the strip: `-inset-y-2` lifts the default 28px to 44px; another height sets its own. */
+/** The coarse-pointer hit area above and below the strip; another height sets its own. */
 const TouchTarget = 44;
 const hitArea = computed(() => {
   const reach = Math.max(0, Math.ceil((TouchTarget - props.height) / 2));

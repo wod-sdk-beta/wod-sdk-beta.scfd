@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks engine, post and delivery isolation through the real API with background fetching disabled.</summary>
+/// <summary>Checks engine, post and delivery isolation through the real API with background fetching off.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class EngineAccessTests(ScfdApiFixture fixture)
 {

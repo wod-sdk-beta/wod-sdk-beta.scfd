@@ -15,10 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Budget;
 
-/// <summary>The AI spend guard in the passes over PostgreSQL with the real AI module, its inference log and a scripted
-/// caller: every route while open, the last route alone at soft, no claim and no operator run at hard, and the window
-/// that resets. A $0.10 limit with its soft threshold at $0.05 and Haiku priced at $0.10 per million input tokens make
-/// 600,000 input tokens (about $0.06) soft and a second one hard. No live model call.</summary>
+/// <summary>The AI spend guard in the passes over PostgreSQL with the real AI module and a scripted caller.</summary>
 public sealed class SpendGuardTests
 {
     private const string Sonnet = "anthropic/claude-sonnet-5-5";

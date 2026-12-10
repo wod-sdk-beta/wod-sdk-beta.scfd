@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-/// <summary>Writes and reads the store's jsonb columns in the SDK's wire shape, so a column reads as its API model does.</summary>
+/// <summary>Writes and reads the store's jsonb columns in the SDK's wire shape.</summary>
 internal static class StoreJson
 {
     /// <summary>Serializes a value for a jsonb column.</summary>

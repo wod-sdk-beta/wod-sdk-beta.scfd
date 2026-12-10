@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Holds the subject routes, their query parameters and limits, shared by the service and the HTTP client.</summary>
+/// <summary>Holds the subject routes, their query parameters and limits, shared by service and client.</summary>
 public static class SubjectRouteConstants
 {
     /// <summary>Holds the subject collection route: search, and <c>{id}</c> beneath it.</summary>

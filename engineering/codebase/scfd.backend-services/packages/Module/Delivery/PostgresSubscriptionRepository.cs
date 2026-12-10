@@ -16,7 +16,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SubscriptionSelectorState(string Kind, string State, string? Schema, IReadOnlyDictionary<string, string> Context,
     int? SelectorVersion);
 
-/// <summary>Holds the SQL over a subscription: <c>scfd.subscriptions</c>, its selector versions and the tenant it belongs to.</summary>
+/// <summary>Holds the SQL over <c>scfd.subscriptions</c>, its selector versions and its tenant.</summary>
 internal static class PostgresSubscriptionRepository
 {
     /// <summary>The event types that carry a post's content, quoted for an <c>IN</c> list.</summary>
@@ -34,7 +34,7 @@ internal static class PostgresSubscriptionRepository
         return !await reader.ReadAsync(ct) ? null : Map(reader);
     }
 
-    /// <summary>Reads the subscriptions of a tenant, or of every tenant when <paramref name="tenantId"/> is null, oldest first.</summary>
+    /// <summary>Reads a tenant's subscriptions, or all if <paramref name="tenantId"/> is null, oldest first.</summary>
     internal static async Task<List<SubscriptionModel>> ListAsync(NpgsqlConnection connection, Guid? tenantId, CancellationToken ct)
     {
         var subscriptions = new List<SubscriptionModel>();
@@ -75,7 +75,7 @@ internal static class PostgresSubscriptionRepository
             ("filter", declaration.FilterKey),
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", declaration.BackfillSinceUtc?.ToUniversalTime()), ("now", now));
 
-    /// <summary>Inserts a selector subscription at its first version; a taken name raises the unique violation.</summary>
+    /// <summary>Inserts a selector subscription at version 1; a taken name raises the unique violation.</summary>
     internal static async Task InsertSelectorAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id,
         SubscriptionDeclaration declaration, DateTimeOffset? since, string selectorJson, DateTimeOffset now, CancellationToken ct) =>
         await connection.ExecuteAsync(transaction, """
@@ -84,7 +84,7 @@ internal static class PostgresSubscriptionRepository
             """, ct, ("id", id), ("tenant", declaration.TenantId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", selectorJson), ("now", now));
 
-    /// <summary>Reads the live posts a pipeline's source holds, with the url of each link, that were first seen since the lower bound.</summary>
+    /// <summary>Reads the live posts a pipeline's source holds, with link urls, first seen since the bound.</summary>
     internal static async Task<List<(Guid PostId, string Url)>> ReadChannelPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid? pipelineId, DateTimeOffset? sinceUtc, CancellationToken ct)
     {
@@ -120,8 +120,7 @@ internal static class PostgresSubscriptionRepository
         return posts;
     }
 
-    /// <summary>Reads a page of a subscription's events past the cursor, <paramref name="take"/> at most, from the committed
-    /// transactions below the snapshot horizon.</summary>
+    /// <summary>Reads a page of a subscription's events past the cursor, below the snapshot horizon.</summary>
     internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
         long rowId, int take, CancellationToken ct)
     {
@@ -174,7 +173,7 @@ internal static class PostgresSubscriptionRepository
         await connection.ExecuteAsync(transaction, "UPDATE scfd.subscriptions SET selector=CAST(@selector AS jsonb),selector_version=@version WHERE id=@id",
             ct, ("id", id), ("selector", selectorJson), ("version", version));
 
-    /// <summary>Records one selector version in the subscription's history, with the window it re-judged and what that wrote.</summary>
+    /// <summary>Records one selector version in the history, with the window it re-judged and its writes.</summary>
     internal static Task<int> InsertSelectorVersionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, int version,
         string selector, DateTimeOffset? window, (int Considered, int NewMatches, int Unmatched, int Rematched, int Pending) counts, string? updatedBy,
         DateTimeOffset now, CancellationToken ct) =>
@@ -212,7 +211,7 @@ internal static class PostgresSubscriptionRepository
         };
     }
 
-    /// <summary>Reads the tenants of the given subscriptions in one query, keyed by subscription id; a missing id is absent.</summary>
+    /// <summary>Reads the tenants of the given subscriptions in one query; a missing id is absent.</summary>
     internal static async Task<Dictionary<Guid, Guid>> ReadTenantsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] ids, CancellationToken ct)
     {
         var tenants = new Dictionary<Guid, Guid>();
@@ -223,7 +222,7 @@ internal static class PostgresSubscriptionRepository
         return tenants;
     }
 
-    /// <summary>Reads the type of the newest content event the subscription's log holds of the post, or null when it holds none.</summary>
+    /// <summary>Reads the type of the newest content event the log holds of the post, or null when none.</summary>
     internal static async Task<string?> ReadNewestContentTypeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId,
         Guid postId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, $"""
@@ -231,8 +230,7 @@ internal static class PostgresSubscriptionRepository
             ORDER BY id DESC LIMIT 1
             """, ct, ("subscription", subscriptionId), ("post", postId)) as string;
 
-    /// <summary>Reads the live posts a selector subscription would adopt from others: those whose newest content event in one of
-    /// <paramref name="from"/> is not an unmatch, each with whether <paramref name="into"/> already holds it.</summary>
+    /// <summary>Reads the posts <paramref name="into"/> would adopt, flagging those it holds.</summary>
     internal static async Task<List<(Guid PostId, bool IsHeld)>> ReadAdoptionCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid into, Guid[] from, CancellationToken ct)
     {

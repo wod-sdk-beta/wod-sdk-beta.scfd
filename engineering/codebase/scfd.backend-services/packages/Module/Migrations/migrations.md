@@ -6,10 +6,42 @@ pair; a change takes the next free number. Source readers add no schema.
 
 - A file runs in one transaction unless headed `-- @no-transaction`, which `CREATE INDEX CONCURRENTLY` needs. Either
   way every statement can run again, so a rerun after an interrupted run finishes the rest.
+- The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
+
+## Tests
+
 - `Scfd.Tests.Migrations` applies the set to a fresh database, checks it is idempotent, rolls it back and applies it
   again, checks the shapes the lanes rely on, and runs the be sdk lint on every file after 010. The lint wants a file
   to expand only, unless the file says why (`-- lint-allow: <rule> <reason>`), and lock-safe changes on existing tables.
-- The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
+- `MigrationTests` checks the shape SQL `001`, `002`, `006`, `011` to `021` and `032` promise the lanes.
+- `MigratedRowReadTests` migrates rows in the shape `066` left them to the latest schema, reads them back through the
+  app's own brokers and repositories, then rolls back to that shape.
+  - Rows are written by the app at the latest schema; after the rollback to `066` they take the old column names, keys
+    and values, each boolean set away from its default so a lost one shows.
+  - A renamed column the app has no read of is checked by SQL instead.
+  - The `070` to `072` test goes back to `069` over rows that hold every name the three rewrite.
+  - Post search: the source's catalog entry gates the keyword query and the page of evidence; the test turns the entry
+    on for the two reads and off again.
+  - The reads that claim work write, so they follow the rollback check.
+- `074`/`075` fixtures: the nodes are those the Telegram and Instagram readers return today; an Instagram announcement
+  is a schema.org event whose evidence `074` renamed.
+  - The decoy envelope holds the keys' old names where the migration looks for none: another source schema and another
+    node of the extras.
+  - The path walk lists every json and jsonb column of the `scfd` schema as `table.column:path`, each distinct path
+    once, an array index reading as `N`.
+  - The results seed saves a rental-terms result of a link's capture, the saved reading's result with its copy of the
+    reading's listing, and another processor's result with such keys under their old names, which no migration renames.
+- `076`: the test fixture's `DescribeNewPublishers` trigger gives each publisher an older migration files from a source
+  a description, so the forward run reaches `076` with no NULL left on an undeclared key; it works before the table exists.
+- `040`: an exact kebab-case reason in a table's `error` column becomes its camelCase form, a message that only holds
+  one and a missing error stay, and the rollback restores the kebab-case reasons.
+- `080` test fixtures: the eval tables are the AI module's own, cut to the columns the migration reads; host-case is a
+  use case SCFD does not own.
+- Foreign keys dropped in the forward-run fixtures: a row written twice in the migration transaction has its foreign
+  key checked again, so the two such keys go; replica mode skips the others, so a pipeline needs no post source and an
+  event no subscription.
+- Table-name helpers read `table_name` as `ScfdTablesAsync` names it: `scfd.`-qualified from `032` on, `harvest_`-named
+  in `public` below it.
 
 ## Schema
 

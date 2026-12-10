@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Represents a subject with its occurrences by year: the history of an event and its predicted next run.</summary>
+/// <summary>Represents a subject with its occurrences by year: an event's history and its predicted next run.</summary>
 public sealed record SubjectTimelineModel
 {
     /// <summary>Gets the subject's id.</summary>

@@ -54,7 +54,7 @@ public sealed record EtagiSourceFields
     public int? ObjectTypeId { get; init; }
     /// <summary>Gets the provider's ticket type code.</summary>
     public int? TicketTypeId { get; init; }
-    /// <summary>Gets the agency's property record ID (<c>_object_id</c>), which differs from the ad's object ID.</summary>
+    /// <summary>Gets the agency's property record ID (<c>_object_id</c>), not the ad's object ID.</summary>
     [MaxLength(IdLimit)] public string? PropertyId { get; init; }
     /// <summary>Gets the price (<c>price</c>) in <see cref="PriceCurrencyType"/>; per month on a rent ad.</summary>
     public decimal? PriceAmount { get; init; }
@@ -132,7 +132,7 @@ public sealed record EtagiSourceFields
     public bool? ForStudents { get; init; }
     /// <summary>Gets the source's <c>without_furniture</c> flag.</summary>
     public bool? WithoutFurniture { get; init; }
-    /// <summary>Gets the source's <c>komunal_cost</c> flag; the page's utilities wording is in <see cref="Attributes"/>.</summary>
+    /// <summary>Gets the <c>komunal_cost</c> flag; the utilities wording is in <see cref="Attributes"/>.</summary>
     public bool? UtilitiesCost { get; init; }
     /// <summary>Gets the source's <c>komunal_counts</c> (metered utilities) flag.</summary>
     public bool? UtilitiesMeters { get; init; }
@@ -174,7 +174,7 @@ public sealed record EtagiSourceFields
     public int? TimeToMetroMinutes { get; init; }
     /// <summary>Gets the distance to the nearest metro in metres (<c>metro_distance</c>).</summary>
     public int? MetroDistanceMetres { get; init; }
-    /// <summary>Gets the agent's account ID (<c>user_id</c>); the agent's name and photo stay out of the envelope.</summary>
+    /// <summary>Gets the agent's account ID (<c>user_id</c>); the name and photo stay out of the envelope.</summary>
     [MaxLength(IdLimit)] public string? AgentId { get; init; }
     /// <summary>Gets the agency office ID (<c>office_id</c>).</summary>
     [MaxLength(IdLimit)] public string? OfficeId { get; init; }
@@ -192,8 +192,7 @@ public sealed record EtagiSourceFields
     [MaxLength(BreadcrumbLimit)] public required IReadOnlyList<string> Breadcrumbs { get; init; }
     /// <summary>Gets the distinct photo URLs.</summary>
     [MaxLength(ImageLimit)] public required IReadOnlyList<string> ImageUrls { get; init; }
-    /// <summary>Gets every shown characteristic and rental term by its label, each non-null <c>additional_meta</c>
-    /// value as <c>meta.{name}</c>, and any ad property this version does not type as <c>property.{name}</c>.</summary>
+    /// <summary>Gets every characteristic and rental term by its label, plus untyped ad values.</summary>
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
     private static readonly JsonSerializerOptions Wire = new()

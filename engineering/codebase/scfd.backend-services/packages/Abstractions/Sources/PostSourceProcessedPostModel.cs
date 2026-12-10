@@ -47,12 +47,10 @@ public sealed record PostSourceProcessedPostModel
     /// <summary>Gets the first image address, using the private stored copy when available.</summary>
     public string? ImageUrl { get; init; }
 
-    /// <summary>Gets the tags answer the post carries: the done answer about its current title and text, else the
-    /// newest done one, else the newest attempt.</summary>
+    /// <summary>Gets the tags answer the post carries.</summary>
     public required ProcessedTagsModel Tags { get; init; }
 
-    /// <summary>Gets the extraction answer about the same content as <see cref="Tags"/>, for an event or a listing;
-    /// none when no extraction ran.</summary>
+    /// <summary>Gets the extraction answer about the content of <see cref="Tags"/>; none when none ran.</summary>
     public ProcessedExtractionModel? Extraction { get; init; }
 }
 
@@ -80,8 +78,7 @@ public sealed record ProcessedTagsModel
     /// <summary>Gets what the post is about, in a few English words.</summary>
     public string? About { get; init; }
 
-    /// <summary>Gets when the post's subject happens: <c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c> or
-    /// <c>unsure</c>.</summary>
+    /// <summary>Gets when the post's subject happens.</summary>
     public PostTimeframeType? TimeframeType { get; init; }
 
     /// <summary>Gets the title in English.</summary>
@@ -109,7 +106,7 @@ public sealed record ProcessedDomainModel(string Key, string Label, bool IsPrima
 /// <param name="Proposed">The value the model proposed, when it gave one.</param>
 public sealed record ProcessedFlagModel(string Field, string Reason, string? Proposed);
 
-/// <summary>Represents the rule or model that produced a processing answer and any recorded inference metrics.</summary>
+/// <summary>Represents the rule or model that produced a processing answer, with its inference metrics.</summary>
 public sealed record ProcessedAnswerModel
 {
     /// <summary>Gets the rule key when code produced the answer, such as <c>section-implied@1</c>.</summary>
@@ -124,14 +121,13 @@ public sealed record ProcessedAnswerModel
     /// <summary>Gets the prompt version that answered.</summary>
     public int? PromptVersion { get; init; }
 
-    /// <summary>Gets the attempt's cost in micro-USD; none when the host keeps no inference log or the log holds no
-    /// row for the attempt.</summary>
+    /// <summary>Gets the attempt's cost in micro-USD; none when the host's inference log holds no row for it.</summary>
     public long? CostMicroUsd { get; init; }
 
     /// <summary>Gets the attempt's wall-clock time in milliseconds; none as for <see cref="CostMicroUsd"/>.</summary>
     public long? LatencyMs { get; init; }
 
-    /// <summary>Gets the attempt's input tokens, cached ones included; none as for <see cref="CostMicroUsd"/>.</summary>
+    /// <summary>Gets the attempt's input tokens, cached included; none as for <see cref="CostMicroUsd"/>.</summary>
     public long? InputTokens { get; init; }
 
     /// <summary>Gets the attempt's output tokens, reasoning included; none as for <see cref="CostMicroUsd"/>.</summary>
@@ -141,7 +137,7 @@ public sealed record ProcessedAnswerModel
     public required DateTimeOffset AnsweredAt { get; init; }
 }
 
-/// <summary>Represents a post's extraction answer: its use case, its role and a compact summary of what it extracted.</summary>
+/// <summary>Represents a post's extraction answer: its use case, its role and a compact summary.</summary>
 public sealed record ProcessedExtractionModel
 {
     /// <summary>Gets the use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
@@ -154,8 +150,7 @@ public sealed record ProcessedExtractionModel
     /// <summary>Gets why a failed or unavailable answer has no summary.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
 
-    /// <summary>Gets what the post does for its subject: <c>announcement</c>, <c>update</c>, <c>report</c>,
-    /// <c>mention</c> or <c>unsure</c>.</summary>
+    /// <summary>Gets what the post does for its subject.</summary>
     public SubjectRoleType? RoleType { get; init; }
 
     /// <summary>Gets the event summary of a done <c>extract-event</c> answer.</summary>
@@ -214,7 +209,7 @@ public sealed record ProcessedEventSummary
 /// <summary>Represents one run of an event as an extraction answer states it.</summary>
 /// <param name="Starts">The first date.</param>
 /// <param name="Ends">The last date, when stated.</param>
-/// <param name="PrecisionLevel">The finest unit stated: <c>year</c>, <c>month</c>, <c>day</c>, <c>hour</c> or <c>minute</c>.</param>
+/// <param name="PrecisionLevel">The finest unit stated, from <c>year</c> to <c>minute</c>.</param>
 /// <param name="CertaintyType">Whether the post <c>stated</c> the dates or the model <c>estimated</c> them.</param>
 public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, string? PrecisionLevel, string? CertaintyType);
 

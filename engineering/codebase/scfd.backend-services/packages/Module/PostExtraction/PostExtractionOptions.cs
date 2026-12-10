@@ -1,19 +1,16 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the settings for Layer 2 post extraction.</summary>
-/// <remarks>Extraction queues only for the pairs in <see cref="Wanted"/>, only when the host composes the shared AI
-/// module, and only for posts whose title and text come from sources that allow AI.</remarks>
+/// <remarks>Queues only for <see cref="Wanted"/> pairs, with the AI module composed and AI-allowed sources.</remarks>
 public sealed class PostExtractionOptions
 {
-    /// <summary>Gets or sets the (subject type, domain) pairs a subscriber wants extracted, until the subscription selector
-    /// supplies demand; empty queues nothing.</summary>
+    /// <summary>Gets or sets the wanted (subject type, domain) pairs; empty queues nothing.</summary>
     public List<PostExtractionWant> Wanted { get; set; } = [];
 
     /// <summary>Gets or sets the ordered model routes.</summary>
     public string[] Models { get; set; } = [];
 
-    /// <summary>Gets or sets a prompt version to pin per use case; a use case absent here takes its production label,
-    /// else its newest version.</summary>
+    /// <summary>Gets or sets the prompt version pinned per use case.</summary>
     public Dictionary<string, int> PromptVersions { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>Gets or sets how many characters of the post's text the prompt receives.</summary>
@@ -25,7 +22,7 @@ public sealed class PostExtractionOptions
     /// <summary>Gets or sets how long the worker waits when nothing is due.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Gets or sets the base delay before a failed or unavailable answer is retried; it grows with each attempt.</summary>
+    /// <summary>Gets or sets the base retry delay of a failed or unavailable answer; it grows per attempt.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>Gets or sets how long a claim holds a post before another worker may take it.</summary>

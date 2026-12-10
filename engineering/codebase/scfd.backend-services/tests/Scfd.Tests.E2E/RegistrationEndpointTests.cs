@@ -14,8 +14,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The registration API on the wire: the <c>{ data }</c> envelope, camelCase enums, problems, API key scopes and
-/// tenant isolation.</summary>
+/// <summary>The registration API on the wire: <c>{ data }</c> envelope, enums, problems, key scopes, tenancy.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 {
@@ -241,7 +240,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task Capabilities_ShouldReportUnavailable_WhenTheRuntimeHasNoImplementation()
     {
-        // The host registers a reader for every source family it ships (Instagram included, disabled); no reader covers YouTube.
+        // The host registers a reader for every family it ships (Instagram, disabled); none covers YouTube.
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration

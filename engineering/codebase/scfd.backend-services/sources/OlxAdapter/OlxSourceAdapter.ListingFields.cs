@@ -6,8 +6,7 @@ using static WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
 
-/// <summary>Maps an OLX ad's native fields (<c>olx.ad.v1</c>) for listing work: the housing projection from its category path
-/// and its Russian and Uzbek attribute labels, the attribute lines and the seller badge.</summary>
+/// <summary>Maps an OLX ad's <c>olx.ad.v1</c> fields for listing work: housing, attribute lines and seller.</summary>
 public sealed partial class OlxSourceAdapter : IListingFieldMap
 {
     /// <inheritdoc />
@@ -17,8 +16,7 @@ public sealed partial class OlxSourceAdapter : IListingFieldMap
     public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
-    /// <remarks>Reads <c>business</c> or <c>private</c> from the ad's <c>isBusiness</c> flag, else from the seller badge among its
-    /// attributes (<c>Бизнес</c>, <c>Частное лицо</c>, <c>Biznes</c>, <c>Jismoniy shaxs</c>), else <c>unknown</c>.</remarks>
+    /// <remarks>Reads <c>isBusiness</c>, else the seller badge among the attributes, else <c>unknown</c>.</remarks>
     public string Seller(JsonElement fields)
     {
         if (fields.TryGetProperty("isBusiness", out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False)

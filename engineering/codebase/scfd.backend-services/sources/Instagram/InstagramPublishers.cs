@@ -7,8 +7,7 @@ public static class InstagramPublishers
 {
     /// <summary>Names the account an Instagram source's address carries.</summary>
     /// <param name="url">The source's address, <c>https://www.instagram.com/{account}/</c>.</param>
-    /// <returns>The first path segment: the account's username; the host for an address with no path, which is a legacy multi-publisher
-    /// source; empty when there is no absolute address or the path holds more than the account.</returns>
+    /// <returns>The account's username; the host for an address with no path (a legacy source); else empty.</returns>
     public static string HandleOf(Uri? url)
     {
         if (url is not { IsAbsoluteUri: true })
@@ -22,7 +21,7 @@ public static class InstagramPublishers
     /// <summary>Identifies the domain handles used by legacy multi-publisher sources.</summary>
     public static bool IsLegacyDomain(string handle) => handle is InstagramConstants.Host or InstagramConstants.ApexHost;
 
-    /// <summary>Resolves a publisher source's username and public entry URL independently of the provider transport.</summary>
+    /// <summary>Resolves a source's username and public entry URL, independent of the provider transport.</summary>
     public static bool TryReadPostSourceProfile(string handle, out string username, out string profile)
     {
         username = profile = string.Empty;
@@ -34,12 +33,12 @@ public static class InstagramPublishers
         return true;
     }
 
-    /// <summary>Checks a canonical profile against its publisher identity, retaining legacy domain-source compatibility.</summary>
+    /// <summary>Checks a canonical profile against its publisher identity; legacy domain sources still pass.</summary>
     public static bool IsPostSourceMatch(string handle, string profile) => IsLegacyDomain(handle)
         ? new Uri(profile).IdnHost == handle
         : TryReadPostSourceProfile(handle, out _, out string postSourceProfile) && profile == postSourceProfile;
 
-    /// <summary>Returns trimmed, lowercase, unique usernames in stable order; any invalid or reserved name rejects the set.</summary>
+    /// <summary>Returns the trimmed, lowercase, unique usernames; an invalid or reserved one rejects the set.</summary>
     public static IReadOnlyList<string> Normalize(IEnumerable<string>? usernames)
     {
         if (usernames is null)

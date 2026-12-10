@@ -14,12 +14,7 @@ import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 
-/**
- * Who receives posts: the subscribers — the products that follow SCFD — and their subscriptions, each naming the
- * source and section it follows, or the tag or keyword it follows when it has no section, with the date it began. An
- * operator registers a subscriber and subscribes it by choosing a source and one of its sections; nothing here types a
- * URL or a tag. Until the first read lands the lists say they are loading, never that they are empty.
- */
+/** Who receives posts: the subscribers and their subscriptions, each naming the source and section, tag or keyword. */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
 /** Whether the subscriptions read failed, so the list is missing or may be out of date. */
@@ -85,10 +80,7 @@ function followed(pipeline?: string) {
       }
     : undefined;
 }
-/**
- * What a subscription without a section follows, from its filter key (`tag:{tag}`, `keyword:{word}`): a tag or keyword
- * subscription is live, not a removed source.
- */
+/** What a subscription without a section follows, from its filter key (`tag:{tag}`, `keyword:{word}`). */
 function selectionWords(subscription: SubscriptionModel) {
   const key = subscription.filterKey?.trim();
   if (!key) return 'A selection of posts';

@@ -20,7 +20,7 @@ public static class PostSourceSpecs
     /// <param name="host">The site's host name, such as <c>mstar.uz</c>.</param>
     /// <param name="readMethod">The way the site is read; a page by default.</param>
     /// <param name="name">The source's name; the host when omitted.</param>
-    /// <returns>A web specification at <c>https://{host}/</c>; its key and publisher key are those <see cref="PostSourceKeys"/> derives from the host.</returns>
+    /// <returns>A web specification at <c>https://{host}/</c>, keyed by <see cref="PostSourceKeys"/>.</returns>
     public static PostSourceSpec Web(string host, PostSourceReadMethod readMethod = PostSourceReadMethod.Page, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -42,7 +42,7 @@ public static class PostSourceSpecs
     /// <summary>Builds the specification of an Instagram account a test declares.</summary>
     /// <param name="account">The account's name.</param>
     /// <param name="name">The source's name; the account when omitted.</param>
-    /// <returns>An Instagram specification at <c>https://www.instagram.com/{account}/</c>, read through the API.</returns>
+    /// <returns>An Instagram specification at <c>https://www.instagram.com/{account}/</c>.</returns>
     public static PostSourceSpec Instagram(string account, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(account);
@@ -50,8 +50,8 @@ public static class PostSourceSpecs
         return Build(PostSourceType.Instagram, account, PostSourceReadMethod.Api, name);
     }
 
-    /// <summary>Builds the specification of an account on an X, Facebook, WhatsApp, YouTube, Threads or TikTok platform a test declares.</summary>
-    /// <param name="type">The platform's type; not a website, a Telegram channel or an Instagram account, which have their own builders.</param>
+    /// <summary>Builds the specification of an account on another platform a test declares.</summary>
+    /// <param name="type">The platform's type; not a website, a Telegram channel or an Instagram account.</param>
     /// <param name="handle">The account's handle, username or channel id, with or without a leading <c>@</c>.</param>
     /// <param name="name">The source's name; the handle when omitted.</param>
     /// <returns>A specification at the platform's exact address, read by the one method its type allows.</returns>

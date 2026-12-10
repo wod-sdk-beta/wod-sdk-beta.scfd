@@ -3,10 +3,7 @@ import type { FeedbackBus } from '@wow-two-beta/fe/feedback';
 import type { ScfdClient } from '../../kit';
 import { createScfdConsole, provideScfdConsole, type ConsoleNavigation, type ScfdConsole } from './ScfdConsole';
 
-/**
- * Opens one console session and shares it with every SCFD panel inside: the connection, its data
- * on a five-second refresh, and the actions. Key it to start a fresh session.
- */
+/** Opens one console session and shares it with every SCFD panel inside; key it to start a fresh session. */
 defineOptions({ name: 'ScfdConsoleProvider' });
 const props = withDefaults(
   defineProps<{

@@ -42,20 +42,17 @@ public enum DeliveryEventType
     PostUnmerged,
 
     /// <summary>Refers to a purged post, which a consumer must honour.</summary>
-    /// <remarks>Reserved: no step emits it until the retention purge (events-integration #33)
-    /// ships.</remarks>
+    /// <remarks>Reserved: no step emits it until the retention purge (events-integration #33) ships.</remarks>
     [JsonStringEnumMemberName("post.purged")]
     PostPurged,
 
     /// <summary>Refers to a post that came back after it was gone.</summary>
-    /// <remarks>Reserved: a relist reaches subscribers as <see cref="LinkState"/> with state
-    /// <c>relisted</c>.</remarks>
+    /// <remarks>Reserved: a relist reaches subscribers as <see cref="LinkState"/> with state <c>relisted</c>.</remarks>
     [JsonStringEnumMemberName("post.relisted")]
     PostRelisted,
 
-    /// <summary>Refers to a post the subscription holds whose newest revision no longer passes its filter or section.</summary>
-    /// <remarks>It comes once; later revisions that still fail are withheld, lifecycle events still come, and the next revision
-    /// that passes again arrives as <see cref="PostChanged"/>.</remarks>
+    /// <summary>Refers to a held post whose newest revision no longer passes its filter or section.</summary>
+    /// <remarks>It comes once; the next revision that passes again arrives as <see cref="PostChanged"/>.</remarks>
     [JsonStringEnumMemberName("post.unmatched")]
     PostUnmatched,
 }

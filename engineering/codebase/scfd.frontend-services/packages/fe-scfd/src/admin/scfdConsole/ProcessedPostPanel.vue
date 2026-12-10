@@ -40,13 +40,7 @@ import { PostSourceTab } from './PostSourceTab';
 
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 
-/**
- * One post as the AI passes read it, in full: the title with its dates above the page; the photo gallery; every tag;
- * the extraction with each field's value, how sure the answer is, its quotes from the post and its unsure flags; each
- * processing pass with its final call and earlier attempts; and the links to the captured post and the original. The
- * tags and the links sit in a side column beside the post on a wide page and below its header on a narrow one. A
- * section the post has no data for does not show. The card in the Processed tab opens this page.
- */
+/** One post as the AI passes read it, in full: tags, extraction, each processing pass and the links to the post. */
 defineOptions({ name: 'ProcessedPostPanel' });
 const props = defineProps<{ postSourceId: string; postId: string }>();
 const session = useScfdConsole();

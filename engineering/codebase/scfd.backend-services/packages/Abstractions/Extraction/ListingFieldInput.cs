@@ -4,14 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents one native value an <see cref="IListingFieldMap"/> reads: the raw text and where the capture holds it.</summary>
+/// <summary>Represents a native value a listing map reads: the raw text and where the capture holds it.</summary>
 /// <param name="Raw">The value as the source gave it.</param>
-/// <param name="Path">The JSON pointer, under <c>/fields</c> for a native field or <c>/post</c> for the post's own extras.</param>
+/// <param name="Path">The JSON pointer, under <c>/fields</c> for a native field or <c>/post</c> for extras.</param>
 public sealed record ListingNativeValue(string Raw, string Path);
 
-/// <summary>Reads one post's native fields for an <see cref="IListingFieldMap"/>: it finds values by path or by attribute
-/// label, parses them by the shared housing rules and records each value's evidence, the values it could not read and the
-/// quality flags the projection carries.</summary>
+/// <summary>Reads a post's native fields for an <see cref="IListingFieldMap"/>, recording evidence.</summary>
 public sealed partial class ListingFieldInput
 {
     private readonly JsonElement fields;
@@ -106,7 +104,7 @@ public sealed partial class ListingFieldInput
         Record(path, input, "conflictingValue");
     }
 
-    /// <summary>Reads a label through a table of choices built with <see cref="Aliases{T}"/>, recording the result.</summary>
+    /// <summary>Reads a label through a table built with <see cref="Aliases{T}"/>, recording the result.</summary>
     /// <typeparam name="T">The projection enum.</typeparam>
     /// <param name="path">The projection path.</param>
     /// <param name="input">The native label.</param>
@@ -210,8 +208,7 @@ public sealed partial class ListingFieldInput
         return null;
     }
 
-    /// <summary>Reads a ceiling height in metres, centimetres or millimetres, assuming metres or centimetres by size when no
-    /// unit is given.</summary>
+    /// <summary>Reads a ceiling height; a number without a unit is taken as metres or centimetres by size.</summary>
     /// <param name="input">The native value.</param>
     /// <returns>The height in metres, or null when absent or implausible.</returns>
     public decimal? Ceiling(ListingNativeValue? input)
@@ -343,12 +340,11 @@ public sealed partial class ListingFieldInput
         if (property == ListingPropertyType.Apartment && unit.TotalAreaM2 > 5000) Flag("implausibleApartmentArea");
     }
 
-    /// <summary>Adds the features a comma-separated label list names, each once per scope, recording each as evidence.</summary>
+    /// <summary>Adds the features a comma-separated label list names, once per scope.</summary>
     /// <param name="results">The features read so far, which numbers each new feature's path.</param>
     /// <param name="input">The native label list.</param>
     /// <param name="scope">The scope of the listed features.</param>
-    /// <param name="labels">The labels and their feature codes, built with <see cref="Aliases{T}"/>; a pair of labels with a comma
-    /// between them may name one feature.</param>
+    /// <param name="labels">The labels and their feature codes, built with <see cref="Aliases{T}"/>.</param>
     public void AddFeatures(List<ListingFeature> results, ListingNativeValue? input, ListingFeatureScopeType scope,
         IReadOnlyDictionary<string, string> labels)
     {
@@ -376,8 +372,7 @@ public sealed partial class ListingFieldInput
         if (missing) Reject("/features", input, "partiallyUnmappedFeatureLabels");
     }
 
-    /// <summary>Reads the offer's price from an amount, a range and a displayed price, checking them against the post's
-    /// schema.org offer; it records every source it reads and flags each disagreement.</summary>
+    /// <summary>Reads the offer's price from an amount, a range and a display, flagging disagreements.</summary>
     /// <param name="amountValue">The native amount.</param>
     /// <param name="currency">The currency already read, as an ISO code.</param>
     /// <param name="display">The price as displayed, such as <c>500 $</c>.</param>
@@ -439,9 +434,7 @@ public sealed partial class ListingFieldInput
     /// <returns>The period, or null when absent or unmapped.</returns>
     public ListingPeriodType? Period(ListingNativeValue? stated) => Enum("/offers/0/periodType", stated, Periods);
 
-    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c>, <c>сум</c> or the conventional
-    /// units <c>у.е.</c> (also <c>у. е.</c>, <c>уе</c>, <c>y.e.</c>, <c>ue</c>, <c>uye</c>), which Tashkent listings use for US
-    /// dollars; a trailing dot is ignored.</summary>
+    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c> or <c>сум</c>.</summary>
     /// <param name="raw">The native currency.</param>
     /// <returns>The code, or null when unknown.</returns>
     public static string? Currency(string? raw) => SourceCurrencies.Read(raw);
@@ -456,8 +449,7 @@ public sealed partial class ListingFieldInput
         _ => null,
     };
 
-    /// <summary>Normalizes a label for comparison: trimmed, lowercased, single-spaced, <c>ё</c> as <c>е</c> and every
-    /// apostrophe as <c>'</c>.</summary>
+    /// <summary>Normalizes a label for comparison, trimmed, lowercased and single-spaced.</summary>
     /// <param name="value">The label.</param>
     /// <returns>The normalized label; empty for null.</returns>
     public static string AliasKey(string? value) => SourceLabels.Key(value);

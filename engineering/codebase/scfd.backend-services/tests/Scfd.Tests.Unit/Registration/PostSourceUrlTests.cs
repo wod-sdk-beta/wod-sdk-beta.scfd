@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
-/// <summary>A source address is validated strictly and never rewritten: the spec validator accepts the exact form of each type and
-/// refuses every other value as a failure on the address, and the specification builders produce the exact form.</summary>
+/// <summary>A source address is validated strictly and never rewritten: only a type's exact form passes.</summary>
 public sealed class PostSourceUrlTests
 {
     private readonly IValidator<PostSourceSpec> validator =

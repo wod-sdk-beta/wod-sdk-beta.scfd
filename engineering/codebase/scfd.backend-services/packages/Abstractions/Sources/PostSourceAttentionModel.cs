@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one thing on a source that needs the operator, as <see cref="PostSourceSummaryRules.Attention"/> finds it.</summary>
+/// <summary>Represents one thing on a source that needs the operator.</summary>
 public sealed record PostSourceAttentionModel
 {
     /// <summary>Gets what needs the operator.</summary>

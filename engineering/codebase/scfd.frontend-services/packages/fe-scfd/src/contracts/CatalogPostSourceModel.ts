@@ -1,6 +1,6 @@
 import type { PostSourceType } from './RegistrationEnums';
 
-/** Defines where an instance stands with one registered source: `new` was never turned on, `on` collects, `off` was turned off. */
+/** Defines an instance's state with a source: `new` never turned on, `on` collecting, `off` turned off. */
 export const CatalogPostSourceState = {
   /** Refers to the new state. */
   New: 'new',
@@ -34,10 +34,7 @@ export interface CatalogPostSourceSetUpModel {
   readonly name: string;
 }
 
-/**
- * Mirrors `CatalogPostSourceModel`: one source the image registers — a publisher or a site — with whether this instance
- * turned it on. Operators read the whole catalog; the key names the entry, such as `ocharo.afisha`.
- */
+/** Mirrors `CatalogPostSourceModel`: a registered source, keyed `ocharo.afisha`, and whether this instance runs it. */
 export interface CatalogPostSourceModel {
   readonly key: string;
   /** The catalog the entry belongs to: `ocharo` or `marketplace`. */

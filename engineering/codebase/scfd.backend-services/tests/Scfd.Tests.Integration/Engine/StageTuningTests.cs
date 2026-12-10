@@ -12,8 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Exercises a stage's own tuning end to end: the catalog walks, the Post FollowUp Capture batch and budgets, the skipped empty slot and
-/// the claims of a run that fetches in parallel.</summary>
+/// <summary>A stage's own tuning end to end: catalog walks, batch and budgets, empty slots, parallel claims.</summary>
 public sealed class StageTuningTests
 {
     private const string Host = "mstar.uz";
@@ -246,8 +245,7 @@ public sealed class StageTuningTests
     public async Task ParallelRun_ShouldClaimThreeItemsOnOneHostLane_WhileADefaultRunBesideItClaimsItsOne()
     {
         await using var host = await StartAsync();
-        // One shared pool holds one source per site and its ads: the two runs are two pipelines over the one catalog (the second scoped to
-        // its entry page), and the second run queues the five ads the first left.
+        // One shared pool holds one source per site; the two runs are two pipelines over the one catalog.
         var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5, parallel: 3, gapMs: 250)]);
         var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 5)],
             pipelineScope: new() { Url = PublishAds(host, Host, 10) });
@@ -290,8 +288,7 @@ public sealed class StageTuningTests
     public async Task WorkItemsOfAGapOrParallelRun_ShouldCarryTheirPaceInThePlan_AndOtherRunsNone()
     {
         await using var host = await StartAsync();
-        // One shared pool holds one source per site and its ads: the gapped and the parallel run are two pipelines over the one catalog
-        // (the second scoped to its entry page) that queue two ads each, and the plain run reads a second site.
+        // One shared pool holds one source per site; the gapped and parallel runs are two pipelines over one catalog.
         const string plainSite = "plain.mstar.uz";
         var gapped = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null, gapMs: 100), PostFollowUpCapture(batch: 2, gapMs: 250)]);
         var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2, parallel: 3)],
@@ -351,7 +348,7 @@ public sealed class StageTuningTests
     private static IEnumerable<string> PageCalls(EngineHost host) =>
         host.Fetcher.Calls.Where(call => !call.Contains("/events/", StringComparison.Ordinal));
 
-    /// <summary>Publishes a one-page catalog of <paramref name="ads"/> ads for a site; returns the catalog's entry page.</summary>
+    /// <summary>Publishes a one-page catalog of <paramref name="ads"/> ads; returns the entry page.</summary>
     private static string PublishAds(EngineHost host, string site, int ads)
     {
         string entry = $"https://{site}/sitemap.xml";
@@ -371,7 +368,7 @@ public sealed class StageTuningTests
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
     }
 
-    /// <summary>Builds one catalog page: its ads, one line each, and the next page's address unless it is the last.</summary>
+    /// <summary>Builds one catalog page: one line per ad, and the next page's address unless it is the last.</summary>
     private static string CatalogBody(string page, int pages, int perPage, string[]? extra = null, Dictionary<int, string>? modified = null)
     {
         int number = Array.IndexOf(Pages(pages), page) + 1;
@@ -412,7 +409,7 @@ public sealed class StageTuningTests
             if (claimed > 1000) throw new InvalidOperationException("The fixture queue did not drain.");
     }
 
-    /// <summary>Reads the fixture catalog format: <c>listing &lt;url&gt; [lastmod]</c> and <c>next &lt;url&gt;</c> lines.</summary>
+    /// <summary>Reads the fixture's <c>listing &lt;url&gt; [lastmod]</c> and <c>next &lt;url&gt;</c> lines.</summary>
     private sealed class CatalogReader : ICaptureReader
     {
         public string Key => "fixture-catalog";

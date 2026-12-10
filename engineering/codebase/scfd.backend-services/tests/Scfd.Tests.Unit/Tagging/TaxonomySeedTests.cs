@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Unit.Tagging;
 
-/// <summary>The committed IAB 3.1 seed in <c>011-taxonomy</c>: 34 domains, their descendants, nothing of the three
-/// excluded tier-1 entries, and a tree whose every key is a slug path under an existing parent.</summary>
+/// <summary>The IAB 3.1 seed in <c>011-taxonomy</c>: 34 domains and their descendants as slug paths.</summary>
 public sealed partial class TaxonomySeedTests
 {
     private static readonly string[] Domains =

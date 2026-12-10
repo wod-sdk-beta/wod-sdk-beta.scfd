@@ -5,12 +5,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Queues the extractions a selector's new pairs call for, after the selector subscription was created or changed.</summary>
-/// <remarks>It refreshes <see cref="SelectorPostExtractionDemand"/> when that is the registered demand, then, when the host
-/// composes the module's extraction broker, asks it to queue the stored posts
-/// whose done tags match a wanted pair and have no done answer: the posts since the change's window, or every post
-/// for a new subscription. A host without extraction leaves the hook idle; a
-/// refused backfill is logged and never fails the selector write.</remarks>
+/// <summary>Queues the extractions a selector's new pairs call for, after it was created or changed.</summary>
+/// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class SelectorExtractionHook(
     IServiceProvider services,
     ILogger<SelectorExtractionHook> logger) : ISelectorUpdateHook

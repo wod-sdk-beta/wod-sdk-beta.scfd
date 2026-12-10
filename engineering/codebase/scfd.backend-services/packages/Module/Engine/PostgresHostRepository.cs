@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over the hosts the engine paces: <c>scfd.host_lane</c> with its queued work and
-/// <c>scfd.host_state</c>'s reading pace. The fetch lease over the same rows is <c>PostgresFetchHostRepository</c>.</summary>
+/// <summary>Holds the SQL over <c>scfd.host_lane</c> and the reading pace in <c>scfd.host_state</c>.</summary>
 internal static class PostgresHostRepository
 {
     /// <summary>Reads each host lane's pause and failures with the work queued and running on it.</summary>
@@ -33,8 +32,7 @@ internal static class PostgresHostRepository
         return hosts;
     }
 
-    /// <summary>Sets the minimum delay between reads of a host; the host's row is shared by every source and container on the
-    /// host, and the planner creates it the same way.</summary>
+    /// <summary>Sets the minimum delay between reads of a host, shared by every source and container on it.</summary>
     internal static async Task SetMinDelayAsync(NpgsqlConnection connection, string hostKey, int minDelayMs, DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(null,

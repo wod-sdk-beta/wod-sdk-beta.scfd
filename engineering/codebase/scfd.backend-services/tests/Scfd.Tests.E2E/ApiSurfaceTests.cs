@@ -3,8 +3,7 @@ using AwesomeAssertions;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks that an unmatched API route answers the API's own status, never the console's page; the console's
-/// routes and its fallback are ScfdSources.Tests.E2E's <c>ConsoleHostingTests</c>.</summary>
+/// <summary>Checks that an unmatched API route answers the API's own status, never the console's page.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class ApiSurfaceTests(ScfdApiFixture fixture)
 {

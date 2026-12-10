@@ -3,11 +3,7 @@ using AwesomeAssertions;
 
 namespace Scfd.Collection.Tests.Architecture;
 
-/// <summary>
-/// Every enum the Collection family's SCFD assemblies hold ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or
-/// <c>Method</c> (naming convention § Classification names). The assemblies are the <c>WoW.Two.Sdk.Beta.Be.Scfd*</c> ones
-/// this tier's output folder holds: Scfd.Collection and the Sources family it references.
-/// </summary>
+/// <summary>Every Collection family enum ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or <c>Method</c>.</summary>
 public sealed class CollectionEnumNamingTests
 {
     private const string ScfdAssemblyPattern = "WoW.Two.Sdk.Beta.Be.Scfd*.dll";

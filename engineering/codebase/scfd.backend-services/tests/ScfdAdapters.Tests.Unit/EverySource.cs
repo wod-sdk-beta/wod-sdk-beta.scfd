@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>The registered sets with nothing left out, for the tests that exercise setup of a source the instance does not register
-/// today: its reader, pipeline and registry rules stay covered while the instance registers Afisha's and OLX's websites only.</summary>
+/// <summary>The registered sets with nothing left out, for tests of a source the instance does not register.</summary>
 internal static class EverySource
 {
     /// <summary>Gets every Ocharo publisher and every channel type.</summary>

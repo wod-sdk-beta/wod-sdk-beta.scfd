@@ -36,8 +36,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
     };
 
     /// <inheritdoc />
-    /// <remarks>Both catalogs mix property kinds, so each implies only the buying-and-selling or renting-and-leasing node; the
-    /// kind is read from the ad.</remarks>
+    /// <remarks>Each catalog mixes property kinds, so it implies only its deal node; the ad names the kind.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
     [
         Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),

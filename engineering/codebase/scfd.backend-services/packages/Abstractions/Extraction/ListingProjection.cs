@@ -72,10 +72,8 @@ public sealed record ListingProjection
         }
     }
 
-    /// <summary>Reports whether an enum field of a listing value holds a number or comma-separated names, neither of which
-    /// names a member.</summary>
-    /// <remarks><see cref="Read"/> returns no projection for such a value, and the console's post page fails on a number, so
-    /// a writer asks this to reject the listing rather than store it.</remarks>
+    /// <summary>Reports whether a listing enum field holds a number or comma-separated names.</summary>
+    /// <remarks>A writer asks this to reject a listing, as <see cref="Read"/> returns none for it.</remarks>
     /// <param name="value">The contents of a post's listing extra.</param>
     internal static bool HasCombinedOrNumericEnumValue(JsonElement value) =>
         HasCombinedOrNumericEnumValue(value, typeof(ListingProjection));

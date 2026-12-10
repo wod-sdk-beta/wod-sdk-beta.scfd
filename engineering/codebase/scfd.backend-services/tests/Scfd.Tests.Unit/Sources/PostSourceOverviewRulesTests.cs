@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The overview's pure rules: the state order, the 14-day series, a section's collecting switch, the host's
-/// health and the limits an update merges.</summary>
+/// <summary>The overview's pure rules: state order, 14-day series, collecting switch, host health, limits.</summary>
 public sealed class PostSourceOverviewRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 10, 15, 30, 0, TimeSpan.Zero);

@@ -1,6 +1,6 @@
 namespace Scfd.Api.Pipelines.Models;
 
-/// <summary>Represents what a pipeline's runs of one work kind used in a window: their count, requests and bytes.</summary>
+/// <summary>Represents what a pipeline's runs of one work kind used in a window.</summary>
 internal sealed record RunKindTotalsModel
 {
     /// <summary>Gets the work type as stored; text naming no type stays as written.</summary>

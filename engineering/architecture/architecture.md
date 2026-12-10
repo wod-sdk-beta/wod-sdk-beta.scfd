@@ -1,6 +1,6 @@
 # SCFD architecture
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-10*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
@@ -95,3 +95,19 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 - Named adapters implement `IPostSourceConfigurationProvider`: labels, scope schemas and local readiness travel through
   the authorized source-capabilities API; parser and provider implementations and credential values do not.
   Instagram reports configuration-required while its connection is disabled or incomplete.
+
+## service/Scfd.Api
+
+- The host serves the console the image builds into `wwwroot`: its files before routing and authentication, `index.html`
+  for every other unmatched route so a deep link reloads, and a JSON `404` for an unmatched `/api` route, never the page.
+  Without a built console a page route answers `404`.
+- The console shows a post's images from the source's own host while SCFD's copy is pending, so no embedder policy blocks
+  them.
+
+## service/Scfd.RealEstate.Api
+
+- The host applies and checks the `ai` migration set as the owner's instance, never its own, so the schema has one owner
+  and either host may create it first on one database; the owner is `Scfd.Api`, the deployed host, whose `migrate` step
+  and every internal local boot apply the set.
+- The owner instance is the SDK's default: `Migrations:OwnerInstance` when set, else `Scfd.Api@{DEPLOY_ENVIRONMENT}`,
+  `@local` when not deployed.

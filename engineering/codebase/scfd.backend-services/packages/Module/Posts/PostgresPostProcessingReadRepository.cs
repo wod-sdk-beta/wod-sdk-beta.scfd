@@ -7,12 +7,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the read of a post's processor evidence: <c>scfd.processing_results</c> joined to the post's links, their runs and
-/// readings. It spans the posts, processing and run groups, so no group's repository owns it.</summary>
+/// <summary>Holds the read of a post's processor evidence, which spans the posts, processing and run groups.</summary>
 internal static class PostgresPostProcessingReadRepository
 {
-    /// <summary>Reads a post's processor evidence in one read-only snapshot, so the post, its links and their results show as of the
-    /// same moment. The read takes no container lock and no row lock, so it neither waits for the container's writes nor holds them up.</summary>
+    /// <summary>Reads a post's processor evidence in one read-only snapshot, taking no container or row lock.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="postId">The post.</param>
     /// <param name="limit">The most results to read.</param>
@@ -41,7 +39,7 @@ internal static class PostgresPostProcessingReadRepository
             "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
             ct, ("post", postId)) is not null;
 
-    /// <summary>Reads the newest processor results of the post's live links, <paramref name="limit"/> at most, of one source or of all.</summary>
+    /// <summary>Reads the newest processor results of the post's live links, up to <paramref name="limit"/>.</summary>
     private static async Task<List<PostProcessingModel>> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, int limit,
         Guid? postSourceId, CancellationToken ct)
     {

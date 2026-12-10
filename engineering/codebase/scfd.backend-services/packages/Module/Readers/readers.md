@@ -42,3 +42,17 @@ unpaced `HttpClient`.
 - feed-local IDs remain source-local, so a short GUID cannot merge unrelated feeds
 - a response decodes by the charset its header names; the readers register the runtime's code-page provider once, so a
   legacy charset such as `windows-1251` reads, and an unknown one falls back to UTF-8
+
+## Step broker
+
+- a check proves only the page it asked for: the landing compares path and query after normalization, ignoring tracking
+  parameters, the fragment and a trailing slash, never scheme and host (redirects stay on the host); a redirect to a listing or
+  the home page proves nothing about the link
+- a detail page the source marks removed answers 200 with a page its reader refuses, and that retires the link
+- a parse failure carries the reader's own reason on one line within `ReasonLimit` (300) characters
+- a 304 replays the stored body of the last 200 from the address: readers judge it as that 200, so a reader that accepts only
+  200 still reads an unchanged page; the fetch trace and the signal keep the 304
+- an import-only source (restricted permission) has nothing to read, so no generic adapter serves it
+- an ICS `UID` is the origin key only when globally unique (an http, https or urn URI, a GUID, or `local@domain` with a dotted
+  domain); a short id such as `1` stays local to its calendar, as feed-local IDs do
+- a named reader registered by `AddScfdWebBroker` reads alone: a page it cannot read is unrecognized, never handed to the generic readers

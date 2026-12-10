@@ -26,13 +26,7 @@ import { DiscoveryFilter } from './DiscoveryFilter';
 
 import { PlaceKind } from './PlaceKind';
 
-/**
- * A section's previewed posts, a page at a time, filtered by state. From `md` up a table; below it the SDK `Table`
- * stacks each row into a labelled card. A row names its post (`Untitled post` when the preview carried no title) with
- * its stated publication, the catalog page it was seen on, when it was last seen (the exact time, its age on hover),
- * and its state as a toned pill; a pending post also says when its next capture is due. The post and catalog links
- * open only http(s) addresses; any other address shows as plain text.
- */
+/** A section's previewed posts, a page at a time, filtered by state: a table from `md` up, stacked cards below. */
 defineOptions({ name: 'PipelineDiscoveries' });
 const props = defineProps<{ postSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();

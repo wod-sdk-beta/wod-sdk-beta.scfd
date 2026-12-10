@@ -5,13 +5,7 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
 import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 
-/**
- * The round glass button over a post's photo that opens the post at its source, in a new tab. With a safe web address
- * it is a link whose tooltip reads `Open the original`, and adds that the last check could not confirm the post when it
- * is `suspect`. With none, and the words saying why in `unavailable`, it is a dashed, dimmed mark with that reason as
- * its tooltip and accessible name; with neither it draws nothing. The caller places it: class, such as `absolute top-3
- * right-3`, falls through to the control itself. It reaches 44px on a coarse pointer.
- */
+/** The round glass button over a post's photo that opens the post at its source in a new tab. */
 defineOptions({ name: 'OpenOriginalButton', inheritAttrs: false });
 const props = defineProps<{
   /** The original's safe web address; omitted when the post has no usable link. */
@@ -20,7 +14,7 @@ const props = defineProps<{
   label: string;
   /** The last check could not confirm the post is still at its source. */
   suspect?: boolean;
-  /** Why there is no link out, shown in its place: `Removed from the source`. Omitted, nothing is drawn without a link. */
+  /** Why there is no link out, shown in its place: `Removed from the source`. Omitted, nothing is drawn. */
   unavailable?: string;
 }>();
 

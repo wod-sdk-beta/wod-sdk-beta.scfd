@@ -28,8 +28,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Tagging;
 
-/// <summary>The module with the post-tags pass over one database, the AI module beside it in schema <c>ai</c>, and the
-/// scripted caller in place of every provider: no live model call.</summary>
+/// <summary>The module with the post-tags pass over one database, the AI module and a scripted caller.</summary>
 internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock,
     ScriptedAiModelCaller caller) : IAsyncDisposable
 {
@@ -53,7 +52,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     /// <param name="enabled">Whether <c>Scfd:Processing:Tags:Enabled</c> is set.</param>
     /// <param name="ai">Whether the host composes the AI module.</param>
     /// <param name="register">Whether to register the use case and one prompt version.</param>
-    /// <param name="configure">Further registrations, such as the extraction pass, before the provider is built.</param>
+    /// <param name="configure">Further registrations, such as the extraction pass.</param>
     internal static async Task<TagsHost> StartAsync(bool enabled = true, bool ai = true, bool register = true,
         Action<IServiceCollection>? configure = null)
     {

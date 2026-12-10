@@ -3,10 +3,8 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
-/// <summary>Reads one page with a browser render behind the host gate: route check, gate, render, the reader.</summary>
-/// <remarks>The render passes robots, the host's pace and pauses first and the refusal backoff after, as a fetch does; the
-/// renderer gets no cookies, and a challenge in the rendered page is an outcome, never solved. A renderer failure is
-/// <see cref="FetchOutcomeType.CapabilityUnavailable"/>.</remarks>
+/// <summary>Reads one page with a browser render behind the host gate, then the reader.</summary>
+/// <remarks>A renderer failure is <c>CapabilityUnavailable</c>; the renderer gets no cookies.</remarks>
 /// <param name="gate">The host gate a render passes like a fetch.</param>
 /// <param name="renderer">The browser renderer.</param>
 /// <param name="clock">The clock the rendered document is stamped with.</param>
@@ -17,11 +15,7 @@ public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer 
     private readonly TimeProvider clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     /// <summary>Reads one page.</summary>
-    /// <remarks>
-    /// - Supply an absolute HTTP or HTTPS page URL without user credentials.
-    /// - The first compatible reader parses the response. The URL supplies the default external key.
-    /// - Omit the destination policy to use the first registered reader that provides one.
-    /// </remarks>
+    /// <remarks>Supply an absolute HTTP or HTTPS page URL without user credentials.</remarks>
     /// <param name="request">The page and the readers that may parse it.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The reader's result, or the outcome that stopped the read.</returns>

@@ -38,9 +38,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
-        // The evidence is about the requested call, whatever key the item carries (a link's canonical URL, a listing's
-        // `?lang=en` target or a discovery's url:<sha>). Only its own page answers for it; a redirect to the events list,
-        // the home page or another call proves nothing.
+        // Only the requested call's own page answers for it; a redirect elsewhere proves nothing.
         if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || Page(document.FinalUrl) != Page(document.RequestUrl))
             return null;
         if (document.StatusCode is 404 or 410)

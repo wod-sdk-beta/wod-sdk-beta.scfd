@@ -53,6 +53,11 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 - On a re-run (`ai-operations.md`): a re-run of `extract-event` or `extract-listing` queues over the done answer; a
   re-run of `post-tags` queues extraction when the tags extraction reads changed and the demand wants the pair, or when
   the run asked for the tagged type's use case. The done answer for the same content is replaced in place.
+- A seller number a post holds in its author name, contacts, source fields, title or text never reaches the model:
+  contacts and the author name are stored as plain text, but no listing prompt renders them.
+- A phone a seller published in the display name, the listing attributes or a `tel:` link reaches the post's contacts
+  as plain E.164 text, with nothing removed from the author, the title or the text; the tests' captures mirror what the
+  OLX reader writes.
 
 ## Register the prompts
 
@@ -97,8 +102,9 @@ and the subject tables name `extract-listing`, and earlier versions of the promp
 
 ## Answers
 
-The schemas are code-owned (`PostExtractionDefinitions.EventSchema`, `.ListingSchema`). Event languages may be omitted.
-Unknown enum picks use `unsure` and carry a flag (scfd-entity-model #9).
+The schemas are code-owned (`PostExtractionDefinitions.EventSchema`, `.ListingSchema`), generated from the answer
+records: every field required, no extra properties, the agreed enums and, for a listing, the terms of `rental-terms@2`.
+Event languages may be omitted. Unknown enum picks use `unsure` and carry a flag (scfd-entity-model #9).
 
 Event languages come from explicit event wording. `{{language}}` still describes the post. Existing event answers remain
 readable. Register an updated event prompt through the command above to start asking for the new field.
@@ -143,7 +149,7 @@ readable. Register an updated event prompt through the command above to start as
 - The shape follows the prompt drafts' `schema-v2.json`, with the unit and building facts nested in `item`. Version 1's
   `item.brand`, `model` and `year` and its `service` offer type are gone, and `author.kind` has no `business`.
 - Any `unsure` pick, in a field, a list or a claim's currency, adds a flag; a rental term whose claim the version-2
-  checks cannot back (an `hour` or `unsure` duration unit, an `unsure` billing) becomes `unknown` with a flag.
+  checks cannot back (an `hour` or `unsure` duration unit, an `unsure` billing) becomes `unknown` with a flag; an `unsure` or absent currency reads as no currency, which only a quote that names none can back.
 
 - `relation.role`: `announcement` · `update` · `report` · `mention` (#3.1). `changes` applies to an `update` only:
   `dates` · `place` · `price` · `program` · `registration` · `deadline` · `results` · `status`, and `status` names the new
@@ -163,6 +169,8 @@ readable. Register an updated event prompt through the command above to start as
   `phone` or `contacts` an `extract-listing` answer invents goes this way).
   A contact in a rejected value is never kept as `proposed`. The flags ride in the answer's own `flags`, so the checks
   below carry them like the model's; `post-tags` answers take the same repair.
+- A strict read beside a schema, and each lenient stored read with a fallback, takes the one-name enum value and refuses
+  the comma-combined one on the path it already had for an unreadable value.
 
 ## Evidence
 
@@ -176,11 +184,12 @@ readable. Register an updated event prompt through the command above to start as
   two, so `Комиссионные: Нет` backs an `absent` commission.
 - A price's quote must also state its amount, thousand, million and billion words included (`50 000 so'm`, `500 тыс`,
   `1,5 mln`, `2 mlrd`); an Uzbek case suffix may follow the scale word (`800 mingdan`, `3 millionga`), and a word that only
-  starts like one does not count (`800 mingle`). This holds for a price quoted from `prices` too.
+  starts like one does not count (`800 mingle`). This holds for a price quoted from `prices` too. One of the quote's numbers, scaled by a following scale word (`тыс`, `ming`, `млн`, `k`),
+  must equal the amount (`RentalTermEvidence.HasStatedAmount`).
 - A stated date's quote must state the date (`RentalTermEvidence.StatesDate`): a number equal to its year (precision
   `year`), or to its month or a month name in Uzbek, Russian or English (`month`), or to its day, its month number or a
   month name (`day` and finer). A range passes on its start or its end. It reads no weekday, relative phrase or spelled-out
-  number. Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked
+  number, and does not read the quote as a whole sentence. Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked
   to exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
   model to quote the title for such a date).
 - A failing occurrence, price or registration date is dropped; a failing rental term becomes `unknown` with no claims
@@ -194,18 +203,52 @@ readable. Register an updated event prompt through the command above to start as
   types onto them): the quote holds a commission cue (`комиссия`, `komissiya`, `commission`, `vositachilik haqi`); a
   percent claim states that percent beside the cue; an amount or rent-multiple claim states it; a claim without a value
   says only that one is charged (`есть`, `bor`); an `absent` claim's quote negates the cue (`Комиссионные: Нет`,
-  `без комиссии`).
+  `без комиссии`, `0%`).
 - The check runs on the text the prompt held: a phone the scrub replaced is `[phone]` in the corpus too, so a quote
   holding a number never matches (`post-tags.md` § Phone scrub).
 - Free text is clipped, and a phone, email, handle or messenger link in it is removed with a `contacts` flag, so a stored
   row holds no post text beyond its quotes.
+
+## Envelope and listing field maps
+
+- `PostEnvelope` (`wow2.post.v1`): every field but the schema is nullable or empty; a missing value is null, never a
+  default. Text stays in the source language; nothing is translated or generated. A product breaks the fields down its
+  own way.
+- `PostEnvelope.Extras` holds one namespace per source family: `telegram`, `schemaOrg`, `openGraph`, `listing`,
+  `social`, `feed`.
+- `ExtractionRequest`: the model ceiling is the lowest gate of the pipeline switch, the source's `isAiAllowed`, the host
+  signal and the budget; deterministic and rule tiers are never gated.
+- `DateCertaintyType.Estimated` is the model's reading of the post, such as from a weekday or "next month".
+- `PostDate.Status`: for a `DateRoleType.Deadline`, whether the call it closes is open, closed or unknown, as the source
+  states it.
+- `IListingFieldMap` maps one site's native source fields (the `source` extra of `wow2.post.v1`, with its own schema) to
+  what listing work reads: the deterministic `ListingProjection`, the attribute lines the listing prompt receives and the
+  seller's account type. A source adapter implements it beside its reader, so the engine names no site; a site whose
+  reader writes `example.ad.v1` maps its rooms, floor and price to the projection and its `isBusiness` flag to `business`.
+  - `ShouldPromptAttributes` sends the fields' `attributes` object to the listing prompt, one `label: value` line per
+    attribute.
+  - `Seller` returns a site value such as `business`, `private`, `owner` or `agent`; `unknown` when the site has the
+    notion but the post states none; empty when the site has no such notion; never a person's name.
+  - `Project` returns the projection whose evidence, unknown values, flags and mapping the engine sets from the
+    `ListingFieldInput`; null when the post is no housing listing the map recognizes.
+- `ListingFieldInput` finds values by path or by attribute label, parses them by the shared housing rules and records
+  each value's evidence, the values it could not read and the quality flags the projection carries.
+  - `Ceiling` reads metres, centimetres or millimetres; with no unit a value of 2-6 is metres and 200-600 is centimetres.
+  - `AddFeatures`: a pair of labels with a comma between them may name one feature; each feature is recorded as evidence.
+  - `Money` also checks the amount and currency against the post's schema.org offer, records every source it reads and
+    flags each disagreement.
+  - `Currency` reads the conventional units `у.е.` (also `у. е.`, `уе`, `y.e.`, `ue`, `uye`), which Tashkent listings use
+    for US dollars; a trailing dot is ignored.
+  - `AliasKey` also maps `ё` to `е` and every apostrophe to `'`.
+- `ListingProjection.HasCombinedOrNumericEnumValue`: `Read` returns no projection for a number or comma-separated names
+  in an enum field, and the console's post page fails on a number, so a writer rejects the listing rather than stores it.
 
 ## Verbs
 
 | Verb | Does |
 |---|---|
 | `extract prompt --use-case <event\|listing> --file <draft \| -> [--by <actor>]` | registers a prompt version |
-| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its subject type's use case, whatever the demand, and prints the checked answer; a dry run stores nothing |
+| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its subject type's use case, whatever the demand, and prints the checked answer; a dry run calls the model and stores nothing; it fails when the post is missing, its sources do not allow AI, its current title and text have no done tags naming an event or a listing, or no AI runner is composed |
 | `extract backfill [--since <date>] [--limit N]` | queues stored posts whose current tags match a wanted pair and have no done answer (default limit 1000) |
 | `extract report [--since <date>]` | one JSON line per use case: answers by status and relation role, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
 

@@ -78,10 +78,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/**
- * Mounts the root at `path` (the console's own routes, plus a bare probe route that hands back the device class the
- * root provided).
- */
+/** Mounts the root at `path`, with a bare probe route that hands back the device class the root provided. */
 async function mountRoot(device: Device, path = '/device-probe') {
   const media = stubMatchMedia(device);
   let provided: DeviceClassState | null | undefined;

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
-/// <summary>Extracts only values stated in source text; missing precision, currency and language remain unknown.</summary>
+/// <summary>Extracts only stated values; missing precision, currency and language stay unknown.</summary>
 internal static partial class ExtractionRules
 {
     internal static PostDate? Date(string? raw, DateRoleType role)

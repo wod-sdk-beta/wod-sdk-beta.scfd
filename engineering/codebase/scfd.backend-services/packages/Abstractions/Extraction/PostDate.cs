@@ -22,8 +22,7 @@ public sealed record PostDate
     /// <summary>Gets whether the year was inferred rather than stated.</summary>
     public bool IsYearInferred { get; init; }
 
-    /// <summary>Gets, for a <see cref="DateRoleType.Deadline"/>, whether the call it closes is open, closed or unknown as the
-    /// source states it; null for other roles.</summary>
+    /// <summary>Gets a <see cref="DateRoleType.Deadline"/>'s <see cref="CallStatus"/>; null for other roles.</summary>
     public CallStatus? Status { get; init; }
 
     /// <summary>Gets whether the date was stated or estimated.</summary>

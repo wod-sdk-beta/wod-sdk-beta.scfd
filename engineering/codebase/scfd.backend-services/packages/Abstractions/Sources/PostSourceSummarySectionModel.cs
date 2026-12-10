@@ -15,6 +15,6 @@ public sealed record PostSourceSummarySectionModel
     /// <summary>Gets the active subscriptions that follow the section; 0 when none.</summary>
     public required int Subscribers { get; init; }
 
-    /// <summary>Gets the section's available stages in their console order (<see cref="Pipelines.PipelineStageKinds.All"/>).</summary>
+    /// <summary>Gets the section's available stages in console order.</summary>
     public required IReadOnlyList<PostSourceStageSummaryModel> Stages { get; init; }
 }

@@ -123,3 +123,9 @@ limits to match.
 - The reader cannot tell when an ad or complex has disappeared. The probe did not see what the site returns past the
   last page, and it did not fetch the last page of either catalog.
 - The reader passes its fixture tests, but the fixtures do not show that live collection works.
+
+## Reader notes
+
+- Nuxt serializes the state as a function whose parameters stand for repeated values, a run of assignments into those parameters and one returned object literal.
+- `ImmoNuxtState` accepts strings, numbers, booleans, `null`, `void 0`, `Array(n)`, `new Set([…])`, `new Date(…)`, objects, arrays, parameter names and member assignments; it substitutes each parameter by its argument, refuses anything else and evaluates no expression.
+- The JSON-LD `priceCurrency` is kept as published (`UZS`) although the amounts are in y.e.

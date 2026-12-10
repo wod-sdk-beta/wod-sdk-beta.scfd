@@ -52,3 +52,26 @@ The contracts export run, host-health, post/link, subscription, delivery-event a
 The console session cancels stale reads on workspace changes and disconnect, polls every five seconds while visible,
 and the panels use the shared fe SDK controls and theme. The service applies the `platform` chalk/forest ambient-glass
 theme.
+
+## Wire reads
+
+- Post sorts are each newest first: `posted` is the publisher's date, falling back to first collected; `collected` is first collected; `deleted` is the time a post went gone, live posts after the gone ones.
+- A posts query ORs the values of one filter key and ANDs the keys; an empty list or a missing key filters nothing; a key the server does not know is ignored and echoed back in the page's `ignored`.
+- A facet counts the search and every selection except its own; zero-count options stay, in a fixed order, and a selected option is always present.
+- `PostSourceRunQuery` reads one keyset page of the runs of every pipeline of a source, newest queued first; wire names follow the be SDK's token paging (`pageToken`, `pageSize`); every field is optional.
+- Run time bounds are ISO 8601 instants and either bound limits the results to finished runs; `to` must be after `from`; the server clamps the page size to 1 through `PostSourceRunLimits.max` and uses its default when omitted.
+- `PostSourceRunPage` carries the matching `totalCount` and the source's whole-history `counts`; an absent `nextPageToken` ends the collection.
+- `PostSourceRunCounts` counts a source's runs over its whole history, whatever the page's filters; a client that learns of one run's change patches that pipeline's entry and sums again, without a recount.
+- `RunModel.NeedsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
+- The Overview read returns each section's stages now and next, what needs the operator and its days of activity; a client that predates it, or the runs read, leaves it out, as an older host leaves out `NeedsAttention`.
+- The overview's processed count is the posts that carry a tags answer of any status, the total of the unfiltered processed list; an older host omits it.
+- `GET api/post-sources/{id}/processed/{postId}` opens one processed post in full; `POST api/post-sources/{id}/processed/query` takes the posts query's shape without its one-post narrowing.
+- An evidence key is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`.
+- A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log; an older host omits them.
+- `CatalogPostSourceModel` is one source the image registers, a publisher or a site, keyed like `ocharo.afisha`, with whether this instance turned it on; operators read the whole catalog.
+- `createSubjectsClient` implements `ISubjectsBroker` over `api/subjects`, over the pool: search, a subject with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed; every read needs `posts:read`.
+
+## Package build
+
+- `vite.config.ts` emits one entry per public export, declarations from vue-tsc (`tsconfig.build.json`), and every source module as its own file under its `src/` path, so a consumer's bundler places each panel in its route's chunk instead of loading the whole admin export up front.
+- `node scripts/check-package.mjs [--output <path.tgz>]` packs the package as npm would publish it, installs the archive into a throwaway consumer beside its peers, imports the runtime-safe entries and type-checks every export through the manifest only; it fails when `./contracts`, `./kit` or `./admin` is missing; `--output` keeps the checked archive for the publish.

@@ -16,8 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes pipelines over HTTP: only the operator declares one; <c>pipelines:manage</c> edits a pipeline's settings
-/// and <c>pipelines:read</c> reads the pool's pipelines.</summary>
+/// <summary>Exposes pipelines over HTTP; only the operator declares one.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Pipelines)]
 public sealed class PipelinesController(ISender sender, CallerResolver callers) : ControllerBase
@@ -99,8 +98,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Sets one stage's independent settings and cadence; <c>pipelines:manage</c>, like the pipeline update that
-    /// writes the same stage settings.</summary>
+    /// <summary>Sets one stage's independent settings and cadence, as the pipeline update does.</summary>
     [HttpPut("{pipelineId:guid}/stages")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> SaveStage(Guid pipelineId, [FromBody] ScheduleDeclaration schedule, CancellationToken ct)

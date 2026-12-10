@@ -16,10 +16,7 @@ export const WorkLabels: Record<WorkType, string> = {
   intake: 'Intake',
 };
 
-/**
- * Each stage's pipeline by its initials, for a row, a table cell or a chip; there its full name (`WorkLabels`) sits in
- * a tooltip and the accessible name. Headings and sentences keep the full name.
- */
+/** Each stage's pipeline by its initials, with its full name (`WorkLabels`) in a tooltip and the accessible name. */
 export const WorkInitials: Partial<Record<WorkType, string>> = {
   postPreviewCapture: 'PPC',
   postFollowUpCapture: 'PFC',
@@ -38,10 +35,7 @@ export function inStageOrder<T extends { readonly type: PipelineStageKind }>(sta
   return [...stages].sort((a, b) => StageOrder.indexOf(a.type) - StageOrder.indexOf(b.type));
 }
 
-/**
- * A run's kind in words: lowercase for a sentence, or a stage's initials when `compact` suits a row, a cell or a chip.
- * A kind without initials keeps its lowercase words either way; a legacy full collection is `collection`.
- */
+/** A run's kind in words: lowercase for a sentence, or a stage's initials when `compact`. */
 export function runKindWords(kind: WorkType, compact = false) {
   if (kind === WorkType.Capture) return 'collection';
   return (compact ? WorkInitials[kind] : undefined) ?? WorkLabels[kind].toLowerCase();
@@ -73,7 +67,7 @@ export interface RunCountPart {
   readonly isFailure?: boolean;
 }
 
-/** What a legacy full collection found: `4 new of 23 found`, then `2 updated` when it changed posts it had. @internal */
+/** What a legacy full collection found: `4 new of 23 found`, then `2 updated`. @internal */
 function captureCounts(run: RunModel) {
   const added = run.newPosts ?? run.captured;
   const updated = run.newPosts === undefined ? 0 : Math.max(0, run.captured - added);
@@ -83,12 +77,7 @@ function captureCounts(run: RunModel) {
   ];
 }
 
-/**
- * A run's counts by its stage, one fact each: Post Preview Capture `5 pages · 23 found`, Post FollowUp Capture
- * `4 captured · 2 unchanged`, Post Content Processing `4 processed · 2 unchanged`, a legacy collection `4 new of 23
- * found · 2 updated`; then `3 failed` when items failed. With `withReason`, why the run stopped follows, when that says
- * more than its status: `page limit`, `rate limited`.
- */
+/** A run's counts by its stage, one fact each, then `3 failed`; `withReason` adds why the run stopped. */
 export function runCountParts(run: RunModel, withReason = false): RunCountPart[] {
   const counts =
     run.type === PipelineStageKind.PostPreviewCapture

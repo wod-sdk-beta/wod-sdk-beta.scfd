@@ -30,10 +30,7 @@ const DistrictSuffix = /\s+(?:район|tumani)$/i;
 /** The card's word for a price the source states with no number. */
 export const NegotiableWord = 'Negotiable';
 
-/**
- * The general category a Posts card labels a listing with, in place of its offer: listing summaries exist only for
- * housing, and publishers do not get the category wrong as they do rent or sale.
- */
+/** The general category a Posts card labels a listing with, in place of its offer. */
 export const ListingCategoryWord = 'real estate';
 
 /** The price a listing card can state exactly, or the word for a price stated with no number. */
@@ -62,10 +59,7 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/**
- * A stored listing value as text. A capture's listing is stored unvalidated, so a key the contract types as text can
- * hold any JSON value: a non-empty string reads as itself, a number as its digits, anything else as unstated.
- */
+/** A stored listing value as text: a string as itself, a number as its digits, anything else as unstated. */
 export function textOf(value: unknown): string | undefined {
   if (isNumber(value)) return String(value);
   return typeof value === 'string' && value ? value : undefined;
@@ -94,10 +88,7 @@ export function listPriceOf(value?: ListingMoney, period?: string) {
   return text && [text, priceBasisOf(value.basis), textOf(period)].filter(Boolean).join(' / ');
 }
 
-/**
- * The card's price: one stated amount with a known currency, or `Negotiable` for a price with no number. A range or a
- * "from" price, and an amount with no currency, stay off the card; the post page keeps them.
- */
+/** The card's price: one stated amount with a known currency, or `Negotiable` for a price with no number. */
 export function cardPriceOf(value?: ListingMoney, period?: string): CardPrice | undefined {
   if (!value) return undefined;
   if (!isNumber(value.amount))

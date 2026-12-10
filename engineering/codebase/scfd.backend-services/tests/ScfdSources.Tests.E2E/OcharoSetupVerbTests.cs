@@ -301,7 +301,7 @@ public sealed class OcharoSetupVerbTests
         (await ModesAsync(host)).Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto);
     }
 
-    /// <summary>The publishers <c>ocharo-selector.json</c> lists; CAEx's calendar is a selected channel, so the default setup lacks it.</summary>
+    /// <summary>The publishers <c>ocharo-selector.json</c> lists; the default setup lacks CAEx's calendar.</summary>
     private static readonly string[] SelectorPublishers = ["afisha", "anons", "caex", "uzexpocentre"];
 
     [Fact]

@@ -26,9 +26,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Telegram;
 
-/// <summary>Runs one invented channel's preview through the real engine over PostgreSQL with a fixture fetcher: the page
-/// chain, the page budget, the pace the engine asks for, and what an unchanged or an edited message does to its post.
-/// A fixture run is no live access.</summary>
+/// <summary>An invented channel's preview through the real engine and PostgreSQL, with a fixture fetcher.</summary>
 [Collection(PostSourceDeliveryCollection.Name)]
 public sealed class TelegramPipelineTests
 {

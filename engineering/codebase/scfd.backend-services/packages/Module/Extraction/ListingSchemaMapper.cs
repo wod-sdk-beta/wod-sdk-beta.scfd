@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
-/// <summary>Normalizes known native housing fields while preserving their source evidence. Each site's fields map through
-/// the <see cref="IListingFieldMap"/> its reader declares; the mapper names no site.</summary>
+/// <summary>Normalizes known native housing fields while preserving their source evidence.</summary>
 public static class ListingSchemaMapper
 {
     /// <summary>Maps a housing post using the current deterministic rules.</summary>

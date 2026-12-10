@@ -3,7 +3,7 @@ using Xunit.Sdk;
 
 namespace Scfd.Tests.Conformance.Skipping;
 
-/// <summary>Passes every execution message on, except a failure by <see cref="ImageRunSkipException"/>, which it passes on as a skip with the exception's reason.</summary>
+/// <summary>Turns an <see cref="ImageRunSkipException"/> failure into a skip, and passes other messages on.</summary>
 public sealed class ImageRunSkipSink(IMessageSink inner) : LongLivedMarshalByRefObject, IMessageSink
 {
     /// <inheritdoc />

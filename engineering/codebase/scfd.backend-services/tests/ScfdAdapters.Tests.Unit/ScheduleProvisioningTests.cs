@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module;
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>Checks which cadences a profile turns on for a section that already exists: none for a pipeline whose schedules
-/// were turned off automatically, and today's answer for every other.</summary>
+/// <summary>The cadences a profile turns on for an existing section, none once schedules were turned off.</summary>
 public sealed class ScheduleProvisioningTests
 {
     private static readonly ScheduleDeclaration[] Defaults =

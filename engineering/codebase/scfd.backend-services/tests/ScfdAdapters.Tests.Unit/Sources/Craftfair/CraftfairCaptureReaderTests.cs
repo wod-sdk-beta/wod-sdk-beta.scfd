@@ -130,8 +130,7 @@ public sealed class CraftfairCaptureReaderTests
     [InlineData("url:4f2b8c1d9e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c")]
     public async Task Check_ShouldKeepADirectMissingDetailGone_WhateverKeyTheItemCarries(string key)
     {
-        // The broker hands a detail step's 404 to the reader with the item's key: a listing target keeps `?lang=en` and
-        // has no payload, so its key is the target itself, and a Post FollowUp Capture item carries a url:<sha> key.
+        // A detail 404 reaches the reader with the item's key: the target itself, or url:<sha> for a FollowUp item.
         var reader = new CraftfairCaptureReader();
         FetchedDocument missing = Document(string.Empty, Article) with { StatusCode = 404 };
 

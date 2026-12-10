@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>Writes the instance's catalog state straight into the tables, so a gate is tested apart from the broker that normally
-/// writes it.</summary>
+/// <summary>Writes catalog state straight into the tables, so a gate is tested apart from the broker.</summary>
 internal static class CatalogSql
 {
     internal const string Key = "test.entry";

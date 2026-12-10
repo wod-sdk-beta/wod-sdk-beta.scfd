@@ -1,10 +1,7 @@
 import { type CatalogPostSourceModel, CatalogPostSourceKind } from '../../contracts';
 import { addressOf, dateOf, plural } from './PostSourceWords';
 
-/**
- * The catalog sections of Available, in order, each with the pill and the heading a kind reads as. A pill is
- * lowercase like every pill label; the heading keeps its capital. @internal
- */
+/** The catalog sections of Available, in order, each with its pill and its heading. @internal */
 export const CatalogKinds: readonly {
   readonly kind: CatalogPostSourceKind;
   readonly pill: string;
@@ -29,7 +26,7 @@ export function catalogChannelsText(entry: Pick<CatalogPostSourceModel, 'channel
   return plural(entry.channels, 'channel');
 }
 
-/** Says when an off entry was turned off, as a pill label: `turned off 18 Nov 2026`, or `turned off` when the date is unknown. */
+/** Says when an off entry was turned off, as a pill label: `turned off 18 Nov 2026`, or `turned off`. */
 export function catalogOffText(entry: Pick<CatalogPostSourceModel, 'updatedAtUtc'>) {
   return entry.updatedAtUtc ? `turned off ${dateOf(entry.updatedAtUtc)}` : 'turned off';
 }

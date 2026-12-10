@@ -8,9 +8,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The per-source model-processing mode beside the older <c>isAiAllowed</c> switch: stored runs and older callers
-/// that send only the switch map to <c>auto</c> or <c>off</c>, a mode wins whatever the property order, and an update
-/// whose two switches disagree is a conflict.</summary>
+/// <summary>The model-processing mode beside the older <c>isAiAllowed</c> switch: mapping and conflicts.</summary>
 public sealed class ModelProcessingModeTests
 {
     [Theory]

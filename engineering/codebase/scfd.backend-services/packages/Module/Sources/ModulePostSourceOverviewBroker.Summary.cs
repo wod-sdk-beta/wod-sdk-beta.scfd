@@ -11,8 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Reads one source's Overview tab summary over the source's pipelines: four queries whatever their number, plus
-/// the two host-health reads the overview shares.</summary>
+/// <summary>Reads one source's Overview tab summary over the source's pipelines.</summary>
 internal sealed partial class ModulePostSourceOverviewBroker
 {
 
@@ -68,14 +67,13 @@ internal sealed partial class ModulePostSourceOverviewBroker
         });
     }
 
-    /// <summary>Builds a section's available stages from <see cref="PostgresPostSourceOverviewReadRepository.StageRunsAsync"/>'s runs, in the console order. The
-    /// summary's sections and the overview's state share it, so a failed stage means the same in both.</summary>
+    /// <summary>Builds a section's available stages from the stage runs, in the console order.</summary>
     /// <param name="adapter">The adapter serving the source, or null.</param>
     /// <param name="source">The section's source.</param>
     /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="stageRuns">Each stage's newest finished and active run.</param>
-    /// <param name="backlog">The section's Post FollowUp Capture backlog, queued and failed; none where only the stage's state matters.</param>
+    /// <param name="backlog">The section's Post FollowUp Capture backlog; none when only the stage matters.</param>
     /// <param name="now">The clock's time.</param>
     private static List<PostSourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, PostSourceModel source, AdapterDescriptor descriptor,
         PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkType Stage, bool IsActive), PostSourcePostFollowUpCaptureModel> stageRuns,

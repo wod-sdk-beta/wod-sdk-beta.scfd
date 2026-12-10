@@ -14,15 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Counts what a selector would deliver over the pool's live posts, before it is saved.</summary>
-/// <remarks>
-///   - reads in one repeatable-read transaction and writes nothing
-///   - judges the pool's live posts that changed since the window's start, newest first, at most
-///     <see cref="MaxPosts"/>; posts and links are read in two batches, never one post at a time
-///   - every preview reads the whole pool, as delivery does; the saved selector alone decides what a post counts as
-///   - judges each post once with <see cref="SubscriptionSelectorMatcher.Evaluate"/>; a clause's <c>adds</c> read off the
-///     matched posts' clauses, and its <c>removes</c> judge only the refused posts whose own clauses name that exclusion,
-///     again with the matcher, against the selector with that exclusion alone removed
-/// </remarks>
+/// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class ModuleSubscriptionPreviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time) : ISubscriptionPreviewBroker
@@ -151,9 +143,8 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         };
     }
 
-    /// <summary>Names the source of the post's context link: the title's link when the selector's sources admit it, else
-    /// the first admitted link; null when none is admitted, so a post outside the selector's sources joins no row.</summary>
-    /// <remarks>Admission is asked of the matcher itself, one link at a time, over the selector's sources alone.</remarks>
+    /// <summary>Names the source of the post's context link, or null when the selector's sources admit none.</summary>
+    /// <remarks>Admission is the matcher's own, one link at a time, over the selector's sources alone.</remarks>
     private static Guid? ContextPostSource(IReadOnlyList<SelectorLink> links, Guid? primaryLinkId, bool anyPostSourceClause,
         SubscriptionSelector postSourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
@@ -168,7 +159,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };
 
-    /// <summary>Lists every term the selector names as a clause row: the type, domains, topics, then each exclusion.</summary>
+    /// <summary>Lists every term the selector names as a clause row: type, domains, topics, then exclusions.</summary>
     private static IReadOnlyList<string> ClauseNames(SubscriptionSelector selector)
     {
         var names = new List<string>();

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
-/// <summary>Reads and writes an enum field by its member names as declared, rejecting unknown names, integer values and comma-separated names.</summary>
+/// <summary>Reads and writes an enum field by its member names as declared, strictly.</summary>
 /// <typeparam name="TEnum">The enum the field carries.</typeparam>
 internal sealed class PascalCaseEnumConverter<TEnum>() : StrictEnumConverter(namingPolicy: null)
     where TEnum : struct, Enum

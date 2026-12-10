@@ -12,7 +12,7 @@ internal static class AiFailureReasons
     /// <returns>The text.</returns>
     internal static string Text(AiFailureReasonType reason) => JsonNamingPolicy.CamelCase.ConvertName(reason.ToString());
 
-    /// <summary>Returns why a run that did not produce an answer failed, from its outcome and its last attempt's error.</summary>
+    /// <summary>Returns why a run produced no answer, from its outcome and its last attempt's error.</summary>
     /// <param name="run">The run.</param>
     /// <returns>The reason.</returns>
     internal static AiFailureReasonType Of(AiRunModel run) => run.Outcome switch

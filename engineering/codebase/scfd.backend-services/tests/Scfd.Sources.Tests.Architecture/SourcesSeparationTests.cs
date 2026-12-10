@@ -6,15 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Sources.Tests.Architecture;
 
-/// <summary>
-/// Checks the Sources family's layer rules on the built assemblies (engineering/development/sources-family.md): no
-/// Sources assembly references SCFD, the contract takes the kernel and Files abstractions, and the aggregates take
-/// the Sources contract, the kernel and the be data abstractions. Internals open to the Sources and Collection tests.
-/// The type rules are NetArchTest; the assembly-reference and InternalsVisibleTo rules stay in reflection, which is what
-/// NetArchTest cannot express. Every WoW.Two.Sdk.Beta.Be.Scfd.Sources.* assembly this tier references is checked, so a
-/// new library joins by reference. Scfd.Collection is the Collection family's: it is allowed as a reference (the OLX
-/// source builds on it) and its own rule is in Scfd.Collection.Tests.Architecture.
-/// </summary>
+/// <summary>Enforces the Sources family's layer rules of <c>engineering/development/sources-family.md</c>.</summary>
 public sealed class SourcesSeparationTests
 {
     private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.";
@@ -25,8 +17,7 @@ public sealed class SourcesSeparationTests
     private const string FilesAbstractionsName = "WoW.Two.Sdk.Beta.Be.Files.Abstractions";
     private const string SocialMediaAbstractionsName = "WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions";
     private const string DataAbstractionsName = "WoW.Two.Sdk.Beta.Be.Data.Abstractions";
-    // The SCFD names: its packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), its test tiers (Scfd.Tests.*,
-    // ScfdAdapters.Tests.*, ScfdSources.Tests.*) and its hosts (SCFD.*).
+    // SCFD names: packages and adapters (WoW.Two.Sdk.Beta.Be.Scfd*), test tiers (Scfd*.Tests.*) and hosts (SCFD.*).
     private static readonly string[] ScfdPrefixes = ["WoW.Two.Sdk.Beta.Be.Scfd", "Scfd"];
     // The family's own test tiers share the Scfd prefix: Scfd.Sources.Tests.* and Scfd.Collection.Tests.*.
     private static readonly string[] FamilyTestPrefixes = ["Scfd.Sources.Tests.", "Scfd.Collection.Tests."];

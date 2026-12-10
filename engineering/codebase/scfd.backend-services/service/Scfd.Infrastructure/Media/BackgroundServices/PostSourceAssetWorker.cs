@@ -15,8 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.BackgroundServices;
 
-/// <summary>Copies eligible source images through SCFD's guarded fetcher and the Files upload API, while the host's engine worker
-/// is enabled (<c>Scfd:Worker:Enabled</c>): a host with the worker off reads nothing from source hosts and uploads nothing.</summary>
+/// <summary>Copies eligible source images through the guarded fetcher to Files while the host's worker is on.</summary>
 internal sealed class PostSourceAssetWorker(
     IPostSourceAssetRepository repository,
     IPostSourceImagePolicyRepository imagePolicy,
@@ -155,10 +154,7 @@ internal sealed class PostSourceAssetWorker(
         return new FetchResponse { OutcomeType = FetchOutcomeType.Gone };
     }
 
-    /// <summary>Official Instagram media URLs deliver signed API artifacts, not website documents to crawl.
-    /// Only those image jobs omit robots discovery; Meta CDN destination, public-IP, redirect, host pacing and
-    /// response guards remain active. Web images, including those from a declared image domain, and favicons retain the
-    /// default robots checks.</summary>
+    /// <summary>Reads a URL through the guarded fetcher under <paramref name="robotsPolicy"/>.</summary>
     private Task<FetchResponse> ReadAsync(Uri url, PostSourceAssetDestination policy, CancellationToken ct,
         RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey, TimeSpan? minDelay = null) =>
         fetcher.FetchAsync(new FetchRequest

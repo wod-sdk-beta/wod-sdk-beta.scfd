@@ -31,16 +31,7 @@ import { PlaceKind } from './PlaceKind';
 
 import { AttentionReasonKey } from './AttentionReasonKey';
 
-/**
- * The console's home: how the open workspace is doing — collections, failures, sources needing attention and the
- * subscriptions that follow its sections. A figure reads `—` until its read answers and when the read failed, so a
- * slow or failed read never shows as zero or as every source being fine; a failed source read says so above the
- * figures with a Retry, and a refresh that failed after an earlier one worked keeps the last figures and says they are
- * the last ones. Each source needing attention says why: its last collection, linked to the run when it stopped short,
- * then a reading pause, a state it cannot be read in, and its failures in a row. Each latest collection is toned by how
- * it ended and opens its run. The active subscriptions card opens Subscribers; a failed subscriptions read says so on
- * the card, with a Retry that reads only the subscriptions again.
- */
+/** The console's home: how the open workspace is doing -- collections, failures, attention and subscriptions. */
 defineOptions({ name: 'HomePanel' });
 const session = useScfdConsole();
 const { runs, overviews, overviewState, subscriptions, subscriptionState, pipelines, navigation } = session;
@@ -62,10 +53,7 @@ const SubscribersPlace: ConsolePlace = { kind: PlaceKind.Subscribers };
 const postSourcesKnown = computed(
   () => overviewState.value === ReadState.Ready || overviewState.value === ReadState.Stale,
 );
-/**
- * The runs read, over every section: loading until each section's runs answered once, unavailable when one never
- * could be read; the whole refresh failing before the runs were read counts as unavailable too.
- */
+/** The runs read over every section: loading until each answered once, unavailable when one never could be read. */
 const runsState = computed<ReadState>(() => {
   if (overviewState.value === ReadState.Loading) return ReadState.Loading;
   const states = pipelines.value.map((pipeline) => session.runStateOf(pipeline.id));

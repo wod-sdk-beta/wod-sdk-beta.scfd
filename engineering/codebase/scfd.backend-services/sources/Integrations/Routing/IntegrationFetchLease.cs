@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Http.Safety;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Fences one fetch to its selected origin, account and finite IP allocation.</summary>
-/// <remarks>A client the lease does not own is a shared proxy client (<c>SharedProxyClients</c>): disposing the lease leaves it, and
-/// its connections, for the next fetch.</remarks>
+/// <remarks>A shared proxy client is not the lease's: disposing the lease leaves it and its connections.</remarks>
 internal sealed class IntegrationFetchLease(
     HttpClient client,
     Uri origin,

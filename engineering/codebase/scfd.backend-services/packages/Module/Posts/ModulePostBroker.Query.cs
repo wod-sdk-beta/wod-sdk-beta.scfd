@@ -54,15 +54,8 @@ internal sealed partial class ModulePostBroker
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
-    /// <summary>Resolves a post from its links' readings and records its revision: <paramref name="increment"/> raises
-    /// it, and false means the write just created the post, which records <c>created</c>.</summary>
-    /// <remarks>The stored post-tags answer for the post overlays the resolved envelope on every resolve and, from a done
-    /// <c>extract-event</c> answer about the same content, the event kind and an estimated start when the readers state
-    /// none. A title or text without a done answer
-    /// whose every source section implies tags gets them in code (<see cref="WriteImpliedTagsAsync"/>); any other queues
-    /// tagging (<see cref="QueueTagsAsync"/>). One with done tags a subscriber wants queues extraction
-    /// (<see cref="QueueExtractionAsync"/>). The dedup number signature stays the readers' own. With
-    /// <paramref name="onlyIfChanged"/> an unchanged <c>base</c> writes nothing and returns false.</remarks>
+    /// <summary>Resolves a post from its links' readings and records its revision.</summary>
+    /// <remarks>With <paramref name="onlyIfChanged"/> an unchanged <c>base</c> writes nothing.</remarks>
     private async Task<bool> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, bool increment, CancellationToken ct,
         bool onlyIfChanged = false)
     {
@@ -98,8 +91,7 @@ internal sealed partial class ModulePostBroker
         return true;
     }
 
-    /// <summary>Holds field sources that qualify an envelope field rather than name one, by the field they qualify: a
-    /// declared <c>organizer</c> says the <c>author</c> is the event's organizer, so it travels with the chosen author.</summary>
+    /// <summary>Holds the field sources that qualify another field: <c>organizer</c> qualifies <c>author</c>.</summary>
     private static readonly IReadOnlyDictionary<string, string> QualifiedFields = new Dictionary<string, string>
     {
         ["organizer"] = "author",
@@ -143,8 +135,7 @@ internal sealed partial class ModulePostBroker
         $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ", RegexOptions.None, TimeSpan.FromMilliseconds(100)).Trim();
 
     /// <summary>Hashes an envelope's dates and prices for duplicate matching.</summary>
-    /// <remarks>The hashed text keeps the key names these booleans had before they became predicates, so every stored
-    /// <c>num_sig</c> still matches a new capture of the same post.</remarks>
+    /// <remarks>The hashed key names never change, so every stored <c>num_sig</c> still matches.</remarks>
     internal static byte[] NumberSignature(PostEnvelope value) => MD5.HashData(Encoding.UTF8.GetBytes(StoreJson.Write(new
         {
             value.Dates, value.Prices,

@@ -4,20 +4,15 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
-/// <summary>Decodes the Nuxt state a page assigns to <c>window.__NUXT__</c> into JSON without running any script.</summary>
-/// <remarks>Nuxt serializes the state as <c>window.__NUXT__=(function(a,b,…){a[0]={…};…;return {…}}(1,"x",…))</c>: a
-/// function whose parameters stand for repeated values, a run of assignments into those parameters and one returned
-/// object literal. This decoder accepts only that literal grammar (strings, numbers, booleans, <c>null</c>,
-/// <c>void 0</c>, <c>Array(n)</c>, <c>new Set([…])</c>, <c>new Date(…)</c>, objects, arrays, parameter names and member
-/// assignments), substitutes each parameter by its argument and refuses anything else, so no expression is ever
-/// evaluated.</remarks>
+/// <summary>Decodes the Nuxt state in <c>window.__NUXT__</c> into JSON without running any script.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Immo/immo.md</c>.</remarks>
 internal static class ImmoNuxtState
 {
     private const string Prefix = "window.__NUXT__=";
     private const int MaxDepth = 128;
     private const int MaxArrayLength = 100_000;
 
-    /// <summary>Decodes the state script, or returns an undefined element when the script is not in the known shape.</summary>
+    /// <summary>Decodes the state script, or returns an undefined element when it is not in the known shape.</summary>
     public static JsonElement Decode(string? script)
     {
         if (string.IsNullOrWhiteSpace(script))

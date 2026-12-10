@@ -8,8 +8,7 @@ internal static class CaptureScrub
     /// <summary>Holds the reason a capture scrubbed for its age records.</summary>
     internal const string Expired = "expired";
 
-    // A row another host holds is skipped, and a scrubbed row no longer matches, so hosts and repeats never overlap.
-    // The two IS tests are the predicate of ix_captures_body_expiry (064), so a batch never reads a bodyless capture.
+    // Skips a row another host holds; the two IS tests are the predicate of ix_captures_body_expiry (064).
     private const string Sql = """
         WITH due AS (
             SELECT captured_at, id FROM scfd.captures

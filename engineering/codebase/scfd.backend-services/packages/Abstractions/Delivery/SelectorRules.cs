@@ -6,10 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Holds the limits, validation and tree rules of a <see cref="SubscriptionSelector"/>, shared by every form so a
-/// selector means the same in the module, the fake, the preview and a diff.</summary>
-/// <remarks>The module adds what needs the store: a domain key must be an active taxonomy node, and a source ref must
-/// name a source, publisher or pipeline of the subscription's container.</remarks>
+/// <summary>Holds the limits, validation and tree rules of a <see cref="SubscriptionSelector"/>.</summary>
+/// <remarks>Judges no store state: the module also checks taxonomy keys and ref ids against the store.</remarks>
 public static partial class SelectorRules
 {
     /// <summary>Holds the most domain includes a selector names.</summary>
@@ -52,7 +50,7 @@ public static partial class SelectorRules
     public const int MaxWindowPosts = 10_000;
 
     /// <summary>Returns the first problem in the selector in plain English, or null when it is valid.</summary>
-    /// <remarks>Judges the selector as given: <see cref="Normalize"/> first, so case and duplicates do not refuse it.</remarks>
+    /// <remarks>Judges the selector as given; <see cref="Normalize"/> it first so case and duplicates pass.</remarks>
     public static string? Validate(SubscriptionSelector selector)
     {
         if (selector is null)
@@ -121,10 +119,7 @@ public static partial class SelectorRules
         return ValidateRefs(Items(sources.Include), "include", exclude: false) ?? ValidateRefs(Items(sources.Exclude), "exclude", exclude: true);
     }
 
-    /// <summary>Returns the selector in its stored form: values trimmed and lowercased, duplicates dropped in order, nulls
-    /// replaced by empty lists, and a domain listed twice kept once, at its first place.</summary>
-    /// <remarks>Source ref contexts keep their keys and values as given. A ref that repeats an earlier ref's ids and
-    /// context is dropped.</remarks>
+    /// <summary>Returns the selector in its stored form: trimmed, lowercased, deduplicated, no nulls.</summary>
     public static SubscriptionSelector Normalize(SubscriptionSelector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
@@ -143,16 +138,14 @@ public static partial class SelectorRules
         };
     }
 
-    /// <summary>Tells whether the value can name a selector subscription: a lowercase letter or digit, then up to 63 more
-    /// letters, digits or hyphens.</summary>
+    /// <summary>Tells whether the value can name a selector subscription.</summary>
     public static bool IsName(string? name) => name is not null && NameRegex().IsMatch(name);
 
     /// <summary>Tells whether <paramref name="node"/> is <paramref name="key"/> or sits under it.</summary>
     public static bool IsAtOrUnder(string node, string key) =>
         node == key || node.StartsWith(key + "/", StringComparison.Ordinal);
 
-    /// <summary>Tells whether the term's hyphen tokens occur as one run of the topic's hyphen tokens, so <c>clothing</c>
-    /// matches <c>designer-clothing</c> and neither <c>clothingstore</c> nor <c>textiles</c> matches <c>textile</c>.</summary>
+    /// <summary>Tells whether the term's hyphen tokens occur as one run of the topic's hyphen tokens.</summary>
     public static bool IsTokenMatch(string topic, string term)
     {
         if (topic.Length == 0 || term.Length == 0)
@@ -172,17 +165,14 @@ public static partial class SelectorRules
         return false;
     }
 
-    /// <summary>Returns the nodes that are not a proper ancestor of another node in the set, in order, so a post tagged
-    /// <c>style-fashion</c> and <c>style-fashion/beauty</c> is read as the leaf.</summary>
+    /// <summary>Returns the nodes that are no proper ancestor of another node in the set, in order.</summary>
     public static IReadOnlyList<string> MostSpecific(IEnumerable<string> nodes)
     {
         var set = nodes.Distinct(StringComparer.Ordinal).ToList();
         return [.. set.Where(node => !set.Any(other => other.StartsWith(node + "/", StringComparison.Ordinal)))];
     }
 
-    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted: each required type, or every
-    /// <see cref="SubjectType"/> when none is required, crossed with each domain include's key. Exceptions, topics and
-    /// exclusions add none.</summary>
+    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted.</summary>
     public static IReadOnlyList<(string SubjectType, string Domain)> Pairs(SubscriptionSelector selector)
     {
         IReadOnlyList<SubjectType> types = selector.SubjectTypes.Count == 0 ? Enum.GetValues<SubjectType>() : [.. selector.SubjectTypes.Distinct()];
@@ -190,14 +180,12 @@ public static partial class SelectorRules
         return [.. types.SelectMany(type => keys.Select(key => (Wire(type), key)))];
     }
 
-    /// <summary>Tells whether the selector judges Layer 1 tags at all: any subject type, domain, topic or exclusion is
-    /// set. A selector with none follows its sources alone and never waits for tags.</summary>
+    /// <summary>Tells whether the selector has any tag clause; one without follows its sources alone.</summary>
     public static bool HasTagClause(SubscriptionSelector selector) =>
         selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
         || selector.ExcludeDomains.Count > 0 || selector.ExcludeTopics.Count > 0 || selector.ExcludeTimeframes.Count > 0;
 
-    /// <summary>Tells whether a tag is a Layer 1 answer a selector judges: tier <see cref="ExtractionTierLevel.SmallModel"/> for the
-    /// model's, and tier <see cref="ExtractionTierLevel.Rules"/> for the tags a source section implies (<c>section-implied@1</c>).</summary>
+    /// <summary>Tells whether a tag is a Layer 1 answer: tier <c>SmallModel</c> or <c>Rules</c>.</summary>
     /// <param name="tag">The envelope's tag.</param>
     public static bool IsAnswerTag(PostTag tag) => tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
 

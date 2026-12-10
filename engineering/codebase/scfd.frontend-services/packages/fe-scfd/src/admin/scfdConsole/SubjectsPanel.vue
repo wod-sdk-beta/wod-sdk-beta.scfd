@@ -38,11 +38,7 @@ import { DaysPerYear, IsoYearMonthLength } from './TimeUnits';
 /** How long typing waits before the search runs (ms). @internal */
 const SearchDebounceMs = 250;
 
-/**
- * The subjects the open workspace's posts are about — one event across its editions, one listing across its ads — found
- * by name, type and year, each with the years it ran and its predicted next run. The calendar view lists the next
- * twelve months' occurrences by month, predicted ones marked.
- */
+/** The subjects the workspace's posts are about, found by name, type and year, each with its years and next run. */
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
 
@@ -128,10 +124,7 @@ onScopeDispose(() => {
   if (typing) clearTimeout(typing);
 });
 
-/**
- * A row's link stretches over the whole row through its `::after`, so the keyboard ring is drawn on that overlay, inside
- * the row where the list's rounded edge cannot clip it.
- */
+/** A row's link stretches over the row through `::after`, so the keyboard ring is drawn on that overlay. */
 const RowLinkClass =
   "min-w-0 truncate font-semibold outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
 

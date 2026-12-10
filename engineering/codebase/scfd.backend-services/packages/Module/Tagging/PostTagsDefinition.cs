@@ -8,12 +8,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Describes the versioned <see cref="PostTagsConstants.UseCase"/> use case: its code-owned answer schema and the
-/// prompt variables the pass supplies.</summary>
-/// <remarks>The answer is one object: <c>subjectType</c> (<c>event</c> · <c>listing</c> · <c>none</c> · <c>unsure</c>),
-/// <c>domains</c> (<c>[{node, primary}]</c>, taxonomy keys), <c>topics</c> (open English tags), <c>about</c>,
-/// <c>timeframe</c> (<c>upcoming</c> · <c>ongoing</c> · <c>past</c> · <c>evergreen</c> · <c>unsure</c>), <c>items</c>,
-/// <c>language</c>, <c>confidence</c> (0–1), <c>titleEn</c> and <c>flags</c> (<c>[{field, reason, proposed}]</c>).</remarks>
+/// <summary>Describes the <see cref="PostTagsConstants.UseCase"/> use case: its schema and variables.</summary>
+/// <remarks>Described in <c>engineering/development/post-tags.md</c> § Register the prompt.</remarks>
 public static class PostTagsDefinition
 {
     /// <summary>The user and system template variables the pass supplies, by name.</summary>
@@ -38,8 +34,7 @@ public static class PostTagsDefinition
     /// <summary>The JSON schema every answer must match, as the use case registry stores it.</summary>
     public static string OutputSchema { get; } = BuildSchema();
 
-    /// <summary>Reads a model answer after <see cref="AnswerNormalizer"/> repaired its enum values and unknown properties
-    /// (each repair is a flag in the answer), or returns null when it still does not match the schema's shape.</summary>
+    /// <summary>Reads a normalized answer, or null when it still mismatches the schema.</summary>
     internal static PostTagsAnswer? Parse(string? output)
     {
         if (string.IsNullOrWhiteSpace(output))

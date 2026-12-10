@@ -7,11 +7,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of the post duplicate group: the link copies and their references, the merges and the keep-apart pairs
-/// (<c>scfd.post_duplicates</c>, <c>scfd.post_merges</c>, <c>scfd.post_keep_apart</c>).</summary>
+/// <summary>Holds the SQL of the post duplicate group: copies and references, merges and keep-apart pairs.</summary>
 internal static class PostgresPostDuplicateRepository
 {
-    /// <summary>Deletes the duplicate rows the link has as a copy or as a reference; returns the copies deleted.</summary>
+    /// <summary>Deletes the link's duplicate rows, as a copy or a reference; returns the copies deleted.</summary>
     internal static async Task<List<Guid>> DeleteForLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
     {
         var copies = new List<Guid>();
@@ -48,7 +47,7 @@ internal static class PostgresPostDuplicateRepository
         return await read.ExecuteScalarAsync(ct) as string;
     }
 
-    /// <summary>Reads the links that may be the reference of the link: an equal projection hash or a similar text, best first.</summary>
+    /// <summary>Reads the link's candidate references, best first: equal projection hash, else similar text.</summary>
     internal static async Task<List<DuplicateCandidateModel>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
         string textPrefix, bool isRich, float similarityFloor, int limit, CancellationToken ct)
     {
@@ -102,7 +101,7 @@ internal static class PostgresPostDuplicateRepository
             AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
             """, ct, ("posts", postIds)) is not null;
 
-    /// <summary>Records a merge of the loser's links into the survivor, marks the loser merged and drops their keep-apart pair.</summary>
+    /// <summary>Merges the loser's links into the survivor, marks it merged and drops their keep-apart pair.</summary>
     internal static Task<int> MergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, Guid survivorId, Guid loserId,
         DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -140,7 +139,7 @@ internal static class PostgresPostDuplicateRepository
             VALUES(LEAST(@survivor,@loser),GREATEST(@survivor,@loser),@now) ON CONFLICT DO NOTHING
             """, ct, ("loser", loserId), ("links", linkIds), ("now", now), ("merge", mergeId), ("survivor", survivorId));
 
-    /// <summary>Reads the duplicate reference at <paramref name="start"/> (its link, post, url, match and similarity), or null when the link has none.</summary>
+    /// <summary>Reads the duplicate reference at <paramref name="start"/>, or null when the link has none.</summary>
     internal static PostDuplicateModel? ReadDuplicate(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
         : new(reader.GetGuid(start), reader.GetGuid(start + 1), reader.GetString(start + 2),
             SnakeCaseEnum<PostDuplicateMatchType>.Parse(reader.GetString(start + 3)), reader.GetFloat(start + 4));

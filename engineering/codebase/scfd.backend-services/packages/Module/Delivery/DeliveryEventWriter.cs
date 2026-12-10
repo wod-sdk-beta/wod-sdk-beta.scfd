@@ -12,11 +12,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Appends a post revision to interested subscriptions inside the post writer's transaction.</summary>
+/// <remarks>Described in <c>packages/Module/Delivery/delivery.md</c>.</remarks>
 internal static class DeliveryEventWriter
 {
-    /// <summary>Appends a post write to the channel subscriptions that follow it, then to its selector subscriptions.</summary>
-    /// <remarks>Every subscriber reads the whole pool: a channel judges and receives the post as stored, and its subscription
-    /// filter alone decides its feed. An event names the triggering link and run as the write gave them.</remarks>
+    /// <summary>Appends a post write to the channel subscriptions that follow it, then to its selectors.</summary>
+    /// <remarks>Every subscriber reads the whole pool; its filter alone decides its feed.</remarks>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
         var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
@@ -59,18 +59,7 @@ internal static class DeliveryEventWriter
         await AppendSelectorsAsync(connection, transaction, post, type, runId, linkId, at, ct);
     }
 
-    /// <summary>Appends a done extraction answer to the subscriptions that already hold the post, as <c>post.extracted</c>:
-    /// the post's own snapshot at its current revision with the answer added to its <c>base.extras</c>, which the stored post
-    /// never holds.</summary>
-    /// <remarks>
-    ///   - a channel subscription gets it only when it already holds the post (an earlier <c>post.new</c>, <c>post.changed</c> or
-    ///     <c>post.extracted</c>) and the post passes its section and filter now; an absent or throwing filter, or a failing
-    ///     one, sends nothing, so an answer never raises <c>post.unmatched</c>
-    ///   - a selector subscription judges the snapshot as it judges any content write (<see cref="AppendSelectorsAsync"/>)
-    ///   - both judge and receive the copy their tenant may see, as <see cref="AppendAsync"/> does
-    ///   - the item suffix joins the item hash, so one post revision holds one event per answer: a replay of the same answer
-    ///     writes nothing, a re-run by another prompt version or model is a new event
-    /// </remarks>
+    /// <summary>Appends a done extraction answer to the holders of the post as <c>post.extracted</c>.</summary>
     internal static async Task AppendExtractedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string extrasKey,
         JsonElement extras, string itemSuffix, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
@@ -106,11 +95,8 @@ internal static class DeliveryEventWriter
         await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventType.PostExtracted, null, null, at, ct, itemSuffix);
     }
 
-    /// <summary>Appends a post write to the container's selector subscriptions: each judges the revision's own envelope
-    /// and <see cref="SubscriptionSelectorMatcher.Choose"/> names what its log receives, with the verdict beside it.</summary>
-    /// <remarks>A selector subscription follows tags and sources, not one pipeline, so every write reaches
-    /// it whatever run caused it. A post the selector cannot judge yet is pending: no event, until the tags' own
-    /// <c>post.changed</c> arrives. A selector judges and receives the post as stored; its selector alone decides its feed.</remarks>
+    /// <summary>Appends a post write to the container's selector subscriptions, each judging the revision.</summary>
+    /// <remarks>Every write reaches a selector; a post it cannot judge yet gets no event.</remarks>
     private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
         DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
@@ -134,15 +120,11 @@ internal static class DeliveryEventWriter
 
     /// <summary>Chooses what one subscription receives for a post write, or null for nothing.</summary>
     /// <param name="type">The write's own type.</param>
-    /// <param name="verdict">Whether the revision passes the subscription's section and filter; null when an absent or
-    /// throwing filter cannot judge it.</param>
+    /// <param name="verdict">Whether the revision passes the section and filter; null when it cannot be judged.</param>
     /// <param name="wasSeen">Whether the subscription already holds the post.</param>
-    /// <param name="isUnmatched">Whether the subscription's newest revision record for the post is <c>post.unmatched</c>.</param>
+    /// <param name="isUnmatched">Whether the subscription's newest record of the post is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the subscription's newest record.</param>
-    /// <remarks>A passing revision always goes out. A held post keeps its lifecycle events. Its first revision that
-    /// fails goes out once as <c>post.unmatched</c>; later failing revisions are withheld, a restore from gone included,
-    /// until one passes again as its own type. An undecided filter neither unmatches nor admits, but keeps a held post's
-    /// state changes.</remarks>
+    /// <remarks>A passing revision goes out; a held post's first failure goes out as <c>post.unmatched</c>.</remarks>
     internal static DeliveryEventType? Deliverable(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated) =>
         verdict == true ? type
         : !wasSeen ? null
@@ -155,7 +137,7 @@ internal static class DeliveryEventWriter
     /// <summary>Holds how many posts a subscription's backfill reads and writes at once.</summary>
     internal const int BackfillChunkSize = 200;
 
-    /// <summary>Holds the insert every delivery write reaches, for one event; a repeat of the same item and type writes nothing.</summary>
+    /// <summary>Holds the insert every delivery write reaches; a repeated item and type writes nothing.</summary>
     private const string InsertEventSql = $"""
         INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
         SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
@@ -163,17 +145,13 @@ internal static class DeliveryEventWriter
         ON CONFLICT(subscription_id,item_id,type) DO NOTHING
         """;
 
-    /// <summary>Appends one event of a post revision to a subscription's log; a repeat of the same item and type writes nothing.</summary>
-    /// <remarks>It writes nothing, an unmatch included, for a post whose every link is a source the instance turned off in its
-    /// source catalog: this is the one insert every delivery write reaches, ingest, extraction, backfill, selector change and adopt.
-    /// A selector subscription's event carries its verdict json (<see cref="PostgresSelectorRepository.Matched"/>) in <c>matched</c>.
-    /// The payload is written as given. An item suffix such as <c>:s2</c>, a selector change's
-    /// version, joins the item hash input so a second unmatch or re-match at the same revision stays a distinct item.</remarks>
+    /// <summary>Appends one event of a post revision to a subscription's log; a repeat writes nothing.</summary>
+    /// <remarks>A post whose every link is a source the catalog turned off gets nothing, an unmatch included.</remarks>
     internal static Task<int> AppendOneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, CancellationToken ct,
         string? matched = null, string? itemSuffix = null) =>
         connection.ExecuteAsync(transaction, InsertEventSql, ct, EventValues(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
 
-    /// <summary>Appends a chunk of backfill events to a subscription's log in one round trip, in the order given.</summary>
+    /// <summary>Appends a chunk of backfill events to a subscription's log in one round trip, in order.</summary>
     /// <param name="connection">The connection that runs the batch.</param>
     /// <param name="transaction">The transaction the batch joins.</param>
     /// <param name="subscriptionId">The subscription the events belong to.</param>
@@ -181,8 +159,7 @@ internal static class DeliveryEventWriter
     /// <param name="at">The time the events are stamped with.</param>
     /// <param name="ct">Cancels the batch.</param>
     /// <returns>The number of events written; a repeated item, or a post the catalog turned off, writes none.</returns>
-    /// <remarks>Each event is the statement <see cref="AppendOneAsync"/> runs, with its own gate and its own conflict rule, and the
-    /// batch runs them one after another, so the rows get their log ids in the order given.</remarks>
+    /// <remarks>Each event runs <see cref="AppendOneAsync"/> one after another, in the order given.</remarks>
     internal static async Task<int> AppendBackfillAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId,
         IReadOnlyList<DeliveryBackfillEvent> events, DateTimeOffset at, CancellationToken ct)
     {

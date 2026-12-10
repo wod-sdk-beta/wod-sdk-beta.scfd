@@ -10,7 +10,7 @@ using static WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourcePostFilterKeys;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Applies the general filter set to a source's Posts and retains one bounded page in the requested order.</summary>
+/// <summary>Applies the general filter set to a source's Posts and retains one page in the requested order.</summary>
 public sealed class PostSourcePostQuerySelection
 {
     private readonly PostSourceQuerySelection<PostSourcePostModel> core;
@@ -43,7 +43,7 @@ public sealed class PostSourcePostQuerySelection
 
     /// <summary>Counts a stored summary across facets and retains it when it belongs to the current page.</summary>
     /// <param name="post">The next source post.</param>
-    /// <param name="isSearchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    /// <param name="isSearchHit">Whether the store matched the search; null matches the title.</param>
     public void Add(PostSourcePostModel post, bool? isSearchHit = null)
     {
         ArgumentNullException.ThrowIfNull(post);
@@ -53,8 +53,7 @@ public sealed class PostSourcePostQuerySelection
             post.Status == PostStatus.Gone, isSearchHit));
     }
 
-    /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>. Storage may hydrate the retained
-    /// summaries with their media; a store whose summaries leave the event dates out times the hydrated items again.</summary>
+    /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>.</summary>
     /// <returns>The page in the selected order.</returns>
     public PostSourcePostPage Complete()
     {
@@ -79,7 +78,7 @@ public sealed class PostSourcePostQuerySelection
     public string? CategoryLabel(PostSourcePostModel post) => sections.CategoryLabel(post, AsOf);
 }
 
-/// <summary>Applies the general filter set to a source's Processed posts and retains one bounded page in the requested order.</summary>
+/// <summary>Applies the general filter set to a source's Processed posts and retains one ordered page.</summary>
 public sealed class PostSourceProcessedQuerySelection
 {
     private readonly PostSourceQuerySelection<PostSourceProcessedPostModel> core;
@@ -114,7 +113,7 @@ public sealed class PostSourceProcessedQuerySelection
 
     /// <summary>Counts a processed post across facets and retains it when it belongs to the current page.</summary>
     /// <param name="post">The next processed post.</param>
-    /// <param name="isSearchHit">Whether the store matched the search over title and text; null matches the title here.</param>
+    /// <param name="isSearchHit">Whether the store matched the search; null matches the title.</param>
     public void Add(PostSourceProcessedPostModel post, bool? isSearchHit = null)
     {
         ArgumentNullException.ThrowIfNull(post);
@@ -142,7 +141,7 @@ public sealed class PostSourceProcessedQuerySelection
 internal sealed record PostSourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
     DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool IsGone, bool? IsSearchHit);
 
-/// <summary>Resolves a source's sections: the Post FollowUp Capture sections, or the adapter's publisher categories where it declares them.</summary>
+/// <summary>Resolves a source's sections, or the adapter's publisher categories where it declares them.</summary>
 internal sealed class PostSourceQuerySections
 {
     /// <summary>The post kinds, in the type facet's fixed order.</summary>
@@ -214,8 +213,7 @@ internal static class PostSourceQueryLabels
 internal sealed record PostSourceQueryResult<TItem>(IReadOnlyList<TItem> Items, string? NextCursor, int Matched, int Total,
     IReadOnlyList<string> Ignored, IReadOnlyList<PostSourcePostFacet> Facets);
 
-/// <summary>The general filter engine both tabs share: search, any-of filters per key, facet counts that exclude their own
-/// selection, the three orders and a cursor bound to the normalized request.</summary>
+/// <summary>The general filter engine both tabs share: search, filters, facet counts, orders and a cursor.</summary>
 internal sealed class PostSourceQuerySelection<TItem>
 {
     private const int MaxValues = 50;

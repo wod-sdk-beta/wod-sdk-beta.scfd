@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Conformance.Subjects;
 
-/// <summary>Writes a seeded subject into a PostgreSQL store through the subject layer's own writers, as resolution leaves
-/// it: the subject, its occurrences, its relations and the creation events of its change feed.</summary>
+/// <summary>Writes a seeded subject with its occurrences, relations and creation events, as resolution does.</summary>
 internal static class SubjectSeedWriter
 {
     internal static async Task WriteAsync(string connectionString, SubjectSeed seed)

@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
-/// <summary>Extracts source fields and text rules into the base envelope without a model or an external integration.</summary>
+/// <summary>Extracts source fields and text rules into the base envelope, with no model.</summary>
 public sealed class RulesPostExtractor : IPostExtractor
 {
     private const int MaxAttributeDepth = 4;
@@ -87,7 +87,7 @@ public sealed class RulesPostExtractor : IPostExtractor
                     Name = ReaderSupport.String(organizer, "name") ?? ReaderSupport.Scalar(organizer),
                     Url = ReaderSupport.Url(new Uri(capture.Url), ReaderSupport.String(organizer, "url")),
                 };
-                // The author doubles as the organizer only when the source declares one; a byline or publisher never does.
+                // The author is the organizer only when the source declares one, never from a byline or publisher.
                 fieldSources["organizer"] = Deterministic(parser);
             }
             if (schemaOrg.TryGetProperty("offers", out var offers))
@@ -147,7 +147,7 @@ public sealed class RulesPostExtractor : IPostExtractor
         var contactText = allText;
         if (hasMetadata && metadata.TryGetProperty("contacts", out var contactNodes) && contactNodes.ValueKind == JsonValueKind.Array)
             contactText += " " + string.Join(" ", contactNodes.EnumerateArray().Select(ReaderSupport.Scalar));
-        // A seller publishes a phone in the display name or the listing attributes as often as in the text; each value goes in on its own line.
+        // A seller's phone sits in the name or attributes as often as in the text; one value per line.
         contactText += string.Concat(PublishedValues(author?.Name, hasMetadata ? metadata : default).Select(value => "\n" + value));
         var contacts = ExtractionRules.Contacts(contactText, uzbek);
         if (contacts.Count > 0) fieldSources["contacts"] = Rules("e164-and-email@3");
@@ -181,9 +181,7 @@ public sealed class RulesPostExtractor : IPostExtractor
         return text.Length == 0 ? null : text;
     }
 
-    /// <summary>The values a seller published beside the text that the contact rule reads: the author name, then every string in the
-    /// reader's listing attributes (<c>sourceFields.fields.attributes</c> of the reader's metadata node; objects and arrays are walked,
-    /// anything that is not a string is ignored, and a node that is missing or shaped otherwise yields none).</summary>
+    /// <summary>The author name, then every string of the reader's listing attributes.</summary>
     private static IEnumerable<string> PublishedValues(string? authorName, JsonElement metadata)
     {
         if (!string.IsNullOrWhiteSpace(authorName)) yield return authorName;

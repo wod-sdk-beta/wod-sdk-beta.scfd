@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
-/// <remarks>A filter that throws decides nothing, so its subscriptions withhold the post; the failure is logged as a warning
-/// with the filter key and the exception, at most once per key per minute across every owner, since the owners are scoped.</remarks>
+/// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>
 internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger? logger = null, TimeProvider? time = null)
 {
     private static readonly long FailureLogInterval = TimeSpan.FromMinutes(1).Ticks;
@@ -22,7 +21,7 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
 
     internal bool IsMatch(string? key, PostEnvelope envelope) => IsPassing(key, envelope) == true;
 
-    /// <summary>Tells whether the post passes, fails, or cannot be judged because the filter is absent or threw.</summary>
+    /// <summary>Tells whether the post passes, fails or cannot be judged: the filter is absent or threw.</summary>
     internal bool? IsPassing(string? key, PostEnvelope envelope)
     {
         if (key is null) return true;
@@ -36,7 +35,7 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
         }
     }
 
-    /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a revision that only moved the post's tags.</summary>
+    /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a tags-only revision.</summary>
     internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
 
     internal static bool IsLifecycle(DeliveryEventType type) => type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged

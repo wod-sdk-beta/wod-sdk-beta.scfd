@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents the automatic turn-off of a pipeline's collecting schedules after failed runs in a row.</summary>
+/// <summary>Represents the turn-off of a pipeline's collecting schedules after failed runs in a row.</summary>
 public sealed record PipelineAutoOffModel
 {
     /// <summary>Gets when the schedules turned off (UTC).</summary>

@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.BackgroundServices;
 
-/// <summary>The outcome codes a copy attempt records in <c>scfd.source_assets.outcome</c>, one per way <see cref="PostSourceAssetWorker"/>'s attempt can end.</summary>
+/// <summary>The outcome codes a copy attempt records in <c>scfd.source_assets.outcome</c>.</summary>
 internal static class PostSourceAssetOutcomes
 {
     /// <summary>The bytes were uploaded to Files.</summary>
@@ -27,7 +27,6 @@ internal static class PostSourceAssetOutcomes
     /// <summary>The Files upload failed.</summary>
     public const string FilesDeclined = "files_declined";
 
-    /// <summary>The fetch did not return <see cref="FetchOutcomeType.Ok"/>: <c>fetch_</c> and the outcome's name in lower snake case
-    /// (<c>fetch_gone</c>, <c>fetch_robots_disallowed</c>, <c>fetch_rate_limited</c>).</summary>
+    /// <summary>The fetch did not return <see cref="FetchOutcomeType.Ok"/>: <c>fetch_</c> plus the outcome.</summary>
     public static string Fetch(FetchOutcomeType outcome) => "fetch_" + CaseMapper.ToSnakeCase(outcome.ToString());
 }

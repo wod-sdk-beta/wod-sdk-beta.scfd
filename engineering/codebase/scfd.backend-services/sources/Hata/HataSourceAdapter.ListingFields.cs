@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
 
-/// <summary>Declares a HATA ad's native fields (<c>hata.ad.v1</c>) for listing work: the listing prompt receives its
-/// attribute lines; it has no deterministic projection and no seller.</summary>
+/// <summary>Declares a HATA ad's <c>hata.ad.v1</c> fields: attribute lines only, no projection or seller.</summary>
 public sealed partial class HataSourceAdapter : IListingFieldMap
 {
     /// <inheritdoc />

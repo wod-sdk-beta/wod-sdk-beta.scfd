@@ -46,6 +46,10 @@ pauses the shared connection for at least five minutes. A throttle uses Meta's r
 and the run resumes its saved cursor after the host cooldown. The run audit records retry times, HTTP status and
 numeric Meta error codes. The host log and request trace record the reported percentages.
 
+An Instagram source's address names its account as the first path segment of `https://www.instagram.com/{account}/`; an address
+with no path is a legacy multi-publisher source and names the host; no absolute address, or a path with more than the account,
+names none.
+
 Capture/sweep are supported; refresh, deletion checking, stories, hashtags, personal and private accounts
 are not. An account's public visibility alone does not establish Business Discovery eligibility. Ocharo is an optional
 consumer preset (`ocharo setup --instagram`) and does not control the generic profile registry.

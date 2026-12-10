@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
-/// <summary>Pins the eight rules a registry's category attributes must meet, over small pairs of enums: a valid registry,
-/// then one broken declaration for each rule.</summary>
+/// <summary>Pins the eight rules for a registry's category attributes, one broken declaration each.</summary>
 public sealed class PostSourceCategoriesValidatorTests
 {
     private static readonly Uri SourceUrl = new("https://www.shop.example/");

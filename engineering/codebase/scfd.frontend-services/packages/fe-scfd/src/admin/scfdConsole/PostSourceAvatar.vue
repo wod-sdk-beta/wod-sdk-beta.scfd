@@ -4,13 +4,7 @@ import { imageSrcOf, readMethodOf, ReadMethod } from './PostSourceWords';
 import { usePostSourceImages } from './UsePostSourceImages';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * A source as a brand tile showing who publishes it: a favicon, the publisher's brand favicon or the name's initial. A
- * website shows its own favicon, then its publisher's; Telegram, Instagram and the rest show the publisher's brand favicon, as
- * their own picture is the channel's. With no favicon to show — no copy stored, or one that failed to load — the tile
- * shows the initial. The tile is aria-hidden: the source's type is named elsewhere. The default slot draws an overlay
- * over the tile, clipped to its rounded corners.
- */
+/** A source as a brand tile showing who publishes it: a favicon or the name's initial; the default slot overlays it. */
 defineOptions({ name: 'PostSourceAvatar' });
 const props = withDefaults(
   defineProps<{

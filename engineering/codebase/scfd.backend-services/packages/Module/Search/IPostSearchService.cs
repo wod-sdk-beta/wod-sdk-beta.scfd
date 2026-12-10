@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
 
-/// <summary>Searches the one shared pool. A service host resolves the caller's route scopes before calling this service.</summary>
+/// <summary>Searches the shared pool; the host resolves the caller's route scopes first.</summary>
 internal interface IPostSearchService
 {
     /// <summary>Starts a ranked search. A null tenant denotes the operator.</summary>

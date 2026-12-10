@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>The catalog broker over PostgreSQL: the list merges entries with records and stamped sources, a switch follows the
-/// spec's states, and the boot reconcile keeps existing sources on.</summary>
+/// <summary>The catalog broker over PostgreSQL: the list, the switch by spec state, the boot reconcile.</summary>
 public sealed class PostSourceCatalogBrokerTests
 {
     private const string Afisha = "test.afisha", Anons = "test.anons", Caex = "test.caex";

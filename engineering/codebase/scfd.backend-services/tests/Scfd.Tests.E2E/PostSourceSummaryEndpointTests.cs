@@ -5,8 +5,7 @@ using AwesomeAssertions;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>A source's Overview tab summary on the wire: its JSON shape — stages, attention and day buckets with camelCase
-/// labels, ISO durations and stage-keyed run counts — and its access, which follows the other source overview reads.</summary>
+/// <summary>A source's Overview tab summary on the wire: its JSON shape and its access.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
 {
@@ -47,7 +46,7 @@ public sealed class PostSourceSummaryEndpointTests(ScfdApiFixture fixture)
         stages[1].GetProperty("pending").GetInt64().Should().Be(0);
         stages[1].GetProperty("failed").GetInt64().Should().Be(0);
 
-        // A manual Post FollowUp Capture with nothing waiting completes at once; a discovery cancelled before it ran raises no attention item.
+        // A manual Post FollowUp Capture with nothing waiting completes at once; a cancelled discovery raises none.
         await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, type = "postFollowUpCapture" })));
         var postPreviewCapture = await DataAsync(await admin.PostAsync("/api/runs", Json(new { pipelineId = lane.PipelineId, type = "postPreviewCapture" })));
         await DataAsync(await admin.PostAsync($"/api/runs/{postPreviewCapture.GetProperty("id").GetString()}/cancel", Json(new { })));

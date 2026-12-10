@@ -4,9 +4,7 @@ using System.Text.Json.Serialization;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 /// <summary>Reads and writes a list of enum values by their camelCase member names, one name per element.</summary>
-/// <remarks>A name is read in any case, with surrounding spaces ignored. A number, an unknown name or several names in one
-/// element is refused: the shared string enum converter combines a comma-separated element into another member. A value
-/// outside the enum is written as its number, which the reader refuses, so a client gets the server's answer.</remarks>
+/// <remarks>A name reads in any case; a number, an unknown name or several names in one element is refused.</remarks>
 /// <typeparam name="TEnum">The enum each element carries.</typeparam>
 internal sealed class EnumNameListConverter<TEnum> : JsonConverter<IReadOnlyList<TEnum>>
     where TEnum : struct, Enum

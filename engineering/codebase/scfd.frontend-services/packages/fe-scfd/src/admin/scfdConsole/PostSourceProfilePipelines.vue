@@ -20,10 +20,7 @@ import { Size, Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PipelineTab } from './PipelineTab';
 
-/**
- * Runs and bounds the current source's saved publisher pipelines without creating schedules. On its own it is a content
- * card; with `isFlat` it sits in a panel that already is one, so no card nests in a card.
- */
+/** Runs and bounds the source's saved publisher pipelines without creating schedules; `isFlat` drops its card. */
 defineOptions({ name: 'PostSourceProfilePipelines' });
 const props = defineProps<{
   source: PostSourceOverviewModel;

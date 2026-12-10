@@ -117,8 +117,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
             return schedule.Stage is { } stage && (stage.GapMs != current?.GapMs || stage.Parallel != current?.Parallel);
         });
 
-    /// <summary>Tells whether a scope URL names a port other than its scheme's default that <paramref name="stored"/> does
-    /// not already name for the same scheme and host.</summary>
+    /// <summary>Tells whether a scope URL names a non-default port that <paramref name="stored"/> lacks.</summary>
     private static bool IsNamingAnotherPort(PipelineScope? scope, PipelineScope? stored) =>
         Uri.TryCreate(scope?.Url?.Trim(), UriKind.Absolute, out var url) && !url.IsDefaultPort
         && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme

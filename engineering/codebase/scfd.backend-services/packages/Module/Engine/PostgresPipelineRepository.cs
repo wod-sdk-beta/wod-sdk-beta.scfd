@@ -7,8 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Holds the SQL over a pipeline's run state in <c>scfd.pipelines</c>.</summary>
 internal static class PostgresPipelineRepository
 {
-    /// <summary>Pauses a pipeline for the operator, or resumes it; a resume needs its source open or granted, active and on.
-    /// Returns the rows changed, zero when the pipeline's state or its source's permission refuses the change.</summary>
+    /// <summary>Pauses or resumes a pipeline for the operator; returns the rows changed, zero when refused.</summary>
     internal static async Task<int> SetPausedAsync(NpgsqlConnection connection, Guid pipelineId, bool isPaused, DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(null,

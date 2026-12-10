@@ -17,8 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>The gates of an instance's source catalog over PostgreSQL: a source whose entry the instance turned off never
-/// schedules, runs, captures or shows on the Sources page, and turning it on again resumes it as it was.</summary>
+/// <summary>The source catalog's gates over PostgreSQL: an off source never schedules, runs or shows.</summary>
 public sealed class PostSourceCatalogGateTests
 {
     private static readonly ScheduleDeclaration Hourly = new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };

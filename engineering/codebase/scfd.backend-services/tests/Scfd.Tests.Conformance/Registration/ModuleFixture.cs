@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Conformance.Registration;
 
-/// <summary>Form 1: the module wired as a consumer wires it, over a fresh PostgreSQL database its own boot creates.</summary>
+/// <summary>Form 1: the module wired as a consumer wires it, over a fresh PostgreSQL database.</summary>
 public sealed class ModuleFixture : IAsyncLifetime
 {
     /// <summary>Gets the clock the module stamps rows with.</summary>

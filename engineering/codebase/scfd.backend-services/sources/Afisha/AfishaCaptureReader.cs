@@ -47,9 +47,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
-        // The evidence is about the requested article, whatever key the item carries (a link's canonical URL or a
-        // discovery's url:<sha>). Only its own page answers for it; a redirect to a section, the home page or another
-        // article proves nothing.
+        // Only the requested article's own page answers for it; a redirect elsewhere proves nothing.
         string requested = AfishaUrls.Identity(document.RequestUrl);
 
         if (!CanCheck(document) || !IsAllowed(document.FinalUrl) || AfishaUrls.Identity(document.FinalUrl) != requested)
@@ -174,8 +172,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
 
     private static IReadOnlyList<DiscoveredUrl> Discover(IDocument html, Uri basis)
     {
-        // A section's listing leads only to its own category: its navigation links every sibling section, and
-        // following them would crawl each sibling inside this section's run. The locale home page leads to every section.
+        // A section's listing leads only to its own category; the locale home page leads to every section.
         string? section = AfishaUrls.Section(basis);
         var targets = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (IElement anchor in html.QuerySelectorAll("a[href]"))

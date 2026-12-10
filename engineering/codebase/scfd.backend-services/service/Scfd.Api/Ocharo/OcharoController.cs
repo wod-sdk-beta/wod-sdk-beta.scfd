@@ -40,9 +40,7 @@ public sealed class OcharoController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Creates missing private registry rows; repeated calls preserve existing operator settings. Every publisher it
-    /// sets up joins the instance's source catalog and is turned on; a request that names no publisher skips the publishers the
-    /// instance turned off and lists them under <c>skipped</c>, while naming a publisher turns that publisher on even when it was off.</summary>
+    /// <summary>Creates missing private registry rows; repeated calls preserve existing operator settings.</summary>
     [HttpPost("setup")]
     public async Task<IActionResult> Setup([FromBody] OcharoSetupRequest request, CancellationToken cancellationToken)
     {

@@ -10,25 +10,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Api.Media;
 
-/// <summary>Answers <c>assets report</c>: reads each source's image copies by state, why the rest did not copy, the bytes of each
-/// copy, and how many of its live posts carry a contact, from the deployed host, so a platform job reads the counts with no
-/// database access and no operator token.</summary>
-/// <remarks>
-///   - <c>assets report [--sources &lt;id,id&gt;]</c> writes nothing (one read-only, repeatable-read transaction), prints one JSON line and
-///     exits <c>0</c>: <c>generatedAt</c>, <c>sources</c> and <c>totals</c>; <c>--sources</c> limits it to the named sources
-///   - a source is listed when it is active and has any asset job or any linked post: <c>postSourceId</c>, <c>key</c>, <c>type</c>,
-///     <c>images</c> (<c>jobs</c>, <c>copied</c>, <c>due</c> not copied and due to retry, <c>deferred</c> not copied and waiting,
-///     <c>byOutcome</c> per recorded outcome, <c>unrecorded</c> for an attempt older than <c>020-asset-outcomes</c> or not yet made),
-///     <c>bytes</c> of the copied images (<c>sized</c>, <c>unsized</c>, and <c>total</c>, <c>min</c>, <c>median</c>, <c>max</c> over the
-///     sized ones, <c>null</c> when none is; the median is the lower middle value of an even count), <c>favicon</c> (<c>copied</c>,
-///     <c>null</c> with no job) and <c>posts</c> (<c>total</c>, <c>withContact</c>, <c>withPhone</c>, <c>withEmail</c> over linked
-///     posts that are not merged, not gone and have a link that is not retired)
-///   - <c>totals</c> sums the listed sources (<c>sources</c>, <c>images</c>, <c>bytes</c>, <c>posts</c>); a post linked to several of
-///     them counts once
-///   - counts only: it never prints an origin URL, a file id, a contact value, post text or any row; an error names the failing
-///     argument and nothing else
-///   - exit codes: <c>0</c> done, <c>1</c> the store could not be read, <c>2</c> usage
-/// </remarks>
+/// <summary>Answers <c>assets report</c>: counts of each source's image copies and linked posts.</summary>
+/// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 public static class AssetsVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

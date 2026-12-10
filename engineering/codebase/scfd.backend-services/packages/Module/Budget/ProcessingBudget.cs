@@ -7,13 +7,8 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
-/// <summary>Sums the AI module's inference log over the current window and keeps the result for the refresh interval, so
-/// the workers' polling reads memory, not the database.</summary>
-/// <remarks>
-///   - the log is read in a scope of its own (<see cref="IInferencesBroker"/> is scoped) and never throws into a worker
-///   - a failed read keeps the last good reading; with none, a host with a limit fails closed at <see cref="BudgetStatus.Hard"/>
-///   - one refresh runs at a time: callers that arrive meanwhile wait for it and take its reading
-/// </remarks>
+/// <summary>Sums the inference log over the current window, keeping the result for the refresh interval.</summary>
+/// <remarks>Described in <c>packages/Module/Budget/budget.md</c>.</remarks>
 internal sealed class ProcessingBudget(
     IOptions<ProcessingBudgetOptions> options,
     IServiceScopeFactory scopes,
@@ -56,7 +51,7 @@ internal sealed class ProcessingBudget(
         var settings = options.Value;
         await using var scope = scopes.CreateAsyncScope();
 
-        // Without the runner (shared AI off) nothing calls a model, so the guard stays off though the host reads the log.
+        // Without the runner (shared AI off) nothing calls a model, so the guard stays off.
         if (scope.ServiceProvider.GetService<IAiRunner>() is null
             || scope.ServiceProvider.GetService<IInferencesBroker>() is not { } inferences)
             return BudgetCalculator.Compose(settings, now, []) with { Status = BudgetStatus.Off, ProjectedMicroUsd = null };

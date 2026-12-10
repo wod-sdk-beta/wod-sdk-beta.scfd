@@ -8,18 +8,15 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Store;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module;
 
-/// <summary>Brings the module's store up at boot: creates the database, checks it, applies the module's migration set,
-/// and checks again.</summary>
+/// <summary>Brings the module's store up at boot: creates the database, checks it, migrates it, checks again.</summary>
 public static class ScfdStoreStartupExtensions
 {
-    /// <summary>Creates the database if missing, refuses a database that is not UTF-8 or lacks <c>pg_trgm</c>, applies the
-    /// <see cref="ScfdModuleConstants.MigrationSetName"/> set stamped <paramref name="appliedBy"/>, then refuses a database
-    /// whose trigrams skip Cyrillic. Idempotent: safe on every boot.</summary>
+    /// <summary>Creates, checks and migrates the store, stamped <paramref name="appliedBy"/>; idempotent.</summary>
     /// <param name="services">The root service provider of a host that called <c>AddScfd</c>.</param>
     /// <param name="appliedBy">The stamp on applied history rows, such as <c>startup</c> or <c>deploy</c>.</param>
     /// <param name="cancellationToken">The token that cancels the boot.</param>
     /// <returns>The labels of the migrations applied, empty when the store was current.</returns>
-    /// <exception cref="InvalidOperationException">The database cannot hold SCFD; the message names what is missing.</exception>
+    /// <exception cref="InvalidOperationException">The database cannot hold SCFD; the message names why.</exception>
     public static async Task<IReadOnlyList<string>> MigrateScfdOnStartupAsync(
         this IServiceProvider services, string appliedBy = "startup", CancellationToken cancellationToken = default)
     {
@@ -47,7 +44,7 @@ public static class ScfdStoreStartupExtensions
         return applied;
     }
 
-    /// <summary>Checks the store without creating a database or changing its schema; deployed hosts call this after the migration-level check.</summary>
+    /// <summary>Checks the store without changing it; deployed hosts call it after the migration-level check.</summary>
     /// <param name="services">The root service provider of a host that called <c>AddScfd</c>.</param>
     /// <param name="cancellationToken">The token that cancels the checks.</param>
     /// <returns>The store verification operation.</returns>

@@ -13,7 +13,7 @@ public sealed record PostSourceHealthModel
     /// <summary>Gets when the host may be read again (UTC); null when it is not paused.</summary>
     public DateTimeOffset? PausedUntil { get; init; }
 
-    /// <summary>Gets what the host answered that paused it; null when it is not paused or the pause names no outcome.</summary>
+    /// <summary>Gets what the host answered that paused it; null when it is not paused or names no outcome.</summary>
     public FetchOutcomeType? PauseReasonType { get; init; }
 
     /// <summary>Gets the host's failures in a row, the worst of the host and its lanes.</summary>

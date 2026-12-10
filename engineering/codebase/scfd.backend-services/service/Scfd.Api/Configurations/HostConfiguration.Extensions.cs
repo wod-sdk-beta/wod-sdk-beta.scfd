@@ -28,9 +28,7 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Registers the private event and listing sources over public SCFD: Afisha's website (Ocharo) and OLX's website (Haven)
-    /// only, until they run cleanly for a week. The other readers stay in the solution and are registered again where
-    /// <c>OcharoPostSourceRegistry</c> and <c>MarketplaceRegisteredSites</c> say.</summary>
+    /// <summary>Registers only Afisha's (Ocharo) and OLX's (Haven) websites as private sources.</summary>
     private static WebApplicationBuilder AddPostSources(this WebApplicationBuilder builder)
     {
         builder.Services.AddOcharoEventPostSources();

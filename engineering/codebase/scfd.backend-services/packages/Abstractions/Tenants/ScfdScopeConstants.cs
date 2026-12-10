@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
-/// <summary>Holds the scopes an API key may grant: operator scopes for the registry, tenant scopes for its own work.</summary>
+/// <summary>Holds the scopes an API key grants: operator scopes for the registry, tenant scopes for its work.</summary>
 public static class ScfdScopeConstants
 {
     /// <summary>Holds the scope that registers tenants and issues and revokes their keys (operator).</summary>
@@ -48,8 +48,7 @@ public static class ScfdScopeConstants
     /// <summary>Holds the Identity resource name that SCFD's service scopes are registered under.</summary>
     public const string IdentityResource = "harvest";
 
-    /// <summary>Returns a registry scope's Identity name, <c>{service}.{action}</c> with two segments:
-    /// <c>events:read</c> becomes <c>harvest.events-read</c>.</summary>
+    /// <summary>Returns a registry scope's Identity name: <c>events:read</c> is <c>harvest.events-read</c>.</summary>
     /// <param name="scope">A registry scope from <see cref="All"/>.</param>
     public static string ToIdentityScope(string scope) => IdentityResource + "." + scope.Replace(':', '-');
 }

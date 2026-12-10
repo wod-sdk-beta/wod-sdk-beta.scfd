@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.Tagging;
 
-/// <summary>The content hash that guards the write-back loop, the tags written back, and the prompt variables.</summary>
+/// <summary>The content hash guarding the write-back loop, the tags written back, the prompt variables.</summary>
 public sealed class PostTagsContentTests
 {
     [Fact]

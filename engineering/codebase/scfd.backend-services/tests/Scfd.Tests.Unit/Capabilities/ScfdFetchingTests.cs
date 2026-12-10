@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 namespace Scfd.Tests.Unit.Capabilities;
 
-/// <summary>SCFD's wrapper over the Sources fetching layer: the durable host repository and a user agent that names SCFD.</summary>
+/// <summary>SCFD's wrapper over the Sources fetching layer: durable host repository, SCFD user agent.</summary>
 public sealed class ScfdFetchingTests
 {
     [Fact]

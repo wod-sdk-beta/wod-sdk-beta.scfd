@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -30,6 +30,8 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
   registry-rule tests still cover them all.
 - To register a source again: add its broker in `AddOcharoEventPostSources` or `AddScfdListingPostSources`
   (`services.AddScfdWebBroker<...>()`), and add its publisher ID (and channel type) or site key to the set. Nothing else changes.
+- A host that composes another set registers an `OcharoRegisteredSources` or `MarketplaceRegisteredSites` singleton, as the host
+  tests do; the deployed host registers none and gets `Current`. The registration extensions perform no I/O.
 - An instance that already stamped an entry no catalog offers any more gets an `off` record at the next boot (`updated_by`
   `unregistered`, unless a record exists), so that source never schedules, captures or delivers (`catalog.md`).
 
@@ -47,7 +49,18 @@ are offered.
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).
 - A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
   starts collecting anywhere by itself.
-- A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run.
+- A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run; a
+  publisher or channel that is not registered is no entry or channel either.
+- An Ocharo entry's sources land in the owning tenant's `ocharo-events` container, as `ocharo setup` puts them, one per host (an
+  Instagram channel's host is its username, a Telegram channel's `tg:{username}`).
+- A marketplace site's searches turn on and off with its entry, whichever profile lists them; its sources land in each profile's
+  private container, one per site and intake mode, so a site with a collected and an import-only variant (BirBir) is one entry
+  covering two sources.
+- Listing the entries performs no I/O.
+- Tests reach the sources the instance does not register through `EverySource`: in the unit tier the registered sets
+  with nothing left out, in the integration tier a host with every source's provisioners.
+- A marketplace import for a site whose entry is turned off is refused with `source-turned-off` and writes no capture,
+  post or link; turning the entry on lets the same import through.
 - A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key (one declared outside a
   catalog entry, or one an earlier release registered over HTTP: no route registers a source any longer) stays outside the
   catalog and is listed and run as before.

@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 /// <summary>Answers fetches from registered pages in memory; an unknown URL is a <c>404</c>.</summary>
-/// <remarks>It honours the request's destination policy and records every request; it applies no robots and no pace.</remarks>
+/// <remarks>It honours the destination policy and records every request; it applies no robots and no pace.</remarks>
 /// <param name="clock">The clock documents are stamped with; the system clock by default.</param>
 public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
 {
@@ -30,8 +30,7 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     /// <param name="url">The page's URL.</param>
     /// <param name="body">The page's body, sent as UTF-8.</param>
     /// <param name="contentType">The page's media type.</param>
-    /// <param name="statusCode">The page's HTTP status; <c>404</c> and <c>410</c> answer <see cref="FetchOutcomeType.Gone"/>, another
-    /// non-success status <see cref="FetchOutcomeType.HttpError"/>.</param>
+    /// <param name="statusCode">The HTTP status; 404 and 410 answer <see cref="FetchOutcomeType.Gone"/>.</param>
     /// <returns>The same fake.</returns>
     public FakePageFetcher Page(Uri url, string body, string contentType = "text/html", int statusCode = 200)
     {

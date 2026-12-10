@@ -35,3 +35,7 @@ Reference pages reviewed on 2026-11-14: [Russian example](https://birbir.uz/ru/t
 Haven setup registers `birbir-collection` as a web source (read by `Page`) for private SCFD collection.
 The fetcher obeys robots rules and records an access challenge in the run audit. The collector and
 the import source (a web source with `Restricted` permission) expose the same listing schema.
+
+## Reader notes
+
+- The rental category implies the tags `listing` and `real-estate/apartments`, as OLX's apartments section does, so a post it supplies is tagged in code, not by a model.

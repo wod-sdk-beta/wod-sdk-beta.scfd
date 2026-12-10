@@ -6,8 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 /// <param name="Profile">The applied profile's key.</param>
 /// <param name="TenantId">The consumer's tenant.</param>
 /// <param name="Searches">One pipeline and one pull subscription per saved search, in profile order.</param>
-/// <param name="ConsumerKey">The consumer's newest active key, or null when it has none; its secret only when this call
-/// issued it.</param>
+/// <param name="ConsumerKey">The consumer's newest active key, or null; its secret only if this call issued it.</param>
 public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyList<MarketplaceSearchRegistration> Searches, MarketplaceConsumerKey? ConsumerKey)
 {
     /// <summary>Gets the keys of the catalog entries skipped by setup.</summary>
@@ -22,7 +21,7 @@ public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyLi
 /// <param name="PipelineId">The search's pipeline.</param>
 /// <param name="SubscriptionId">The <c>wow2.post.v1</c> subscription the consumer pulls.</param>
 /// <param name="IsImportOnly">Whether the pipeline receives submitted listings.</param>
-/// <param name="CanCapture">Whether the registered source and pipeline are active for scheduled or manual fetching.</param>
+/// <param name="CanCapture">Whether the source and pipeline are active for scheduled or manual fetching.</param>
 public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid PostSourceId, Guid PipelineId, Guid SubscriptionId, bool IsImportOnly,
     bool CanCapture = false);
 
@@ -30,7 +29,7 @@ public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid 
 /// <remarks>The key grants <c>events:read</c> within its tenant.</remarks>
 /// <param name="Id">The key's ID, which revocation takes.</param>
 /// <param name="Prefix">The key's public prefix, which identifies it in logs.</param>
-/// <param name="Secret">The secret, present only in the result of the call that issued it; it is never readable again.</param>
+/// <param name="Secret">Present only in the result of the call that issued it; never readable again.</param>
 public sealed record MarketplaceConsumerKey(Guid Id, string Prefix, string? Secret);
 
 /// <summary>What a key action asks of setup.</summary>

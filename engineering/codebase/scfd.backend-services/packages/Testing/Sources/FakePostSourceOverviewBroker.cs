@@ -22,7 +22,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 /// <param name="registry">The registry fake that holds the sources, publishers and pipelines.</param>
 /// <param name="runs">The run fake that holds the runs and reading paces.</param>
 /// <param name="posts">The post fake that holds the links and revisions.</param>
-/// <param name="delivery">The delivery broker whose active subscriptions count as subscribers; none when omitted.</param>
+/// <param name="delivery">The delivery broker whose active subscriptions count as subscribers.</param>
 /// <param name="time">The clock that decides today; the system clock when omitted.</param>
 public sealed class FakePostSourceOverviewBroker(
     FakeRegistrationBroker registry,
@@ -73,7 +73,7 @@ public sealed class FakePostSourceOverviewBroker(
             var readable = PostSourceCollectionSelection.CanRead(source);
             var sections = own.Select(pipeline => Section(pipeline, source, postSourceRuns, firstPipelines, subscriptions)).ToList();
             var health = await HealthAsync(source, now, cancellationToken);
-            // The state still weighs the newest collection or processing run; the last collects count only the details runs.
+            // The state weighs the newest collection or processing run; the last collects count only details runs.
             var lastCollection = postSourceRuns.FirstOrDefault(run => PostSourceCollectionSelection.IsCollection(run.Type));
             var details = postSourceRuns.Where(run => PostSourceCollectionSelection.IsDetailsRun(run.Type)).ToList();
             var lastPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault());
@@ -115,9 +115,7 @@ public sealed class FakePostSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    /// <remarks>The fake has no adapters, so it stands in the generic ones the module falls back to: Post FollowUp Capture runs on the
-    /// page, structured, site, feed and link families, discovery on a whole-site section (its sitemap catalog), processing
-    /// everywhere. <see cref="SeedPending"/> stands in for the discovery index.</remarks>
+    /// <remarks>Use <see cref="SeedPending"/> to stand in for the discovery index.</remarks>
     public async Task<Result<PostSourceSummaryModel>> GetSummaryAsync(Guid postSourceId, CancellationToken cancellationToken = default)
     {
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source }
@@ -266,8 +264,7 @@ public sealed class FakePostSourceOverviewBroker(
         });
     }
 
-    /// <summary>Pauses a host until a moment, as a refusal would leave it, so the overview of every source on it reports the
-    /// pause; the pause shows only while it lasts.</summary>
+    /// <summary>Pauses a host until a moment, as a refusal would; the pause shows only while it lasts.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
     /// <param name="until">When the pause ends.</param>
     public void SeedHostPause(string hostKey, DateTimeOffset until)
@@ -278,8 +275,7 @@ public sealed class FakePostSourceOverviewBroker(
             pauses[hostKey] = until;
     }
 
-    /// <summary>Records a host's failures in a row, as failed requests would leave them, so the overview and summary of every
-    /// source on it report them; 0 clears them.</summary>
+    /// <summary>Records a host's failures in a row, as failed requests would leave them; 0 clears them.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
     /// <param name="count">The failures in a row.</param>
     public void SeedHostFailures(string hostKey, int count)
@@ -291,8 +287,7 @@ public sealed class FakePostSourceOverviewBroker(
             failures[hostKey] = count;
     }
 
-    /// <summary>Sets a section's discovered items waiting for a details capture, as the discovery index would hold them; the
-    /// summary's Post FollowUp Capture stage reports the queued ones as pending and the failed ones as failed.</summary>
+    /// <summary>Sets the discovered items of a section that wait for a details capture.</summary>
     /// <param name="pipelineId">The section's pipeline.</param>
     /// <param name="pending">The items queued for a details capture.</param>
     /// <param name="failed">The items whose details capture failed, the parked ones included.</param>
@@ -305,7 +300,7 @@ public sealed class FakePostSourceOverviewBroker(
             backlogs[pipelineId] = (pending, failed);
     }
 
-    /// <summary>Builds a source's host health from the run fake, with the seeded pause while it lasts and the seeded failures.</summary>
+    /// <summary>Builds a source's host health from the run fake, with the seeded pause and failures.</summary>
     private async Task<PostSourceHealthModel> HealthAsync(PostSourceModel source, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var health = await runs.HealthAsync(source, cancellationToken);
@@ -325,8 +320,7 @@ public sealed class FakePostSourceOverviewBroker(
         return health with { ConsecutiveFailures = failed };
     }
 
-    /// <summary>Builds a section's available stages from the source's runs, newest queued first, as the module does; the
-    /// summary's sections and the overview's state share it.</summary>
+    /// <summary>Builds a section's available stages from the source's runs, newest queued first.</summary>
     private static List<PostSourceStageSummaryModel> Stages(PipelineModel pipeline, PostSourceModel source, IReadOnlyList<RunModel> postSourceRuns,
         (long Pending, long Failed)? waiting, DateTimeOffset now)
     {
@@ -339,8 +333,7 @@ public sealed class FakePostSourceOverviewBroker(
                 PostFollowUpCaptureOf(Newest(kind, PostSourceSummaryRules.Active)), waiting?.Pending, waiting?.Failed, now))];
     }
 
-    /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it: a readable source and
-    /// an active pipeline; Post FollowUp Capture on a generic family; discovery on a whole-site section, whose catalog is the sitemap.</summary>
+    /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it.</summary>
     private static bool IsStageAvailable(PipelineModel pipeline, PostSourceModel source, WorkType stage)
     {
         if (pipeline.Status != PipelineStatus.Active || !PostSourceCollectionSelection.CanRead(source))
@@ -358,8 +351,7 @@ public sealed class FakePostSourceOverviewBroker(
         };
     }
 
-    /// <summary>Counts a source's stage runs by the UTC day they finished and its links by the day first seen, over the
-    /// summary's window; a day with nothing is left out.</summary>
+    /// <summary>Counts a source's stage runs by UTC finish day and its links by first-seen day.</summary>
     private IReadOnlyList<PostSourceDayActivityModel> SummaryDays(PostSourceModel source, IEnumerable<RunModel> postSourceRuns, DateTimeOffset now)
     {
         var first = PostSourceSummaryRules.FirstDay(now);
@@ -387,7 +379,7 @@ public sealed class FakePostSourceOverviewBroker(
         })];
     }
 
-    /// <summary>Stores a post's AI answers, as the passes would have left them; a later seed for the post replaces it.</summary>
+    /// <summary>Stores a post's AI answers as the passes would have left them; a later seed replaces them.</summary>
     /// <param name="seed">The answers.</param>
     public void SeedAnswers(ProcessedAnswerSeed seed)
     {
@@ -528,8 +520,7 @@ public sealed class FakePostSourceOverviewBroker(
         };
     }
 
-    /// <summary>Gets, per post and source, the pipeline whose run made the earliest first-seen link — the fake's first
-    /// capture; call under the post fake's gate.</summary>
+    /// <summary>Gets, per post and source, the earliest link's pipeline; call under the post fake's gate.</summary>
     private Dictionary<(Guid Post, Guid PostSource), Guid?> FirstPipelines(IEnumerable<FakePostBroker.LinkView> links) =>
         links.GroupBy(link => (link.PostId, link.PostSourceId))
             .ToDictionary(group => (group.Key.PostId, group.Key.PostSourceId),

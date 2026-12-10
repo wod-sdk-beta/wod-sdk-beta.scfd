@@ -55,10 +55,33 @@ dotnet Scfd.Api.dll sources processing --publisher "Afisha Uzbekistan" --mode ma
   (`engineering/deployment/deployment.md` § Provisioning Ocharo on a target); a later setup without the option keeps
   the mode.
 
+## Shared AI on the host
+
+- The internal host always composes the AI module's inference log, so each model pass's cost and latency read from it
+  whatever `Scfd:Processing:Ai:Enabled`; behind the switch it also composes the providers and the runner every model pass
+  calls.
+- With the switch off the host keeps only the module's store, its migration set and `IInferencesBroker`: no provider,
+  runner, prompt registry, price book or evals, so every gate that asks for them still finds AI off.
+- The log is the module's registrations less the call side: no AI contract beyond the inference log (the runner,
+  prompts, prices, evals) and no module type beyond its store (the runner, the eval queue, the image loader); the runner
+  needs a provider, so the host could not build with it left in.
+- The processed read prices each model pass from the log's row with shared AI off, as on a lane that keeps the answers
+  of an earlier run.
+- The module's migration set applies with the host's own either way: at a local boot, in the `migrate` deploy step on a
+  deployed host, so the log's tables exist wherever the log is read.
+- A lane database first migrated under a former host name holds an `ai` schema marker that names the old instance. A
+  local boot first moves the claim to its own through the SDK's `claim` verb, then prices the pass from the log; former
+  names are `HarvestSources.Api` before the SCFD rename, then `SCFD.Api` from 2026-11-28 to 2026-11-30. Only a marker
+  for the same set and owner kind, held by a former instance in this host's environment, moves; a marker held by any
+  other instance still stops the boot. The SDK logs the move itself (Warning 3021).
+- The SDK's `RenamedFrom` carries a set's former name, never an instance's, so a deployed database claimed under a
+  former name takes the `migrate claim` verb once before its `migrate` step.
+
 ## Re-runs
 
 A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the
-source modes apply as to any queued post. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that names
+source modes apply as to any queued post; the passes' own workers (`AddScfdPostTagsWorker`, `AddScfdPostExtractionWorker`,
+`AddScfdSubjectsWorker`) drain the rows. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that names
 `post-tags` needs `Scfd:Processing:Tags:Enabled` as well.
 
 ```sh
@@ -73,7 +96,9 @@ dotnet Scfd.Api.dll processing status --run <run-id>
 | `POST api/processing/reruns` | `processing rerun` | queues a re-run (`202`, with `runId` and its status route), or counts and prices it (`isDryRun`, `200`) |
 | `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors |
 
-Both are operator only (`harvest:manage-storage`: operator only, no scope); a tenant key gets `403`.
+Both are operator only (`harvest:manage-storage`: operator only, no scope), as is every `api/processing` control: they
+spend on model calls and rewrite stored answers across containers; a tenant key gets `403`. Each route is mirrored by a
+`processing` verb, and tests answer every provider with a scripted caller.
 
 - **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `postSourceIds` (`--sources`, at most 100) or `shouldIncludeAllPostSources`
   (`--all-sources`).
@@ -110,10 +135,26 @@ prompts, labels, prices, the inference log, eval sets, items, runs (models × pr
 ratings and reports. Each route keeps its `ai.*` scope (`ai.read`, `ai.run`, `ai.prompts-manage`, `ai.evals-manage`);
 an SCFD operator holds them all, a tenant key none. Without shared AI the routes are not mapped.
 
+- The `api/ai` group needs a live SCFD operator (`AccessPolicies.Operator`) and every route keeps its own `ai.*` scope
+  (`AiApiPolicies`); both must pass.
+- An SCFD operator holds every `ai.*` scope, as it holds every registry scope: the operator key, an operator's console
+  session or an operator service grant. A tenant caller (key, session or service token) gets `403` even when its token
+  lists an `ai.*` scope; `Ai:Api:AllowAnonymousInDevelopment` lifts only the route scopes, never the operator.
+- Data scopes stay the AI package's default: the unscoped bucket, where the passes' calls and eval sets live.
+- The AI eval worker (settings section `Ai:EvalWorker`: poll interval, orphan threshold, concurrency) runs queued eval
+  matrices beside the engine; `Scfd:Worker:Enabled=false` stops it too.
+
 `scfd:post:{id}@{revision}` subjects resolve the inputs of all three use cases exactly as the passes build them:
 `post-tags` its variables and taxonomy, `extract-event` and `extract-listing` the post fields with prices and the done
 tags for that revision's title and text. A subject whose tags name another subject type, or whose source is `off`,
 resolves to nothing.
+
+- The input is resolved once, when the item is added: the current post answers its own revision, or a subject with no revision;
+  an older revision answers from a delivered snapshot when one exists.
+- `post-tags` takes its variables as the pass builds them (title and text phone-scrubbed and cut, category hint, language,
+  dates, place, publication date, taxonomy); `extract-listing` also takes the post's `attributes`, `section` and `seller`.
+- A post whose sources are `manual` resolves, as an operator adding an item names the post.
+- The AI module's eval bench resolves the items through the `scfd:post:` subject source `AddScfdPostTags` registers.
 
 ```sh
 dotnet Scfd.Api.dll processing eval-set --set afisha-tags --use-case post-tags --sources <id> --sample 50 --seed 7 --expected current
@@ -123,7 +164,7 @@ dotnet Scfd.Api.dll processing eval-set --set afisha-tags --use-case post-tags -
 |---|---|---|
 | `POST api/processing/eval-sets` | `processing eval-set` | adds a seeded sample of stored posts to an eval set, creating it when missing |
 
-- `sample` 1–500 and `seed`: the same seed over the same posts draws the same sample; posts already in the set are
+- `sources` at most 100; `sample` 1–500 and `seed`: the same seed over the same posts draws the same sample; posts already in the set are
   skipped, so a second call adds only new ones.
 - `expected` `empty` starts each item at `{}`; `current` takes the post's current done answer (posts without one are
   not drawn), labelled by `scfd:current-answer`. Both are tagged `unreviewed` until someone relabels them through
@@ -148,6 +189,9 @@ guard sums the AI module's inference log over a window and compares it with a li
 A value outside its range fails `config check` and a deployed boot (`ValidateOnStart`). `deploy.yml` declares `LimitUsd`,
 `SoftShare`, `CycleStartDay` and `SinceUtc`.
 
+Worked example (`SpendGuardTests`): a $0.10 limit with its soft threshold at $0.05 and Haiku priced at $0.10 per million
+input tokens make 600,000 input tokens (about $0.06) soft and a second such call hard.
+
 | State | When | Workers (`post-tags`, extraction) | Route list for a call | Operator single runs |
 |---|---|---|---|---|
 | `off` | no `LimitUsd`, or the host composes no inference log | as today | configured `Models` in order | as today |
@@ -155,6 +199,8 @@ A value outside its range fails `config check` and a deployed boot (`ValidateOnS
 | `soft` | spent at or over the soft threshold | as today | only the last configured route (one route: unchanged) | last route |
 | `hard` | spent at or over the limit | claim nothing and return `0`: rows stay queued, leases untouched | no model call | refused with `Conflict` |
 
+- The guard needs no AI flag: it is `off` only without a `LimitUsd` or without an inference log, and every internal host
+  composes the log whatever the switch (§ Shared AI on the host).
 - **Spent** is the cost of every use case and data scope in the window, evals included.
 - **Operator single runs** are `post-tags run`, `extract run` and the `rental-terms@2` stage run. At `hard` the first two
   answer `Conflict` — "The AI spend limit for this window is reached (… of … USD); raise

@@ -10,7 +10,7 @@ import type {
   WorkType,
 } from './RegistrationEnums';
 
-/** Defines how a source is doing, as the overview decides it: a run in flight, a host or collection problem, collecting, or idle. */
+/** Defines how a source is doing: a run in flight, a host or collection problem, collecting, or idle. */
 export const PostSourceOverviewState = {
   /** Refers to the collecting state. */
   Collecting: 'collecting',
@@ -145,12 +145,12 @@ export interface PostSourceOverviewModel {
   readonly permission?: PostSourcePermission;
   /** The newest capture run across the source's sections; omitted when none ran. */
   readonly lastPostFollowUpCapture?: PostSourcePostFollowUpCaptureModel;
-  /** The newest of those runs that succeeded, completed or partial; omitted before the first one or by an older host. */
+  /** The newest of those runs that succeeded, completed or partial; omitted before the first or by an older host. */
   readonly lastSuccessfulPostFollowUpCapture?: PostSourcePostFollowUpCaptureModel;
   /** The earliest next capture among enabled schedules of unpaused sections. */
   readonly nextPostFollowUpCaptureAt?: string;
   readonly postCount?: number;
-  /** The source's posts that carry a tags answer of any status: the total of its unfiltered processed list. Omitted by an older host. */
+  /** The posts with a tags answer of any status, the unfiltered processed total; omitted by an older host. */
   readonly processedCount?: number;
   /** New posts per UTC day over 14 days, oldest first; the last entry is today. */
   readonly newPostsDaily: readonly number[];

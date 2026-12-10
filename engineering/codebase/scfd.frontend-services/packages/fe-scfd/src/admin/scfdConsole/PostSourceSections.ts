@@ -42,10 +42,7 @@ export function languageName(locale: string) {
   }
 }
 
-/**
- * Uses section metadata only on a runtime that enforces its path. A label the adapter lists more than once, such as
- * the same page in two languages, reads with its language (`Fashion · Russian`), so no two sections look alike.
- */
+/** Uses section metadata only on a runtime that enforces its path; a duplicated label reads with its language. */
 export function postSourceSections(capabilities?: PostSourceCapabilitiesModel): readonly PostSourceSection[] {
   const listed = capabilities?.configuration.scopeSchema.sections;
   const sections =

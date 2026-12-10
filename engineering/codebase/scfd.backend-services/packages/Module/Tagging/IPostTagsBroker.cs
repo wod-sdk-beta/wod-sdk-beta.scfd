@@ -4,15 +4,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Runs the Layer 1 <c>post-tags</c> pass: tags a post through the shared AI runner, stores the answer per
-/// title-and-text hash and writes done tags back to the post as a new revision.</summary>
+/// <summary>Runs the Layer 1 <c>post-tags</c> pass: tags a post, stores the answer, writes the tags back.</summary>
 public interface IPostTagsBroker
 {
     /// <summary>Tags one post now, whatever the queue holds; a dry run calls the model and writes nothing.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="dryRun">Whether to skip storing the answer and the write-back.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The run; a failure when the post does not exist, its sources do not allow AI, or no AI runner is composed.</returns>
+    /// <returns>The run; a failure for a missing post, a source that refuses AI, or no AI runner.</returns>
     Task<Result<PostTagsRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
 
     /// <summary>Queues stored posts whose current title and text have no done answer.</summary>
@@ -22,8 +21,7 @@ public interface IPostTagsBroker
     /// <returns>The number of posts queued or re-armed.</returns>
     Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Counts answers by status, subject type and domain, flags by proposed value, and the use case's cost and
-    /// latency from the inference log; never post text.</summary>
+    /// <summary>Counts answers by status, type, domain and flag, with cost and latency; never post text.</summary>
     /// <param name="sinceUtc">The earliest answer to count; seven days back when omitted.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<PostTagsReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default);
@@ -109,7 +107,7 @@ public sealed record PostTagsReportModel
     /// <summary>Gets the posts waiting in the queue.</summary>
     public long Queued { get; init; }
 
-    /// <summary>Gets the model attempts the inference log holds for the use case since <see cref="SinceUtc"/>.</summary>
+    /// <summary>Gets the model attempts the inference log holds since <see cref="SinceUtc"/>.</summary>
     public long? Attempts { get; init; }
 
     /// <summary>Gets their cost in micro-USD.</summary>

@@ -12,8 +12,7 @@ using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the reads of a source's post list: the newest-first list and the scan and hydrate pair behind the filtered page,
-/// each row mapped into the console's post model.</summary>
+/// <summary>Holds the reads of a source's post list: the newest-first list and the scan-and-hydrate page.</summary>
 internal static partial class PostgresPostSourceOverviewReadRepository
 {
     /// <summary>Reads a source's newest posts with their images and listing summaries.</summary>
@@ -35,8 +34,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return posts;
     }
 
-    /// <summary>Reads one page of a source's posts over the transaction's snapshot: a scan of every post feeds the selection, which
-    /// settles the page, and the page's posts are then read again with their images, listings and event dates.</summary>
+    /// <summary>Reads one page of a source's posts over the transaction's snapshot.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The repeatable-read transaction both reads share.</param>
     /// <param name="source">The source.</param>

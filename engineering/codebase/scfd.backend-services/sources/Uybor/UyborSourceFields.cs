@@ -45,7 +45,7 @@ public sealed record UyborSourceFields
     public bool? IsPriceAuction { get; init; }
     /// <summary>Gets the rent period code as sent, such as <c>month</c>; null on a sale.</summary>
     [MaxLength(LabelLimit)] public string? PricePeriodUnit { get; init; }
-    /// <summary>Gets the site's som equivalent of the price (<c>priceEquivalent</c>, sent as a decimal string).</summary>
+    /// <summary>Gets the site's som equivalent of the price (<c>priceEquivalent</c>, a decimal string).</summary>
     public decimal? PriceEquivalent { get; init; }
     /// <summary>Gets the price as the site converts it into each currency it offers.</summary>
     public UyborPrices? Prices { get; init; }
@@ -123,8 +123,7 @@ public sealed record UyborSourceFields
     [MaxLength(ImageLimit)] public required IReadOnlyList<UyborMedia> Media { get; init; }
     /// <summary>Gets the distinct photo URLs.</summary>
     [MaxLength(ImageLimit)] public required IReadOnlyList<string> ImageUrls { get; init; }
-    /// <summary>Gets every listing property this version does not type, as <c>property.{name}</c>; an object or array
-    /// value is kept as its JSON text.</summary>
+    /// <summary>Gets every untyped property as <c>property.{name}</c>; an object or array stays JSON text.</summary>
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
     private static readonly JsonSerializerOptions Wire = new()

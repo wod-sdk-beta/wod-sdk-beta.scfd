@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.Unit.Client;
 
-/// <summary>The client's mapping of the service's answers onto the contract's results; the happy path is conformance's.</summary>
+/// <summary>The client's mapping of service answers onto contract results; the happy path is conformance's.</summary>
 public sealed class ApiRegistrationBrokerTests
 {
     private const string Key = "hv_UnitTestKey000000000000000000000";

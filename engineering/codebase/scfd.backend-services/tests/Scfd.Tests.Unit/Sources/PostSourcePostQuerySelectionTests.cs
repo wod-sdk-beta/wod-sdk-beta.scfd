@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The general filter set both source tabs share: any-of values per key, AND across keys, facets that count
-/// every selection but their own in a fixed order, ignored keys, the three orders and the request-bound cursor.</summary>
+/// <summary>The filter set both source tabs share: any-of per key, AND across keys, facets, orders, cursor.</summary>
 public sealed class PostSourcePostQuerySelectionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
@@ -25,7 +24,7 @@ public sealed class PostSourcePostQuerySelectionTests
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
-    // Collected oldest first: a, b, c, d. Posted order: d (falls back to its Post FollowUp Capture), c, a, b. Gone: c, then b before it.
+    // Collected a, b, c, d (oldest first). Posted: d (its Post FollowUp Capture), c, a, b. Gone: c, then b before it.
     private static readonly PostSourcePostModel[] Posts =
     [
         Post("a", PostType.Event, "ru", hours: 1, posted: "2026-11-20"),

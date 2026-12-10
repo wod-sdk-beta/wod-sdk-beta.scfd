@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration;
 
-/// <summary>Gives a test host the provisioners of every source, for the tests that exercise setup of a source the instance does not
-/// register today: the instance registers Afisha's and OLX's websites only, and a test registers the reader it needs itself.</summary>
+/// <summary>Gives a test host every source's provisioners, for sources the instance does not register.</summary>
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(

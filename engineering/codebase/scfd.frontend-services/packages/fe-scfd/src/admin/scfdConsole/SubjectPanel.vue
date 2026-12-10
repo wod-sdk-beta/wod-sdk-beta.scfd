@@ -35,13 +35,7 @@ import { HttpStatus } from './HttpStatus';
 
 import { PostSourceTab } from './PostSourceTab';
 
-/**
- * One subject: its name above the page, then on a wide page the years it ran in a main column, newest first — the
- * occurrences that year with their dates, status and place, and the posts about that year from every source with their
- * roles, each linking to its post page — beside a 22rem side column with its cadence, predicted next run, post counts,
- * dates seen and other names. On a narrow page the facts come first, then the years. It names what failed to load and
- * offers a retry.
- */
+/** One subject: its years with occurrences and posts beside a side column of its cadence, next run and names. */
 defineOptions({ name: 'SubjectPanel' });
 const props = defineProps<{ subjectId: string }>();
 const session = useScfdConsole();
@@ -176,9 +170,7 @@ function postPlace(post: SubjectPostModel) {
       The subject asked for was merged into this one.
     </p>
 
-    <!--
-      Wide: the years in the main column beside a 22rem side column of facts. Narrow: one column, the facts first.
-    -->
+    <!-- Wide: the years beside a 22rem side column of facts; narrow: one column, the facts first. -->
     <div class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
       <aside aria-label="Subject facts" class="min-w-0 @5xl:col-start-2 @5xl:row-start-1">
         <Card :padding="Padding.Xl" class="min-w-0">

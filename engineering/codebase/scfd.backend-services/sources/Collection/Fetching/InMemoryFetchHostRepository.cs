@@ -3,10 +3,7 @@ using System.Collections.Concurrent;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Keeps host state in process: one lock and one state per host, and a bounded validator cache.</summary>
-/// <remarks>The default repository of <c>AddSourceCollection</c>. Pacing, pauses and robots last for the process; a restart reads
-/// robots again and starts each host at its minimum gap. Validators keep the newest <see cref="MaximumValidators"/> URLs and
-/// drop the oldest. A host that runs several workers, or needs the state to survive a restart, registers its own
-/// <see cref="IFetchHostRepository"/>.</remarks>
+/// <remarks>State lasts for the process; validators keep the newest <see cref="MaximumValidators"/> URLs.</remarks>
 public sealed class InMemoryFetchHostRepository : IFetchHostRepository
 {
     /// <summary>Holds the maximum number of URLs with retained response validators.</summary>

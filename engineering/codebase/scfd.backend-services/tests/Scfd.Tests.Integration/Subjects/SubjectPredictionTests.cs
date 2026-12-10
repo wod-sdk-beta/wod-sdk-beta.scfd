@@ -9,8 +9,7 @@ using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
 
-/// <summary>The predicted next run follows the clock: a passed next start moves one period on, an event two runs overdue
-/// predicts nothing, and the worker's daily pass applies both to stored events with their change-feed rows.</summary>
+/// <summary>The predicted next run follows the clock; the daily pass applies it to stored events.</summary>
 public sealed class SubjectPredictionTests
 {
     private const string Tfw = "Tashkent Fashion Week";

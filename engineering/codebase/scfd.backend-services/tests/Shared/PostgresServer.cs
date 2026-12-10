@@ -3,10 +3,8 @@ using Testcontainers.PostgreSql;
 
 namespace Scfd.Tests.Shared;
 
-/// <summary>Runs one throwaway PostgreSQL server (the platform image, <c>postgres:18-alpine</c>) per test assembly and
-/// hands out a fresh database per fixture, so suites run in parallel and never share rows by accident.</summary>
-/// <remarks>Referenced by each tier that needs a database; it needs Docker. The container outlives the fixtures and is
-/// removed with the test process by the Testcontainers reaper.</remarks>
+/// <summary>Runs one throwaway PostgreSQL server per test assembly, with a fresh database per fixture.</summary>
+/// <remarks>Needs Docker; the Testcontainers reaper removes the container with the test process.</remarks>
 public sealed class PostgresServer
 {
     /// <summary>Holds the image every tier tests against, the one the platform runs.</summary>
@@ -29,8 +27,7 @@ public sealed class PostgresServer
     public string NewDatabase(string prefix) =>
         new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString;
 
-    /// <summary>Creates a database with an explicit encoding and the C locale, such as <c>SQL_ASCII</c>, and returns its
-    /// connection string.</summary>
+    /// <summary>Creates a database with an encoding and the C locale, and returns its connection string.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
     /// <param name="encoding">The database encoding.</param>
     public async Task<string> CreateDatabaseAsync(string prefix, string encoding)

@@ -4,13 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
-/// <summary>Keeps one guarded proxy client, and so one connection pool, for each fixed proxy route and source origin for the
-/// life of the process.</summary>
-/// <remarks>A client is keyed by its route and origin, and valid only for the settings it was built from (<see cref="Settings"/>):
-/// a route whose proxy server or credentials changed builds a new client, and the old one stays until the process ends, so a fetch
-/// still reading through it is not cut off. A client is shared by concurrent fetches; the per-request guards (the destination check,
-/// the route match, the lease check and the integration switch) stay with each fetch, not with the client. A lease from an IP-lease
-/// broker is never shared. Disposal at host shutdown disposes every client and the lease behind it.</remarks>
+/// <summary>Keeps one guarded proxy client, and so one connection pool, per fixed route and source origin.</summary>
+/// <remarks>Described in <c>sources/Integrations/integrations.md</c> § Fixed proxy clients.</remarks>
 internal sealed class SharedProxyClients : IAsyncDisposable
 {
     private readonly object gate = new();
@@ -19,8 +14,7 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     private readonly List<Entry> retired = [];
     private bool disposed;
 
-    /// <summary>Gets the shared client of a route and origin, building it with <paramref name="create"/> on first use or when the
-    /// route's settings changed; builds are one at a time, so concurrent first fetches share one client.</summary>
+    /// <summary>Gets the shared client of a route and origin, building it when none fits.</summary>
     /// <param name="destination">The source URL; its origin keys the client.</param>
     /// <param name="routeKey">The route's key.</param>
     /// <param name="settings">The route's effective proxy settings, from <see cref="Settings"/>.</param>
@@ -72,7 +66,7 @@ internal sealed class SharedProxyClients : IAsyncDisposable
         }
     }
 
-    /// <summary>Gets what identifies a route's effective proxy settings: the kind, server, username and a hash of the password.</summary>
+    /// <summary>Gets what identifies a route's effective proxy settings; a hash stands for the password.</summary>
     internal static string Settings(string kind, string? server, string? username, string? password) => string.Join('\n', kind,
         server, username, password is null ? string.Empty : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))));
 
@@ -109,7 +103,7 @@ internal sealed class SharedProxyClients : IAsyncDisposable
             throw new AggregateException(failures);
     }
 
-    /// <summary>A shared client with the settings it was built from and the proxy lease its handler is bound to, if any.</summary>
+    /// <summary>A shared client with its settings and the proxy lease its handler is bound to, if any.</summary>
     internal sealed class Entry(string settings, HttpClient client, OutboundProxyLease? owner) : IAsyncDisposable
     {
         internal string Settings { get; } = settings;

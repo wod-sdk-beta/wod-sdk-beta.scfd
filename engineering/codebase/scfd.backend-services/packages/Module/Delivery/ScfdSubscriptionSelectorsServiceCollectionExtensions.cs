@@ -7,8 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <summary>Registers what a host needs to cut a consumer over to a selector subscription.</summary>
 public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
 {
-    /// <summary>Adds <see cref="ISubscriptionOperationsBroker"/> to an existing SCFD module: the diff against a filter, the
-    /// explanation of one post's verdict and the adoption of older subscriptions' posts.</summary>
+    /// <summary>Adds <see cref="ISubscriptionOperationsBroker"/> to an existing SCFD module.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdSubscriptionOperations(this IServiceCollection services)
@@ -19,12 +18,8 @@ public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Makes the active selector subscriptions the source of Layer 2 extraction demand, beside the configured pairs.</summary>
-    /// <remarks>
-    ///   - it replaces <see cref="IPostExtractionDemand"/> with <see cref="SelectorPostExtractionDemand"/>, whichever of this
-    ///     call and <c>AddScfdPostExtraction</c> runs first, because the module's default is registered only when none is
-    ///   - it adds the hook that queues the extractions a created or changed selector's new pairs call for
-    /// </remarks>
+    /// <summary>Adds the active selector subscriptions as a source of Layer 2 extraction demand.</summary>
+    /// <remarks>Replaces <see cref="IPostExtractionDemand"/> in either call order; adds the extraction hook.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdSelectorDemand(this IServiceCollection services)

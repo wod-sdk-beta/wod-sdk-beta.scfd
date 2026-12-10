@@ -13,9 +13,7 @@ public interface IFetchTransportLease : IAsyncDisposable
     bool IsPrivate { get; }
     /// <summary>Gets a non-secret route identifier for diagnostics.</summary>
     string RouteKey { get; }
-    /// <summary>Gets whether a host's <c>robots.txt</c> read through this route may be cached under (host, <see cref="RouteKey"/>)
-    /// and reused by every later lease of the route: true only for a fixed exit with no account session and no caller jar, where
-    /// the rules do not depend on who holds the lease. The default is false: a private route reads robots for each fetch.</summary>
+    /// <summary>Gets whether the route's <c>robots.txt</c> read may be reused by later leases.</summary>
     bool IsRobotsCachedByRoute => false;
     /// <summary>Gets whether disposing an unread response abandons the body without draining it.</summary>
     bool CanStopBodyEarly => false;

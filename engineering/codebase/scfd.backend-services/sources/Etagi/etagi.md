@@ -100,3 +100,8 @@ page 2, ad `14889707` (sale) and ad `14883549` (rent). Each returned 200 with no
   and it fetched neither rent page 2 nor any last page.
 - The reader passes its fixture tests, and it parsed the five saved live pages (three catalogs, two ads) as
   expected. Neither shows that a scheduled live collection works.
+
+## Reader notes
+
+- The reader leaves out ad properties that duplicate a typed one: `_ticket_id` (is `object_id`), `address` (is `address_id`), the `metro_*` scalars (repeat the first station) and `main_photo` (one of the photos).
+- `additional_meta` entries already typed, or repeating a typed flag as yes/no, are not repeated in `meta.*`.

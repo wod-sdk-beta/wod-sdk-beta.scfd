@@ -24,9 +24,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Reprocessing;
 
-/// <summary>The operator controls of the AI passes over PostgreSQL with the real AI module and a scripted caller: source
-/// modes in the workers, re-runs by scope and filter, dry runs with a cost estimate, the downstream chain a re-run sets off,
-/// the eval subject source for extraction, and eval sets from stored posts. No live model call.</summary>
+/// <summary>The AI passes' operator controls over PostgreSQL with the real AI module and a scripted caller.</summary>
 public sealed class ReprocessingTests
 {
     private const string Title = "Tashkent Fashion Week";

@@ -75,6 +75,7 @@ A registry's categories are enums whose members carry their data as attributes
 - the key is the name of a member of the registry's category enum for the layer, such as `RealEstateApartmentsSale`
 - whether the layer's enum has the member is a lookup in the registry (`Enum.TryParse` in its broker), not a validation
 - the declaration validator reports every offending member, not the first one
+- a declaration-shape error never reaches it: the registry's `PostSourceCategories` constructor throws it
 - a pass of the declaration validator says the attributes are whole and consistent; it does not say a route
   exists on the source's site
 

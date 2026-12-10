@@ -19,3 +19,7 @@ The fetch stays on the calendar route; a redirect anywhere else is refused befor
 exhibition rows reads as an empty calendar; a page without its table fails as markup drift. Rows the reader no longer
 recognises add `rows_skipped` to the rows it read, and the read fails when no row is readable. Every row's URL is the
 calendar itself, so the adapter declares no refresh, link or check plan: the calendar is only enumerated.
+
+## Reader notes
+
+- The table's first row is its column header, a row one cell spans is a heading and a blank row is spacing; any other row with text is unrecognised and counts in `rows_skipped`.

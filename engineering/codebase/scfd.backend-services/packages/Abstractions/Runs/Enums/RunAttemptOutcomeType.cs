@@ -2,9 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
 
-/// <summary>Refers to how one attempt of a run step ended.</summary>
-/// <remarks>It carries every <see cref="FetchOutcomeType"/> a step answers, under the same name, plus the two
-/// ends the engine records itself.</remarks>
+/// <summary>Refers to how a run step's attempt ended: a <see cref="FetchOutcomeType"/>, or an engine end.</summary>
 public enum RunAttemptOutcomeType
 {
     /// <summary>Refers to a step whose content arrived.</summary>

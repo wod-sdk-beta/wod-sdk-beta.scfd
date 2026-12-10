@@ -29,8 +29,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
     };
 
     /// <inheritdoc />
-    /// <remarks>The rental search implies <c>listing</c> and <c>real-estate/apartments</c>, as OLX's apartments section does, so a
-    /// post it supplies is tagged in code, not by a model.</remarks>
+    /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
         [new("Tashkent apartment rentals", RentCatalog, "und")
             {

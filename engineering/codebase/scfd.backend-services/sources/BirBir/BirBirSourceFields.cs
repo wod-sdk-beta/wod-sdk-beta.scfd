@@ -77,7 +77,7 @@ public sealed record BirBirSourceFields
     public DateOnly? OfferValidFrom { get; init; }
     /// <summary>Gets the distinct public listing image URLs.</summary>
     public required IReadOnlyList<string> ImageUrls { get; init; }
-    /// <summary>Gets published feature labels and values, including labels whose meanings have yet to be reviewed.</summary>
+    /// <summary>Gets published feature labels and values, including labels not yet reviewed.</summary>
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
     private static readonly JsonSerializerOptions Wire = new()

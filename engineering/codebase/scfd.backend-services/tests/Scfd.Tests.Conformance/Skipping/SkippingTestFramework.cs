@@ -7,8 +7,8 @@ using Xunit.Sdk;
 
 namespace Scfd.Tests.Conformance.Skipping;
 
-/// <summary>The xunit framework of the conformance tier: it runs the cases as xunit does and reports an <see cref="ImageRunSkipException"/> as a skip.</summary>
-/// <remarks>xunit 2 has no skip from inside a running case, so the executor's sink turns that one failure into a skip.</remarks>
+/// <summary>The conformance xunit framework: an <see cref="ImageRunSkipException"/> becomes a skip.</summary>
+/// <remarks>xunit 2 cannot skip from inside a case, so the executor's sink turns that failure into a skip.</remarks>
 public sealed class SkippingTestFramework(IMessageSink diagnosticMessageSink) : XunitTestFramework(diagnosticMessageSink)
 {
     /// <inheritdoc />

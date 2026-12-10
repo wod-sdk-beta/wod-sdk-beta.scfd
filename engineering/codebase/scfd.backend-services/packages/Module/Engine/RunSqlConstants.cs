@@ -11,8 +11,7 @@ internal static class RunSqlConstants
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome_type, completion_reason_type, message, new_posts, "
         + "trigger_type";
 
-    /// <summary>Holds <see cref="RunAttention.IsMatch"/> over a <c>scfd.runs</c> row, unqualified: failed, interrupted, or
-    /// partial for a reason other than the page or item limit. A <c>RunBrokerConformance</c> case ties the two.</summary>
+    /// <summary>Holds <see cref="RunAttention.IsMatch"/> as SQL over an unqualified <c>scfd.runs</c> row.</summary>
     internal static readonly string NeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "
         + $"coalesce(completion_reason_type,'') NOT IN ('{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)}','{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.ItemLimit)}')))";
 }

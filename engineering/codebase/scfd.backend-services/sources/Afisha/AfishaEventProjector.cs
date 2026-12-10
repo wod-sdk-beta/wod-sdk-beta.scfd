@@ -131,12 +131,7 @@ internal static partial class AfishaEventProjector
         };
     }
 
-    /// <summary>Completes the page's own JSON-LD place with the schedule's city when its address names no locality.</summary>
-    /// <remarks>
-    ///   - Afisha's JSON-LD writes the address as one string, so the shared rules see a venue and an address but no city
-    ///   - the schedule's place supplies the city, and its street when the page's address is that string
-    ///   - a schedule naming another venue leaves the page's place untouched
-    /// </remarks>
+    /// <summary>Completes the page's JSON-LD place with the schedule's city when the address names none.</summary>
     private static Dictionary<string, object?>? WithLocality(JsonElement location, JsonElement schedule)
     {
         if (location.ValueKind != JsonValueKind.Object || !schedule.TryGetProperty("place", out JsonElement place)

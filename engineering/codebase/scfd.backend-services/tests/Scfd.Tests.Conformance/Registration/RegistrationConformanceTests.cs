@@ -35,7 +35,7 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
     protected override TimeProvider Clock => fixture.Clock;
 }
 
-/// <summary>The test kit's fake keeps the contract too, so a consumer's tests rely on it as on the real thing.</summary>
+/// <summary>The test kit's fake keeps the contract too, so a consumer's tests can rely on it.</summary>
 public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConformance
 {
     private static readonly FakeRegistrationBroker Shared = new(TimeProvider.System);

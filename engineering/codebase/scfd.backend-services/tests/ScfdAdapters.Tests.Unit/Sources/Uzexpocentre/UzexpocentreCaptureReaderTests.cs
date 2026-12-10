@@ -95,8 +95,7 @@ public sealed class UzexpocentreCaptureReaderTests
     [InlineData("<p>&laquo;Fixture Fashion week&raquo; Co Ltd.</p>", "«Fixture Fashion week» Co Ltd.", null)]
     public async Task Read_ShouldKeepPrintedContactsOutOfTheOrganizerName(string cell, string name, string? url)
     {
-        // Trimmed from the live calendar's organizer cells (2026-11-17), with synthetic contacts: the name came out as
-        // "NAME +phone email site" and reached the event wire as its organizer.
+        // Live organizer cells (2026-11-17) with synthetic contacts: the name once read "NAME +phone email site".
         string row = $"<tr><td>2.</td><td>Textile fair</td><td>{cell}</td><td>08-10.09</td><td>№№1,2</td></tr>";
 
         JsonElement node = (await Read(Page(2026, row))).Captures.Single().Structured.Single();

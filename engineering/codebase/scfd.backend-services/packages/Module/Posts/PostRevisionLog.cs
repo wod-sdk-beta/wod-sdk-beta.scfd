@@ -4,9 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Writes <c>scfd.post_revisions</c> inside the transaction that creates a post or raises its revision.</summary>
-/// <remarks>The updated field names come from PostgreSQL's own jsonb comparison of the previous and the new <c>base</c>,
-/// so key order and spacing never count as a change.</remarks>
+/// <summary>Writes <c>scfd.post_revisions</c> in the transaction that creates a post or raises its revision.</summary>
+/// <remarks>The updated field names come from PostgreSQL's jsonb comparison of the old and new <c>base</c>.</remarks>
 internal static class PostRevisionLog
 {
     /// <summary>Reads a post's stored base and revision before a write changes them.</summary>
@@ -20,8 +19,7 @@ internal static class PostRevisionLog
         return await reader.ReadAsync(ct) ? (reader.GetString(0), reader.GetInt32(1)) : null;
     }
 
-    /// <summary>Records the post's current revision when it was just created, or when it rose above
-    /// <paramref name="previous"/>; a revision already recorded stays as it is.</summary>
+    /// <summary>Records the post's revision when it was created or rose above <paramref name="previous"/>.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The write's transaction.</param>
     /// <param name="postId">The post.</param>

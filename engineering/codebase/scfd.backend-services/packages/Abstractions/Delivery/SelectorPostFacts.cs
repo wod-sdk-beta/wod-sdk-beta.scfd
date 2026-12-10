@@ -17,12 +17,10 @@ public sealed record SelectorLink(Guid LinkId, Guid PostSourceId, Guid PostPubli
 public sealed record SelectorSection(Guid PipelineId, Guid PostSourceId, PipelineScope Scope);
 
 /// <summary>Represents what a selector judges: one revision's envelope and its live links.</summary>
-/// <remarks>The envelope is the delivered revision's own, so the verdict judges exactly what the event carries.</remarks>
+/// <remarks>The envelope is the delivered revision's own, so the verdict judges what the event carries.</remarks>
 public sealed record SelectorPostFacts
 {
-    /// <summary>Gets the revision's resolved envelope, whose <see cref="PostEnvelope.Tags"/> of tier
-    /// <see cref="ExtractionTierLevel.SmallModel"/> (the model's) or <see cref="ExtractionTierLevel.Rules"/> (a source section's implied
-    /// tags) carry the Layer 1 answer.</summary>
+    /// <summary>Gets the revision's resolved envelope, whose tags carry the Layer 1 answer.</summary>
     public required PostEnvelope Envelope { get; init; }
 
     /// <summary>Gets the post's links, in the post's order.</summary>

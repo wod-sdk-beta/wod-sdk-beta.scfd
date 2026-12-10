@@ -16,26 +16,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Api.Subscriptions;
 
-/// <summary>Answers <c>subscriptions</c>: lists, changes, previews, diffs, explains and adopts selector subscriptions from the
-/// deployed host, so a platform job runs a consumer's shadow period and switch with no operator token.</summary>
-/// <remarks>
-///   - <c>subscriptions list [--tenant &lt;slug&gt;]</c> and <c>show --subscription &lt;id|name&gt; [--tenant &lt;slug&gt;]</c> read
-///     subscriptions; <c>--subscription</c> takes an id or a name, and a name held by two tenants needs <c>--tenant</c>
-///   - <c>selector --subscription … [--set '&lt;selector json&gt;'] [--since &lt;date&gt;] [--by &lt;who&gt;]</c> prints the stored selector, or
-///     with <c>--set</c> changes it through <see cref="IDeliveryBroker.SetSelectorAsync"/> (<c>--by</c> defaults to
-///     <c>operator</c>, <c>--since</c> is the change window's start); a selector equal to the stored one keeps the version
-///   - <c>state --subscription … --state active|suspended|archived</c> moves any subscription; <c>archived</c> is final
-///   - <c>preview --subscription … [--since &lt;date&gt;] [--samples N]</c> judges the saved selector over the shared pool's live posts
-///     (<see cref="ISubscriptionPreviewBroker"/>), default 10 samples; titles carry no contacts and stop at 140 characters
-///   - <c>diff --subscription … --against &lt;filter key&gt; [--since &lt;date&gt;] [--limit N] [--counts-only] [--pending]</c> compares the
-///     selector with a registered filter (<see cref="ISubscriptionOperationsBroker.DiffAsync"/>), default 50 listed posts;
-///     <c>--counts-only</c> lists none and excludes <c>--limit</c> and <c>--pending</c>
-///   - <c>explain --subscription … --post &lt;id&gt;</c> judges one post's current revision
-///   - <c>adopt --into &lt;id|name&gt; --from &lt;id&gt;[,&lt;id&gt;…] [--dry-run]</c> writes the posts the older subscriptions hold into the selector's log
-///   - stderr carries the report; the last stdout line is one JSON object; Wheelhouse keeps a last line whole only up to 16 KiB,
-///     so a longer one is reported on stderr and wants a lower <c>--limit</c> or <c>--samples</c>
-///   - exit codes: <c>0</c> done, <c>1</c> refused or not found, <c>2</c> usage (a malformed option or <c>--set</c> document included)
-/// </remarks>
+/// <summary>Answers <c>subscriptions</c>: lists, changes, previews, diffs, explains and adopts selectors.</summary>
+/// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Subscriptions/subscriptions.md</c>.</remarks>
 public static partial class SubscriptionsVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>
@@ -58,8 +40,7 @@ public static partial class SubscriptionsVerb
                subscriptions adopt --into <id|name> --from <id>[,<id>...] [--tenant <slug>] [--dry-run]
         """;
 
-    /// <summary>A <c>--set</c> document is a selector exactly as the wire spells it: a property the selector does not have is
-    /// refused, never dropped, so a typo cannot pass for a change.</summary>
+    /// <summary>Reads a <c>--set</c> selector strictly: an unknown property is refused, never dropped.</summary>
     private static readonly JsonSerializerOptions StrictWire = new(JsonOptionsConstants.Default)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -519,8 +500,7 @@ public static partial class SubscriptionsVerb
 
         private async Task<Dictionary<Guid, string>> SlugsAsync() => (await TenantsAsync()).ToDictionary(tenant => tenant.Id, tenant => tenant.Slug);
 
-        /// <summary>Finds the subscription an id or a name denotes; a name takes the non-archived holder, so a retired subscription
-        /// never shadows its successor.</summary>
+        /// <summary>Finds the subscription an id or a name denotes; a name takes the non-archived holder.</summary>
         private async Task<SubscriptionModel> FindAsync(string token, TenantModel? tenant)
         {
             if (Guid.TryParseExact(token, "D", out var id))
@@ -588,8 +568,7 @@ public static partial class SubscriptionsVerb
         lastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
 
-    /// <summary>Replaces the contacts in a title the way the diff does (emails, messenger links, handles, phone numbers of nine or
-    /// more digits) and cuts it to 140 characters without splitting a surrogate pair.</summary>
+    /// <summary>Replaces the contacts in a title and cuts it to 140 characters.</summary>
     private static string? Clean(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))

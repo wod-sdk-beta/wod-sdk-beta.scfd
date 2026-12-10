@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-/// <summary>Maps the schema's native enum types (054) on the module's data source and on its EF context, with one
-/// snake_case label translation for both.</summary>
+/// <summary>Maps the native enum types (054) on the data source and on EF, with one label translation.</summary>
 internal static class ScfdEnumMappings
 {
     private const string Permission = "post_source_permission";

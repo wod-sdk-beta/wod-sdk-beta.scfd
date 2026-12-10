@@ -11,8 +11,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
-/// <summary>The registry's pure rules: normalization of slugs, handles and scopes, and the shape of schedules, steps and
-/// limits. Store-backed rules are conformance's.</summary>
+/// <summary>The registry's pure rules; store-backed rules are conformance's.</summary>
 public sealed class RegistrationRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);

@@ -10,7 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The copier records each attempt's outcome and a copy's size, and <c>assets report</c> reads them as counts only.</summary>
+/// <summary>The copier records attempt outcomes and copy sizes; <c>assets report</c> reads only counts.</summary>
 public sealed partial class PostSourceAssetsTests
 {
     private const string SellerPhone = "+998901234567";
@@ -75,7 +75,7 @@ public sealed partial class PostSourceAssetsTests
         var quiet = await fixture.PostSourceAsync("site", "quiet.example.test", "ownFetch");
         var empty = await fixture.PostSourceAsync("site", "empty.example.test", "ownFetch");
         var paused = await fixture.PostSourceAsync("site", "paused.example.test", "ownFetch");
-        // every value a row holds that the report must not print: contacts, origin URLs, file ids (with and without hyphens), post URLs
+        // every value the report must not print: contacts, origin URLs, file ids (hyphenated or not), post URLs
         var leaks = new List<string> { SellerPhone, SellerPhone[1..], SellerEmail, SellerHandle, "https://", "instagram" };
 
         // shop: five live posts and the one it shares with other; a gone, a merged and a retired-link post are not live
@@ -103,7 +103,7 @@ public sealed partial class PostSourceAssetsTests
         (await fixture.ScalarAsync<int>($"SELECT jsonb_array_length(base->'contacts') FROM scfd.posts WHERE id='{first}'"))
             .Should().Be(2, "the report reads the contacts the resolved post carries");
 
-        // shop: seven image jobs, four copied (three sized, one from before the release), two due (one failed, one never tried), one deferred
+        // shop: seven image jobs, four copied (one pre-release), two due (one failed, one untried), one deferred
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/1.png", 1000, "copied"));
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/2.png", 3000, "copied"));
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/3.png", 2000, "copied"));
@@ -201,7 +201,7 @@ public sealed partial class PostSourceAssetsTests
         badOption.Output.Should().BeEmpty();
     }
 
-    /// <summary>Reads a job's record as <c>outcome|bytes|copied|finished</c>, a dash for a value not recorded.</summary>
+    /// <summary>Reads a job's record as <c>outcome|bytes|copied|finished</c>, a dash for an unrecorded value.</summary>
     private static Task<string> RecordAsync(Fixture fixture, string where) => fixture.ScalarAsync<string>(
         $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
 
@@ -214,7 +214,7 @@ public sealed partial class PostSourceAssetsTests
         return new PostSourceAsset(id, Guid.Parse(lane.PostSource), false, url, "web.example.test", false);
     }
 
-    /// <summary>Runs one attempt against a fetch and a Files that behave as <paramref name="configure"/> and <paramref name="isDeclining"/> say.</summary>
+    /// <summary>Runs one attempt against a fetch and a Files that the arguments configure.</summary>
     /// <returns>The job's record as <c>outcome|bytes|copied|minutes until the next attempt</c>.</returns>
     private static async Task<string> AttemptAsync(Fixture fixture, PostSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
     {
@@ -232,8 +232,7 @@ public sealed partial class PostSourceAssetsTests
             """);
     }
 
-    /// <summary>Seeds one job as a finished copy leaves it: a file, and the bytes and outcome the copier records (none, for a copy made
-    /// before the release).</summary>
+    /// <summary>Seeds one job as a finished copy leaves it: a file, with the copier's bytes and outcome.</summary>
     /// <returns>The file id given to the copy, so the caller can check it is not printed.</returns>
     private static async Task<string> SeedCopyAsync(Fixture fixture, Lane lane, string kind, string url, long? bytes, string? outcome)
     {

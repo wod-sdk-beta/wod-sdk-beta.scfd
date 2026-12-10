@@ -12,10 +12,8 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
-/// <summary>Reads Immo's Tashkent apartment sale catalog, its new-build complex catalog and each complex page from the
-/// page's Nuxt state and JSON-LD, without running any page script.</summary>
-/// <remarks>An apartment ad has no server-rendered page of its own (its address redirects to the catalog), so each
-/// apartment becomes a capture straight from the catalog page that lists it; a complex is read from its own page.</remarks>
+/// <summary>Reads Immo's apartment and complex catalogs and each complex page from Nuxt state and JSON-LD.</summary>
+/// <remarks>An apartment has no page of its own, so each is captured from the catalog page that lists it.</remarks>
 public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "immo-nuxt@1";

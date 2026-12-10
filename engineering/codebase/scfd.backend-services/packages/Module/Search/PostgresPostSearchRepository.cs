@@ -33,10 +33,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         AND s.post_publisher_id <> ALL(@excludePublishers)
         """;
 
-    // Every expression over p.base fetches and decompresses the stored JSON again, so this reads it once per row:
-    // `#> '{}'` returns the whole base detoasted, and the content hash, the tag filter and the listing facts the post
-    // states come from that copy. Each OFFSET 0 keeps the planner from inlining a value back into every reader.
-    // Declared before the fields built from it: static fields initialize in textual order.
+    // One detoasted read of p.base per row; declared before the fields built from it, as statics initialize in order.
     private static readonly string PostContent = $$"""
         CROSS JOIN LATERAL (
             SELECT {{PostTagsContent.SqlHash("post_base.base")}} AS hash,
@@ -53,8 +50,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     // A saved page always reads t, so it always needs the content hash.
     private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true, content: true);
 
-    // A real-estate match reads the content hash and the listing facts the post states, so it reads the base once in
-    // PostContent. Any other match skips it: there t is often unused and drops out of the plan, and the base read with it.
+    // A real-estate match reads the content hash and the listing facts once in PostContent; any other match skips it.
     private static string Evidence(bool realEstate) => realEstate ? WithContentEvidence : WithEvidence;
     private static string EligibleFor(bool realEstate) => realEstate ? Eligible : EligibleWithoutContent;
 
@@ -76,10 +72,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
           AND t.content_hash = {(content ? "content.hash" : PostTagsContent.SqlHash("p.base"))} AND t.status = 'done'
         """;
 
-    // The base may combine links. Every recorded contributor to a returned field must pass the same visibility
-    // and processing rules as the citation, including a contributor other than the requested source.
-    // A post of another kind matches only through a done tag of the requested kind: the EXISTS drops a post with none
-    // before its content is read and hashed, and t then requires that tag to describe the current content.
+    // Every contributor to a returned field passes the citation's visibility and processing rules.
     private static readonly string Eligible = EligibleSql(content: true);
     private static readonly string EligibleWithoutContent = EligibleSql(content: false);
 

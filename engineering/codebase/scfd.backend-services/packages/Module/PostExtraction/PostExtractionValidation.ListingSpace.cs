@@ -13,7 +13,7 @@ internal static partial class PostExtractionValidation
     private const string RatePricePattern = @"(?:" + RateCurrencyPattern + @"[ \t]*)?" + RateAmountPattern + @"(?:[ \t]*" + RateCurrencyPattern + @")?";
     private const RegexOptions ListingRegexOptions = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
-    /// <summary>Requires evidence for a basement and retains that form for a converted dwelling with no named housing type.</summary>
+    /// <summary>Requires evidence for a basement; a converted dwelling without a housing type keeps it.</summary>
     private static ListingType? CheckPropertyType(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
         List<PostTagsFlag> flags)
     {
@@ -42,7 +42,7 @@ internal static partial class PostExtractionValidation
         return kind;
     }
 
-    /// <summary>Keeps a level explicitly stated for the offered unit, and the remaining advertised space facts.</summary>
+    /// <summary>Keeps a level stated for the offered unit, and the remaining advertised space facts.</summary>
     private static ListingSpace? CheckSpace(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
     {
         if (answer.InvalidReasonType is not null)

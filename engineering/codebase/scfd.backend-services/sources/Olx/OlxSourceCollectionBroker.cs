@@ -11,13 +11,8 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-/// <summary>Integrates OLX.uz: reads a catalog page or one ad on demand with a direct, paced fetch, saving
-/// nothing.</summary>
-/// <remarks>A catalog is read by an external or an internal category, newest first, or by a saved URL; an internal category
-/// walks the routes of every OLX category it covers. An ad is read by URL only: an OLX ad id alone names no page, so a
-/// request by id fails validation. Only a real-estate ad is placed in an external category, from the category path its
-/// page publishes, and in the internal category that covers it; every other ad has none, because the reader publishes a
-/// path for real estate only.</remarks>
+/// <summary>Integrates OLX.uz: reads a catalog page or one ad on demand, saving nothing.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Olx/README.md</c>.</remarks>
 public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBroker, ISourceCollectionBroker<OlxGetAllRequest>
 {
     private const string Origin = "https://www.olx.uz";
@@ -47,11 +42,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     protected override TimeSpan? MinDelay => TimeSpan.FromSeconds(2);
 
     /// <inheritdoc />
-    /// <remarks>
-    /// - Read a category of <see cref="OlxExternalCategoryType"/> or <see cref="OlxInternalCategoryType"/>, made with
-    ///   <see cref="OlxCategories.ToRef(OlxExternalCategoryType)"/>, with an optional region slug such as <c>tashkent</c>.
-    /// - To use other filters, supply a saved catalog URL with the filters in the URL.
-    /// </remarks>
+    /// <remarks>Read a category made with <c>ToRef()</c>, or a saved catalog URL; a region slug is optional.</remarks>
     public Task<Result<SourceCollectionPage>> GetAllAsync(OlxGetAllRequest request, CancellationToken cancellationToken = default) =>
         base.GetAllAsync(request, cancellationToken);
 
@@ -100,7 +91,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     private static Result<IReadOnlyList<Uri>> Invalid(string message) =>
         Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest(message));
 
-    /// <summary>Gets the routes of a category ref: its own for an external category, its subtree's for an internal one.</summary>
+    /// <summary>Gets the routes of a category ref: its own, or its subtree's for an internal one.</summary>
     /// <returns>The routes; null when the key is not the name of a member of the layer's enum.</returns>
     private static IReadOnlyList<string>? RoutesOf(PostSourceCategoryRef category)
     {

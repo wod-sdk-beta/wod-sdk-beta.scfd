@@ -19,13 +19,9 @@ import type { RegistryClientOptions } from './CreateRegistryClient';
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
 
-/**
- * Reads the subjects posts are about — `ISubjectsBroker` over `api/subjects` — over the pool: search, a subject
- * with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed. Every read
- * needs `posts:read`.
- */
+/** Reads the subjects posts are about (`ISubjectsBroker`, `api/subjects`); every read needs `posts:read`. */
 export interface SubjectsClient {
-  /** Finds subjects by name or alias, best first. Without `q` it sorts newest first. Request 1 to 100 results, default 20. */
+  /** Finds subjects by name or alias, best first; newest first without `q`. Request 1 to 100 results, default 20. */
   search(query?: SubjectSearchQuery, signal?: AbortSignal): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
   /** Reads a subject with its occurrences by year; a merged id reads as the subject it went into. */
   get(subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
@@ -35,10 +31,7 @@ export interface SubjectsClient {
     query?: SubjectPostsQuery,
     signal?: AbortSignal,
   ): Promise<Result<CursorPage<SubjectPostModel>, ApiFailure>>;
-  /**
-   * Reads the occurrences overlapping the window, earliest first, and marks predictions.
-   * Supply the first and last days as `yyyy-MM-dd`. The last day can be up to 366 days after the first.
-   */
+  /** Reads the occurrences in a `yyyy-MM-dd` window of up to 366 days, earliest first, predictions marked. */
   calendar(
     query: SubjectCalendarQuery,
     signal?: AbortSignal,

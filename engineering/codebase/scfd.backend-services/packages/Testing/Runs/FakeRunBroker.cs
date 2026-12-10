@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
 
-/// <summary>Provides deterministic queue controls for consumers without running a worker or making network requests.</summary>
+/// <summary>Provides deterministic queue controls for consumers, with no worker and no network requests.</summary>
 /// <param name="registry">The same registry fake the consumer uses.</param>
 /// <param name="time">The clock that timestamps transitions; the system clock when omitted.</param>
 public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider? time = null) : IRunBroker
@@ -142,8 +142,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             ranged ? matching.Count : counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
-    /// <summary>Adds runs to the history as a worker would have left them — finished, failed or partial, at their own queue
-    /// times — so a consumer can test history reads without running work. A run with an id the fake holds replaces it.</summary>
+    /// <summary>Adds runs to the history as a worker would have left them; a run with a held id replaces it.</summary>
     /// <param name="history">The runs to add; each names a pipeline of the registry fake.</param>
     public void SeedRuns(IEnumerable<RunModel> history)
     {
@@ -231,8 +230,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return [.. runs.Values];
     }
 
-    /// <summary>Builds a source's host health: the fake's hosts never pause or fail, so only the pace and the source's
-    /// refused runs show.</summary>
+    /// <summary>Builds a source's host health; the fake's hosts never pause or fail.</summary>
     internal async Task<PostSourceHealthModel> HealthAsync(PostSourceModel source, CancellationToken cancellationToken)
     {
         var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }

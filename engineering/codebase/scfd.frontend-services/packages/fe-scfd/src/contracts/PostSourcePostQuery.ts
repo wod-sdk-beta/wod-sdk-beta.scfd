@@ -1,10 +1,6 @@
 import type { PostSourcePostModel } from './PostSourceOverviewModel';
 
-/**
- * Defines the order of a source's posts, each newest first: `posted` is the publisher's date, falling back to first
- * collected; `collected` is first collected; `deleted` is the time a post went gone, with live posts after the gone
- * ones.
- */
+/** Defines the order of a source's posts, each newest first: by posted, collected or deleted time. */
 export const PostSourcePostSortType = {
   /** Refers to the posted sort. */
   Posted: 'posted',
@@ -36,10 +32,7 @@ export type PostSourcePostFilterKey = (typeof PostSourcePostFilterKey)[keyof typ
 /** The filter keys in the order the server returns their facets. */
 export const PostSourcePostFilterKeys: readonly PostSourcePostFilterKey[] = Object.values(PostSourcePostFilterKey);
 
-/**
- * Key → the values chosen for it. Values in one key are OR (any of); keys are AND. An empty list or a missing key
- * means no filter; an unknown key is ignored by the server and echoed back in the page's `ignored`.
- */
+/** Key → the values chosen for it: OR within a key, AND across keys; an empty or missing key filters nothing. */
 export type PostSourcePostFilters = Readonly<Partial<Record<string, readonly string[]>>>;
 
 /** Holds the longest allowed post search length in characters. */
@@ -71,10 +64,7 @@ export interface PostSourcePostFacetOption {
   readonly count: number;
 }
 
-/**
- * A filter key's options with their counts. A facet counts the search and every selection except its own; zero-count
- * options stay, in a fixed order, and a selected option is always present.
- */
+/** A filter key's options with their counts, over the search and every selection except its own. */
 export interface PostSourcePostFacet {
   readonly key: string;
   /** The facet's heading, when the server names it; the filter bar names the general keys itself. */

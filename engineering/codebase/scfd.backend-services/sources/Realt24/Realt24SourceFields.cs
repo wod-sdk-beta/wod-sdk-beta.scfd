@@ -43,7 +43,7 @@ public sealed record Realt24SourceFields
     public required Realt24TransactionType TransactionType { get; init; }
     /// <summary>Gets the category key, such as <c>rentresidential</c>.</summary>
     [MaxLength(LabelLimit)] public string? CategoryKey { get; init; }
-    /// <summary>Gets the subcategory key: <c>flatrent</c>, <c>secondaryflatsale</c> or <c>newbuildingflatsale</c>.</summary>
+    /// <summary>Gets the subcategory key, such as <c>flatrent</c> or <c>secondaryflatsale</c>.</summary>
     [MaxLength(LabelLimit)] public required string SubCategoryKey { get; init; }
     /// <summary>Gets the subcategory label in the page language.</summary>
     [MaxLength(LabelLimit)] public string? SubCategoryName { get; init; }
@@ -117,7 +117,7 @@ public sealed record Realt24SourceFields
     [MaxLength(ImageLimit)] public required IReadOnlyList<string> ImageUrls { get; init; }
     /// <summary>Gets the distinct original floor plan URLs.</summary>
     [MaxLength(ImageLimit)] public required IReadOnlyList<string> LayoutImageUrls { get; init; }
-    /// <summary>Gets every published characteristic by its label, plus any ad property this version does not type.</summary>
+    /// <summary>Gets every published characteristic by label, plus any untyped ad property.</summary>
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
     private static readonly JsonSerializerOptions Wire = new()

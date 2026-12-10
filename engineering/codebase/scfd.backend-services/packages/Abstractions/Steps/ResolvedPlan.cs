@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Represents what the engine resolved for one claim: the step, its lane and host, and its requirements.</summary>
+/// <summary>Represents what the engine resolved for one claim: step, lane, host and requirements.</summary>
 public sealed record ResolvedPlan
 {
     /// <summary>Gets the step being executed.</summary>

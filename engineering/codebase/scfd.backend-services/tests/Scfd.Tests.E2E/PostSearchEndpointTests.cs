@@ -239,8 +239,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var birBir = await SaveNextAsync("birbir");
         var duplicate = await SaveNextAsync("duplicate", Listing(ListingPropertyType.Apartment, ListingTransactionType.Sale));
 
-        // Native and BirBir facts outrank an answer; an answer or tag keyed to older content does not apply; the duplicate
-        // shares the rental's publisher, so a browse keeps whichever of the two it matches, the newer one when both.
+        // Native and BirBir facts outrank an answer; stale answers do not apply; the duplicate shares a publisher.
         var answers = new Dictionary<Guid, string>
         {
             [rent] = """{"propertyType":"house","offerType":"sale"}""",

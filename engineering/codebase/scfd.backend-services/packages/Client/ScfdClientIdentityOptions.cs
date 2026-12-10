@@ -2,16 +2,11 @@ using WoW.Two.Sdk.Beta.Be.Http.Auth.OAuth2;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Client;
 
-/// <summary>Holds the Identity client that the SCFD client takes its service tokens from, using the be sdk's own
-/// OAuth2 settings: the token endpoint, the client id, <see cref="OAuth2TokenClientOptions.ClientSecret"/> or
-/// <see cref="OAuth2TokenClientOptions.ClientPrivateKey"/>, the resource and the scopes, such as
-/// <c>harvest.events-read</c>.</summary>
-/// <remarks>The client acts as itself with <c>client_credentials</c>. A null
-/// <see cref="OAuth2TokenClientOptions.Resource"/> requests <see cref="ScfdClientOptions.BaseAddress"/> with its
-/// trailing slash, which is the audience SCFD accepts. The be sdk handler fetches, caches and renews every token.</remarks>
+/// <summary>Holds the Identity client the SCFD client takes service tokens from, as be sdk OAuth2 settings.</summary>
+/// <remarks>Acts as itself with <c>client_credentials</c>; the be sdk handler renews every token.</remarks>
 public sealed record ScfdClientIdentityOptions : OAuth2TokenClientOptions
 {
-    /// <summary>Copies these settings onto a be sdk grant's options, the resource defaulting to the service root.</summary>
+    /// <summary>Copies these settings onto a be sdk grant's options.</summary>
     /// <param name="target">The grant's options.</param>
     /// <param name="baseAddress">The service root.</param>
     internal void CopyTo(OAuth2TokenClientOptions target, Uri baseAddress)

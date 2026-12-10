@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Tests.Unit.Subjects;
 
-/// <summary>Name normalization: one event's Russian, Uzbek Latin, Uzbek Cyrillic and English names share one key, with
-/// years and ordinals stripped; places compare by stem.</summary>
+/// <summary>Name normalization: one event's names in four scripts share a key; places compare by stem.</summary>
 public sealed class SubjectNamesTests
 {
     [Theory]

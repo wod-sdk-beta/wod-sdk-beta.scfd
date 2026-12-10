@@ -13,13 +13,12 @@ using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary>Ocharo's one selector, <c>ocharo-selector.json</c>: the shipped file resolved against fake post publishers and judged
-/// by <see cref="SubscriptionSelectorMatcher"/>, so the clauses that decide each case are the ones a client's events carry.</summary>
+/// <summary>The shipped <c>ocharo-selector.json</c>, judged by <see cref="SubscriptionSelectorMatcher"/>.</summary>
 public sealed class OcharoSelectorTests
 {
     private static readonly Guid Container = Guid.Parse("00000000-0000-7000-8000-000000000001");
 
-    /// <summary>The container's post publishers by registry id: the four publishers the file lists and Hunarmand, which it does not.</summary>
+    /// <summary>Container publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
     private static readonly IReadOnlyDictionary<string, PostPublisherModel> PostPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
         .Select((id, index) => (Id: id, PostPublisher: new PostPublisherModel
         {
@@ -29,12 +28,12 @@ public sealed class OcharoSelectorTests
         }))
         .ToDictionary(row => row.Id, row => row.PostPublisher);
 
-    /// <summary>The shipped file's clauses with its publishers listed, not followed: the explicit form, which most tests below judge.</summary>
+    /// <summary>The shipped file with its publishers listed, not followed: the form most tests judge.</summary>
     private static readonly OcharoSelector Explicit = OcharoSelector.Current with { FollowRegistry = false };
 
     private static readonly SubscriptionSelector Resolved = Explicit.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
-    /// <summary>The shipped file as it ships, following the registry, resolved over the same five publishers.</summary>
+    /// <summary>The shipped file as it ships, following the registry, over the same five publishers.</summary>
     private static readonly SubscriptionSelector Followed = OcharoSelector.Current.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
     [Fact]
@@ -364,7 +363,7 @@ public sealed class OcharoSelectorTests
         SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
 
-    /// <summary>The container's publisher for a registry publisher, keyed by its id and named as the registry names it.</summary>
+    /// <summary>The container's publisher for a registry publisher, keyed and named as the registry has it.</summary>
     private static PostPublisherModel GroupOf(string id)
     {
         var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id);
@@ -386,8 +385,7 @@ public sealed class OcharoSelectorTests
         };
     }
 
-    /// <summary>Adds the model-tier tags the post-tags overlay writes: the type, each domain with every ancestor, the topics and
-    /// the timeframe. A node and its ancestors both ride the post, so the selector must read the most specific.</summary>
+    /// <summary>Adds the overlay's model-tier tags: type, each domain with ancestors, topics, timeframe.</summary>
     private static IReadOnlyList<PostTag> Tags(string? type, string[] domains, string[] topics, string? timeframe)
     {
         var tags = new List<string>();

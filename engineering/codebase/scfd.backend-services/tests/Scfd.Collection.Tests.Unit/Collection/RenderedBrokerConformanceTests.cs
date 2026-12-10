@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
 
-/// <summary>Runs the broker conformance suite over a browser-rendered broker, the real host gate and the fake renderer.</summary>
+/// <summary>Runs the broker conformance suite over a rendered broker, the real gate and the fake renderer.</summary>
 public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConformance
 {
     private readonly GateHost host = new();

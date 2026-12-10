@@ -12,8 +12,7 @@ public sealed record RunModel
     public required Guid PipelineId { get; init; }
     /// <summary>Gets the requested work.</summary>
     public required WorkType Type { get; init; }
-    /// <summary>Gets what queued the run: a person (<see cref="RunTriggerType.Manual"/>) or a schedule row
-    /// (<see cref="RunTriggerType.Schedule"/>). A reply from a service that predates the field reads as manual.</summary>
+    /// <summary>Gets what queued the run: a person or a schedule row.</summary>
     public RunTriggerType TriggerType { get; init; } = RunTriggerType.Manual;
     /// <summary>Gets the run's state.</summary>
     public required RunStatus Status { get; init; }
@@ -45,7 +44,6 @@ public sealed record RunModel
     public RunReasonType? CompletionReasonType { get; init; }
     /// <summary>Gets the latest progress message.</summary>
     public string? Message { get; init; }
-    /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>: it failed, it was
-    /// interrupted, or it stopped partway for a reason other than its page or item limit.</summary>
+    /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>.</summary>
     public bool IsAttentionNeeded => RunAttention.IsMatch(Status, CompletionReasonType);
 }

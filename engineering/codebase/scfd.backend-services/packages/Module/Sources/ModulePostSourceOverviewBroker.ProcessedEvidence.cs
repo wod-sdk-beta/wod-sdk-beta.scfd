@@ -10,8 +10,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 internal sealed partial class ModulePostSourceOverviewBroker
 {
 
-    /// <summary>Lists the quotes of a stored extraction answer, in the order its fields read; a field whose quote is empty
-    /// (a repaired or dropped one) is left out.</summary>
+    /// <summary>Lists the quotes of a stored extraction answer in field order; an empty quote is left out.</summary>
     /// <param name="useCase">The answer's use case; none without an extraction.</param>
     /// <param name="json">The stored answer; none for an answer that is not done.</param>
     private static IReadOnlyList<ProcessedEvidenceModel> EvidenceOf(ExtractionUseCaseType? useCase, string? json)
@@ -71,8 +70,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
             found.Add(new ProcessedEvidenceModel(field, value, certainty, [quote]));
     }
 
-    /// <summary>Reads a rental claim's value in short words: an amount and currency, a multiple of the rent, a duration or
-    /// a billing; none for an explicit absence.</summary>
+    /// <summary>Reads a rental claim's value in short words; none for an explicit absence.</summary>
     private static string? ClaimValue(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Object)

@@ -73,7 +73,7 @@ public sealed class TenantPostSourceAccessTests(ScfdApiFixture fixture)
         object Declaration(string url) => new { postSourceId = source.Id, scope = new { url } };
         object Update(string url) => new { scope = new { url }, schedules = Array.Empty<object>() };
 
-        // Declaring a pipeline is the operator's; a tenant key with pipelines:manage keeps updating one, but not onto another port.
+        // A pipeline is declared by the operator; a pipelines:manage key updates one, but not onto another port.
         await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")), HttpStatusCode.Forbidden);
 
         var tenantPipeline = await CreatedAsync(admin.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")));

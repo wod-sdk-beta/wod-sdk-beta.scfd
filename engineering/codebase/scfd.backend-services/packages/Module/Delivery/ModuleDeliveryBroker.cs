@@ -17,8 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Integrates pull subscriptions with a durable transaction-horizon cursor, for channels over one pipeline and
-/// for selectors over Layer 1 tags and sources.</summary>
+/// <summary>Serves pull subscriptions over a durable cursor: pipeline channels and tag selectors.</summary>
 internal sealed class ModuleDeliveryBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
@@ -310,7 +309,7 @@ internal sealed class ModuleDeliveryBroker(
         return Result<SubscriptionModel>.Ok(model);
     }
 
-    /// <summary>Calls each selector-change hook after the change committed; a hook that fails is logged and never fails the write.</summary>
+    /// <summary>Calls each selector-change hook after the commit; a failing hook is logged and ignored.</summary>
     private async Task RunHooksAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
     {
         foreach (var hook in hooks)
@@ -326,7 +325,7 @@ internal sealed class ModuleDeliveryBroker(
         }
     }
 
-    /// <summary>Returns the first problem in what every declaration shares: its backfill, routing context and schema.</summary>
+    /// <summary>Returns the first problem in a declaration's shared backfill, routing context and schema.</summary>
     private string? CommonProblem(SubscriptionDeclaration declaration)
     {
         if (!Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue)
@@ -371,8 +370,7 @@ internal sealed class ModuleDeliveryBroker(
         if (schema != PostEnvelopeConstants.EventSchema || !payload.TryGetProperty("base", out var envelope)
             || envelope.ValueKind != JsonValueKind.Object) return payload;
 
-        // A stored projection without SCFD's mapping stamp is a reader's own and wins. One with the stamp came from
-        // EventSchemaMapper, so the current mapper renders it again from the stored post, on today's wire.
+        // A projection with SCFD's mapping stamp is rendered again by the current mapper; one without stays as stored.
         JsonElement? stored = envelope.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object
             && extras.TryGetProperty("event", out var storedEvent) && storedEvent.ValueKind == JsonValueKind.Object ? storedEvent : null;
         JsonElement mapped;
@@ -393,7 +391,7 @@ internal sealed class ModuleDeliveryBroker(
         return JsonSerializer.SerializeToElement(values);
     }
 
-    /// <summary>Names the newest capture behind the revision: its id, time and URL, from the post's captured links.</summary>
+    /// <summary>Names the newest capture behind the revision: its id, time and URL.</summary>
     private static JsonElement? Capture(JsonElement links)
     {
         if (links.ValueKind != JsonValueKind.Array) return null;

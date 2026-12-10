@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>A re-run for a source whose entry the instance turned off: it queues nothing at any scope, the claim drops a row queued
-/// before the switch without a model call, and an eval set samples none of its posts. Turning the entry on queues them again.</summary>
+/// <summary>A re-run for a source whose entry the instance turned off queues nothing at any scope.</summary>
 public sealed class PostSourceCatalogReprocessingTests
 {
     private const string Title = "Tashkent Fashion Week";
@@ -77,7 +76,7 @@ public sealed class PostSourceCatalogReprocessingTests
         (await Reruns(host).BuildEvalSetAsync(request)).ValueOrThrow().Sampled.Should().Be(1);
     }
 
-    /// <summary>Saves a post and lets the tags pass answer it, so its work row is gone and a current answer is stored.</summary>
+    /// <summary>Saves a post and lets the tags pass answer it, leaving a current answer and no work row.</summary>
     private static async Task<Guid> TaggedPostAsync(TagsHost host)
     {
         var saved = await host.SaveAsync("fw", Title, Text);

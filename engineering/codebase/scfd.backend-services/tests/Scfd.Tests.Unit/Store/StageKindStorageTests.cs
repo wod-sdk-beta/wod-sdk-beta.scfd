@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace Scfd.Tests.Unit.Store;
 
-/// <summary>The stage kinds' stored forms: snake_case text in the kind columns, camelCase tokens in a frozen run, which
-/// <c>035-stage-names</c> writes the same way.</summary>
+/// <summary>The stage kinds' stored forms: snake_case in kind columns, camelCase tokens in a frozen run.</summary>
 public sealed class StageKindStorageTests
 {
     [Theory]

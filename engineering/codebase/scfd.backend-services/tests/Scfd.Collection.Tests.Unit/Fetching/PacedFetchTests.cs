@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
-/// <summary>A request that carries a pipeline's own pace reserves its start under the host lock, sends outside it and records its
-/// result under a fresh, short lock; every other request behaves as it did.</summary>
+/// <summary>Pins pacing: a paced request reserves its start under the host lock and sends outside it.</summary>
 public sealed class PacedFetchTests
 {
     private static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(250);

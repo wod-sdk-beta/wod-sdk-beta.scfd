@@ -5,12 +5,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Holds the wire options of the evidence-checked AI answers: <c>rental-terms@2</c> (the OLX capture processor in
-/// <c>sources/Module</c>) and the <c>extract-event</c> and <c>extract-listing</c> use cases, which embed its terms.</summary>
+/// <summary>Holds the wire options of the AI answers that embed evidence-checked rental terms.</summary>
 internal static class EvidenceWire
 {
-    /// <summary>Gets strict web options: camelCase names and string enums, required constructor parameters, no unknown
-    /// members and no numbers as strings.</summary>
+    /// <summary>Gets strict web options: camelCase, string enums, required parameters, no unknown members.</summary>
     internal static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
@@ -21,7 +19,7 @@ internal static class EvidenceWire
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    /// <summary>Gets <see cref="Options"/> for reading an answer, new or stored: a comma-separated enum value is rejected.</summary>
+    /// <summary>Gets <see cref="Options"/> for reading an answer; a comma-separated enum value is rejected.</summary>
     internal static JsonSerializerOptions ReadOptions { get; } = StrictEnumConverter.ReadCopy(Options);
 }
 
@@ -46,7 +44,7 @@ internal sealed record RentalAdvance(decimal? Amount, string? Currency, decimal?
 /// <summary>Represents how utilities are billed.</summary>
 internal sealed record RentalUtilities(RentalUtilitiesBillingType BillingType);
 
-/// <summary>Represents one claim about a term: the verbatim quote and the value it states, none for an explicit absence.</summary>
+/// <summary>Represents one claim about a term: the verbatim quote and the value it states.</summary>
 internal sealed record RentalClaim<T>(string Evidence, T? Value) where T : class;
 
 /// <summary>Represents one rental term: its state and the claims behind it.</summary>

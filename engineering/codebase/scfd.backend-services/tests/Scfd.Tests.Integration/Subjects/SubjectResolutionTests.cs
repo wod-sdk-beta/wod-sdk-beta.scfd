@@ -13,9 +13,7 @@ using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
 
-/// <summary>The subject layer over PostgreSQL with scripted extraction rows: one event across sources and years with a
-/// cadence and a predicted next run, roles applied with history, listings deduplicated across authors, unsure matches
-/// flagged, and the operator's keep-apart, merge and split.</summary>
+/// <summary>The subject layer over PostgreSQL on scripted extraction rows, with the operator's actions.</summary>
 public sealed class SubjectResolutionTests
 {
     private const string Tfw = "Tashkent Fashion Week";

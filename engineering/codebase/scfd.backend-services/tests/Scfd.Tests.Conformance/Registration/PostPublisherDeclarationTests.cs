@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace Scfd.Tests.Conformance.Registration;
 
-/// <summary>The rules of the in-host publisher declaration, which the module and the fake share. No broker contract
-/// carries it, so the client has no form here.</summary>
+/// <summary>The in-host publisher declaration rules, shared by the module and the fake; no client form.</summary>
 public abstract class PostPublisherDeclarationRules
 {
     /// <summary>Gets the registry the declared publishers are listed through.</summary>
@@ -58,8 +57,7 @@ public abstract class PostPublisherDeclarationRules
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == name);
     }
 
-    /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name, and a taken
-    /// name still returns the publisher that holds it.</summary>
+    /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name.</summary>
     [Fact]
     public async Task DeclarePostPublisher_ShouldReturnTheHolder_WhenTheKeyOrTheNameIsTaken()
     {
@@ -96,7 +94,7 @@ public abstract class PostPublisherDeclarationRules
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Key == key);
     }
 
-    /// <summary>A blank name, a key that is not lowercase snake_case or is too long, or a long description is refused.</summary>
+    /// <summary>A blank name, a non-snake_case or long key, or a long description is refused.</summary>
     [Fact]
     public async Task DeclarePostPublisher_ShouldFail_WhenThePublisherIsMalformed()
     {

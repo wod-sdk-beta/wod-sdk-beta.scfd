@@ -16,7 +16,7 @@ public sealed record SubscriptionPreviewRequest
     /// <summary>Gets the start of the window of changed posts.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 
-    /// <summary>Gets the requested number of sample matches.</summary>
+    /// <summary>Gets the requested number of sample matches, 0 to 50.</summary>
     public int Samples { get; init; } = 20;
 }
 

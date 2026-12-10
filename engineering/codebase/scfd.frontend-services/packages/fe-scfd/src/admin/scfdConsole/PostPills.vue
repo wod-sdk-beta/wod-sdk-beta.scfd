@@ -10,13 +10,7 @@ import { readMethodOf } from './PostSourceWords';
 import { PostSourceType } from '../../contracts';
 import { UndeterminedLanguage } from './PostSourceSections';
 
-/**
- * Post metadata pills for its source or section, language and removal state. The detail page can also supply a kind.
- * `onImage` draws them in frost for a card's blurred panel; `tone` overrides it, as `tint` for a card's top-start row over
- * the photo. `compact` writes the language as its code. A card keeps
- * its pills on one line; `wrap` lets the detail page's row break instead, so a narrow screen never squeezes the section
- * and source pills down to their padding. A label with no text draws no pill.
- */
+/** Post metadata pills for its source or section, language and removal state; a label with no text draws none. */
 defineOptions({ name: 'PostPills' });
 const props = withDefaults(
   defineProps<{

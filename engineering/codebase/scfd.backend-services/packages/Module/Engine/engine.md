@@ -56,7 +56,7 @@ calls the adapter's brokers.
   the lane resets the count, so the next refusal backs off from the first step
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
   lock and the host's fetch lock it clears `host_lane.paused_until` and `consecutive_failures` (every lane, or one) and the
-  host's `host_state` pause, Retry-After and reason, keeps `last_challenge_kind`, and returns the old values
+  host's `host_state` pause, Retry-After and reason, keeps `last_challenge_type`, and returns the old values
 - `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
@@ -71,4 +71,91 @@ calls the adapter's brokers.
 - a schedule's `last_queued_at` moves only when its slot inserted a run; a slot that finds the pipeline's run still
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
+- `PostSourceRunPagesTests` fixture: five runs share each queue time, so ties fall within a pipeline as well as across them;
+  every seventh run failed, every eleventh stopped partway, at its page limit (no attention) or its request budget (attention)
+- `StageTuningTests` fixtures: one shared pool holds one source per site and its ads
+  - two runs are two pipelines over the one catalog, the second scoped to its entry page, and the second queues the five ads
+    the first left
+  - the gapped and the parallel run are two pipelines over the one catalog, the second scoped to its entry page, that queue
+    two ads each; the plain run reads a second site
 - full-sweep absence inference, adaptive cadence tuning and retention maintenance past the capture body scrub (`Posts/posts.md`) are outside this slice
+
+## Scheduling
+
+- each due schedule row works under its own savepoint: a row that throws rolls back alone, is logged and tried again after
+  `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
+  `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more
+- a scheduled slot with nothing due queues no run and passes without a stamp, so a 15 s cadence does not fill a pipeline's run
+  lists with `no_items` runs; a manual run records `no_items`; a scheduled Post Content Processing slot with no reading to
+  process passes the same way
+- a full or new walk and a Post FollowUp Capture batch end by their own measure: the pipeline's request budget is dropped, and
+  the engine's own request default still bounds both
+- a stage with its own gap or parallel fetches freezes `pace` into the plan, so work already queued keeps the pace it was queued with
+- page admission runs under the run's row lock and counts the whole frontier, queued work included
+- follow-up admission: inside the stale group never-read details go first and page order breaks a tie; one set-based query reads
+  the links of all detail targets of a result; `RecentReadWindow` is the cadence of the run's own schedule row (the capture row
+  when it has none), else `DefaultRecentRead` (6 h); a suspect or gone link counts as known but never recently read; links are
+  found by `url_key`, the hash of the normalized URL as `ModulePostBroker` makes it, so any form of an address matches
+
+## Claims and completion
+
+- a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes aside, or
+  whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
+  names the exception's type and JSON path only, as its text may quote the post
+- an operator-paused source holds its runs that have not started; a run that already started finishes its work
+- completion locks the run before its claim, as cancellation does; a cancelled or expired result writes nothing
+- a refusal by the post store rolls the completion back; a fresh owner-fenced completion fails the item with the store's message
+  and finishes the run as usual, so the claim does not wait out its lease
+- the worker waits `PollInterval` or until a running claim ends, whichever comes first: a run's own completion locks its run row
+  and the claim query skips locked rows, so a full wait would leave the slots idle; a finished claim is dropped first so
+  `Task.WhenAny` cannot return at once; with no parallel run only the shared slot works; a failed scheduler tick rolls back only
+  its own queueing; a stopped host waits for its claims to see the cancellation, and the lease recovers a claim cut short
+- `PipelineAutoOff`: the threshold is 0 to `MaxAfter` (1000), set by `SetAfterAsync`, which writes only that value and never turns a
+  schedule on or off or restarts the count; nothing is written inside a run's completion transaction; a throw from the check
+  after a commit is logged by the worker and the next failed run checks again
+- `UnpauseHostAsync` takes the host's fetch lock first (`PostgresFetchHostRepository`'s key), then the scheduler lock: waiting on
+  a fetch in flight holds no scheduler lock, no code holding the fetch lease takes the scheduler lock so the order cannot
+  deadlock, and a long fetch (a pacing delay under the lease) delays only this call; a host with no pause still has stale
+  values cleared, and `HostUnpause.WasPaused` tells the two apart; a host's own failure count stays
+
+## Discovery
+
+- the wait after the nth failed detail fetch in a row is `FirstDetailRetry` (5 min) x 2^(n-1), capped at `MaxDetailRetry` (24 h),
+  or longer when the host asked for a Retry-After; the `DetailAttemptLimit`th (8th) failure in a row parks the discovery, and its
+  next detail time is infinity
+- a parked discovery is due again only when its fingerprint changes; it keeps its attempt count, so one more failure parks it
+  again; a capture or a gone finding resets the count; a listing that changed meanwhile goes back to pending, due now, with its
+  count, since the fetch read an older revision
+- the fingerprint changes on a new URL, a later source modification time, or other native fields; a listing is new when first saved
+  `pending` or put back to `pending` by a changed fingerprint, never when already pending, captured, failed or gone and unchanged
+- a Post Preview Capture run seeds the cursor's unfinished pages, or the entry page when none is left; with restart it clears
+  every cursor row of the pipeline first, as a full or new walk does on every run; a page result's listings go first, so a walk that
+  stops at a page with nothing new knows it before it queues the next page
+- a Post FollowUp Capture run seeds the pending and failed discoveries whose next detail time has come, earliest first;
+  `HasAnyDueAsync` asks the same, with no queued, running or paused run holding the discovery
+
+## Run reads
+
+- a keyset page of a source's runs reads `@take` rows plus one that marks a next page; each pipeline reads its own newest runs
+  through `ix_runs_pipeline_keyset`, so a page costs at most `@take` rows per pipeline whatever the history's length
+- a ranged page and its count read `finished_at` in `[from, to)` through `ix_runs_pipeline_finished`, either end may be null; the
+  activity grid buckets its days by `finished_at`, so an active run drops out
+- attention is failed, interrupted, or partial for a reason other than the page or item limit: `RunSqlConstants` states
+  `RunAttention.IsMatch` in SQL, and a `RunBrokerConformance` case ties the two
+- the host rows: `PostgresHostRepository` holds the pause and the reading pace, `PostgresFetchHostRepository` the fetch lease over
+  the same rows; a host's row is shared by every source and container on it, and the planner creates it the same way
+- a pipeline pause by the operator changes no row when refused; a resume needs its source open or granted, active and on
+
+## Stage reads and processing
+
+- a section can run a stage when its source is readable and its pipeline active, the adapter plans the stage's steps and discovery
+  has a published catalog for it; the stage list and the source summary share the check
+- a section counts its Post FollowUp Capture items as `Pending` (the queued ones) and `Failed` (the failed ones, the parked included)
+- a section is resolved by its source key and section url; a startup seed never touches a pipeline whose schedules were turned off
+  automatically, and a row turned back on starts the failed-run count again and clears the turn-off record
+- a processing result is stored under the key the processor, model route and prompt version make; `FindReusableAsync` returns a done
+  result of another capture of the same link under that key with the same `descriptionHash`, none on a host without the store
+- a reading is due when it is the current one of an in-scope link (the pipeline's scope and the stage's filters) with no result under
+  the stage's key, or a retryable attempt whose wait is over, and no queued, running or paused run holds it
+- `automatic` preflight (a schedule queued the work or is being enabled): a model processor needs `ModelProcessingModeType.Auto`; a
+  run started by hand needs a mode other than `Off`

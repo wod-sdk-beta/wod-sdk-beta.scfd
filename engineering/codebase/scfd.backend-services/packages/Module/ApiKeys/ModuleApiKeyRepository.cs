@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
 /// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
-/// <remarks>A tenant key is live while it is unrevoked, unexpired and its tenant is active; the operator key holds every
-/// scope and is never touched.</remarks>
+/// <remarks>A tenant key is live while unrevoked, unexpired and active; the operator key holds every scope.</remarks>
 internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModuleOptions> options, TimeProvider time) : IApiKeyRepository
 {
     /// <inheritdoc />

@@ -24,13 +24,13 @@ public static class PostExtractionConstants
     /// <summary>The taxonomy key whose primary domain fills the event answer's <c>fashion</c> block.</summary>
     public const string FashionDomain = "style-fashion";
 
-    /// <summary>The taxonomy key whose primary domain, on a rent offer, fills the listing answer's <c>rentalTerms</c>.</summary>
+    /// <summary>The taxonomy key whose primary domain, on a rent offer, fills <c>rentalTerms</c>.</summary>
     public const string RealEstateDomain = "real-estate";
 
     /// <summary>Gets both use cases, event first.</summary>
     public static IReadOnlyList<string> UseCases { get; } = [EventUseCase, ListingUseCase];
 
-    /// <summary>Returns the use case that serves a subject type, or null for <c>none</c>, <c>unsure</c> or anything else.</summary>
+    /// <summary>Returns the use case that serves a subject type, or null for any other.</summary>
     /// <param name="subjectType">The subject type, as <c>post-tags</c> names it.</param>
     public static string? UseCaseFor(string? subjectType) => subjectType switch
     {

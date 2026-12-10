@@ -66,51 +66,7 @@ import { KnobTone } from './KnobTone';
 
 import { KnobTrackTone } from './KnobTrackTone';
 
-/**
- * Names the source above its tabs in one compact strip at every width: a 40px brand avatar — a website's own favicon,
- * else that of a website of the same publisher, else the initial of the publisher's name, with no badge — the name trimmed to
- * one line (its title holds the full name) with the state as words under it, the 7-day trend, and two toggle-shaped
- * controls, each a pill with a round knob that slides, its words on the side the knob is not on, explained by a tooltip.
- *
- * The reading switch shows the action on its knob. On, the slashed plug at the end lets the user pause reading. The
- * words show a run in flight ("running", "queued"), else the age of the last successful — completed or partial — run
- * ("3 h"), red if the latest run failed, or "on" before the first success; the tooltip adds the latest run when it did
- * not succeed. Off, the plain plug
- * at the start lets the user resume reading. While a run-now collection of the source — a run queued by hand, or one whose server names no trigger —
- * is queued or running, or while the run control starts or stops one, it is disabled: stop that run before pausing. A
- * scheduled run does not hold it: pausing is allowed, and the run control keeps showing that run, its stop knob live,
- * until the run ends or is stopped. A change the server refuses keeps the switch where it was and turns it red for 4 seconds, an alert on its knob, announced.
- *
- * The run control runs a collection — one per collected section. Idle, its knob sits at the start with a fast-forward
- * icon by the next run's words, or by "run now" with no clock when nothing is scheduled. The knob is filled when that run is due, and its words read "due", then "due · 4 min late" from a minute late on.
- * The words and their icon show the timing (`nextRunTiming`): muted by a clock while scheduled, info by an hourglass once
- * due, warning by an alert clock from 15 minutes late on, when the reading switch's age and the tooltip's time turn
- * warning too; red stays for failures. It spins while the collection starts, then moves
- * to the end with a stop square by "running" ("queued" while every run waits); a press there stops every run of the
- * source and the knob slides back. A start the server refuses turns the control red, "couldn't start", announced; the
- * next press tries again. A stop the server refuses keeps the knob at the end, red with an alert, "couldn't stop",
- * announced, for 4 seconds. Neither control sends a notice of its own: the outcome shows on the control, and only a
- * started run that later fails is reported by the session. A paused source shows "off" and a dimmed knob in both
- * controls — the plain plug on the switch, the fast-forward on the run control — and disables the run control unless
- * a run still goes on. Without permission to change or run the source, each control still shows
- * the last or next run.
- *
- * Its inset is even on all four sides: 16px, 12px below a 20rem width and 24px from a 30rem width, except from
- * 34rem up — the one-row band (tablets) and the desktop strip — which keeps 24px left and right but 16px top and bottom. The avatar links to the source's home page and, on hover or keyboard
- * focus, shows an open-external icon over a tinted tile. Touch: the tile stays hidden, since a tap on the avatar
- * opens the page at once; the avatar reaches 48px through its own `after:-inset-1`. There is no type or publisher pill and no type watermark: the
- * breadcrumb shows the type's icon and names the publisher, and screen readers get the type from the state line. It lays
- * itself out by its own width (`@container/source`), so a split pane narrows it the way a phone does: below 34rem the
- * identity sits top-left with the trend under it and the two controls stack in a right column, equal in width, at
- * least 148px (120px below 20rem, where a control's words trim to one line with the full words in their title); from
- * 34rem everything sits on one row with no second row: identity, the trend 32px after it, free space, then the two
- * controls still stacked at the end; from 48rem the row keeps identity, the trend 32px after it and free space, and
- * the two controls sit side by side at the end. The
- * trend is the last 7 days of new posts as bars (tap or hover reads a day) with the 7-day total over "last 7 days"
- * beside them, centred against the bars the way the name and state sit beside the avatar; it hides below 14rem. The
- * bars are as tall as the avatar (40px), so the tallest spans its height and, sharing a row, their baseline is level
- * with its bottom.
- */
+/** The source page's header strip: avatar, name and state, the 7-day trend, the reading switch and the run control. */
 defineOptions({ name: 'PostSourceHeader' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
@@ -187,10 +143,7 @@ const lastText = computed(() => {
   if (last.value?.status === RunStatus.Queued) return PostSourceControlLabels.Queued;
   return success.value ? ageOf(success.value.at, now.value, true) : PostSourceControlLabels.On;
 });
-/**
- * The runs, one fact per line: a run in flight; else the last successful collection, when and what it gave, then the
- * latest run when it did not succeed, how it ended in warning text, or destructive for a failure.
- */
+/** The runs, one fact per line: the run in flight, else the last successful one, then a latest run that failed. */
 const lastHint = computed<TipLine[]>(() => {
   const collection = last.value;
   if (collection?.status === RunStatus.Running)
@@ -210,11 +163,7 @@ const lastHint = computed<TipLine[]>(() => {
     });
   return lines;
 });
-/**
- * What holds the source back, one fact per line: a pause that still lasts, with why and until when; the newest refusal,
- * with when it came, unless a later successful collection outdates it; and the failures in a row. Empty while the
- * source reads normally, so its state line carries no tooltip.
- */
+/** What holds the source back, one fact per line; empty while it reads normally, so its state line has no tooltip. */
 const healthTip = computed<TipLine[]>(() => {
   // An overview from a server that predates the health block carries none.
   const health: Partial<PostSourceHealthModel> = props.source.health ?? {};
@@ -265,7 +214,7 @@ const nextAt = computed(() =>
 );
 /** Where the next run stands: scheduled, due, or late from 15 minutes past its time. */
 const timing = computed(() => nextRunTiming(nextAt.value, now.value));
-/** The next run's time has passed; `nextPostFollowUpCaptureWords` then reads `due · 4 min late`, the late minutes ticking. */
+/** The next run's time has passed; the words read `due · 4 min late`, the late minutes ticking. */
 const due = computed(() => timing.value !== NextRunTiming.Scheduled);
 /** The idle run control's clock and words colour by the timing; `scheduled` keeps the track's muted text. */
 const TimingLook: Record<NextRunTiming, { icon: IconAdapter; tone?: string }> = {
@@ -325,10 +274,7 @@ const collectReason = computed(() => {
 function isActive(status: RunStatus) {
   return status === RunStatus.Queued || status === RunStatus.Running;
 }
-/**
- * The source's queued and running runs, each with its status and what queued it: those loaded for its sections, and
- * its last collection while it is active and the loaded runs do not hold it.
- */
+/** The source's queued and running runs with status and trigger: those loaded, else its last collection. */
 const activeRuns = computed(() => {
   const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
   const active: { status: string; trigger?: RunTriggerType }[] = session.runs.value
@@ -340,10 +286,7 @@ const activeRuns = computed(() => {
   return active;
 });
 const running = computed(() => activeRuns.value.length > 0);
-/**
- * The reading switch's words colour: red when the latest run failed; else warning while its age shows and the next run
- * is late, as the source falls behind.
- */
+/** The reading switch's words colour: red after a failed latest run, else warning once the next run is late. */
 const readingTone = computed(() => {
   if (lastFailed.value) return TipLineClass.danger;
   return timing.value === NextRunTiming.Late && success.value && !live.value ? TipLineClass.warning : undefined;
@@ -416,10 +359,7 @@ const runTip = computed<TipLine[]>(() => {
   return [...nextHint.value, { text: 'Run the configured collection now', tone: TipTone.Muted }];
 });
 
-/**
- * A run-now collection holds the switch until it is stopped, and so does a start or stop in flight; a scheduled run does
- * not: the source pauses while the run control keeps that run until it ends or is stopped.
- */
+/** A run-now collection, or a start or stop in flight, holds the switch; a scheduled run does not. */
 const readingWhy = computed(() => {
   if (!canSetReading.value) return '';
   if (readingReason.value) return readingReason.value;

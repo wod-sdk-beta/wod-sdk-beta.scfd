@@ -3,9 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
-/// <summary>Describes a subject a test writes straight into an implementation's store, as resolution would have left it:
-/// its occurrences and the posts bound to it. Seeding appends the change events resolution appends for a new subject:
-/// <c>subject.created</c>, then <c>occurrence.added</c> or <c>occurrence.predicted</c> per occurrence, earliest first.</summary>
+/// <summary>Describes a subject a test writes straight into a store, as resolution would leave it.</summary>
 public sealed record SubjectSeed
 {
     /// <summary>Gets the subject's id.</summary>

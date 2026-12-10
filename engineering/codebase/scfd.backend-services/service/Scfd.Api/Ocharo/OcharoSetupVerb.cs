@@ -10,38 +10,8 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace Scfd.Api.Ocharo;
 
-/// <summary>Answers <c>ocharo setup</c>: the same idempotent setup as <c>POST api/ocharo/post-sources/setup</c>, run on the
-/// deployed host's services, so a platform job provisions Ocharo's tenant and subscriptions with no operator token.</summary>
-/// <remarks>
-///   - <c>ocharo setup [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;] [--instagram] [--schedules] [--model-processing &lt;mode&gt;] [--selector [--selector-reset]] [--run] [--refresh]</c>; each <c>--publisher</c>
-///     selects a publisher from the registry, and none selects every publisher with a collector; <c>--tenant</c> names
-///     the owning tenant, <c>ocharo</c> by default, such as a second tenant for an isolation check
-///   - <c>--instagram</c> includes the registry's supported Instagram routes, keeping their schedules off; it cannot
-///     be combined with <c>--refresh</c>, because Instagram captures recent media and does not refresh known posts
-///   - <c>--model-processing off|manual|auto</c> sets that mode on every selected source: new sources are declared with it and
-///     existing ones are updated; without it new sources are declared <c>off</c> and existing ones keep their mode
-///   - <c>--selector</c> also provisions the tenant's <c>ocharo-events</c> selector subscription from the shipped selector
-///     file: created when missing, kept as it is when it exists, so a client's edits survive; every publisher the file lists
-///     must already have a post publisher, else the verb refuses and names the <c>--publisher</c> to add;
-///     that refusal applies to the explicit selector form only: with <c>followRegistry</c> setup binds every provisioned
-///     registry publisher and skips the rest.
-///     <c>--selector-reset</c>, only with <c>--selector</c>, puts the file's selector back on the existing subscription as a
-///     selector change by <c>ocharo setup</c>; a file equal to the stored selector keeps the version
-///   - <c>--schedules</c> enables the other registry cadences, on existing pipelines too, keeping a tuned interval; <c>--run</c> queues one bounded capture run per pipeline
-///     for the running worker; <c>--refresh</c> queues one refresh run per pipeline, which re-reads every known post so
-///     a changed reader emits new revisions
-///   - every publisher setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a setup with no
-///     <c>--publisher</c> skips a publisher the instance turned off and lists its key (<c>ocharo.afisha</c>) under <c>skipped</c>, while
-///     <c>--publisher &lt;id&gt;</c> turns that publisher on even when it was off
-///   - stderr carries the report; the last stdout line is one JSON object with the tenant, subscriptions,
-///     with <c>--selector</c> the selector subscription's id and version, queued runs, <c>isWorkerEnabled</c> and the skipped
-///     entries; runs queued on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
-///   - <c>ocharo status [--publisher &lt;id&gt;]... [--tenant &lt;slug&gt;]</c> writes nothing: its last stdout line names
-///     the tenant and, per channel, each schedule's cadence and next due time and the latest run of its kind, short
-///     enough for a platform job's last-line readout
-///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, nothing to read, or a store error (the host's
-///     <see cref="VerbGuard"/>), <c>2</c> usage
-/// </remarks>
+/// <summary>Answers <c>ocharo setup|status</c>: the idempotent Ocharo setup, run on the host's services.</summary>
+/// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Provisioning Ocharo on a target.</remarks>
 public static class OcharoSetupVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

@@ -17,8 +17,7 @@ return await Verbs.RunAsync(args, builder => builder.Configure(), app => app.Con
 // ReSharper disable once CheckNamespace
 public partial class Program
 {
-    /// <summary>Gets the host's own verbs behind <see cref="VerbGuard"/>: a first word that names none of them exits 2 before any
-    /// host is built, <c>help</c> lists them, and a store error a verb lets through exits 1.</summary>
+    /// <summary>Gets the host's own verbs behind <see cref="VerbGuard"/>.</summary>
     public static VerbGuard Verbs { get; } = new VerbGuard()
         .Add(OcharoSetupVerb.Name, (services, verb, ct) =>
             OcharoSetupVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))

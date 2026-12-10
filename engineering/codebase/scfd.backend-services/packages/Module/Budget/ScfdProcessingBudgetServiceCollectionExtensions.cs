@@ -7,14 +7,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 /// <summary>Registers the AI spend guard over an existing SCFD module.</summary>
 public static class ScfdProcessingBudgetServiceCollectionExtensions
 {
-    /// <summary>Adds <see cref="IProcessingBudget"/>, a singleton that reads the AI module's inference log; starts no work.</summary>
-    /// <remarks>
-    /// - bind the settings once. Validation is registered on the first call.
-    /// - use a soft-limit share greater than zero and up to one, and a cycle start day from 1 to 28
-    /// - the guard is off when the limit or the inference log is absent
-    /// </remarks>
+    /// <summary>Adds <see cref="IProcessingBudget"/>, a singleton over the inference log; starts no work.</summary>
+    /// <remarks>Bind the settings once; the guard is off without a limit or an inference log.</remarks>
     /// <param name="services">The service collection to configure.</param>
-    /// <returns>The options builder, through which the host binds <see cref="ProcessingBudgetConstants.SectionName"/>.</returns>
+    /// <returns>The options builder the host binds to <see cref="ProcessingBudgetConstants.SectionName"/>.</returns>
     public static OptionsBuilder<ProcessingBudgetOptions> AddScfdProcessingBudget(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

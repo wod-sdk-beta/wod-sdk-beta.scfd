@@ -16,8 +16,7 @@ internal static partial class AnonsEventProjector
         bool free = rawPrice is not null && FreeAdmission().IsMatch(rawPrice);
         string? start = ValidDate(AnonsStructuredData.String(original, "startDate"));
         string? end = ValidDate(AnonsStructuredData.String(original, "endDate"));
-        // The page's Event data and its printed time can disagree (live, 2026-11-17: Event 21:00+05:00 under a printed
-        // 16:00–18:00, five hours apart). Neither is provably right, so the event keeps only its day.
+        // The Event data and the printed time can disagree and neither is provably right, so only the day is kept.
         DateTimeOffset? localStart = Local(start);
         bool hasTimeConflict = localStart is { } begins && PrintedStart(rawTimes) is { } printed
             && TimeOnly.FromTimeSpan(begins.TimeOfDay) != printed;

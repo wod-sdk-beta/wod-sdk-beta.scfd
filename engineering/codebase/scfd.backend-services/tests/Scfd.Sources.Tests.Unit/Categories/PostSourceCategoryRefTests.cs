@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
-/// <summary>Pins category refs: equality whatever the runtime type, the wire form and what the constructor checks.</summary>
+/// <summary>Pins category refs: equality, the wire form and what the constructor checks.</summary>
 public sealed class PostSourceCategoryRefTests
 {
     private const string Wire = """{"source":"olx_uz_website","layerType":"internal","key":"RealEstateApartments"}""";

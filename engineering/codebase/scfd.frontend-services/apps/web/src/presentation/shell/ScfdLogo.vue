@@ -5,13 +5,7 @@ import symbol from '../console/assets/scfd-symbol.svg?raw';
 /** A path of the logo svg: its ink class, fill rule and outline. @internal */
 const LogoPath = /<path class="(\w+)"(?: fill-rule="(\w+)")? d="([^"]+)"/g;
 
-/**
- * The SCFD logo, drawn inline from the vector master: the Relay symbol and, unless `compact`, the lettering beside it.
- * The symbol is one element in one square frame in both forms, so the sidebar's rail and its open row draw it unmoved
- * and opening only reveals the lettering (shell.md § Bar). The root's height sizes both: the lettering's box is the
- * lockup's lettering at the symbol's scale and as tall as the symbol's frame, starting at the frame's right edge, so
- * the pair keeps the lockup's proportions and spacing. The root sets `--scfd-ink` and `--scfd-accent` per theme.
- */
+/** The SCFD logo, drawn inline from the vector master: the Relay symbol and, unless `compact`, the lettering. */
 defineOptions({ name: 'ScfdLogo' });
 const props = defineProps<{ compact?: boolean }>();
 

@@ -250,8 +250,7 @@ public sealed class SubscriptionPreviewTests
         narrow.IsTruncated.Should().BeFalse();
     }
 
-    /// <summary>Seeds, oldest to newest, a marathon, a beauty expo, a high-fashion event, a beauty expo with a fashion show
-    /// and a listing, all tagged as Layer 1 would.</summary>
+    /// <summary>Seeds five posts, oldest to newest, tagged as Layer 1 would: events and a listing.</summary>
     private static async Task SeedClauseCasesAsync(PreviewHost host)
     {
         await host.SeedAsync(host.PostSourceId, "marathon", "A marathon", PostType.Event, TagsFor("event", "sports/running", "marathon"));
@@ -272,8 +271,7 @@ public sealed class SubscriptionPreviewTests
         Topics = ["fashion-show"],
     };
 
-    /// <summary>Lists the Layer 1 tags an answer writes: the type unless it is null, each domain node with its ancestors,
-    /// then the topics.</summary>
+    /// <summary>Lists the Layer 1 tags an answer writes: type, domain nodes with ancestors, topics.</summary>
     private static IReadOnlyList<string> TagsFor(string? type, string domain, params string[] topics) =>
     [
         .. type is null ? [] : new[] { "type:" + type },
@@ -326,8 +324,7 @@ public sealed class SubscriptionPreviewTests
                 Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             })).Id;
 
-        /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would; captures that name
-        /// the same <paramref name="origin"/> resolve to one post.</summary>
+        /// <summary>Saves a capture with Layer 1 tags; one <paramref name="origin"/> is one post.</summary>
         internal async Task<Guid> SeedAsync(Guid postSourceId, string key, string title, PostType kind, IReadOnlyList<string>? tags = null, string? titleEn = null,
             string? origin = null)
         {

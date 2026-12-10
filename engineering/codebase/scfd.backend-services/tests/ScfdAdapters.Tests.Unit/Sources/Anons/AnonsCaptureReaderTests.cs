@@ -171,8 +171,7 @@ public sealed class AnonsCaptureReaderTests
     [Fact]
     public async Task Read_ShouldReturnEventsBeforeListings_AndSkipFilterLocaleAndHomeLinks()
     {
-        // Trimmed from the live events page (2026-11-17): navigation, a tag bar and a calendar strip precede the cards,
-        // so following them in page order spent a 5-page run on listings and read no event.
+        // Live 2026-11-17: nav, a tag bar and a calendar strip precede the cards; page order spent a run on listings.
         string html =
             """
             <html lang="ru"><body>

@@ -34,3 +34,7 @@ envelope for listing work.
   collection works.
 
 Marketplace profiles `joymee-apartments-rent` (Haven and Listings) use it (`sources/Module/Marketplace/MarketplaceProfiles.cs`).
+
+## Reader notes
+
+- `advertiserType` 1 reads `owner`, 2 reads `agent`, else `unknown`; a badge among the attributes is never read.

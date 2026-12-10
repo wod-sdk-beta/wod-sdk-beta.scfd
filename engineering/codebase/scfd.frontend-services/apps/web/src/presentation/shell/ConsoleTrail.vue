@@ -4,14 +4,7 @@ import { Breadcrumb } from '@wow-two-beta/fe/presentation/nav';
 import type { TrailItem } from './ConsoleCrumbs';
 import TrailLabel from './TrailLabel.vue';
 
-/**
- * The console's top-bar trail: the breadcrumb on a tablet or desktop, and a short trail on a phone — by the served
- * device class, so a landscape phone gets the short one too. Both stay in the DOM and the `phone:` / `not-phone:`
- * variants switch them: before the class is set the breadcrumb shows. A crumb may lead with a glyph (`TrailItem`),
- * drawn through the breadcrumb's `label` slot. The phone trail (`phoneTrailOf`) is drawn as glyph crumbs on one line,
- * the earlier ones trimming first and keeping their glyph, when any of its items has a glyph; otherwise as the page's
- * one plain title. A plain left click on a same-origin link goes through the router, as the frame's own trail does.
- */
+/** The console's top-bar trail: the breadcrumb on a tablet or desktop, a short trail on a phone. */
 defineOptions({ name: 'ConsoleTrail' });
 const props = defineProps<{
   crumbs: readonly TrailItem[];

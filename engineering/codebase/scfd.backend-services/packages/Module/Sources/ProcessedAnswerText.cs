@@ -6,10 +6,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Reads the text and JSON an answer is stored as: the enum names of a processed row and the fields of a stored extraction answer.</summary>
+/// <summary>Reads the enum names of a processed row and the fields of a stored extraction answer.</summary>
 internal static class ProcessedAnswerText
 {
-    /// <summary>Returns the kind a post row names; text naming none, comma-separated names included, reads as other.</summary>
+    /// <summary>Returns the kind a post row names; none or a comma-separated list reads as other.</summary>
     internal static PostType StoredKind(string text) =>
         !text.Contains(',') && Enum.TryParse<PostType>(text, ignoreCase: true, out var kind) ? kind : PostType.Other;
 

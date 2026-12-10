@@ -8,11 +8,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>
-/// The image's one origin: the console from <c>wwwroot</c> at <c>/</c>, every client route falling back to its
-/// <c>index.html</c> so a deep link reloads, and <c>/api</c>, reserved paths and missing files never answering the page.
-/// The web root holds a stand-in bundle, as the image's console stage writes one.
-/// </summary>
+/// <summary>The image's one origin: the console from <c>wwwroot</c> at <c>/</c>, beside <c>/api</c>.</summary>
 public sealed class ConsoleHostingTests : IAsyncLifetime
 {
     private const string OperatorKey = "hv_ConsoleHostingTestOperator000000";

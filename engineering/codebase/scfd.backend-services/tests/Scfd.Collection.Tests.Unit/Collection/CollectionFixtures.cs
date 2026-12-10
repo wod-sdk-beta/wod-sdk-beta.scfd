@@ -13,7 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Rendering;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
 
-/// <summary>Reads a line format: <c>item URL [title]</c>, <c>next URL</c>, <c>ad KEY</c>, <c>shell</c>, <c>bad</c>.</summary>
+/// <summary>Reads <c>item URL [title]</c>, <c>next URL</c>, <c>ad KEY</c>, <c>shell</c> and <c>bad</c> lines.</summary>
 internal sealed class LineReader : ICaptureReader
 {
     public string Key => "test-lines";

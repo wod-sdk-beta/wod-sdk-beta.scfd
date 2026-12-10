@@ -10,18 +10,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Api.Extraction;
 
-/// <summary>Operates Layer 2 extraction: registers each use case's prompt, extracts one post, queues stored posts for the
-/// wanted pairs and reports.</summary>
-/// <remarks>
-///   - <c>prompt --use-case &lt;event|listing&gt; --file &lt;draft.json | -&gt; [--by &lt;actor&gt;]</c> creates the
-///     versioned <c>extract-event</c> or <c>extract-listing</c> use case with the code-owned schema (<c>KeepOutputs</c>
-///     true) and saves an immutable version; an existing use case with an older code schema takes the new one in place; no
-///     prompt text lives in code; the listing draft may also use the <c>attributes</c>, <c>section</c> and <c>seller</c> variables
-///   - <c>run --post &lt;id&gt; [--dry-run]</c> extracts one tagged post and prints the checked answer; a dry run stores nothing
-///   - <c>backfill [--since &lt;date&gt;] [--limit N]</c> queues stored posts whose tags match a wanted pair
-///   - <c>report [--since &lt;date&gt;]</c> prints counts per use case by status and role, flags, cost and p95 latency as
-///     one JSON line, no post text
-/// </remarks>
+/// <summary>Operates Layer 2 extraction: registers prompts, extracts a post, queues backfills and reports.</summary>
+/// <remarks>Described in <c>engineering/development/extraction.md</c> § Verbs.</remarks>
 public static class PostExtractionVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

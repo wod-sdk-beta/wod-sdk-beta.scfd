@@ -3,10 +3,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-/// <summary>Delivers marketplace listings only: a search page, an article or an unrecognised post stays out of the stream.</summary>
-/// <remarks>Lifecycle events of a post the subscription already received (<c>link.state</c>, merges) pass regardless, as
-/// for every filter. A revision that only adds or changes the post's tags, whatever wrote them (a section's implied tags, a
-/// model answer), raises no <c>post.changed</c> here: the subscriber reads the listing, not Layer 1.</remarks>
+/// <summary>Delivers marketplace listings only; a search page, an article or an unrecognised post stays out.</summary>
+/// <remarks>A revision that only adds or changes tags raises no <c>post.changed</c> here.</remarks>
 public sealed class MarketplaceListingFilter : IDeliveryPostFilter
 {
     /// <summary>The stable subscription filter key.</summary>

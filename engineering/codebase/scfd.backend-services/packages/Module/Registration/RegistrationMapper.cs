@@ -40,7 +40,7 @@ internal static class RegistrationMapper
     };
 
 
-    /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the instance turned the row's catalog entry off.</summary>
+    /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the catalog turned it off.</summary>
     public static PostSourceModel ToModel(this PostSourceEntity row, bool isTurnedOn = true) => new()
     {
         Id = row.Id,

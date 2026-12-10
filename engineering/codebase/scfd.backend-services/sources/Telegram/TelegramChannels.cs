@@ -3,10 +3,8 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
-/// <summary>Names a public Telegram channel the way the registry, the preview page and the permalinks each spell it.</summary>
-/// <remarks>A source's address is <c>https://t.me/{username}</c>; the preview page is
-/// <c>https://t.me/s/{username}</c> and the page before a message id adds <c>?before={id}</c>. Every channel shares the
-/// host <see cref="TelegramConstants.Host"/>, so all of them queue behind one polite lane.</remarks>
+/// <summary>Names a public Telegram channel as the registry, the preview page and the permalinks spell it.</summary>
+/// <remarks>Every channel shares the host <see cref="TelegramConstants.Host"/>, so all queue behind one lane.</remarks>
 public static partial class TelegramChannels
 {
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
@@ -23,8 +21,7 @@ public static partial class TelegramChannels
     /// <param name="id">The message id.</param>
     public static string Permalink(string username, long id) => $"https://{TelegramConstants.Host}/{username}/{id}";
 
-    /// <summary>Reads the username out of a Telegram source's address: <c>https://t.me/{username}</c>, or the preview form
-    /// <c>https://t.me/s/{username}</c>.</summary>
+    /// <summary>Reads the username out of a Telegram source's address, or out of its preview form.</summary>
     /// <param name="url">The source's address.</param>
     /// <param name="username">The lowercase username when the address is a channel's.</param>
     public static bool TryReadSource(Uri? url, out string username)
@@ -45,7 +42,7 @@ public static partial class TelegramChannels
         return true;
     }
 
-    /// <summary>Reads a preview page address: <c>https://t.me/s/{username}</c>, optionally with <c>?before={id}</c> and nothing else.</summary>
+    /// <summary>Reads a preview address, <c>t.me/s/{username}</c> with an optional <c>?before={id}</c>.</summary>
     /// <param name="url">The address to read.</param>
     /// <param name="username">The lowercase username when the address is a preview page.</param>
     /// <param name="before">The message id the page lies before, or null for the newest page.</param>

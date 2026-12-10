@@ -11,8 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Provides saved-capture processing: runs a claimed item's capture processor over its saved reading without consulting
-/// the marketplace.</summary>
+/// <summary>Runs a claimed item's capture processor over its saved reading, never the marketplace.</summary>
 internal static class CaptureProcessingService
 {
     internal static IReadOnlyList<string> OperationKeys(ICaptureProcessor? processor) =>

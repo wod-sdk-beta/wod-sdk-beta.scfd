@@ -75,14 +75,11 @@ internal static class RunPlanner
         var catalog = kind == WorkType.PostPreviewCapture ? DiscoverySection(adapter, source, pipeline.Scope) : null;
         bool available = steps.Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
-        // A scheduled Post FollowUp Capture slot with nothing due queues no run, so a 15 s cadence does not fill a pipeline's run lists with
-        // no_items runs; the scheduler passes the slot without stamping it. A Post FollowUp Capture that fails at queue time still records its
-        // failure, and a manual Post FollowUp Capture still records no_items.
+        // A scheduled slot with nothing due queues no run and is passed without a stamp; a manual run records no_items.
         if (kind == WorkType.PostFollowUpCapture && scheduleId is not null && available
             && !await PostgresDiscoveryRepository.HasAnyDueAsync(connection, transaction, pipeline, source, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
-        // A scheduled Post Content Processing slot with no reading to process passes the same way; a run started by hand still
-        // records no_items.
+        // A scheduled Post Content Processing slot with no reading to process passes the same way.
         if (kind == WorkType.PostContentProcessing && scheduleId is not null && available
             && !await PostgresProcessingRepository.HasAnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
             return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
@@ -108,9 +105,7 @@ internal static class RunPlanner
                 initialTarget = url.Uri.AbsoluteUri;
             }
         }
-        // A full or new walk ends at the catalog's end, a page with nothing new, or its byte and time budgets, so the pipeline's
-        // request budget does not cut it; a Post FollowUp Capture run's requests follow its batch, so the pipeline's request budget does not bind
-        // it either. The engine's own request default still bounds both.
+        // A full or new walk and a Post FollowUp Capture batch end by their own measure, so no request budget applies.
         bool wholeWalk = stage?.WalkType is DiscoveryWalkType.Full or DiscoveryWalkType.New;
         var limits = kind switch
         {
@@ -251,7 +246,7 @@ internal static class RunPlanner
             RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
     }
 
-    /// <summary>Returns where a run starts when neither the catalog, the pipeline nor the adapter names a page: the source's address, or its sitemap.</summary>
+    /// <summary>Returns where a run starts when nothing names a page: the source's address or its sitemap.</summary>
     private static string DefaultTarget(PostSourceModel source, bool isSitemap) =>
         source.Url is not { } url ? string.Empty : isSitemap ? new Uri(url, "/sitemap.xml").AbsoluteUri : url.AbsoluteUri;
 
@@ -291,7 +286,7 @@ internal static class RunPlanner
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {
-            // Admission runs under the run's row lock. Count the whole frontier, including work still queued.
+            // Admission runs under the run's row lock and counts the whole frontier, queued work included.
             await using NpgsqlCommand count = connection.Command(transaction,
                 """
                 SELECT CASE WHEN EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND step=@step AND target=@target)
@@ -307,8 +302,7 @@ internal static class RunPlanner
         StepCapabilityPolicy? policy = frozen.PostSource.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
         string lane = frozen.Type == WorkType.PostContentProcessing ? PostgresProcessingRepository.Step
             : change?.Lane ?? policy?.Lane ?? frozen.PostSource.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
-        // A Post Preview Capture or Post FollowUp Capture stage that sets its own gap, or fetches in parallel, paces its requests itself: the plan carries it,
-        // so work already queued keeps the pacing it was queued with.
+        // A stage with its own gap or parallel fetches paces itself; the plan carries it, so queued work keeps it.
         StepRequirements requirements = frozen.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
             && frozen.Stage is { } tuned && (tuned.GapMs is not null || tuned.Parallel > 1)
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
@@ -335,9 +329,7 @@ internal static class RunPlanner
     }
 
     /// <summary>Names the steps whose pages count against <see cref="PipelineLimits.MaxPages"/>.</summary>
-    /// <remarks>A run whose plan reads listings counts its listing pages and the detail pages they admit alike, so the
-    /// limit bounds every page it reads. Any other run, such as a refresh or a staged Post FollowUp Capture of saved listings, counts
-    /// listing pages only.</remarks>
+    /// <remarks>A run whose plan reads listings counts its detail pages too; others count listing pages only.</remarks>
     internal static string[] PageSteps(FrozenRun frozen)
     {
         IReadOnlyList<string> plan = frozen.Adapter.Plans.GetValueOrDefault(frozen.Type) ?? [];
@@ -347,16 +339,10 @@ internal static class RunPlanner
             .Select(step => step.Key)];
     }
 
-    /// <summary>Holds how long a known detail's last read counts as recent when no schedule of the run states a cadence.</summary>
+    /// <summary>Holds how long a known detail's last read counts as recent when the run states no cadence.</summary>
     internal static readonly TimeSpan DefaultRecentRead = TimeSpan.FromHours(6);
 
-    /// <summary>Orders a page result's follow-up targets for admission, so a run's page budget reaches new items first.</summary>
-    /// <remarks>Groups: detail targets the container holds no link for yet; listing and every other non-detail target;
-    /// known details not read within <see cref="RecentReadWindow"/>; known details read since. The first, second and
-    /// fourth group keep the page's order; the third reads the least recently read first, never read first, and the
-    /// page's order breaks a tie, so a long listing's stale items take turns across runs. Admission still stops at the
-    /// page and item limits, so only what fits the budget is read. One set-based query reads the links of all detail
-    /// targets of the result.</remarks>
+    /// <summary>Orders a page result's follow-up targets for admission, new items first.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The completion transaction.</param>
     /// <param name="frozen">The run's frozen plan.</param>
@@ -394,8 +380,7 @@ internal static class RunPlanner
         return [.. Enumerable.Range(0, targets.Count).OrderBy(Group).ThenBy(LastRead).Select(index => targets[index])];
     }
 
-    /// <summary>Gets how long ago a known detail may have been read for the run to count it as recent: the cadence of the
-    /// run's own schedule row (the capture row when the run has none), else <see cref="DefaultRecentRead"/>.</summary>
+    /// <summary>Gets how long ago a known detail may have been read for the run to count it as recent.</summary>
     /// <param name="frozen">The run's frozen plan.</param>
     /// <param name="now">The clock's time.</param>
     internal static TimeSpan RecentReadWindow(FrozenRun frozen, DateTimeOffset now)
@@ -428,8 +413,7 @@ internal static class RunPlanner
     private static string? TryAddress(string target) =>
         Uri.TryCreate(target, UriKind.Absolute, out _) ? PostgresDiscoveryRepository.Address(target) : null;
 
-    /// <summary>Reads, by address, the detail targets the source already holds a link for, with the newest moment such a link
-    /// was seen alive; a suspect or gone link counts as known but never recently read.</summary>
+    /// <summary>Maps each detail address the source holds a link for to when that link was last seen alive.</summary>
     private static async Task<Dictionary<string, DateTimeOffset?>> ReadKnownDetailsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -437,8 +421,7 @@ internal static class RunPlanner
         string[] addresses,
         CancellationToken ct)
     {
-        // The link's own url_key hashes its normalized URL as ModulePostBroker does; the key finds a link whose stored
-        // external key differs from the address in form only.
+        // The link's url_key hashes its normalized URL as ModulePostBroker does, so any form of the address matches.
         var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string address in addresses)
             byKey.TryAdd(Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(
@@ -478,11 +461,10 @@ internal static class RunPlanner
     /// <summary>Reports to a <see cref="QueueAsync"/> caller whether the call inserted a run or reused one.</summary>
     internal sealed class QueueOutcome
     {
-        /// <summary>Gets or sets whether the call inserted a new run row; false when it returned a run already active or failed.</summary>
+        /// <summary>Gets or sets whether the call inserted a new run row; false for a run already active.</summary>
         internal bool IsCreated { get; set; }
 
-        /// <summary>Gets or sets whether the call inserted a run that failed at once, because no adapter offers the kind or the
-        /// pipeline has no published catalog.</summary>
+        /// <summary>Gets or sets whether the call inserted a failed run, with no adapter or catalog.</summary>
         internal bool HasFailed { get; set; }
     }
 }

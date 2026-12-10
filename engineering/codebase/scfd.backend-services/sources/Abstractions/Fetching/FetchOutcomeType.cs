@@ -1,15 +1,13 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 /// <summary>Refers to what a host or platform answered a step — the second of the three outcome levels.</summary>
-/// <remarks>A challenge is never a parse failure and never a deletion; only <see cref="Gone"/> from an available source
-/// is an authoritative negative. A challenge, a block or a rate limit is recorded and backs the host off; nothing
-/// retries it through another route.</remarks>
+/// <remarks>Only <see cref="Gone"/> is an authoritative negative; a challenge is never a deletion.</remarks>
 public enum FetchOutcomeType
 {
     /// <summary>The content arrived.</summary>
     Ok,
 
-    /// <summary>The target says it no longer exists (410, 404 on a direct fetch, a named not-found redirect) — a finding.</summary>
+    /// <summary>The target says it no longer exists, such as a 410 or a 404 on a direct fetch.</summary>
     Gone,
 
     /// <summary><c>robots.txt</c> disallows the path and the source obeys it.</summary>
@@ -27,7 +25,7 @@ public enum FetchOutcomeType
     /// <summary>The host refused (401, 403); the host backs off.</summary>
     Blocked,
 
-    /// <summary>The host throttled (429, 503 with <c>Retry-After</c>); the host waits at least as long as it asked.</summary>
+    /// <summary>The host throttled (429, 503 with <c>Retry-After</c>); wait at least as long as it asked.</summary>
     RateLimited,
 
     /// <summary>The page is a shell that needs a browser to show its content.</summary>
@@ -72,7 +70,6 @@ public enum FetchOutcomeType
     /// <summary>The host asked to sign in; SCFD never signs in, so the content stays out of reach.</summary>
     LoginRequired,
 
-    /// <summary>The body used a content encoding other than <c>gzip</c>, <c>br</c> or none, or its encoded stream was corrupt.
-    /// It is a failed fetch, not a refusal: the host is not paused.</summary>
+    /// <summary>The body used an unsupported content encoding or a corrupt stream; the host is not paused.</summary>
     DecodeError,
 }

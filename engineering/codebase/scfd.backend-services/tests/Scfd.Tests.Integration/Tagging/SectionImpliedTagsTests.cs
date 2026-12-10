@@ -30,10 +30,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace Scfd.Tests.Integration.Tagging;
 
-/// <summary>A post whose every source section implies its tags gets them in code with the post write: tier <c>Rules</c> tags, no
-/// <c>post-tags</c> call, one revision and one event; extraction queues directly when the source mode allows it, and the
-/// answer reaches the post's subscriptions as <c>post.extracted</c> with <c>extras.listingAi</c>. Posts no section implies
-/// tags for keep the model path. The ads are invented.</summary>
+/// <summary>Posts whose sections all imply tags get them in code with the write, with no model call.</summary>
 [Collection("Post delivery transactions")]
 public sealed class SectionImpliedTagsTests
 {
@@ -441,8 +438,7 @@ public sealed class SectionImpliedTagsTests
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
         })).Id;
 
-    /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the
-    /// cluster's oldest open transaction, so a concurrent test can briefly hide a committed event.</summary>
+    /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>
     private static async Task<CursorPage<DeliveryEvent>> PullAsync(TagsHost host, Guid subscription, int expected = 0)
     {
         for (var attempt = 1; ; attempt++)
@@ -461,7 +457,7 @@ public sealed class SectionImpliedTagsTests
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
-    /// <summary>One OLX source in the test container: its pipelines are the sections, and a save is a capture of a run on one.</summary>
+    /// <summary>One OLX source in the test container: its pipelines are the sections.</summary>
     private sealed record Olx(TagsHost Host, Guid PostSourceId)
     {
         internal async Task<Guid> PipelineAsync(string searchUrl) =>
@@ -495,7 +491,7 @@ public sealed class SectionImpliedTagsTests
         }
     }
 
-    /// <summary>Stands in for <c>marketplace-listing-v1</c>: it passes listings and asks to go without tag-only revisions.</summary>
+    /// <summary>Stands in for <c>marketplace-listing-v1</c>: passes listings, asks for no tag-only revisions.</summary>
     private sealed class QuietListingFilter : IDeliveryPostFilter
     {
         internal const string FilterKey = "quiet-listing-v1";
@@ -507,8 +503,7 @@ public sealed class SectionImpliedTagsTests
         public bool ShouldIgnoreTagOnlyUpdate => true;
     }
 
-    /// <summary>Stands in for the OLX adapter: it serves <c>olx.uz</c> and declares four sections, two of which imply tags, one
-    /// implies none, and one names a taxonomy node that does not exist.</summary>
+    /// <summary>Stands in for the OLX adapter: serves <c>olx.uz</c> and declares four sections.</summary>
     private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
     {
         public string Key => "olx_uz_website";

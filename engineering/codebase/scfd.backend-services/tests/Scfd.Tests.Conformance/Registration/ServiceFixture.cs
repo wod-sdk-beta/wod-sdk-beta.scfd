@@ -10,10 +10,8 @@ using WoW.Two.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Registration;
 
-/// <summary>Forms 2 and 3: the client wired as a consumer wires it, against the service host with the operator key.</summary>
-/// <remarks>By default the host runs in process (WebApplicationFactory) over a fresh PostgreSQL database. With
-/// <c>CONFORMANCE_BASE_URL</c> and <c>CONFORMANCE_API_KEY</c> set, the client calls that running host or image instead, on
-/// the real clock.</remarks>
+/// <summary>Forms 2 and 3: the client wired as a consumer wires it, against the service host.</summary>
+/// <remarks>Set <c>CONFORMANCE_BASE_URL</c> and <c>CONFORMANCE_API_KEY</c> to target a running host or image.</remarks>
 public sealed class ServiceFixture : IAsyncLifetime
 {
     /// <summary>Holds the variable that points the suite at a running host or image.</summary>
@@ -22,7 +20,7 @@ public sealed class ServiceFixture : IAsyncLifetime
     /// <summary>Holds the variable that carries the running host's operator key.</summary>
     public const string ApiKeyVariable = "CONFORMANCE_API_KEY";
 
-    /// <summary>Holds the operator key the in-process host is configured with — a test value, never a deployed one.</summary>
+    /// <summary>Holds the operator key the in-process host is configured with, a test value.</summary>
     public const string OperatorKey = "hv_ConformanceOperatorKey0000000000";
 
     private readonly Uri? runningHost = Environment.GetEnvironmentVariable(BaseUrlVariable) is { Length: > 0 } url ? new Uri(url) : null;
@@ -34,8 +32,7 @@ public sealed class ServiceFixture : IAsyncLifetime
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
-    /// <summary>Gets the declarations of the in-process host's code; a running host declares its own sources and has none to reach,
-    /// so a case that seeds through it is skipped there (<see cref="ImageRunSkipException"/>).</summary>
+    /// <summary>Gets the in-process host's declarations; a running host has none, so a seeding case skips.</summary>
     public IPostSourceDeclarer Declarer => host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
         : throw new ImageRunSkipException();

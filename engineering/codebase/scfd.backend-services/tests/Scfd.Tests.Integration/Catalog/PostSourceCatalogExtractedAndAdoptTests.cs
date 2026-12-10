@@ -14,9 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>The two delivery writes besides a post's own ingest, for a source whose entry the instance turned off: an extraction answer
-/// (<c>post.extracted</c>) and a selector adoption write no event for a post whose every link is an off source, and both write
-/// again once the entry is on.</summary>
+/// <summary>An extraction answer and a selector adoption write no event for a post whose every link is off.</summary>
 [Collection("Post delivery transactions")]
 public sealed class PostSourceCatalogExtractedAndAdoptTests
 {
@@ -83,7 +81,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
         (await Events(host, into.Id)).Should().Be(2);
     }
 
-    /// <summary>Appends an extraction answer for the post as the extraction lane does, in its own transaction.</summary>
+    /// <summary>Appends an extraction answer in its own transaction, as the extraction lane does.</summary>
     internal static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
     {
         var post = PostHost.Value(await host.Posts.GetPostAsync(postId));

@@ -19,16 +19,7 @@ import {
 import SomIcon from './SomIcon.vue';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * A listing's facts on a card. The Posts card shows the price and the listing's general category, `real estate`, and
- * leaves out the place and the offer: publishers often submit the form's default address and pick rent or sale wrongly.
- * A row shows the category beside the price; the grid card shows it on its photo instead. A `processed` card keeps the
- * offer, the district and city and the map links, and adds the parsed property facts.
- *
- * Every fact is the SDK pill at `md` in the `variant` the caller picks. Every icon, the price's currency glyph or code
- * included, sits in the pill's leading slot at the SDK's icon size; the label holds only words. The price keeps its
- * amount and `/ per` in one row (`data-pill-row`) so each part truncates, with the full value in the pill's `title`.
- */
+/** A listing's facts on a card, each an SDK pill at `md` in the caller's `variant`. */
 defineOptions({ name: 'ListingCardFacts' });
 const props = defineProps<{
   listing: ListingCardSummary;

@@ -32,6 +32,7 @@ once for up to three candidates. SCFD verifies the candidate version and current
 
 - Startup refuses inverted thresholds (`CandidateFloor` above `MinMatchConfidence`) and out-of-range windows.
 - `Scfd:Worker:Enabled=false` stops this worker with the engine's.
+- Reads and operator verbs work with the layer off; they find nothing until a resolution has run.
 
 Register `resolve-event-match` as a versioned use case in the AI prompt registry and select its active version. Use
 `{{evidence}}` for the user template. The initial system template is:
@@ -63,13 +64,16 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
 
 - **Events**: candidates share a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and
   English forms collapse; years and ordinals drop) or an alias, by pg_trgm similarity. A known different city or tier-1
-  domain rules a candidate out in the deterministic scorer. The same city and an overlapping edition each add 0.1.
+  domain rules a candidate out in the deterministic scorer (places compare by stem). The same city and an overlapping
+  edition each add 0.1.
   Model-assisted lookup can also find candidates by venue or organizer with dates, or a specific registration link.
   Disjoint stated date ranges remain separate occurrences even in the same edition year.
 - **Roles**: `announcement` creates the subject or an occurrence, or confirms one (a predicted occurrence turns real);
   `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
-  prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` only attaches.
-  An estimated date never overrides a stated one.
+  prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` and `unsure` only attach.
+  An estimated date never overrides a stated one. An `update` or `report` finds its occurrence by its dates or edition
+  name, else the one the post already points at, else the nearest real one within `UpdateWindowDays` (a report: the
+  latest one already started by the post's date).
 - **Cadence**: from two or more stated starts — ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, else
   irregular — with a confidence; one `predicted` occurrence follows the last real one, on or after today: when the next
   run's date passes without a post, the prediction moves one period on, and an event two runs overdue predicts nothing.
@@ -84,7 +88,8 @@ Return one JSON object with decision and subjectId. Use "link" only with the exa
 - **Unsure**: a best match under `MinMatchConfidence`, or two too close to call, binds nothing and records a flag with
   the candidate for review; a false merge is worse than a duplicate. `subjects report` counts the open flags.
 - **Keep-apart**: a split pair is never merged, and resolution never binds a post to a subject kept apart from the one
-  it is already bound to.
+  it is already bound to; a candidate kept apart from a bound subject is no candidate, and the bound subject wins a near
+  tie.
 
 ## Reads and the change feed
 
@@ -101,17 +106,37 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 | `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked, each with its event |
 | `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
 
-- A post's year is its occurrence's start year, else the year it says it was posted, else the year SCFD first saw it;
-  a year with posts but no occurrence still lists. Only surviving posts count: not merged into another, not purged.
+- `ISubjectsBroker` is read-only over the subject layer's tables; `SubjectsBrokerConformance` runs against every form.
+- Every read is scoped to a container: a subject of another container is `NotFound`, as a post read is; a tenant reads
+  the pool's and its own subjects only, and each route answers its page shape.
+- Failures: `Validation` for a malformed request, `NotFound` for an unknown container or subject; the HTTP form adds
+  `Unauthorized`, `Forbidden` and `ExternalUnavailable`.
+- `SubjectQueryRules` is the one request check the module, the client's service and the fake share: filter values are
+  trimmed and lowercased, then checked.
+- `SearchAsync` matches a name or alias in any of the sources' languages; a `domain` filter matches the key itself and
+  every node under it. A taxonomy key is lowercase slugs joined by `/`: `style-fashion/womens-fashion` is under
+  `style-fashion`, `style-fashion-x` is not; a null key keeps every node.
+- No read carries more of a post than its title and link.
+- A post's year (`SubjectPostModel.Year`) is its occurrence's start year, else the year it says it was posted, else the
+  year SCFD first saw it; a year with posts but no occurrence still lists. Only surviving posts count: not merged into
+  another, not purged.
+- `SubjectSummaryModel.Years` and `SubjectYearSummaryModel` mark the year that holds the predicted next occurrence;
+  `OccurrenceModel.IsPredicted` marks an occurrence no source has announced yet.
+- Values: `OccurrenceModel.Status` is `scheduled`, `cancelled`, `postponed`, `held` or `unknown`;
+  `SubjectSummaryModel.CadenceType` is `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`;
+  `SubjectPostModel.Updates` of an `update` post holds `dates`, `place`, `price`, `status` and the like.
 - The change feed (`scfd.subject_events`, `015`) gets one row per change in the changing transaction:
   `subject.created`, `subject.updated` (`status`, `cadence`, `price`), `subject.merged` and `subject.split` (naming the
   other subject), `occurrence.added`, `occurrence.updated` (`dates`, `status`, `place`, with the state before),
   `occurrence.confirmed` (a predicted run turned real), `occurrence.predicted` (naming the prediction it replaces) and
   `occurrence.removed` (a prediction withdrawn). Events carry the subject's name, status, cadence and the occurrence's
   state; never post text.
-- The feed cursor is opaque: `(transaction, row id)` read below PostgreSQL's snapshot horizon,
-  as the subscription pull reads its log; an older cursor replays the same events, an empty page returns the cursor it
-  was given. The feed keeps every row (no retention yet).
+- `SubjectEvent.RelatedSubjectId` is the subject a merge folded this one into, or the one a split keeps it apart from.
+- The feed cursor is opaque: `(transaction, row id)`; `PullEventsAsync` returns committed events below PostgreSQL's
+  snapshot horizon in log order, as the subscription pull reads its log; an older cursor replays the same events, no
+  cursor starts over, an empty page returns the cursor it was given. The feed keeps every row (no retention yet).
+- The feed is at least once with no global order beyond the log's: a consumer deduplicates on `EventId` and rebuilds a
+  subject by reading it again with `GetAsync`.
 - Subscription delivery does not read the feed; the selector (S09) routes subject events per subscription later.
 
 ## Verbs

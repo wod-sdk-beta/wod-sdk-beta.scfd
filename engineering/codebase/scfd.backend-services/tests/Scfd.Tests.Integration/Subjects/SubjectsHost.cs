@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Subjects;
 
-/// <summary>Scripted extraction rows over the module's store: posts saved as captures, their done tags and extraction
-/// answers inserted as the extraction lane would store them, and the subject broker under test. No AI call.</summary>
+/// <summary>Scripted extraction rows over the module's store, and the subject broker under test. No AI call.</summary>
 internal static class SubjectsHost
 {
     internal static Task<TagsHost> StartAsync(Action<SubjectOptions>? configure = null) =>
@@ -26,7 +25,7 @@ internal static class SubjectsHost
     /// <summary>Gets the read contract (step D) over the same store.</summary>
     internal static ISubjectsBroker Reads(this TagsHost host) => host.Scoped.GetRequiredService<ISubjectsBroker>();
 
-    /// <summary>Saves a capture of <paramref name="key"/> on a source, with an optional author profile, and returns the post.</summary>
+    /// <summary>Saves a capture of <paramref name="key"/> with an author profile, if any; returns the post.</summary>
     internal static async Task<Guid> PostAsync(this TagsHost host, string key, string text, Guid? postSourceId = null, string domain = "mstar.uz",
         string? author = null)
     {
@@ -47,7 +46,7 @@ internal static class SubjectsHost
         return PostHost.Value(await host.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, capture, envelope)).Post.Id;
     }
 
-    /// <summary>Stores a done tags answer and a done extraction answer for the post's current content, as steps A and B do.</summary>
+    /// <summary>Stores done tags and extraction answers for the post's current content, as steps A and B do.</summary>
     internal static async Task ExtractAsync(this TagsHost host, Guid postId, string useCase, string answer, string domain)
     {
         string role = JsonDocument.Parse(answer).RootElement.GetProperty("relation").GetProperty("roleType").GetString()!;
@@ -73,7 +72,7 @@ internal static class SubjectsHost
         return (postId, (await host.Subjects().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single());
     }
 
-    /// <summary>Changes a post's text, so its content has a new hash, stores the new answer and resolves it again.</summary>
+    /// <summary>Changes a post's text (a new content hash), stores the new answer and resolves it again.</summary>
     internal static async Task<SubjectResolveOutcome> ReviseAsync(this TagsHost host, Guid postId, string key, string useCase, string answer,
         Guid? postSourceId = null, string domain = "mstar.uz", string? author = null, string domainNode = "style-fashion")
     {

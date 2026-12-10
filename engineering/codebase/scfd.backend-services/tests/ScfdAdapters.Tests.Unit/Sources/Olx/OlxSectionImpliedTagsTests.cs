@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 
-/// <summary>Pins which sections declare the tags their posts already carry: OLX's catalogs and the Joymee and BirBir
-/// apartment rentals, and no other reader's.</summary>
+/// <summary>Pins which sections declare the tags their posts carry: OLX catalogs, Joymee and BirBir rentals.</summary>
 public sealed class OlxSectionImpliedTagsTests
 {
     [Fact]

@@ -22,8 +22,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>subjects</c> host verb on the source host over scripted extraction rows: resolve, backfill, show,
-/// search, merge, split, posts, calendar and report, each printing JSON and never post text.</summary>
+/// <summary>The <c>subjects</c> host verb on scripted extraction rows: JSON out, never post text.</summary>
 public sealed class SubjectsVerbTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";

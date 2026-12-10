@@ -67,8 +67,7 @@ interface Ranked {
   readonly index: number;
 }
 
-/** Most severe first, the worker-off row leading the warnings since it holds every queued run back, then newest first;
- * ties keep the server's order. @internal */
+/** Most severe first, then newest first; ties keep the server's order. @internal */
 function byRow(a: Ranked, b: Ranked) {
   return (
     SeverityRank[a.row.severity] - SeverityRank[b.row.severity] ||
@@ -78,12 +77,7 @@ function byRow(a: Ranked, b: Ranked) {
   );
 }
 
-/**
- * The attention list as drawn. The source-wide rows come first, with no heading: the worker, the host's pause and
- * refusal, the runs needing attention and any row without a section. Then one group per section, its label once as
- * the heading and its rows without it. Groups go worst severity first, then the newest row first; rows within a group
- * the same way.
- */
+/** The attention list as drawn: the source-wide rows first with no heading, then one group per section, worst first. */
 export function attentionGroups(
   summary: PostSourceSummaryModel | undefined,
   options: { readonly workerOff: boolean; readonly sectionLabel: (pipelineId: string) => string },

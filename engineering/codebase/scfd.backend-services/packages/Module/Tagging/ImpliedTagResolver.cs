@@ -9,28 +9,19 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents the tags the source sections of a post imply: the subject type and its taxonomy nodes, primary first.</summary>
+/// <summary>Represents the tags a post's sections imply: the subject type and its nodes, primary first.</summary>
 internal sealed record ImpliedTags(string SubjectType, IReadOnlyList<string> Nodes)
 {
-    /// <summary>Gets the row the post store keeps for these tags: no model, prompt version, English title or topics, and a
-    /// timeframe of <c>evergreen</c>, as a listing is a standing offer.</summary>
+    /// <summary>Gets the row the post store keeps: no model, prompt version, English title or topics.</summary>
     internal StoredPostTags ToStored() => new(SubjectType, [.. Nodes.Select((node, index) => new PostTagsDomain(node, index == 0))], [], null,
         null, null, null, "evergreen", PostTagsConstants.SectionRule);
 }
 
-/// <summary>Reads which tags a post's title and text sources imply by the section each came from: a source adapter's
-/// <see cref="IPostSourceSectionCatalog"/> declares them per section (<see cref="SectionImpliedTags"/>).</summary>
-/// <remarks>
-///   - a link's section is the pipeline of the run that made its newest capture, matched to the adapter's catalog by address
-///     as <see cref="PostSections"/> does; a link with no run, an address no section names, or a section that implies nothing
-///     leaves the post to the model
-///   - the tags apply only when every link supplying the title and text declares them with one subject type; their nodes are
-///     the sections' nodes, first link first
-///   - a declaration naming a subject type no use case serves, or a node the taxonomy lacks or has switched off, is ignored
-/// </remarks>
+/// <summary>Reads the tags a post's sections imply (<see cref="SectionImpliedTags"/>).</summary>
+/// <remarks>Described in <c>engineering/development/post-tags.md</c> § Which posts skip it.</remarks>
 internal sealed class ImpliedTagResolver(IServiceProvider services)
 {
-    /// <summary>Resolves the tags the sections of <paramref name="linkIds"/> imply, or null when any of them implies none.</summary>
+    /// <summary>Resolves the tags the <paramref name="linkIds"/> sections imply; null when any implies none.</summary>
     /// <param name="connection">The connection the post write holds.</param>
     /// <param name="transaction">The write's transaction, or none.</param>
     /// <param name="linkIds">The links supplying the post's title and text.</param>

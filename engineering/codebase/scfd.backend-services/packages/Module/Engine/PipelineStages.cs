@@ -26,8 +26,7 @@ public sealed class PipelineStages(
 {
     private static readonly WorkType[] Types = [.. PipelineStageKinds.All];
 
-    /// <summary>Tells whether a section can run a stage: the source is readable and the pipeline active, the adapter plans
-    /// the stage's steps, and discovery has a published catalog for the section. The stage list and the source summary share it.</summary>
+    /// <summary>Tells whether a section can run a stage; the stage list and the source summary share it.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="source">The section's source.</param>
     /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
@@ -38,9 +37,7 @@ public sealed class PipelineStages(
         pipeline.Status == PipelineStatus.Active && PostSourceCollectionSelection.CanRead(source)
         && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
-    /// <summary>Returns the SQL of a one-row derived table that counts a section's discovered items waiting for a details
-    /// capture: <c>pending</c>, the queued ones, and <c>failed</c>, the failed ones with the parked included — the Post
-    /// FollowUp Capture stage's <c>Pending</c> and <c>Failed</c>; the stage list and the source summary share it.</summary>
+    /// <summary>Returns the SQL counting a section's items waiting for a details capture: pending and failed.</summary>
     /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
     internal static string PostFollowUpCaptureBacklog(string pipeline) => $"""
         (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
@@ -55,7 +52,7 @@ public sealed class PipelineStages(
     internal static AdapterDescriptor Describe(ISourceAdapter? adapter, PostSourceModel source) => adapter?.Describe(source)
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
-    /// <summary>Resolves one registered section by its instance configuration identity: the source's key and the section's url.</summary>
+    /// <summary>Resolves one registered section by its source key and section url.</summary>
     public async Task<Guid?> FindSectionAsync(string? source, string? sectionUrl, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(source))
@@ -257,7 +254,7 @@ public sealed class PipelineStages(
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
             ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.IsEnabled), ("now", now),
             ("stage", StoreJson.Write(schedule.Stage)), ("seed", seedOnly));
-        // A row turned back on starts the failed-run count again and clears the turn-off record; a live row saved as it was does not.
+        // A row turned back on restarts the failed-run count and clears the turn-off record.
         if (tracksLiveness && !wasLive && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct))
             await PipelineAutoOff.ResumeAsync(connection, transaction, pipeline.Id, now, ct);
         await transaction.CommitAsync(ct);
@@ -328,7 +325,7 @@ public sealed class PipelineStages(
         return rows;
     }
 
-    /// <summary>Reads whether the stored row is one the scheduler would run: enabled, not manual and not stage-disabled.</summary>
+    /// <summary>Reads whether the scheduler would run the row: enabled, not manual, not stage-disabled.</summary>
     private static async Task<bool> IsLiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId, string kind,
         CancellationToken ct)
     {

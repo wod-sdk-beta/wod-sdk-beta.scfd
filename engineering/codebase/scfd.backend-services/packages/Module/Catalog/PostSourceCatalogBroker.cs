@@ -5,9 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Lists the instance's source catalog and turns its entries on and off.</summary>
-/// <remarks>The list merges every registered <see cref="IPostSourceCatalog"/>'s entries with the instance's records and stamped sources; with
-/// no catalog registered it is empty. An entry is <c>new</c> with no record and no source set up, <c>on</c> with a record that is on, or
-/// with no record and a source set up, and <c>off</c> with a record that is off.</remarks>
+/// <remarks>The list merges every registered <see cref="IPostSourceCatalog"/> with the instance's records.</remarks>
 /// <param name="catalogs">The catalogs the host registered.</param>
 /// <param name="repository">The instance's records.</param>
 public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> catalogs, PostgresPostSourceCatalogRepository repository)
@@ -28,15 +26,12 @@ public sealed class PostSourceCatalogBroker(IEnumerable<IPostSourceCatalog> cata
     }
 
     /// <summary>Turns an entry on or off.</summary>
-    /// <remarks>Turning on a <c>new</c> entry, or an <c>off</c> one that never set anything up, sets it up first through its catalog, with
-    /// schedules and model processing off; a failed set-up is a <c>Conflict</c> and the record stays as it was. Turning on an
-    /// <c>off</c> entry that has sources sets nothing up: it resumes as it was. Turning off writes the record and nothing else; a
-    /// <c>new</c> entry gets an off record and nothing is set up.</remarks>
+    /// <remarks>Turning on a <c>new</c> entry sets it up first; a failed set-up is a <c>Conflict</c>.</remarks>
     /// <param name="key">The entry's key.</param>
     /// <param name="isTurnedOn">Whether the entry is turned on.</param>
     /// <param name="updatedBy">The caller's subject, or <c>operator-key</c>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The entry as it now stands; <c>NotFound</c> for an unknown key, <c>Conflict</c> for a set-up that failed.</returns>
+    /// <returns>The entry now; <c>NotFound</c> for an unknown key, <c>Conflict</c> for a failed set-up.</returns>
     public async Task<Result<CatalogPostSourceModel>> SwitchAsync(string key, bool isTurnedOn, string updatedBy, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);

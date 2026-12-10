@@ -17,8 +17,7 @@ using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Specifies the selector preview shared by the in-process module, HTTP form and consumer fakes: what a selector
-/// would match over a window of the pool's posts, counted per verdict, source and clause, before a subscription holds it.</summary>
+/// <summary>Specifies the selector preview shared by the module, HTTP form and consumer fakes.</summary>
 public abstract class SubscriptionPreviewConformance
 {
     private const string Beauty = "style-fashion/beauty";
@@ -42,8 +41,7 @@ public abstract class SubscriptionPreviewConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
-    /// <summary>A preview counts the window's posts by verdict, by source and by clause, and names the matches and the
-    /// refused posts one relaxation would admit.</summary>
+    /// <summary>A preview counts posts by verdict, source and clause, and names matches and near misses.</summary>
     [Fact]
     public async Task Preview_ShouldCountMatchesPendingAndClauses()
     {
@@ -100,8 +98,7 @@ public abstract class SubscriptionPreviewConformance
         publisherOnly.PostSources.Should().ContainSingle().Which.PostSourceId.Should().Be(context.PostSource);
     }
 
-    /// <summary>A preview refuses an unknown tenant, a window over a year or in the future, a sample count out of
-    /// range and a malformed selector, and answers an empty window with zeros.</summary>
+    /// <summary>A preview refuses an unknown tenant and bad input, and answers an empty window with zeros.</summary>
     [Fact]
     public async Task Preview_ShouldRefuseUnknownTenantsAndBadWindows()
     {
@@ -124,7 +121,7 @@ public abstract class SubscriptionPreviewConformance
             PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = context.PostSource }] },
         })));
 
-        // The window holds every case's posts in the one pool, so only what the case's own, empty source could match is asserted.
+        // The window holds every case's posts, so only what the case's own, empty source could match is asserted.
         (empty.Matched, empty.Pending).Should().Be((0, 0));
         empty.Samples.Should().BeEmpty();
     }
@@ -147,7 +144,7 @@ public abstract class SubscriptionPreviewConformance
             Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).Id;
 
-    /// <summary>Saves one capture whose envelope carries the Layer 1 tags, as a resolved answer would, and returns its post.</summary>
+    /// <summary>Saves a capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>
     private async Task<Guid> SaveAsync(Context context, Guid source, string key, string title, string[] tags, string? titleEn = null)
     {
         var capture = new Capture

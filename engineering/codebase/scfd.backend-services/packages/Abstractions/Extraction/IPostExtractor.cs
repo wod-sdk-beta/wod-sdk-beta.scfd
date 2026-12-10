@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Turns a capture into the base envelope through the tier cascade, so every capture yields one envelope.</summary>
+/// <summary>Turns a capture into the base envelope through the tier cascade; every capture yields one.</summary>
 public interface IPostExtractor
 {
     /// <summary>Extracts a capture.</summary>

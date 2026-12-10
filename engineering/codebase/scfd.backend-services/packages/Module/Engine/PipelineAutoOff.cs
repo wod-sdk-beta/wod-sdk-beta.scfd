@@ -11,11 +11,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>The pipeline's own threshold, and the turn-off of its collecting schedules once that many capture, check, refresh,
-/// Post Preview Capture or Post FollowUp Capture runs in a row have failed. A pipeline's state, its process rows and runs started by hand stay as they are.</summary>
-/// <remarks>The failure count is read from <c>scfd.runs</c>, never stored: it is the leading <c>failed</c> verdicts of the pipeline's
-/// collecting runs, newest first, among the runs queued at or after <c>scfd.pipelines.failures_since</c>. Nothing here is written
-/// inside a run's completion transaction.</remarks>
+/// <summary>Holds a pipeline's failure threshold and turns its collecting schedules off when it is met.</summary>
+/// <remarks>Call after a run's completion commits; the count is read from <c>scfd.runs</c>, never stored.</remarks>
 public sealed class PipelineAutoOff(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
@@ -28,8 +25,7 @@ public sealed class PipelineAutoOff(
     /// <summary>Holds the work kinds that count and turn off, as the SQL list the verb's five kinds spell.</summary>
     internal const string Kinds = "'capture','check','refresh','post_preview_capture','post_follow_up_capture'";
 
-    /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: <c>failed</c> when it saved nothing and was
-    /// refused, errored or failed at queue time, <c>reset</c> when it saved anything or completed, <c>skip</c> when it says nothing.</summary>
+    /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: failed, reset or skip.</summary>
     internal static readonly string Verdict =
         $"""
         CASE
@@ -43,13 +39,13 @@ public sealed class PipelineAutoOff(
         END
         """;
 
-    /// <summary>Tells whether a schedule kind is one of the five that count and turn off; Post Content Processing never is.</summary>
+    /// <summary>Tells whether a schedule kind counts toward the auto-off; Post Content Processing never does.</summary>
     /// <param name="kind">The schedule's work kind.</param>
     /// <returns>True for capture, check, refresh, Post Preview Capture and Post FollowUp Capture.</returns>
     internal static bool IsCollecting(WorkType kind) =>
         kind is WorkType.Capture or WorkType.Check or WorkType.Refresh or WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
 
-    /// <summary>Turns the pipeline's collecting schedules off when its newest runs reach the count. The caller holds the scheduler lock.</summary>
+    /// <summary>Turns the pipeline's collecting schedules off once its failed runs reach the count.</summary>
     /// <param name="connection">The caller's open connection.</param>
     /// <param name="transaction">The caller's transaction, which holds the scheduler lock.</param>
     /// <param name="pipelineId">The pipeline.</param>
@@ -140,7 +136,7 @@ public sealed class PipelineAutoOff(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        // The scheduler's gate comes first, as in the stage save and the pipeline update, and nothing is held before it.
+        // The scheduler's gate comes first, as in the stage save and the pipeline update.
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
         await TurnOffIfDueAsync(connection, transaction, pipelineId, clock.GetUtcNow(), ct);
         await transaction.CommitAsync(ct);
@@ -210,11 +206,11 @@ public sealed class PipelineAutoOff(
         return Result<PipelineAutoOffState>.Ok(new(own ?? options.Value.AutoOffAfter, own is null, failures, record));
     }
 
-    /// <summary>Sets the pipeline's own threshold. It writes only that value: it never turns a schedule on or off and never starts the count again.</summary>
+    /// <summary>Sets the pipeline's own threshold; it never turns a schedule on or off.</summary>
     /// <param name="pipelineId">The pipeline.</param>
-    /// <param name="after">The failed runs in a row that turn it off, 0–1000, where <c>0</c> never does; null returns to the host's value.</param>
+    /// <param name="after">Failed runs that turn it off, 0–1000 (0 never); null takes the host's value.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    /// <returns>The state after the write, a Validation error for a value outside 0–1000, or NotFound for an unknown pipeline.</returns>
+    /// <returns>The state after the write, Validation outside 0–1000, or NotFound for an unknown pipeline.</returns>
     public async Task<Result<PipelineAutoOffState>> SetAfterAsync(Guid pipelineId, int? after, CancellationToken ct = default)
     {
         if (after is < 0 or > MaxAfter)
@@ -233,7 +229,7 @@ public sealed class PipelineAutoOff(
 
 /// <summary>Represents a pipeline's automatic schedule turn-off state.</summary>
 /// <param name="After">The failed runs in a row that turn its collecting schedules off; <c>0</c> never does.</param>
-/// <param name="IsFromDefault">Whether <paramref name="After"/> is the host's value, because the pipeline has none of its own.</param>
+/// <param name="IsFromDefault">Whether <paramref name="After"/> is the host's value, the pipeline having none.</param>
 /// <param name="Failures">The failed runs in a row so far.</param>
 /// <param name="Off">The turn-off in force, or null when there is none.</param>
 public sealed record PipelineAutoOffState(int After, bool IsFromDefault, int Failures, PipelineAutoOffModel? Off);

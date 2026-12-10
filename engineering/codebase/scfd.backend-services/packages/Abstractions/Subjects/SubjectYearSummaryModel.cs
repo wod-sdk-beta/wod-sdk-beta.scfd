@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Represents one year a subject has something for: the occurrences starting in it and the posts about it.</summary>
+/// <summary>Represents one year a subject has something for: its occurrences and the posts about it.</summary>
 public sealed record SubjectYearSummaryModel
 {
     /// <summary>Gets the year.</summary>

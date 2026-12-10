@@ -11,10 +11,8 @@ using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Testing;
 
-/// <summary>The conformance suite of <see cref="ISourceCollectionBroker"/>: one set of rules every registry broker passes.</summary>
-/// <remarks>Derive a test class per broker over fixtures (<see cref="FakePageFetcher"/> for a static broker, a gate and
-/// <see cref="FakeBrowserRenderer"/> for a rendered one). xUnit makes a new instance per case, so build the fakes per
-/// instance; <see cref="AnswerEveryRead"/> then changes only the case that calls it.</remarks>
+/// <summary>The conformance suite every registry's <see cref="ISourceCollectionBroker"/> passes.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Testing/README.md</c>.</remarks>
 public abstract partial class SourceCollectionBrokerConformance
 {
     /// <summary>Gets the broker under test.</summary>
@@ -30,12 +28,11 @@ public abstract partial class SourceCollectionBrokerConformance
     protected abstract Uri ItemUrl { get; }
 
     /// <summary>Makes every later read of the broker answer one outcome.</summary>
-    /// <param name="outcome">The outcome, one of <see cref="FetchOutcomeType.Gone"/>, <see cref="FetchOutcomeType.RobotsDisallowed"/>,
-    /// <see cref="FetchOutcomeType.RateLimited"/> or <see cref="FetchOutcomeType.HttpError"/>.</param>
+    /// <param name="outcome">The outcome to answer: gone, robots-disallowed, rate-limited or an HTTP error.</param>
     /// <param name="retryAfter">The host's wait, for a rate limit.</param>
     protected abstract void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null);
 
-    /// <summary>The key is a post source key (lowercase snake_case within the key length) and the mode is defined.</summary>
+    /// <summary>The key is a valid post source key and the mode is defined.</summary>
     [Fact]
     public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
     {
@@ -115,7 +112,7 @@ public abstract partial class SourceCollectionBrokerConformance
         Error(await Broker.GetByIdAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A refused or failed read maps to the kernel error type, with a typed <see cref="SourceFailure"/>.</summary>
+    /// <summary>A refused or failed read maps to an error type, with a typed <see cref="SourceFailure"/>.</summary>
     /// <param name="outcome">The outcome every read answers.</param>
     /// <param name="type">The error type it maps to.</param>
     /// <param name="group">The group of the typed failure.</param>

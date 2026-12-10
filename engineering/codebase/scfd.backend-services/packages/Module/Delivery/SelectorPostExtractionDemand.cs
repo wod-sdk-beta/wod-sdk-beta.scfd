@@ -6,16 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Drives Layer 2 extraction demand from the active selector subscriptions: the pairs the configured list names,
-/// plus an (subject type, domain key) pair for each domain include of each active selector.</summary>
-/// <remarks>
-///   - a selector's pair reaches every post of the one shared pool
-///   - <c>except</c> lists and topics add nothing: <see cref="PostExtractionWant"/> has no topic field, and a post under
-///     an excepted node is still extracted, so the answer is ready the day the exception is removed
-///   - the selectors are read at most every ten seconds; a selector change calls <see cref="Invalidate"/> so its own
-///     extraction backfill sees the new pairs at once
-///   - the configured list keeps serving pairs no selector names, such as another product's listing pair
-/// </remarks>
+/// <summary>Drives Layer 2 extraction demand: the configured pairs plus one pair per selector domain include.</summary>
+/// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 public sealed class SelectorPostExtractionDemand(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptionsMonitor<PostExtractionOptions> options,

@@ -5,11 +5,7 @@ import CaptureProcessingRow from './CaptureProcessingRow.vue';
 import ProcessingPassRow from './ProcessingPassRow.vue';
 import { useScfdConsole } from './ScfdConsole';
 
-/**
- * Every pass that processed the post, one row shape for all: the AI passes (tags, extraction) with their final call and
- * its earlier attempts, then the capture processors that read this source's captures of the post (when the host
- * serves them), each with its output.
- */
+/** Every pass that processed the post in one row shape: the AI passes, then the capture processors that read it. */
 defineOptions({ name: 'ProcessingPasses' });
 const props = defineProps<{ postSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
 const session = useScfdConsole();

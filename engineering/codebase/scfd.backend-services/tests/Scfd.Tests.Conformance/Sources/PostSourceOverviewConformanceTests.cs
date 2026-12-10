@@ -144,9 +144,7 @@ public sealed class FakePostSourceOverviewConformanceTests : PostSourceOverviewB
     }
 }
 
-/// <summary>Holds a section's discoveries in a PostgreSQL store as discovery and failed details captures leave them: the
-/// queued ones, the failed ones (the first parked, as the eighth failure leaves it) and one captured and one gone that no
-/// count includes.</summary>
+/// <summary>Seeds a section's discoveries into a PostgreSQL store as the captures leave them.</summary>
 internal static class DetailsBacklog
 {
     internal static async Task<bool> WriteAsync(string connectionString, PipelineModel pipeline, int pending, int failed)
@@ -174,7 +172,7 @@ internal static class DetailsBacklog
     }
 }
 
-/// <summary>Pauses a host in a PostgreSQL store as a refusal leaves it: one failed lane, paused until a moment.</summary>
+/// <summary>Pauses a host in a PostgreSQL store as a refusal leaves it: a failed lane, paused until a moment.</summary>
 internal static class HostPause
 {
     internal static async Task<bool> WriteAsync(string connectionString, string hostKey, DateTimeOffset until)
@@ -228,7 +226,7 @@ internal static class ScheduleDue
     }
 }
 
-/// <summary>Ends a run in a PostgreSQL store as a worker leaves it: its status, queued, started and finished at one moment.</summary>
+/// <summary>Ends a run in a PostgreSQL store as a worker leaves it, with status and times at one moment.</summary>
 internal static class RunFinish
 {
     internal static async Task<bool> WriteAsync(string connectionString, Guid runId, RunStatus status, DateTimeOffset at)
@@ -246,7 +244,7 @@ internal static class RunFinish
         return true;
     }
 
-    /// <summary>Ends a run as a refusal leaves it: failed with the host's answer as its fetch outcome, at one moment.</summary>
+    /// <summary>Ends a run as a refusal leaves it: failed, with the host's answer as its fetch outcome.</summary>
     internal static async Task<bool> RefuseAsync(string connectionString, Guid runId, FetchOutcomeType outcome, DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(connectionString);

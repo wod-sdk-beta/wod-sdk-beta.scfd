@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Contract
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
@@ -45,11 +45,14 @@
   check of a declared capability policy), and `publisher-naming` (`Validation` when no publisher is named, `NotFound` when
   the named one is not declared). The tenant-bound refusal has no meaning on a declaration: a declaration has no
   caller and no tenant. A provisioner's setup (the boot path that declares a registry) fails on the first breach with the
-  source key and the rule: `The source 'olx_uz_website' breaks the declaration rule 'robots-ignore': ...`.
+  source key and the rule: `The source 'olx_uz_website' breaks the declaration rule 'robots-ignore': ...`. The gates run
+  for every registry the host declares sources from, the Ocharo registry and the marketplace profiles; the instance
+  catalogs reach them through their provisioners.
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; on a declaration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins.
+  `off`; on a declaration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
+  older callers that send only the switch read as `auto` or `off`.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `PostSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
@@ -63,11 +66,15 @@
   `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
   `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
   streaks and its `host_state` pause, and returns the old values.
-- Schedules: one row per kind of `capture` · `postPreviewCapture` · `refresh` · `check` · `metrics` (a sweep is three rows);
-  `interval` ≥ 5 min, `cron` five or six fields, `adaptive` min and max, IANA zone (default `Asia/Tashkent`), optional
+- Schedules: at most one row per work kind: `capture` · `postPreviewCapture` · `postFollowUpCapture` ·
+  `postContentProcessing` · `refresh` · `check` · `metrics` (a sweep is three rows);
+  `interval` at least the kind's minimum (`PipelineConstants.MinIntervalFor`: Post FollowUp Capture 15 s, every other
+  kind 5 min), `cron` five or six fields, `adaptive` min and max, IANA zone (default `Asia/Tashkent`), optional
   daily window. `nextDueAtUtc` stays null until the scheduler computes it.
 - Step overrides and capability policies set a step's lane and monthly cap (never negative); a policy adds the source's
   monthly cap. Step keys and lanes match `StepConstants.KeyPattern`.
+- `DeclarePipelineAsync` limits: `pageSize` asks 1 to 1,000 items per provider page, within the source's supported page
+  size; the adapter supplies defaults for omitted limits.
 
 | Form | Implementation | Wire |
 |---|---|---|
@@ -99,8 +106,10 @@
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions (a preview names the caller's own tenant); another tenant's subscription is 404 |
 
 - Keys: Identity.Auth `Identity/ApiKeys` (`ApiKey` scheme, no local pass); `/api/system/status` stays open.
-- The operator key (`Scfd:Operator:ApiKey`, `ScfdModuleOptions.OperatorApiKey`) holds every scope and no tenant;
-  it comes from a host file or the vault. Tenant keys hold `ScfdScopeConstants.TenantScopes` only.
+- The operator key (`Scfd:Operator:ApiKey`, `ScfdModuleOptions.OperatorApiKey`) is an SCFD-shaped secret that holds
+  every scope and no tenant; operator access is off when it is empty; it comes from a host file or the vault, never from
+  a settings file in the repository. Tenant keys hold `ScfdScopeConstants.TenantScopes` only.
+- A tenant key is live while it is unrevoked, unexpired and its tenant is active; the operator key is never touched by it.
 - Optional browser sessions use Identity.Client's BFF and an explicit organization-to-tenant binding. Granted
   `harvest:{scope}` permissions become SCFD scopes, excluding `tenants:manage` even for organization owners.
 - Bound sessions can read their own tenant metadata. They cannot issue keys, create tenants, register or change
@@ -139,8 +148,9 @@ the step contract. Every type references the BCL and the kernel only.
   proxy/IP and supplied account-session leases, plus a source-aware challenge client. Provider failure never silently
   falls back to direct HTTP. Route secrets do not enter captures or delivery.
 - A lease owns its client and account/IP reservation until disposal, including robots and allowed redirects. Leased
-  sessions do not share cached bodies. A fixed proxy route's client is the exception: it is shared by the route's fetches and
-  disposed with the factory, and `IFetchTransportLease.IsRobotsCachedByRoute` lets a route with no session read each host's
+  sessions do not share cached bodies. A fixed proxy route's client is the exception: one guarded client, so one connection pool, serves
+  the route's fetches for the process and is disposed with the factory, every per-fetch check still running; a route that
+  leases its IP from a broker keeps a client for each lease. `IFetchTransportLease.IsRobotsCachedByRoute` lets a route with no session read each host's
   robots once. The direct factory remains the default.
 - The renderer serves pages that show their content only through JavaScript, never a challenge.
 - The schema in the SQL migrations is the shared seam between lanes: `001-baseline`, `002-drop-escalation` (no
@@ -166,6 +176,29 @@ the step contract. Every type references the BCL and the kernel only.
   existing check behavior. Direct 404/410 and conditional 304 retain their transport evidence.
 - Explicit schema.org Product nodes map to `PostType.Listing`, listed prices, seller and place without event dates
   or ticket semantics; the common rule version is `rules@4`.
+- `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with the run's
+  anonymous cookie jar, which the caller does not dispose.
+- `IStepContext.AcquireRequestAsync` serves SDK or provider calls outside SCFD's already-paced HTTP client: it reserves one
+  request under the resolved host's durable permission and pace; the overload with a minimum gap returns a retry delay
+  while the gate is waiting.
+- `IStepBroker` never retries a challenge, a block or a rate limit: it returns the outcome, never throws for anything a
+  host can answer, and the host gate backs off. A serial capture resumes after the host's rate-limit cooldown, and the
+  run's duration budget then counts work attempts, not the time queued between them.
+- `StepResult.CompletionReasonType` is an adapter's terminal item or page limit, set after it examines the response; the
+  engine keeps the admitted captures before stopping; only `RunReasonType.ItemLimit` and `RunReasonType.PageLimit` are
+  honored, for a successful or unrecognized response.
+- `StepRequirements.MinDelay` is the least gap between the step's requests to one host; null uses the host's own pacing,
+  and the longer of the two wins. `RenderNeedType` marks pages that show their content only through JavaScript. The
+  engine sets the pipeline's own pacing from the stage's gap and parallel fetches; null keeps the host's.
+- `ISourceAdapter`: a generic family reader serves every source of its family; a named-source broker serves its own
+  hosts. Named-source brokers live in a private repository, one package per source, reference only this contract and
+  core, and a host registers each in code.
+- `AdapterDescriptor.Plans`: each work kind's plan is the step keys it runs in order, such as capture → `enumerate`,
+  `detail`, `contact`, `media`, `extract`.
+- `PostSourceMediaHosts`: a source that declares none copies only the images served from its own host. A declared set
+  copies a post's whole image list at a two-second gap unless the adapter narrows it; it widens where a copy may come
+  from and never relaxes the scheme, port, credential, public-address, redirect or size checks. Domains are registrable,
+  lower-case, no scheme, no leading dot, and match the host or any subdomain.
 
 ---
 
@@ -177,8 +210,15 @@ the step contract. Every type references the BCL and the kernel only.
   name's history tables to its own and keeps every row.
 - Tables live in the schema `scfd` with plain names, beside a Form 1 consumer's own
   (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names are plain too (`pk_runs`). The
-  module keeps its own keyed Npgsql data source (`scfd`). `scfd.captures` is monthly-partitioned with a default partition;
+  module keeps its own keyed Npgsql data source and connection factory, keyed `scfd` like the migration set, because the
+  migrator opens a set's connections from the factory keyed by the set's name. `scfd.captures` is monthly-partitioned with a default partition;
   `scfd.ensure_capture_partitions(n)` creates months ahead.
+- `AddScfd`'s registrations are all keyed, so they sit beside a host's own database and migrator;
+  `MigrateScfdOnStartupAsync` runs before serving.
+- Stage kinds are stored as snake_case text in the kind columns and as camelCase tokens in a frozen run; migration
+  `035-stage-names` writes the tokens the same way.
+- The `011-taxonomy` seed holds 34 domains and their descendants, none of the three excluded tier-1 entries; every key is a
+  slug path under an existing parent.
 
 ---
 
@@ -191,7 +231,7 @@ the step contract. Every type references the BCL and the kernel only.
 - `ListAsync` (`GET api/runs?pipelineId&limit`) returns one pipeline's newest runs (default 50) and takes no `before`
   cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
   `ListByPostSourceAsync`.
-- `ListByPostSourceAsync` (`GET api/post-sources/{id}/runs`) pages a source's runs across its pipelines, newest queued first
+- `ListByPostSourceAsync` (`GET api/post-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
   half-open range `[from, to)`, either end open when left out; a range keeps the runs whose `finished_at` falls in it —
@@ -201,7 +241,7 @@ the step contract. Every type references the BCL and the kernel only.
   page), `totalCount` for the filters, the range included, and `counts` over the source's whole history (`all`,
   `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
   404. `RunModel.isAttentionNeeded` is
-  `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
+  `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than `page_limit` / `item_limit`.
 - `RunModel.trigger` (`scfd.runs.trigger`) names what queued a run: `manual` for `StartAsync` (a person's Post FollowUp Capture
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
   a service that predates the field reads as `manual`. The source overview's `lastPostFollowUpCapture` and each section's
@@ -211,6 +251,8 @@ the step contract. Every type references the BCL and the kernel only.
 - `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `ListSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
   `SetStateAsync`. Routes: `api/subscriptions`, `api/subscriptions/{id}/events`, `api/subscriptions/{id}/selector`,
   `api/subscriptions/{id}/state`.
+- `POST api/subscriptions` subscribes a tenant to a pipeline of an accessible container, or with a selector to Layer 1
+  tags and sources over one.
 - `ISubscriptionPreviewBroker`: `PreviewAsync`. Route: `api/subscriptions/preview`.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
@@ -219,7 +261,9 @@ the step contract. Every type references the BCL and the kernel only.
 - subscription creation verifies the tenant; subscription reads and pulls require its owning tenant
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
-- a hash-identical capture creates no new capture or delivery revision; replayed negative observations count once per run
+- `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
+  revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
+  existing post; replayed negative observations count once per run
 - 404/410 evidence counts only for a link whose source declares a check schedule (check capability `full`); challenges and rate limits never establish disappearance
 - post links expose the last recorded availability observation and last confirmed-present time separately from
   their immutable content-capture time; outcome, HTTP status, run ID/kind and observation count explain the evidence
@@ -249,6 +293,13 @@ the step contract. Every type references the BCL and the kernel only.
   revision arrives as `post.changed`. An absent or throwing filter decides nothing and sends no `post.unmatched`
 - pull cursors contain the subscription and `(transaction, row id)` position, and read only below PostgreSQL's snapshot horizon
 - a transaction committed late therefore cannot be skipped by an identity-only cursor; an old cursor replays stable event IDs
+- delivery is at least once with no global order: a consumer applies the highest `Revision` per post and dedupes on
+  `EventId` within one subscription
+- `DeliveryEvent.EventId` is unique across logs and stable across redeliveries and cursor replays; `ItemId` is the content
+  identity across subscriptions, never the dedupe key
+- a pull client holds the cursor and commits it only after it stores the page; the log keeps every event while its
+  subscription exists, so an older cursor of the same subscription replays from there and none starts over; a malformed
+  cursor, or one of another subscription, is rejected
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
 `AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllPostSources` and `GetPostById`.
@@ -316,9 +367,11 @@ camelCase, enums as labels, nulls omitted (§ Wire):
   value ≤ 512).
 - Keys match `^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$`; topics match `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40
   characters (the Layer 1 slug form); timeframes are `upcoming`, `ongoing`, `past`, `evergreen` or `unsure`.
-- `Normalize` trims, lowercases, drops duplicates and keeps order; a domain listed twice keeps its first place. Source
-  ref contexts keep their keys and values as given.
-- The module also refuses a domain key absent from the active taxonomy, and a ref whose id does not exist.
+- `Normalize` trims, lowercases, drops duplicates and keeps order; a domain listed twice keeps its first place, and a
+  source ref that repeats an earlier ref's ids and context is dropped. Source ref contexts keep their keys and values as
+  given.
+- The module also refuses a domain key absent from the active taxonomy, and a source ref that names no source, publisher
+  or pipeline of the subscription's container.
 - A change window defaults to 30 days, reaches back at most 365 days and judges at most 10,000 posts.
 
 ### Evaluation
@@ -535,7 +588,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
   even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
-  needs attention as the summary judges it (`PostSourceSummaryRules.NeedsAttention`): the stage's `lastRun` failed — the
+  needs attention as the summary judges it (`PostSourceSummaryRules.IsAttentionNeeded`): the stage's `lastRun` failed — the
   `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
   section has automatic work; else `idle`. The module reads every listed
   source's stage runs in one query, the summary's own. A master-paused source is
@@ -554,8 +607,9 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
   wire. Older servers lacking `postSourceState` cannot support the console's master source control; the client withholds
   those writes instead of treating an ignored `isPaused` field as a successful update.
-- The post resolve writes `scfd.post_revisions` on create (`updated_fields = {created}`) and on each revision rise, naming
-  the top-level `base` fields that changed (never `extraction`, `fieldSources`, `flags`).
+- The post resolve writes `scfd.post_revisions` on create (`updated_fields = {created}`, `PostRevisionConstants.Created`)
+  and on each revision rise, naming the top-level `base` fields that changed (never `extraction`, `fieldSources`,
+  `flags`); `PostRevisionModel.UpdatedFields` is empty when only the post's state or provenance moved.
 - The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and text,
   else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and latency
   are the answer's attempt as the AI module's inference log holds it, read by the post revision it answered, and absent
@@ -589,7 +643,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
     - `refusal`: `health.lastRefusal` is newer than `lastSuccessfulPostFollowUpCapture.at`, or there is no successful Post FollowUp Capture
       (danger); `reason` is the fetch outcome (`challenge`).
     - `runsNeedAttention`: the source's runs of any kind that finished in the last 7 days and match
-      `RunAttention.Matches` (warning); `count` is those runs, `at` the newest.
+      `RunAttention.IsMatch` (warning); `count` is those runs, `at` the newest.
   - The worker being off is the console's own fact (`isLocalWorkerEnabled`); the server adds no row for it.
   - `days`: UTC days of the last 371 (53 weeks), oldest first, that have a finished stage run or a new link. `runs`
     counts the stage runs by the day they finished, keyed by stage, a stage with none left out; `failed` counts those
@@ -633,6 +687,21 @@ the standard `data` envelope.
 | `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
 | `POST /api/post-sources/{id}/posts/query` | `posts:read` | `PostSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `PostSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
 | `POST /api/post-sources/{id}/processed/query` | `posts:read` | `PostSourceProcessedQuery`, the same body without the post ID. `PostSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
+
+- `WorkType.PostPreviewCapture` writes the post addresses to the frontier; a preview is partial on paginated sources and
+  full on feed sources.
+- `WorkType.PostFollowUpCapture` opens each partially previewed post's own page from the saved discovery index; it is
+  optional and runs after a preview.
+- `WorkType.Sweep` is a complete enumeration, a refresh and a check, declared as three schedule rows.
+- `DiscoveryWalkType`: `Resume` continues at the catalog cursor the last run left, and a finished cycle starts again at
+  the first page; `Full` clears the cursor and reads every catalog page from the first to the last; `New` clears the
+  cursor and stops at the first page that saves no new discovery (every listing on it is already held); the pipeline's
+  request budget cuts neither `Full` nor `New`.
+- `PipelineStageModel.Pending` counts open checkpoint pages, or on the Post FollowUp Capture stage the discoveries queued
+  for a details capture (`detail_state` `pending`); `Failed` counts that stage's discoveries whose details capture failed
+  (`detail_state` `failed`, parked ones included) and is null on the other stages.
+- `PipelineModel.AutoOff` is the turn-off in force: the schedules a failure streak turned off and what ended it; null
+  when there is none.
 
 The general filter set (`PostSourcePostQuerySelection`, `PostSourceProcessedQuerySelection`) is one set for every source and
 both tabs. Source- or domain-specific filters (rooms, price, event timing, extraction) belong to a product's thin
@@ -896,3 +965,13 @@ since changed raise nothing.
   nothing.
 - Dictionary keys are camelCased on write (`JsonOptionsConstants.Default`): step keys are lowercase by rule, but any
   consumer-supplied dictionary (a subscription's `context`) loses a leading capital.
+- `StrictEnumConverter` refuses unknown names, integer values and, for an enum without `[Flags]`, comma-separated names;
+  the framework's string enum converter does the writing and the name matching, but alone it also reads `"off,gaps"` as
+  the members combined, which can be a third member.
+- A generated JSON schema loses the value list of an enum read through `StrictEnumConverter`, so options that build a
+  schema keep the framework's converter and read through a `ReadCopy` of themselves.
+- `KebabCaseEnumConverter`, `SnakeCaseEnumConverter` and `PascalCaseEnumConverter` apply the same strict rules in kebab-case,
+  snake_case and the declared case.
+- `EnumNameListConverter` reads a name in any case with surrounding spaces ignored; it refuses a number, an unknown name or
+  several names in one element, because the shared string enum converter combines a comma-separated element into another
+  member. A value outside the enum is written as its number, which the reader refuses, so a client gets the server's answer.

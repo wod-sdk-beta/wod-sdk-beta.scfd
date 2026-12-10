@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Tests.Unit.Subjects;
 
-/// <summary>Listing identity scoring: the same flat across authors and scripts scores high; a known fact that differs
-/// rules the pair out.</summary>
+/// <summary>Listing identity: one flat scores high across authors and scripts; a differing fact rules out.</summary>
 public sealed class ListingIdentityTests
 {
     private static readonly SubjectOptions Defaults = new();

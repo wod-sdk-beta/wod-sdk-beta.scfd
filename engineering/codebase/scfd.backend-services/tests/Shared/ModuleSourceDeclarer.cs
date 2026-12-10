@@ -14,7 +14,7 @@ namespace Scfd.Tests.Shared;
 /// <summary>Holds the extension a test reaches a registry's code declarations through.</summary>
 public static class PostSourceDeclarations
 {
-    /// <summary>Returns the declarations behind a registry: the fake declares for itself, the module through its internal ones.</summary>
+    /// <summary>Returns the declarations behind a registry, whether it is the fake or the module.</summary>
     /// <param name="registry">The registry the test holds.</param>
     public static IPostSourceDeclarer Declarer(this IRegistrationBroker registry) => registry switch
     {
@@ -24,7 +24,7 @@ public static class PostSourceDeclarations
     };
 }
 
-/// <summary>Hands a test the module's own source and publisher declarations, the way the test kit's suites reach them.</summary>
+/// <summary>Hands a test the module's own source and publisher declarations.</summary>
 public sealed class ModuleSourceDeclarer : IPostSourceDeclarer
 {
     private readonly IPostSourceDeclarations declarations;
@@ -45,7 +45,7 @@ public sealed class ModuleSourceDeclarer : IPostSourceDeclarer
         declarations.DeclarePostSourceAsync(registration, cancellationToken);
 }
 
-/// <summary>Hands a test the declarations of an in-process service host, one scope per call: the host's module declares for it.</summary>
+/// <summary>Hands a test the declarations of an in-process service host, one scope per call.</summary>
 public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceDeclarer
 {
     /// <summary>Declares a source the way a provisioner does, under a publisher named after its handle.</summary>
@@ -57,7 +57,7 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceD
             Spec = spec with { PostPublisherKey = await this.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
 
-    /// <summary>Declares an own-fetch site source the way a provisioner does, under a publisher named after its handle.</summary>
+    /// <summary>Declares an own-fetch site source the way a provisioner does, filed under its handle.</summary>
     /// <param name="handle">The source's host name.</param>
     public Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap), handle);
 

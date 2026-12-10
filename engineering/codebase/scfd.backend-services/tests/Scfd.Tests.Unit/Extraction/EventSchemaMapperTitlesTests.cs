@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.Extraction;
 
-/// <summary>The machine English title the post-tags pass writes beside a post travels in <c>titles</c> of
-/// <c>wow2.event.v1</c>, right after the source <c>title</c>, and is absent when the post has none.</summary>
+/// <summary>The post-tags English title follows the source title in <c>titles</c> of <c>wow2.event.v1</c>.</summary>
 public sealed class EventSchemaMapperTitlesTests
 {
     private static readonly ExtractionStamp Stamp = new() { NormVersion = "test@1", RulesVersion = "test@1" };

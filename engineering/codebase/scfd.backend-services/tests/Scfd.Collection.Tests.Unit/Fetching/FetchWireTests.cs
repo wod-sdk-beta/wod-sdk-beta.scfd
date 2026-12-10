@@ -12,8 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
-/// <summary>Runs the fetch handler over real sockets against a local HTTP/1.1 server, so the encodings, the wire byte counter and the
-/// connection pool are the runtime's own, not a script's.</summary>
+/// <summary>Runs the fetch handler over real sockets against a local HTTP/1.1 server.</summary>
 public sealed class FetchWireTests
 {
     private static readonly byte[] Page = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, 3000).Select(index => $"<li data-id=\"{index}\">Listing {index}</li>\n")));
@@ -150,7 +149,7 @@ public sealed class FetchWireTests
         return output.ToArray();
     }
 
-    /// <summary>Builds an HTTP/1.1 reply: the body as a sized one or in two chunks, with its <c>Content-Encoding</c> when it has one.</summary>
+    /// <summary>Builds an HTTP/1.1 reply, sized or chunked, with its <c>Content-Encoding</c> when given.</summary>
     private static byte[] Reply(byte[] body, string? encoding, bool chunked = false)
     {
         using var reply = new MemoryStream();
@@ -179,7 +178,7 @@ public sealed class FetchWireTests
         return reply.ToArray();
     }
 
-    /// <summary>Reaches a loopback server through one client that outlives each fetch's lease, as a shared proxy client does.</summary>
+    /// <summary>Reaches a loopback server through one client that outlives each fetch's lease.</summary>
     private sealed class SharedClientRoutes(HttpClient client, bool canStopBodyEarly = false) : IFetchTransportFactory
     {
         public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>

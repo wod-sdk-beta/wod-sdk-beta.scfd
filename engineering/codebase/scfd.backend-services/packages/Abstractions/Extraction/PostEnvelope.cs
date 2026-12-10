@@ -2,9 +2,8 @@ using System.Text.Json;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Represents the base envelope <c>wow2.post.v1</c>: what extraction makes of one capture, whatever the source.</summary>
-/// <remarks>Every field but the schema is nullable or empty: a missing value is null, never a default. Text stays in the
-/// source language; nothing is translated or generated. A product breaks the fields down its own way.</remarks>
+/// <summary>Represents the base envelope <c>wow2.post.v1</c>: what extraction makes of one capture.</summary>
+/// <remarks>A missing value is null or empty, never a default; text stays in the source language.</remarks>
 public sealed record PostEnvelope
 {
     /// <summary>Gets the envelope's schema identifier.</summary>
@@ -56,8 +55,7 @@ public sealed record PostEnvelope
     /// <summary>Gets a snapshot of the post's counters.</summary>
     public PostEngagement? Engagement { get; init; }
 
-    /// <summary>Gets one namespace per source family: <c>telegram</c>, <c>schemaOrg</c>, <c>openGraph</c>, <c>listing</c>,
-    /// <c>social</c>, <c>feed</c>.</summary>
+    /// <summary>Gets one namespace per source family, such as <c>telegram</c> or <c>schemaOrg</c>.</summary>
     public IReadOnlyDictionary<string, JsonElement> Extras { get; init; } = new Dictionary<string, JsonElement>();
 
     /// <summary>Gets where each field came from, by field name.</summary>

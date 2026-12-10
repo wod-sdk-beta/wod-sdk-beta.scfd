@@ -9,7 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Represents the native fields of an Immo apartment ad or new-build complex.</summary>
-/// <remarks>One envelope serves both kinds; a field the other kind carries is null, and a list it carries is empty.</remarks>
+/// <remarks>One envelope serves both kinds; the other kind's fields are null or empty.</remarks>
 public sealed record ImmoSourceFields
 {
     /// <summary>Holds the native schema identifier for Immo ads and complexes.</summary>
@@ -79,7 +79,7 @@ public sealed record ImmoSourceFields
     public int? Floor { get; init; }
     /// <summary>Gets the number of floors in an apartment's building, read from its title.</summary>
     public int? BuildingFloors { get; init; }
-    /// <summary>Gets the displayed "updated" label, such as <c>вчера</c>; it is left out of the content projection.</summary>
+    /// <summary>Gets the displayed "updated" label (<c>вчера</c>); it stays out of the content projection.</summary>
     [MaxLength(DateTextLimit)] public string? UpdatedText { get; init; }
 
     /// <summary>Gets the ID of the complex an apartment belongs to.</summary>
@@ -107,7 +107,7 @@ public sealed record ImmoSourceFields
     [MaxLength(LabelLimit)] public string? SellerTypeLabel { get; init; }
     /// <summary>Gets the publishing organization's logo.</summary>
     [MaxLength(UrlLimit)] public string? SellerLogoUrl { get; init; }
-    /// <summary>Gets a complex's developer company name; an apartment's seller name stays out of the envelope.</summary>
+    /// <summary>Gets a complex's developer name; an apartment's seller name stays out of the envelope.</summary>
     [MaxLength(LabelLimit)] public string? DeveloperName { get; init; }
     /// <summary>Gets the developer's finished project count.</summary>
     public int? DeveloperFinishedProjects { get; init; }
@@ -172,14 +172,14 @@ public sealed record ImmoSourceFields
     public decimal? JsonLdHighPrice { get; init; }
     /// <summary>Gets the JSON-LD <c>AggregateOffer.offerCount</c>.</summary>
     public int? JsonLdOfferCount { get; init; }
-    /// <summary>Gets the JSON-LD <c>priceCurrency</c> as published; it reads <c>UZS</c> while the amounts are in y.e.</summary>
+    /// <summary>Gets JSON-LD <c>priceCurrency</c> as published (<c>UZS</c> while the amounts are in y.e.).</summary>
     [MaxLength(LabelLimit)] public string? JsonLdPriceCurrency { get; init; }
     /// <summary>Gets the JSON-LD <c>priceValidUntil</c>.</summary>
     public DateTimeOffset? JsonLdPriceValidUntil { get; init; }
 
     /// <summary>Gets the distinct original photo URLs, the main photo first.</summary>
     [MaxLength(ImageLimit)] public required IReadOnlyList<string> ImageUrls { get; init; }
-    /// <summary>Gets every published attribute by its label, plus any scalar property this version does not type.</summary>
+    /// <summary>Gets every published attribute by label, plus any untyped scalar property.</summary>
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
     private static readonly JsonSerializerOptions Wire = new()

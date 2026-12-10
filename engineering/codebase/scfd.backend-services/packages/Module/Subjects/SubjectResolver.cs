@@ -11,28 +11,15 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Binds one post's extraction answers to subjects inside the caller's transaction, under its container lock.</summary>
-/// <remarks>
-///   - events: candidates share the container and a similar name or alias (trigram similarity of the normalized keys);
-///     a different city or primary domain rules a candidate out; the same city and an overlapping edition each add 0.1
-///   - listings: the same post or the same source and external key is the same listing; otherwise candidates are scored
-///     by item identity (<see cref="ListingIdentity"/>), the same author adding to the score
-///   - the best candidate binds at <see cref="SubjectOptions.MinMatchConfidence"/> or more, unless another comes within
-///     <see cref="SubjectOptions.AmbiguityMargin"/>; a weak or ambiguous best binds nothing and leaves a flag; no candidate
-///     at <see cref="SubjectOptions.CandidateFloor"/> creates the subject
-///   - a candidate kept apart from a subject the post is bound to is no candidate, and the bound subject wins a near tie
-///   - roles (#3.1): <c>announcement</c> creates or confirms an occurrence; <c>update</c> applies its updates with history;
-///     <c>report</c> marks the occurrence held; <c>mention</c> and <c>unsure</c> only attach. An estimated date never
-///     overrides a stated one. A listing's role follows its author: the same author's ad is an <c>update</c>, another
-///     author's an <c>announcement</c> with its own offer
-/// </remarks>
+/// <summary>Binds a post's extraction answers to subjects in the caller's transaction and container lock.</summary>
+/// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>
 internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectOptions options, DateTimeOffset now,
     EventMatchSuggestion? advice = null)
 {
     private const string EventUseCase = PostExtractionConstants.EventUseCase;
     private const string ListingUseCase = PostExtractionConstants.ListingUseCase;
 
-    /// <summary>Gets the occurrences this resolver added, changed and removed; the save and the change feed read it.</summary>
+    /// <summary>Gets the occurrences this resolver added, changed and removed.</summary>
     internal OccurrenceChanges Changes { get; } = new();
 
     /// <summary>Resolves one answer of the post.</summary>
@@ -318,8 +305,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         };
     }
 
-    /// <summary>Infers the event's cadence from its stated real occurrences and keeps exactly one predicted occurrence, on or
-    /// after today (<see cref="SubjectCadence.Predict"/>), while the cadence predicts; otherwise none.</summary>
+    /// <summary>Infers the event's cadence and keeps one predicted occurrence, on or after today.</summary>
     internal void Recompute(SubjectEntity subject, List<OccurrenceEntity> rows)
     {
         var real = rows.Where(row => !Changes.IsRemoved(row) && !row.IsPredicted).ToList();
@@ -349,8 +335,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             Changes.Remove(row);
     }
 
-    /// <summary>Matches an overlapping occurrence first. The date window and edition year accommodate an estimate;
-    /// disjoint stated spans are separate occurrences.</summary>
+    /// <summary>Matches an overlapping occurrence first; disjoint stated spans stay separate occurrences.</summary>
     internal OccurrenceEntity? Match(IEnumerable<OccurrenceEntity> rows, EventSpan span, int? editionYear)
     {
         var live = Changes.Live(rows).ToList();
@@ -379,9 +364,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return same.Count == 1 ? same[0] : null;
     }
 
-    /// <summary>Finds the occurrence an update or report is about: the one its dates or edition name, the one this post
-    /// already points at, else the nearest real one within the update window (for a report, the latest one already
-    /// started by the post's date).</summary>
+    /// <summary>Finds the occurrence an update or report is about, by dates or name, else the nearest.</summary>
     private OccurrenceEntity? Target(List<OccurrenceEntity> rows, List<EventSpan> spans, int? editionYear, Guid? boundOccurrence, SubjectPost post,
         bool report)
     {
@@ -408,14 +391,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             ?? open.MinBy(row => Math.Abs(row.Starts.DayNumber - reference.DayNumber));
     }
 
-    /// <summary>Returns the span an update moves its occurrence to: the first one apart from the occurrence, else the
-    /// first with other dates.</summary>
+    /// <summary>Returns the span an update moves its occurrence to: one apart from it, else with other dates.</summary>
     private EventSpan? NewDates(OccurrenceEntity target, List<EventSpan> spans) =>
         spans.FirstOrDefault(span => !SubjectDates.HasOverlap(target.Starts, SubjectEntityRules.Last(target), span.Starts, span.Last, 0))
         ?? spans.FirstOrDefault(span => span.Starts != target.Starts || span.Ends != target.Ends || span.Precision != target.Precision);
 
-    /// <summary>Turns a predicted occurrence real with the post's dates, or refines a real one's dates when the post
-    /// states what was estimated or states it more precisely.</summary>
+    /// <summary>Turns a predicted occurrence real with the post's dates, or refines a real one's dates.</summary>
     private void Confirm(OccurrenceEntity row, EventSpan? span, JsonObject? place, Guid postId)
     {
         if (row.IsPredicted)
@@ -692,7 +673,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return price;
     }
 
-    /// <summary>Computes the spread of whole-unit prices over each author's latest offer, per currency and period.</summary>
+    /// <summary>Computes the price spread over each author's latest offer, per currency and period.</summary>
     internal static JsonArray Spread(IEnumerable<(Guid PostId, JsonObject Offer)> offers)
     {
         var latest = offers.GroupBy(row => SubjectJson.Text(row.Offer, "authorKey") ?? row.PostId.ToString("D")).Select(group => group.Last().Offer);
@@ -712,7 +693,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
     private static string? Offer(ListingOfferType type) => type == ListingOfferType.Unsure ? null : Wire(type);
 
-    /// <summary>Names a price's currency as the subject facts keep it (<c>USD</c>, <c>UZS</c>); an unsure one has none.</summary>
+    /// <summary>Names a price's currency as the facts keep it (<c>USD</c>, <c>UZS</c>); unsure has none.</summary>
     private static string? CurrencyCode(ListingCurrencyType currency) => currency switch
     {
         ListingCurrencyType.Usd => "USD",
@@ -739,8 +720,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
                 StripEvidence(value);
     }
 
-    /// <summary>Whether a subject's primary domain shares its tier-1 domain with one of the post's nodes; unknown on either
-    /// side never rules a candidate out.</summary>
+    /// <summary>Whether a subject shares a tier-1 domain with the post's nodes; unknown never rules out.</summary>
     internal static bool HasDomainOverlap(IReadOnlyList<PostTagsDomain> domains, string? primary)
     {
         if (string.IsNullOrEmpty(primary) || domains.Count == 0)

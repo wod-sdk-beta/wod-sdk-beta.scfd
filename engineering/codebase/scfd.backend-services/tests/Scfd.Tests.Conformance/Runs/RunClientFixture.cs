@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Runs;
 
-/// <summary>Uses the actual service routes in-process with its worker disabled, so queue controls never fetch sources.</summary>
+/// <summary>Uses the service routes in process with the worker off, so queue controls never fetch sources.</summary>
 public sealed class RunClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;

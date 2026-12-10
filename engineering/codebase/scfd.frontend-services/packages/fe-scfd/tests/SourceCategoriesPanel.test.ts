@@ -18,10 +18,7 @@ const concerts: PostSourceSection = { url: 'https://anons.uz/concerts', label: '
 const theatre: PostSourceSection = { url: 'https://anons.uz/theatre', label: 'Theatre' };
 const expo: PostSourceSection = { url: 'https://anons.uz/expo', label: 'Expo' };
 
-/**
- * A pipeline over `url`, its capture on or off; `stages` turns its Post FollowUp Capture stage on in place of the capture, and
- * `paused` pauses it.
- */
+/** A pipeline over `url`, its capture on or off; `stages` swaps in its FollowUp Capture stage; `paused` pauses it. */
 function pipelineOf(id: string, url: string, on: boolean, stages = false, paused = false): PipelineModel {
   return {
     id,

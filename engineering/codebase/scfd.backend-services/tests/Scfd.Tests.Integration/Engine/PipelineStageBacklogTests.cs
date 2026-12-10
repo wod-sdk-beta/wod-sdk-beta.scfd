@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>The Post FollowUp Capture backlog as the stage list and the source summary read it from the discovery index:
-/// the queued and the failed details apart, the parked ones among the failed.</summary>
+/// <summary>The Post FollowUp Capture backlog as the stage list and summary read it from the discovery index.</summary>
 public sealed class PipelineStageBacklogTests
 {
     [Fact]
@@ -23,8 +22,7 @@ public sealed class PipelineStageBacklogTests
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
         var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
         var elsewhere = EngineHost.Data(await registry.GetPipelineAsync(other.PipelineId));
-        // Three queued, two failed (the second parked, as the eighth failure leaves it), one captured and one gone; the
-        // other section's queued item counts only there.
+        // Three queued, two failed (one parked), one captured, one gone; another section's item counts only there.
         await SeedAsync(host, pipeline, ("pending", false), ("pending", false), ("pending", false), ("failed", false), ("failed", true),
             ("captured", false), ("gone", false));
         await SeedAsync(host, elsewhere, ("pending", false));

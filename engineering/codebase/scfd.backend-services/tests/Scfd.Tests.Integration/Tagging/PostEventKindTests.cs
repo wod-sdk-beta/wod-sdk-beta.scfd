@@ -13,9 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Tagging;
 
-/// <summary>The tags' own revision, the event kind and the estimated dates an event answer gives (S17), written by the post
-/// store over PostgreSQL with the real AI runner and a scripted caller. No relevance verdict is written: relevance is each
-/// subscriber's call from the tags.</summary>
+/// <summary>The event kind and estimated dates an event answer gives (S17), written by the post store.</summary>
 public sealed class PostEventKindTests
 {
     private const string Title = "Tashkent Fashion Week";
@@ -135,8 +133,7 @@ public sealed class PostEventKindTests
     private static void NoVerdict(PostEnvelope envelope) =>
         JsonSerializer.SerializeToElement(envelope, JsonOptionsConstants.Default).TryGetProperty("classification", out _).Should().BeFalse();
 
-    /// <summary>Saves a capture whose envelope states <paramref name="start"/>, when given; the projection carries it, so
-    /// a new date is a new capture while the title and text, and so the answers, stay.</summary>
+    /// <summary>Saves a capture whose envelope states <paramref name="start"/>; a new date is a new capture.</summary>
     private static async Task<CaptureSaveResult> SaveDatedAsync(TagsHost host, string key, string title, string text, string? start)
     {
         var projection = $"{title}\n{text}\n{start}";

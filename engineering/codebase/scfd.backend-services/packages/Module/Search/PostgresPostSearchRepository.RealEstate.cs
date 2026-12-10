@@ -13,9 +13,7 @@ internal sealed partial class PostgresPostSearchRepository
     /// <summary>The source-fields schema of a BirBir ad, whose native fields mark an apartment rental.</summary>
     private const string BirBirSchema = "birbir.ad.v1";
 
-    /// <summary>The listing facts a post states itself, over the detoasted base <c>post_base.base</c> of
-    /// <see cref="PostContent"/>: the native projection's kind and offered transactions, else a BirBir apartment rental's.
-    /// Null where the post states none, and the current extraction answer fills them in <see cref="RealEstateJoin"/>.</summary>
+    /// <summary>The listing facts a post states itself, from the base of <see cref="PostContent"/>.</summary>
     private const string StatedListing = $$"""
         SELECT coalesce(
                    CASE WHEN native.kind IN (
@@ -44,8 +42,7 @@ internal sealed partial class PostgresPostSearchRepository
         OFFSET 0
         """;
 
-    // The answer joins on the hash PostContent computed. The facts the post states outrank it; the rest come from one
-    // detoasted copy of the answer, each computed once per row behind its OFFSET 0.
+    // The answer joins on PostContent's hash; the facts the post states outrank it, the rest are read once per row.
     private const string RealEstateJoin = """
         LEFT JOIN scfd.post_extractions estate_answer ON estate_answer.post_id = p.id AND estate_answer.content_hash = content.hash
             AND estate_answer.use_case = 'extract-listing' AND estate_answer.status = 'done'

@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>AI processing for a source whose entry the instance turned off: the model-processing fragments read it as <c>off</c>, so
-/// the tags and extraction queues take nothing and send nothing to a model, and turning the entry on makes its posts eligible again.</summary>
+/// <summary>AI processing for a source whose entry is off: the queues take nothing and call no model.</summary>
 public sealed class PostSourceCatalogAiTests
 {
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";

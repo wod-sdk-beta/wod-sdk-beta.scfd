@@ -1,9 +1,7 @@
 import type { WorkType } from './RegistrationEnums';
 import type { PostSourcePostFilterDefinition } from './PostSourcePostQuery';
 
-/**
- * The id a source's `scopeSchema` carries in its `schema` field, the backend's `PostSourceScopeSchemas.SchemaId`.
- */
+/** The id a source's `scopeSchema` carries in its `schema` field, the backend's `PostSourceScopeSchemas.SchemaId`. */
 export const PostSourceScopeSchemaId = 'scfd.scope.v1';
 
 /** Defines how ready a source's adapter is on this instance. */

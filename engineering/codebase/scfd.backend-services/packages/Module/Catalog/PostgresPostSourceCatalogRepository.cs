@@ -9,13 +9,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <param name="Key">The entry's key.</param>
 /// <param name="IsTurnedOn">Whether the entry is on.</param>
 /// <param name="UpdatedAtUtc">When the record last changed (UTC).</param>
-/// <param name="UpdatedBy">Who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c>, <c>existing</c> or <c>unregistered</c>.</param>
+/// <param name="UpdatedBy">Who changed it: an Identity subject or a marker such as <c>setup</c>.</param>
 public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset UpdatedAtUtc, string UpdatedBy);
 
-/// <summary>Reads and writes <c>scfd.catalog_sources</c> and the <c>catalog_key</c> of <c>scfd.post_sources</c>: the instance's choice
-/// of which registered sources it uses.</summary>
-/// <remarks>Every write that turns an entry on or off takes the scheduler's advisory lock, the one a source's master pause takes, so a
-/// switch cannot race a run being queued.</remarks>
+/// <summary>Reads and writes <c>scfd.catalog_sources</c> and <c>scfd.post_sources.catalog_key</c>.</summary>
+/// <remarks>A switch takes the scheduler's advisory lock, so it cannot race a queued run.</remarks>
 /// <param name="dataSource">The module's keyed data source.</param>
 /// <param name="clock">The clock the records are stamped with.</param>
 public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
@@ -56,7 +54,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
         return stamped.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<CatalogPostSourceRef>)pair.Value, StringComparer.Ordinal);
     }
 
-    /// <summary>Writes an entry's record, under the scheduler lock; the record keeps its time and author when the value is unchanged.</summary>
+    /// <summary>Writes an entry's record under the scheduler lock; an unchanged value keeps its stamp.</summary>
     /// <param name="key">The entry's key.</param>
     /// <param name="isTurnedOn">Whether the entry is on.</param>
     /// <param name="updatedBy">Who switches it.</param>
@@ -88,11 +86,10 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
             cancellationToken, ("key", key), ("ids", postSourceIds.ToArray()), ("now", clock.GetUtcNow()));
     }
 
-    /// <summary>The <c>updated_by</c> of an <c>off</c> record the boot reconcile wrote for a stamped key no catalog offers any more.</summary>
+    /// <summary>The <c>updated_by</c> of the <c>off</c> record written for a key no catalog offers.</summary>
     internal const string UpdatedByUnregistered = "unregistered";
 
-    /// <summary>Writes an <c>off</c> record, changed by <c>unregistered</c>, for every stamped key that has none and that no catalog
-    /// offers; an existing record never changes. Run before <see cref="RecordExistingAsync"/>, which then finds the record.</summary>
+    /// <summary>Writes an <c>off</c> record by <c>unregistered</c> for each stamped key no catalog offers.</summary>
     /// <param name="offeredKeys">The keys of every entry the registered catalogs offer.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>How many records it wrote.</returns>
@@ -112,7 +109,7 @@ public sealed class PostgresPostSourceCatalogRepository([FromKeyedServices(ScfdM
         return written;
     }
 
-    /// <summary>Writes an <c>on</c> record, changed by <c>existing</c>, for every stamped key that has none; an existing record never changes.</summary>
+    /// <summary>Writes an <c>on</c> record, changed by <c>existing</c>, for every stamped key that has none.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>How many records it wrote.</returns>
     public async Task<int> RecordExistingAsync(CancellationToken cancellationToken = default)

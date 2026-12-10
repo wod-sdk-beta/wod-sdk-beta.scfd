@@ -13,10 +13,7 @@ import DemoNotice from '../presentation/shell/DemoNotice.vue';
 import SignedOutScreen from '../presentation/shell/SignedOutScreen.vue';
 import AppLayout, { type ConsoleAccount } from './AppLayout.vue';
 
-/**
- * The console's layout route: binds Identity, the demo client and the service status into one console session, then
- * shows the frame while connected and the signed-out screen, outside the frame, while not.
- */
+/** The console's layout route: binds Identity, the demo client and the service status into one console session. */
 defineOptions({ name: 'ConsoleSession' });
 
 const appVersion = __APP_VERSION__;

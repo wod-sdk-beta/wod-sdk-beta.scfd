@@ -22,7 +22,7 @@ namespace ScfdAdapters.Tests.Unit.Ocharo;
 
 public sealed class OcharoRegistryTests
 {
-    /// <summary>A post publisher always has a description, so every registry publisher states one the publisher column holds.</summary>
+    /// <summary>Every registry publisher states a description that fits the publisher column.</summary>
     [Fact]
     public void Every_publisher_states_a_description_that_fits_the_publisher_column()
     {
@@ -31,7 +31,7 @@ public sealed class OcharoRegistryTests
             && publisher.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
     }
 
-    /// <summary>A channel's source key joins its publisher's key and its own id, which the source validator accepts.</summary>
+    /// <summary>A channel's source key, its publisher's key plus its own id, passes the source validator.</summary>
     [Fact]
     public void Every_channel_yields_a_source_key_the_validator_accepts()
     {
@@ -56,9 +56,7 @@ public sealed class OcharoRegistryTests
         }
     }
 
-    /// <summary>The registry declares every source address in the exact form its type takes, so the validator accepts it as stated and
-    /// setup rewrites nothing: a Telegram seed is the lowercase preview page, an Instagram seed the account's own address, a feed its own
-    /// address.</summary>
+    /// <summary>Each source address is in the exact form of its type, so setup rewrites nothing.</summary>
     [Fact]
     public void Every_route_declares_a_source_address_the_validator_accepts_exactly_as_the_registry_states_it()
     {
@@ -323,10 +321,7 @@ public sealed class OcharoRegistryTests
         schedule.IsEnabled.Should().BeFalse();
     }
 
-    /// <summary>Wave 1: each registry channel that takes a generic route, the route and its pipeline seed. A feed channel
-    /// seeds at its feed, a structured one at its page and a site one at the sitemap its robots.txt names, so the reader
-    /// walks articles. Seeds read 2026-11-21; the Wave 1 rows are in
-    /// <c>engineering/research/ocharo-source-registry.md</c>.</summary>
+    /// <summary>Wave 1 rows of <c>engineering/research/ocharo-source-registry.md</c>: channel, route, seed.</summary>
     private static readonly (string Channel, string Route, string Seed)[] Wave1 =
     [
         ("caex/baraka-retail-fair", "generic-feed", "https://caex-barakafriday.com/feed/"),
@@ -423,8 +418,7 @@ public sealed class OcharoRegistryTests
     public void Wave_1_leaves_out_the_gov_uz_channels_Ticketon_Afishas_calendar_the_newsrooms_the_related_channels_and_a_shop()
     {
         string[] newsrooms = ["uzdaily", "kabar", "yuz", "dunyo", "namangan_today", "tashkent_city"];
-        // Glamour Avenue's robots.txt names a sitemap on another host, a shop's. The related channels are not owned, so none
-        // passes the registry check for a reader channel.
+        // Glamour Avenue's sitemap is a shop's on another host; the related channels are not owned, so none passes.
         string[] related = ["acdf/bukhara-biennial-programme", "namangan_region/flower-festival-programme", "kfw/astana-edition-publisher"];
         var channels = OcharoPostSourceRegistry.Current.PostPublishers
             .SelectMany(publisher => publisher.Channels.Select(channel => (PostPublisher: publisher.Id, Channel: channel))).ToArray();
@@ -464,8 +458,7 @@ public sealed class OcharoRegistryTests
         }
     }
 
-    /// <summary>Wave 2: each owned registry channel the 2026-11-21 probes routed to the Telegram preview reader, and its username.
-    /// A seed is the preview page of the same channel, whatever page the registry cites.</summary>
+    /// <summary>Wave 2: owned channels the 2026-11-21 probes routed to the Telegram reader, with usernames.</summary>
     private static readonly (string Channel, string Username)[] Wave2 =
     [
         ("uz_tourism/committee-telegram", "uzbektourismofficial"),
@@ -480,14 +473,14 @@ public sealed class OcharoRegistryTests
         ("glamour_avenue/official-telegram", "glamour_avenue"),
     ];
 
-    /// <summary>The probes' other four Telegram routes: channels a publisher does not own, which the registry check keeps out of reader mode.</summary>
+    /// <summary>The probes' other four Telegram routes: channels not owned, which stay out of reader mode.</summary>
     private static readonly string[] Wave2Related =
     [
         "fergana_region/regional-tourism-updates", "khorezm_region/regional-tourism-updates",
         "bukhara_region/regional-tourism-updates", "namangan_region/regional-tourism-updates",
     ];
 
-    /// <summary>The Telegram routes of Wave 2's publishers, ranked 1 to 100; Wave 5's two channels are read apart below.</summary>
+    /// <summary>Telegram routes of Wave 2's publishers, ranked 1 to 100; Wave 5's two are read apart below.</summary>
     private static IEnumerable<OcharoPostSourceRegistry.CollectionRoute> TelegramRoutes() => OcharoPostSourceRegistry.Current
         .Routes(includeInstagram: false).Where(route => route.PostPublisher.Rank <= LastEarlierRank
             && route.Profile.Key == TelegramSourceAdapter.AdapterKey);
@@ -594,11 +587,7 @@ public sealed class OcharoRegistryTests
             .Should().HaveCount(10).And.OnlyContain(channel => channel.Pipeline != null);
     }
 
-    /// <summary>Wave 5: the publishers the 2026-11-21 SR02 screen kept and the probes routed to the generic readers or the Telegram
-    /// preview reader, in the screen's order. Each is its own publisher ranked 101 and up, with one owned primary channel. A feed
-    /// seeds at the feed that answered 200 with dated items, a site at the sitemap its host's robots.txt names on that host or,
-    /// with none, at its listing page, and a Telegram channel at its preview. The rows are in
-    /// <c>engineering/research/ocharo-source-registry.md</c>.</summary>
+    /// <summary>Wave 5: the publishers the 2026-11-21 SR02 screen kept, in its order, with route and seed.</summary>
     private static readonly (string PostPublisher, string Route, string Seed)[] Wave5 =
     [
         ("podium_uz", "generic-site", "https://podium.uz/sitemap.xml"),

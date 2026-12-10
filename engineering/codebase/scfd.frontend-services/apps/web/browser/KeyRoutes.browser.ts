@@ -11,25 +11,7 @@ import {
 } from './Probe';
 import { SidebarRowClass, allowanceFor, declaredDeviceClass, reachAllowanceFor } from './TouchDeclarations';
 
-/**
- * The console's key routes at every size of `widths-automated.md`, under a mouse and under touch, with generic
- * assertions only (component tests live in the SDK). Three runs share each page size:
- *
- * - `mouse`: no touch.
- * - `touch`: `hasTouch` and `isMobile`, what a phone, a tablet or DevTools device mode reports.
- * - `touch rules`: a mouse, with every input media query answered as touch, so our own touch rules apply while the
- *   browser behaves as for a mouse.
- *
- * `touch` against `touch rules` isolates the browser: it must change nothing. `mouse` against `touch rules` isolates
- * our rules: every element whose own styles change (an origin) must be declared; boxes that only move are its
- * consequences. Together they cover every difference between `mouse` and `touch`.
- *
- * Each route runs as three tests, one per size group, in parallel; within a size the three runs load together.
- *
- * Every run draws no scrollbars (`neutralScrollbarsScript`): their thickness is the OS's, the same for a mouse and a
- * finger on one device, and WebKit's classic bars made the comparison differ between runs. Body-level portal layers
- * are keyed by what they are, not their order (`shootPage`).
- */
+/** The console's key routes at every size, under a mouse, under touch and under touch rules (a mouse, our rules). */
 
 const PostSourceId = '00000000-0000-4000-8000-000000000200';
 const Routes = {
@@ -41,11 +23,7 @@ const Routes = {
 
 type Size = readonly [number, number];
 
-/**
- * The table's phones and tablet in both orientations, each breakpoint edge, 1440, 2560 and the short landscape phone,
- * in three groups. Each group of a route is its own test, so Playwright runs a route's groups at once
- * (`widths-automated.md` § On every layout change: parallel batches).
- */
+/** The sizes of `widths-automated.md` in three groups; each group of a route is its own test. */
 const SizeGroups: Readonly<Record<'phone' | 'tablet' | 'desktop', readonly Size[]>> = {
   phone: [
     [320, 568],
@@ -92,10 +70,7 @@ async function openRun(browser: Browser, run: Run, [width, height]: Size): Promi
   return context.newPage();
 }
 
-/**
- * Sets the size and loads the route afresh: a mobile WebKit page resized in place keeps its old visual viewport, so
- * each size starts from a load, as a person opening the page on that device would.
- */
+/** Sets the size and loads the route afresh, as a person opening the page on that device would. */
 async function load(page: Page, path: string, [width, height]: Size) {
   await page.setViewportSize({ width, height });
   await page.goto(path);
@@ -124,17 +99,13 @@ const AutoMargin = /(^|\s)-?m[setblrxy]?-auto(\s|$)/;
 /** The compared styles a child inherits from its parent unless it sets its own. */
 const Inherited = new Set(['font-size', 'line-height', 'font-weight', 'letter-spacing', 'color', 'white-space']);
 
-/**
- * The styles of an element that differ in a way a person can see. Three resolved values follow the layout rather
- * than a rule, so they are not origins: an `auto` margin's length, `position: relative` with no offset (it moves
- * nothing) and `overflow` around content that does not overflow (it clips nothing).
- */
+/** The styles of an element that differ in a way a person can see, leaving out the values the layout decides. */
 function visibleChanges(left: ElementShot, right: ElementShot, ignore: readonly string[]) {
   return Object.keys(left.style).filter((name) => {
     if (left.style[name] === right.style[name] || ignore.includes(name)) return false;
     if (name.startsWith('margin-') && AutoMargin.test(left.cls)) return false;
     const pair = [left.style[name], right.style[name]].sort().join('/');
-    // `relative` with no offset draws nothing new; it only anchors a hit area. A box that moves anyway has another origin.
+    // `relative` with no offset only anchors a hit area; a box that moves anyway has another origin.
     if (name === 'position' && pair === 'relative/static') return false;
     if (
       name.startsWith('overflow-') &&
@@ -166,8 +137,7 @@ function compare(a: PageShot, b: PageShot, ignore: readonly string[] = []) {
       });
       continue;
     }
-    // A text style the element inherits, changed exactly as its parent's, is the parent's change: only the parent is an
-    // origin (a field's 16px text reaches its value and icon spans).
+    // A text style inherited and changed exactly as the parent's is the parent's change: only the parent is an origin.
     const parentKey = key.slice(0, Math.max(0, key.lastIndexOf('>')));
     const [parentLeft, parentRight] = [a.elements[parentKey], b.elements[parentKey]];
     const changed = visibleChanges(left, right, ignore).filter(
@@ -209,10 +179,7 @@ function describe(shot: PageShot, key: string, changed: readonly string[], other
 for (const [route, path] of Object.entries(Routes))
   for (const [group, sizes] of Object.entries(SizeGroups)) testRoute(route, path, group, sizes);
 
-/**
- * One route at one group of sizes, as one test. Titles start with the route, so `-g posts` selects its groups.
- * Within a size the three runs load and settle together, and every assertion reads that one load.
- */
+/** One route at one group of sizes, as one test; titles start with the route, so `-g posts` selects its groups. */
 function testRoute(route: string, path: string, group: string, sizes: readonly Size[]) {
   test(`${route} (${group}): one layout under mouse and touch at every size`, async ({ browser }) => {
     const [mouse, touch, rules] = await Promise.all(
@@ -300,11 +267,7 @@ function testRoute(route: string, path: string, group: string, sizes: readonly S
 /** The phone the drawer step opens at: under 768px wide, where the bottom bar's More tab holds the full sidebar. */
 const DrawerSize: Size = [375, 667];
 
-/**
- * The phone's navigation drawer under touch. Its sidebar rows are 44px tall in a drawer (`SidebarMenu.spec.md`
- * § Touch: "row and group toggle in a drawer: 36px → 44px tall"); the generic checks of the routes run inside it:
- * nothing scrolls sideways and every control keeps its 44px reach.
- */
+/** The phone's navigation drawer under touch: the generic checks of the routes run inside it. */
 test('navigation drawer: 44px rows under touch at a phone width', async ({ browser }) => {
   const page = await openRun(browser, 'touch', DrawerSize);
   const at = `navigation drawer @${DrawerSize.join('x')}`;

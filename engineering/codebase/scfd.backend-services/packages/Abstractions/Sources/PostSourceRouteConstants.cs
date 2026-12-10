@@ -9,12 +9,10 @@ public static class PostSourceRouteConstants
     /// <summary>Holds the post publishers resource, listed with <c>containerId</c>.</summary>
     public const string PostPublishers = "api/post-publishers";
 
-    /// <summary>Holds the instance's source catalog: every registered entry and whether it is turned on; an entry's key follows
-    /// the route (<c>api/post-sources/catalog/{key}</c>).</summary>
+    /// <summary>Holds the instance's source catalog, <c>api/post-sources/catalog/{key}</c> for one entry.</summary>
     public const string Catalog = "api/post-sources/catalog";
 
-    /// <summary>Holds a source's Overview tab summary — attention, stages and activity by day — under
-    /// <c>api/post-sources/{postSourceId}</c>.</summary>
+    /// <summary>Holds a source's Overview tab summary, under <c>api/post-sources/{postSourceId}</c>.</summary>
     public const string Summary = "summary";
 
     /// <summary>Holds a source's posts, under <c>api/post-sources/{postSourceId}</c>.</summary>
@@ -26,8 +24,7 @@ public static class PostSourceRouteConstants
     /// <summary>Holds a source's processed posts, under <c>api/post-sources/{postSourceId}</c>.</summary>
     public const string Processed = "processed";
 
-    /// <summary>Holds the paged Processed query beneath a source's processed posts, the same request shape as
-    /// <see cref="PostQuery"/>.</summary>
+    /// <summary>Holds the paged Processed query, shaped as <see cref="PostQuery"/>.</summary>
     public const string ProcessedQuery = Processed + "/query";
 
     /// <summary>Holds the opaque cursor parameter.</summary>
@@ -36,8 +33,7 @@ public static class PostSourceRouteConstants
     /// <summary>Holds a source's reading pace, under <c>api/post-sources/{postSourceId}</c>.</summary>
     public const string Reading = "reading";
 
-    /// <summary>Holds the keyset pages of a source's runs across its pipelines, under <c>api/post-sources/{postSourceId}</c>, read with
-    /// <c>pipelineId</c>, <c>needsAttention</c>, <c>pageToken</c> and <c>pageSize</c>.</summary>
+    /// <summary>Holds the keyset pages of a source's runs, under <c>api/post-sources/{postSourceId}</c>.</summary>
     public const string Runs = "runs";
 
     /// <summary>Holds a source's authorized media route, under <c>api/post-sources/{postSourceId}</c>.</summary>

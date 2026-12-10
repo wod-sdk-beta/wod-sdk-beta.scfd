@@ -7,12 +7,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 /// <summary>Represents a selector's verdict, the matching clauses and context.</summary>
 /// <param name="VerdictType">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict, in evaluation order.</param>
-/// <param name="Context">The subscription's context merged with the contexts of the include refs that matched the context
-/// link; empty when no link was eligible.</param>
+/// <param name="Context">The subscription's context merged with the matched include refs' contexts.</param>
 public sealed record SelectorEvaluation(SelectorVerdictType VerdictType, IReadOnlyList<string> Clauses, IReadOnlyDictionary<string, string> Context);
 
-/// <summary>Judges a post revision against a <see cref="SubscriptionSelector"/> and decides what a selector subscription's
-/// log appends; pure, so the module, the fake, the preview and a diff share one answer.</summary>
+/// <summary>Judges a revision against a <see cref="SubscriptionSelector"/> and picks the log event; pure.</summary>
 public static class SubscriptionSelectorMatcher
 {
     private const string TypePrefix = "type:";
@@ -20,13 +18,12 @@ public static class SubscriptionSelectorMatcher
     private const string TopicPrefix = "topic:";
     private const string TimeframePrefix = "timeframe:";
 
-    /// <summary>Judges one revision. The steps run in this order, and the first that decides ends the judgment:
-    /// the event schema's kind, the sources, the Layer 1 tags, the exclusions, then the domain and topic includes.</summary>
+    /// <summary>Judges one revision; the first step that decides ends the judgment.</summary>
     /// <param name="selector">The selector, normalized.</param>
     /// <param name="post">The revision's envelope and links.</param>
     /// <param name="sections">The pipelines the selector's section refs name, by pipeline id.</param>
-    /// <param name="schema">The subscription's schema; <c>wow2.event.v1</c> refuses a post that is not an event.</param>
-    /// <param name="subscriptionContext">The subscription's own context, the lowest layer of the merged context.</param>
+    /// <param name="schema">The subscription's schema; <c>wow2.event.v1</c> admits events only.</param>
+    /// <param name="subscriptionContext">The subscription's own context, the lowest layer of the merge.</param>
     public static SelectorEvaluation Evaluate(SubscriptionSelector selector, SelectorPostFacts post,
         IReadOnlyDictionary<Guid, SelectorSection> sections, string? schema, IReadOnlyDictionary<string, string> subscriptionContext)
     {
@@ -95,12 +92,11 @@ public static class SubscriptionSelectorMatcher
         return new(SelectorVerdictType.NoMatch, blocked.Count > 0 ? [.. blocked.Distinct(StringComparer.Ordinal)] : ["no-subject"], context);
     }
 
-    /// <summary>Decides which event a selector subscription's log appends for one write, or null for none. Content writes
-    /// are <c>post.new</c>, <c>post.changed</c> and <c>post.extracted</c>; every other type is a lifecycle write.</summary>
+    /// <summary>Decides which event a selector subscription's log appends for one write, or null for none.</summary>
     /// <param name="type">The type of the write.</param>
     /// <param name="verdict">The selector's verdict on the post's revision.</param>
     /// <param name="wasSeen">Whether the subscription already holds an event of the post.</param>
-    /// <param name="isUnmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
+    /// <param name="isUnmatched">Whether the post's newest content event in the log is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the one its last event carried.</param>
     public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdictType verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated)
     {

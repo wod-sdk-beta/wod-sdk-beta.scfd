@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Represents a post as resolution reads it: where it lives, its current content hash, when it was seen, the
-/// link that supplies its title and its author's key on that link's source.</summary>
+/// <summary>Represents a post as resolution reads it: location, content hash, times, title link, author key.</summary>
 internal sealed record SubjectPost(
     Guid PostId,
     byte[] ContentHash,
@@ -40,7 +39,7 @@ internal sealed record EventSpan(DateOnly Starts, DateOnly? Ends, string Precisi
 /// <summary>Reads and writes the dates subject rows keep.</summary>
 internal static class SubjectDates
 {
-    /// <summary>Returns the last day a date at a precision covers: the year's or month's last day, else the day.</summary>
+    /// <summary>Returns the last day a date covers at its precision: the year's or month's end, else the day.</summary>
     internal static DateOnly Cover(DateOnly starts, string precision) => precision switch
     {
         "year" => new DateOnly(starts.Year, 12, 31),
@@ -68,7 +67,7 @@ internal static class SubjectDates
     /// <summary>Formats a date as <c>yyyy-MM-dd</c>.</summary>
     internal static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    /// <summary>Whether two spans overlap once the first is widened by <paramref name="windowDays"/> on each side.</summary>
+    /// <summary>Whether two spans overlap once the first is widened by <paramref name="windowDays"/>.</summary>
     internal static bool HasOverlap(DateOnly starts, DateOnly last, DateOnly otherStarts, DateOnly otherLast, int windowDays) =>
         starts.AddDays(-windowDays) <= otherLast && otherStarts <= last.AddDays(windowDays);
 }
@@ -125,7 +124,7 @@ internal static class SubjectJson
     internal static string? Clip(string? value, int max) =>
         string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];
 
-    /// <summary>Copies each key of <paramref name="source"/> the target lacks or holds as null; never overwrites a value.</summary>
+    /// <summary>Copies each key of <paramref name="source"/> the target lacks or holds as null.</summary>
     internal static void FillMissing(JsonObject target, JsonObject source)
     {
         foreach (var (key, value) in source)

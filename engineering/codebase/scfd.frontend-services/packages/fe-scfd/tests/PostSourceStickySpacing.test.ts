@@ -8,11 +8,7 @@ import type { PostSourceOverviewModel } from '../src/contracts';
 import PostSourceRunsTab from '../src/admin/scfdConsole/PostSourceRunsTab.vue';
 import PostSourcePanel from '../src/admin/scfdConsole/PostSourcePanel.vue';
 
-/*
- * The sticky stack's spacing (conventions `bannerCard.md` § Sticky stack spacing), read from the classes the way
- * Tailwind applies them: a spacing step is 4px, a `phone:` class overrides the base on a phone (375px wide), and
- * `not-phone:`, `desktop:` and `in-data-page-locked:` classes apply on a desktop (1280px wide, the page locked).
- */
+/* The sticky stack's spacing (`bannerCard.md` § Sticky stack spacing), read from the classes Tailwind applies. */
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
@@ -35,10 +31,7 @@ function applies(variant: string, el: Element, device: Device) {
   return false;
 }
 
-/**
- * The px a spacing utility gives `el` on the device. `names` lists the utilities that set the side, the most
- * specific first (`pt`, `py`, `p`); a variant that applies beats the base, and a specific name beats a general one.
- */
+/** The px a spacing utility gives `el` on the device; `names` lists the side's utilities, most specific first. */
 function spacing(el: Element, device: Device, ...names: string[]) {
   let value = 0;
   let rank = -1;
@@ -150,8 +143,7 @@ async function mountPanel(tab: PostSourceTab, device: Device) {
 
 /** The space from the tab strip's border to the top of the region's content, at rest. */
 function borderToRegion(page: Awaited<ReturnType<typeof mountPanel>>, device: Device) {
-  // On a phone the head's box dissolves and the tab row is the root's row; from tablets up the head is, and it ends
-  // where the tab row does.
+  // On a phone the tab row is the root's row; from tablets up the head is, ending where the tab row does.
   const headEnd = device === 'phone' ? 0 : paddingBottom(page.head, device) + marginBottom(page.head, device);
   return (
     paddingBottom(page.tabRow, device) +
@@ -204,8 +196,7 @@ describe('the sticky stack spacing', () => {
     expect(paddingTop(bar, device)).toBe(12);
     // At rest below: its fill, then its margin cancelling the tab column's gap, so the first row starts at its edge.
     expect(paddingBottom(bar, device) + marginBottom(bar, device) + gap(column, device)).toBe(12);
-    // Pinned: it sticks right under the border (at the body's top from tablets up, the tab row's height on a phone),
-    // and rows scroll under its fill, so the space is its padding alone on both sides.
+    // Pinned under the border (the body's top from tablets up, the tab row on a phone): its padding holds the space.
     expect(bar.classList).toContain('top-0');
     expect(bar.classList).toContain('phone:top-(--source-tabs-height)');
     expect(bar.classList).toContain('bg-background');

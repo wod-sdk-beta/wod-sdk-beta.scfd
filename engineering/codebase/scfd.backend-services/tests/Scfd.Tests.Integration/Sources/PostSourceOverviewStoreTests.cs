@@ -17,8 +17,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
-/// <summary>The Sources reads over PostgreSQL: one source with two sections, a partial capture run, a refused check run,
-/// posts first seen on two days, a subscriber and a paused host lane — every overview field asserted.</summary>
+/// <summary>The Sources reads over PostgreSQL: one source with two sections, every overview field asserted.</summary>
 public sealed class PostSourceOverviewStoreTests
 {
     private const string Handle = "www.afisha.uz";
@@ -47,7 +46,7 @@ public sealed class PostSourceOverviewStoreTests
         PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, capture, host.Capture(Handle, "expo", "An expo"),
             PostSourceHost.Envelope("Expo", "An expo")));
 
-        // Day two: a post with no run, a check run refused by a challenge, a subscriber, the operator's pace and a paused lane.
+        // Day two: a post with no run, a challenged check run, a subscriber, the operator's pace and a paused lane.
         host.Clock.Advance(new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero) - host.Clock.GetUtcNow());
         var now = host.Clock.GetUtcNow();
         PostSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "lecture", "A lecture"),
@@ -439,7 +438,7 @@ public sealed class PostSourceOverviewStoreTests
             ],
         }));
 
-    /// <summary>Writes a run row as the engine leaves it, so the case controls its status, counters and outcome.</summary>
+    /// <summary>Writes a run row as the engine leaves it, with the case's status, counters and outcome.</summary>
     private static async Task<Guid> RunAsync(PostSourceHost host, Guid pipeline, string kind, string status, string? reason, int captured,
         int discovered, DateTimeOffset queuedAt, DateTimeOffset? finishedAt, string? outcome = null, string? message = null)
     {

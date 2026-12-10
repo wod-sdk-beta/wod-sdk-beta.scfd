@@ -1,7 +1,4 @@
-// Packed-consumer check: packs the package as npm would publish it, installs the archive into a throwaway consumer
-// beside its peers, then imports the runtime-safe entries and type-checks every export through the manifest only;
-// it fails when an entry the domain shape requires (./contracts, ./kit, ./admin) is missing.
-//   node scripts/check-package.mjs [--output <path.tgz>]   keeps the checked archive at <path.tgz> for the publish
+// Packed-consumer check: packs the package as npm would publish it, installs it into a throwaway consumer, imports it.
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -29,8 +26,7 @@ const fail = (message) => {
   throw new Error(message);
 };
 
-// The public entries a domain package ships (domain-structure § Frontend): the contract mirror, the embeddable kit and
-// the management screens a console composes.
+// The public entries a domain package ships (domain-structure § Frontend): contract mirror, kit and console screens.
 const requiredExports = ['./contracts', './kit', './admin'];
 
 try {

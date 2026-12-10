@@ -5,15 +5,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
-/// <summary>Represents which posts a re-run or a sample reads: named posts, listed sources or every source, changed since a
-/// time. Named posts and listed sources are explicit operator choices: a <c>manual</c> source's posts run; only a run over
-/// every source leaves them out.</summary>
+/// <summary>Represents which posts a re-run or sample reads: named posts, listed sources or all sources.</summary>
 internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? PostSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
 {
-    /// <summary>Gets whether an operator named the posts: extraction then takes any post tagged with its subject type.</summary>
+    /// <summary>Gets whether an operator named the posts: extraction takes any post tagged with its type.</summary>
     internal bool IsNamed => PostIds is { Count: > 0 };
 
-    /// <summary>Gets whether an operator named the posts or listed the sources: a <c>manual</c> source's posts run.</summary>
+    /// <summary>Gets whether an operator named the posts or sources: a <c>manual</c> source's posts run.</summary>
     internal bool IsExplicit => IsNamed || PostSourceIds is { Count: > 0 };
 
     /// <summary>Gets the scope's name: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
@@ -24,8 +22,7 @@ internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Gu
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
 internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 
-/// <summary>Holds the SQL of operator re-runs over <c>scfd.processing_runs</c> and the run's rows in
-/// <c>scfd.post_work</c>, and of eval-set samples; never post text beyond a stored answer.</summary>
+/// <summary>Holds the SQL of re-runs and eval-set samples over <c>scfd.processing_runs</c> and the queue.</summary>
 internal static class PostgresReprocessingRepository
 {
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
@@ -55,15 +52,6 @@ internal static class PostgresReprocessingRepository
             ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
 
     /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
-    /// <remarks>
-    ///   - the posts: current, with a title or text, inside the scope and the since filter; for extraction, with done tags of
-    ///     the use case's subject type and, outside named posts, a pair the demand wants; with a prompt filter, only posts
-    ///     whose done answer for the current content came from an older version; an extraction leaves out the posts this
-    ///     run queued for tags, as theirs follows the tags
-    ///   - a post runs when every source supplying its title and text is <c>auto</c>, or none is <c>off</c> for named posts
-    ///     and listed sources; a row a worker holds stays as it is
-    ///   - a queued row replaces a waiting one for the post and kind, takes the run and starts its attempts over
-    /// </remarks>
     internal static async Task<PostRerunCounts> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
         RerunScope scope, string useCase, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset now, CancellationToken ct)
     {
@@ -142,7 +130,7 @@ internal static class PostgresReprocessingRepository
         };
     }
 
-    /// <summary>Reads a run's record: scope, filters, who asked, when, and the counts it queued with; null when unknown.</summary>
+    /// <summary>Reads a run's record: scope, filters, who asked, when and its counts; null when unknown.</summary>
     internal static async Task<(string Scope, string[] UseCases, DateTimeOffset? Since, int? PromptBefore, string? By, DateTimeOffset At, string Counts)?>
         ReadRunAsync(NpgsqlDataSource dataSource, Guid runId, CancellationToken ct)
     {
@@ -160,8 +148,7 @@ internal static class PostgresReprocessingRepository
             reader.GetString(6));
     }
 
-    /// <summary>Counts a run's rows still in the queue by kind: waiting, held by a worker, and retrying after a failure with
-    /// their last errors.</summary>
+    /// <summary>Counts a run's queued rows by kind: waiting, held by a worker, and retrying with last errors.</summary>
     internal static async Task<IReadOnlyDictionary<string, PostRerunProgress>> ProgressAsync(NpgsqlDataSource dataSource, Guid runId,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -199,9 +186,7 @@ internal static class PostgresReprocessingRepository
         return progress;
     }
 
-    /// <summary>Draws a seeded sample of current posts for an eval set: inside the sources and since filter, no source
-    /// <c>off</c>, for extraction tagged with the use case's subject type, and with a done answer when it is to be the
-    /// expected one. The same seed over the same posts draws the same sample.</summary>
+    /// <summary>Draws a seeded sample of current posts for an eval set; the same seed draws the same sample.</summary>
     internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> postSourceIds,
         DateTimeOffset? since, int sample, int seed, bool current, CancellationToken ct)
     {
@@ -214,8 +199,7 @@ internal static class PostgresReprocessingRepository
         string join, expected;
         if (tagging)
         {
-            // confidence is numeric(4,3): as a double it reads 0.93, as the model writes it, not 0.930, so the scorer's
-            // text comparison matches.
+            // numeric(4,3) confidence read as a double is 0.93, not 0.930, so the scorer's text comparison matches.
             join = $"LEFT JOIN scfd.post_tags c ON c.post_id=p.id AND c.content_hash={hash} AND c.status='done'";
             expected = """
                 CASE WHEN c.post_id IS NULL THEN NULL ELSE jsonb_build_object('subjectType',c.subject_type,'domains',c.domains,

@@ -24,7 +24,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
 /// <summary>Specifies the console's Sources reads shared by the module, the HTTP form and the consumer fakes.</summary>
-/// <remarks>No worker runs: a started run stays queued until a case cancels it, and captures are saved directly.</remarks>
+/// <remarks>No worker runs: a started run stays queued until a case cancels it; captures are saved directly.</remarks>
 public abstract class PostSourceOverviewBrokerConformance
 {
     /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
@@ -43,15 +43,14 @@ public abstract class PostSourceOverviewBrokerConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
-    /// <summary>Writes a post's AI answers into the implementation's store, as the tagging and extraction passes would
-    /// have left them about the post's current title and text.</summary>
+    /// <summary>Writes a post's AI answers into the implementation's store, as the passes would.</summary>
     /// <param name="seed">The answers.</param>
     protected abstract Task SeedAnswersAsync(ProcessedAnswerSeed seed);
 
-    /// <summary>Pauses a source's host until a moment, as a refused request would leave it, in the implementation's store.</summary>
+    /// <summary>Pauses a source's host until a moment, as a refused request would, in the store.</summary>
     /// <param name="source">The source whose host pauses.</param>
     /// <param name="until">When the pause ends.</param>
-    /// <returns>Whether the form can pause a host; the default cannot, and a case that needs a pause then reads nothing.</returns>
+    /// <returns>Whether the form can pause a host; the default cannot, so a case needing one reads nothing.</returns>
     protected virtual Task<bool> PauseHostAsync(PostSourceModel source, DateTimeOffset until) => Task.FromResult(false);
 
     /// <summary>Lets a form whose post store checks run references learn a run the case started.</summary>
@@ -59,41 +58,38 @@ public abstract class PostSourceOverviewBrokerConformance
     /// <param name="postSourceId">The run's source.</param>
     protected virtual void OnRunStarted(RunModel run, Guid postSourceId) { }
 
-    /// <summary>Ends a run as a worker would leave it, queued and finished at one moment, in the implementation's store.</summary>
+    /// <summary>Ends a run as a worker would, queued and finished at one moment, in the store.</summary>
     /// <param name="run">The run to end.</param>
     /// <param name="status">How it ended.</param>
     /// <param name="at">When it was queued and finished.</param>
-    /// <returns>Whether the form can end a run; the default cannot, and a case that needs one then reads nothing.</returns>
+    /// <returns>Whether the form can end a run; the default cannot, so a case needing one reads nothing.</returns>
     protected virtual Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) => Task.FromResult(false);
 
-    /// <summary>Ends a run as a refusal leaves it: failed with a refusal or challenge outcome, queued and finished at one
-    /// moment, in the implementation's store.</summary>
+    /// <summary>Ends a run as a refusal leaves it, failed with a refusal or challenge outcome, in the store.</summary>
     /// <param name="run">The run to end.</param>
     /// <param name="outcome">What the host answered.</param>
     /// <param name="at">When it was queued and finished.</param>
-    /// <returns>Whether the form can refuse a run; the default cannot, and a case that needs one then reads nothing.</returns>
+    /// <returns>Whether the form can refuse a run; the default cannot, so a case needing one reads nothing.</returns>
     protected virtual Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) => Task.FromResult(false);
 
-    /// <summary>Records a source's host failures in a row, as failed requests leave them, in the implementation's store.</summary>
+    /// <summary>Records a source's host failures in a row, in the implementation's store.</summary>
     /// <param name="source">The source whose host failed.</param>
     /// <param name="failures">The failures in a row.</param>
-    /// <returns>Whether the form can record them; the default cannot, and a case that needs them then reads nothing.</returns>
+    /// <returns>Whether the form can record them; the default cannot, so a case needing them reads nothing.</returns>
     protected virtual Task<bool> FailHostAsync(PostSourceModel source, int failures) => Task.FromResult(false);
 
-    /// <summary>Sets when a pipeline's schedule row of a work kind is next due, as the scheduler stamps it, in the
-    /// implementation's store.</summary>
+    /// <summary>Sets when a pipeline's schedule row of a work kind is next due, in the store.</summary>
     /// <param name="pipeline">The pipeline.</param>
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="due">When the row is next due.</param>
     /// <returns>Whether the form can set it; the default cannot, and a case that needs it then reads nothing.</returns>
     protected virtual Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) => Task.FromResult(false);
 
-    /// <summary>Holds a section's discovered items waiting for a details capture, as the discovery index would: some queued
-    /// and some failed, in the implementation's store.</summary>
+    /// <summary>Holds a section's discovered items awaiting a details capture, in the implementation's store.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="pending">The items queued for a details capture.</param>
     /// <param name="failed">The items whose details capture failed.</param>
-    /// <returns>Whether the form can hold them; the default cannot, and a case that needs them then reads nothing.</returns>
+    /// <returns>Whether the form can hold them; the default cannot, and a case that needs them reads nothing.</returns>
     protected virtual Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) => Task.FromResult(false);
 
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
@@ -125,8 +121,7 @@ public abstract class PostSourceOverviewBrokerConformance
             && health.ConsecutiveFailures == 0 && health.LastRefusal == null);
     }
 
-    /// <summary>A section with an enabled capture schedule collects; a queued run makes the source collecting, and a
-    /// paused pipeline stops its section.</summary>
+    /// <summary>A scheduled section collects, a queued run makes its source collect, a pause stops it.</summary>
     [Fact]
     public async Task ListOverview_ShouldFollowTheSectionsAndRuns_WhenAPipelineCollects()
     {
@@ -167,8 +162,7 @@ public abstract class PostSourceOverviewBrokerConformance
         paused.Sections[0].Should().Match<PostSourceSectionModel>(value => value.IsPaused && !value.IsCollecting && value.NextDueAt == null);
     }
 
-    /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run: a later cancelled run is the last
-    /// Post FollowUp Capture but not a successful one.</summary>
+    /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run.</summary>
     [Fact]
     public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenALaterRunDidNotSucceed()
     {
@@ -192,8 +186,7 @@ public abstract class PostSourceOverviewBrokerConformance
         after.LastSuccessfulPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == completed.Id && last.Status == RunStatus.Completed);
     }
 
-    /// <summary>The last Post FollowUp Capture and the last successful one count only the runs that capture post details: a later
-    /// successful discovery or processing run moves neither.</summary>
+    /// <summary>The last Post FollowUp Capture and last successful one count only detail-capturing runs.</summary>
     [Fact]
     public async Task ListOverview_ShouldKeepTheLastPostFollowUpCapture_WhenALaterPostPreviewCaptureOrPostContentProcessingRunSucceeded()
     {
@@ -217,8 +210,7 @@ public abstract class PostSourceOverviewBrokerConformance
         overview.LastSuccessfulPostFollowUpCapture.Should().BeEquivalentTo(overview.LastPostFollowUpCapture);
     }
 
-    /// <summary>A completed Post FollowUp Capture run is the last successful Post FollowUp Capture even when it found no new post: it still covered
-    /// the source's pending posts.</summary>
+    /// <summary>A completed Post FollowUp Capture run is the last successful one even without a new post.</summary>
     [Fact]
     public async Task ListOverview_ShouldTakeACompletedPostFollowUpCaptureRunWithNoNewPost_AsTheLastSuccessfulPostFollowUpCapture()
     {
@@ -240,8 +232,7 @@ public abstract class PostSourceOverviewBrokerConformance
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(overview.LastSuccessfulPostFollowUpCapture);
     }
 
-    /// <summary>A host paused by a refusal makes its source need attention even with a run queued behind the pause, since
-    /// that run waits for the pause to end.</summary>
+    /// <summary>A host paused by a refusal makes its source need attention even with a run queued.</summary>
     [Fact]
     public async Task ListOverview_ShouldNeedAttention_WhenAPausedHostHasARunQueuedBehindThePause()
     {
@@ -260,9 +251,7 @@ public abstract class PostSourceOverviewBrokerConformance
         overview.Status.Should().Be(PostSourceCollectionStatus.NeedsAttention);
     }
 
-    /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention, as the
-    /// summary's danger <c>stageFailed</c> item does, even when a later run of another stage succeeded; a cancelled stage
-    /// run does not, and a later success of the failed stage clears it.</summary>
+    /// <summary>With no run active, a stage whose newest finished run failed makes its source need attention.</summary>
     [Fact]
     public async Task ListOverview_ShouldNeedAttention_WhenAStagesLastRunFailed()
     {
@@ -288,8 +277,7 @@ public abstract class PostSourceOverviewBrokerConformance
             .Be(PostSourceCollectionStatus.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
     }
 
-    /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item; the console's
-    /// header shows the lateness.</summary>
+    /// <summary>A scheduled stage, however late, leaves its source healthy and raises no attention item.</summary>
     [Fact]
     public async Task ListOverview_ShouldStayHealthy_WhenAScheduledStageIsOverdue()
     {
@@ -330,8 +318,7 @@ public abstract class PostSourceOverviewBrokerConformance
         overview.Sections[0].Subscribers.Should().Be(1);
     }
 
-    /// <summary>A source's posts list newest first with the section whose run first captured each, its stated start
-    /// and its first image's source URL.</summary>
+    /// <summary>A source's posts list newest first with each one's capturing section, start and first image.</summary>
     [Fact]
     public async Task ListPostSourcePosts_ShouldDescribeEachPost_WhenThePostSourceCapturedThem()
     {
@@ -446,8 +433,7 @@ public abstract class PostSourceOverviewBrokerConformance
             .Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>The processed read lists every post with a tags answer — with its domains and extraction summary — and
-    /// filters by subject type before paging; a filter key outside the general set is ignored and echoed.</summary>
+    /// <summary>The processed read lists posts with a tags answer and filters by subject type before paging.</summary>
     [Fact]
     public async Task QueryPostSourceProcessed_ShouldListTaggedPostsWithTheirTagsAndExtraction()
     {
@@ -563,8 +549,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Single(await Overview.ListOverviewAsync()).ProcessedCount.Should().Be(all.Total);
     }
 
-    /// <summary>A source's processed count is the total of its unfiltered processed list: its non-merged posts with a
-    /// completed tags answer.</summary>
+    /// <summary>A source's processed count is the total of its unfiltered processed list.</summary>
     [Fact]
     public async Task ListOverview_ShouldCountProcessedPostsPerPostSource_ByTheProcessedListsRule()
     {
@@ -593,8 +578,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Value(await Overview.ListOverviewAsync()).Single(overview => overview.PostSourceId == none.Id).ProcessedCount.Should().Be(0);
     }
 
-    /// <summary>A cursor continues the same source and filters below the first page; the rules refuse a bad filter,
-    /// size or cursor, and an unknown source is not found.</summary>
+    /// <summary>A cursor continues the same source and filters; a bad filter, size or cursor is refused.</summary>
     [Fact]
     public async Task QueryPostSourceProcessed_ShouldPageWithItsCursor_AndRefuseABadQuery()
     {
@@ -630,9 +614,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Error(await Overview.QueryPostSourceProcessedAsync(Guid.NewGuid(), new())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>The details read returns the post as the list shows it, the quotes behind its extracted dates, prices,
-    /// registration and rental terms, and each pass; a post another source holds, one not tagged yet and an unknown post or
-    /// source are not found.</summary>
+    /// <summary>The details read returns the post as the list shows it, its quotes and each pass.</summary>
     [Fact]
     public async Task GetPostSourceProcessedPost_ShouldReturnThePostWithItsQuotesAndPasses_AndRefuseWhatTheListDoesNotShow()
     {
@@ -725,7 +707,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Value(await Overview.GetPostSourceProcessedPostAsync(other.Id, foreign)).Post.PostId.Should().Be(foreign);
     }
 
-    /// <summary>A post's creation and each rise of its revision are recorded with the base fields that changed.</summary>
+    /// <summary>A post's creation and each revision rise are recorded with the base fields that changed.</summary>
     [Fact]
     public async Task ListPostRevisions_ShouldRecordCreationAndChangedFields_WhenThePostChanges()
     {
@@ -782,8 +764,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Single(await Overview.ListOverviewAsync()).Sections.Single().IsCollecting.Should().BeTrue();
     }
 
-    /// <summary>A healthy source's summary lists each section with an available stage — a whole-site section all three, a
-    /// listing section no discovery — with what drives each stage, and nothing needs attention; a paused section drops out.</summary>
+    /// <summary>A healthy source's summary lists its sections' available stages; nothing needs attention.</summary>
     [Fact]
     public async Task GetSummary_ShouldListTheAvailableStagesAndNoAttention_WhenThePostSourceIsHealthy()
     {
@@ -822,8 +803,7 @@ public abstract class PostSourceOverviewBrokerConformance
         Error(await Overview.GetSummaryAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>The Post FollowUp Capture stage reports its queued and failed details apart, and while it has no completed or
-    /// partial run the backlog warning counts both.</summary>
+    /// <summary>The Post FollowUp Capture stage reports its queued and failed details apart.</summary>
     [Fact]
     public async Task GetSummary_ShouldSplitTheDetailsBacklog_AndWarnOfItsTotal()
     {
@@ -845,8 +825,7 @@ public abstract class PostSourceOverviewBrokerConformance
             && item.PipelineId == pipeline.Id && item.StageType == WorkType.PostFollowUpCapture && item.Count == 5 && item.At == null);
     }
 
-    /// <summary>A stage whose last run failed is danger and one whose last run was cancelled raises nothing; the failed run
-    /// also counts among the runs needing attention, and a queued run is the stage's active run.</summary>
+    /// <summary>A stage whose last run failed is danger and one whose last run was cancelled raises nothing.</summary>
     [Fact]
     public async Task GetSummary_ShouldReportAFailedStageAsDanger_AndLeaveACancelledOneOut()
     {
@@ -882,8 +861,7 @@ public abstract class PostSourceOverviewBrokerConformance
         summary.Attention[1].At.Should().BeCloseTo(failedAt, TimeSpan.FromMilliseconds(1));
     }
 
-    /// <summary>A scheduled stage is overdue only once its next run is due more than one interval ago, and an overdue stage
-    /// raises no attention item.</summary>
+    /// <summary>A stage is overdue only once its next run is over one interval late; no attention item.</summary>
     [Fact]
     public async Task GetSummary_ShouldMarkALateStage_OnceItIsMoreThanAnIntervalLate_WithoutAnAttentionItem()
     {
@@ -932,8 +910,7 @@ public abstract class PostSourceOverviewBrokerConformance
                 && item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger && item.Count == PostSourceSummaryRules.DangerFailures);
     }
 
-    /// <summary>A refusal is danger while it is newer than the last successful Post FollowUp Capture, and drops out once a later Post FollowUp Capture
-    /// succeeds; the refused stage's own failure stays.</summary>
+    /// <summary>A refusal is danger while newer than the last successful Post FollowUp Capture.</summary>
     [Fact]
     public async Task GetSummary_ShouldReportARefusal_OnlyWhileItIsNewerThanTheLastSuccessfulPostFollowUpCapture()
     {
@@ -967,8 +944,7 @@ public abstract class PostSourceOverviewBrokerConformance
             && item.SeverityLevel == PostSourceAttentionSeverityLevel.Danger, "the discovery's own last run still failed");
     }
 
-    /// <summary>Each UTC day counts its finished stage runs per stage, those that failed and the links first seen; a run
-    /// before the window and a day with nothing are left out.</summary>
+    /// <summary>Each UTC day counts its finished stage runs per stage, the failed ones and first-seen links.</summary>
     [Fact]
     public async Task GetSummary_ShouldCountEachDaysStageRunsFailuresAndNewPosts()
     {

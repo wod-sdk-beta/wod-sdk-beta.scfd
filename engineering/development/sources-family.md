@@ -100,6 +100,45 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 | `EntityNamingTests` | `B/tests/Scfd.Sources.Tests.Architecture` | a Sources aggregates entity not named `*Entity`, singular |
 | `verify-release-packages.sh` | `engineering/scripts/` | a `Scfd.Sources.*` or `Scfd.Collection` nuspec on a `Scfd.*` engine package (`Scfd.Delivery` included); a `Scfd.Delivery.*` nuspec on an engine package; the Sources contract or aggregates, or the Delivery contract, on more than its row |
 
+## Architecture tests
+
+- `SourcesSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
+  reflection, which NetArchTest cannot express. It checks every `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` assembly the tier
+  references, so a new library joins by reference.
+- Layer rules: no Sources assembly references SCFD; the contract takes the kernel and Files abstractions; the aggregates
+  take the Sources contract, the kernel and the be data abstractions; internals open to the Sources and Collection tests.
+- `Scfd.Collection` is the Collection family's: allowed as a reference (the OLX source builds on it); its own rule is in
+  `Scfd.Collection.Tests.Architecture`.
+- `CollectionDependencyTests` is a reflection rule because it reads assembly references, which a type-level NetArchTest
+  rule cannot see; the Collection assembly references the `Scfd.Sources.*` family, the kernel and core, the ASP.NET
+  framework and the runtime, and nothing else.
+- `EnumNamingTests` (Sources, Collection and SCFD tiers): the checked assemblies are the `WoW.Two.Sdk.Beta.Be.Scfd*`
+  ones in the tier's output folder, so a project the tier references joins by reference; the SCFD tier's list is the
+  production assemblies, the Sources tier's the Sources family and `Scfd.Collection`, the Collection tier's
+  `Scfd.Collection` and the Sources family it references (naming convention § Classification names).
+- `EntityNamingTests`: every `IEntity` type ends with `Entity`, singular (entity convention § Type name); add an
+  assembly when another project starts holding entities.
+- `MappedEntityNamingTests`: the EF model is built from the provider options alone, as `AddScfd` configures them; the
+  host is never dialled.
+
+## Fetch and category tests
+
+- `FetchWireTests` runs the fetch handler over real sockets against a local HTTP/1.1 server, so the encodings, the wire
+  byte counter and the connection pool are the runtime's own, not a script's; `SharedClientRoutes` reaches the server
+  through one client that outlives each fetch's lease, as a shared proxy client does.
+- `FetchEncodingTests`: every Post FollowUp Capture fetch asks for `gzip` and `br`, meters the bytes on the wire and
+  reads the decoded body under the size limit; the downstream sees the bytes an unencoded reply would have carried.
+- `PacedFetchTests`: a request that carries a pipeline's own pace reserves its start under the host lock, sends outside
+  it and records its result under a fresh, short lock; every other request behaves as it did.
+- `ChallengeDetectorCompositionTests`: a registry's detectors read behind the generic one, once each, and a page only
+  they flag pauses the host.
+- `OlxCategoriesTests`: the validator checks the attributes on the enum members, so `OlxCategories.Current` trusts them;
+  the tests pin what the lookups give on it.
+- `PostSourceCategoriesTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
+  tree, what a parent covers and the internal leaf of an external category; then each declaration-shape error the
+  constructor throws. `PostSourceCategoriesValidatorTests` pin the eight rules, a valid registry first, then one broken
+  declaration per rule.
+
 ## Release
 
 - `B/Directory.Build.props` packs `delivery/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` and `WoW.Two.Sdk.Beta.Be.Scfd.Collection`; the other `sources/`

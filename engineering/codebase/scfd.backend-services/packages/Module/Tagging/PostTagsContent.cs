@@ -12,12 +12,11 @@ internal static class PostTagsContent
     private const int MaxDates = 10;
     private const int MaxPlaces = 5;
 
-    /// <summary>Gets the SQL twin of <see cref="Hash(string?, string?)"/> over a <c>scfd.posts.base</c> expression.</summary>
+    /// <summary>Gets the SQL twin of <see cref="Hash(string?, string?)"/> over <c>scfd.posts.base</c>.</summary>
     internal static string SqlHash(string baseColumn) =>
         $"sha256(convert_to(COALESCE({baseColumn}->>'title','') || chr(31) || COALESCE({baseColumn}->>'text',''),'UTF8'))";
 
-    /// <summary>Hashes the fields tagging reads: title and text, nothing else, so a revision that only writes tags back
-    /// keeps the hash and never queues tagging again.</summary>
+    /// <summary>Hashes the title and text only, so a revision that only writes tags back keeps the hash.</summary>
     internal static byte[] Hash(string? title, string? text) =>
         SHA256.HashData(Encoding.UTF8.GetBytes($"{title}{Separator}{text}"));
 
@@ -28,7 +27,7 @@ internal static class PostTagsContent
     internal static bool HasContent(PostEnvelope envelope) =>
         !string.IsNullOrWhiteSpace(envelope.Title) || !string.IsNullOrWhiteSpace(envelope.Text);
 
-    /// <summary>Cuts <paramref name="text"/> to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
+    /// <summary>Cuts <paramref name="text"/> to <paramref name="max"/> characters, never mid-surrogate-pair.</summary>
     internal static string Cut(string? text, int max)
     {
         if (string.IsNullOrEmpty(text) || text.Length <= max)
@@ -38,10 +37,7 @@ internal static class PostTagsContent
         return text[..end];
     }
 
-    /// <summary>Builds the prompt variables: <c>title</c>, <c>text</c> (cut), <c>sourceCategory</c>, <c>language</c>,
-    /// <c>dates</c>, <c>place</c>, <c>postedAt</c> and <c>taxonomy</c>; an absent value reads <c>unknown</c> or
-    /// <c>none</c>, never empty. <paramref name="firstSeen"/> bounds an unknown publication date. The title and text are
-    /// phone-scrubbed (<see cref="PhoneScrub"/>) before they are cut.</summary>
+    /// <summary>Builds the prompt variables; an absent one reads <c>unknown</c> or <c>none</c>, never empty.</summary>
     internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, string taxonomy, int maxTextChars,
         DateTimeOffset? firstSeen = null) => new()
     {
@@ -58,12 +54,10 @@ internal static class PostTagsContent
     /// <summary>Gets the title a prompt receives: trimmed and phone-scrubbed, never null.</summary>
     internal static string Title(PostEnvelope envelope) => PhoneScrub.Apply(envelope.Title?.Trim()) ?? "";
 
-    /// <summary>Gets the text a prompt receives: phone-scrubbed, then cut to <paramref name="maxTextChars"/>, so the cut and the
-    /// window a quote must fall in agree.</summary>
+    /// <summary>Gets the text a prompt receives: phone-scrubbed, then cut to <paramref name="maxTextChars"/>.</summary>
     internal static string Text(PostEnvelope envelope, int maxTextChars) => Cut(PhoneScrub.Apply(envelope.Text), maxTextChars);
 
-    /// <summary>Renders the post's stated dates, one <c>role: value[ – end]</c> per date; a date the extraction pass
-    /// estimated stays out, so no prompt reads a model's own estimate as the post's.</summary>
+    /// <summary>Renders the post's stated dates as <c>role: value[ – end]</c>; estimated dates stay out.</summary>
     internal static string Dates(IReadOnlyList<PostDate> dates)
     {
         var stated = dates.Where(date => date.CertaintyType != DateCertaintyType.Estimated).Take(MaxDates).ToArray();
@@ -80,9 +74,7 @@ internal static class PostTagsContent
         return mentions.Length == 0 ? "unknown" : string.Join(", ", mentions);
     }
 
-    /// <summary>Renders the publication date as <c>yyyy-MM-dd</c>, the publisher's own calendar date, or <c>unknown</c>;
-    /// an unknown one reads <c>unknown; first seen yyyy-MM-dd</c> when the post's first capture is given, since the post
-    /// was published by then and a model can still place the post's dates before or after it.</summary>
+    /// <summary>Renders the publication date as <c>yyyy-MM-dd</c>, or <c>unknown</c> with first seen.</summary>
     internal static string PostedAt(PostTimestamp? postedAt, DateTimeOffset? firstSeen = null)
     {
         if (Published(postedAt) is { } published)

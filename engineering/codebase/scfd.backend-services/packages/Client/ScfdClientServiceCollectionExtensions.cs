@@ -12,10 +12,8 @@ public static class ScfdClientServiceCollectionExtensions
 {
     private const string RealEstateOptionsName = "ScfdRealEstate";
 
-    /// <summary>Registers <see cref="IScfdReadBroker"/> and <see cref="IRegistrationBroker"/> over the SCFD service.</summary>
-    /// <remarks>The credential is chosen here, from the settings <paramref name="configure"/> writes: an API key, or an
-    /// Identity client. <c>AddScfdDataClient</c> and <c>AddScfdRunClient</c>, called after this, take the same
-    /// one.</remarks>
+    /// <summary>Registers <see cref="IScfdReadBroker"/> and <see cref="IRegistrationBroker"/> over SCFD.</summary>
+    /// <remarks>Call it first; every other <c>AddScfd…Client</c> call takes its credential.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <param name="configure">Sets the service's root URL and the API key or the Identity client.</param>
     /// <returns>The HTTP client builder, for resilience handlers or a test server's handler.</returns>

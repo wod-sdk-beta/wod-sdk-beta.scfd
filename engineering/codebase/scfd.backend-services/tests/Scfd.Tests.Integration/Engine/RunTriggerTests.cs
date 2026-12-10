@@ -11,8 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Verifies what a run records about what queued it, and that the source's master pause lets a scheduled run that
-/// already started finish while the host's own pauses still hold it, over the real registry, scheduler and queue.</summary>
+/// <summary>What a run records about what queued it, and how the pauses treat a started scheduled run.</summary>
 public sealed class RunTriggerTests
 {
     [Fact]
@@ -34,7 +33,7 @@ public sealed class RunTriggerTests
         first.LastPostFollowUpCapture.Should().Match<PostSourcePostFollowUpCaptureModel>(last => last.RunId == scheduled.Id && last.TriggerType == RunTriggerType.Schedule);
         first.Sections.Single().LastRun!.TriggerType.Should().Be(RunTriggerType.Schedule);
 
-        // The scheduler's slot holds the current second; a Post FollowUp Capture now a second later takes a slot of its own.
+        // The scheduler's slot holds the current second; a Post FollowUp Capture a second later gets its own.
         EngineHost.Data(await runs.CancelAsync(scheduled.Id));
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var manual = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
@@ -140,7 +139,7 @@ public sealed class RunTriggerTests
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
-        // A rate-limited capture waits out the provider's cooldown as a paused run, its item queued again behind the cooldown.
+        // A rate-limited capture waits out the provider's cooldown as a paused run, its item queued again behind it.
         await host.ExecuteAsync("""
             UPDATE scfd.runs SET status='paused',fetch_outcome_type='rate_limited' WHERE id=@run;
             UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until

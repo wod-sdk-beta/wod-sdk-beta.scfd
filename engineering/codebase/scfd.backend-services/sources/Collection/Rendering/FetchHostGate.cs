@@ -7,9 +7,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
-/// <summary>Runs a read through the fetch handler itself, so robots, pacing, pauses, detection and backoff are the fetch's own.</summary>
-/// <remarks>The gate hands the handler a route whose client answers the page with the caller's read and passes every
-/// <c>robots.txt</c> request to the real route; nothing in the policy is evaluated twice or copied.</remarks>
+/// <summary>Runs a read through the fetch handler, so the fetch's own politeness policy applies.</summary>
+/// <remarks>Nothing in the policy is evaluated twice or copied; <c>robots.txt</c> goes to the real route.</remarks>
 internal sealed class FetchHostGate(
     IFetchTransportFactory transports,
     IFetchHostRepository hosts,

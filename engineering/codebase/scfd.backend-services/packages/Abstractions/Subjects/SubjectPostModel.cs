@@ -11,14 +11,13 @@ public sealed record SubjectPostModel
     /// <summary>Gets the relation's role.</summary>
     public required SubjectRoleType RoleType { get; init; }
 
-    /// <summary>Gets what an <c>update</c> updated: <c>dates</c>, <c>place</c>, <c>price</c>, <c>status</c> and the like.</summary>
+    /// <summary>Gets what an <c>update</c> post updated.</summary>
     public IReadOnlyList<SubjectPostUpdateType> Updates { get; init; } = [];
 
     /// <summary>Gets the occurrence the post is about, when it names one.</summary>
     public Guid? OccurrenceId { get; init; }
 
-    /// <summary>Gets the year the post is about: its occurrence's start year, else the year it was posted, else the year
-    /// it was first seen.</summary>
+    /// <summary>Gets the year it is about: the occurrence's start year, else the year posted or first seen.</summary>
     public required int Year { get; init; }
 
     /// <summary>Gets the post's title, verbatim; null for a channel post without one.</summary>

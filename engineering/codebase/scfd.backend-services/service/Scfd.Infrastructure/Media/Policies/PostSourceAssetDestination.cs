@@ -3,10 +3,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Infrastructure.Media.Policies;
 
-/// <summary>Restricts web copies to their source host and the image domains its adapter declares, and official Instagram
-/// images to Meta's media CDNs. A declared domain admits its own host and every subdomain, never a look-alike such as
-/// <c>evilolxcdn.com</c> or <c>olxcdn.com.evil.test</c>.
-/// The guarded fetcher still checks public IPs, redirects and host pacing; web images also obey robots rules.</summary>
+/// <summary>Restricts web copies to the source host and declared image domains, Instagram ones to Meta CDNs.</summary>
 internal sealed class PostSourceAssetDestination(string host, bool isInstagram, IReadOnlyList<string>? domains = null) : IFetchDestinationPolicy
 {
     /// <inheritdoc />

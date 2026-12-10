@@ -6,9 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 /// <summary>Validates what a registry declares for its post source categories.</summary>
 /// <typeparam name="TExternal">The registry's external category enum.</typeparam>
 /// <typeparam name="TInternal">The registry's internal category enum.</typeparam>
-/// <remarks>A pass establishes that the attributes on both enums are whole and consistent, not that a route exists on the
-/// source's site. A declaration-shape error never gets here: the registry's constructor throws it. The assembly scan skips
-/// the open generic, so a registry's unit test runs it on that registry.</remarks>
+/// <remarks>Run it in the registry's unit test: the assembly scan skips the open generic.</remarks>
 public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
     : AbstractValidator<PostSourceCategories<TExternal, TInternal>>
     where TExternal : struct, Enum

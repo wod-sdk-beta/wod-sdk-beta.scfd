@@ -5,8 +5,7 @@ using Scfd.Api.Pipelines.Models;
 
 namespace Scfd.Api.Pipelines;
 
-/// <summary>Holds the read SQL of the <c>pipelines</c> verb's reports: the active runs, the hosts' pauses and the runs of the last
-/// day (<c>scfd.runs</c>, <c>scfd.work_item</c>, <c>scfd.host_state</c>), each read in one read-only snapshot.</summary>
+/// <summary>Holds the read SQL of the <c>pipelines</c> verb's reports.</summary>
 internal static class PostgresPipelineReportRepository
 {
     private const string ActiveSql = """
@@ -19,9 +18,7 @@ internal static class PostgresPipelineReportRepository
         SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
         """;
 
-    /// <summary>Tells, per host lane of the work items, whether any item the claim could take belongs to a run whose kind
-    /// the host's pause and Retry-After hold: every kind but Post Content Processing, the claim's own test of <c>runs.kind</c>. Only
-    /// claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no lane.</summary>
+    /// <summary>Tells per host lane whether a claimable item belongs to a run kind the host's pause holds.</summary>
     private const string HostHeldLanesSql = """
         SELECT w.host_key,w.lane,bool_or(r.type<>'post_content_processing')
         FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
@@ -58,13 +55,12 @@ internal static class PostgresPipelineReportRepository
         return runs;
     }
 
-    /// <summary>Reads, in one read-only snapshot, the pause of each given host and which of its lanes hold work the host's pause
-    /// reaches.</summary>
+    /// <summary>Reads the pause of each given host and which of its lanes hold work that pause reaches.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="hostKeys">The hosts to read.</param>
     /// <param name="now">The time a running item's lease is judged against.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>The pause of each host that has a row, and per lane whether it holds work of a kind the host's pause reaches.</returns>
+    /// <returns>Each host's pause and, per lane, whether the host's pause reaches its work.</returns>
     internal static async Task<(Dictionary<string, HostStateModel> States, Dictionary<(string Host, string Lane), bool> HeldByLane)> ReadHostsAsync(
         NpgsqlDataSource dataSource, string[] hostKeys, DateTimeOffset now, CancellationToken ct)
     {
@@ -97,8 +93,7 @@ internal static class PostgresPipelineReportRepository
         return (states, heldByLane);
     }
 
-    /// <summary>Reads what the pipeline's runs of the last 24 hours (by start, or by queueing when never started) used, per work
-    /// kind, in one read-only query.</summary>
+    /// <summary>Reads what the pipeline's runs of the last 24 hours used, per work kind.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="since">The start of the window.</param>

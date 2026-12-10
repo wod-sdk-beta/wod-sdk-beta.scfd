@@ -16,15 +16,20 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   selectors registers the Delivery lane's `SelectorPostExtractionDemand` in place of `ConfiguredPostExtractionDemand`: it
   adds each active selector's (subject type × domain) pairs, its required subject types or both, crossed with its domain
   includes, and the configured list keeps serving pairs no selector names. The selector, not this lane, decides what a
-  subscription receives (`subscription-selectors.md`).
+  subscription receives (`subscription-selectors.md`). A host registers its own `IPostExtractionDemand` before
+  `AddScfdPostExtraction`; a pair wanted in another container never queues the post (`PostExtractionDemand.Match`).
 - Queue: the Posts lane queues in the write's transaction — after a done tags answer about the current content, and on
   any resolve whose content already has done tags — keyed by the same title-and-text hash, so the tag-only revision
   queues nothing and a changed text queues again once its new tags are done. `extract backfill` queues stored posts for
   pairs added later. Automatic queueing needs every source supplying the title and text in `auto` mode; an explicit row
   (named posts, listed sources, `run --post` tags) also serves `manual`. The worker re-checks the post, its hash, its tags, the mode and
   the demand before each call; a re-run's row (`run_id`) skips the demand and needs only tags of the use case's subject
-  type. `QueueAsync(force: true)` queues over a done answer for a re-run, and a done answer passes its run to the
-  subject queue.
+  type. `QueueAsync` queues nothing for content that has a done answer or a source refusing the row, and a waiting row takes newer
+  content; `force` (a re-run) queues over a done answer and re-arms a waiting row for the same content unless a worker holds it;
+  `runId` marks the row with its re-run, and a row keeps its run and explicit mark when automatic work takes it over. A done
+  answer passes its run to the subject queue. The worker removes a claimed row whose post is gone, merged or opted out, whose
+  content moved on or that nobody wants; a row re-queued for newer content stays. `BackfillAsync` re-arms a waiting row unless a
+  worker holds it.
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema
   (`PostExtractionDefinitions`, the listing types in `ListingAnswer.cs`); variables `title`, `text` (cut to
   `MaxTextChars`), `sourceCategory`, `language`, `dates`, `place`, `prices`, `postedAt`, and the tags `subjectType`,
@@ -33,7 +38,10 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   and `seller` (the site's own account type) come from OLX and Joymee ads only and are empty for any other post, while `section` names the section's catalog
   key, else the pipeline's name, for any source (`PostSections`). Routes
   come from `Scfd:Processing:Extraction:Models`, default `anthropic/claude-haiku-5-5`; `PromptVersions` pins a
-  version per use case.
+  version per use case. `AddScfdPostExtraction` falls `Models` back to `PostExtractionConstants.DefaultModel`; a host that
+  filters routes adds its own post-configuration after it. `PostSections` reads the catalog of the post's source adapter and
+  falls back to the pipeline's name in a host without the adapters or the module's database context; two addresses name one
+  section on the same host without `www.`, the same path and query, a trailing slash aside (`IsSameSection`).
 - Scrub: `title` and `text` pass `../Tagging/PhoneScrub` first (a phone becomes `[phone]`), as do the attribute lines;
   the quote corpus is built from the scrubbed text, so a quote can never hold a number the prompt did not. The listing
   schema has no field for a name, phone or contact. `extract-listing` is at version 2 of its schema, replaced in place
@@ -44,28 +52,36 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   for a nullable field) with a flag `{field: json path, reason: "value outside the list", proposed}`; a list drops the
   item and removes duplicates; case and `-` `_` space variants map without a flag; an unknown property is removed with
   a flag. A wrong JSON type, a missing field and a required enum with no fallback (`occurrences[].precision`) still
-  reject the answer. The flags join the answer's `flags` and pass `PostExtractionValidation` like the model's.
+  reject the answer. A listing `minimumStay` claim whose duration has no positive numeric count turns the term `unknown` with a
+  flag. The flags join the answer's `flags` and pass `PostExtractionValidation` like the model's.
   `post-tags` uses the same normalizer (`../Tagging/tagging.md`); `rental-terms@2` keeps its strict read.
 - Evidence: a quote must appear verbatim, on whole tokens, in the title or the part of the text the model read
-  (`RentalTermEvidence.Quoted`); a rental term may also quote an attribute line of an OLX ad (`ExtractionCorpus.TermSource`,
-  one more source, never joined to the text); a price's quote must also state its amount. A failing date, price or registration date
+  (`RentalTermEvidence.Quoted`); a rental term may also quote an attribute line of an OLX ad (`ExtractionCorpus.TermSource`:
+  the visible title and text, a record separator (`U+001E`) no quote holds, then the attribute lines, so a quote never spans the two); a price's quote must also state its amount. A failing date, price or registration date
   is dropped, and a failing rental term turns `unknown` (`RentalTermEvidence.CheckTerms`, and
   `RentalTermEvidence.CheckListingTerms` for the listing's own types, `commission` included); each gets a flag. The rest
   of the answer stays. `RentalTermEvidence` and the rental-term types are shared with `rental-terms@2` in
-  `sources/Module/Marketplace/`, which keeps rejecting a whole answer.
+  `sources/Module/Marketplace/`, which keeps rejecting a whole answer. The quote corpus is the scrubbed title, a line break and the scrubbed text, then the
+  `prices`, `dates` and `place` renders the prompt received. An occurrence's `starts` and `ends` must be an ISO date at its precision
+  (`yyyy`, `yyyy-MM`, `yyyy-MM-dd`, or `yyyy-MM-ddTHH:mm` with optional seconds).
 - Field rules: an unsure pick always carries a flag; `fashion` stays only for a primary domain under `style-fashion`;
   `rentalTerms` only for a `rent` offer whose primary domain is under `real-estate`; changes only on an `update`, with
   `status` added when the relation names a new status; free text is clipped, and a phone, email, handle or messenger link
   is removed with a `contacts` flag; the listing author keeps its kind only; the listing's unit and building facts sit in
   `item` (an area above the total is dropped, a floor above the floors is flagged), and every closed list drops an
-  unknown value with a flag.
+  unknown value with a flag. A landmark keeps its name and type only with a quote; a listing's numbers are clamped to what a
+  listing can hold. A text holds a contact when it has an email, a handle, a messenger link or a phone of 9 or more digits
+  (`PostExtractionValidation.HasContact`); `Scrub` replaces each with `…` in a text a person reads whole, where `Text` drops the
+  whole value instead.
 - Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schemaInvalid, provider errors, an
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
   provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
   never replaces a done answer.
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the
   post as `post.extracted` with `extras.listingAi` (`ListingAiExtras`: schema, prompt version, model, cost, revision, answer,
-  flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. The record carries the run's
+  flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. `model` is `{provider}/{model}`; the event is named `:ai{promptVersion}:{model}`
+  within its post revision, so a re-run by another prompt version or model is its own event and a replay of the same one is not.
+  The record carries the run's
   `CostMicroUsd` for that (zero for a cached answer); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
   Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
@@ -74,5 +90,5 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the
   post again in the same transaction for a done `extract-event` answer about the current content. The resolve overlays
   `PostExtractionOverlay`: the first occurrence as an `estimated` start (and end) when the readers state none — a stated
-  date always wins — and the format as `PostEnvelope.FormatType`, unless it is `unsure`. A changed post is a new revision
+  date always wins — and the format as `PostEnvelope.FormatType`, unless it is `unsure`. An unset post type becomes `event` when the answer names the post's event and has an occurrence. A changed post is a new revision
   with `post.changed`.

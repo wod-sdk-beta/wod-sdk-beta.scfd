@@ -260,9 +260,7 @@ internal sealed class SubjectBroker(
         return claims.Count;
     }
 
-    /// <summary>Moves stored predictions the clock has passed: each open event whose predicted run lies before today gets its
-    /// prediction recomputed (<see cref="SubjectResolver.Recompute"/>), one period on or withdrawn, in its own transaction under
-    /// its container's lock, with the change-feed rows. The subject worker calls it once a UTC day.</summary>
+    /// <summary>Re-checks stored predictions the clock has passed, moving or withdrawing them; run daily.</summary>
     /// <param name="dataSource">The module's data source.</param>
     /// <param name="options">The subject options; their cadence settings apply.</param>
     /// <param name="now">The pass's time; its UTC date is today.</param>
@@ -305,8 +303,7 @@ internal sealed class SubjectBroker(
         return changed;
     }
 
-    /// <summary>Resolves a post inside the caller's transaction; with <paramref name="expectedHash"/>, only while the post's
-    /// content still has that hash.</summary>
+    /// <summary>Resolves a post in the caller's transaction, if its hash is <paramref name="expectedHash"/>.</summary>
     private async Task<Result<SubjectResolveModel>> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[]? expectedHash, CancellationToken ct, EventMatchSuggestion? advice)
     {
@@ -353,8 +350,7 @@ internal sealed class SubjectBroker(
         return Result<(SubjectEntity, SubjectEntity)>.Ok((left, right));
     }
 
-    /// <summary>Folds an occurrence of the merged subject into the same edition of the one that stays: its history joins,
-    /// stated dates replace estimated ones, and a status beyond <c>scheduled</c> carries over.</summary>
+    /// <summary>Folds an occurrence of a merged subject into the same edition of the one that stays.</summary>
     private static void Fold(OccurrenceEntity from, OccurrenceEntity into, OccurrenceChanges changes, DateTimeOffset now)
     {
         foreach (var entry in from.History)

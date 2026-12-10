@@ -1,6 +1,6 @@
 namespace Scfd.Api.Processing;
 
-/// <summary>Holds the routes of the AI operator controls; each has a <c>processing</c> host verb of the same name.</summary>
+/// <summary>Holds the routes of the AI operator controls, each mirrored by a <c>processing</c> host verb.</summary>
 public static class ProcessingRouteConstants
 {
     /// <summary>Holds the root of the operator controls.</summary>

@@ -11,9 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Counts what a selector would deliver over a <see cref="FakePostBroker"/>'s live posts for consumer tests, by the
-/// module's rules: each post is judged once with <see cref="SubscriptionSelectorMatcher"/>, a clause's adds read off the
-/// matched posts' clauses, and its removes judge the refused posts again against the selector without that exclusion.</summary>
+/// <summary>Counts what a selector would deliver over a <see cref="FakePostBroker"/>'s live posts.</summary>
 public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 {
     private const int MaxSamples = 50;
@@ -153,8 +151,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         };
     }
 
-    /// <summary>Names the source of the post's context link: the title's link when the selector's sources admit it, else the
-    /// first admitted link; null when none is admitted, so a post outside the selector's sources joins no row.</summary>
+    /// <summary>Names the source of the post's context link; null when no link is admitted.</summary>
     private static Guid? ContextPostSource(SelectorPostFacts facts, bool anyPostSourceClause, SubscriptionSelector postSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
@@ -169,7 +166,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };
 
-    /// <summary>Lists every term the selector names as a clause row: the type, domains, topics, then each exclusion.</summary>
+    /// <summary>Lists each term the selector names as a clause row: type, domains, topics, then exclusions.</summary>
     private static IReadOnlyList<string> ClauseNames(SubscriptionSelector selector)
     {
         var names = new List<string>();

@@ -32,9 +32,7 @@ internal static class CaptureProcessors
     /// <param name="processor">The stage's processor; none when unregistered.</param>
     /// <param name="source">The source as it stands now.</param>
     /// <param name="options">The stage settings.</param>
-    /// <param name="automatic">Whether nobody started the work by hand: a schedule queued it, or a schedule is being
-    /// enabled. A model processor then needs <see cref="ModelProcessingModeType.Auto"/>; a run started by hand needs only a
-    /// mode other than <see cref="ModelProcessingModeType.Off"/>.</param>
+    /// <param name="automatic">Whether a schedule, not a person, started the work.</param>
     internal static AppError? Preflight(ICaptureProcessor? processor, PostSourceModel source, PipelineStageOptions options, bool automatic = false) =>
         PostSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
 

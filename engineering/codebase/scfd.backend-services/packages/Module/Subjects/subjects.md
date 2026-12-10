@@ -18,35 +18,70 @@ never writes the post and never calls a model.
   occurrences a resolution or merge added, changed or removed is `OccurrenceChanges`, held by the `SubjectResolver`
   and read by `SaveOccurrencesAsync` and the change feed's `Diff`.
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
-  snapshot taken before the change is compared with the rows after it (`subject.created`, `occurrence.added`,
-  `.confirmed`, `.updated`, `.predicted`, `.removed`, `subject.updated`; `subject.merged`, `subject.split`). Reads
+  snapshot taken before the change is compared with the rows after it:
+  - a new subject is `subject.created`; the subject's status, cadence or prices `subject.updated`; a price spread or an
+    event's prices compare by value, since jsonb reorders keys
+  - a new real occurrence is `occurrence.added`; a predicted one that turned real `occurrence.confirmed`; a real one
+    whose dates, status or place moved `occurrence.updated`
+  - a new predicted one is `occurrence.predicted`, naming the prediction it replaces; a prediction gone with no
+    replacement `occurrence.removed`
+  - a merge appends `subject.merged` for the subject merged away, then the one that stays as compared; a split appends
+    `subject.split` for each subject of the pair
+  - payloads carry names, dates, statuses and places, never post text
+
+  Reads
   (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
   or subject. Subscription delivery never reads it.
   On a shared server, feed delivery waits for the oldest open write anywhere, so any database's long write delays it.
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
-  moves on. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
+  moves on. A waiting row takes newer content and starts its attempts over. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
   and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
   on; it settles a row only while its own lease and the claimed `queued_at` still hold it, so a row re-queued or
-  re-claimed meanwhile stays for the next claim.
-- Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, Cyrillic transliterated to Uzbek Latin,
-  apostrophes dropped, years, numbers, ordinals and stopwords removed, and a small glossary of event and place words
-  mapped to English. `aliases` keep the sources' names; `alias_keys` their keys. Places compare by `PlaceKey` stems.
+  re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its row, a failure sets the retry
+  time and error, and the lease is released.
+- Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
+  `Неделя моды в Ташкенте` and `Tashkent Fashion Week` share `fashion tashkent week`.
+  - Cyrillic is transliterated to Uzbek Latin; apostrophes (`oʻ`, `gʻ`) drop, `kh` reads `x` and `zh` reads `j`, so
+    `Тошкент` and `Toshkent` agree
+  - years, numbers, ordinals (`9th`, `9-chi`, `9-я`, `IX`) and stopwords drop
+  - a small glossary maps the event and place words the sources use to English: `moda haftaligi`, `неделя моды` and
+    `fashion week` all read `fashion week`; city stems (`Ташкентская`, `Toshkentda`) read the city
+  - names the glossary does not cover still match by trigram similarity in the store
+  - `aliases` keep the sources' names; `alias_keys` their keys
+  - places compare by `PlaceKey` stems: the key without place words and with vowel spellings folded (`o` reads `a`, `q`
+    reads `k`), so `Yunusobod tumani` and `Юнусабадский район` compare by stem; two place keys name one place when equal,
+    or when every word of the shorter one starts or is started by a word of the other, five letters or more; an empty
+    key never matches
 - Events (`SubjectResolver`): candidates are the container's events whose `name_key` or an alias key reaches the floor in
   pg_trgm similarity; a known different city or tier-1 domain rules one out; the same city and an edition overlap
   (dates within `EventDateWindowDays`, or the edition label's year) add 0.1 each. Roles: `announcement` creates or
   confirms occurrences (a predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only
   attach. An estimated date never overrides a stated one.
-- Cadence (`SubjectCadence`): from two or more stated starts; one `predicted` occurrence while the cadence's confidence
-  reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once that date has passed,
-  and none once both have passed. A real run replaces it. Resolution and merge recompute it, and the worker re-checks
-  stored predictions once a UTC day (`SubjectBroker.RollPredictionsAsync`), appending `occurrence.predicted` or
-  `occurrence.removed`.
+- Cadence (`SubjectCadence`): from two or more distinct stated starts, else `unknown`; one `predicted` occurrence while
+  the cadence's confidence reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once
+  that date has passed, and none once both have passed. A real run replaces it. Resolution and merge recompute it, and
+  the worker re-checks stored predictions once a UTC day (`SubjectBroker.RollPredictionsAsync`), each in its own
+  transaction under its container's lock, appending `occurrence.predicted` or `occurrence.removed`.
+  - the median gap picks the period: ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, each within its
+    configured tolerance; anything else is `irregular`
+  - confidence is the mean fit of every gap to the period (1 on the period, 0 at the tolerance's edge), scaled by the
+    sample: one gap counts ⅔, two ⅘, more approach 1
+  - the prediction is the last start plus the period in calendar units (a year, six months, three months, a month),
+    keeping the last run's length
 - Listings: the same post or the same `(post_source_id, external_key)` is an `update` on its listing; otherwise
-  `ListingIdentity` scores item identity, the same author (a hash of the post's author url, handle or name on its
-  source) adding 0.2. The same author's ad is an `update`, another author's an `announcement`; each relation keeps its
+  `ListingIdentity` scores item identity against the container's open listings of the same offer type and city (where
+  both are known), most recently seen first, the same author (a hash of the post's author url, handle or name on its
+  source) adding 0.2.
+  - a known fact that differs rules the pair out: offer type, category path (neither a prefix of the other), city,
+    district, rooms, area beyond the tolerance (5% by default), floor, floor count, building or year built
+  - each fact both sides know and share adds its weight: area 0.3, district 0.2, rooms 0.2, price band 0.15, building
+    0.15, floor 0.1, year built 0.1, city 0.05, category path 0.05, floor count 0.05
+  - a price outside the band (20% by default) beyond every offer of the listing, in the same currency and period, takes
+    0.2 off; with no shared currency and period the price adds nothing
+  - `facts.priceSpread` counts whole-unit prices only The same author's ad is an `update`, another author's an `announcement`; each relation keeps its
   own `offer` (author kind and key, price, link, source, external key, first seen), and `facts.priceSpread` keeps each
   author's latest price per currency and period, latest by the relation's last update.
 - Unsure (#9): a best candidate under `MinMatchConfidence`, or two within `AmbiguityMargin`, binds nothing and upserts a
@@ -54,5 +89,7 @@ never writes the post and never calls a model.
   key flags `name` / `no-name`. A later binding of the post closes its flags.
 - Corrections: `merge` folds one subject into another of the same type (relations, occurrences of the same edition,
   aliases, facts, keep-apart pairs) and marks it `merged_into`; `split` records a keep-apart pair, which a merge then
-  refuses, and resolution never binds a post to a subject kept apart from the one it is already bound to.
+  refuses, and resolution never binds a post to a subject kept apart from the one it is already bound to. An occurrence
+  of the same edition folds into the one that stays: its history joins, stated dates replace estimated ones, and a status
+  beyond `scheduled` carries over.
 - Facts keep no evidence quotes and no post text; the verbs print none.

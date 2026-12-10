@@ -7,8 +7,7 @@ internal static class BudgetCalculator
 {
     private const decimal MicroPerUsd = 1_000_000m;
 
-    /// <summary>Resolves the window a clock time falls in: from <see cref="ProcessingBudgetOptions.SinceUtc"/> with no end
-    /// when set, else the month that started on the latest cycle day at or before <paramref name="now"/>.</summary>
+    /// <summary>Resolves the window a time falls in: from <c>SinceUtc</c>, else the cycle's month.</summary>
     /// <param name="options">The guard's settings.</param>
     /// <param name="now">The time to place.</param>
     internal static BudgetWindow Window(ProcessingBudgetOptions options, DateTimeOffset now)
@@ -22,7 +21,7 @@ internal static class BudgetCalculator
         return new BudgetWindow(start, start.AddMonths(1));
     }
 
-    /// <summary>Names the state a spend is in: off without a limit, hard at the limit, soft at the soft threshold.</summary>
+    /// <summary>Names the state a spend is in: off, open, soft or hard.</summary>
     /// <param name="spentMicroUsd">The spend in the window.</param>
     /// <param name="limitMicroUsd">The hard cap, or none.</param>
     /// <param name="softMicroUsd">The soft threshold, or none.</param>
@@ -36,7 +35,7 @@ internal static class BudgetCalculator
         return softMicroUsd is { } soft && spentMicroUsd >= soft ? BudgetStatus.Soft : BudgetStatus.Open;
     }
 
-    /// <summary>Projects the spend of the whole monthly window at the pace so far: spent over elapsed, times the window's length.</summary>
+    /// <summary>Projects the monthly window's spend at the pace so far.</summary>
     /// <param name="spentMicroUsd">The spend in the window.</param>
     /// <param name="window">The window.</param>
     /// <param name="now">The time of the reading.</param>

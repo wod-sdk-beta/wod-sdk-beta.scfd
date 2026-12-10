@@ -25,9 +25,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The AI operator controls on the source host: <c>api/processing</c> re-runs, their status and eval sets for the
-/// operator only, each mirrored by a <c>processing</c> verb, and the AI module's own API mounted under <c>api/ai</c> for
-/// operators while shared AI is on. A scripted caller stands in for every provider.</summary>
+/// <summary>The AI operator controls on the source host: <c>api/processing</c>, its verbs and <c>api/ai</c>.</summary>
 public sealed class ProcessingRoutesTests
 {
     private const string OperatorKey = "hv_ProcessingRoutesOperator00000000";

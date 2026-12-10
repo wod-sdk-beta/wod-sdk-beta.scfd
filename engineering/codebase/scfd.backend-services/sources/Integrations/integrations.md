@@ -13,13 +13,7 @@ Both `Enabled` and `Captcha.Enabled` default to `false`.
   Proxy credentials stay in the proxy handler. The target and proxy must resolve
   to public addresses; the connection pins the validated proxy address.
 - A fixed proxy route (the inline `OlxProxy` or a fixed profile) keeps one guarded client, and so one connection pool,
-  for each source origin for the life of the process (`SharedProxyClients`): later fetches reuse its connections, which
-  core's handler recycles every two minutes, instead of paying a new TCP connection, `CONNECT`, proxy authentication
-  and TLS handshake. The client is keyed by the route and the proxy's effective settings (server, username, a hash of
-  the password): a change builds a new client, and the replaced one is kept until shutdown so a fetch still reading
-  through it is not cut off. The factory disposes every client at host shutdown. A fetch still takes its own lease and
-  checks the enabled switch, the route match, the profile and the destination, so a disabled integration goes direct on
-  its next fetch. A route that leases its IP from a broker builds a client for each lease and disposes it with the lease.
+  for each source origin for the life of the process; see § Fixed proxy clients.
 - A route with no account session and no caller jar reads a host's `robots.txt` once per route key and
   `RobotsCacheDuration`, not once per fetch (`IFetchTransportLease.IsRobotsCachedByRoute`); robots are per site, not per exit.
   See `packages/Module/Capabilities/capabilities.md`.
@@ -41,3 +35,21 @@ required public-target policy remotely.
 See `engineering/research/integration-providers.md` in this repository for the
 bridge protocol, credential setup and verified provider documentation. Unit
 tests use fake handlers and time; they make no provider calls.
+
+## Fixed proxy clients
+
+- `SharedProxyClients` keeps one guarded client for each fixed proxy route and source origin for the life of the
+  process: later fetches reuse its connections, which core's handler recycles every two minutes, instead of paying a
+  new TCP connection, `CONNECT`, proxy authentication and TLS handshake.
+- The client is keyed by the route and origin, and valid only for the proxy's effective settings (kind, server,
+  username, a hash of the password): a change builds a new client, and the replaced one is kept until shutdown so a
+  fetch still reading through it is not cut off.
+- Builds run one at a time, so concurrent first fetches share one client; a failed build caches nothing. A client is
+  shared by concurrent fetches.
+- A fetch still takes its own lease (`IntegrationFetchLease`) and checks the enabled switch, the route match, the
+  profile and the destination, so a disabled integration goes direct on its next fetch. Disposing the lease leaves the
+  shared client and its connections for the next fetch.
+- A client's handler is bound to the lease it is built from, so the shared client keeps a lease of its own, which no
+  fetch releases. `ConfiguredFetchTransportFactory` disposes every client and the lease behind it at host shutdown.
+- A route that leases its IP from a broker builds a client for each lease and disposes it with the lease; it is never
+  shared.

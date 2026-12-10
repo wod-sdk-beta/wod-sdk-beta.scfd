@@ -18,8 +18,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Integration.Catalog;
 
-/// <summary>A marketplace import for a site whose entry the instance turned off: the importer's capture is refused with
-/// <c>source-turned-off</c> and writes no capture, post or link; turning the entry on lets the same import through.</summary>
+/// <summary>A turned-off marketplace site refuses an import with <c>source-turned-off</c> and writes nothing.</summary>
 [Collection(PostSourceDeliveryCollection.Name)]
 public sealed class PostSourceCatalogImportTests
 {

@@ -15,11 +15,10 @@ public sealed record PostSourceProcessedQuery
     /// <summary>Gets the case-insensitive text to find in the post's title or text.</summary>
     public string? Search { get; init; }
 
-    /// <summary>Gets the selected values per filter key (<see cref="PostSourcePostFilterKeys"/>). Values in one key combine
-    /// with OR, keys with AND; an empty list means no filter, and an unknown key is ignored and echoed back.</summary>
+    /// <summary>Gets the selected values per filter key (<see cref="PostSourcePostFilterKeys"/>).</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Filters { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
-    /// <summary>Gets the order (<see cref="PostSourcePostSortType"/>), newest first; none means <see cref="PostSourcePostSortType.Posted"/>.</summary>
+    /// <summary>Gets the order (<see cref="PostSourcePostSortType"/>); none means <c>Posted</c>.</summary>
     public PostSourcePostSortType? SortType { get; init; }
 
     /// <summary>Gets the requested page size.</summary>
@@ -42,7 +41,7 @@ public sealed record PostSourceProcessedPage(IReadOnlyList<PostSourceProcessedPo
 /// <summary>Holds the rules every form of the processed read shares.</summary>
 public static class PostSourceProcessedQueryRules
 {
-    /// <summary>Holds the subject types a tags answer names beyond the post kinds; the type facet lists them after the kinds.</summary>
+    /// <summary>Holds the subject types a tags answer names beyond the post kinds.</summary>
     public static IReadOnlyList<string> UnclassifiedTypes { get; } = ["none", "unsure"];
 
     /// <summary>Builds the <c>NotFound</c> error of a post a source does not show as processed.</summary>

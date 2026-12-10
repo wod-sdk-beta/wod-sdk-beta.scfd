@@ -6,9 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>What an extraction prompt receives: the post's words phone-scrubbed, the quote corpus built from the same scrubbed text,
-/// and for a listing the three variables an OLX ad fills (<c>attributes</c>, <c>section</c>, <c>seller</c>) and an Afisha post
-/// leaves empty. The listings and numbers are invented.</summary>
+/// <summary>What an extraction prompt receives: scrubbed words, the quote corpus and a listing's variables.</summary>
 public sealed class PostExtractionContentTests
 {
     private static readonly ExtractionTags Listing = new("listing", [new PostTagsDomain("real-estate", true)], null, "evergreen", null);

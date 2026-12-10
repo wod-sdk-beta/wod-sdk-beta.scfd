@@ -20,8 +20,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Registration;
 
-/// <summary>The registry over a real store: the rows the schema's constraints accept, and the key store core's scheme
-/// reads.</summary>
+/// <summary>The registry over a real store: rows the schema accepts, and the key store core's scheme reads.</summary>
 public sealed class ModuleRegistrationStoreTests
 {
     private const string OperatorKey = "hv_IntegrationOperatorKey0000000000";

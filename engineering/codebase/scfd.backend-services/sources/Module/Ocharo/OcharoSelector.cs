@@ -38,16 +38,8 @@ public sealed record OcharoSelector
     public static OcharoSelector Current { get; } = Load();
 
     /// <summary>Resolves the selector against the provisioned post publishers.</summary>
-    /// <remarks>
-    /// - A selector following the whole registry uses any listed entries as per-publisher context overrides.
-    /// - Every resolved reference carries the registry's <c>postPublisher</c> ID and <c>sourceName</c>.
-    /// </remarks>
-    /// <param name="publishers">The post publishers of the Ocharo container; a publisher is matched by its key, the
-    /// registry's publisher id, never by name.</param>
-    /// <returns>The selector to subscribe with. A listed selector binds the publishers <see cref="PostSources"/> list, in that
-    /// order, and answers a validation error naming the first one the container lacks. A selector that follows the
-    /// registry binds every provisioned publisher in registry rank order, skips a listed one that is not provisioned and
-    /// answers a validation error when the container holds none.</returns>
+    /// <param name="publishers">The container's post publishers, matched by key, never by name.</param>
+    /// <returns>The selector to subscribe with, or a validation error naming a publisher the container lacks.</returns>
     public Result<SubscriptionSelector> Resolve(IReadOnlyList<PostPublisherModel> publishers)
     {
         ArgumentNullException.ThrowIfNull(publishers);

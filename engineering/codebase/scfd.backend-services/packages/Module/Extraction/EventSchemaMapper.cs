@@ -9,8 +9,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <summary>Maps an extracted event into the deterministic consumer payload without inventing missing fields.</summary>
 public static class EventSchemaMapper
 {
-    /// <summary>Holds the payload's wire options: camelCase names and camelCase string enums, keeping nulls, so an absent
-    /// value reads as an explicit null.</summary>
+    /// <summary>Holds the payload's wire options: camelCase names and enums, keeping nulls.</summary>
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         Converters = { new StrictEnumConverter(JsonNamingPolicy.CamelCase) },
@@ -18,9 +17,7 @@ public static class EventSchemaMapper
 
     /// <summary>Maps an event envelope into <c>wow2.event.v1</c>, or returns null for another post kind.</summary>
     /// <param name="envelope">The deterministic base-envelope reading.</param>
-    /// <returns>The event schema, title, the machine English title when the post-tags pass wrote one, description, dates
-    /// with their certainty, the stated application deadlines, organizer, place, offers, source structure, the event kind
-    /// a done <c>extract-event</c> answer names, and the mapping stamp that names the versions which produced it.</returns>
+    /// <returns>The <c>wow2.event.v1</c> payload.</returns>
     public static JsonElement? Map(PostEnvelope envelope)
     {
         if (envelope.Type != PostType.Event) return null;
@@ -59,15 +56,13 @@ public static class EventSchemaMapper
         return JsonSerializer.SerializeToElement(payload, Options);
     }
 
-    /// <summary>Reads the English title the post-tags pass wrote beside the post, trimmed; null when the post has none.
-    /// <c>titles</c> is absent from the payload then, never empty, so a post without tags keeps its earlier bytes.</summary>
+    /// <summary>Reads the English title the post-tags pass wrote, trimmed; null when the post has none.</summary>
     private static string? EnglishTitle(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
         && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String
         && title.GetString()?.Trim() is { Length: > 0 } english ? english : null;
 
-    /// <summary>Renders the first date of a role as <c>{ value, precisionLevel, certaintyType }</c>; <c>certaintyType</c> is
-    /// <c>stated</c> for a date the post states and <c>estimated</c> for one the extraction pass estimated.</summary>
+    /// <summary>Renders the first date of a role as <c>{ value, precisionLevel, certaintyType }</c>.</summary>
     private static object? Date(PostEnvelope envelope, DateRoleType role)
     {
         var date = envelope.Dates.FirstOrDefault(value => value.RoleType == role);
@@ -77,8 +72,7 @@ public static class EventSchemaMapper
         };
     }
 
-    /// <summary>Lists the stated application deadlines, empty when none is stated. An envelope extracted before deadlines
-    /// were typed reads them from its reader namespace, which the projection only copies.</summary>
+    /// <summary>Lists the stated application deadlines, empty when none is stated.</summary>
     private static object[] Deadlines(PostEnvelope envelope)
     {
         var dates = envelope.Dates.Where(value => value.RoleType == DateRoleType.Deadline).ToList();

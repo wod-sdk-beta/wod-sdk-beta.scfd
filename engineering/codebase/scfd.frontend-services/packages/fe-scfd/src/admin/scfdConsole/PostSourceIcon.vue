@@ -6,12 +6,7 @@ import { imageSrcOf, readMethodOf, readMethodTitleOf } from './PostSourceWords';
 import { usePostSourceImages } from './UsePostSourceImages';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * How a source is read — its website, Telegram, Instagram or a branch — as a glyph on a soft tile. `bare` drops the
- * tile for a menu row. Set `decorative` when nearby text already identifies the source type. The glyph is read-only, so
- * it is never a tab stop (a 13px target a finger cannot hit, often inside a link): a screen reader gets its `sr-only`
- * label and a mouse gets the tooltip.
- */
+/** How a source is read — its website, Telegram, Instagram or a branch — as a glyph on a soft tile; `bare` drops it. */
 defineOptions({ name: 'PostSourceIcon' });
 const props = withDefaults(
   defineProps<{

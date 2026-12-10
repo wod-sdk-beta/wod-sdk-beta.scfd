@@ -17,13 +17,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
-/// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake: an event searched
-/// with its years, its occurrences by year, a year's posts across sources page by page, the calendar with the predicted
-/// run, and the change feed's opaque, replaying cursor — each over the instance's one shared pool.</summary>
-/// <remarks>Each case makes its own sources, saves posts through <see cref="Posts"/>, and seeds two
-/// subjects through <see cref="SeedAsync"/>: Visa Fashion Week (2023 and 2024 held, 2025 scheduled, 2026 predicted;
-/// five posts from two sources, one of 2022 about no occurrence) and Samarkand Craft Fair (2025, one post). The change
-/// feed case seeds a bare marker subject before them, to find the feed's head.</remarks>
+/// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake.</summary>
+/// <remarks>Each case makes its own sources and seeds two subjects through <see cref="SeedAsync"/>.</remarks>
 public abstract class SubjectsBrokerConformance
 {
     private readonly string run = Guid.NewGuid().ToString("N")[..8];
@@ -47,11 +42,11 @@ public abstract class SubjectsBrokerConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
-    /// <summary>Writes a subject into the implementation's store as resolution would, with its creation events.</summary>
+    /// <summary>Writes a subject into the store as resolution would, with its creation events.</summary>
     /// <param name="seed">The subject, its occurrences and its bound posts.</param>
     protected abstract Task SeedAsync(SubjectSeed seed);
 
-    /// <summary>A search finds the event by name with the years it has something for, the predicted one marked.</summary>
+    /// <summary>A search finds the event by name with the years it covers, the predicted one marked.</summary>
     [Fact]
     public async Task Search_ShouldReturnTheEventWithItsYearsAndCounts()
     {
@@ -109,7 +104,7 @@ public abstract class SubjectsBrokerConformance
         Error(await Subjects.GetAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>A year's posts come from every source, newest posted first, page by page; a role keeps its posts only.</summary>
+    /// <summary>A year's posts come from every source, newest first, page by page; a role filters them.</summary>
     [Fact]
     public async Task ListPosts_ShouldPageAYearsPostsAcrossPostSources()
     {
@@ -177,7 +172,7 @@ public abstract class SubjectsBrokerConformance
             .Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>The change feed pages in log order with an opaque cursor; an old cursor replays, the last one stays put.</summary>
+    /// <summary>The change feed pages in log order by an opaque cursor; an old one replays.</summary>
     [Fact]
     public async Task PullEvents_ShouldPageAndReplay_WithAnOpaqueCursor()
     {
@@ -303,10 +298,7 @@ public abstract class SubjectsBrokerConformance
         return Value(await Posts.SaveCaptureAsync(source.Id, null, capture, envelope)).Post.Id;
     }
 
-    /// <summary>Seeds a bare marker subject and reads the change feed until it shows and the feed ends, so a case that reads
-    /// from the returned cursor sees only its own changes. The feed's end alone is not its head: the module holds a
-    /// committed change back while an older write is open in any database of its PostgreSQL server, such as a parallel
-    /// suite's, so an earlier case's changes would show after the cursor.</summary>
+    /// <summary>Seeds a bare marker subject and reads the change feed until its head is found.</summary>
     private async Task<string?> FeedHeadAsync()
     {
         var marker = new SubjectSeed { Name = $"Feed marker {run}", SeenAtUtc = Clock.GetUtcNow() };

@@ -18,8 +18,7 @@ using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The hosts refuse a comma-combined or numeric value for an enum without <c>[Flags]</c>, in a body and in a query,
-/// with a 400 and nothing stored; a single name still binds.</summary>
+/// <summary>The hosts refuse a combined or numeric non-<c>[Flags]</c> enum value, in a body or query: 400.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 {

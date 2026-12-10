@@ -17,7 +17,9 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
 - Stable values: a fixed clock (`2026-11-10T09:00Z`, one minute per write); every Guid becomes
   `00000000-0000-7000-8000-0000000000NN` by first appearance, one numbering across the folder in file order;
   `itemId` is recomputed by the writer's rule `sha256("{postId:N}:{revision}:{type}")`; a cursor keeps
-  `base64("{subscription:N}:{tx}:{row}")` with the transaction id as its ordinal. Nothing else is touched.
+  `base64("{subscription:N}:{tx}:{row}")` with the transaction id as its ordinal, its row id as served, and equal cursors
+  stay equal. Nothing else is touched: everything else stays byte for byte, and replacement strings are encoded with the
+  host's own JSON options (`ContractNormalizer`).
 - `05-lifecycle` carries the post and link lifecycle a step emits; `post.relisted`, `pipeline.run` and
   `pipeline.health` have no producer yet. `08-purged` is a reserved type inserted with the writer's columns, no
   payload, revision + 1. `09-deadline` is a Craftfair-shaped call whose `deadlines` lists its closed application
@@ -26,10 +28,18 @@ Golden pages of SCFD's pull wire. `wow2.event.v1/` holds `GET api/subscriptions/
   answered by the scripted caller: `post.new` without `starts`, the tags' revision (no `kind` yet), the `extract-event`
   revision with `starts.certaintyType=estimated` at month precision (kind `runway`, the answer's format), and a later
   capture stating the day as `starts.certaintyType=stated`. Every `starts` and `ends` carries `certaintyType` since S17.
-- `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice; case
-  11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
+- `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice, each
+  title passing the filter; case 11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
   left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the subject type
   (`11`, `12`). Events reads the record's own `kind` and its filter, never a verdict.
+- `07-afisha-place` plays an afisha place before and after the city fix, through the real `RulesPostExtractor`.
+- `09-deadline`: the extractor types the reader namespace's closed application deadline, and the event carries it in
+  `deadlines` beside the untouched `craftfair` namespace; `CraftfairCaptureReader` writes the event span, the call's
+  deadline, the printed deadline and the status badge in that namespace.
+- `10-unmatched`: Events holds the event the delivered post made.
+- `12-english-title`: a Russian post arrives untitled in English; its tags pass writes a title and a domain off the wanted
+  pair, so `titles` appears with the tags' revision; a later capture changes the Russian title and the English one stays,
+  because the tags stay on the post until a new answer replaces them.
 - `13-image-copied` is a `post.new` whose post carries two images, the first already copied into Files: `media[0].fileRef` is
   the copy's file id and `media[1].fileRef` stays `null`; each `url` stays the source link. Every other page's media shows
   `fileRef: null`, since no copy exists for it.
@@ -129,7 +139,8 @@ to the folder). The existing channel files keep their bytes; Events copies the f
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wow2.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
   `domains [style-fashion]`, one include ref to the container's post publisher with context `{"defaultKind":"exhibition"}`;
-  one container, one publisher, one source.
+  one container, one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses
+  that matter to the wire.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as
   the tags overlay writes it) arrives as `post.new`, reason `ingest`, `match {selectorVersion 1, verdictType match, clauses
   [type:event, domain:style-fashion]}`, and `data.context` is `{catalog, defaultKind}`.
@@ -140,4 +151,6 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 - Stable values: the channel pages' rule with its own clock (`2026-11-20T09:00Z`, one minute per write) and its own Guid
   numbering from `…01`, and the item id of a change by the writer's selector rule,
   `sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")`; `01` keeps the ingest rule
-  `sha256("{postId:N}:{revision}:{type}")`. The folder's normalizer lives in the same test file.
+  `sha256("{postId:N}:{revision}:{type}")`. The folder keeps its own numbering and normalizer, in the same test file: the
+  channel pages' normalizer takes only the ingest `itemId` form, and a served `itemId` that follows neither the ingest form
+  nor the `:s{selectorVersion}` form fails the run.

@@ -47,8 +47,7 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     }
 
     /// <inheritdoc />
-    /// <remarks>Each catalog implies <c>listing</c> and <c>real-estate/apartments</c>, as Realt24's do, so a post it supplies is
-    /// tagged in code, not by a model.</remarks>
+    /// <remarks>Each catalog implies <c>listing</c> and <c>real-estate/apartments</c>, tagged in code.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
     {
         return
@@ -71,8 +70,7 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     }
 
     /// <inheritdoc />
-    /// <remarks>Each catalog item already carries the whole listing, photos included, while the API's single-listing
-    /// response leaves the photos out, so the catalog page is both the enumeration and the capture.</remarks>
+    /// <remarks>The catalog page is both enumeration and capture, because its items carry the photos.</remarks>
     public AdapterDescriptor Describe(PostSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };

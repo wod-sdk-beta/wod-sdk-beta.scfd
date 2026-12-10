@@ -12,17 +12,12 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 /// <summary>Adds registry brokers and named collection pipelines to a Sources registration.</summary>
 public static class SourceCollectionBuilderExtensions
 {
-    /// <summary>Registers a registry's broker as a singleton, keyed <see cref="ISourceCollectionBroker"/> under
-    /// <paramref name="key"/>, in the enumerable of every broker and as each
-    /// <see cref="ISourceCollectionBroker{TRequest}"/> it implements.</summary>
+    /// <summary>Registers a registry's broker as a keyed singleton and as each typed broker it implements.</summary>
     /// <typeparam name="TBroker">The registry's static or browser-rendered broker.</typeparam>
     /// <param name="builder">The Sources registration.</param>
-    /// <param name="key">The registry's key, equal to the broker's <see cref="ISourceCollectionBroker.SourceKey"/>.</param>
+    /// <param name="key">The registry's key, equal to the broker's <c>SourceKey</c>.</param>
     /// <returns>The same builder.</returns>
-    /// <remarks>A browser-rendered broker also registers <see cref="RenderedPageCollector"/>, which needs an <c>IBrowserRenderer</c>:
-    /// without one the container fails validation. A second registration of a key adds nothing. Each typed interface
-    /// resolves to the same singleton as the key and is added only while the container has none for its request type, so the
-    /// first broker of a request type wins; a later one stays reachable by its key.</remarks>
+    /// <remarks>A browser-rendered broker needs an <c>IBrowserRenderer</c>, or container validation fails.</remarks>
     public static SourceCollectionBuilder AddSourceCollectionBroker<TBroker>(this SourceCollectionBuilder builder, string key)
         where TBroker : class, ISourceCollectionBroker
     {
@@ -44,18 +39,13 @@ public static class SourceCollectionBuilderExtensions
         return builder;
     }
 
-    /// <summary>Registers a named pipeline: its options (code, then the section <c>Sources:Pipelines:{name}</c>), its handler
-    /// (scoped, one per run), the in-memory checkpoint repository unless the host registered one, and the runner.</summary>
+    /// <summary>Registers a named pipeline: its options, handler, checkpoint repository and runner.</summary>
     /// <typeparam name="THandler">The product's handler of each new or changed ad.</typeparam>
     /// <param name="builder">The Sources registration.</param>
     /// <param name="name">The pipeline's name, unique in the container.</param>
     /// <param name="configure">The pipeline's broker key, request, page limit, detail reads and interval.</param>
     /// <returns>The same builder.</returns>
-    /// <remarks>
-    /// - Set a page limit of 1 to 1,000.
-    /// - Set an automatic run interval of at least one minute, or omit it for on-demand runs.
-    /// - The catalog request comes from code. The configuration section can override the other options.
-    /// </remarks>
+    /// <remarks>Page limit 1 to 1,000; run interval of one minute or more, or omitted for on-demand runs.</remarks>
     /// <exception cref="InvalidOperationException">A pipeline of the same name is already registered.</exception>
     public static SourceCollectionBuilder AddPipeline<THandler>(this SourceCollectionBuilder builder, string name,
         Action<SourceCollectionPipelineOptions> configure)

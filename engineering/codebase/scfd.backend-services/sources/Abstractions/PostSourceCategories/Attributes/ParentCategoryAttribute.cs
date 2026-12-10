@@ -1,13 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 
 /// <summary>Declares the parent of an internal category.</summary>
-/// <remarks>
-/// - Goes on a member of a registry's internal category enum, such as <c>OlxInternalCategoryType</c>; a top category carries
-///   none, and a member of an external enum must not carry it.
-/// - The argument is typed <see cref="object"/> to keep a call site short,
-///   <c>[ParentCategory(OlxInternalCategoryType.RealEstate)]</c>; <see cref="PostSourceCategories{TExternal, TInternal}"/>
-///   checks at construction that it is a defined member of the registry's internal enum.
-/// </remarks>
+/// <remarks>Goes on a member of a registry's internal category enum; a top category carries none.</remarks>
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
 public sealed class ParentCategoryAttribute : Attribute
 {

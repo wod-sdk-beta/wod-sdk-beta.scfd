@@ -198,8 +198,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         return client;
     }
 
-    // The test starts at the validated-principal boundary. SignInAsync uses the actual BFF cookie events,
-    // PostgreSQL session repository, protection and CSRF; no production route or authentication bypass is added.
+    // The test starts at the validated-principal boundary through the real BFF cookies, session store and CSRF.
     private Task<HttpClient> SessionAsync(Guid organization, params string[] scopes) =>
         SessionAsync(organization, scopes, Guid.NewGuid().ToString("D"));
 

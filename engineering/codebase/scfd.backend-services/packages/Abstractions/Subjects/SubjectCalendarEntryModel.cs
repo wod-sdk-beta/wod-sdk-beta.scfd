@@ -20,7 +20,7 @@ public sealed record SubjectCalendarEntryModel
     /// <summary>Gets how often it runs.</summary>
     public required CadenceType CadenceType { get; init; }
 
-    /// <summary>Gets the occurrence; <see cref="OccurrenceModel.IsPredicted"/> marks one no source has announced yet.</summary>
+    /// <summary>Gets the occurrence, predicted ones marked by <see cref="OccurrenceModel.IsPredicted"/>.</summary>
     public required OccurrenceModel Occurrence { get; init; }
 
     /// <summary>Gets how many surviving posts are about the occurrence.</summary>

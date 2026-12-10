@@ -9,7 +9,6 @@ public sealed record PostRevisionModel
     /// <summary>Gets when the post reached it (UTC).</summary>
     public required DateTimeOffset At { get; init; }
 
-    /// <summary>Gets the top-level base field names whose value changed, or <see cref="PostRevisionConstants.Created"/>
-    /// alone for the first revision; empty when only the post's state or provenance moved.</summary>
+    /// <summary>Gets changed base fields; <see cref="PostRevisionConstants.Created"/> on the first revision.</summary>
     public required IReadOnlyList<string> UpdatedFields { get; init; }
 }

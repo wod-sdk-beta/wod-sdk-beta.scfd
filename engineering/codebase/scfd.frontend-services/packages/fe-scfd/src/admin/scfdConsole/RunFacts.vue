@@ -8,10 +8,7 @@ import { durationWords, TriggerWords } from './PipelineSchedule';
 import type { ConsolePlace } from './ScfdConsole';
 import { agoOf, dateTimeOf } from './PostSourceWords';
 
-/**
- * A run's facts in the figures row every run surface shares: when it ran (when it was queued, until it starts), how
- * long it took, what queued it and what it did. `to` links the time to the run; `compact` leaves out the requests.
- */
+/** A run's facts in the figures row every run surface shares: when, how long, what queued it, what it did. */
 defineOptions({ name: 'RunFacts' });
 const props = defineProps<{
   run: RunModel;

@@ -8,9 +8,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <summary>Registers the subject layer over an existing SCFD module.</summary>
 public static class ScfdSubjectsServiceCollectionExtensions
 {
-    /// <summary>Adds the read contract <see cref="ISubjectsBroker"/> — search, a subject's years and posts, the calendar
-    /// and the change feed — over the subject layer's tables; it needs no options and reads nothing while the layer is
-    /// off.</summary>
+    /// <summary>Adds <see cref="ISubjectsBroker"/>, the subject read contract; needs no options.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdSubjectReads(this IServiceCollection services)
@@ -21,8 +19,7 @@ public static class ScfdSubjectsServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Adds <see cref="ISubjectBroker"/> and the reads of <see cref="AddScfdSubjectReads"/>; starts no work. A
-    /// done extraction queues resolution only while <see cref="SubjectOptions.Enabled"/> is set.</summary>
+    /// <summary>Adds <see cref="ISubjectBroker"/> and <see cref="AddScfdSubjectReads"/>; starts no work.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The options builder, through which the host binds <see cref="SubjectConstants.SectionName"/>.</returns>
     public static OptionsBuilder<SubjectOptions> AddScfdSubjects(this IServiceCollection services)
@@ -49,8 +46,7 @@ public static class ScfdSubjectsServiceCollectionExtensions
                 && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Subjects intervals must be positive; a lease lasts 10 seconds or more.");
     }
 
-    /// <summary>Opts into the background worker that drains the resolution queue; it idles unless the layer is enabled and
-    /// the engine worker (<c>Scfd:Worker:Enabled</c>) is enabled.</summary>
+    /// <summary>Opts into the worker that drains the resolution queue; idle unless the layer is enabled.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdSubjectsWorker(this IServiceCollection services)

@@ -10,12 +10,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Represents one claimed queue row; its lease owner and the queue time it was claimed at fence its settle.</summary>
+/// <summary>Represents one claimed queue row; its lease owner and queue time fence its settle.</summary>
 internal sealed record SubjectClaim(Guid PostId, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt);
 
-/// <summary>Holds the subject layer's SQL over <c>scfd.subjects</c>, <c>scfd.subject_occurrences</c>,
-/// <c>scfd.subject_relations</c>, <c>scfd.subject_keep_apart</c>, <c>scfd.subject_flags</c> and the
-/// <c>subject-resolve</c> kind of <c>scfd.post_work</c>.</summary>
+/// <summary>Holds the subject layer's SQL: its tables and the <c>subject-resolve</c> queue kind.</summary>
 internal static class PostgresSubjectRepository
 {
     private const string SubjectColumns = """
@@ -60,7 +58,7 @@ internal static class PostgresSubjectRepository
             reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? AuthorKey(id, author) : null);
     }
 
-    /// <summary>Hashes an author's url, handle or name on one source, so offers compare authors without keeping them.</summary>
+    /// <summary>Hashes an author's url, handle or name on a source, so authors compare without being stored.</summary>
     internal static string AuthorKey(Guid postSourceId, string author) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{postSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
 
@@ -144,7 +142,7 @@ internal static class PostgresSubjectRepository
         connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
             ct, ("from", fromOccurrence), ("to", toOccurrence));
 
-    /// <summary>Moves the relations of a merged-away subject to its target, dropping those of posts the target already has.</summary>
+    /// <summary>Moves a merged subject's relations to its target, dropping posts the target already has.</summary>
     /// <returns>The number of relation rows the move deleted and updated.</returns>
     internal static Task<int> MoveRelationsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
         CancellationToken ct) =>
@@ -153,7 +151,7 @@ internal static class PostgresSubjectRepository
             UPDATE scfd.subject_relations SET subject_id=@into WHERE subject_id=@from
             """, ct, ("from", fromId), ("into", intoId));
 
-    /// <summary>Repoints what still names a merged-away subject at its target: open flags, kept-apart pairs and earlier merges.</summary>
+    /// <summary>Repoints open flags, kept-apart pairs and earlier merges from a merged subject to its target.</summary>
     internal static Task<int> RedirectMergedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
         DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -167,7 +165,7 @@ internal static class PostgresSubjectRepository
             UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
             """, ct, ("from", fromId), ("into", intoId), ("now", now));
 
-    /// <summary>Reads the open event subjects with a stored prediction that lies before <paramref name="today"/>, in id order.</summary>
+    /// <summary>Reads open event subjects predicted before <paramref name="today"/>, in id order.</summary>
     internal static async Task<List<Guid>> ReadStalePredictionsAsync(NpgsqlDataSource dataSource, DateOnly today, CancellationToken ct)
     {
         var stale = new List<Guid>();
@@ -184,8 +182,7 @@ internal static class PostgresSubjectRepository
         return stale;
     }
 
-    /// <summary>Reads open event subjects of a container whose name or an alias is similar to one of the keys, with the
-    /// best trigram similarity, at least <paramref name="floor"/>, best first.</summary>
+    /// <summary>Reads open event subjects similar to a key by <paramref name="floor"/> or more, best first.</summary>
     internal static async Task<List<(SubjectEntity Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
     {
@@ -206,8 +203,7 @@ internal static class PostgresSubjectRepository
         return candidates;
     }
 
-    /// <summary>Reads open listing subjects of a container that could offer the same thing: the same offer type and
-    /// city where both are known, most recently seen first.</summary>
+    /// <summary>Reads open listing subjects that could offer the same thing, most recently seen first.</summary>
     internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string? offerType, string? cityKey, CancellationToken ct)
     {
@@ -259,8 +255,7 @@ internal static class PostgresSubjectRepository
         return authored;
     }
 
-    /// <summary>Reads every offer of a listing with its post, least recently updated first, so each author's last offer is
-    /// the one they updated last.</summary>
+    /// <summary>Reads every offer of a listing with its post, least recently updated first.</summary>
     internal static async Task<List<(Guid PostId, JsonObject Offer)>> ReadOffersAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid subjectId, CancellationToken ct)
     {
@@ -324,8 +319,7 @@ internal static class PostgresSubjectRepository
             ("confidence", subject.CadenceConfidence), ("first", subject.FirstSeenAt), ("last", subject.LastSeenAt), ("merged", subject.MergedInto),
             ("now", now));
 
-    /// <summary>Writes the occurrences that changed: inserts those <paramref name="changes"/> added, updates those it changed,
-    /// deletes those it removed.</summary>
+    /// <summary>Writes the occurrence changes: inserts the added, updates the changed, deletes the removed.</summary>
     internal static async Task SaveOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         IEnumerable<OccurrenceEntity> occurrences, OccurrenceChanges changes, DateTimeOffset now, CancellationToken ct)
     {
@@ -346,7 +340,7 @@ internal static class PostgresSubjectRepository
                 ("history", occurrence.History.ToJsonString()), ("now", now));
     }
 
-    /// <summary>Binds a post to a subject, or updates its binding, and drops the post's other bindings for the use case.</summary>
+    /// <summary>Binds or rebinds a post to a subject, dropping its other bindings for the use case.</summary>
     internal static async Task BindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, Guid subjectId,
         Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
@@ -374,14 +368,8 @@ internal static class PostgresSubjectRepository
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
             """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
 
-    /// <summary>Queues a post's resolution for its content inside the extraction's transaction; a waiting row takes newer
-    /// content and starts its attempts over.</summary>
-    /// <remarks>
-    ///   - a <paramref name="runId"/> (a re-run) re-arms the row even for the same content and stamps the run, so the re-run's
-    ///     answer is resolved and the run's progress waits for it
-    ///   - a row a worker holds keeps its lease; the re-queue moves <c>queued_at</c> past the claimed one, so the worker's
-    ///     settle leaves the row for the next claim
-    /// </remarks>
+    /// <summary>Queues a post's resolution for its content inside the extraction's transaction.</summary>
+    /// <remarks>Pass the run id of a re-run so it re-arms the row and the run's progress waits for it.</remarks>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
         connection.ExecuteAsync(transaction, """
@@ -417,9 +405,7 @@ internal static class PostgresSubjectRepository
         return claims;
     }
 
-    /// <summary>Settles a claimed row while the claim still holds it: a finished or moot resolution deletes it, a failure sets
-    /// the retry time and error, and the lease is released. A row re-queued during the claim (a later <c>queued_at</c>) stays,
-    /// released; a row another worker re-claimed after the lease ran out is left alone.</summary>
+    /// <summary>Settles a claimed row while its claim holds: deletes it when done, else schedules a retry.</summary>
     internal static async Task SettleAsync(NpgsqlDataSource dataSource, SubjectClaim claim, bool done, DateTimeOffset? retryAt, string? error,
         CancellationToken ct)
     {
@@ -434,8 +420,7 @@ internal static class PostgresSubjectRepository
             ("retry", retryAt), ("error", error), ("owner", claim.Owner), ("queued", claim.QueuedAt));
     }
 
-    /// <summary>Queues stored posts whose current content has a done extraction answer and neither a relation nor a flag
-    /// for it; a waiting row is re-armed unless a worker holds it.</summary>
+    /// <summary>Queues posts with a done answer and no relation or flag; a waiting row is re-armed.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);

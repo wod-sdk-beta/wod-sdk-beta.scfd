@@ -37,7 +37,7 @@ public sealed record Capture
     /// <remarks>Uses BCP 47, including the script where relevant, such as <c>uz-Latn</c> or <c>uz-Cyrl</c>.</remarks>
     public string? Locale { get; init; }
 
-    /// <summary>Gets an exact cross-link key: a forward origin, a declared canonical URL, a JSON-LD <c>@id</c>.</summary>
+    /// <summary>Gets an exact cross-link key: a forward origin, a canonical URL or a JSON-LD <c>@id</c>.</summary>
     public string? OriginKey { get; init; }
 
     /// <summary>Gets how the link shows its post.</summary>

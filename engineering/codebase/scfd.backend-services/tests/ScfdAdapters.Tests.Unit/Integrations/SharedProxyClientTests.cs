@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Http.Safety;
 
 namespace ScfdAdapters.Tests.Unit.Integrations;
 
-/// <summary>A fixed proxy route keeps one guarded client, and so one connection pool, for the process; every per-fetch check still
-/// runs, and a route that leases its IP from a broker keeps a client for each lease.</summary>
+/// <summary>A fixed proxy route keeps one guarded client for the process; a leased route keeps one per lease.</summary>
 public sealed class SharedProxyClientTests
 {
     private static readonly Uri Www = new("https://www.olx.uz/apartments");
@@ -232,8 +231,7 @@ public sealed class SharedProxyClientTests
         {
             host.Options.OlxProxy = new ProxyConnectionOptions { Server = "https://proxy.example.test:443" };
         }
-        // The core handler is bound to the lease it is built from; the resolver sends every destination to a non-public address, so
-        // a request that passes the lease check stops at the address check instead.
+        // The handler is bound to its lease; a non-public resolver makes the address check stop the request.
         var routes = new ConfiguredFetchTransportFactory(host.Http, Options.Create(host.Options), host.Sessions,
             new GuardedProxyClientFactory(new LoopbackResolver()), new OutboundProxyBroker(host.Http, host.Clock), host.Clock);
         var clients = new List<HttpClient>();

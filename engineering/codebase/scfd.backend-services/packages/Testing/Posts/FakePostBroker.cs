@@ -233,8 +233,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
     }).ToArray() };
 
-    /// <summary>Records the post's current revision: <c>created</c> when <paramref name="before"/> is null, else the
-    /// top-level base fields that differ from it.</summary>
+    /// <summary>Records the post's revision: <c>created</c> when new, else its changed top-level base fields.</summary>
     private void Record(Guid postId, PostEnvelope? before)
     {
         var post = posts[postId];

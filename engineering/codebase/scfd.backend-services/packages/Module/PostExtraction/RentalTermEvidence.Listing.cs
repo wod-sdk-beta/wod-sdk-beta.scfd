@@ -2,20 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>The evidence check of <c>extract-listing@2</c>'s five rental terms: the four of <c>rental-terms@2</c> read through
-/// the same per-term rules (<c>RentalTermEvidence.cs</c>, unchanged) and the commission.</summary>
-/// <remarks>
-///   - the terms carry lowercase currency and unit enums; each claim is mapped to the version-2 value it states, and a value the
-///     version-2 rules cannot read (an <c>unsure</c> currency next to a quote that names one, an hour or <c>unsure</c> unit, an
-///     <c>unsure</c> billing) turns its term unknown, with a flag, like any quote that fails
-///   - the text a quote may come from is the caller's: the title, the text and the attribute lines, each its own source
-///   - a commission is an amount in a currency, a percent or a multiple of the rent; <c>absent</c> needs "no commission", "0%" or
-///     a cue followed by "no"; a present commission with no stated size needs a word that says it is charged or required
-/// </remarks>
+/// <summary>Checks the five rental terms of <c>extract-listing@2</c>, term by term.</summary>
+/// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
 internal static partial class RentalTermEvidence
 {
-    /// <summary>Checks each term of <paramref name="answer"/> on its own: a term whose claims fail becomes unknown, and its field
-    /// name (<c>deposit</c>, <c>minimumStay</c>, <c>advanceRent</c>, <c>utilities</c>, <c>commission</c>) is listed as rejected.</summary>
+    /// <summary>Checks each term of <paramref name="answer"/> on its own; a failing term becomes unknown.</summary>
     /// <param name="answer">The model's terms.</param>
     /// <param name="description">The text the quotes must come from.</param>
     /// <param name="visibleLength">How much of <paramref name="description"/> the model read.</param>
@@ -40,7 +31,7 @@ internal static partial class RentalTermEvidence
 
     private static bool IsCommission(ListingCommission value, string quote, Regex cue)
     {
-        // A keycap is a digit followed by presentation marks. Compare its numeric value without changing the stored quote.
+        // A keycap is a digit plus presentation marks; compare its numeric value, keep the stored quote.
         quote = KeycapDigitSuffix().Replace(quote, string.Empty);
 
         if (value.Percent is { } percent)
@@ -60,7 +51,7 @@ internal static partial class RentalTermEvidence
         return IsPayment(value.Amount, CurrencyName(value.CurrencyType), value.RentMultiple, quote, cue, conventionalUnits: true);
     }
 
-    /// <summary>Maps a term's claims to the shared version-2 value types; null when one claim holds a value they cannot read.</summary>
+    /// <summary>Maps a term's claims to the version-2 value types; null when one claim cannot be read.</summary>
     private static RentalTerm<TTo>? MapTerm<TFrom, TTo>(RentalTerm<TFrom>? term, Func<TFrom, TTo?> map)
         where TFrom : class
         where TTo : class
@@ -114,8 +105,7 @@ internal static partial class RentalTermEvidence
         _ => null,
     };
 
-    /// <summary>Names a currency enum as the version-2 check reads it; <c>unsure</c> and none read as no currency, which only a
-    /// quote that names none can back.</summary>
+    /// <summary>Names a currency as version 2 reads it; <c>unsure</c> and none read as no currency.</summary>
     private static string? CurrencyName(ListingCurrencyType? currency) => currency switch
     {
         ListingCurrencyType.Usd => "USD",

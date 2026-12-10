@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Holds the read SQL of the event match lookup: the post text its advice cites and the event subjects close to a post's
-/// evidence.</summary>
+/// <summary>Holds the read SQL of the event match lookup: cited post text and near event subjects.</summary>
 internal static class PostgresEventMatchRepository
 {
     /// <summary>Holds the longest allowed evidence text length, in characters.</summary>

@@ -22,8 +22,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>Provisions a marketplace profile over HTTP and pulls its listings with the consumer's own key, in the shape
-/// Haven Supply's <c>HarvestOlxClient</c> parses.</summary>
+/// <summary>Provisions a marketplace profile over HTTP and pulls its listings for <c>HarvestOlxClient</c>.</summary>
 public sealed class MarketplaceHostTests
 {
     private const string OperatorKey = "hv_MarketplaceHostTestOperator00000";
@@ -299,7 +298,7 @@ public sealed class MarketplaceHostTests
         return host;
     }
 
-    /// <summary>Queues one capture and works it to completion; OLX's step pace spaces the reads, so idle turns wait briefly.</summary>
+    /// <summary>Queues one capture and works it to completion, waiting out OLX's step pace.</summary>
     private static async Task<JsonElement> RunAsync(HttpClient client, IServiceProvider services, string pipelineId, string type = "capture")
     {
         var run = await Data(await client.PostAsJsonAsync("/api/runs", new { pipelineId, type }));

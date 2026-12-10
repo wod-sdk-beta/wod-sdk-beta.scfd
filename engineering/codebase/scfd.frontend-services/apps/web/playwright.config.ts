@@ -1,10 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/**
- * The key-route browser suite: the demo client in Chromium and WebKit at the widths of `widths-automated.md`, under a
- * mouse and under touch. Run with `pnpm test:browser`; it serves the demo on its own port and stops it after. The
- * package build must exist first (`pnpm build:packages`), as for `dev:demo`.
- */
+/** The key-route browser suite: the demo client in Chromium and WebKit under a mouse and under touch. */
 const port = Number(process.env.BROWSER_SUITE_PORT ?? 8466);
 
 export default defineConfig({
@@ -12,9 +8,7 @@ export default defineConfig({
   testMatch: '**/*.browser.ts',
   // Kept inside node_modules so a run leaves nothing to commit.
   outputDir: 'node_modules/.playwright/results',
-  // Each route runs as one test per size group, all at once (`widths-automated.md`: parallel batches). 16 is this
-  // machine's core count (`sysctl -n hw.ncpu`); CI runners are smaller. `pnpm test:browser:route posts` runs one route
-  // in Chromium while building.
+  // Each route runs as one test per size group, all at once; 16 workers is this machine's core count.
   fullyParallel: true,
   workers: process.env.CI ? 2 : 16,
   forbidOnly: !!process.env.CI,

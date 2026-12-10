@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 /// <summary>Restricts OLX navigation to public routes and preserves the exact saved search across pagination.</summary>
 public static partial class OlxUrls
 {
-    /// <summary>Answers whether a host is OLX Uzbekistan's, <c>olx.uz</c> or <c>www.olx.uz</c>, ignoring case.</summary>
+    /// <summary>Answers whether a host is OLX Uzbekistan's, <c>olx.uz</c> or <c>www.olx.uz</c>.</summary>
     /// <param name="host">The host name, with no scheme, port or path.</param>
     /// <returns>True for an OLX Uzbekistan host.</returns>
     public static bool IsHost(string host)

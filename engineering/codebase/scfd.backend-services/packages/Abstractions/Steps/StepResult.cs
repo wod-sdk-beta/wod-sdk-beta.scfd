@@ -25,9 +25,7 @@ public sealed record StepResult
     /// <summary>Gets whether an enumerate step listed everything, so absence from it is a weak negative.</summary>
     public bool IsEnumerationComplete { get; init; }
 
-    /// <summary>Gets an adapter's terminal item or page limit after examining this response. The engine preserves
-    /// admitted captures before stopping; only <see cref="RunReasonType.ItemLimit"/> and <see cref="RunReasonType.PageLimit"/>
-    /// are honored for successful or unrecognized responses.</summary>
+    /// <summary>Gets an adapter's terminal item or page limit, as a <see cref="RunReasonType"/>.</summary>
     public RunReasonType? CompletionReasonType { get; init; }
 
     /// <summary>Gets what the step spent.</summary>

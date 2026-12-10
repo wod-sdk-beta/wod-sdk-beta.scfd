@@ -9,12 +9,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the processing SQL over <c>scfd.processing_results</c> and the saved readings still due a result.</summary>
+/// <summary>Holds the SQL over <c>scfd.processing_results</c> and the saved readings still due a result.</summary>
 internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";
-    // The current reading of each link in the pipeline's scope and the stage's filters that has no result under the stage's
-    // key, or a retryable attempt whose wait is over and that no queued, running or paused run holds.
+    // Each in-scope link's current reading with no result under the stage's key, or a due retryable one.
     private const string DueReadings = """
         FROM scfd.post_links link
         JOIN scfd.link_readings reading ON reading.link_id=link.id
@@ -32,8 +31,7 @@ internal static class PostgresProcessingRepository
             SELECT 1 FROM scfd.runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
         """;
 
-    /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now: its predicate with
-    /// <c>LIMIT 1</c>.</summary>
+    /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now.</summary>
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         PostSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
     {
@@ -112,9 +110,8 @@ internal static class PostgresProcessingRepository
         return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetString(1)) : null;
     }
 
-    /// <summary>Reads the done result of another capture of the same link, stored under the key the input's processor, model
-    /// route and prompt version make, whose payload carries the same <c>descriptionHash</c>; none on a host without the store.</summary>
-    /// <remarks>A processor returns it in place of a model call, and the engine saves it under the new capture as any answer.</remarks>
+    /// <summary>Reads a done result of the same link, key and <c>descriptionHash</c>; none without the store.</summary>
+    /// <remarks>A processor returns it instead of a model call; the engine saves it under the new capture.</remarks>
     internal static async Task<JsonElement?> FindReusableAsync(IServiceProvider services, CaptureProcessInput input, string processor,
         string descriptionHash, CancellationToken ct)
     {

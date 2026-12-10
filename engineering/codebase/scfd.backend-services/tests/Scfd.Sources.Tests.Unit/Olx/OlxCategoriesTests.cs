@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
 
-/// <summary>Pins OLX.uz's declared categories: the validator checks the attributes on the enum members, so
-/// <see cref="OlxCategories.Current"/> trusts them, and these tests pin what the lookups give on it.</summary>
+/// <summary>Pins the lookups <see cref="OlxCategories.Current"/> gives on OLX.uz's declared categories.</summary>
 public sealed class OlxCategoriesTests
 {
     private static readonly PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Categories = OlxCategories.Current;

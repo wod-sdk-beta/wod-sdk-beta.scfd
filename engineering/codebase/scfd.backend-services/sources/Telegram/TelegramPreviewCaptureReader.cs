@@ -12,10 +12,8 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
-/// <summary>Reads one page of a public Telegram channel preview, <c>t.me/s/{username}</c>, into one capture per message.</summary>
-/// <remarks>The page's time is the publication time, never an event date. View counts, reactions and the clock label never
-/// reach the content projection, so only an edit makes a revision. The reader fetches nothing and runs no script; the
-/// older page is pointed to as a listing and the engine's page budget decides whether it is read.</remarks>
+/// <summary>Reads one page of a public channel preview, <c>t.me/s/{username}</c>, into a capture per message.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Telegram/telegram.md</c>.</remarks>
 public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const int MaxMessages = 100;
@@ -29,8 +27,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
     public bool IsAllowed(Uri destination) => TelegramChannels.TryReadPreview(destination, out _, out _);
 
     /// <inheritdoc />
-    /// <remarks>Any answer at a preview address is this reader's, so a non-HTML answer fails here rather than reaching a
-    /// generic reader.</remarks>
+    /// <remarks>Any answer at a preview address is this reader's, so a non-HTML answer fails here.</remarks>
     public bool CanRead(FetchedDocument document) => IsAllowed(document.FinalUrl);
 
     /// <inheritdoc />
@@ -90,8 +87,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         if (title.Length > MaxTitle)
             title = title[..MaxTitle];
         string by = author.Length > 0 ? author : "@" + username;
-        // The projection holds what the post says, not what its readers did: no counters, reactions, clock label or CDN address.
-        // Its edited key keeps the name the stored content hashes were taken from; a rename would make every stored post look changed.
+        // The projection holds what the post says, not what its readers did; the edited key keeps the name stored hashes use.
         string projection = JsonSerializer.Serialize(new
         {
             channel = username, id, text, links = links.Select(link => link.Url), media = media.Select(item => item.Type.ToString()), edited = wasEdited,
@@ -113,8 +109,8 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         };
     }
 
-    /// <summary>Keeps the message's own photos and videos by reference: a photo's image, a video's address and its thumbnail.</summary>
-    /// <remarks>A link preview's image, a reply's thumbnail and a sticker are not the message's media. Nothing is copied.</remarks>
+    /// <summary>Keeps the message's own photos and videos by reference.</summary>
+    /// <remarks>A link preview's image, a reply's thumbnail and a sticker are not the message's media.</remarks>
     private static IReadOnlyList<CaptureMedia> Media(IElement message)
     {
         var media = new List<CaptureMedia>();

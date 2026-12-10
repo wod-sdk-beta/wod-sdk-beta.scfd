@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
-/// <summary>Refers to a tier of the extraction cascade, run in order; a later tier fills only what is missing.</summary>
+/// <summary>Refers to an extraction cascade tier, run in order; a later tier fills only what is missing.</summary>
 public enum ExtractionTierLevel
 {
     /// <summary>API fields, structured data, per-source parsers, feeds; always runs.</summary>

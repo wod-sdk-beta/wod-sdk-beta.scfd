@@ -8,8 +8,7 @@ namespace Scfd.Api.Configurations;
 
 internal static class SubjectsConfiguration
 {
-    /// <summary>Composes the subject layer and its worker; <c>Scfd:Subjects:Enabled</c> then lets a done extraction queue
-    /// its post's resolution. A configured matching model can advise on ambiguous event identities.</summary>
+    /// <summary>Composes the subject layer and its worker; <c>Scfd:Subjects:Enabled</c> turns queueing on.</summary>
     internal static void AddSubjects(this WebApplicationBuilder builder)
     {
         builder.Services.AddScfdSubjects().BindConfiguration(SubjectConstants.SectionName).ValidateOnStart();

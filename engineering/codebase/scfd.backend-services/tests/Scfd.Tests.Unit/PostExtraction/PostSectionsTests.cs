@@ -5,7 +5,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The section a listing prompt names: the adapter catalog's key when the pipeline's address is one of its sections.</summary>
+/// <summary>The section a listing prompt names: the adapter catalog's key when the address is its section.</summary>
 public sealed class PostSectionsTests
 {
     private const string Apartments = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";

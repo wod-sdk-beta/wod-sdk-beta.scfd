@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>An optional adapter interface for safe, declarative console metadata.</summary>
 public interface IPostSourceConfigurationProvider
 {
-    /// <summary>Describes local readiness and saved scope inputs without performing I/O or disclosing secrets.</summary>
+    /// <summary>Describes local readiness and saved scope inputs, without I/O or disclosing secrets.</summary>
     /// <param name="source">The source already authorized for the caller.</param>
     PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source);
 

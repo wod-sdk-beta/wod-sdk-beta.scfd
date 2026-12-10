@@ -28,7 +28,12 @@ public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
   (`OlxInternalCategoryType`, which walks the routes of every OLX category it covers), newest first, with an optional region
   slug, or by a saved URL, which carries its own filters. `Query` is refused. A deal is an internal category, such as
   `RealEstateApartmentsRental`.
-- An ad is read by URL only; a request by id fails validation. A gone ad fails `NotFound`.
+- An ad is read by URL only: an OLX ad id alone names no page, so a request by id fails validation. A gone ad fails
+  `NotFound`.
+- Only a real-estate ad is placed in an external category, from the category path its page publishes, and in the internal
+  category that covers it; every other ad has none, because the reader publishes a path for real estate only.
+- `AddOlxSourceCollectionBroker` registers the reader, its challenge detector and the broker under the key `olx_uz_website`
+  and as `ISourceCollectionBroker<OlxGetAllRequest>`; a second call adds nothing.
 - A long-term apartment rental with no photo or no price is a failed parse, `UnexpectedContent`.
 - Requests to the host are at least 2 seconds apart, and the broker saves nothing.
 

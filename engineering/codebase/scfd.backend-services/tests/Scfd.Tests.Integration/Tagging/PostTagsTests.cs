@@ -16,8 +16,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Tagging;
 
-/// <summary>The post-tags pass over PostgreSQL with the real AI runner and a scripted caller: queued on write, written back
-/// as a revision with <c>post.changed</c>, never re-queued by its own revision.</summary>
+/// <summary>The post-tags pass over PostgreSQL with the real AI runner and a scripted caller.</summary>
 public sealed class PostTagsTests
 {
     private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'";

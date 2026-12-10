@@ -32,6 +32,6 @@ public sealed record PostProcessingModel
     /// <summary>Gets the associated run's status.</summary>
     public required RunStatus RunStatus { get; init; }
 
-    /// <summary>Gets the versioned processor output, including its evidence and inference provenance when available.</summary>
+    /// <summary>Gets the versioned processor output, with evidence and inference provenance when available.</summary>
     public JsonElement? Output { get; init; }
 }

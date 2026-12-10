@@ -1,6 +1,6 @@
 namespace Scfd.Api.Pipelines.Models;
 
-/// <summary>Represents what the store holds of one host's own pause and Retry-After, shared by every lane of the host.</summary>
+/// <summary>Represents what the store holds of one host's pause and Retry-After, shared by its lanes.</summary>
 internal sealed record HostStateModel
 {
     /// <summary>Gets until when the host is paused, or null when it is not.</summary>

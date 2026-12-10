@@ -121,3 +121,10 @@ Six requests were made at least 3 seconds apart, as `Harvest/0.1`, with no chall
 - The reader has no check step and cannot tell when an ad has disappeared. The probe did not read past the last page.
 - The probe read only page 1 of each catalog. Page 2 and the last page were not fetched.
 - The reader passes its fixture tests, but the fixtures do not show that live collection works.
+
+## Reader notes
+
+- Each catalog implies the tags `listing` and `real-estate/apartments`, as Realt24's do, so a post it supplies is tagged in code, not by a model.
+- Each catalog item carries the whole listing, photos included, while the single-listing response leaves the photos out, so the catalog page is both the enumeration and the capture.
+- The scope gate: the catalog filter is on the request, and each item must still say Tashkent city, apartments and the catalog's own operation.
+- Each capture's URL is the one a visitor opens on `uybor.uz`.

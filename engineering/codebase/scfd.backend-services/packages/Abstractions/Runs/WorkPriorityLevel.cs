@@ -1,6 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
-/// <summary>Refers to a work item's place in its host's queue; a higher value is claimed first, never paced faster.</summary>
+/// <summary>Refers to a work item's place in its host's queue; a higher value is claimed first.</summary>
+/// <remarks>Priority orders claims only; it never speeds a host's pacing.</remarks>
 public enum WorkPriorityLevel
 {
     /// <summary>History replayed to a joiner.</summary>

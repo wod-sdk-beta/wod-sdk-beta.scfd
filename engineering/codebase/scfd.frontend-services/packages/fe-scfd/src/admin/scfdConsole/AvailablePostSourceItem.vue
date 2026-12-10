@@ -15,11 +15,7 @@ import PostSourceIcon from './PostSourceIcon.vue';
 import { GalleryView } from './PostSourceWords';
 import { PlaceKind } from './PlaceKind';
 
-/**
- * One registered source this instance has not turned on, as a card or a row: how it is read, its name, whether it
- * collects events or listings, its addresses and channels, and **Turn on**. An entry that was turned off adds the day it
- * was and a link to each source it set up, whose posts and settings stay.
- */
+/** One registered source this instance has not turned on, as a card or a row, with **Turn on**. */
 defineOptions({ name: 'AvailablePostSourceItem' });
 const props = withDefaults(defineProps<{ entry: CatalogPostSourceModel; view?: GalleryView }>(), {
   view: GalleryView.Cards,

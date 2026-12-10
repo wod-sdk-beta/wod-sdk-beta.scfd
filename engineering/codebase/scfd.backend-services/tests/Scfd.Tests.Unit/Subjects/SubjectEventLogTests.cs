@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Subjects;
 
-/// <summary>The change feed's comparison of a subject before and after a change: which events it appends, in which
-/// order, and what their payloads carry.</summary>
+/// <summary>The change feed's before/after comparison of a subject: the events it appends and their payloads.</summary>
 public sealed class SubjectEventLogTests
 {
     private static readonly DateTimeOffset At = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);

@@ -12,13 +12,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 /// <summary>Composes private source parsers over the public SCFD engine.</summary>
 public static class OcharoServiceCollectionExtensions
 {
-    /// <summary>Registers Afisha's website broker, the only Ocharo source the instance registers until it and OLX's website run cleanly
-    /// for a week (<see cref="OcharoRegisteredSources"/>; another reader is registered again by adding its broker here and its publisher
-    /// to that set), and the Ocharo delivery filters, <c>ocharo-fashion-v1</c> (rules) and
-    /// <c>ocharo-relevance-v1</c> (rules plus the model's <c>type:event</c> and <c>domain:style-fashion</c> tags),
-    /// the provisioner and the publisher catalog (<see cref="OcharoPostSourceCatalog"/>); registration performs no
-    /// I/O. A host that composes another set registers an <see cref="OcharoRegisteredSources"/> singleton, as the host tests do; the deployed
-    /// host registers none and gets <see cref="OcharoRegisteredSources.Current"/>.</summary>
+    /// <summary>Registers Afisha's website broker, the Ocharo filters, the provisioner and the catalog.</summary>
+    /// <remarks>Performs no I/O. Register an <see cref="OcharoRegisteredSources"/> singleton for another set.</remarks>
     public static IServiceCollection AddOcharoEventPostSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();

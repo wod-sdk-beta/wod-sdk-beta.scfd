@@ -4,10 +4,8 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module;
 
 internal static class ScheduleProvisioning
 {
-    /// <summary>Enables profile cadences while keeping the section's staged path and operator settings.
-    /// An existing capture row on a staged section is kept disabled so it can be reused later.
-    /// A pipeline whose schedules were turned off automatically (<see cref="PipelineModel.AutoOff"/>) gets none: it returns null
-    /// and stays as it is until an operator turns a row back on.</summary>
+    /// <summary>Enables profile cadences, keeping the section's staged path and operator settings.</summary>
+    /// <remarks>Returns null for a pipeline whose schedules went off automatically (<c>AutoOff</c>).</remarks>
     internal static List<ScheduleDeclaration>? EnabledCadence(PipelineModel pipeline, IReadOnlyList<ScheduleDeclaration> defaults)
     {
         if (pipeline.AutoOff is not null)

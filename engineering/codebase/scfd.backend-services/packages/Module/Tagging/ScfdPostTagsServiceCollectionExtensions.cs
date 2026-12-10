@@ -10,15 +10,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 /// <summary>Registers the Layer 1 post-tags pass over an existing SCFD module with its post store.</summary>
 public static class ScfdPostTagsServiceCollectionExtensions
 {
-    /// <summary>Adds <see cref="IPostTagsBroker"/> and the <c>scfd:post:</c> eval subject source; starts no work.</summary>
-    /// <remarks>
-    ///   - post writes queue tagging only when <see cref="PostTagsOptions.Enabled"/> is set and the host composes the
-    ///     shared AI module (<c>AddAi</c>, which supplies <c>IAiRunner</c>)
-    ///   - <see cref="PostTagsOptions.Models"/> falls back to <see cref="PostTagsConstants.DefaultModel"/>; a host that
-    ///     filters routes adds its own post-configuration after this call
-    /// </remarks>
+    /// <summary>Adds <see cref="IPostTagsBroker"/> and the <c>scfd:post:</c> eval source; starts no work.</summary>
+    /// <remarks>Needs <see cref="PostTagsOptions.Enabled"/> set and the shared AI module (<c>AddAi</c>).</remarks>
     /// <param name="services">The service collection to configure.</param>
-    /// <returns>The options builder, through which the host binds <see cref="PostTagsConstants.SectionName"/>.</returns>
+    /// <returns>The options builder; the host binds <see cref="PostTagsConstants.SectionName"/> through it.</returns>
     public static OptionsBuilder<PostTagsOptions> AddScfdPostTags(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -40,8 +35,7 @@ public static class ScfdPostTagsServiceCollectionExtensions
                 && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Tags intervals must be positive; a lease lasts 10 seconds or more.");
     }
 
-    /// <summary>Opts into the background worker that drains the post-tags queue; it idles unless tagging is on and the
-    /// engine worker (<c>Scfd:Worker:Enabled</c>) is enabled.</summary>
+    /// <summary>Opts into the worker that drains the post-tags queue; it idles unless tagging is on.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdPostTagsWorker(this IServiceCollection services)

@@ -1,7 +1,7 @@
 # ScfdAdapters.Telegram
 
 `TelegramSourceAdapter` declares the `telegram-preview` source and `TelegramPreviewCaptureReader` reads a public
-channel's web preview, `https://t.me/s/{username}`. The package performs no network requests: register both through
+channel's web preview, `https://t.me/s/{username}`. The reader fetches nothing and runs no script; the package performs no network requests: register both through
 SCFD's web broker (`AddScfdWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
 access-failure reporting. No login, session, bot or proxy is involved.
 
@@ -13,7 +13,7 @@ and no check schedule. Every channel source declares the host key
 channel at `https://t.me/s/{username}` (`adapterKey` `telegram-preview`); only an `owned` channel collects.
 
 A pipeline's scope is its own channel's preview URL, with no query overrides or path restriction; the API rejects any
-other. `maxPages` is 1–3 and a run never reads more.
+other. A preview address takes `?before={id}` and nothing else. `maxPages` is 1–3 and a run never reads more.
 
 ## What a run reads
 
@@ -36,15 +36,17 @@ other. `maxPages` is 1–3 and a run never reads more.
   passes' to find, and the structured node says `eventDateStatus: not-extracted-from-text`.
 - The text as plain text: line breaks kept, links kept both in the text (`label (address)`) and as the capture's links.
   Hashtag searches, mentions and non-web links are not links. Forwarded posts carry the forwarding channel's own
-  message; the original sender's name travels as evidence.
+  message; the original sender's name travels as evidence. A link whose label already is its address (the same without the
+  scheme or a trailing slash, or the address cut short by an ellipsis) adds no `(address)`; a word such as a site's name does.
 - Photos and videos by reference only: a photo's image address, a video's address and its thumbnail, from the Telegram
-  CDN. Nothing is downloaded or copied, a link preview's image is not the message's media, and CDN addresses may expire.
+  CDN. Nothing is downloaded or copied, a link preview's image, a reply's thumbnail and a sticker are not the message's
+  media, and CDN addresses may expire.
 - The body is the message's own HTML slice, not the whole page.
 
 ## Revisions
 
 The content projection holds the channel, id, text, links, the kinds of media in order and the edited marker, under its old key `edited` that the stored hashes were taken from (the
-capture's evidence reads `wasEdited`). View
+capture's evidence reads `wasEdited`; a rename would make every stored post look changed). View
 counts, reactions, the clock label and CDN addresses stay out, so a re-read of an unchanged post saves no revision and
 raises no delivery event. An edited text, a changed link list or media count, or a post turning `edited` makes one
 revision through the engine's normal content change. A deleted post is not detected: the preview is a moving window,

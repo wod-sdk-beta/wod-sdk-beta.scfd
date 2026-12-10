@@ -2,11 +2,7 @@ import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
 import { readMethodOf, postSourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
 import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
 
-/**
- * One crumb of the trail. A `glyph` leads the label, and `title` is the hover text that names what the label
- * shortens: the source's name where the label is its type, or the stage's full name where the label is its
- * initials.
- */
+/** One crumb of the trail: a `glyph` leads the label, and `title` is the hover text that names what it shortens. */
 export interface TrailItem extends BreadcrumbItem {
   readonly glyph?: ReadMethod | 'publisher';
   readonly title?: string;
@@ -17,11 +13,7 @@ export function publisherCrumbOf(publisher: Pick<PostPublisherModel, 'name'>, hr
   return { label: publisher.name, href, glyph: 'publisher' };
 }
 
-/**
- * Whether the source's own name labels its crumb: when it is filed under no publisher, or when its publisher holds another
- * source read the same way (two Instagram accounts of one publisher), which the name tells apart. A lone source of its
- * type is labelled by the type.
- */
+/** Whether the source's own name labels its crumb, rather than its type. */
 export function showsNameBesideGlyph(
   source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,
@@ -37,10 +29,7 @@ export function showsNameBesideGlyph(
   );
 }
 
-/**
- * The source's crumb: its type glyph and a label that is never the glyph alone — the source's name where
- * `showsNameBesideGlyph` says so, else the type's label ("Website", "Instagram"). The hover title is always the name.
- */
+/** The source's crumb: its type glyph and a label never the glyph alone; the hover title is always the name. */
 export function postSourceCrumbOf(
   source: Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'type' | 'postPublisherId'>,
   publisher: Pick<PostPublisherModel, 'id'> | undefined,

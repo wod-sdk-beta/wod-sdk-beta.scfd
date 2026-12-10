@@ -14,11 +14,7 @@ import { addressOf, readMethodOf } from './PostSourceWords';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-/**
- * A source at a glance, as Wheelhouse draws a product: how it is read, its name and state, one pill for the last
- * collection — when it ran and what it found — and the 14-day chart of new posts at the bottom right. The whole card
- * opens the source through its name's stretched link.
- */
+/** A source at a glance, as Wheelhouse draws a product; the whole card opens the source through its name's link. */
 defineOptions({ name: 'PostSourceCard' });
 const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }>();
 </script>

@@ -9,7 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
-/// <summary>Enumerates approved profile media. Continuation targets are internal work identifiers, never fetched web URLs.</summary>
+/// <summary>Enumerates approved profile media; continuation targets are work identifiers, never fetched URLs.</summary>
 public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<InstagramOptions>? options = null) : IStepBroker
 {
     /// <inheritdoc />

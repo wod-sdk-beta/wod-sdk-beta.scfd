@@ -4,9 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Names one category of OLX.uz's own tree; each member's summary is OLX's Russian label.</summary>
-/// <remarks>A member's name is its English path in our words, such as <c>RealEstateApartmentsSale</c>; its route is its
-/// <c>[CategoryRoute]</c>. A member is never renamed once published; a sync is a hand edit of the enum, matched by route.
-/// Stored and sent by name.</remarks>
+/// <remarks>A member is named by its English path, never renamed once published, and stored and sent by name.</remarks>
 [JsonConverter(typeof(JsonStringEnumConverter<OlxExternalCategoryType>))]
 public enum OlxExternalCategoryType
 {

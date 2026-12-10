@@ -45,7 +45,7 @@ public sealed class PostSourceModuleFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync() => await Services.DisposeAsync();
 }
 
-/// <summary>Forms 2 and 3: every HTTP broker against the service host with its worker off, on the operator key.</summary>
+/// <summary>Forms 2 and 3: every HTTP broker against the service host, worker off, on the operator key.</summary>
 public sealed class PostSourceClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;

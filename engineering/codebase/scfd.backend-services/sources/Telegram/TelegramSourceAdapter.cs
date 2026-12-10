@@ -10,9 +10,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Declares the bounded read of one public Telegram channel's web preview, one source per channel.</summary>
-/// <remarks>Every channel source shares the host key <see cref="TelegramConstants.Host"/>, so the engine paces all of them
-/// through one lane, <see cref="RequestGap"/> apart. A run reads the newest page and at most
-/// <see cref="MaxPagesPerRun"/> pages in all.</remarks>
+/// <remarks>Every channel source shares one host key, so the engine paces all of them through one lane.</remarks>
 public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourcePipelineValidator, IPostSourceRunLimitsResolver
 {
     /// <summary>The stable private reader key.</summary>

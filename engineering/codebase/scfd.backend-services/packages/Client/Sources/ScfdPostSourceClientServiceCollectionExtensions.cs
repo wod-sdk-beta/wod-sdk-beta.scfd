@@ -6,8 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Sources;
 /// <summary>Registers the console's Sources reads under the configured SCFD service endpoint.</summary>
 public static class ScfdPostSourceClientServiceCollectionExtensions
 {
-    /// <summary>Registers <see cref="IPostSourceOverviewBroker"/> using the settings and credential configured by
-    /// <c>AddScfdClient</c>, which runs first.</summary>
+    /// <summary>Registers <see cref="IPostSourceOverviewBroker"/>; <c>AddScfdClient</c> runs first.</summary>
     /// <param name="services">The consuming host's service collection.</param>
     /// <returns>The same collection for chaining.</returns>
     public static IServiceCollection AddScfdPostSourceClient(this IServiceCollection services)

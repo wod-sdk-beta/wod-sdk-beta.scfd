@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The image hosts an adapter may declare: none by default, and a declared set copies a post's whole image list
-/// at the two second gap unless the adapter narrows it.</summary>
+/// <summary>The image hosts an adapter may declare: none by default; a declared set copies a post's images.</summary>
 public sealed class PostSourceMediaHostsTests
 {
     [Fact]

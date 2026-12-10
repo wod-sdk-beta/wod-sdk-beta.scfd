@@ -41,24 +41,19 @@ public sealed record PostSourceOverviewModel
     /// <summary>Gets the source's fetching permission; enabling the source never changes this permission.</summary>
     public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;
 
-    /// <summary>Gets the newest run across the source's sections that captures post details, a capture or a Post FollowUp Capture
-    /// (<see cref="PostSourceCollectionSelection.DetailsTypes"/>), whatever its outcome. Discovery and processing runs never
-    /// count: pagination alone does not cover the posts, and processing works on posts already stored.</summary>
+    /// <summary>Gets the newest post-details run across the source's sections, whatever its outcome.</summary>
     public PostSourcePostFollowUpCaptureModel? LastPostFollowUpCapture { get; init; }
 
-    /// <summary>Gets the newest of those runs that succeeded — completed or partial, as
-    /// <see cref="PostSourceCollectionSelection.IsSuccessful"/> tells, even with no new post — so the console can show when the
-    /// source's posts were last covered; null before the first one.</summary>
+    /// <summary>Gets the newest of those runs that succeeded, even with no new post; null before one.</summary>
     public PostSourcePostFollowUpCaptureModel? LastSuccessfulPostFollowUpCapture { get; init; }
 
-    /// <summary>Gets the earliest next automatic collection or processing run among the source's sections (UTC).</summary>
+    /// <summary>Gets the earliest next automatic run among the source's sections (UTC).</summary>
     public DateTimeOffset? NextPostFollowUpCaptureAt { get; init; }
 
-    /// <summary>Gets the number of distinct posts this source shows, including posts without a Post FollowUp Capture section.</summary>
+    /// <summary>Gets how many distinct posts this source shows, including posts with no section.</summary>
     public int? PostCount { get; init; }
 
-    /// <summary>Gets the number of the source's non-merged posts that carry a tags answer, whatever its status; it equals
-    /// the total of the unfiltered processed list.</summary>
+    /// <summary>Gets how many of the source's non-merged posts carry a tags answer, whatever its status.</summary>
     public int? ProcessedCount { get; init; }
 
     /// <summary>Gets daily counts of newly seen post links.</summary>

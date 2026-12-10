@@ -23,8 +23,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
-/// <summary>Integrates an in-memory stand-in for SCFD's registry, for a consumer's tests; it passes the conformance
-/// suite, so a test may rely on it as on the module.</summary>
+/// <summary>Integrates an in-memory stand-in for SCFD's registry; it passes the conformance suite.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
 /// <param name="publisherValidator">The validator of a declared publisher; the publisher rules when omitted.</param>
 /// <param name="sourceValidator">The validator of a declared source; the source rules when omitted.</param>
@@ -33,7 +32,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    /// <summary>Holds the retention classes the module's store seeds; the fake has no table to read them from.</summary>
+    /// <summary>Holds the retention classes the module's store seeds; the fake has no table for them.</summary>
     private static readonly HashSet<string> SeededRetentionClasses = ["standard", "youtube", "meta", "x", "telegram", "intake"];
 
     private readonly Lock gate = new();
@@ -51,7 +50,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
-    /// <summary>Gets every secret the fake issued, by key identifier — the fake's stand-in for a consumer's secret store.</summary>
+    /// <summary>Gets every issued secret by key identifier, in place of a consumer's secret store.</summary>
     public IDictionary<Guid, string> IssuedSecrets { get; } = new Dictionary<Guid, string>();
 
     /// <inheritdoc />
@@ -465,7 +464,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
         }
     }
 
-    /// <summary>Sets a pipeline's next due capture time, as the scheduler would; for a consumer's overview tests.</summary>
+    /// <summary>Sets a pipeline's next due capture time, as the scheduler would.</summary>
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="nextDueAtUtc">The time the row is next due.</param>

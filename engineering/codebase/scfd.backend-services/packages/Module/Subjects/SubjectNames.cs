@@ -4,19 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Turns a subject's name into the key matching compares: Russian, Uzbek Latin, Uzbek Cyrillic and English forms
-/// of one name collapse to one key, without years or ordinals.</summary>
-/// <remarks>
-///   - Cyrillic is transliterated to Uzbek Latin; apostrophes (<c>oʻ</c>, <c>gʻ</c>) drop, <c>kh</c> reads <c>x</c> and
-///     <c>zh</c> reads <c>j</c>, so <c>Тошкент</c> and <c>Toshkent</c> agree
-///   - years, numbers, ordinals (<c>9th</c>, <c>9-chi</c>, <c>9-я</c>, <c>IX</c>) and stopwords drop
-///   - a small glossary maps the event and place words the sources use to English: <c>moda haftaligi</c>,
-///     <c>неделя моды</c> and <c>fashion week</c> all read <c>fashion week</c>; city stems (<c>Ташкентская</c>,
-///     <c>Toshkentda</c>) read the city
-///   - the words are sorted, so word order never matters: <c>Неделя моды в Ташкенте</c> and <c>Tashkent Fashion Week</c>
-///     share the key <c>fashion tashkent week</c>
-///   - names the glossary does not cover still match by trigram similarity in the store
-/// </remarks>
+/// <summary>Turns a subject's name into the key matching compares, so its language forms collapse to one.</summary>
+/// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
 internal static partial class SubjectNames
 {
     private const int MaxKey = 300;
@@ -65,7 +54,7 @@ internal static partial class SubjectNames
         ["xiva"] = "khiva", ["xive"] = "khiva", ["xivada"] = "khiva",
     };
 
-    /// <summary>Stems whose every inflection reads one place: <c>Ташкентская</c>, <c>Toshkentda</c>, <c>Tashkente</c>.</summary>
+    /// <summary>Stems that read one place whatever the inflection: <c>Ташкентская</c>, <c>Toshkentda</c>.</summary>
     private static readonly (string Stem, string Name)[] Stems =
     [
         ("tashkent", "tashkent"), ("toshkent", "tashkent"), ("samarkand", "samarkand"), ("samarqand", "samarkand"),
@@ -81,8 +70,7 @@ internal static partial class SubjectNames
         "oblast", "oblasti", "region", "mahalla", "massiv", "kvartal", "mikrorayon", "mavze",
     };
 
-    /// <summary>Returns the matching key of a name: lowercase Latin words, sorted, without years, ordinals or stopwords;
-    /// empty when nothing is left.</summary>
+    /// <summary>Returns the matching key of a name: sorted lowercase Latin words, none when nothing is left.</summary>
     /// <param name="name">The name in any of the sources' languages.</param>
     internal static string Key(string? name)
     {
@@ -107,9 +95,7 @@ internal static partial class SubjectNames
         return key.Length <= MaxKey ? key : key[..MaxKey].TrimEnd();
     }
 
-    /// <summary>Returns the key of a place: <see cref="Key"/> without generic place words, with Uzbek and Russian vowel
-    /// spellings folded (<c>o</c> reads <c>a</c>, <c>q</c> reads <c>k</c>), so <c>Yunusobod tumani</c> and
-    /// <c>Юнусабадский район</c> compare by stem.</summary>
+    /// <summary>Returns the key of a place: <see cref="Key"/> without place words and with vowels folded.</summary>
     /// <param name="place">The city or district.</param>
     internal static string PlaceKey(string? place)
     {
@@ -120,8 +106,7 @@ internal static partial class SubjectNames
         return string.Join(' ', words);
     }
 
-    /// <summary>Whether two place keys name one place: equal, or every word of the shorter one starts or is started by a
-    /// word of the other, five letters or more; an empty key never matches.</summary>
+    /// <summary>Whether two place keys name one place: equal, or sharing a stem word.</summary>
     internal static bool IsSamePlace(string? left, string? right)
     {
         if (string.IsNullOrEmpty(left) || string.IsNullOrEmpty(right))

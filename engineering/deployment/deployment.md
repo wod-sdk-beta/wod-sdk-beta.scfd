@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -193,11 +193,17 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - The last stdout line is one JSON object: `tenantId`, `subscriptions` (`postPublisherId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
-  It also carries `isWorkerEnabled`; when that is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
+  It also carries `skipped`, the publishers a bulk setup left out because the instance turned them off, and
+  `isWorkerEnabled`; when the latter is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
   on this target; the run waits for a worker.`
-- `--tenant <slug>` gives another tenant its own subscriptions;
+- With no `--publisher`, setup selects every registry publisher that has a collector.
+- `--tenant <slug>` names the owning tenant, `ocharo` by default, and gives another tenant its own subscriptions;
   `ocharo setup --publisher afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
+- `--instagram` includes the registry's supported Instagram routes with their schedules off; with `--refresh` the verb
+  exits `2`, because Instagram captures recent media and does not refresh known posts; use `--run` for a bounded
+  capture. `--instagram-hourly` and `--instagram-manual` (with `--publisher`) imply `--instagram` and set the hourly or
+  manual cadence.
 
 `dotnet Scfd.Api.dll ocharo status [--publisher afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
@@ -236,15 +242,40 @@ the destination policy refuses it); `fetch_<outcome>` (the fetch did not return 
 `unsupported_type`, `empty` and `too_large` (the content checks); and `files_declined` (Files refused the upload; the job
 retries in 15 minutes). A copy made before the migration keeps no size or outcome: it reads as unsized and `unrecorded`.
 
+Media rules:
+
+- Declared image hosts come from the adapter run planning picks (the last installed one that serves the source), read
+  through the registry broker, so no schema holds the declaration; the answer is kept for one queue scan interval, so a
+  scan, the claims after it and their copies share one registry read.
+- A web source's images queue from its own host and from the declared domains, up to its declared limit of images per
+  post, else `PostMediaCopyConstants.MaxImagesPerPost`; the media branch covers an active source whose permission allows
+  a fetch (`open`, `granted`).
+- A source's own host comes from its URL, lower case, without userinfo or port; a web source's favicon is read from that
+  host's root. A declared domain counts only as a dotted host name, in lower case, and matches only a plain https
+  authority (letters, digits, dots and hyphens), so a URL with userinfo or an explicit port never reads as a host.
+- The destination policy admits a declared domain's own host and every subdomain, never a look-alike such as
+  `evilolxcdn.com` or `olxcdn.com.evil.test`; the guarded fetcher still checks public IPs, redirects and host pacing, and
+  web images obey robots rules.
+- An image from a declared domain paces that host by the adapter's gap; the source's own host keeps its pacing.
+- Official Instagram media URLs deliver signed API artifacts, not website documents to crawl, so only those image jobs
+  omit robots discovery; Meta CDN destination, public-IP, redirect, host pacing and response guards stay active. Web
+  images, including those from a declared image domain, and favicons keep the default robots checks.
+- A claim takes the next due job and defers its retry by fifteen minutes, so one worker holds it; it checks the job's
+  image is still within its post's limit. Finishing an attempt records why the copy waits, the retry time, the outcome,
+  the finish time and, for a copy, the bytes; the first check that fails names the outcome, in the order the checks run.
+- The retry wait after a fetch that ended without an image (`Ok`, `Gone` or `RobotsDisallowed`) is one day; after a fetch
+  that failed with no retry time, one hour; after a URL the destination policy refuses, seven days.
+
 `dotnet Scfd.Api.dll assets report [--sources <id,id>]` reads those records through Wheelhouse Run, with no
-database access, listener or operator token. It writes nothing, prints one JSON line and exits `0` (`1` the store could not be
+database access, listener or operator token. It reads in one read-only, repeatable-read transaction, writes nothing,
+prints one JSON line and exits `0` (`1` the store could not be
 read, `2` usage). It prints counts only, never an origin URL, file id, contact value or post text; an error names the failing
 argument. The line holds:
 
 - `generatedAt`, `postSources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
   active and has any asset job or any linked post.
 - per source `postSourceId`, `key`, `type` and `url`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
-  `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none);
+  `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none: an attempt older than migration `020-asset-outcomes` or not yet made);
   `bytes` over the copied images: `sized`, `unsized` and, over the sized ones, `total`, `min`, `median` (the lower middle
   value of an even count) and `max`, all `null` when none is sized; `favicon.copied` (`true`, `false`, or `null` with no
   job); and `posts` over linked posts that are live (not merged, not `gone`, link not retired): `total`, `withContact`,
@@ -302,7 +333,9 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
 - The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `postSourceId`,
   `pipelineId`, `subscriptionId`, `isImportOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
-  and `isWorkerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued.
+  and `isWorkerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued. It also carries `skipped`: a
+  site the instance turned off is skipped and its key (`marketplace.olx_uz`) listed there, and stderr names
+  `sources catalog on {key}` to turn it on.
 - Haven Supply reads one subscription per search, each with its own cursor; a pull page is
   `{ data: { data, next, hasMore } }` and each listing link carries `captureId`, `externalKey`, `capturedAtUtc` and
   `sourceFields` with schema `olx.ad.v1`. A post Haven already received also reaches it as `link.state` (`suspect`,
@@ -599,7 +632,16 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 | `migrate` | done or current | refused | failed: a script or the connection failed | busy: a migrator lock was not acquired in time | `migrate-result {json}` |
 | `config check` | consistent | refused: an invalid value, an unknown key or stranding | failed: the check could not finish, such as an unreachable database, or a usage error | | `config-result {json}` |
 
-A first argument that starts with `-` or `/` or holds `=` is a host setting, and with no argument the host serves.
+- `VerbGuard`: a first argument is a verb when it matches a registered or built-in verb exactly; one that starts with `-`
+  or `/` or holds `=` is a host setting (a test host passes `--environment=Development`), and with no argument at all
+  the host serves.
+- `help` lists the verbs in the order: the host's own verbs, then the built-in `migrate` and `config`, then `help`.
+- A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) is one stderr line
+  naming the verb and the error, no stack trace, exit `1`; a `DbUpdateException` reports the database's own inner error;
+  any other exception still escapes, so a bug stays loud.
+- A cancelled verb exits `130` only through the test overload of `VerbGuard.RunAsync`, whose token reaches the verb; the
+  process overload passes `CancellationToken.None` to `ServiceHost`, so a deployed verb is never cancelled this way.
+- The unknown-word check stands in for core: drop it once `ServiceHost` refuses a bare unknown word itself.
 
 ### A run stuck queued or running
 
@@ -680,6 +722,12 @@ A first argument that starts with `-` or `/` or holds `=` is a host setting, and
   before either starts.
 - `Scfd:Worker:ParallelSlots` and the media worker's one copy at a time count per replica. Set `Scfd:Worker:Enabled=false` on
   a replica that should serve the API only.
+
+### Host filtering
+
+- A deployed target sets `AllowedHosts` to the public host plus `localhost`; the dev check in `deploy.yml` reaches the
+  service by its platform-network name, so each `curl` of the descriptor's `verify` command must carry an allowed `Host`
+  (`HostFilteringTests`).
 
 ## Settings
 

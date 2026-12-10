@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Integration;
 
-/// <summary>The module wired as a Form 1 consumer wires it, over a fresh database on the tier's PostgreSQL server.</summary>
+/// <summary>The module wired as a Form 1 consumer wires it, over a fresh database on the tier's server.</summary>
 public sealed class ModuleHost : IAsyncDisposable
 {
     private ModuleHost(ServiceProvider services, string connectionString, FakeTimeProvider clock)
@@ -25,7 +25,7 @@ public sealed class ModuleHost : IAsyncDisposable
     /// <summary>Gets the clock the module stamps rows with.</summary>
     public FakeTimeProvider Clock { get; }
 
-    /// <summary>Builds the host over <paramref name="connectionString"/>, or a fresh database when null; boots nothing.</summary>
+    /// <summary>Builds the host over <paramref name="connectionString"/> or a fresh database; boots nothing.</summary>
     /// <param name="connectionString">The database, or null for a fresh one.</param>
     /// <param name="operatorKey">The operator key the module accepts.</param>
     public static async Task<ModuleHost> CreateAsync(string? connectionString = null, string? operatorKey = null)

@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
-/// <summary>Reads Realt24's Tashkent apartment catalogs and the structured fields of each ad from the page's
-/// <c>__NEXT_DATA__</c>, without running any page script.</summary>
+/// <summary>Reads Realt24's Tashkent apartment catalogs and each ad's fields from <c>__NEXT_DATA__</c>.</summary>
 public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "realt24-next@1";

@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Represents one tenant's interest — a channel, tags, keywords or a selector — with its own event log and delivery.</summary>
+/// <summary>Represents a tenant's interest (channel, tags, keywords or selector) with its own event log.</summary>
 public sealed record SubscriptionModel
 {
     /// <summary>Gets the subscription's identifier.</summary>
@@ -12,17 +12,16 @@ public sealed record SubscriptionModel
     /// <summary>Gets what the subscription follows.</summary>
     public required SubscriptionType Type { get; init; }
 
-    /// <summary>Gets the pipeline a channel subscription follows; null for tag, keyword and selector subscriptions.</summary>
+    /// <summary>Gets the pipeline a channel subscription follows; null for the other kinds.</summary>
     public Guid? PipelineId { get; init; }
 
-    /// <summary>Gets the subscription's name, which Events binds an intake source to as <c>selector:{name}</c>; set for a
-    /// selector subscription and null for the other kinds.</summary>
+    /// <summary>Gets the selector subscription's name; null for the other kinds.</summary>
     public string? Name { get; init; }
 
     /// <summary>Gets the selector a selector subscription follows; null for the other kinds.</summary>
     public SubscriptionSelector? Selector { get; init; }
 
-    /// <summary>Gets the version of <see cref="Selector"/>, from 1, raised by each change; null for the other kinds.</summary>
+    /// <summary>Gets the selector's version, from 1, raised by each change; null for the other kinds.</summary>
     public int? SelectorVersion { get; init; }
 
     /// <summary>Gets the tag keys or keyword sets a pool subscription matches.</summary>
@@ -31,7 +30,7 @@ public sealed record SubscriptionModel
     /// <summary>Gets how the log reaches the tenant.</summary>
     public required DeliveryModeType ModeType { get; init; }
 
-    /// <summary>Gets the tenant's opaque routing data, echoed on every event, such as <c>{"catalog":"events-fashion"}</c>.</summary>
+    /// <summary>Gets the tenant's opaque routing data, echoed on every event.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Gets the host-registered post filter, or null when the subscription accepts all posts.</summary>
@@ -40,8 +39,7 @@ public sealed record SubscriptionModel
     /// <summary>Gets the consumer schema extraction maps to, such as <c>wow2.event.v1</c>.</summary>
     public string? Schema { get; init; }
 
-    /// <summary>Gets the longest the subscriber accepts posts going unchecked; the pipeline's interval follows the
-    /// smallest.</summary>
+    /// <summary>Gets how long posts may go unchecked; the pipeline's interval follows the smallest.</summary>
     public TimeSpan? MaxStaleness { get; init; }
 
     /// <summary>Gets what the log started with.</summary>

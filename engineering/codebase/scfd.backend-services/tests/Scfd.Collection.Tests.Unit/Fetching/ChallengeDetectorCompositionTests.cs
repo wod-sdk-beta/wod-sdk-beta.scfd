@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
-/// <summary>Checks that a registry's detectors read behind the generic one, once each, and that a page only they flag pauses
-/// the host.</summary>
+/// <summary>Checks that registry detectors read behind the generic one, once each, and pause the host.</summary>
 public sealed class ChallengeDetectorCompositionTests
 {
     private const string Denied = "<html><head><title>Access denied</title></head><body></body></html>";

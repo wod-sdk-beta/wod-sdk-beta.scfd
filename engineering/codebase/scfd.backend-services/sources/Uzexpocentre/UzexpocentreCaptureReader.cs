@@ -67,8 +67,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
 
                 if (!RowNumber().IsMatch(number) || title.Length == 0)
                 {
-                    // The table's first row is its column header, a row one cell spans is a heading and a blank row is
-                    // spacing; any other row with text is one this reader no longer recognises.
+                    // Header, heading and blank rows are skipped; any other row with text is unrecognised.
                     if (!first && !IsHeading(row) && (number.Length > 0 || title.Length > 0))
                         skipped++;
                     continue;
@@ -140,8 +139,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     /// <summary>Tells a heading row, one cell spanning every column, from an exhibition row.</summary>
     private static bool IsHeading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
 
-    /// <summary>Reads the organizer's name ahead of the phone, email, website and "Tel" lines the cell prints after it, so
-    /// contacts never become part of the name; the cell's first web link, when it has one, is the organizer's site.</summary>
+    /// <summary>Reads the organizer's name and site from the cell, leaving out the contact lines.</summary>
     private static (string Name, string? Url) Organizer(IElement? cell, string raw, Uri basis)
     {
         // The cell prints one value per paragraph; joining them keeps a name apart from the phone that follows it.

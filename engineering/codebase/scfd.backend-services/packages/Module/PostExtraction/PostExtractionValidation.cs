@@ -11,21 +11,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal sealed record ValidatedExtraction(JsonElement Answer, string Role, IReadOnlyList<PostTagsFlag> Flags);
 
 /// <summary>Checks an extraction answer against the text the model read before anything is stored.</summary>
-/// <remarks>
-///   - every date, price and rental term keeps its verbatim quote only when the quote appears in the post's title or text
-///     (the check of <c>rental-terms@2</c>); a date or price quote may also come from the rendered <c>dates</c>, <c>prices</c>
-///     or <c>place</c> the prompt received; otherwise the value becomes unknown and the field gets a flag
-///   - a price's quote must state its amount; a stated date's quote must state its day or month (or its year, for a year),
-///     unless the source's own dates hold that date; an estimated date's quote is only checked to exist
-///   - every unsure pick carries a flag (scfd-entity-model #9); free text is clipped, and a phone, email or handle in it
-///     is removed with a <c>contacts</c> flag, so a row holds no post text beyond its quotes
-///   - <c>fashion</c> stays only for a primary domain under <c>style-fashion</c>; <c>rentalTerms</c> only for a rent
-///     offer whose primary domain is under <c>real-estate</c>
-///   - a quote may also come from the listing's rendered <c>attributes</c> (OLX's <c>label: value</c> lines), a source of its
-///     own like the other renders; a rental term may quote the title and text or the attribute lines
-///   - a landmark keeps its name and type only with a quote; a listing's numbers are clamped to what a listing can hold
-///   - a relation other than <c>update</c> carries no updates
-/// </remarks>
+/// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
 internal static partial class PostExtractionValidation
 {
     internal const int MaxFlags = 20;
@@ -263,7 +249,7 @@ internal static partial class PostExtractionValidation
         return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.RoleType), validated.Flags);
     }
 
-    /// <summary>Checks the asking price of a valid listing and uses the captured quote when it supports the same amount and currency.</summary>
+    /// <summary>Checks a listing's asking price; the captured quote may back the same amount and currency.</summary>
     private static ListingAsk? ListingPrice(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
     {
         if (answer.InvalidReasonType is not null || answer.Price is not { } ask)
@@ -296,8 +282,7 @@ internal static partial class PostExtractionValidation
         return ask with { Evidence = rate ?? evidence, BasisType = rate is null ? null : ListingPriceBasisType.PerSquareMeter };
     }
 
-    /// <summary>Clamps the offered thing's numbers to what a listing can hold, drops an area above the total, flags a floor above the
-    /// building's floors and an unsure pick, and removes a contact from the building's name.</summary>
+    /// <summary>Clamps the unit's numbers, drops an area above the total and flags a floor above the floors.</summary>
     private static ListingItem Item(ListingItem? stated, List<PostTagsFlag> flags)
     {
         var item = stated ?? new ListingItem(null, null, null, null, null, new ListingAreas(null, null, null), null, null, null,
@@ -352,8 +337,7 @@ internal static partial class PostExtractionValidation
 
     private static decimal? Area(decimal? value) => value is > 0 and <= 1_000_000 ? value : null;
 
-    /// <summary>Whether <paramref name="value"/> is an ISO date at <paramref name="precision"/>: <c>yyyy</c>, <c>yyyy-MM</c>,
-    /// <c>yyyy-MM-dd</c>, or <c>yyyy-MM-ddTHH:mm</c> (seconds optional) for a time.</summary>
+    /// <summary>Whether <paramref name="value"/> is an ISO date at <paramref name="precision"/>.</summary>
     internal static bool IsDate(string? value, DatePrecisionLevel precision)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -370,16 +354,13 @@ internal static partial class PostExtractionValidation
             && parsed.Year is >= 1900 and <= 2100;
     }
 
-    /// <summary>Whether a text holds a contact: a phone number of 9 or more digits, an email, a handle or a messenger link.</summary>
+    /// <summary>Whether a text holds a contact: a phone, an email, a handle or a messenger link.</summary>
     internal static bool HasContact(string value) =>
         Email().IsMatch(value) || Handle().IsMatch(value) || Messenger().IsMatch(value)
         || Phone().Matches(value).Any(match => match.Value.Count(char.IsAsciiDigit) >= 9);
 
-    /// <summary>Returns <paramref name="value"/> with every contact <see cref="HasContact"/> detects replaced by
-    /// <c>…</c>: an email, a messenger link, a handle, and a phone number of 9 or more digits; a text with none comes back
-    /// unchanged.</summary>
-    /// <remarks>The same patterns as <see cref="HasContact"/>, for a text a person reads whole (the relevance review's
-    /// title), where <c>Text</c> drops the whole value instead.</remarks>
+    /// <summary>Replaces each <see cref="HasContact"/> contact of <paramref name="value"/> with <c>…</c>.</summary>
+    /// <remarks>For a text a person reads whole, where <c>Text</c> drops the whole value instead.</remarks>
     internal static string Scrub(string value)
     {
         const string Removed = "…";
@@ -420,8 +401,7 @@ internal static partial class PostExtractionValidation
         return null;
     }
 
-    /// <summary>Whether a stated date is backed: its quote states the date or its end, or the source's own <c>dates</c> hold
-    /// the value (the prompt may tell the model to quote the title for a date found only there).</summary>
+    /// <summary>Whether a stated date is backed by its quote or by the source's own <c>dates</c>.</summary>
     private static bool IsDateQuoted(string quote, string value, string? end, DatePrecisionLevel precision, ExtractionCorpus corpus) =>
         RentalTermEvidence.HasStatedDate(quote, value, precision)
         || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))

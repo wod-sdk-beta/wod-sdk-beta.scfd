@@ -26,7 +26,7 @@ export const DiscoveryStatus = {
 } as const;
 
 export type DiscoveryStatus = (typeof DiscoveryStatus)[keyof typeof DiscoveryStatus];
-/** Defines how a Post Preview Capture stage walks its catalog: at its cursor, the whole catalog, or from the first page until a page holds nothing new. */
+/** Defines how a Post Preview Capture stage walks its catalog: at its cursor, in full, or until a page adds nothing. */
 export const DiscoveryWalkType = {
   /** Refers to the resume walk. */
   Resume: 'resume',
@@ -43,7 +43,7 @@ export interface PipelineStageOptions {
   readonly batchSize: number;
   /** Post Preview Capture rows only; absent means `resume`. */
   readonly walkType?: DiscoveryWalkType;
-  /** The gap in milliseconds between request starts for Post Preview Capture or Post FollowUp Capture. Omit it to use the host's pace. */
+  /** The gap in ms between request starts for Post Preview or FollowUp Capture; omit it for the host's pace. */
   readonly gapMs?: number;
   /** The number of items a Post FollowUp Capture run fetches at once. Omit it to fetch one at a time. */
   readonly parallel?: number;

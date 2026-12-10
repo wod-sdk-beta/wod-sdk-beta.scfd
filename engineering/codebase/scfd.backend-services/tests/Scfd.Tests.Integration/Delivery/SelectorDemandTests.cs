@@ -23,8 +23,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Delivery;
 
-/// <summary>Layer 2 extraction demand from active selector subscriptions: the pairs a selector adds to the configured list,
-/// how long they are cached, and the extractions a created or changed selector queues for its new pairs.</summary>
+/// <summary>Layer 2 extraction demand from active selector subscriptions: added pairs, cache, queued work.</summary>
 [Collection("Post delivery transactions")]
 public sealed class SelectorDemandTests
 {
@@ -337,7 +336,7 @@ public sealed class SelectorDemandTests
         (await host.Tags.ProcessDueAsync()).Should().Be(count);
     }
 
-    /// <summary>Opens the selector demand over the host's database with its own cache, beside a module that carries no hook.</summary>
+    /// <summary>Opens the selector demand over the host's database, with its own cache and no module hook.</summary>
     private static DemandScope Open(PostHost host, params PostExtractionWant[] wanted)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
@@ -358,8 +357,7 @@ public sealed class SelectorDemandTests
 
     private sealed record TenantSpace(Guid TenantId, Guid PostSource, string Domain);
 
-    /// <summary>Starts the tagging host with the extraction pass composed, its demand the selector's beside the configured
-    /// pairs given, and the extraction use cases and prompts registered as the extraction tests register them.</summary>
+    /// <summary>Starts the tagging host with the extraction pass and the selector's demand.</summary>
     private static async Task<TagsHost> StartExtractingAsync(params PostExtractionWant[] wanted)
     {
         var host = await TagsHost.StartAsync(configure: services =>

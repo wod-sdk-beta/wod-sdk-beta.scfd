@@ -5,9 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 /// <summary>Reads the currency a source states.</summary>
 public static partial class SourceCurrencies
 {
-    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c>, <c>сум</c> or the conventional
-    /// units <c>у.е.</c> (also <c>у. е.</c>, <c>уе</c>, <c>y.e.</c>, <c>ue</c>, <c>uye</c>), which Tashkent listings use for US
-    /// dollars; a trailing dot is ignored.</summary>
+    /// <summary>Reads an ISO currency code from a code or a sign, such as <c>usd</c>, <c>$</c> or <c>сум</c>.</summary>
     /// <param name="raw">The native currency.</param>
     /// <returns>The code, or null when unknown.</returns>
     public static string? Read(string? raw)

@@ -14,9 +14,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Reads Realting's Tashkent catalog cards and the facts each property page publishes.</summary>
-/// <remarks>Sale pages carry a JSON-LD graph (<c>RealEstateListing</c>, the property node, <c>Offer</c>, the agent); rental
-/// pages observed on 2026-11-27 carried none, so every field also has its on-page source: the header, the location and
-/// parameter blocks, the gallery, the publisher card, the price history and the page's view-item data.</remarks>
+/// <remarks>Rental pages carry no JSON-LD (seen 2026-11-27), so every field also has an on-page source.</remarks>
 public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "realting-html@1";

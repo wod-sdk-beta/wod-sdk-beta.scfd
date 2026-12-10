@@ -29,14 +29,7 @@ const MiddleLevel = 3;
 /** The activity level of a day above the second tercile. @internal */
 const HighLevel = 4;
 
-/**
- * The Overview's activity grid rules: one cell per UTC day of the summary's window, which the SDK grid draws as is.
- * A day with a failed run is danger and carries a cross; a day whose runs all succeeded is success. The fill steps
- * follow the day's new posts: none on an empty day, the first step for runs without new posts, then the second to
- * fourth by the new-post terciles of the window's days with new posts. A day with new posts but no finished stage run
- * takes the first success step: the grid draws a toneless day empty, so it could not show that day at all otherwise.
- * Each cell also carries its day's card: the date as the heading, then one line per figure (`ActivityCell`).
- */
+/** The Overview's activity grid rules: one cell per UTC day of the summary's window, drawn by the SDK grid. */
 
 /** A calendar day as the SDK grid takes it. */
 export type ActivityDate = HeatmapCalendarGridCell['date'];
@@ -111,10 +104,7 @@ function runsOf(day: PostSourceDayActivityModel): number {
   return StageOrder.reduce((sum, kind) => sum + (day.runs[kind] ?? 0), 0);
 }
 
-/**
- * The new-post terciles over the days that have new posts: the counts at one third and two thirds of them, smallest
- * first. Nothing when no day has a new post.
- */
+/** The new-post terciles over the days that have new posts, smallest first; nothing when no day has one. */
 export function activityTercilesOf(days: readonly PostSourceDayActivityModel[]): ActivityTerciles | undefined {
   const counts = days
     .map((day) => day.newPosts)
@@ -154,7 +144,7 @@ function activityFigureWords(figure: ActivityFigure): string {
   return `${figure.count} ${figure.word}`;
 }
 
-/** A day's tooltip and accessible name: `28 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new`. */
+/** A day's tooltip and accessible name: `28 Nov · 3 post preview capture · 1 failed · +40 new`. */
 export function activityLabelOf(day: PostSourceDayActivityModel): string {
   return [utcDayOf(day.day), ...activityFiguresOf(day).map(activityFigureWords)].join(' · ');
 }
@@ -183,10 +173,7 @@ export function activityCellOf(
   return { date, tone: HeatmapCalendarGridTone.Success, level, label, heading, figures };
 }
 
-/**
- * Every day of the window as a cell, oldest first: a day the summary omits is empty and named by its date alone, so
- * every day reads the same way. A summary day outside the window or with a malformed date is left out.
- */
+/** Every day of the window as a cell, oldest first; a summary day outside the window or malformed is left out. */
 export function activityCellsOf(days: readonly PostSourceDayActivityModel[], window: ActivityWindow): ActivityCell[] {
   const first = window.from.toString();
   const last = window.to.toString();
@@ -215,10 +202,7 @@ export function activityWeeksOf(window: ActivityWindow): number {
   return Math.round((window.from.until(window.to).days + 1) / DaysPerWeek);
 }
 
-/**
- * The window's totals for the panel's heading line, the window first since every count covers it:
- * `53 weeks · 442 runs · 15 failed · 1,901 new posts`. A window without a failed run leaves out the failed count.
- */
+/** The window's totals for the panel's heading line: `53 weeks · 442 runs · 15 failed · 1,901 new posts`. */
 export function activityTotalsWords(days: readonly PostSourceDayActivityModel[], window: ActivityWindow): string {
   const first = window.from.toString();
   const last = window.to.toString();

@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Refers to a source's availability; an unavailable source pauses its link checks and marks nothing gone.</summary>
+/// <summary>Refers to a source's availability; unavailable pauses link checks and marks nothing gone.</summary>
 public enum PostSourceStatus
 {
     /// <summary>The source answers and is scheduled.</summary>

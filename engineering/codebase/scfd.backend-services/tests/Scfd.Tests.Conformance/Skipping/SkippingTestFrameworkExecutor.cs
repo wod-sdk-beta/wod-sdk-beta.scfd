@@ -4,7 +4,7 @@ using Xunit.Sdk;
 
 namespace Scfd.Tests.Conformance.Skipping;
 
-/// <summary>Runs the cases with an execution sink that reports an <see cref="ImageRunSkipException"/> as a skip.</summary>
+/// <summary>Runs the cases with a sink that reports an <see cref="ImageRunSkipException"/> as a skip.</summary>
 public sealed class SkippingTestFrameworkExecutor(AssemblyName assemblyName, ISourceInformationProvider sourceInformationProvider,
     IMessageSink diagnosticMessageSink) : XunitTestFrameworkExecutor(assemblyName, sourceInformationProvider, diagnosticMessageSink)
 {

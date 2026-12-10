@@ -122,7 +122,7 @@ export const DatePrecisionLevel = {
 
 export type DatePrecisionLevel = (typeof DatePrecisionLevel)[keyof typeof DatePrecisionLevel];
 
-/** Defines whether a date is stated by the post or estimated from it, as the be contract's `DateCertaintyType` names it. */
+/** Defines whether a date is stated by the post or estimated, as the be contract's `DateCertaintyType` names it. */
 export const DateCertaintyType = {
   /** Refers to a date the post states. */
   Stated: 'stated',

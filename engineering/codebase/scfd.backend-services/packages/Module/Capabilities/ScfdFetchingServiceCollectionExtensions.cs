@@ -11,8 +11,7 @@ public static class ScfdFetchingServiceCollectionExtensions
     /// <summary>The user agent SCFD sends unless the host configures another one that names SCFD.</summary>
     public const string DefaultUserAgent = "SCFD/0.1";
 
-    /// <summary>Registers the Sources fetching layer over SCFD's durable PostgreSQL host repository, with a user agent that names
-    /// SCFD.</summary>
+    /// <summary>Registers Sources fetching over SCFD's host repository; the user agent must name SCFD.</summary>
     /// <param name="services">The host's service collection, already configured with <c>AddScfd</c>.</param>
     /// <param name="configure">Optional transparent user-agent and resource limits.</param>
     /// <returns>The options builder for configuration binding (the service binds <c>Scfd:Fetch</c>).</returns>

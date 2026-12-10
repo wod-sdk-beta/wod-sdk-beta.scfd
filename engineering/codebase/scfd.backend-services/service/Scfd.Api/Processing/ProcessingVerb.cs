@@ -9,20 +9,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 namespace Scfd.Api.Processing;
 
-/// <summary>Operates the AI passes from the host: re-runs, their progress, eval sets from stored posts, and the spend guard's
-/// reading — one sub-command per <c>api/processing</c> route.</summary>
-/// <remarks>
-///   - <c>rerun (--posts a,b | --sources a,b | --all-sources) [--use-case post-tags,extract-event,extract-listing]
-///     [--since &lt;date&gt;] [--prompt-before &lt;version&gt;] [--dry-run] [--by &lt;actor&gt;]</c> mirrors
-///     <c>POST api/processing/reruns</c>
-///   - <c>status --run &lt;id&gt;</c> mirrors <c>GET api/processing/reruns/{id}</c>
-///   - <c>eval-set --set &lt;key&gt; --use-case &lt;use case&gt; [--sources a,b] [--sample N] [--seed N]
-///     [--expected empty|current] [--since &lt;date&gt;] [--score-fields a,b] [--note &lt;text&gt;]</c> mirrors
-///     <c>POST api/processing/eval-sets</c>
-///   - <c>budget</c> mirrors <c>GET api/processing/budget</c>: it reads the current window's AI spend against
-///     <c>Scfd:Processing:Budget</c>, writes nothing and exits <c>0</c>, including for the state <c>off</c>
-///   - each prints one JSON line and no post text
-/// </remarks>
+/// <summary>Operates the AI passes from the host: re-runs, eval sets and the spend guard's reading.</summary>
+/// <remarks>Described in <c>engineering/development/ai-operations.md</c>.</remarks>
 public static class ProcessingVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

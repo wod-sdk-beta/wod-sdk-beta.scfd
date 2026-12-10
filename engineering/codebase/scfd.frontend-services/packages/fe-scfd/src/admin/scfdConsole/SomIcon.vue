@@ -1,10 +1,5 @@
 <script setup lang="ts">
-/**
- * The Uzbek so'm, which has no Unicode currency sign and no Lucide glyph: an S crossed by one horizontal bar, unlike
- * the dollar's vertical stroke. It is drawn on Lucide's 24-unit grid with its stroke, so it sits beside `DollarSign`,
- * `Euro` and `RussianRuble`. It takes the icon adapter shape, a numeric `size` plus SVG attributes, so the SDK `Icon`
- * decides whether it is decorative or labelled.
- */
+/** The Uzbek so'm, an S crossed by one horizontal bar, on Lucide's 24-unit grid with the icon adapter's shape. */
 defineOptions({ name: 'SomIcon' });
 const props = withDefaults(defineProps<{ size?: number }>(), { size: 24 });
 </script>

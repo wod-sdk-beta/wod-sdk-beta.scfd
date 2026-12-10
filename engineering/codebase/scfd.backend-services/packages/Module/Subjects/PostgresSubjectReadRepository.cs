@@ -16,15 +16,13 @@ internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, stri
 /// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
 internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long PostSources);
 
-/// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject layer's tables and the change feed
-/// (<c>scfd.subject_events</c>). A bound post counts while it survives: neither merged into another post nor purged.</summary>
+/// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject tables and the change feed.</summary>
 internal static class PostgresSubjectReadRepository
 {
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
     private const string LivePost = "JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
 
-    /// <summary>The year a relation is about: its occurrence's start year (<c>o</c>, left-joined), else the year the post
-    /// says it was posted, else the year it was first seen.</summary>
+    /// <summary>The year a relation is about: occurrence start, else posted year, else first-seen year.</summary>
     private const string PostYear = """
         COALESCE(CAST(extract(year FROM o.starts) AS integer),
             CASE WHEN p.base->'postedAt'->>'value' ~ '^[0-9]{4}' THEN CAST(left(p.base->'postedAt'->>'value',4) AS integer) END,
@@ -47,8 +45,7 @@ internal static class PostgresSubjectReadRepository
         return subject is { MergedInto: null } ? subject : null;
     }
 
-    /// <summary>Finds the container's open subjects by name and alias similarity, best first; without text, the newest
-    /// the filters keep.</summary>
+    /// <summary>Finds the container's open subjects by name and alias similarity, best first; else newest.</summary>
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
         string? subjectType, string? domain, int limit, CancellationToken ct)
     {
@@ -106,7 +103,7 @@ internal static class PostgresSubjectReadRepository
         return years;
     }
 
-    /// <summary>Counts each subject's real occurrences, predicted next start, surviving posts and their sources.</summary>
+    /// <summary>Counts a subject's real occurrences, predicted start, surviving posts and their sources.</summary>
     internal static async Task<Dictionary<Guid, SubjectCounts>> CountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, SubjectCounts>();
@@ -197,7 +194,7 @@ internal static class PostgresSubjectReadRepository
         return entries;
     }
 
-    /// <summary>Reads a container's committed change events below the snapshot horizon after a position, in log order.</summary>
+    /// <summary>Reads committed change events below the snapshot horizon after a position, in log order.</summary>
     /// <returns>Up to <paramref name="limit"/> events with each one's position.</returns>
     internal static async Task<List<(ulong TransactionId, long RowId, SubjectEvent Event)>> EventsAsync(NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
     {

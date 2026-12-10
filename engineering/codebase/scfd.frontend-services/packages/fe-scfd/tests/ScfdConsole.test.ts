@@ -34,7 +34,7 @@ import { statusWords } from '../src/admin/scfdConsole/PostSourceWords';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
-/** The fixture's collections are dated 2026-11-10, so the clock is pinned there: "today" labels stay the same any day. */
+/** The fixture's collections are dated 2026-11-10, so the clock is pinned there and "today" labels hold. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
@@ -129,7 +129,7 @@ const idle = {
   health: { hostKey: 't.me', minDelayMs: 5000, consecutiveFailures: 0 },
 };
 
-/** Afisha.uz's Overview summary: Fashion runs Post Preview Capture every two hours and stopped at its page limit at 08:12. */
+/** Afisha.uz's Overview summary: Fashion runs Post Preview Capture every two hours; its last run hit the page limit. */
 const summary = {
   postSourceId: 'source-1',
   sections: [
@@ -164,11 +164,7 @@ const summary = {
   days: [],
 };
 
-/**
- * Serves `GET /api/post-sources/{id}/runs` from the same service's `GET /api/runs`, as the server pages it: newest queued
- * first (id breaks a tie), the `pipelineId` and `needsAttention` filters, a run's index as the page token, the total
- * per filter and the source's whole-history counts. `pages` records each page's query string.
- */
+/** Serves `GET /api/post-sources/{id}/runs` from `GET /api/runs`, paged like the server; `pages` records queries. */
 function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[] = []): typeof globalThis.fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');

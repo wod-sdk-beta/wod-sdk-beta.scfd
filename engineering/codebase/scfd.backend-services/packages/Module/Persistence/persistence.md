@@ -35,5 +35,10 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   - `ApiKeys/`: `ModuleApiKeyRepository` answers core's API key scheme from `scfd.api_keys` (joined to
     `scfd.tenants`) and the configured operator key, and stamps a key's `last_used_at`.
 
+- `SnakeCaseEnum` reads leniently: the snake_case form, or in a row an older writer left the member's own name (`RateLimited`);
+  text naming neither, comma-separated names included, and null text read as no value.
+- `ScfdDbContext` maps the registry tables, and each lane maps the tables it owns as it lands; `StoreJson` keeps a jsonb column
+  reading as its API model does.
+
 Pointers: the schema and its rules, `../Migrations/migrations.md`; the broker that writes the registry tables,
 `../Registration/registration.md`.

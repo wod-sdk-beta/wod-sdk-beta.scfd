@@ -10,16 +10,9 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 public static class ScfdPostExtractionServiceCollectionExtensions
 {
     /// <summary>Adds <see cref="IPostExtractionBroker"/> and the configured demand gate; starts no work.</summary>
-    /// <remarks>
-    ///   - a done <c>post-tags</c> answer queues extraction only when the host composes the shared AI module (<c>AddAi</c>)
-    ///     and <see cref="IPostExtractionDemand"/> wants its (subject type, domain) pair
-    ///   - the default demand reads <see cref="PostExtractionOptions.Wanted"/>; a subscription selector registered before
-    ///     this call replaces it
-    ///   - <see cref="PostExtractionOptions.Models"/> falls back to <see cref="PostExtractionConstants.DefaultModel"/>; a host
-    ///     that filters routes adds its own post-configuration after this call
-    /// </remarks>
+    /// <remarks>A selector's demand registered before this call replaces the configured one.</remarks>
     /// <param name="services">The service collection to configure.</param>
-    /// <returns>The options builder, through which the host binds <see cref="PostExtractionConstants.SectionName"/>.</returns>
+    /// <returns>The options builder, to bind <see cref="PostExtractionConstants.SectionName"/>.</returns>
     public static OptionsBuilder<PostExtractionOptions> AddScfdPostExtraction(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -44,8 +37,7 @@ public static class ScfdPostExtractionServiceCollectionExtensions
                 && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Extraction intervals must be positive; a lease lasts 10 seconds or more.");
     }
 
-    /// <summary>Opts into the background worker that drains the extraction queue; it idles unless the host extracts and
-    /// the engine worker (<c>Scfd:Worker:Enabled</c>) is enabled.</summary>
+    /// <summary>Opts into the extraction queue worker; it idles while the engine worker is off.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdPostExtractionWorker(this IServiceCollection services)

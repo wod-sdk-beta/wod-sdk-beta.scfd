@@ -30,7 +30,7 @@ public sealed record CatalogPostSourceModel
     /// <summary>Gets when the entry's record last changed (UTC); null when the entry has no record.</summary>
     public DateTimeOffset? UpdatedAtUtc { get; init; }
 
-    /// <summary>Gets who changed it: an Identity subject, <c>operator-key</c>, <c>setup</c> or <c>existing</c>; null with no record.</summary>
+    /// <summary>Gets who changed it: an Identity subject or a system actor; null with no record.</summary>
     public string? UpdatedBy { get; init; }
 
     /// <summary>Gets the sources the entry set up on this instance, across containers.</summary>

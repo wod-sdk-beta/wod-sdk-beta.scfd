@@ -32,10 +32,7 @@ import { Size } from '@wow-two-beta/fe/foundation/styles';
 import { UndeterminedLanguage } from './PostSourceSections';
 import { ExtendedPlacement } from './ExtendedPlacement';
 
-/**
- * The Processed gallery uses the Posts card ratio for the image or source tile and links across the card.
- * The detail page keeps the photo gallery in a bounded frame under the badges; its title and dates sit above the page.
- */
+/** The Processed card's image head, and the detail page's bounded photo frame under the badges. */
 defineOptions({ name: 'ProcessedPostHeader' });
 const props = withDefaults(
   defineProps<{
@@ -43,7 +40,7 @@ const props = withDefaults(
     post: PostSourceProcessedPostModel;
     /** The source's images in capture order, including private copies when available. */
     imageUrls?: readonly string[];
-    /** Where the title links, stretched over the card; omitted, the header is the page's photo frame and has no title. */
+    /** Where the title links, stretched over the card; omitted, the header is the photo frame with no title. */
     to?: ConsolePlace;
     /** The facts to show on a listing's card. */
     listing?: ListingCardSummary;
@@ -86,10 +83,7 @@ const subjectLabel = computed(() =>
 );
 const removed = computed(() => props.post.status === PostStatus.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(props.post.url)));
-/**
- * The card's badge row sits over the photo or the source tile in `tint`; the detail header's in `outline`. The card
- * always draws its dark panel, so the panel's pills stay `frost` with or without a photo.
- */
+/** The card's badges sit over the photo in `tint`, the detail header's in `outline`; the card's panel stays `frost`. */
 const variant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Tint : InertPillVariant.Outline));
 const panelVariant = computed<InertPillVariant>(() => (props.to ? InertPillVariant.Frost : InertPillVariant.Outline));
 const offer = computed(() => listingOfferOf(props.listing?.transactionType));

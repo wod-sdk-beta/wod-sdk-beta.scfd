@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
 
-/// <summary>Describes the AI answers a test writes straight into an implementation's store for one post, as the
-/// <c>post-tags</c> pass and extraction would have left them about the post's current title and text.</summary>
+/// <summary>Describes the AI answers a test writes straight into an implementation's store for one post.</summary>
 public sealed record ProcessedAnswerSeed
 {
     /// <summary>Gets the post, which the store already holds.</summary>
@@ -18,8 +17,7 @@ public sealed record ProcessedAnswerSeed
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
 
-    /// <summary>Gets the subject type: <c>event</c>, <c>listing</c>, <c>none</c> or <c>unsure</c>; none for an answer
-    /// that is not done.</summary>
+    /// <summary>Gets the subject type; none for an answer that is not done.</summary>
     public PostSubjectType? SubjectType { get; init; } = PostSubjectType.Event;
 
     /// <summary>Gets the taxonomy keys the answer kept, the primary one first.</summary>
@@ -68,16 +66,13 @@ public sealed record ProcessedExtractionSeed
     /// <summary>Gets the role.</summary>
     public SubjectRoleType? RoleType { get; init; } = SubjectRoleType.Announcement;
 
-    /// <summary>Gets the event an <c>extract-event</c> answer states; a store writes it in the answer's own shape.</summary>
+    /// <summary>Gets the event an <c>extract-event</c> answer states.</summary>
     public ProcessedEventSummary? Event { get; init; }
 
     /// <summary>Gets the listing an <c>extract-listing</c> answer states.</summary>
     public ProcessedListingSummary? Listing { get; init; }
 
-    /// <summary>Gets the quotes the answer keeps behind its fields, as the details read returns them; a store writes each into
-    /// the answer's own shape: <c>occurrences[i]</c> and <c>prices[i]</c> as an item's <c>evidence</c>, <c>price</c> as the
-    /// listing price's, <c>registration.opens</c> and <c>.deadline</c> as an evidenced date, <c>rentalTerms.{term}</c> as a
-    /// term with a claim per quote.</summary>
+    /// <summary>Gets the quotes the answer keeps behind its fields, as the details read returns them.</summary>
     public IReadOnlyList<ProcessedEvidenceModel> Evidence { get; init; } = [];
 
     /// <summary>Gets the flags.</summary>

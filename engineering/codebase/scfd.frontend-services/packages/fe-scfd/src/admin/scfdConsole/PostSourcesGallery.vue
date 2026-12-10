@@ -71,19 +71,7 @@ const ReducedMotionQuery = '(prefers-reduced-motion: reduce)';
 /** How a scroll moves: at once for reduced motion, else smoothly. @internal */
 const ScrollBehaviors = { Instant: 'instant', Smooth: 'smooth' } as const;
 
-/**
- * The Sources page, built as Wheelhouse's Products page: the publishers first — each a tile with its source count,
- * description, read methods, one pill and a 14-day chart, a click scrolling to its sources — then a collapsible section
- * per publisher, as a three-column grid of cards or a bordered list of rows. Search and the state filters narrow both;
- * a narrowed page keeps only the publishers with a match. Sources of no publisher come last, under `Other`. A page with a single
- * named publisher keeps its heading above the sources; only a lone `Other` section omits the separator.
- *
- * The filter bar is one strip on desktop, wrapping below it: the search, the `Active only` pill and the state pills,
- * each a pill group in its own track (the state pills scroll sideways when the strip is short), then Publishers and the
- * filter summary — `12 of 40 sources`, the icon-only refresh, and clear, which empties the search, the state and
- * `Active only`.
- * The Active only track keeps its full width. The summary gives its compact actions separate 36 × 44px touch targets.
- */
+/** The Sources page: publisher tiles, then a section per publisher as cards or rows, under one filter strip. */
 defineOptions({ name: 'PostSourcesGallery' });
 const props = withDefaults(
   defineProps<{

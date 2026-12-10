@@ -18,8 +18,7 @@ using WoW.Two.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The AI spend guard on the source host: its <c>Scfd:Processing:Budget</c> settings bind and validate, and
-/// <c>GET api/processing/budget</c> serves the operator only, mirrored by the <c>processing budget</c> verb. No model call.</summary>
+/// <summary>The AI spend guard on the source host: <c>Scfd:Processing:Budget</c>, its route and its verb.</summary>
 public sealed class ProcessingBudgetTests
 {
     private const string OperatorKey = "hv_ProcessingBudgetOperator00000000";

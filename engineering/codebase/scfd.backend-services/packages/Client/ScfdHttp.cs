@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Client;
 
-/// <summary>Points every SCFD broker's HTTP client at the service root and attaches its credential: the API key
-/// header, or a client-credentials token from <see cref="ScfdClientOptions.Identity"/>.</summary>
+/// <summary>Points every SCFD broker's HTTP client at the service root and attaches its credential.</summary>
 internal static class ScfdHttp
 {
     /// <summary>Returns the service root with its trailing slash.</summary>
@@ -30,8 +29,7 @@ internal static class ScfdHttp
             http.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, options.ApiKey);
     }
 
-    /// <summary>Adds the be sdk's client-credentials handler when <c>AddScfdClient</c> configured an Identity
-    /// client; otherwise the client keeps its API key or the caller's own handler.</summary>
+    /// <summary>Adds the client-credentials handler when <c>AddScfdClient</c> configured an Identity client.</summary>
     /// <param name="builder">A broker's HTTP client builder.</param>
     /// <returns>The same builder.</returns>
     internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder)

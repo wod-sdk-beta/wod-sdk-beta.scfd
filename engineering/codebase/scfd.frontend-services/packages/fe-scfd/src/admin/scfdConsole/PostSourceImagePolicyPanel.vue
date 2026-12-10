@@ -9,10 +9,7 @@ import ToggleTileGrid from './ToggleTileGrid.vue';
 import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
 import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
 
-/**
- * Configures the sizes the media worker generates for newly collected post photos and posters. Each size is an
- * outlined tile with its plain name and its code (`s1`…`s5`) as small muted text beside it; a failed load offers **Retry**.
- */
+/** Configures the sizes the media worker generates for new post photos and posters; a failed load offers **Retry**. */
 defineOptions({ name: 'PostSourceImagePolicyPanel' });
 const session = useScfdConsole();
 const presets: readonly { name: PostSourceImagePreset; label: string }[] = [

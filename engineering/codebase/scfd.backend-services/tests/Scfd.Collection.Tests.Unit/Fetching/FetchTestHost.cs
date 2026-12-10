@@ -24,7 +24,7 @@ internal sealed class FetchTestHost
     internal static HttpResponseMessage Response(HttpStatusCode status = HttpStatusCode.OK, string body = "content", string type = "text/html") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
 
-    /// <summary>Builds a reply whose body went over the wire encoded, with the header that names the encoding.</summary>
+    /// <summary>Builds a reply whose wire body is encoded, with its <c>Content-Encoding</c> header.</summary>
     internal static HttpResponseMessage Encoded(byte[] wire, params string[] encodings)
     {
         var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(wire) };

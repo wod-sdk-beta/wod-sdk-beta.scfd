@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Uybor;
 
-// Synthetic fixtures shaped like the live api.uybor.uz catalog pages probed on 2026-11-27: {"total":N,"results":[...]},
-// each item the whole listing with its photos. No real person, phone number or ad text appears here.
+// Synthetic fixtures shaped like api.uybor.uz catalog pages probed 2026-11-27: {"total":N,"results":[...]}.
 public sealed class UyborCaptureReaderTests
 {
     private const string RentPage2 =

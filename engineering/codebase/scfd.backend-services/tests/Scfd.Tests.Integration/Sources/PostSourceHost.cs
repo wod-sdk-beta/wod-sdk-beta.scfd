@@ -21,8 +21,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace Scfd.Tests.Integration.Sources;
 
-/// <summary>The module with posts, delivery, the engine (no worker) and the Sources reads over a fresh database, a
-/// tenant and the pool.</summary>
+/// <summary>Module with posts, delivery, the engine (no worker) and the Sources reads over a fresh database.</summary>
 internal sealed class PostSourceHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock) : IAsyncDisposable
 {
     internal FakeTimeProvider Clock { get; } = clock;

@@ -7,13 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Http.Safety;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Applies the same durable politeness policy to typed fetches and a step's raw HTTP client.</summary>
-/// <remarks>A request holds its host's lock from the permission check through the body it reads, redirects and robots included,
-/// so no two requests to a host overlap. A request that carries a <see cref="RequestPace"/> (a pipeline's own gap or parallel
-/// fetches) takes the paced path: it holds the lock only to check, read robots when they are due and reserve its start time
-/// (<c>NextAllowedAt</c> + its gap), sends and reads outside the lock, and takes the lock again, briefly, to record the result.
-/// A <c>Crawl-delay</c>, a <c>Retry-After</c>, a pause and a delay a refusal raised bind both paths. Every request asks for <c>gzip</c>
-/// and <c>br</c> and reads the raw stream: the resource usage counts the bytes on the wire, the size limit applies to the decoded bytes, and
-/// everything after the read sees the decoded body.</remarks>
+/// <remarks>Described in <c>sources/Collection/README.md</c> § Fetching.</remarks>
 internal sealed class SourceFetchHandler(
     IFetchTransportFactory transports,
     IFetchHostRepository hosts,
@@ -200,9 +194,7 @@ internal sealed class SourceFetchHandler(
         }
     }
 
-    /// <summary>Sends a request the pipeline paces itself: under the host lock it checks, reads robots when they are due and
-    /// reserves its start time; outside the lock it waits for that time, sends and reads; under a fresh, short lock it records
-    /// the result. Each redirect hop repeats the three.</summary>
+    /// <summary>Sends a request the pipeline paces itself, holding the host lock only to reserve and record.</summary>
     private async Task<HttpResponseMessage> SendPacedAsync(HttpRequestMessage request, FetchRequest policy, RequestPace pace, Uri uri,
         FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
@@ -224,7 +216,7 @@ internal sealed class SourceFetchHandler(
                 {
                     await Task.Delay(wait, clock, cancellationToken);
 
-                    // A sibling reserved ahead of this request may have been refused while it waited, and the refusal paused the host.
+                    // A sibling's refusal may have paused the host while this request waited.
                     if (await PausedWhileWaitingAsync(request, host, cancellationToken) is { } paused)
                         return paused;
                 }
@@ -315,9 +307,7 @@ internal sealed class SourceFetchHandler(
         }
     }
 
-    /// <summary>Takes the host lock, makes the checks the unpaced path makes, reads robots when they are due, and reserves the
-    /// request's start: the later of now and the host's next allowed time, which moves on by the request's gap. The lock is
-    /// released before it returns.</summary>
+    /// <summary>Takes the host lock, runs the unpaced checks and reserves the request's start.</summary>
     private async Task<Reservation> ReserveAsync(HttpRequestMessage request, FetchRequest policy, RequestPace pace, Uri uri, string host,
         HeldRoute held, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
@@ -346,8 +336,7 @@ internal sealed class SourceFetchHandler(
             TimeSpan adaptive = TimeSpan.FromMilliseconds(lease.State.AdaptiveDelayMilliseconds);
             if (pace.Gap is { } own)
             {
-                // The pipeline's own gap replaces the host's pace, the reader's gap and the fetch minimum; what a host or its robots
-                // file demands, and a delay a refusal raised above the minimum, still bind.
+                // The pipeline's own gap replaces the host's pace; a host, robots or refusal delay still binds.
                 gap = own;
                 if (lease.State.CrawlDelaySeconds is { } cachedCrawlDelay && TimeSpan.FromSeconds(cachedCrawlDelay) > gap)
                     gap = TimeSpan.FromSeconds(cachedCrawlDelay);
@@ -392,15 +381,12 @@ internal sealed class SourceFetchHandler(
         }
         finally
         {
-            // The reservation is durable before the lock goes, even when cancellation arrived while a robots file was read.
+            // Persist the reservation before the lock goes, even when cancellation arrived during robots.
             await lease.SaveAsync(CancellationToken.None);
         }
     }
 
-    /// <summary>Takes the host lock briefly, after a request waited for its reserved start, to see whether the host was paused in
-    /// the meantime: a refusal of a sibling that started earlier pauses the host for every request, including one already
-    /// reserved. The fetch lane sees the host's pause, which every refusal sets; the engine's own lane pause follows from the
-    /// refused item's result.</summary>
+    /// <summary>Takes the host lock briefly to see whether a sibling's refusal paused the host meanwhile.</summary>
     /// <returns>The refusal to return in place of sending, or null when the host is open.</returns>
     private async Task<HttpResponseMessage?> PausedWhileWaitingAsync(HttpRequestMessage request, string host, CancellationToken cancellationToken)
     {
@@ -411,8 +397,7 @@ internal sealed class SourceFetchHandler(
         return PausedResponse(request, lease.State, clock.GetUtcNow());
     }
 
-    /// <summary>Answers a request the host's pause stops: the outcome that set the pause, for as long as the pause or a
-    /// <c>Retry-After</c> lasts; null when the host is open.</summary>
+    /// <summary>Answers a request the host's pause stops with the outcome that set it; null when open.</summary>
     private static HttpResponseMessage? PausedResponse(HttpRequestMessage request, FetchHostState state, DateTimeOffset now)
     {
         var pausedUntil = Later(state.PausedUntil, state.RetryAfterUntil);
@@ -433,7 +418,7 @@ internal sealed class SourceFetchHandler(
         return await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), resourceUsage, cancellationToken);
     }
 
-    /// <summary>Takes the host lock briefly to pause the host after a refusal, an HTTP error, a network error or an oversize reply.</summary>
+    /// <summary>Takes the host lock briefly to pause the host after a refusal, an error or an oversize reply.</summary>
     /// <returns>How long the host is paused.</returns>
     private async Task<TimeSpan> RecordPauseAsync(string host, FetchOutcomeType outcome, TimeSpan? retryAfter)
     {
@@ -450,9 +435,7 @@ internal sealed class SourceFetchHandler(
         }
     }
 
-    /// <summary>Takes the host lock briefly to record a reply that was read: it clears the host's failure state unless a pause is
-    /// running that began after this request's start (a sibling's refusal, which a reply in flight never lifts), decays the
-    /// delay a refusal raised, sets <c>Retry-After</c> and saves the validators. It never moves the next allowed time.</summary>
+    /// <summary>Takes the host lock briefly to record a read reply; it never moves the next allowed time.</summary>
     private async Task RecordSuccessAsync(string host, Uri uri, HttpMethod method, FetchRequest policy, HttpResponseMessage response,
         byte[] body, TimeSpan? retryAfter, Reservation reserved)
     {
@@ -490,7 +473,7 @@ internal sealed class SourceFetchHandler(
         }
     }
 
-    /// <summary>Holds the route a paced request acquired, so it is released when the request ends however it ends.</summary>
+    /// <summary>Holds the route a paced request acquired, so it is released however the request ends.</summary>
     private sealed class HeldRoute
     {
         internal IFetchTransportLease? Route { get; set; }
@@ -500,9 +483,7 @@ internal sealed class SourceFetchHandler(
     private sealed record Reservation(HttpResponseMessage? Failure, DateTimeOffset Start = default, ResponseValidators? Validators = null,
         bool IsSharedCache = false);
 
-    /// <summary>Picks where a request's robots are cached: the host's durable state on a shared route, the route's own slot on a
-    /// fixed exit that no session or credential changes (<see cref="IFetchTransportLease.IsRobotsCachedByRoute"/>), else a slot that
-    /// lasts only this fetch.</summary>
+    /// <summary>Picks where a request's robots are cached: the host, the route or this fetch only.</summary>
     private FetchHostState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool isSharedCache, FetchHostState hostState, string host)
     {
         if (isSharedCache)
@@ -678,7 +659,7 @@ internal sealed class SourceFetchHandler(
                     int previousLength = (int)buffer.Length;
                     buffer.Write(chunk, 0, read);
 
-                    // Leave the full challenge probe available. Continue normally if the declared wire length has arrived.
+                    // Keep the full challenge probe available unless the declared wire length has arrived.
                     if (htmlPrefix is not null && buffer.Length >= ChallengeBodyBytes
                         && (response.Content.Headers.ContentLength is not { } wireLength || wire.Total < wireLength)
                         && htmlPrefix.ShouldStopReading(uri, buffer.GetBuffer().AsSpan(0, (int)buffer.Length),
@@ -722,8 +703,7 @@ internal sealed class SourceFetchHandler(
         }
     }
 
-    /// <summary>Reads what a decoder left on the wire, so every wire byte is metered and a pooled connection is reusable; a
-    /// stream that goes on past the response limit is left for the connection's disposal.</summary>
+    /// <summary>Reads what a decoder left on the wire, so every wire byte is metered.</summary>
     private async Task DrainAsync(MeteredStream wire, byte[] sink, CancellationToken cancellationToken)
     {
         long drained = 0;
@@ -811,7 +791,7 @@ internal sealed class SourceFetchHandler(
         return response;
     }
 
-    /// <summary>Reads the outcome a stored pause records; an unreadable reason, comma-separated names included, reads as rate limited.</summary>
+    /// <summary>Reads the outcome a stored pause records; an unreadable reason reads as rate limited.</summary>
     private static FetchOutcomeType PauseOutcome(string? reason) =>
         reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
 

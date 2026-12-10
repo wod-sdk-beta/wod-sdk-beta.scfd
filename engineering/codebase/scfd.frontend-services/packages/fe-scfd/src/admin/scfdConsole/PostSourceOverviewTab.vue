@@ -19,16 +19,7 @@ import { Glyph } from './PostGlyphs';
 import { PlaceKind } from './PlaceKind';
 import { ActivityState } from './ActivityState';
 
-/**
- * A source's Overview answers "is this source healthy, and does it need me?". Once the tab is 64rem wide it is a main
- * column beside a 22rem side column, as on the post page: Categories then Activity in the main column, Attention in the
- * side column. Narrower, one column, Attention first. Attention lists only the problems that need action, each with the
- * tab that owns it: the source-wide ones first, then one group per section under its name, worst first; or one muted
- * line when nothing needs attention. Categories turns each section's collecting on or off (`SourceCategoriesPanel`).
- * Activity draws the summary's days as a day grid; a day opens the Runs tab on it (`PostSourceActivityGrid`), and its Retry
- * reads the summary again. Each section's stages now and next live on the Pipelines tab. The summary is read only while
- * this tab is open, and again whenever a section's last run changes.
- */
+/** A source's Overview: Categories, Activity and Attention answer "is this source healthy, and does it need me?". */
 defineOptions({ name: 'PostSourceOverviewTab' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
@@ -70,9 +61,7 @@ watch(
   },
   { immediate: true },
 );
-// Until run events arrive over SignalR, a new or finished run reads the summary again: the source's last collection, or
-// any section's last run of any kind. The section key is one string, since a new array on each overview poll would
-// fire every time.
+// Until SignalR run events arrive, a run change re-reads the summary; the key is a string so a poll never refires it.
 watch(
   [
     () => props.source.lastPostFollowUpCapture?.runId,
@@ -126,10 +115,7 @@ function focusSection(pipelineId?: string) {
 
 <template>
   <div class="@container/overview min-w-0">
-    <!--
-      Wide: the main column (Categories, then Activity) beside a 22rem side column holding Attention. Narrow: one
-      column, Attention first.
-    -->
+    <!-- Wide: Categories then Activity beside a 22rem Attention column; narrow: one column, Attention first. -->
     <div
       class="grid min-w-0 items-start gap-3 sm:gap-6 xl:gap-8 @5xl/overview:grid-cols-[minmax(0,1fr)_22rem]"
       v-bind="{ 'data-overview-row': '' }"

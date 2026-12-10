@@ -4,10 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Testing.Data.Architecture;
 
 namespace Scfd.Tests.Architecture.Naming;
 
-/// <summary>
-/// Every non-owned entity <see cref="ScfdDbContext"/> maps ends with <c>Entity</c>, singular (entity convention § Type name).
-/// The model is built from the provider options alone, as <c>AddScfd</c> configures them; the host below is never dialled.
-/// </summary>
+/// <summary>Every non-owned entity <see cref="ScfdDbContext"/> maps ends with <c>Entity</c>, singular.</summary>
 public sealed class MappedEntityNamingTests : MappedEntityNamingTestBase
 {
     protected override DbContext CreateContext() =>

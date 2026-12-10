@@ -30,7 +30,7 @@ public static partial class HostConfiguration
     /// <summary>Holds the configuration key of the operator API key, set from a host file or the vault.</summary>
     public const string OperatorApiKeySetting = "Scfd:Operator:ApiKey";
 
-    /// <summary>Hosts the Form 1 module over the service's PostgreSQL database, with its migration set and self-test.</summary>
+    /// <summary>Hosts the Form 1 module on PostgreSQL, with its migration set and self-test.</summary>
     private static WebApplicationBuilder AddScfdModule(this WebApplicationBuilder builder)
     {
         builder.AddScfdStore();
@@ -155,7 +155,7 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Resolves the connection string: the <c>DB_CONNECTION</c> alias wins over <c>DatabaseSettings:ConnectionString</c>.</summary>
+    /// <summary>Resolves the connection string, <c>DB_CONNECTION</c> first.</summary>
     private static string ResolveConnectionString(IConfiguration configuration)
     {
         var connectionString = configuration["DB_CONNECTION"];

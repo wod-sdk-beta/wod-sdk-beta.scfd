@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The repair before the strict read: a value the enum lacks becomes unsure plus a flag, a list drops it, case and
-/// separators map, an unknown property goes with a flag, and a wrong JSON type still rejects the answer.</summary>
+/// <summary>The repair before the strict read; a wrong JSON type still rejects the answer.</summary>
 public sealed class AnswerNormalizerTests
 {
     private const string Title = "Tashkent Fashion Week 2026";

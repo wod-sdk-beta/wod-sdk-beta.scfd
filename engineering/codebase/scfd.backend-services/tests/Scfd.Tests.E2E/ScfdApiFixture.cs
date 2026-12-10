@@ -15,7 +15,7 @@ namespace Scfd.Tests.E2E;
 /// <summary>Boots the real API — its store boot, self-test and migrations — over a fresh PostgreSQL database.</summary>
 public sealed class ScfdApiFixture : IAsyncLifetime
 {
-    /// <summary>Holds the public host the test target allows, beside <c>localhost</c>, as a deployed target's <c>AllowedHosts</c> does.</summary>
+    /// <summary>Holds the public host the target allows beside <c>localhost</c>, like <c>AllowedHosts</c>.</summary>
     public const string PublicHost = "harvest.example.test";
 
     /// <summary>Holds the operator key the host is configured with — a test value, never a deployed one.</summary>
@@ -24,7 +24,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     /// <summary>Gets the booted API host.</summary>
     public WebApiTestHost<Program> Host { get; private set; } = null!;
 
-    /// <summary>Declares a site source the way a provisioner does, in code, under a publisher named after its handle, and returns its identifier.</summary>
+    /// <summary>Declares a site source under a publisher named after its handle and returns its id.</summary>
     /// <param name="handle">The source's host name.</param>
     public async Task<string> DeclarePostSourceAsync(string handle)
     {
@@ -44,11 +44,9 @@ public sealed class ScfdApiFixture : IAsyncLifetime
         return client;
     }
 
-    /// <summary>Creates a host over <paramref name="connectionString"/> with the test target's settings; it boots on the
-    /// first client.</summary>
+    /// <summary>Creates a host over <paramref name="connectionString"/> with the test target's settings.</summary>
     /// <param name="connectionString">The database.</param>
-    /// <param name="settings">Further settings over the test target's, such as the shared AI switch; they go in as host
-    /// configuration, so the host's composition reads them while it builds.</param>
+    /// <param name="settings">Further settings over the test target's, such as the shared AI switch.</param>
     /// <param name="services">Further registrations after the host's, such as a scripted model caller.</param>
     public static WebApiTestHost<Program> CreateHost(string connectionString, IReadOnlyDictionary<string, string?>? settings = null,
         Action<IServiceCollection>? services = null) => new()

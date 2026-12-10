@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Scrubs expired capture bodies when the host starts and then hourly, while the host's engine worker is enabled.</summary>
+/// <summary>Scrubs expired capture bodies at start and then hourly, while the host's engine worker is on.</summary>
 internal sealed class CaptureScrubWorker(
     IServiceScopeFactory scopes,
     IOptions<ScfdEngineOptions> engine,

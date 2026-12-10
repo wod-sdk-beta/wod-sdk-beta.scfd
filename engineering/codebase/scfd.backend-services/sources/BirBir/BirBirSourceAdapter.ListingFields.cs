@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
-/// <summary>Maps a BirBir ad's native fields (<c>birbir.ad.v1</c>) to the apartment rental projection; the listing prompt
-/// receives none of its attributes and no seller.</summary>
+/// <summary>Maps a BirBir ad's <c>birbir.ad.v1</c> fields to the rental projection; no attributes or seller.</summary>
 public sealed partial class BirBirSourceAdapter : IListingFieldMap
 {
     /// <inheritdoc />

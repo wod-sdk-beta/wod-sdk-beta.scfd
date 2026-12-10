@@ -25,29 +25,28 @@ public sealed record BudgetReading
     /// <summary>Gets what the passes do at this spend.</summary>
     public required BudgetStatus Status { get; init; }
 
-    /// <summary>Gets when the window started (UTC): the cycle's start day, or <see cref="ProcessingBudgetOptions.SinceUtc"/>.</summary>
+    /// <summary>Gets when the window started (UTC).</summary>
     public required DateTimeOffset WindowStartUtc { get; init; }
 
-    /// <summary>Gets when the monthly window ends (UTC); none for a window that starts at <see cref="ProcessingBudgetOptions.SinceUtc"/>.</summary>
+    /// <summary>Gets when the monthly window ends (UTC); none for a one-off window.</summary>
     public DateTimeOffset? WindowEndUtc { get; init; }
 
     /// <summary>Gets the hard cap in micro-USD; none when no limit is set.</summary>
     public long? LimitMicroUsd { get; init; }
 
-    /// <summary>Gets the soft threshold in micro-USD, the limit times the soft share; none when no limit is set.</summary>
+    /// <summary>Gets the soft threshold in micro-USD; none when no limit is set.</summary>
     public long? SoftMicroUsd { get; init; }
 
-    /// <summary>Gets the cost in micro-USD of every inference in the window, over all use cases and scopes — evals included.</summary>
+    /// <summary>Gets the cost in micro-USD of every inference in the window; evals included.</summary>
     public required long SpentMicroUsd { get; init; }
 
-    /// <summary>Gets the spend the whole monthly window reaches at the pace so far, in micro-USD; none for a window with no end.</summary>
+    /// <summary>Gets the micro-USD spend the window reaches at the pace so far; none for a one-off window.</summary>
     public long? ProjectedMicroUsd { get; init; }
 
     /// <summary>Gets when the log was summed (UTC); a reading kept after a failed read keeps its old time.</summary>
     public required DateTimeOffset ReadAtUtc { get; init; }
 
-    /// <summary>Gets whether the log could not be read and no earlier reading existed, so the guard failed closed; the spend
-    /// is then unknown, not zero.</summary>
+    /// <summary>Gets whether an unreadable log with no earlier reading made the guard fail closed.</summary>
     public bool HasReadFailed { get; init; }
 
     /// <summary>Gets the window's attempts and cost per use case and model, in key order.</summary>
@@ -65,10 +64,9 @@ public sealed record BudgetReading
     /// <summary>Gets <see cref="ProjectedMicroUsd"/> in USD, four places.</summary>
     public decimal? ProjectedUsd => ProjectedMicroUsd is { } micro ? Usd(micro) : null;
 
-    /// <summary>Picks the routes a call may try: all of them in order until the soft threshold, then only the last, the
-    /// cheapest by the host's own ordering.</summary>
+    /// <summary>Picks the routes a call may try: all until the soft threshold, then only the last.</summary>
     /// <param name="models">The configured routes, each <c>{provider}/{model}</c>, in order.</param>
-    /// <returns>The routes to pass to the runner; <paramref name="models"/> itself when it holds one route or the guard is not soft.</returns>
+    /// <returns>The routes for the runner; <paramref name="models"/> itself with one route or when not soft.</returns>
     public IReadOnlyList<string> Routes(IReadOnlyList<string> models)
     {
         ArgumentNullException.ThrowIfNull(models);

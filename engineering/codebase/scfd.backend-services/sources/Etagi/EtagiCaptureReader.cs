@@ -12,8 +12,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
-/// <summary>Reads Etagi Tashkent's apartment catalogs and the structured fields of each ad from the page's embedded
-/// <c>var data</c> state and its server-rendered blocks, without running any page script.</summary>
+/// <summary>Reads Etagi Tashkent's apartment catalogs and each ad's fields from its embedded state and HTML.</summary>
 public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "etagi-html@1";
@@ -25,8 +24,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     private const string UpdatedLabel = "Объявление изменено";
     private static readonly string[] TashkentNames = ["Ташкент", "Тошкент", "Tashkent", "Toshkent"];
 
-    // The ad properties this version types, or leaves out as duplicates of a typed one (`_ticket_id` is `object_id`,
-    // `address` is `address_id`, the `metro_*` scalars repeat the first station, `main_photo` is one of the photos).
+    // The ad properties this version types, or leaves out as duplicates of a typed one (see etagi.md).
     private static readonly HashSet<string> KnownProperties = new(StringComparer.Ordinal)
     {
         "object_id", "_object_id", "_ticket_id", "action_sl", "class", "type", "type_text", "object_type_id",

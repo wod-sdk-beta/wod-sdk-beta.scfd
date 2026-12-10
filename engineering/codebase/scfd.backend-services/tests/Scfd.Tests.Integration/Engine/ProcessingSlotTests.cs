@@ -15,7 +15,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Scheduled Post Content Processing slots: an empty slot writes no run, as an empty Post FollowUp Capture slot.</summary>
+/// <summary>Scheduled Post Content Processing: an empty slot writes no run, as in Post FollowUp Capture.</summary>
 public sealed class ProcessingSlotTests
 {
     [Fact]

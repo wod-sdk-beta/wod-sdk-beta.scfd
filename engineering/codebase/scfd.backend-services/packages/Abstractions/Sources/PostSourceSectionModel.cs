@@ -20,7 +20,7 @@ public sealed record PostSourceSectionModel
     /// <summary>Gets whether the pipeline is paused.</summary>
     public required bool IsPaused { get; init; }
 
-    /// <summary>Gets the configured manual action, or null when the source, pipeline or selected stage cannot run.</summary>
+    /// <summary>Gets the configured manual action; null when the source, pipeline or stage cannot run.</summary>
     public WorkType? PostFollowUpCaptureType { get; init; }
 
     /// <summary>Gets the kind of the earliest next automatic run, when its due time is known.</summary>
@@ -38,8 +38,7 @@ public sealed record PostSourceSectionModel
     /// <summary>Gets the pipeline's newest run of any kind.</summary>
     public PostSourceSectionRunModel? LastRun { get; init; }
 
-    /// <summary>Gets when the next collection or processing run is due (UTC); null unless the section is collecting and the scheduler has
-    /// computed it.</summary>
+    /// <summary>Gets when the next automatic run is due (UTC); null until the scheduler computes it.</summary>
     public DateTimeOffset? NextDueAt { get; init; }
 
     /// <summary>Gets the posts whose first capture from this source came from this pipeline's runs.</summary>

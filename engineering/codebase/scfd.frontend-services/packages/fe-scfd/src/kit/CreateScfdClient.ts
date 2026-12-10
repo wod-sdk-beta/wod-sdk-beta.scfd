@@ -56,7 +56,7 @@ import {
   PipelineStageKind,
 } from '../contracts/PipelineStagesModel';
 
-/** The service's route paths with their ids filled in and encoded; the fixed ones come from `RegistrationRouteConstants`. @internal */
+/** The service's routes with ids filled in and encoded; fixed ones come from `RegistrationRouteConstants`. @internal */
 const ScfdRoute = {
   pipelinesDiscoveries: (id: string) => `${RegistrationRouteConstants.pipelines}/${encodeURIComponent(id)}/discoveries`,
   pipelinesItem: (id: string) => `${RegistrationRouteConstants.pipelines}/${encodeURIComponent(id)}`,
@@ -99,7 +99,7 @@ const TrailingSlashes = /\/+$/;
 /** The most posts a source read asks for when the caller names no limit (posts). @internal */
 const DefaultPostSourcePostsLimit = 200;
 
-/** Reads and configures the standalone Post Preview Capture, Post FollowUp Capture and Post Content Processing stages. */
+/** Reads and configures the standalone Post Preview Capture, FollowUp Capture and Content Processing stages. */
 export interface PipelineStagesClient {
   list(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly PipelineStageModel[], ApiFailure>>;
   save(
@@ -153,21 +153,13 @@ export interface ScfdClient extends RegistryClient {
   startRun(pipelineId: string, kind?: WorkType, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   cancelRun(id: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   listRuns(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
-  /**
-   * Reads one keyset page of a source's runs across its pipelines, newest queued first, filtered on the server, with
-   * the source's whole-history counts per pipeline. Absent on a client that predates the read.
-   * Supply any time bounds as ISO 8601 instants. When both are set, `to` must be after `from`.
-   * The server clamps the page size to 1 through `PostSourceRunLimits.max` and uses its default when omitted.
-   */
+  /** Reads a source's runs, newest queued first, by keyset page; ISO 8601 bounds, `to` after `from`. */
   listPostSourceRuns?(
     postSourceId: string,
     query: PostSourceRunQuery,
     signal?: AbortSignal,
   ): Promise<Result<PostSourceRunPage, ApiFailure>>;
-  /**
-   * Reads what a source's Overview shows: each section's stages now and next, what needs the operator, and its days of
-   * activity. Absent on a client that predates the read.
-   */
+  /** Reads what a source's Overview shows: sections' stages, what needs the operator, and days of activity. */
   getPostSourceSummary?(
     postSourceId: string,
     signal?: AbortSignal,
@@ -198,7 +190,7 @@ export interface ScfdClient extends RegistryClient {
     isTurnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
-  /** Updates a source. When both model processing fields are supplied, `modelProcessingModeType` governs and `isAiAllowed` must agree. */
+  /** Updates a source; `modelProcessingModeType` governs, and `isAiAllowed` must agree when both are given. */
   updatePostSource(
     postSourceId: string,
     body: PostSourceUpdate,
@@ -224,16 +216,15 @@ export interface ScfdClient extends RegistryClient {
   ): Promise<Result<PostSourcePostPage, ApiFailure>>;
   /** Reads one post with its links. */
   getPost(postId: string, signal?: AbortSignal): Promise<Result<PostModel, ApiFailure>>;
-  /**
-   * Reads a post's revisions, newest first; empty for a post older than revision tracking. */
+  /** Reads a post's revisions, newest first; empty for a post older than revision tracking. */
   listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
-  /** Searches, filters and sorts a source's processed posts. The accepted page sizes are in `PostSourceProcessedLimits`. */
+  /** Searches, filters and sorts a source's processed posts; page sizes are in `PostSourceProcessedLimits`. */
   queryPostSourceProcessed?(
     postSourceId: string,
     query: PostSourceProcessedQuery,
     signal?: AbortSignal,
   ): Promise<Result<PostSourceProcessedPage, ApiFailure>>;
-  /** Reads one processed post in full: its tags and extraction, the quotes behind the extracted fields and each AI pass. */
+  /** Reads one processed post in full: tags, extraction with its quotes, and each AI pass. */
   getPostSourceProcessedPost?(
     postSourceId: string,
     postId: string,

@@ -20,3 +20,10 @@ page of the Russian edition; a redirect to a section, the home page or another a
 404 or 410 retires it.
 
 It references SCFD's contract project in this repository and ships inside the service image.
+
+## Reader notes
+
+- `AfishaEventProjector` completes the page's JSON-LD place with the schedule's city: Afisha's JSON-LD writes the address as one string, so the shared rules see a venue and an address but no city.
+- The schedule's place supplies the city, and its street when the page's address is that string.
+- A schedule naming another venue leaves the page's place untouched.
+- A link check's evidence is about the requested article, whatever key the item carries (a link's canonical URL or a discovery's `url:<sha>`); only the article's own page answers for it.

@@ -12,8 +12,7 @@ namespace Scfd.RealEstate.Api.Configurations;
 
 internal static class HostConfiguration
 {
-    /// <summary>Names the host that owns the <c>ai</c> schema in SCFD's database: <c>Scfd.Api</c>, the deployed host, whose
-    /// <c>migrate</c> step and every internal local boot apply the set.</summary>
+    /// <summary>Names the host that owns SCFD's <c>ai</c> schema: the deployed <c>Scfd.Api</c>.</summary>
     private const string AiSchemaOwnerApplication = "Scfd.Api";
 
     private const string DeployEnvironment = "DEPLOY_ENVIRONMENT";
@@ -35,10 +34,8 @@ internal static class HostConfiguration
         }
     }
 
-    /// <summary>Gets the instance this host applies and checks the <c>ai</c> set as: the owner's, never its own, so the schema
-    /// has one owner and either host may create it first on one database.</summary>
-    /// <remarks>The SDK's default for the owner: <c>Migrations:OwnerInstance</c> when set, else
-    /// <c>Scfd.Api@{DEPLOY_ENVIRONMENT}</c>, <c>@local</c> when not deployed.</remarks>
+    /// <summary>Gets the instance the host applies the <c>ai</c> set as: the owner's, not its own.</summary>
+    /// <remarks>Defaults to <c>Migrations:OwnerInstance</c>, else <c>Scfd.Api@{DEPLOY_ENVIRONMENT}</c>.</remarks>
     private static string AiSchemaOwnerInstance(IConfiguration configuration)
     {
         var environment = NonBlank(configuration[DeployEnvironment])

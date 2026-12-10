@@ -5,10 +5,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Fills the <c>fileRef</c> of each image in a rendered event payload's <c>media[]</c> with the id of the Files copy
-/// SCFD holds for that image's source URL. The source <c>url</c> stays beside it as the credit link.</summary>
-/// <remarks>The copy is made by the source-asset worker after the post is stored, so the lookup runs when a page is pulled
-/// and reads <c>scfd.source_assets</c> through the sources the post is linked from; an image with no copy keeps its null.</remarks>
+/// <summary>Fills each <c>media[]</c> image's <c>fileRef</c> in a rendered payload with its Files copy's id.</summary>
+/// <remarks>Runs at pull time, since the copy follows storage; an image with no copy keeps null.</remarks>
 internal static class DeliveryMediaFiles
 {
     private const string FileRefKey = "fileRef";
@@ -49,7 +47,7 @@ internal static class DeliveryMediaFiles
         return files;
     }
 
-    /// <summary>Returns the payload with the copied file's id on each image that has one, or null when none changes.</summary>
+    /// <summary>Returns the payload with each image's copied file id set, or null when none changes.</summary>
     /// <param name="data">The rendered payload.</param>
     /// <param name="postId">The post the payload renders.</param>
     /// <param name="files">The copied files by post and URL.</param>

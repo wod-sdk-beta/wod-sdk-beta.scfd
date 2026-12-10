@@ -41,8 +41,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
         IHtmlCollection<IElement> rows = html.QuerySelectorAll(".caex-event-row");
 
-        // Between seasons the calendar's query block lists no posts. Only a page without that block, or one whose posts
-        // carry no recognisable row, is markup drift.
+        // Between seasons the query block lists no posts; only a page without it, or without rows, is markup drift.
         if (rows.Length == 0)
             return html.QuerySelector(CalendarBlock) is { } calendar && calendar.QuerySelector(".wp-block-post") is null
                 ? Result<CaptureReadResult>.Ok(new() { IsComplete = false })

@@ -14,11 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Testing.Data.Migrations.Lint;
 
 namespace Scfd.Tests.Migrations;
 
-/// <summary>The module's migration set over a fresh PostgreSQL database: apply, idempotency, the Apply → Rollback → Apply
-/// round trip, the be sdk lint from 011 on, and the shape SQL 001, 002, 006, 011, 012, 013, 014, 015, 016, 017, 018, 019, 020, 021
-/// and 032 promise the lanes. From 032 on the tables sit in the schema scfd; below it, in public under the harvest_ names.
-/// From 033 on the constraint and index names are plain too, and 034 moves the AI subjects; the set is scfd, renamed from
-/// harvest, and keeps the history a database applied under that name.</summary>
+/// <summary>The migration set over a fresh PostgreSQL database: apply, rerun, round trip, lint and shapes.</summary>
 public sealed class MigrationTests : IAsyncLifetime
 {
     /// <summary>Holds every migration of the set, in order.</summary>
@@ -323,7 +319,7 @@ public sealed class MigrationTests : IAsyncLifetime
             ("subject_relations", "offer", """{"sourceId":"s1","source":"olx","link":"u"}""", """{"postSourceId":"s1","postSource":"olx","link":"u"}"""),
         ];
         string Old(int index) => documents[index].Old;
-        // The migrations read one JSON column of the run and relation tables, so stand-ins hold that column and the run id.
+        // The migrations read one JSON column of the run and relation tables, so the stand-ins hold it and the run id.
         await ExecuteAsync($$$"""
             DROP TABLE scfd.runs CASCADE;
             CREATE TABLE scfd.runs(id uuid NOT NULL DEFAULT gen_random_uuid(), frozen jsonb NOT NULL);
@@ -803,7 +799,7 @@ public sealed class MigrationTests : IAsyncLifetime
         // The base repeats an old word, which is no link's run kind and stays.
         static string Payload(params string?[] kinds) =>
             $$"""{"revision":1,"base":{"title":"Show","eventKind":"discover"},"links":[{{string.Join(',', kinds.Select((kind, index) => Link(index, kind)))}}]}""";
-        // 080 renames the model's keys and leaves a stored document as it was written, so the keys are read as the model spells them
+        // 080 renames the model's keys, not a stored document's, so the keys are read as the model spells them.
         static PostLinkModel[] Links(string payload) =>
             JsonDocument.Parse(payload.Replace("\"state\":", "\"status\":").Replace("\"role\":", "\"roleType\":").Replace("\"lastCheckRunKind\":", "\"lastCheckRunType\":"))
                 .RootElement.GetProperty("links").Deserialize<PostLinkModel[]>(JsonOptionsConstants.Default)!;
@@ -894,8 +890,7 @@ public sealed class MigrationTests : IAsyncLifetime
         static string Flag(string field) => $$"""{"field":"{{field}}","reason":"unsure","proposed":null}""";
         static string Answer(string key) =>
             $$"""{"{{key}}":"event","about":"entityType","flags":[{{Flag("timeframe")}},{{Flag(key)}}]}""";
-        // The eval tables are the AI module's own, cut to the columns the migration reads; host-case is a use case SCFD does
-        // not own.
+        // The eval tables are the AI module's own, cut to the columns the migration reads.
         await ExecuteAsync($$"""
             INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_changed_at)
             SELECT ('00000000-0000-7000-8000-00000000000' || n)::uuid,'event',now(),now(),now() FROM generate_series(1,4) n;
@@ -932,7 +927,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """;
         const string RecordVersions = "SELECT string_agg(target || array_to_string(row_key, '.') || array_to_string(path, '.') || ':' || xmin::text, ',' ORDER BY target, row_key, path) FROM scfd.subject_type_rewrites";
         const string Records = "SELECT string_agg(target || ' ' || n, ', ' ORDER BY target COLLATE \"C\") FROM (SELECT target, count(*) AS n FROM scfd.subject_type_rewrites GROUP BY target) AS counted";
-        // Whatever holds the old name as a key, a flag field, a score field or a miss; the about text repeats it and stays.
+        // Whatever holds the old name as a key, a flag, a score or a miss; the about text repeats it and stays.
         static long Old(string text) => System.Text.RegularExpressions.Regex.Count(text, "\"entityType\":|\"field\": \"entityType\"|[{,]entityType[,}:]");
         var flagsBefore = await ScalarAsync<string>(Flags);
         var evalsBefore = await ScalarAsync<string>(Evals);
@@ -1016,8 +1011,7 @@ public sealed class MigrationTests : IAsyncLifetime
         static string Pipeline(int n, string enabled) =>
             "INSERT INTO scfd.pipelines(id,post_source_id,scope_key,state,state_since,created_at,step_overrides) "
             + $"VALUES('{Id(n)}','{Id(95)}','scope-{n}','active',now(),now(),'{{\"detail\":{{\"{enabled}\":false}},\"list\":{{\"lane\":\"static\"}}}}');";
-        // a row written twice in the migration transaction has its foreign key checked again, so the two such keys go; replica
-        // mode skips the others, so a pipeline needs no post source and an event no subscription
+        // Rows written twice in the migration transaction recheck these two keys; replica mode skips the others.
         await ExecuteAsync($"""
             ALTER TABLE scfd.runs DROP CONSTRAINT fk_runs_pipeline;
             ALTER TABLE scfd.subject_events DROP CONSTRAINT fk_subject_events_subject;
@@ -1191,8 +1185,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(Documents)).Should().Be(restored, "a second rollback changes nothing");
     }
 
-    /// <summary>Inserts the publisher the fixture sources are filed under, once.</summary>
-    /// <summary>Gives each publisher that an older migration files from a source a description, so the forward run reaches 076 with no NULL left on an undeclared key; it works before the table exists.</summary>
+    /// <summary>Gives each publisher an older migration files a description, so 076 finds no NULL.</summary>
     private const string DescribeNewPublishers = """
         CREATE OR REPLACE FUNCTION public.test_describe_publisher() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.description := coalesce(NEW.description, 'A publisher.'); RETURN NEW; END $$;
         CREATE OR REPLACE FUNCTION public.test_attach_describe() RETURNS void LANGUAGE plpgsql AS $$ BEGIN
@@ -2307,10 +2300,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relnamespace = 'scfd'::regnamespace AND relname ~ 'subject'")).Should().Be(0);
     }
 
-    /// <summary>Applies 040 over rows an older writer left in a table's <c>error</c> column: an exact kebab-case reason becomes its
-    /// camelCase form, a message that only holds one and a missing error stay, and the rollback restores the kebab-case reasons.</summary>
+    /// <summary>Applies 040 over rows an older writer left in a table's <c>error</c> column, then rolls back.</summary>
     /// <param name="table">The table in the schema scfd.</param>
-    /// <param name="insert">The SQL that writes four rows: <c>schema-invalid</c>, <c>budget-exhausted</c>, a message and no error.</param>
+    /// <param name="insert">The SQL that writes four rows: two kebab-case reasons, a message and no error.</param>
     private async Task AssertErrorReasonsRoundTripAsync(string table, string insert)
     {
         var errors = $"SELECT string_agg(coalesce(error, '-'), '|' ORDER BY length(coalesce(error, '-')), error) FROM scfd.{table}";
@@ -2328,7 +2320,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(errors)).Should().Be("-|schema-invalid|budget-exhausted|Provider said: bad-request");
     }
 
-    /// <summary>Spells a seed written for the schema before 080 in the column names 080 gives them, for a row written after the last migration ran.</summary>
+    /// <summary>Spells a pre-080 seed in the column names 080 gives them, for a row written after it.</summary>
     private static string AtLatest(string sql) => sql
         .Replace("scfd.runs(id,pipeline_id,kind,trigger,", "scfd.runs(id,pipeline_id,type,trigger_type,")
         .Replace("scfd.pipelines(id,post_source_id,scope_key,state,", "scfd.pipelines(id,post_source_id,scope_key,status,")
@@ -2349,7 +2341,7 @@ public sealed class MigrationTests : IAsyncLifetime
         failure.Which.ConstraintName.Should().Be(constraint);
     }
 
-    /// <summary>Lists the set's non-partition tables: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named in public below it.</summary>
+    /// <summary>Lists non-partition tables: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named before.</summary>
     private async Task<List<string>> ScfdTablesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -2370,8 +2362,7 @@ public sealed class MigrationTests : IAsyncLifetime
         return tables;
     }
 
-    /// <summary>Counts the columns of the set's non-partition tables that match a condition, whose <c>table_name</c> reads as
-    /// <see cref="ScfdTablesAsync"/> names it: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named below it.</summary>
+    /// <summary>Counts the columns of the <see cref="ScfdTablesAsync"/> tables that match a condition.</summary>
     private Task<long> ColumnCountAsync(string condition) => ScalarAsync<long>(
         $"""
          SELECT count(*) FROM (
@@ -2388,7 +2379,7 @@ public sealed class MigrationTests : IAsyncLifetime
     private Task<string> ConstraintAsync(string name) =>
         ScalarAsync<string>($"SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = '{name}'");
 
-    /// <summary>Lists each relation, constraint, function, type and trigger in the schemas scfd and public whose name holds harvest.</summary>
+    /// <summary>Lists each relation, constraint, function, type and trigger whose name holds harvest.</summary>
     private Task<List<string>> HarvestNamesAsync() => NamesAsync(
         """
         SELECT 'relation ' || n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -2408,7 +2399,7 @@ public sealed class MigrationTests : IAsyncLifetime
         WHERE n.nspname IN ('scfd', 'public') AND t.tgname ILIKE '%harvest%'
         """);
 
-    /// <summary>Lists the constraints and indexes in the schema scfd, as <c>constraint table.name</c> and <c>index name</c>.</summary>
+    /// <summary>Lists constraints and indexes in scfd, as <c>constraint table.name</c> and <c>index name</c>.</summary>
     private Task<List<string>> ObjectNamesAsync() => NamesAsync(
         """
         SELECT 'constraint ' || rel.relname || '.' || con.conname FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid
@@ -2439,13 +2430,13 @@ public sealed class MigrationTests : IAsyncLifetime
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
-    /// <summary>Returns a migrator result's value, failing the test with the migrator's own message otherwise.</summary>
+    /// <summary>Returns a migrator result's value, or fails the test with the migrator's message.</summary>
     private static T Unwrap<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Success success
             ? success.Value
             : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    /// <summary>Reads the module's embedded migrations through one name, as the release that shipped that migration last did.</summary>
+    /// <summary>Reads the embedded migrations through one name, as the release that shipped it last did.</summary>
     /// <param name="last">The last migration the release shipped, such as <c>032-scfd-schema</c>.</param>
     private sealed class ThroughBroker(string last) : IMigrationBroker
     {

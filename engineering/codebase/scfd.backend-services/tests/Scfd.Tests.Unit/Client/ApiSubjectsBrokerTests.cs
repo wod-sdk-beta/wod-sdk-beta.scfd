@@ -11,7 +11,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 namespace Scfd.Tests.Unit.Client;
 
-/// <summary>The subject client's routes and its mapping of the service's answers; the happy path is conformance's.</summary>
+/// <summary>The subject client's routes and answer mapping; the happy path is conformance's.</summary>
 public sealed class ApiSubjectsBrokerTests
 {
     [Fact]

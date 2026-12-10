@@ -14,7 +14,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Verifies the source master pause and stage-aware console over the real registry, scheduler and queue.</summary>
+/// <summary>The source master pause and stage-aware console over the real registry, scheduler and queue.</summary>
 public sealed class PostSourceControlTests
 {
     [Fact]

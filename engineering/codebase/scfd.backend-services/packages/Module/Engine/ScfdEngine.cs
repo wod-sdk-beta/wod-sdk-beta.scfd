@@ -99,7 +99,7 @@ public sealed class ScfdEngine(
             if (turnedOff.Contains(pipelineId))
                 continue;
 
-            // Each row works under its own savepoint, so a row that throws rolls back only its own writes and the tick goes on.
+            // Each row works under its own savepoint: a row that throws rolls back alone and the tick goes on.
             await transaction.SaveAsync(CandidateSavepoint, cancellationToken);
 
             try
@@ -167,7 +167,7 @@ public sealed class ScfdEngine(
         return inserted;
     }
 
-    /// <summary>Names a schedule kind in log text: a stage by its full name, any other kind by its stored name.</summary>
+    /// <summary>Names a schedule kind in log text: a stage by its full name, any other by its stored name.</summary>
     private static string KindName(string kind)
     {
         foreach (WorkType value in Enum.GetValues<WorkType>())
@@ -181,8 +181,7 @@ public sealed class ScfdEngine(
 
     private static string KindName(WorkType kind) => RegistrationRules.ScheduleKindName(kind);
 
-    /// <summary>Executes one due item, or returns false when no host lane can currently work. It claims from the shared pool, then
-    /// from the parallel pool, and runs the claim here; the worker claims each pool itself and runs the claims as tasks.</summary>
+    /// <summary>Claims one due item, shared pool then parallel pool, and runs it; false when none can work.</summary>
     public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default)
     {
         WorkClaim? claim = await ClaimAsync(ClaimPoolType.Shared, cancellationToken) ?? await ClaimAsync(ClaimPoolType.Parallel, cancellationToken);
@@ -195,7 +194,7 @@ public sealed class ScfdEngine(
         return true;
     }
 
-    /// <summary>Runs one claim to its completion: the step, the extraction, the fenced result write and the auto-off check.</summary>
+    /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
     internal async Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -286,8 +285,7 @@ public sealed class ScfdEngine(
             ? null : context.Signals.LastOrDefault()?.HttpStatus;
         bool failed = await CompleteTracedAsync(claim, result, readings, null, httpStatus, trace, cancellationToken,
             resumableCapture: resumableCapture);
-        // After the commit, so the run's own transaction writes no schedule or pipeline row; a throw is logged by the worker
-        // and the next failed run checks again.
+        // After the commit, so the run's own transaction writes no schedule or pipeline row.
         if (failed)
             await autoOff.AfterFailedRunAsync(claim.Item.PipelineId, cancellationToken);
     }
@@ -346,8 +344,7 @@ public sealed class ScfdEngine(
         }
         catch (StoreRefusalException refusal) when (!ct.IsCancellationRequested)
         {
-            // The refused completion rolled back. A fresh, owner-fenced completion fails the item with the store's message and
-            // finishes the run as usual, rather than leaving the claim running until its lease expires.
+            // The refused completion rolled back; a fresh fenced one fails the item with the store's message.
             logger.LogWarning(refusal, "The post store refused a result of work item {WorkItemId} in run {RunId}",
                 claim.Item.WorkItemId, claim.Item.RunId);
             if (index is int refusedOperation)
@@ -368,13 +365,8 @@ public sealed class ScfdEngine(
         }
     }
 
-    /// <summary>Claims one due item from a pool, or returns null when no lane of that pool can currently work.</summary>
-    /// <remarks>The shared pool holds the runs that fetch one item at a time, and keeps one running item per host lane across
-    /// them. The parallel pool holds the runs whose Post FollowUp Capture stage sets <c>parallel</c> above 1, and lets such a run hold as many
-    /// running items as it states, on one host lane. Both pools skip locked rows and keep the host and lane pauses. An
-    /// operator-paused source holds its runs that have not started, while a run that already started finishes its work. An item
-    /// already claimed <see cref="MaxAttemptsPerItem"/> times, gated rate-limit resumes aside, or one whose frozen run or plan
-    /// no longer reads, is failed in the claim's own transaction instead, and the next due item is claimed.</remarks>
+    /// <summary>Claims one due item from a pool, or returns null when no lane of it can work.</summary>
+    /// <remarks>Fails an item that cannot run in the claim's own transaction, then claims the next due one.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct)
     {
         // An item failed here is no longer claimable, so each pass reaches the item behind it.
@@ -472,7 +464,7 @@ public sealed class ScfdEngine(
             string? verdict = await FailUnrunnableAsync(connection, transaction, itemId, runId, unrunnable!, now, ct);
             await transaction.CommitAsync(ct);
             logger.LogWarning(failure, "Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}", itemId, runId, unrunnable);
-            // After the commit, as a run's own completion does; a throw is logged by the worker and the next failed run checks again.
+            // After the commit, as a run's own completion does.
             if (verdict == "failed")
                 await autoOff.AfterFailedRunAsync(pipelineId, ct);
 
@@ -519,8 +511,7 @@ public sealed class ScfdEngine(
         null => $"{what} could not be read (the document is incomplete).",
     };
 
-    /// <summary>Fails an item that cannot run, in its claim's transaction, and finishes its run when nothing else of it is
-    /// left; returns the run's verdict when this call finished it.</summary>
+    /// <summary>Fails an item that cannot run and finishes its run if none is left; returns the verdict then.</summary>
     private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid itemId,
         Guid runId, string message, DateTimeOffset now, CancellationToken ct)
     {
@@ -560,7 +551,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now = clock.GetUtcNow();
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        // Lock the run before its claim, matching cancellation's lock order. A cancelled or expired result writes nothing.
+        // Lock the run before its claim, as cancellation does; a cancelled or expired result writes nothing.
         await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT r.id FROM scfd.runs r WHERE r.id=@run AND r.status IN ('queued','running')
@@ -665,7 +656,7 @@ public sealed class ScfdEngine(
                 "SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run", ("run", claim.Item.RunId));
             int existing = (int)(await count.ExecuteScalarAsync(ct))!;
             bool isPageLimit = false;
-            // The budget goes to targets the container has no post for first, then to the rest, never to the same few known items.
+            // New targets first, then the rest: the budget never goes to the same few known items.
             foreach (StepTarget target in await RunPlanner.OrderForAdmissionAsync(connection, transaction, claim.Frozen, result.Next,
                 now, ct))
             {
@@ -766,7 +757,7 @@ public sealed class ScfdEngine(
                 limit ??= await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
         }
 
-        // The run's verdict comes back with its terminal write, so a run is judged once, by the transaction that finished it.
+        // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
         string? verdict;
         if (stopForHost || limit is not null)
         {
@@ -883,7 +874,7 @@ public sealed class ScfdEngine(
             ("challenge", result.ChallengeType?.ToString()));
     }
 
-    /// <summary>Ends a lane's refusal streak once a network step on it succeeds, so the next refusal backs off from the first step.</summary>
+    /// <summary>Ends a lane's refusal streak once a network step on it succeeds.</summary>
     private static Task<int> ClearBackoffAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -898,19 +889,12 @@ public sealed class ScfdEngine(
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
     }
 
-    /// <summary>Lifts one host's pause as the operator, the one write that lowers what <see cref="BackoffAsync"/> raises: it clears
-    /// <c>host_lane.paused_until</c> and <c>consecutive_failures</c> on every lane of the host, or on the one <paramref name="lane"/>
-    /// names, and the host's <c>host_state</c> pause (<c>paused_until</c>, <c>retry_after_until</c>, <c>pause_reason</c>), and
-    /// returns the values they held.</summary>
-    /// <remarks>It takes the host's fetch lock, then the scheduler lock, so a fetch on the host in flight cannot save its stale
-    /// pause back over the cleared one, and a long fetch (a pacing delay under the lease) delays only this call, never the
-    /// scheduler's ticks. A lane's <c>last_challenge_kind</c> stays as the record of the refusal, and the
-    /// host's own failure count stays; the next refusal on a cleared lane backs off from the first step. A host with no pause
-    /// still has any stale value cleared, and the result tells the two apart (<see cref="HostUnpause.WasPaused"/>).</remarks>
+    /// <summary>Lifts a host's pause as the operator: the one write that undoes <see cref="BackoffAsync"/>.</summary>
+    /// <remarks>Check <see cref="HostUnpause.WasPaused"/>: an unpaused host still has stale values cleared.</remarks>
     /// <param name="hostKey">The host, as <c>pipelines hosts</c> prints it.</param>
     /// <param name="lane">The one lane to clear, or null for every lane of the host.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    /// <returns>The values before the write, or NotFound for a host the engine has planned no work for, or a lane the host lacks.</returns>
+    /// <returns>The values before the write, or NotFound for a host with no planned work or a lane it lacks.</returns>
     public async Task<Result<HostUnpause>> UnpauseHostAsync(string hostKey, string? lane = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
@@ -918,9 +902,7 @@ public sealed class ScfdEngine(
         DateTimeOffset now = clock.GetUtcNow();
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        // The host's fetch lock (PostgresFetchHostRepository's key) comes first, so the wait for a fetch in flight holds no scheduler
-        // lock; the scheduler's gate second. No code holding the fetch lease takes the scheduler lock, so this order cannot
-        // deadlock, and the scheduler is held only for the short reads and writes below.
+        // The host's fetch lock first, so waiting on a fetch in flight holds no scheduler lock; the scheduler's second.
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockFetchHost, ct, ("host", hostKey));
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
@@ -992,6 +974,6 @@ public sealed class ScfdEngine(
 
     internal sealed record WorkClaim(StepItem Item, FrozenRun Frozen, ResolvedPlan Plan, string Owner);
 
-    /// <summary>Carries the post store's refusal of a capture or an observation, with the store's own message.</summary>
+    /// <summary>Carries the post store's refusal of a capture or an observation, with its message.</summary>
     private sealed class StoreRefusalException(string message) : Exception(message);
 }

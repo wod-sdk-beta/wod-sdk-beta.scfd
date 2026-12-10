@@ -15,7 +15,7 @@ internal static class OlxPages
         </div>
         """;
 
-    /// <summary>An ad page that publishes the category link given, or none, with a photo and a price unless left out.</summary>
+    /// <summary>An ad page with the given category link (or none), a photo and a price unless left out.</summary>
     internal static string AdPage(string? category = null, bool photo = true, bool price = true) =>
         "<html lang='ru'><div data-testid='offer_title'><h4>Flat</h4></div>"
         + (category is null ? string.Empty : $"<nav data-testid='breadcrumbs'><a href='{category}'>Category</a></nav>")

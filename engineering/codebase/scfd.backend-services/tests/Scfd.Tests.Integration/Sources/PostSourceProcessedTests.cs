@@ -14,8 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
-/// <summary>The processed read over a real tagging pass: the answer's provider, model and prompt version come from its
-/// row, its cost and latency from the AI module's inference log.</summary>
+/// <summary>The processed read over a real tagging pass: the row, plus cost and latency from the log.</summary>
 public sealed class PostSourceProcessedTests
 {
     [Fact]

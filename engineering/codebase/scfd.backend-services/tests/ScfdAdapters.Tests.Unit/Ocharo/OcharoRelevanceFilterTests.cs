@@ -5,11 +5,7 @@ using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.Ochar
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary><c>ocharo-relevance-v1</c>: what the rules pass, plus a post the model tagged an event under
-/// <c>style-fashion</c> at 0.5 or above.</summary>
-/// <remarks>The filter once read a relevance verdict the tags gave for the wanted pairs; it now reads the tags. The table
-/// below lists, for tags as the overlay writes them, what that verdict was for Ocharo's pair and whether the old filter
-/// passed the post, and checks the filter still decides the same.</remarks>
+/// <summary><c>ocharo-relevance-v1</c> passes what the rules pass, plus a <c>style-fashion</c> event at 0.5+.</summary>
 public sealed class OcharoRelevanceFilterTests
 {
     private const string RulesYesTitle = "Fashline 2026";
@@ -25,8 +21,7 @@ public sealed class OcharoRelevanceFilterTests
         filter.IsMatch(Overlaid(Envelope(RulesYesTitle), "listing", "real-estate", 0.95)).Should().BeTrue();
     }
 
-    /// <summary>Each row: the tags' subject type, node, the answer's confidence and tier; the verdict the removed
-    /// classification step gave for Ocharo's pair; and whether the old filter passed the post the rules reject.</summary>
+    /// <summary>Rows: the tags, the removed step's verdict for Ocharo's pair, and the old filter's pass.</summary>
     [Theory]
     [InlineData("event", "style-fashion", 0.9, false, "relevant", true)]
     [InlineData("event", "style-fashion/womens-fashion", 0.9, false, "relevant", true)]
@@ -89,9 +84,7 @@ public sealed class OcharoRelevanceFilterTests
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
-    /// <summary>Adds the tags the post-tags overlay writes for an answer: <c>type:{subjectType}</c> unless it is unsure, then
-    /// the node and each ancestor, every tag scored with the answer's confidence; a rule's tags take tier
-    /// <see cref="ExtractionTierLevel.Rules"/> and no score.</summary>
+    /// <summary>Adds the tags the overlay writes for an answer; a rule's tags take tier Rules and no score.</summary>
     private static PostEnvelope Overlaid(PostEnvelope envelope, string subjectType, string? node, double? confidence, bool rule = false)
     {
         var keys = new List<string>();

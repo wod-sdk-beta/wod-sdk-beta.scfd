@@ -29,17 +29,7 @@ import { PipelinesFilter } from './PipelinesFilter';
 
 import { PlaceKind } from './PlaceKind';
 
-/**
- * Every section of the open workspace, one row each: its name and source, a chip per stage toned by that stage's own
- * latest run, and the Last run cell. A stage's pipeline goes by its initials (`PPC`, `PFC`, `PCP`) in the chips and
- * the cells, its full name in their tooltips and accessible names. The Last run cell holds what shows at every width:
- * the run in flight with its facts (`RunFacts`: when it ran, how long, what queued it, what it did), the section's state, an auto-off with its reason and its run, and how the run history read
- * (loading, failed with a retry, stale). A section needs attention when a stage's latest run, or its newest run of any
- * kind, needs an operator's eye by the console's one rule (`isFailedRun`), or when its schedules turned off after
- * failed runs.
- *
- * The filters sit in one strip: the search, the pill group, then the `N of M` summary that clears them.
- */
+/** Every section of the open workspace, one row each: a chip per stage, then the Last run cell. */
 defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
 const search = ref('');

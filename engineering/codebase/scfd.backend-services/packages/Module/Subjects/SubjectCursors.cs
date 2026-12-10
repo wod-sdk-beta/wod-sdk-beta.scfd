@@ -3,8 +3,7 @@ using System.Text;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Encodes the opaque cursors of the subject reads: the change feed's <c>(transaction, row id)</c> position and a subject's posts' position in
-/// their newest-first order, bound to the subject.</summary>
+/// <summary>Encodes the opaque cursors of the subject reads: the change feed and a subject's posts.</summary>
 internal static class SubjectCursors
 {
     private const int MaxLength = 512;
@@ -35,7 +34,7 @@ internal static class SubjectCursors
     internal static string Posts(Guid subjectId, Guid postId, string sortKey) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subjectId:N}:{postId:N}:{sortKey}"));
 
-    /// <summary>Decodes a subject's posts position; an empty cursor is the start. False when malformed or of another subject.</summary>
+    /// <summary>Decodes a subject's posts position (empty is the start); false if malformed or foreign.</summary>
     internal static bool TryPosts(Guid subjectId, string? cursor, out string? sortKey, out Guid postId)
     {
         sortKey = null;

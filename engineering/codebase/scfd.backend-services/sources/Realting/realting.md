@@ -105,3 +105,9 @@ Realting searches use it. `marketplace setup --profile listings` declares the `r
 its site's code-declared publisher; no API call creates a source, and `PUT api/post-sources/{id}` with `postPublisherId`
 files it under another declared one. Every source names a publisher
 ([source catalog](../../../../development/source-catalog.md)).
+
+## Reader notes
+
+- Every field the ad shows in its JSON-LD, its location and parameter blocks, its header and its price history has a typed slot, null when the ad leaves it out; parameter labels without a typed slot stay in `attributes`.
+- Sale pages carry a JSON-LD graph (`RealEstateListing`, the property node, `Offer`, the agent); rental pages observed 2026-11-27 carried none, so every field also has an on-page source: the header, the location and parameter blocks, the gallery, the publisher card, the price history and the page's view-item data.
+- Both catalogs mix property kinds, so each section implies only its deal node (buying-and-selling or renting-and-leasing); the kind is read from the ad.

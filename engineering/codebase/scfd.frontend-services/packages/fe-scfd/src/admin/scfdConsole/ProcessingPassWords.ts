@@ -27,10 +27,7 @@ export interface PassAttempts {
   readonly othersBefore: boolean;
 }
 
-/**
- * Finds the call the answer came from: the one with the pass's inference id, else the newest that succeeded, else the
- * newest call.
- */
+/** Finds the call the answer came from: the pass's inference id, else the newest that succeeded, else the newest. */
 export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
   const all = pass.attempts ?? [];
   const index = (() => {
@@ -74,10 +71,7 @@ export function totalCostText(attempts: readonly ProcessedAttemptModel[]) {
   return priced.length ? costText(priced.reduce((sum, attempt) => sum + attempt.costMicroUsd, 0)) : undefined;
 }
 
-/**
- * A capture processor's id in its parts: `rental-terms@2:anthropic/claude-haiku-5-5:prompt-3` names the schema, the
- * route that answered and the prompt version; `saved-reading@1` names only the schema.
- */
+/** A capture processor's id in its parts: `rental-terms@2:anthropic/claude-haiku-5-5:prompt-3`. */
 export function processorOf(result: Pick<PostProcessingModel, 'processor'>) {
   const [schema = result.processor, route, prompt] = result.processor.split(':');
   const slash = route?.indexOf('/') ?? -1;

@@ -17,14 +17,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Operates a selector subscription's cutover over PostgreSQL: a stateless diff against a filter, a one-post
-/// explanation, and an adoption of the posts older subscriptions delivered.</summary>
-/// <remarks>
-///   - every verdict is <see cref="SubscriptionSelectorMatcher.Evaluate"/> over the stored revision's own envelope, the
-///     function the delivery writer, the change window and the preview use
-///   - the diff and the explanation read in one repeatable-read transaction and write nothing; the adoption writes under
-///     the container lock, through the same <see cref="DeliveryEventWriter.AppendOneAsync"/> a selector change uses
-/// </remarks>
+/// <summary>Operates a selector subscription's cutover over PostgreSQL: diff, explain one post, adopt posts.</summary>
+/// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class SubscriptionOperationsBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
@@ -232,8 +226,7 @@ internal sealed class SubscriptionOperationsBroker(
         });
     }
 
-    /// <summary>Lists the links a selector's sources admit, one link at a time, over the sources alone: a post none of whose
-    /// links is admitted is out of scope however its tags read.</summary>
+    /// <summary>Lists the links a selector's sources admit, over the sources alone; none means out of scope.</summary>
     private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector postSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
@@ -256,7 +249,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static IEnumerable<SelectorDiffItem> InPostOrder(IEnumerable<SelectorDiffItem> items) =>
         items.OrderBy(item => item.PostId.ToString("N"), StringComparer.Ordinal);
 
-    /// <summary>Reads what the envelope's Layer 1 tags say: the subject type, the most specific domain nodes, the topics and the timeframe.</summary>
+    /// <summary>Reads the envelope's Layer 1 tags: subject type, most specific domains, topics and timeframe.</summary>
     private static (string? SubjectType, IReadOnlyList<string> Domains, IReadOnlyList<string> Topics, string? Timeframe) Describe(PostEnvelope envelope)
     {
         var small = envelope.Tags.Where(SelectorRules.IsAnswerTag).Select(tag => tag.Tag).ToList();
@@ -271,7 +264,7 @@ internal sealed class SubscriptionOperationsBroker(
         envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
-    /// <summary>Replaces the contacts in a title and cuts it to <see cref="MaxTitleLength"/> characters without splitting a surrogate pair.</summary>
+    /// <summary>Replaces the contacts in a title and cuts it to <see cref="MaxTitleLength"/> characters.</summary>
     private static string? Clean(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return null;

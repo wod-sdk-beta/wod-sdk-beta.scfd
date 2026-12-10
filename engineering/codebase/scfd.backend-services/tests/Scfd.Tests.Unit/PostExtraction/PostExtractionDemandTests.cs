@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The demand gate's matching: a post qualifies when its tags have a wanted subject type and a node at or under
-/// the wanted key.</summary>
+/// <summary>The demand gate: a post qualifies with a wanted subject type and a node at or under the key.</summary>
 public sealed class PostExtractionDemandTests
 {
     private static readonly IReadOnlyList<PostExtractionWant> Wanted = PostExtractionDemand.Normalize(

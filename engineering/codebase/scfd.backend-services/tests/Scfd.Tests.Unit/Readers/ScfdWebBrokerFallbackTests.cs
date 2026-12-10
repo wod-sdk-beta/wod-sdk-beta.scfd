@@ -15,8 +15,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Readers;
 
-/// <summary>Checks that a named source's broker reads with its own reader alone and that a reader which detects challenges joins
-/// the fetch's challenge chain.</summary>
+/// <summary>A named source's broker uses its own reader; a challenge-detecting reader joins the chain.</summary>
 public sealed class ScfdWebBrokerFallbackTests
 {
     private const string Event = "https://named.example/events/1";

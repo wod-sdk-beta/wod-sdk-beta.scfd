@@ -16,8 +16,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 /// <summary>Shares deterministic, I/O-free parsing and capture normalization between the family readers.</summary>
 internal static partial class ReaderSupport
 {
-    // The runtime reads only Unicode, ASCII and Latin-1 by name. A legacy charset such as windows-1251 needs this provider,
-    // and a response names its charset in its header, so it is registered before the first decode; registering again is a no-op.
+    // A legacy charset such as windows-1251 needs the code-page provider, registered before the first decode.
     static ReaderSupport() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     internal static string Decode(FetchedDocument document)

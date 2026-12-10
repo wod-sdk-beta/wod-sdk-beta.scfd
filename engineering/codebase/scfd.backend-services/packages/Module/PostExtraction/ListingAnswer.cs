@@ -4,14 +4,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the extracted facts of a listing.</summary>
-/// <remarks>
-/// - nullable choices use <c>null</c> when unstated. Where available, <c>unsure</c> marks an unclear claim.
-/// - the price, rental-term claims and landmarks carry quoted evidence
-/// - a rental term is <c>absent</c> for a stated absence and <c>unknown</c> for silence
-/// </remarks>
+/// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
 /// <param name="Title">A short title in the post's own words.</param>
 /// <param name="CategoryPath">The source's own category path.</param>
-/// <param name="PropertyType">What kind of property the listing offers, or <c>null</c> for a post that is no offer.</param>
+/// <param name="PropertyType">What kind of property the listing offers, or <c>null</c> for no offer.</param>
 /// <param name="InvalidReasonType">Why the post is no usable offer, or <c>null</c> when it is one.</param>
 /// <param name="OfferType">What the listing offers.</param>
 /// <param name="Price">The asking price, or <c>null</c> when the post states no amount.</param>
@@ -111,7 +107,7 @@ internal enum ListingOfferType
     Unsure,
 }
 
-/// <summary>Represents the asking price as written, its period for a rent, whether it is negotiable, and the quote it comes from.</summary>
+/// <summary>Represents the asking price as written: its period, negotiability and quote.</summary>
 internal sealed record ListingAsk(decimal Amount, ListingCurrencyType CurrencyType, ListingAskPeriodType? PeriodType, bool Negotiable, string Evidence)
 {
     /// <summary>Gets the area basis of an explicitly quoted rate per square metre.</summary>
@@ -131,8 +127,7 @@ internal enum ListingCurrencyType { Usd, Uzs, Unsure }
 /// <summary>Refers to the period a rent price covers.</summary>
 internal enum ListingAskPeriodType { Hour, Night, Day, Week, Month, Year, Unsure }
 
-/// <summary>Represents the offered thing: the building (market, material, year, name) and the unit (rooms, layout, areas, floors,
-/// ceiling, bathrooms, renovation).</summary>
+/// <summary>Represents the offered thing: the building and the unit.</summary>
 internal sealed record ListingItem(
     ListingMarketType? PropertyType,
     ListingBuildingType? BuildingType,
@@ -248,7 +243,7 @@ internal enum ListingNearbyAmenityType
 /// <summary>Represents where the offer is.</summary>
 internal sealed record ListingLocation(string? District, string? City, string? Address);
 
-/// <summary>Represents one named place the post points to: its type, its name as written and the quote it comes from.</summary>
+/// <summary>Represents one named place the post points to: its type, name as written and quote.</summary>
 internal sealed record ListingLandmark(ListingLandmarkType Type, string Name, string Evidence);
 
 /// <summary>Refers to a kind of place, a subset of the usual housing landmark types plus <c>street</c>.</summary>
@@ -326,8 +321,7 @@ internal sealed record ListingAdvance(decimal? Amount, ListingCurrencyType? Curr
 /// <summary>Represents how utilities are billed.</summary>
 internal sealed record ListingUtilities(ListingUtilitiesBillingType BillingType);
 
-/// <summary>Represents a commission: an amount, a percent or a multiple of the rent; none of them for a commission with no
-/// stated size.</summary>
+/// <summary>Represents a commission: an amount, a percent or a multiple of the rent; none for an unsized one.</summary>
 internal sealed record ListingCommission(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? Percent, decimal? RentMultiple);
 
 /// <summary>Represents a listing's rental terms and their evidence.</summary>

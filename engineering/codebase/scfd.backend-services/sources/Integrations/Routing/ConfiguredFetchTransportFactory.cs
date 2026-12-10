@@ -8,10 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Http.Safety;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Selects one exact-origin route before fetching and holds it fixed for the whole request.</summary>
-/// <remarks>A fixed proxy route (an inline proxy or a fixed profile) reuses one guarded client, and so one connection pool, for the
-/// process: the lease of each fetch borrows it and every per-fetch check (the enabled switch, the route match, the profile and its
-/// lease, the destination) still runs. A route that leases its IP from a broker builds a client for each lease. Disposing the
-/// factory, which a host does at shutdown, disposes the shared clients.</remarks>
+/// <remarks>Described in <c>sources/Integrations/integrations.md</c> § Fixed proxy clients.</remarks>
 public sealed class ConfiguredFetchTransportFactory(
     IHttpClientFactory clients,
     IOptions<ScfdIntegrationOptions> options,
@@ -104,8 +101,7 @@ public sealed class ConfiguredFetchTransportFactory(
                     string settingsKey = SharedProxyClients.Settings("profile", fixedProfile.Server, fixedProfile.Username, fixedProfile.Password);
                     client = await shared.GetAsync(destination, poolKey, settingsKey, async () =>
                     {
-                        // The handler is bound to the lease it is built from, so the shared client keeps a lease of its own, which
-                        // no fetch releases.
+                        // The handler is bound to its lease, so the shared client keeps one that no fetch releases.
                         OutboundProxyLease owner = await broker.AcquireAsync(fixedProfile, destination, route.Key, cancellationToken);
 
                         try

@@ -5,9 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Checks AI answers against the text the model read: every quote must appear there verbatim, on whole tokens,
-/// and state the value it backs. <c>rental-terms@2</c> rejects a whole answer on one bad claim; Layer 2 extraction keeps
-/// the rest of its answer and turns only the rejected field into unknown with a flag.</summary>
+/// <summary>Checks AI answers' quotes against the text the model read: verbatim, on whole tokens.</summary>
 internal static partial class RentalTermEvidence
 {
     private const RegexOptions PatternOptions = RegexOptions.CultureInvariant;
@@ -15,13 +13,12 @@ internal static partial class RentalTermEvidence
     private const string WrittenNumberPattern = @"(?:один|одна|одну|одного|одной|месячной|два|две|двух|три|тр[её]х|bir|birta|бир|ikki|икки|uch|уч|yarim|ярим|one|two|three|half)";
     private const string TimeUnitPattern = @"(?:ноч(?:ь|и|ей)|сут(?:ки|ок)|день|дня|дней|недел[яиюь]|месяц(?:а|ев)?|год(?:а|ов)?|лет|(?:tun|kun|hafta|oy|yil)(?:ga)?|(?:тун|кун|ҳафта|ой|йил)(?:га)?|nights?|days?|weeks?|months?|years?)";
     private const string ExplicitCurrencyPattern = @"(?:usd|доллар(?:ов|а)?|uzs|сум(?:ов|а)?|сўм|so'm|eur|евро|rub|kzt|[$€₽₸])";
-    // Conventional units (у.е., у. е., y.e., уе) are how Tashkent ads write US dollars. Layer 2 reads them as USD
-    // (CheckTerms); rental-terms@2 (Parse) keeps its pinned rule that a claim of USD for "500 у.е." is invented.
+    // Conventional units (у.е., y.e., уе) are USD for Layer 2 only; rental-terms@2 keeps its pinned rule.
     private const string ConventionalUnitPattern = @"(?:[уy]\.\s?[еe]\.?|уе)";
     private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + ConventionalUnitPattern + ")";
     // A scale word may carry one Uzbek case suffix (800 mingdan, 3 mlrdga); the suffix is part of the scaled amount.
     private const string UzbekCaseSuffixPattern = @"(?:gacha|ning|dan|lik|ga|da|ni|гача|нинг|дан|лик|га|да|ни)";
-    // Month names: Uzbek case suffixes after a Latin or Cyrillic stem (dekabrda, декабрга) and Russian endings (декабря).
+    // Month names take Uzbek case suffixes (dekabrda, декабрга) and Russian endings (декабря).
     private const string MonthLatinSuffixPattern = @"(?:igacha|gacha|idagi|dagi|idan|dan|ning|iga|ga|ida|da|ni|lik|si|gi|i)?";
     private const string MonthCyrillicSuffixPattern = @"(?:игача|гача|идаги|даги|идан|дан|нинг|ига|га|ида|да|ни|лик|си|ги|ь|я|е|ю|й|а|у|ем|ом|и)?";
     private const string UtilityWordPattern = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
@@ -56,8 +53,7 @@ internal static partial class RentalTermEvidence
         return (answer, null);
     }
 
-    /// <summary>Checks each term of <paramref name="answer"/> on its own: a term whose claims fail becomes unknown, and
-    /// its field name (<c>deposit</c>, <c>minimumStay</c>, <c>advanceRent</c>, <c>utilities</c>) is listed as rejected.</summary>
+    /// <summary>Checks each term of <paramref name="answer"/> on its own; a failing term becomes unknown.</summary>
     /// <param name="answer">The model's terms.</param>
     /// <param name="description">The text the quotes must come from.</param>
     /// <param name="visibleLength">How much of <paramref name="description"/> the model read.</param>
@@ -71,8 +67,7 @@ internal static partial class RentalTermEvidence
         return (new RentalTermsAnswer(deposit, minimum, advance, utilities), rejected);
     }
 
-    /// <summary>Whether <paramref name="evidence"/> appears verbatim in the first <paramref name="visibleLength"/>
-    /// characters of <paramref name="text"/>, starting and ending on token boundaries: the check every quote passes.</summary>
+    /// <summary>Whether <paramref name="evidence"/> is a verbatim, whole-token quote of the visible text.</summary>
     internal static bool IsQuoted(string? evidence, string text, int visibleLength)
     {
         if (string.IsNullOrWhiteSpace(evidence) || evidence.Length > text.Length)
@@ -82,8 +77,7 @@ internal static partial class RentalTermEvidence
         return offset >= 0 && HasWholeTokens(text, offset, evidence.Length);
     }
 
-    /// <summary>Whether <paramref name="quote"/> states <paramref name="amount"/>: one of its numbers, scaled by a following
-    /// thousand or million word (<c>тыс</c>, <c>ming</c>, <c>млн</c>, <c>k</c>), equals it.</summary>
+    /// <summary>Whether <paramref name="quote"/> states <paramref name="amount"/>, scale words included.</summary>
     internal static bool HasStatedAmount(string quote, decimal amount)
     {
         string normalized = Normalize(quote);
@@ -102,10 +96,7 @@ internal static partial class RentalTermEvidence
         return false;
     }
 
-    /// <summary>Whether <paramref name="quote"/> states the date <paramref name="value"/>, an ISO date at
-    /// <paramref name="precision"/>: a number equal to its year (a year), or to its month or a month name in Uzbek, Russian or
-    /// English (a month), or to its day, its month number or a month name (a day or finer). A light check: it reads no
-    /// weekday, relative phrase or spelled-out number, and it does not read the quote as a whole sentence.</summary>
+    /// <summary>Whether <paramref name="quote"/> states the date <paramref name="value"/> at its precision.</summary>
     internal static bool HasStatedDate(string quote, string value, DatePrecisionLevel precision)
     {
         if (value.Length < 4 || !int.TryParse(value.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year))
@@ -288,7 +279,7 @@ internal static partial class RentalTermEvidence
     {
         foreach (Match label in cue.Matches(quote))
         {
-            // A local value may be before or after the label. Reject a number or modifier from a nearby different term.
+            // A local value may sit before or after the label; reject a number or modifier from a nearby term.
             string gap = Between(quote, label.Index, label.Index + label.Length, start, end);
 
             if (Connector().IsMatch(CurrencyName().Replace(gap, string.Empty)))

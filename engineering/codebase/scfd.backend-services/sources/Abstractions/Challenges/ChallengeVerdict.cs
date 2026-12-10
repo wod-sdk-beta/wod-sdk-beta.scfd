@@ -2,13 +2,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
-/// <summary>Represents what a detector found in place of content — a challenge, a block or a rate limit — with the
-/// detector that saw it and the marker that matched.</summary>
+/// <summary>Represents what a detector found in place of content: a challenge, a block or a rate limit.</summary>
 public sealed record ChallengeVerdict
 {
-    /// <summary>Gets what the response is: <see cref="FetchOutcomeType.Challenge"/>, <see cref="FetchOutcomeType.WaitingRoom"/>,
-    /// <see cref="FetchOutcomeType.LoginRequired"/>, <see cref="FetchOutcomeType.Blocked"/> or
-    /// <see cref="FetchOutcomeType.RateLimited"/>.</summary>
+    /// <summary>Gets what the response is: a challenge, block or rate-limit <see cref="FetchOutcomeType"/>.</summary>
     public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the kind of check, for <see cref="FetchOutcomeType.Challenge"/>.</summary>

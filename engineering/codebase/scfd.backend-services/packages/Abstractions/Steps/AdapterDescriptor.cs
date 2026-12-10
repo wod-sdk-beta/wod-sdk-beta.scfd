@@ -17,7 +17,6 @@ public sealed record AdapterDescriptor
     /// <summary>Gets the steps the adapter offers.</summary>
     public required IReadOnlyList<StepDescriptor> Steps { get; init; }
 
-    /// <summary>Gets each work kind's plan: the step keys it runs, in order, such as capture →
-    /// <c>enumerate, detail, contact, media, extract</c>.</summary>
+    /// <summary>Gets each work kind's plan: the step keys it runs, in order.</summary>
     public required IReadOnlyDictionary<WorkType, IReadOnlyList<string>> Plans { get; init; }
 }

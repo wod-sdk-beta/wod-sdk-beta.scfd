@@ -194,8 +194,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     }
 
     /// <inheritdoc />
-    /// <remarks>Reads OLX's own HTML only. OLX's access challenge (its title or challenge form) is a
-    /// <see cref="FetchOutcomeType.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    /// <remarks>Reads OLX's HTML only; its access challenge is a <c>Challenge</c> even at 200.</remarks>
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
@@ -319,23 +318,20 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         candidates.AddRange(html.QuerySelectorAll("[data-testid='breadcrumbs'] a[href], [itemtype$='/BreadcrumbList'] a[href]")
             .Select(anchor => anchor.GetAttribute("href")).OfType<string>());
 
-        // The deepest category of the tree wins, so a city and district behind a parent never outrank its child. Between
-        // two paths to one depth, the longer one is published.
+        // The deepest tree category wins, so a city or district never outranks its child; ties go to the longer path.
         return candidates.Select(candidate => OlxUrls.RealEstateCategoryPath(basis, candidate)).OfType<string>()
             .OrderByDescending(DepthOf)
             .ThenByDescending(path => path.Count(character => character == '/'))
             .FirstOrDefault();
     }
 
-    /// <summary>Finds the deepest category of OLX's tree that the capture's published category path names; none without
-    /// a path, or with one of any other shape.</summary>
+    /// <summary>Finds the deepest category of OLX's tree that the capture's published category path names.</summary>
     internal static OlxExternalCategoryType? CategoryOf(Capture capture)
     {
         return PublishedCategoryPath(capture) is { } path ? CategoryOf(path) : null;
     }
 
-    /// <summary>Finds the deepest category of OLX's tree that a category path names; none for a path of any other
-    /// shape.</summary>
+    /// <summary>Finds the deepest category of OLX's tree that a category path names.</summary>
     private static OlxExternalCategoryType? CategoryOf(string path)
     {
         string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);

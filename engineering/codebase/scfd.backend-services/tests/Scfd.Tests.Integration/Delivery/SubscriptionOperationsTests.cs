@@ -23,9 +23,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace Scfd.Tests.Integration.Delivery;
 
-/// <summary>The cutover operations over PostgreSQL: the diff of a selector against a registered filter, the explanation of one
-/// post's verdict, and the adoption of older subscriptions' posts. A test filter keyed <c>test-fashion-v1</c> stands in for
-/// Ocharo's; posts carry their Layer 1 tags in the capture's envelope.</summary>
+/// <summary>The cutover operations over PostgreSQL: diff against a filter, explanation and adoption.</summary>
 [Collection("Post delivery transactions")]
 public sealed class SubscriptionOperationsTests
 {
@@ -37,8 +35,7 @@ public sealed class SubscriptionOperationsTests
     private static readonly SubscriptionSelector Fashion = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "style-fashion" }] };
     private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
-    /// <summary>Ocharo's selector in miniature: events under style-fashion except beauty, or under the apparel industry, or on a
-    /// clothing topic.</summary>
+    /// <summary>Ocharo's selector in miniature: style-fashion, the apparel industry and clothing topics.</summary>
     private static SubscriptionSelector OcharoLike(Guid postSourceId) => new()
     {
         SubjectTypes = [SubjectType.Event],
@@ -367,10 +364,7 @@ public sealed class SubscriptionOperationsTests
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(1);
     }
 
-    /// <summary>Saves the five posts an adoption cares about. <c>A</c> a fashion week the selector passes, <c>B</c> a marathon it
-    /// refuses, <c>C</c> an untagged post it cannot judge yet, <c>E</c> an expo revised into a marathon; the unfiltered
-    /// channel <c>Old</c> holds all four, the filtered one every post whose title has "fashion" until its revision. The
-    /// selector subscribes (without a backfill) before <c>D</c>, a second fashion week that it holds already.</summary>
+    /// <summary>Saves posts <c>A</c> to <c>E</c> for an adoption; the selector subscribes before <c>D</c>.</summary>
     private static async Task<Adoption> SeedAdoptionAsync(PostHost host, OperationsScope scope)
     {
         var old = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
@@ -415,7 +409,7 @@ public sealed class SubscriptionOperationsTests
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
-    /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>
+    /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
         Guid? postSourceId = null, string domain = "mstar.uz") =>
         PostHost.Value(await scope.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, PostStoreTests.Capture(host, key, text, domain),
@@ -450,7 +444,7 @@ public sealed class SubscriptionOperationsTests
         }
     }
 
-    /// <summary>Opens the module again over the host's database with the operations broker and the test filter registered.</summary>
+    /// <summary>Opens the module again over the host's database with the operations broker and test filter.</summary>
     private static OperationsScope Open(PostHost host)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock).AddSingleton<IDeliveryPostFilter>(new FashionFilter());
@@ -468,8 +462,7 @@ public sealed class SubscriptionOperationsTests
         public async ValueTask DisposeAsync() { await scope.DisposeAsync(); await provider.DisposeAsync(); }
     }
 
-    /// <summary>Stands in for Ocharo's relevance filter: passes a post whose title or text says fashion or accessory, and fails on
-    /// a title that says explode.</summary>
+    /// <summary>Stands in for Ocharo's relevance filter: passes fashion or accessory text, fails explode.</summary>
     private sealed class FashionFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;

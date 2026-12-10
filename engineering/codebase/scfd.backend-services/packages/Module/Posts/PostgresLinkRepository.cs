@@ -8,19 +8,17 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of a post link's observation: its check capability, check log, schedule, state and state events
-/// (<c>scfd.post_links</c>, <c>scfd.link_check_log</c>, <c>scfd.link_schedule</c>, <c>scfd.link_events</c>) and of its reading's evidence
-/// (<c>scfd.link_readings</c>, with the post media it feeds).</summary>
+/// <summary>Holds the SQL of a post link's observation (checks, schedule, state, events) and its evidence.</summary>
 internal static class PostgresLinkRepository
 {
-    /// <summary>Reads whether the link can be checked: it is not retired, its capability is not none and its source is active and open.</summary>
+    /// <summary>Reads whether the link can be checked: it is live, checkable and its source is open.</summary>
     internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
             WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active' AND s.permission IN ('open','granted')
             """, ct, ("link", linkId)) is not null;
 
-    /// <summary>Logs a direct-fetch check of the link, once per run; returns the rows written (0 when the run already logged it).</summary>
+    /// <summary>Logs a direct-fetch check of the link once per run; returns the rows written, 0 on a replay.</summary>
     internal static Task<int> LogCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
         LinkObservation observation, Guid? runId, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -127,8 +125,7 @@ internal static class PostgresLinkRepository
             : null;
     }
 
-    /// <summary>Inserts a link of a post for a capture. Its check capability is full when its source declares a check schedule on a
-    /// pipeline, and none otherwise.</summary>
+    /// <summary>Inserts a link of a post for a capture, with a check capability of full or none.</summary>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid postSourceId, Guid postId,
         Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -181,7 +178,7 @@ internal static class PostgresLinkRepository
             ("version", envelope.Extraction!.RulesVersion), ("title", envelope.Title), ("text", envelope.Text),
             ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
 
-    /// <summary>Records a sighting on the link's schedule: seen at the capture, misses and failures reset, next check six hours on.</summary>
+    /// <summary>Records a sighting on the link's schedule: counters reset, next check six hours on.</summary>
     internal static Task<int> TouchScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """

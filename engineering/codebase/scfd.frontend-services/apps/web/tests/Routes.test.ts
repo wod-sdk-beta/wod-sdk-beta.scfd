@@ -36,7 +36,7 @@ async function renderAt(path: string) {
   return { router, wrapper };
 }
 
-/** Each place: its path, its heading, its current sidebar entry, the region its panel renders and what the bar shows. */
+/** Each place: its path, its heading, its current sidebar entry, the region its panel renders, what the bar shows. */
 const places = [
   ['/', 'Home', 'Home', 'Health', 'Home'],
   ['/sources', 'Post sources', 'Post sources', 'Sources', 'Post sources'],

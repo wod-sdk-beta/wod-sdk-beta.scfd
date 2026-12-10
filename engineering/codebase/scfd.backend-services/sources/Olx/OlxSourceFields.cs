@@ -8,8 +8,7 @@ public static class OlxSourceFields
     /// <summary>Holds the native schema identifier for OLX ads.</summary>
     public const string Schema = "olx.ad.v1";
 
-    /// <summary>Gets the JSON Schema (draft 2020-12) of the <c>olx.ad.v1</c> value: schema name, parser version and
-    /// fields.</summary>
+    /// <summary>Gets the JSON Schema (draft 2020-12) of the <c>olx.ad.v1</c> value.</summary>
     public static JsonElement JsonSchema { get; } = JsonSerializer.Deserialize<JsonElement>($$"""
         {
           "$schema": "https://json-schema.org/draft/2020-12/schema",

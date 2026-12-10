@@ -30,9 +30,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The listing route on the deployed host's composition: Haven's three OLX searches tag their ads from the section with real
-/// taxonomy nodes and no tagging call, queue extraction only for the modes that allow it, and deliver a done answer to the
-/// subscription that holds the ad; an Afisha post keeps its tagging call. A scripted model answers, and the ads are invented.</summary>
+/// <summary>The listing route on the deployed host, for Haven's OLX searches and an Afisha post.</summary>
 public sealed class ListingRouteTests
 {
     private const string Title = "2 xonali kvartira";
@@ -259,8 +257,7 @@ public sealed class ListingRouteTests
         return JsonDocument.Parse(output.ToString().TrimEnd().Split('\n')[^1]).RootElement.Clone();
     }
 
-    /// <summary>Saves an ad through one of Haven's OLX searches, as a capture of that search's queued run. Its title carries the key, so
-    /// two ads never read as one post.</summary>
+    /// <summary>Saves an ad through one of Haven's OLX searches, as a capture of that search's queued run.</summary>
     private static async Task<CaptureSaveResult> SaveAdAsync(Stack stack, Haven haven, string search, string key)
     {
         var row = haven.Searches[search];
@@ -288,8 +285,7 @@ public sealed class ListingRouteTests
         return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(postSourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
-    /// <summary>Pulls a subscription's page, waiting up to five seconds for <paramref name="expected"/> events: a pull reads below the
-    /// cluster's oldest open transaction, so a concurrent test can briefly hide a committed event.</summary>
+    /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>
     private static async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Stack stack, Guid subscription, int expected = 0)
     {
         for (var attempt = 1; ; attempt++)

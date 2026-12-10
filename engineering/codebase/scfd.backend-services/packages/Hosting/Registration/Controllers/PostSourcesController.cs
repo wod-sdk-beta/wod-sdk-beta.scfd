@@ -14,8 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes sources over HTTP: the operator names them and sets each one's publisher (<c>sources:manage</c>);
-/// any key reads the sources of the containers it may see. Code declares the sources; no route registers one.</summary>
+/// <summary>Exposes sources over HTTP: the operator names them and sets a publisher; no route registers one.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.PostSources)]
 public sealed class PostSourcesController(ISender sender, CallerResolver callers) : ControllerBase

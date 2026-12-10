@@ -10,11 +10,7 @@ const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.u
 const peers = Object.keys(manifest.peerDependencies ?? {});
 const isExternal = (id: string) => peers.some((name) => id === name || id.startsWith(`${name}/`));
 
-/**
- * Library build: one entry per public export; declarations come from vue-tsc (tsconfig.build.json). Every source module
- * is emitted as its own file under its `src/` path, so a consumer's bundler places each panel in the chunk of the route
- * that uses it instead of loading the whole admin export up front.
- */
+/** Library build: one entry per public export, each source module emitted under its `src/` path. */
 export default defineConfig({
   plugins: [vue()],
   build: {

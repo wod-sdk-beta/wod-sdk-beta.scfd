@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
 
-/// <summary>Pins the image hosts a source declares: OLX serves its photos from olxcdn.com, and no other reader widens its own host.</summary>
+/// <summary>Pins the image hosts a source declares: olxcdn.com for OLX, none widened for any other reader.</summary>
 public sealed class OlxMediaHostsTests
 {
     [Fact]

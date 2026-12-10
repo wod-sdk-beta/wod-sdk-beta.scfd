@@ -8,9 +8,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Immo;
 
-// Synthetic fixtures shaped like the live immo.uz pages probed on 2026-11-27 (19:11-19:15 UTC): a Nuxt page whose
-// state is a window.__NUXT__=(function(params){assignments; return {...}}(arguments)) script holding the site's API
-// results under hashed keys, plus a JSON-LD graph. No real phone number or person's name appears here.
+// Synthetic fixtures shaped like immo.uz pages probed 2026-11-27: a Nuxt window.__NUXT__ state plus JSON-LD.
 public sealed class ImmoCaptureReaderTests
 {
     private const string Complex = "https://immo.uz/novostroyki/zhk-oz-makon__109";

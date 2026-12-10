@@ -27,14 +27,10 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module;
 /// <summary>Registers the in-process SCFD module (Form 1).</summary>
 public static class ScfdModuleServiceCollectionExtensions
 {
-    /// <summary>Registers the module's store on its own keyed Npgsql data source, its migration set
-    /// (<see cref="ScfdModuleConstants.MigrationSetName"/>, history in <c>scfd_migration_history</c>, moved from the former set
-    /// <see cref="ScfdModuleConstants.FormerMigrationSetName"/>'s on its first run), the store's
-    /// readiness check and <see cref="IRegistrationBroker"/>.</summary>
-    /// <remarks>Nothing it registers is unkeyed infrastructure, so it sits beside a host's own database and migrator. Call
-    /// <c>MigrateScfdOnStartupAsync</c> before serving.</remarks>
+    /// <summary>Registers the module's store, migration set and readiness check.</summary>
+    /// <remarks>Everything it registers is keyed, so it sits beside a host's own database; migrate first.</remarks>
     /// <param name="services">The service collection to configure.</param>
-    /// <returns>The options builder, through which the host sets the connection string; it is read on first use.</returns>
+    /// <returns>The options builder through which the host sets the connection string, read on first use.</returns>
     public static OptionsBuilder<ScfdModuleOptions> AddScfd(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -75,8 +71,7 @@ public static class ScfdModuleServiceCollectionExtensions
         return services.AddOptions<ScfdModuleOptions>();
     }
 
-    /// <summary>Answers core's API key scheme from the module's key table and the operator key — for a host that serves
-    /// SCFD's HTTP API with <c>AddApiKeyAuthentication</c>, marker <see cref="ApiKeyConstants.Marker"/>.</summary>
+    /// <summary>Answers core's API key scheme (<see cref="ApiKeyConstants.Marker"/>) from the module's keys.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdApiKeys(this IServiceCollection services)

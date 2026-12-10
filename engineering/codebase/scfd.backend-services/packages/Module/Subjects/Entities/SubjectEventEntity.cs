@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
-/// <summary>Represents one change the subject change feed records: what happened to a subject or one of its occurrences,
-/// and the post whose resolution made it.</summary>
+/// <summary>Represents one change the feed records: what happened to a subject or occurrence, and its post.</summary>
 internal sealed record SubjectEventEntity : IEntityWithId<Guid>
 {
     /// <inheritdoc />

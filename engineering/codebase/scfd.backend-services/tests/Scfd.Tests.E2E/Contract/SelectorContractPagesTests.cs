@@ -25,11 +25,7 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
 
-/// <summary>Renders SCFD's golden selector pull pages through the real HTTP host over a fresh database and pins them in
-/// <c>tests/Contract/wow2.event.v1/selector/</c>, which Events replays beside the channel pages.</summary>
-/// <remarks>With <c>SCFD_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered file must
-/// equal its checked-in copy byte for byte. The pages chain, and the selector change runs in-process on the host's delivery
-/// broker, so the pages never depend on a route that only some hosts mount.</remarks>
+/// <summary>Renders SCFD's golden selector pull pages through the real host and pins them.</summary>
 public sealed class SelectorContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
@@ -60,7 +56,7 @@ public sealed class SelectorContractPagesTests
         var wire = host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
         var normalizer = new SelectorContractNormalizer(wire);
 
-        // One container, one publisher, one source in it: the selector follows the publisher, and the source belongs to it.
+        // One container, one publisher and one source in it; the selector follows the publisher.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
         var postPublisher = (await declarer.DeclarePostPublisherAsync(new PostPublisherSpec
@@ -71,8 +67,7 @@ public sealed class SelectorContractPagesTests
             Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap) with { PostPublisherKey = postPublisher.Key },
         })).ValueOrThrow().Id.ToString();
 
-        // The subscription every page comes from: Ocharo's name, schema and catalog, over style-fashion events of that publisher,
-        // live from now on, as `ocharo setup --selector` creates it in the clauses that matter to the wire.
+        // The subscription every page comes from: Ocharo's schema and catalog over the publisher's fashion events.
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
@@ -121,9 +116,7 @@ public sealed class SelectorContractPagesTests
             }
         }
 
-        // 01: a fashion event the model tagged `type:event` and `domain:style-fashion/high-fashion`, with the ancestor the tags
-        // overlay adds beside it. It matches the selector's `style-fashion` include, on the most specific node, and the
-        // payload carries the publisher's defaults beside the subscription's own context.
+        // 01: a fashion event tagged `type:event` and `domain:style-fashion/high-fashion` matches the include.
         var capture = Show(Tick());
         var envelope = (await extractor.ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
         var saved = (await posts.SaveCaptureAsync(source, null, capture, envelope with
@@ -145,8 +138,7 @@ public sealed class SelectorContractPagesTests
         context.GetProperty("defaultKind").GetString().Should().Be("exhibition");
         files.Add(new("01-match.json", ["post.new:match"], normalizer.Normalize(matchBytes)));
 
-        // 02: the selector now excludes the node the post sits under. The change re-judges the post the log holds on the same
-        // cursor: it leaves as `post.unmatched`, reason `resync`, under version 2 with the clause that decided it.
+        // 02: the selector now excludes the post's node; the change re-judges the post, which leaves as post.unmatched.
         Tick();
         var change = (await delivery.SetSelectorAsync(Guid.Parse(subscriptionId), new SelectorUpdate
         {
@@ -187,7 +179,7 @@ public sealed class SelectorContractPagesTests
 
     private static PostTag Tag(string tag) => new() { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel, Version = "post-tags@3" };
 
-    /// <summary>A schema.org event page of the example source, which the rules extractor reads into an event post.</summary>
+    /// <summary>A schema.org event page of the example source, for the rules extractor to read into an event.</summary>
     private static Capture Show(DateTimeOffset at)
     {
         const string Slug = "young-designers-show";
@@ -278,16 +270,8 @@ internal static class SelectorFolder
     }
 }
 
-/// <summary>Applies the contract's stable-value rule to served selector pages, so two runs give identical files.</summary>
-/// <remarks>
-///   The rule of <see cref="ContractNormalizer"/>, with the selector item id on top: every Guid becomes
-///   <c>00000000-0000-7000-8000-0000000000NN</c> by first appearance, one numbering across the folder in file order; a
-///   cursor keeps <c>base64("{subscription:N}:{tx}:{row}")</c> with the transaction id as its ordinal; an <c>itemId</c> is
-///   recomputed over the renumbered post by the writer's rule, <c>sha256("{postId:N}:{revision}:{type}")</c> for ingest, and
-///   <c>sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")</c> when the event's <c>match</c> names the selector
-///   version that a change wrote it under. A served id that follows neither form fails the run.
-///   The folder keeps its own numbering and normalizer, since the channel pages' normalizer takes only the first form.
-/// </remarks>
+/// <summary>Applies the stable-value rule to served selector pages, so two runs give identical files.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/tests/Contract/contract.md</c>.</remarks>
 /// <param name="wire">The host's JSON options, which encode a replacement exactly as the host would.</param>
 internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions wire)
 {
@@ -351,8 +335,7 @@ internal sealed partial class SelectorContractNormalizer(JsonSerializerOptions w
         return stable;
     }
 
-    /// <summary>Computes an event's item id the way the module's delivery-event writer does: with the selector version's
-    /// <c>:s{n}</c> suffix when <paramref name="selectorVersion"/> is set.</summary>
+    /// <summary>Computes an event's item id as the delivery-event writer does, with <c>:s{n}</c> if selected.</summary>
     public static string ItemId(Guid post, int revision, string type, int? selectorVersion = null) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{post:N}:{revision}:{type}" + (selectorVersion is { } version ? $":s{version}" : string.Empty)))).ToLowerInvariant();

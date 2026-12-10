@@ -4,7 +4,7 @@ using AwesomeAssertions;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Host filtering as a deployed target sets it (<c>AllowedHosts</c> = the public host plus <c>localhost</c>): the dev check in <c>deploy.yml</c> reaches the service by its platform-network name, so each of its requests must carry an allowed Host.</summary>
+/// <summary>Host filtering as a target sets it: the dev check in <c>deploy.yml</c> sends an allowed Host.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed partial class HostFilteringTests(ScfdApiFixture fixture)
 {
@@ -57,7 +57,7 @@ public sealed partial class HostFilteringTests(ScfdApiFixture fixture)
         return await client.SendAsync(request);
     }
 
-    /// <summary>Reads each <c>curl</c> of the descriptor's <c>verify</c> command: the Host header it sends, if any, and the path it requests.</summary>
+    /// <summary>Reads each <c>curl</c> of the descriptor's <c>verify</c> command: its Host header and path.</summary>
     private static List<(string? Host, string Path)> DeclaredDevCheckRequests()
     {
         var verify = string.Join(' ', File.ReadLines(DescriptorPath())

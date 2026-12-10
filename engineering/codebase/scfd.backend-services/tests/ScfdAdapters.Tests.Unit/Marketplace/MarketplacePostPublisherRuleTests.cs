@@ -9,9 +9,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 
-/// <summary>The rule "every source belongs to a publisher, even a lone one", for the sources a marketplace profile sets up
-/// (<c>engineering/development/source-catalog.md</c> § Every source has a publisher): each site declares a publisher named after its
-/// publisher brand, and setup puts the site's source in it. A site-less source registered by hand is outside the rule.</summary>
+/// <summary>The rule "every source belongs to a publisher" for the sources a marketplace profile sets up.</summary>
 public sealed class MarketplacePostPublisherRuleTests
 {
     [Fact]

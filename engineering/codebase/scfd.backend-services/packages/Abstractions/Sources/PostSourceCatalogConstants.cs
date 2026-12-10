@@ -5,7 +5,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Holds the vocabulary of the source catalog shared by the store, the catalogs and the hosts.</summary>
 public static class PostSourceCatalogConstants
 {
-    /// <summary>Holds the reason a run, a capture write or a resume is refused for a source the instance turned off.</summary>
+    /// <summary>Holds the reason work is refused for a source the instance turned off.</summary>
     public const string TurnedOffReason = "source-turned-off";
 
     /// <summary>Holds the <c>updated_by</c> of an entry a setup turned on.</summary>

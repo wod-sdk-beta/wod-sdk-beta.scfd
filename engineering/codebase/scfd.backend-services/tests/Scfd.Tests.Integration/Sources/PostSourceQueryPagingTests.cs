@@ -12,9 +12,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
-/// <summary>The two list reads scan every post's filter, sort and facet fields, then read only the shown page in full: a
-/// source with more posts than one page keeps its items, order, counts, facets and cursor; each shown processed post is
-/// the one-post read's post; each shown event is timed.</summary>
+/// <summary>The two list reads scan every post's fields, then read only the shown page in full.</summary>
 public sealed class PostSourceQueryPagingTests
 {
     private const string Handle = "events.example";
@@ -198,7 +196,7 @@ public sealed class PostSourceQueryPagingTests
             shape is null ? envelope : shape(envelope))).Post.Id;
     }
 
-    /// <summary>Writes a tags answer as the pass leaves it, about the post's current title and text or about earlier text.</summary>
+    /// <summary>Writes a tags answer as the pass leaves it, about the post's current text or earlier text.</summary>
     private static Task<int> TagAsync(PostSourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
         bool current = true, string domains = "[]") =>
         host.ExecuteAsync($"""

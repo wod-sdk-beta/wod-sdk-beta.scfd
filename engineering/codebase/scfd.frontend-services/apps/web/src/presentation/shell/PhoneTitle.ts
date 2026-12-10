@@ -18,11 +18,7 @@ export interface PhoneTitleInput {
 
 const PostRoutes: readonly string[] = ['source-post', 'source-processed-post'];
 
-/**
- * The short trail a phone's top bar shows. A source's page or tab shows its publisher (when it has one) and the source,
- * each with its glyph, never the page root or a tab; a post shows the source, linked, then the post's title; any other
- * page its own name (the last crumb), plain. Empty when there is no trail.
- */
+/** The short trail a phone's top bar shows, empty when there is no trail. */
 export function phoneTrailOf(input: PhoneTitleInput): readonly TrailItem[] {
   const { crumbs } = input;
   if (crumbs.length === 0) return [];

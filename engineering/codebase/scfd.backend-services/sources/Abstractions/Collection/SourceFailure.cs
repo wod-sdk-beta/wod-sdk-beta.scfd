@@ -10,7 +10,7 @@ public sealed record SourceFailure
     public SourceFailureGroupType GroupType { get; private init; }
 
     /// <summary>Gets the failure outcome.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is <c>Ok</c> or undefined.</exception>
     public required FetchOutcomeType OutcomeType
     {
         get;
@@ -33,7 +33,7 @@ public sealed record SourceFailure
     /// <summary>Gets the group a failed outcome belongs to.</summary>
     /// <param name="outcome">The read's outcome; never <see cref="FetchOutcomeType.Ok"/>.</param>
     /// <returns>The group.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The outcome is <c>Ok</c> or undefined.</exception>
     public static SourceFailureGroupType GroupOf(FetchOutcomeType outcome) => outcome switch
     {
         FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited

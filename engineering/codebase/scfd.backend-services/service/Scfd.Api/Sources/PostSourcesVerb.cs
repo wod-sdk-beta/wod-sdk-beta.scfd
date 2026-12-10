@@ -9,28 +9,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Api.Sources;
 
-/// <summary>Answers <c>sources processing</c> and <c>sources catalog</c>: reads and sets each source's model-processing mode, and
-/// the instance's source catalog, from the deployed host, so a platform job switches sources with no operator token — the verb
-/// form of <c>PUT api/post-sources/{id}</c> <c>{ "modelProcessing": … }</c> and of <c>GET|PUT api/post-sources/catalog</c>.</summary>
-/// <remarks>
-///   - <c>sources catalog [--state new|on|off]</c> lists the catalog's entries (key, catalog, name, kind, hosts, channels, state, who
-///     changed it and when, and the sources it set up), <c>sources catalog on &lt;key&gt;</c> turns an entry on, setting a
-///     <c>new</c> one up first with schedules and model processing off, and <c>sources catalog off &lt;key&gt;</c> turns it
-///     off; each writes one JSON line to stdout: <c>{"entries":[…]}</c> for the list, <c>{"entry":{…}}</c> for a switch
-///   - a switch is recorded as changed by <c>operator-key</c>; an unknown key or a set-up that fails exits <c>1</c> with the reason
-///     on stderr, and the record stays as it was
-///   - <c>sources processing (--source &lt;id|key&gt;... | --publisher &lt;name&gt;...) --mode off|manual|auto</c>
-///     sets the mode of every source named; a source is an id or <c>key</c> (<c>afisha_uz_website</c>), a publisher is
-///     a post publisher's name without regard to case, and a source named by both is set once
-///   - <c>sources processing --list [--source …]... [--publisher …]...</c> writes nothing; with no
-///     <c>--source</c> or <c>--publisher</c> it lists every source
-///   - the sources are one shared pool, so the verb takes no tenant; a <c>key</c> that matches several sources is refused,
-///     and nothing is changed until every selector has resolved
-///   - stdout carries one line per source: <c>&lt;id&gt; &lt;key&gt; &lt;old&gt; -&gt; &lt;new&gt;</c> when setting
-///     (an unchanged source reads <c>auto -&gt; auto</c> and is not written), <c>&lt;id&gt; &lt;key&gt; &lt;mode&gt;</c>
-///     when listing; stderr carries the refusals and a count
-///   - exit codes: <c>0</c> done, <c>1</c> refused or nothing selected, <c>2</c> usage
-/// </remarks>
+/// <summary>Answers <c>sources processing</c> and <c>sources catalog</c> on the deployed host.</summary>
+/// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Sources/sources.md</c>.</remarks>
 public static class PostSourcesVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

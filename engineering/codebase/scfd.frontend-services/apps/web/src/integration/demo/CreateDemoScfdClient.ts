@@ -102,7 +102,7 @@ const NonWordRuns = /\W+/g;
 /** A Cyrillic letter. @internal */
 const CyrillicScript = /\p{Script=Cyrillic}/u;
 
-/** One synthetic source: its publisher, where and how it is read, the sections its reader lists and its earlier daily posts. */
+/** One synthetic source: its publisher, where and how it is read, its sections and its earlier daily posts. */
 interface DemoPostSource {
   readonly name: string;
   readonly type: PostSourceType;
@@ -114,10 +114,7 @@ interface DemoPostSource {
   readonly history?: readonly number[];
 }
 
-/**
- * Twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; only Afisha.uz is collected.
- * A thirteenth, Kultura.uz, belongs to a catalog entry the instance turned off, so the Sources page leaves it out.
- */
+/** Twelve sources of seven publishers, all turned on, only Afisha.uz collected; Kultura.uz's entry is off. */
 const DemoPostSources: readonly DemoPostSource[] = [
   {
     name: 'Afisha.uz',
@@ -336,11 +333,7 @@ const DemoPublishers: readonly { readonly name: string; readonly description: st
   { name: 'Kultura', description: 'Culture listings.' },
 ];
 
-/**
- * The runs that capture post details, as the service's `PostSourceCollectionSelection.DetailsKinds`: only they cover a
- * source's posts, so a source's last collection is the newest of them. Discovery pages through the listing without the
- * details, and processing works on stored posts.
- */
+/** The runs that capture post details, as the service's `PostSourceCollectionSelection.DetailsKinds`. */
 const DemoDetailsKinds: ReadonlySet<RunModel['type']> = new Set(['capture', 'postFollowUpCapture']);
 
 /** A synthetic poster as an inline SVG, so the demo draws a post's images without reaching the network. */
@@ -379,7 +372,7 @@ export function createDemoScfdClient(): ScfdClient {
     ...publisher,
     ...registeredAt(ago(60 * 24 * 30)),
   }));
-  /** The id of the publisher of this name, declared on first use, as the service files a set-up source under its site's. */
+  /** The id of the publisher of this name, declared on first use. */
   const postPublisherId = (name: string) => {
     const known = publishers.find((publisher) => publisher.name === name);
     if (known) return known.id;
@@ -465,10 +458,7 @@ export function createDemoScfdClient(): ScfdClient {
       .filter((source) => source.catalogKey === row.key)
       .map((source) => ({ postSourceId: source.id, name: source.name })),
   });
-  /**
-   * Turns an entry on or off. A `new` entry is set up first: one source per address, with no sections and no
-   * schedules, as the service sets one up. Neither switch changes a source's pause, so an `off` entry resumes as it was.
-   */
+  /** Turns an entry on or off; a `new` entry is set up first, one source per address. */
   function switchCatalogEntry(row: DemoCatalogRow, isTurnedOn: boolean) {
     if (isTurnedOn && row.status === CatalogPostSourceState.New) {
       for (const host of row.hosts) {
@@ -782,12 +772,7 @@ export function createDemoScfdClient(): ScfdClient {
   }));
   const stages = new Map<string, number>();
 
-  /**
-   * Three more sources run by stages, so every state the Overview reads shows somewhere. Anons.uz needs the operator:
-   * its host is paused after three refusals in a row, Concerts' discovery failed, its processing was cancelled and
-   * 12 found links wait for a Post FollowUp Capture, Exhibitions' discovery is overdue and its processing is running.
-   * uzexpocentre.uz failed once. caex.uz is healthy.
-   */
+  /** Three more sources run by stages, so every state the Overview reads shows somewhere. */
   const postSourceByKey = (key: string) => sources.find((source) => source.key === key)!;
   const [anons, uzexpo, caex] = [
     postSourceByKey('anons_uz'),
@@ -877,10 +862,7 @@ export function createDemoScfdClient(): ScfdClient {
     run(calendar, 60, 'completed', { type: 'postContentProcessing', captured: 3, unchanged: 11 }),
     run(calendar, 80, 'completed', { type: 'postPreviewCapture', discovered: 3, pages: 1 }),
   );
-  /**
-   * New posts per UTC day the demo keeps no post for, by source, so the Overview's activity grid has a history:
-   * a source's 13-day `history`, and caex.uz's earlier weeks below.
-   */
+  /** New posts per UTC day the demo keeps no post for, by source: each `history` and caex.uz's earlier weeks. */
   const pastNewPosts = new Map<string, Map<string, number>>();
   const utcDayAgo = (days: number) =>
     new Date(Date.now() - days * MillisecondsPerDay).toISOString().slice(0, IsoDateLength);
@@ -895,11 +877,7 @@ export function createDemoScfdClient(): ScfdClient {
       addPastNewPosts(source.id, utcDayAgo(history.length - at), count),
     ),
   );
-  /**
-   * caex.uz's Calendar over 22 earlier weeks, from 9 days back so its last week stays healthy: Post Preview Capture runs most days,
-   * processing on three days in four, new posts that vary from none to dozens, two days with a failed discovery and two
-   * with new posts but no run. Its ids sit apart from the demo's sequence, so every later id stays put.
-   */
+  /** caex.uz's Calendar over 22 earlier weeks, from 9 days back; its ids sit apart from the demo's sequence. */
   let pastSequence = 0;
   const NewPostsPattern = [0, 2, 5, 1, 9, 0, 14, 3, 7, 26, 4, 0, 11];
   for (let daysAgo = 9; daysAgo <= 9 + 7 * 22; daysAgo += 1) {
@@ -956,7 +934,7 @@ export function createDemoScfdClient(): ScfdClient {
     },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
-  /** Found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts them: queued and failed apart. */
+  /** Found links waiting for a details capture, per section: queued and failed apart. */
   const backlog = new Map([[concerts.id, { pending: 10, failed: 2 }]]);
   /** The Post FollowUp Capture stage's `pending` and `failed` for a section; none waiting when it has no backlog. */
   const backlogOf = (pipelineId: string) => backlog.get(pipelineId) ?? { pending: 0, failed: 0 };
@@ -989,11 +967,7 @@ export function createDemoScfdClient(): ScfdClient {
       return undefined;
     }
   };
-  /**
-   * Pages a source's synthetic runs as `GET api/post-sources/{id}/runs` does: newest queued first, the id breaking a tie,
-   * filtered by pipeline, attention and a finished-time range, with the source's counts per pipeline over the whole
-   * history.
-   */
+  /** Pages a source's synthetic runs as `GET api/post-sources/{id}/runs` does. */
   const postSourceRuns = (postSourceId: string, params: URLSearchParams): Response => {
     if (!sources.some((source) => source.id === postSourceId))
       return Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
@@ -1198,10 +1172,7 @@ export function createDemoScfdClient(): ScfdClient {
     return reason ? { reasonType: reason } : {};
   };
 
-  /**
-   * Builds `GET api/post-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health, as the service
-   * does: each available section's three stages, what needs the operator, and the days with any run or new post.
-   */
+  /** Builds `GET api/post-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health. */
   const summaryOf = (source: PostSourceModel): PostSourceSummaryModel => {
     const own = pipelines.filter((pipeline) => pipeline.postSourceId === source.id);
     const ownRuns = runs
@@ -1407,10 +1378,7 @@ export function createDemoScfdClient(): ScfdClient {
     }
   };
 
-  /**
-   * The contract's general query over synthetic rows: search over title and text, OR within a key and AND across keys,
-   * the three sorts, and facets that count the search and every selection but their own, zero counts kept.
-   */
+  /** The contract's general query over synthetic rows: search, key filters, the three sorts and facets. */
   function filterQuery<Item>(
     postSourceId: string,
     entries: readonly { row: FilterRow; item: Item }[],

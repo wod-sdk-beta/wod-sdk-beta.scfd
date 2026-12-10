@@ -1,8 +1,7 @@
 namespace Scfd.Tests.Conformance.Skipping;
 
-/// <summary>Raised by a case that must seed sources while the suite runs against a running image; the test framework reports the case as skipped.</summary>
-/// <remarks>A running image declares its sources in code, and no route seeds one, so a case that declares a source through
-/// <c>IPostSourceDeclarer</c> cannot run there until the startup registry sync is designed.</remarks>
+/// <summary>Raised by a case that must seed sources on a running image; the framework reports it as skipped.</summary>
+/// <remarks>No route seeds a source into a running image, so a case that declares one cannot run there yet.</remarks>
 public sealed class ImageRunSkipException() : Exception(Reason)
 {
     /// <summary>Holds the reason the skipped case reports.</summary>

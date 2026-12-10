@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
-/// <summary>Represents the daily window a schedule's work may run in, in the schedule's time zone; it may wrap midnight.</summary>
+/// <summary>Represents the daily window a schedule's work may run in, in its time zone; it may wrap midnight.</summary>
 public sealed record ScheduleWindow
 {
     /// <summary>Gets when the window opens.</summary>

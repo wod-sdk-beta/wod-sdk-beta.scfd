@@ -12,7 +12,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
-/// <summary>Walks a pipeline's catalog pages through its keyed broker and hands each unseen ad to its handler.</summary>
+/// <summary>Walks a pipeline's catalog pages through its broker and hands each unseen ad to its handler.</summary>
 internal sealed class SourceCollectionPipelines(
     IServiceScopeFactory scopes,
     IOptionsMonitor<SourceCollectionPipelineOptions> options,

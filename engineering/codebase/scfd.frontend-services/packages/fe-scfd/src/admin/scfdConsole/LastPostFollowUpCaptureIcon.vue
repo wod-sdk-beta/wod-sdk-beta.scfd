@@ -4,10 +4,7 @@ import { Activity, Clock, FolderDown } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
 import type { PostSourcePostFollowUpCaptureStatus } from '../../contracts';
 
-/**
- * Identifies a run in flight, or a past run. A past run always shows the collection icon: its outcome lives in the tone
- * and the tooltip, since an outcome icon beside the age reads as part of it (`⊖ 1 day`).
- */
+/** Identifies a run in flight, or a past run, which always shows the collection icon. */
 defineOptions({ name: 'LastPostFollowUpCaptureIcon' });
 const props = defineProps<{ status?: PostSourcePostFollowUpCaptureStatus | undefined }>();
 

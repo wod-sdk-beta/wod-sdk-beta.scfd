@@ -6,14 +6,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process; a re-run's row
-/// carries its run and whether an operator named the post.</summary>
+/// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process.</summary>
 internal sealed record PostExtractionClaim(Guid PostId, string UseCase, byte[] ContentHash, int Attempts,
     Guid? RunId = null, bool IsExplicit = false);
 
-/// <summary>Represents one extraction answer to store: a done answer carries the validated answer, role and flags. The cost of
-/// the run that gave it, in millionths of a dollar, is not stored here (the inference log keeps it); a delivered listing answer
-/// carries it.</summary>
+/// <summary>Represents one extraction answer to store: the validated answer, role and flags of a done one.</summary>
 internal sealed record PostExtractionRecord(
     Guid PostId,
     byte[] ContentHash,
@@ -31,8 +28,7 @@ internal sealed record PostExtractionRecord(
     Guid? RunId = null,
     long CostMicroUsd = 0);
 
-/// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its <c>scfd.post_work</c> kinds and the
-/// done <c>scfd.post_tags</c> answers it reads.</summary>
+/// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its work kinds and the done tags.</summary>
 internal static class PostgresPostExtractionRepository
 {
     /// <summary>Reads the done tags for a post's content, or null when that content has none.</summary>
@@ -61,16 +57,7 @@ internal static class PostgresPostExtractionRepository
         return await ReadTagsAsync(connection, null, postId, contentHash, ct);
     }
 
-    /// <summary>Queues one use case for a post's content inside a post write's transaction, unless that content already
-    /// has a done answer or a source supplying the title or text refuses the row; a waiting row takes newer content.</summary>
-    /// <remarks>
-    ///     (<c>PostExtractionDemand.Match</c>), so a pair wanted in another container never queues it
-    ///   - a row nobody named needs every source in <c>auto</c> mode; an <paramref name="explicitRow"/> any mode but <c>off</c>
-    ///   - <paramref name="force"/> (a re-run) queues even over a done answer and re-arms a waiting row for the same
-    ///     content, unless a worker holds it
-    ///   - <paramref name="runId"/> marks the row with its re-run; a row keeps its run and explicit mark when automatic
-    ///     work takes it over
-    /// </remarks>
+    /// <summary>Queues one use case for a post's content inside a post write's transaction.</summary>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
         bool force = false) =>
@@ -111,8 +98,7 @@ internal static class PostgresPostExtractionRepository
         return claims;
     }
 
-    /// <summary>Removes a claimed queue row that no longer applies: the post is gone, merged or opted out, its content
-    /// moved on, or nobody wants it any more. A row re-queued for newer content stays.</summary>
+    /// <summary>Removes a claimed row that no longer applies; a row re-queued for newer content stays.</summary>
     internal static async Task DropAsync(NpgsqlDataSource dataSource, PostExtractionClaim claim, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -122,11 +108,7 @@ internal static class PostgresPostExtractionRepository
             """, ct, ("post", claim.PostId), ("kind", claim.UseCase), ("hash", claim.ContentHash));
     }
 
-    /// <summary>Stores an answer and settles its queue row inside the caller's transaction: a done answer clears the row
-    /// for its content and, with <paramref name="queueSubjects"/>, queues the post's subject resolution; any other outcome
-    /// sets the retry time and error. A failed or unavailable answer never replaces a done one.</summary>
-    /// <remarks>The post store calls it (<c>ModulePostBroker.WriteExtractionAsync</c>), which then resolves the post again
-    /// in the same transaction.</remarks>
+    /// <summary>Stores an answer and settles its queue row inside the caller's transaction.</summary>
     internal static async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
         DateTimeOffset now, bool queueSubjects, CancellationToken ct)
     {
@@ -158,7 +140,7 @@ internal static class PostgresPostExtractionRepository
             await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.RunId);
     }
 
-    /// <summary>Queues stored posts whose current title and text have done tags matching a wanted pair and no done answer for that use case; a waiting row is re-armed unless a worker holds it.</summary>
+    /// <summary>Queues stored posts whose done tags match a wanted pair and that have no done answer.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
     {
         if (wanted.Count == 0)
@@ -191,8 +173,7 @@ internal static class PostgresPostExtractionRepository
             ("now", now));
     }
 
-    /// <summary>Counts answers since a time per use case: by status and relation role, flags by field and proposed value,
-    /// and the queue; never post text.</summary>
+    /// <summary>Counts answers since a time per use case, and the queue; never post text.</summary>
     internal static async Task<Dictionary<string, PostExtractionUseCaseReport>> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since,
         CancellationToken ct)
     {

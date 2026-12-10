@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Drains the resolution queue and once a UTC day re-checks predicted event runs, while the subject layer and the
-/// host's engine worker are enabled.</summary>
+/// <summary>Drains the resolution queue and re-checks predicted runs daily, while the layer is enabled.</summary>
 internal sealed class SubjectWorker(
     IServiceScopeFactory scopes,
     IOptionsMonitor<SubjectOptions> options,

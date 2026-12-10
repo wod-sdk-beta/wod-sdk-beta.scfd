@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>One bad row stays one bad row: a schedule that throws, a run that no longer reads, a refused save and an item that
-/// keeps losing its lease each fail alone, and the rest of the engine's work goes on.</summary>
+/// <summary>One bad row stays one bad row: each failure is alone and the engine's other work goes on.</summary>
 public sealed class EngineIsolationTests
 {
     private const string StoreMessage = "The fixture store refuses this capture.";
@@ -25,7 +24,7 @@ public sealed class EngineIsolationTests
         await using var host = await EngineHost.StartAsync();
         var broken = await host.RegisterAsync("alpha.uz", schedules: [Every5Minutes()]);
         var healthy = await host.RegisterAsync("bravo.uz", schedules: [Every5Minutes()]);
-        // The broken pipeline's run insert fails inside the scheduler's transaction, which aborts it unless the row is isolated.
+        // The broken pipeline's run insert fails inside the scheduler's transaction, which aborts unless isolated.
         await host.ExecuteAsync($"""
             CREATE FUNCTION scfd.fixture_refuse_run() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
@@ -148,7 +147,7 @@ public sealed class EngineIsolationTests
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
 
-        // Three real 429s and two resumes the cooldown gated: the sixth claim is past five claims, but only three count.
+        // Three real 429s and two resumes the cooldown gated: the sixth claim is past five, but only three count.
         for (var claim = 1; claim <= 6; claim++)
         {
             (await host.ProcessAsync()).Should().BeTrue($"claim {claim} runs its step");
@@ -221,7 +220,7 @@ public sealed class EngineIsolationTests
                 """);
     }
 
-    /// <summary>Wraps the module's post store so that it refuses every capture with <see cref="StoreMessage"/>.</summary>
+    /// <summary>Wraps the module's post store to refuse every capture with <see cref="StoreMessage"/>.</summary>
     private static void RefuseCaptures(IServiceCollection services)
     {
         ServiceDescriptor inner = services.Last(descriptor => descriptor.ServiceType == typeof(IPostBroker));
@@ -232,9 +231,7 @@ public sealed class EngineIsolationTests
 
     private enum AnswerType { Requested429, Gated, Done }
 
-    /// <summary>Plays the generic site adapter's enumerate step as a capture that resumes after a rate limit: each claim
-    /// takes the next answer. A real 429 sends a request and reports its status; a gated answer is the host cooldown
-    /// refusing before any request, as the request gate reports it.</summary>
+    /// <summary>Plays the generic site adapter's enumerate step as a capture that resumes after a rate limit.</summary>
     private sealed class ScriptedEnumerate(params AnswerType[] script) : IStepBroker
     {
         private int next;

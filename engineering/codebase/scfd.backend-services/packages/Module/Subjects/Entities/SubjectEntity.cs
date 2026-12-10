@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
-/// <summary>Represents a subject: an event or a listing that posts resolve into, with its names, facts, status and seen window.</summary>
+/// <summary>Represents an event or listing that posts resolve into, with names, facts and status.</summary>
 internal sealed record SubjectEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />

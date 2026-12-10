@@ -3,12 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
-/// <summary>Restricts Domtut navigation to its server-rendered catalog and listing routes and preserves the saved
-/// catalog filters across pagination.</summary>
+/// <summary>Restricts navigation to Domtut's server-rendered routes, keeping catalog filters across pages.</summary>
 internal static partial class DomtutUrls
 {
-    // Query fragments Domtut's robots.txt disallows (read 2026-11-14); a fetch that robots would refuse backs the whole
-    // host off, so the routes are refused here instead.
+    // Query fragments Domtut's robots.txt disallows (read 2026-11-14); a refused fetch would back the whole host off.
     private static readonly string[] RobotsQueryFragments =
         ["sort=", "lat=", "height=", "floor=", "heat_system=", "max-price=", "min-price=", "min-area=", "max-area="];
 
@@ -100,8 +98,7 @@ internal static partial class DomtutUrls
     [GeneratedRegex(@"^/(?:uz/|ru/)?nedvizhimost/(?<slug>[a-zA-Z0-9][a-zA-Z0-9_-]*)/?$", RegexOptions.CultureInvariant)]
     private static partial Regex DetailPath();
 
-    // The new-build catalog, its sections (instalments, mortgage, special offers) and the housing-class pages render on the
-    // server; /filter/ searches (rent included) are JavaScript shells and stay out.
+    // The server-rendered catalog, its sections and the housing-class pages; /filter/ searches are JavaScript shells.
     [GeneratedRegex(@"^/(?:uz/|ru/)?(?:catalog-nedvijimosty(?:/[a-z0-9_-]+)?|comfort-class|business-class|premium-class)/?$", RegexOptions.CultureInvariant)]
     private static partial Regex CatalogPath();
 }

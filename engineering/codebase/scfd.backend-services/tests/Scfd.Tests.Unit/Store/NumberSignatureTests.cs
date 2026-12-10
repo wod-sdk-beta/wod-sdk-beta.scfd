@@ -6,8 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
 namespace Scfd.Tests.Unit.Store;
 
-/// <summary>The duplicate-matching signature stored in <c>num_sig</c>, which must not move when a hashed member is
-/// renamed.</summary>
+/// <summary>The <c>num_sig</c> duplicate signature, which must not move when a hashed member is renamed.</summary>
 public sealed class NumberSignatureTests
 {
     [Fact]

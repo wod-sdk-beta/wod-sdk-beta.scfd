@@ -3,11 +3,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents the stored answer a post's resolution writes back: a <c>done</c> row of <c>scfd.post_tags</c>,
-/// with the model that gave it, <c>{provider}/{model}</c>, or the rule that wrote it in code instead.</summary>
-/// <remarks><see cref="Rule"/> names that rule (<see cref="PostTagsConstants.SectionRule"/>) for tags a source section implies;
-/// such a row has no model, prompt version, English title or topics, and its tags carry tier
-/// <see cref="ExtractionTierLevel.Rules"/>.</remarks>
+/// <summary>Represents the done <c>scfd.post_tags</c> answer a resolve writes back, from a model or a rule.</summary>
+/// <remarks><see cref="Rule"/> names the rule that wrote tags a source section implies.</remarks>
 internal sealed record StoredPostTags(
     string SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
@@ -20,19 +17,10 @@ internal sealed record StoredPostTags(
     string? Rule = null);
 
 /// <summary>Writes a stored answer onto a resolved envelope, beside the tags the readers mapped.</summary>
-/// <remarks>A post's <c>base</c> is derived from its readings on every resolve, so the answer is applied there rather
-/// than patched once: a later capture keeps the tags until a new answer replaces them.</remarks>
+/// <remarks>Applied on every resolve, since a post's <c>base</c> is derived from its readings each time.</remarks>
 internal static class PostTagsOverlay
 {
-    /// <summary>Returns <paramref name="resolved"/> with the answer's tags (tier <see cref="ExtractionTierLevel.SmallModel"/>, or
-    /// <see cref="ExtractionTierLevel.Rules"/> for tags a rule wrote) after the mapped ones, and <c>extras.postTags.titleEn</c>.</summary>
-    /// <remarks>
-    ///   - <c>type:{subjectType}</c>, except for <c>unsure</c>, which only flags
-    ///   - <c>domain:{node}</c> for each node, primary first, and each node's ancestors, so a tier-1 tag filter matches a
-    ///     post tagged deeper
-    ///   - <c>topic:{slug}</c> per topic
-    ///   - <c>timeframe:{value}</c>, every value, <c>unsure</c> included; a rule judges no timeframe, so its tags have none
-    /// </remarks>
+    /// <summary>Returns <paramref name="resolved"/> with the answer's tags added after the mapped ones.</summary>
     internal static PostEnvelope Apply(PostEnvelope resolved, StoredPostTags? stored)
     {
         if (stored is null)
@@ -65,7 +53,7 @@ internal static class PostTagsOverlay
         return resolved with { Tags = tags, Extras = extras };
     }
 
-    /// <summary>Lists a node, then each ancestor up to its domain: <c>a/b/c</c> gives <c>a/b/c</c>, <c>a/b</c>, <c>a</c>.</summary>
+    /// <summary>Lists a node, then each ancestor up to its domain: <c>a/b/c</c>, <c>a/b</c>, <c>a</c>.</summary>
     internal static IEnumerable<string> Lineage(string node)
     {
         for (string current = node; current.Length > 0; current = current.LastIndexOf('/') is var cut and > 0 ? current[..cut] : "")

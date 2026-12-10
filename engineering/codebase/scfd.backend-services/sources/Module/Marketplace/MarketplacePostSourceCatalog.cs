@@ -6,11 +6,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-/// <summary>Offers the registered marketplace sites (<see cref="MarketplaceRegisteredSites.Current"/>) to the instance's source catalog:
-/// one entry per distinct registered site across the reviewed profiles, keyed <c>marketplace.{siteKey}</c>.</summary>
-/// <remarks>A site's searches turn on and off with its entry, whichever profile lists them; its sources land in each profile's private
-/// container, one per site and intake mode, so a site with a collected and an import-only variant (BirBir) is one entry covering two
-/// sources. Listing the entries performs no I/O.</remarks>
+/// <summary>Offers each registered marketplace site as a catalog entry keyed <c>marketplace.{siteKey}</c>.</summary>
+/// <remarks>Described in <c>engineering/development/source-catalog.md</c>.</remarks>
 /// <param name="registry">The registry the entry's sources are found in.</param>
 /// <param name="provisioner">The setup a turned-on <c>new</c> entry runs.</param>
 public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, MarketplaceProvisioner provisioner) : IPostSourceCatalog

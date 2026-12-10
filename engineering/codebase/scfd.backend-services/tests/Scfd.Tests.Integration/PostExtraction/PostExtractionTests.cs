@@ -20,9 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Integration.PostExtraction;
 
-/// <summary>Layer 2 extraction over PostgreSQL with the real AI runner and a scripted caller: queued after tagging only for
-/// wanted pairs, stored per content and use case with checked evidence; the post takes only the event answer's kind and
-/// estimated dates.</summary>
+/// <summary>Layer 2 extraction over PostgreSQL with the real AI runner and a scripted caller.</summary>
 public sealed class PostExtractionTests
 {
     private const string Title = "Tashkent Fashion Week";

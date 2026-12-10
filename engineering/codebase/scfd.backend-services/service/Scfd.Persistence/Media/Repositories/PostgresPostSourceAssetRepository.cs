@@ -10,21 +10,18 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 namespace Scfd.Persistence.Media.Repositories;
 
 /// <summary>Maintains durable, source-scoped media jobs and their private Files references.</summary>
-/// <remarks>A web source's images queue from its own host, and from the image domains its adapter declares
-/// (the supplied source rules), up to its declared limit of images per post, else <see cref="PostMediaCopyConstants.MaxImagesPerPost"/>.</remarks>
+/// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
     : IPostSourceAssetRepository
 {
-    /// <summary>Holds the pattern an official Instagram image URL matches: https on one of Meta's media CDNs, the default port at most.</summary>
+    /// <summary>Holds the pattern an official Instagram image URL matches: https on a Meta media CDN.</summary>
     private static readonly string InstagramMediaPattern =
         $@"^https://([a-z0-9-]+\.)+({System.Text.RegularExpressions.Regex.Escape(InstagramConstants.CdnHostSuffix[1..])}|{System.Text.RegularExpressions.Regex.Escape(InstagramConstants.FacebookCdnHostSuffix[1..])})(:443)?/";
 
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
-        // The source's own host comes from its URL; a web source's favicon is read from that host's root.
-        // A declared domain matches only a plain https authority (letters, digits, dots and hyphens), so a URL with
-        // userinfo or an explicit port never reads as a host.
+        // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
@@ -117,11 +114,11 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             : null;
     }
 
-    /// <summary>Returns the SQL that reads a source's own host from its URL: lower case, without userinfo or port; null for a URL with no host.</summary>
+    /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>
     /// <param name="alias">The alias of the <c>scfd.post_sources</c> row.</param>
     private static string HostOf(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
 
-    /// <summary>Passes the declared media rules as parallel arrays, one entry per source and domain, so no SQL is built from them.</summary>
+    /// <summary>Passes the declared media rules as parallel arrays, so no SQL is built from them.</summary>
     private static void AddRules(NpgsqlCommand command, IReadOnlyCollection<PostSourceMediaRule> rules)
     {
         var entries = rules.SelectMany(rule => rule.Domains.Select(domain => (rule.PostSourceId, Domain: domain, rule.Limit))).ToArray();

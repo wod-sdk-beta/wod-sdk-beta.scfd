@@ -29,9 +29,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>subscriptions</c> host verb on the source host: Ocharo's cutover to a selector subscription — list, change,
-/// preview, diff, explain and adopt — over posts seeded through <see cref="IPostBroker"/> with their Layer 1 tags in the envelope.
-/// The diff compares against the host's own <c>ocharo-fashion-v1</c> filter.</summary>
+/// <summary>The <c>subscriptions</c> host verb: Ocharo's cutover to a selector subscription.</summary>
 public sealed class SubscriptionsVerbTests
 {
     private const string FilterKey = OcharoFashionFilter.FilterKey;
@@ -447,8 +445,7 @@ public sealed class SubscriptionsVerbTests
             result.GetProperty("new").GetInt32(), result.GetProperty("pending").GetInt32(), result.GetProperty("isDryRun").GetBoolean());
     }
 
-    /// <summary>The posts every case shares: Ocharo's selector in miniature (style-fashion without beauty, the apparel industry, the
-    /// topics <c>fashion-show</c> and <c>textile</c>) over one post publisher, against the rules filter.</summary>
+    /// <summary>The posts every case shares: Ocharo's selector in miniature, against the rules filter.</summary>
     private sealed record Seeded(Guid Week, Guid Build, Guid Beauty, Guid Show, Guid Texworld, Guid Marathon, Guid Waiting, Guid Outside);
 
     private sealed class World : IAsyncDisposable
@@ -514,7 +511,7 @@ public sealed class SubscriptionsVerbTests
             return new World(host, database, tenant, publisher.Id, source.Id, second.Id, pipeline.Id);
         }
 
-        /// <summary>Ocharo's selector in miniature, over the Afisha publisher with the context its events carry.</summary>
+        /// <summary>Ocharo's selector in miniature, over the Afisha publisher with its events' context.</summary>
         internal SubscriptionSelector OcharoLike() => new()
         {
             SubjectTypes = [SubjectType.Event],
@@ -567,9 +564,7 @@ public sealed class SubscriptionsVerbTests
             })).ValueOrThrow();
         }
 
-        /// <summary>Saves eight posts: a fashion week and a textile fair the selector passes, CAEx Build and Co and a beauty expo the
-        /// rules pass and it holds back, a beauty expo with a fashion-show topic it passes and the rules miss, a marathon both refuse,
-        /// an untagged post it cannot judge yet, and a fashion week of a source outside its publisher.</summary>
+        /// <summary>Saves eight posts on which the selector and the rules filter agree and differ.</summary>
         internal async Task<Seeded> SeedAsync() => new(
             Week: await SaveAsync("week", "Tashkent Fashion Week", "A fashion week in the capital.", WeekTags),
             Build: await SaveAsync("build", "Build & Co", "Выставка строительных материалов: аксессуары для дома.", BuildTags),

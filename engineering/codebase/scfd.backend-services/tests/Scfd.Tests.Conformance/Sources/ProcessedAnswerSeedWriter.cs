@@ -6,9 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Conformance.Sources;
 
-/// <summary>Writes a post's seeded AI answers into a PostgreSQL store as the passes leave them: a
-/// <c>scfd.post_tags</c> row and, when seeded, a <c>scfd.post_extractions</c> row whose answer has the use case's
-/// own shape, both keyed by the post's current title-and-text hash.</summary>
+/// <summary>Writes a post's seeded tags and extraction answers into PostgreSQL as the passes leave them.</summary>
 internal static class ProcessedAnswerSeedWriter
 {
     /// <summary>The SQL twin of the passes' content hash: SHA-256 of title, unit separator, text.</summary>
@@ -72,8 +70,7 @@ internal static class ProcessedAnswerSeedWriter
     private static string Flags(IEnumerable<WoW.Two.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags) =>
         JsonSerializer.Serialize(flags.Select(flag => new { field = flag.Field, reason = flag.Reason, proposed = flag.Proposed }));
 
-    /// <summary>Writes the summary back in the answer's own shape: the fields the read summarizes and the quotes behind them,
-    /// the rest left out.</summary>
+    /// <summary>Writes the summary back in the answer's own shape: its summarized fields and quotes.</summary>
     private static string Answer(ProcessedExtractionSeed extraction)
     {
         var relation = new { roleType = extraction.RoleType?.ToString().ToLowerInvariant(), changes = Array.Empty<string>(), status = (string?)null };
@@ -125,7 +122,7 @@ internal static class ProcessedAnswerSeedWriter
         });
     }
 
-    /// <summary>Writes a seeded rental claim value, <c>500 USD</c>, as the amount and currency the answer stores.</summary>
+    /// <summary>Writes a seeded rental claim value, <c>500 USD</c>, as the stored amount and currency.</summary>
     private static object? Claim(string? value)
     {
         if (value?.Split(' ') is not [var amount, var currency])

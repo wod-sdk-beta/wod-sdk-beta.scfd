@@ -5,9 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Reads iCalendar VEVENT records with folded lines, all-day precision and explicit time zones. A UID is the origin
-/// key only when it is globally unique (an http, https or urn URI, a GUID, or <c>local@domain</c> with a dotted domain); a
-/// short id such as <c>1</c> stays local to its calendar, as feed-local IDs do.</summary>
+/// <summary>Reads iCalendar VEVENT records with folded lines, all-day precision and explicit time zones.</summary>
 public sealed class IcsCaptureReader : ICaptureReader
 {
     /// <inheritdoc />

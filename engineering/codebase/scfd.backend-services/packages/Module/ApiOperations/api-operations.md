@@ -16,6 +16,8 @@ controllers map the wire parameters and their caller to these messages and send 
   reads as not found) and turns the broker's `Result` into an `AppResult` (`Results/`).
 - `Registration/PostSourceCapabilitiesResolver` returns an authorized source's capabilities with the adapter precedence
   run planning uses, without a source request.
+- `PipelinesRequestHandler` flags a scope URL that names a port other than its scheme's default which the stored scope does
+  not already name for the same scheme and host.
 - `Scfd.RealEstate.Api` registers only the `Search/` handlers (`Hosting/Configurations/HostConfiguration.RealEstate.cs`).
 
 Pointers: the brokers these call, `engineering/architecture/contract.md`; the registry broker,

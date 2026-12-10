@@ -5,10 +5,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Gives a step broker what its claim needs: a direct HTTP client, the renderer when the step renders, the
-/// detectors and the clock.</summary>
-/// <remarks>The engine builds one context per claim. A broker reports what the host answered through
-/// <see cref="Observe"/>; a challenge, a block or a rate limit backs the host off and is never retried another way.</remarks>
+/// <summary>Gives a step broker what its claim needs: a client, the renderer, the detectors and the clock.</summary>
+/// <remarks>Report the host's answer by <see cref="Observe"/>; never retry a challenge, block or rate limit.</remarks>
 public interface IStepContext
 {
     /// <summary>Gets the resolved plan: the step, its lane and host, and its requirements.</summary>
@@ -23,8 +21,7 @@ public interface IStepContext
     /// <summary>Gets the pipeline's run limits, frozen when the run was queued.</summary>
     PipelineLimits Limits => new();
 
-    /// <summary>Gets a direct client under SCFD's user agent with the run's anonymous cookie jar; the caller does not
-    /// dispose it.</summary>
+    /// <summary>Gets a direct client with the run's anonymous cookie jar; the caller does not dispose it.</summary>
     HttpClient Http { get; }
 
     /// <summary>Gets the renderer, when the step needs one and a renderer is bound.</summary>
@@ -39,14 +36,13 @@ public interface IStepContext
     /// <summary>Tells whether a page destination belongs to the run's selected section.</summary>
     bool IsDestinationAllowed(Uri destination) => true;
 
-    /// <summary>Reserves one provider request under the resolved host's durable permission and pace. Use this for
-    /// SDK/provider calls that do not pass through SCFD's already-paced HTTP client.</summary>
+    /// <summary>Reserves a provider request under the host's pace, for calls outside <see cref="Http"/>.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
-    /// <returns>A lease held through the provider response; send only when its outcome is <see cref="FetchOutcomeType.Ok"/>.</returns>
+    /// <returns>The lease, held through the response; send only on <see cref="FetchOutcomeType.Ok"/>.</returns>
     Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This step context does not provide durable request pacing.");
 
-    /// <summary>Reserves a provider request with a current minimum gap. Returns a retry delay if the gate is waiting.</summary>
+    /// <summary>Reserves a provider request with a minimum gap.</summary>
     Task<IPostSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
         => AcquireRequestAsync(cancellationToken);
 

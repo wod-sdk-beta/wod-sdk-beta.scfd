@@ -17,7 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Identity.Testing;
 
 namespace Scfd.Tests.Unit.Client;
 
-/// <summary>The client's credential: a client-credentials token from Identity, or the API key, on every broker.</summary>
+/// <summary>The client's credential: an Identity client-credentials token, or the API key, on every broker.</summary>
 public sealed class ScfdClientIdentityTests : IDisposable
 {
     private const string ClientId = "events";

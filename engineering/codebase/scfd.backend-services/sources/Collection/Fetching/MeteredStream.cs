@@ -1,8 +1,7 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Counts every byte read from a response's wire stream into a fetch's resource usage, before any decoder sees it.</summary>
-/// <remarks>Reading through this stream is what makes <see cref="FetchResourceUsageCounters.Bytes"/> the bytes a host or proxy sent,
-/// whatever <c>Content-Encoding</c> the body used. It also keeps the last eight bytes read, where a gzip stream holds its trailer.</remarks>
+/// <summary>Counts the bytes read from a response's wire stream into the fetch's usage, before any decoder.</summary>
+/// <remarks>Keeps the last eight bytes read, where a gzip stream holds its trailer.</remarks>
 internal sealed class MeteredStream(Stream inner, FetchResourceUsageCounters resourceUsage) : Stream
 {
     private readonly byte[] tail = new byte[8];

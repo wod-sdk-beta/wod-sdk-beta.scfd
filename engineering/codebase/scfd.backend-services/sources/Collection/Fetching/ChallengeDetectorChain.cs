@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Challenges;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Asks each detector in turn and returns the first verdict: the generic detector, then the detectors a registry
-/// library added with <c>AddChallengeDetector</c>, in the order added.</summary>
+/// <summary>Asks each detector in turn and returns the first verdict; the generic detector goes first.</summary>
 internal sealed class ChallengeDetectorChain(IReadOnlyList<IChallengeDetector> detectors) : IChallengeDetector
 {
     /// <inheritdoc />

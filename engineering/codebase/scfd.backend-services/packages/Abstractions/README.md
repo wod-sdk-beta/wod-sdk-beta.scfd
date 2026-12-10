@@ -21,6 +21,48 @@ depends on.
 | `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page |
 | `Subjects` | `ISubjectsBroker` — subjects searched with their years, a subject's occurrences by year, its posts per year, the calendar and the subject change feed — its routes, rules and errors |
 
+## Source rules
+
+### Catalog
+
+- `IPostSourceCatalog` is code and data of the image, never of one instance: its entries are the same everywhere, and the instance's database records which are on (`scfd.catalog_sources`)
+- `FindPostSourcesAsync` finds the stored sources of its entries by key, else by type and address, in the containers its setup uses; it reads and writes nothing else
+- `SetUpAsync` records nothing on failure; a provisioner calls `IPostSourceCatalogRecords.RecordSetUpAsync` after a successful setup (`ocharo setup`, `marketplace setup`)
+- `RecordSetUpAsync` stamps the entry key on every source that carries none, then writes an `on` record changed by `setup` when the entry has none, or, with `overrideOff`, when it is off; an entry already on keeps its record
+- the record belongs to the instance, not to a tenant or container
+- `PostSourceCatalogConstants` holds the reason a run, a capture write or a resume is refused for a source the instance turned off
+- `PostSourceRouteConstants.Catalog` lists every registered entry and whether it is on; an entry's key follows the route (`api/post-sources/catalog/{key}`)
+
+### Model processing and implied tags
+
+- `ModelProcessingModeType.Off`: nothing from the source is ever sent to a model -- no queue, no operator run, no eval item
+- `Manual`: nothing queues on its own; an operator run that names the posts or lists the source, an eval item, or a Post Content Processing stage started by hand may send its posts to a model
+- `Auto`: post writes queue model processing, and scheduled Post Content Processing stages may use a model
+- `IPostSourceSectionCatalog` implied tags are written by the host in code on every post the section supplies, so a post whose title and text come only from such sections needs no tagging call
+- an implied tag's node is a key of the host's taxonomy; a host whose taxonomy lacks it ignores the declaration and tags the post as usual
+
+### Summary and overview
+
+- `PostSourceSummaryRules` is shared by the module and its consumer fakes; `PostSourceOverviewBrokerConformance` ties every form to it
+- details runs (`PostSourceCollectionSelection.DetailsTypes`): `Capture` discovers and then captures each item, `PostFollowUpCapture` captures the pending listings of the discovery index
+- only details runs cover a source's posts; a source's last and last successful Post FollowUp Capture are the newest of them
+- a disabled stage runs neither by schedule nor by hand, so the summary leaves it out
+- a late schedule is not attention; the console's header shows it
+- `PostSourceOverviewModel.Status` weighs `PostSourceSummaryRules.IsAttentionNeeded`, so the overview and the summary agree
+- `IPostSourceOverviewBroker` fails with `Validation` for a malformed request and `NotFound` for an unknown reference; the HTTP form adds `Unauthorized`, `Forbidden` and `ExternalUnavailable`
+- `PostSourceRouteConstants.Runs` pages a source's runs across its pipelines by keyset, read with `pipelineId`, `needsAttention`, `pageToken` and `pageSize`
+
+### Post queries
+
+- `PostSourcePostQuerySelection` is the filter engine both tabs share: search, any-of filters per key, facet counts that exclude their own selection, the three orders and a cursor bound to the normalized request
+- storage may hydrate the retained summaries with their media; a store whose summaries leave the event dates out times the hydrated items again
+- the processed `type` facet lists the post kinds, then `PostSourceProcessedQuery`'s tags-only subject types
+- `ProcessedEvidenceModel.Field` is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`
+- `Value` is set for a field the extraction summary does not carry (registration dates, rental terms); none for an occurrence or a price
+- `CertaintyType` is `stated` or `estimated` for an occurrence, `present`, `absent` or `conflict` for a rental term; none for a price or a registration date
+- `ProcessedPassModel.InferenceId` is the AI module's inference id, the answer's run in the inference log; none for a form with no inference log
+- `Attempts` holds every attempt the inference log has for the pass over the post revision the answer is about, oldest first: failed calls and earlier re-runs beside the attempt whose id is `InferenceId`; eval calls are left out; empty for a rule's answer or without a log
+
 ```bash
 dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease
 ```

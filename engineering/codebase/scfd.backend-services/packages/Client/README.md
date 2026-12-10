@@ -36,14 +36,20 @@ services.AddScfdClient(options =>
 services.AddScfdDataClient(); // takes the same token
 ```
 
-The resource defaults to `BaseAddress` with its trailing slash. Set `ApiKey` or `Identity`, not both.
+`Identity` takes the be sdk's OAuth2 settings: token endpoint, client id, `ClientSecret` or `ClientPrivateKey` (exactly
+one), resource and scope. The client acts as itself with `client_credentials`; the be sdk handler fetches, caches and
+renews every token. The resource defaults to `BaseAddress` with its trailing slash, the audience SCFD accepts. Set
+`ApiKey` or `Identity`, not both. Take `ApiKey` from a secret store, never from a settings file in a repository.
+
+Call `AddScfdClient` first: every other `AddScfd…Client` call takes its settings and credential.
 
 - `IScfdReadBroker` — `GetAllPostSources` and `GetPostById`. Registered by `AddScfdClient` and
   available with the `posts:read` scope.
 - `IRealEstateSearchBroker` — `SearchListings` on the real-estate host's category routes. Registered by
   `AddScfdRealEstateClient` with its own URL and credential.
 - `IRegistrationBroker` — tenants, API keys, containers, sources and their groups, pipelines; sent with the key in
-  `X-Api-Key`.
+  `X-Api-Key`. It maps the service's problems back onto the contract: 400 `Validation`, 401 `Unauthorized`, 403
+  `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable or failing service is `ExternalUnavailable`.
 - `IRunBroker` — pipeline executions, cancellation, pause controls, container-scoped host health and a source host's
   reading pace.
 - `IPostSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.

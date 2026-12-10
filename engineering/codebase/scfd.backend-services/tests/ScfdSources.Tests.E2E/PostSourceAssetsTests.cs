@@ -576,9 +576,7 @@ public sealed partial class PostSourceAssetsTests
             return new Lane(tenantId, await DeclarePostSourceAsync(family, handle, posture));
         }
 
-        /// <summary>Declares a source in code, under a publisher named after its handle, and returns its identifier.</summary>
-        /// <remarks>The family names the type and read method: <c>instagram</c> an Instagram account, <c>site</c> a sitemap-read website,
-        /// anything else a website read as a page. The posture a caller states is no longer stored.</remarks>
+        /// <summary>Declares a source in code, under a publisher named after its handle, and returns its id.</summary>
         public async Task<string> DeclarePostSourceAsync(string family, string handle, string posture)
         {
             var spec = family.ToLowerInvariant() switch

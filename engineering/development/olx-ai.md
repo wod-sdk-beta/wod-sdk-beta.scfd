@@ -75,6 +75,12 @@ resubmitted by later runs. The console marks this state; inspect the error and i
 the prompt, save and select a new version to process again. Failures before a model call, such as a source opt-out,
 remain eligible after configuration is repaired.
 
+## Listing route
+
+- Haven's three OLX searches tag their ads from the section with real taxonomy nodes and no tagging call, queue
+  extraction only for the modes that allow it, and deliver a done answer to the subscription that holds the ad; an
+  Afisha post keeps its tagging call (`extraction.md` § When it runs).
+
 ## Results and consumers
 
 `GET /api/posts/{postId}/processing?limit=50&postSourceId={postSourceId}` requires `posts:read`.
@@ -92,6 +98,10 @@ facts and the delivery event schema. A consumer holding only `events:read` canno
 
 Development verification uses synthetic descriptions, fake model responses and disposable PostgreSQL. No provider
 key is required for those tests. A real Claude run on saved OLX captures remains a separate acceptance step.
+
+- `ListingExtractionTests` (an OLX ad through both passes with a scripted model): the phone never reaches a prompt; the
+  listing prompt receives the ad's attributes, its section key and its seller category; an eval subject resolves the same
+  inputs; a quote copied from the attributes backs a rental term.
 
 The evidence check and the answer types moved to `packages/Module/PostExtraction/` (`RentalTermEvidence`,
 `RentalTerms.cs`) so Layer 2 `extract-listing` embeds the same terms and checks them term by term (`extraction.md`);

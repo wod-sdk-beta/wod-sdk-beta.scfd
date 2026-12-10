@@ -21,21 +21,13 @@ const LabelStride = 2;
 /** The digits of a year in a padded date part. @internal */
 const YearDigits = 4;
 
-/*
- * SDK extraction candidate: extends the fe sdk's `HeatmapCalendarGrid` (`@wow-two-beta/fe/presentation/display`),
- * copied from `fe-v0.0.77`, with a `tooltip` slot that renders each day as a card, and a finger's tap that shows the
- * card, held open for its buttons, instead of choosing the day. Generic: no product term inside. Once it looks right
- * it moves into the SDK grid, and this file goes. The contract and the delta: `CalendarHeatmap.spec.md`.
- */
+/* SDK extraction candidate: the SDK's `HeatmapCalendarGrid` plus a per-day card; see `CalendarHeatmap.spec.md`. */
 
 /** @internal The SDK grid's day, `Temporal.PlainDate`. */
 type PlainDate = HeatmapCalendarGridCell['date'];
 
-/**
- * A calendar day, the SDK grid's `Temporal.PlainDate`. An interface rather than an alias, so the published
- * declarations name it here: this package has no `temporal-polyfill` dependency to name the Temporal type through.
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a named stand-in for the SDK's day, see above
+/** A calendar day, the SDK grid's `Temporal.PlainDate`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- a named stand-in for the SDK's day
 export interface CalendarHeatmapDate extends PlainDate {}
 
 /** Defines props for the per-day activity calendar; a cell may carry more fields for the `tooltip` slot. */
@@ -137,18 +129,11 @@ import { useEscape } from '@wow-two-beta/fe/foundation/shortcuts';
 import { useControlled } from '@wow-two-beta/fe/foundation/state';
 import { CoarseHitArea, cn, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * Renders per-day activity as week columns over weekday rows, month labels above, one button per day.
- * Every day's tone, level, mark, split and label come from `cells`; the grid holds no rule of its own.
- * A `tooltip` slot turns the one-line label into a card: a mouse or the keyboard shows it while it hovers or focuses
- * a day and a click chooses the day; a finger's tap shows it held open and chooses nothing, so the card's own buttons
- * act. Without the slot the label shows, and a tap chooses the day, as in the SDK grid.
- */
+/** Renders per-day activity as week columns over weekday rows, one button per day; `cells` carry every rule. */
 defineOptions({ name: 'CalendarHeatmap', inheritAttrs: false });
 
 const props = withDefaults(defineProps<CalendarHeatmapProps<TCell>>(), {
-  /* `cells` stays declared-required, so Vue still warns when it is missing, but an absent value draws the empty
-     range rather than throwing in the walk below. */
+  /* Declared required so Vue warns when missing; an absent value draws the empty range. */
   cells: () => [],
   from: undefined,
   to: undefined,
@@ -308,10 +293,7 @@ const rest = computed(() => {
 /** Scrolls the newest week into view whenever the range gains or loses weeks. */
 watch(() => layout.value.weeks, scrollToNewest, { flush: 'post' });
 
-/**
- * Hides the tooltip on a press outside the grid and outside the card — on a touch screen a tap elsewhere moves no
- * focus, and a press on the card's own buttons must reach them.
- */
+/** Hides the tooltip on a press outside the grid and the card. */
 watch(
   () => hint.value !== null,
   (isShown, _wasShown, onCleanup) => {
@@ -421,10 +403,7 @@ function press(event: PointerEvent): void {
   pressedPointer = event.pointerType;
 }
 
-/**
- * Moves the tab stop to a day, then: a tap with a card shows the card held open and chooses nothing; a tap without one
- * chooses the day and shows its label; a click or a key chooses the day.
- */
+/** Moves the tab stop to a day, then shows or chooses it as the press kind and the `tooltip` slot decide. */
 function choose(event: MouseEvent, day: GridDay): void {
   const isTap = pressedPointer === TouchPointer;
   pressedPointer = '';
@@ -563,8 +542,7 @@ defineExpose({ el });
       </div>
     </div>
     <Portal v-if="hint">
-      <!-- One tooltip for every day, in the top layer, flipped and shifted to stay inside the viewport. A card a finger
-           opened takes presses, for its buttons; any other passes them through. -->
+      <!-- One shared tooltip in the top layer; a card a finger opened takes presses, any other passes them through. -->
       <AnchoredPositioner
         :anchor="hint.anchor"
         :placement="Placement.Top"

@@ -3,10 +3,8 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
-/// <summary>Reads one kind of source by declaring steps; a generic family reader serves every source of its family, a
-/// named-source broker serves its own hosts.</summary>
-/// <remarks>Named-source brokers live in a private repository, one package per source, and reference only this
-/// contract and core; a host registers each in code.</remarks>
+/// <summary>Reads one kind of source by declaring steps.</summary>
+/// <remarks>A host registers each adapter in code; named brokers reference only this contract and core.</remarks>
 public interface ISourceAdapter
 {
     /// <summary>Gets the adapter's stable key, such as <c>jsonld-event</c> or <c>olx_uz_website</c>.</summary>

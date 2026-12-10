@@ -36,8 +36,7 @@ public sealed record MarketplaceProfile
     public string TimeZone { get; init; } = "Asia/Tashkent";
 
     /// <summary>Gets the budget of one run of a search's pipeline.</summary>
-    /// <remarks>A run's page count includes every ad detail it reads, so <c>MaxPages</c> is the items plus a few search
-    /// pages; <c>MaxItems</c> is what bounds a run. An OLX search page weighs about 2 MB.</remarks>
+    /// <remarks><c>MaxItems</c> bounds a run; <c>MaxPages</c> is the items plus a few search pages.</remarks>
     public PipelineLimits Limits { get; init; } = new()
     {
         MaxPages = 64, MaxItems = 60, MaxRequests = 70, MaxBytes = 160_000_000, MaxDuration = TimeSpan.FromMinutes(20), MaxProbes = 100,
@@ -45,7 +44,7 @@ public sealed record MarketplaceProfile
 }
 
 /// <summary>Represents a saved marketplace search.</summary>
-/// <param name="Key">The search's stable key inside its profile, echoed as the subscription's <c>search</c> context.</param>
+/// <param name="Key">The search's key inside its profile, echoed as the subscription's <c>search</c> context.</param>
 /// <param name="Name">The pipeline's display name.</param>
 /// <param name="Url">The complete public search URL the pipeline starts from, on its site's host.</param>
 /// <param name="Site">The marketplace the URL belongs to; searches on one site share its source.</param>
@@ -57,8 +56,7 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="Name">The source's display name in the console.</param>
 /// <param name="PostPublisher">The publisher's name.</param>
 /// <param name="Description">The publisher's description.</param>
-/// <param name="CheckPolicy">Whether the provisioner declares a check schedule for the site's source: <c>web-direct</c> declares one and
-/// <c>none</c> none. A provisioner setting; the post source names no check policy.</param>
+/// <param name="CheckPolicy">The site source's check schedule: <c>web-direct</c> or <c>none</c>.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 /// <param name="ReadMethod">How the site's own reader reads it.</param>
 public sealed record MarketplaceSite(string Key, string Host, string Name, string PostPublisher, string Description,
@@ -67,7 +65,7 @@ public sealed record MarketplaceSite(string Key, string Host, string Name, strin
     PostSourceReadMethod ReadMethod = PostSourceReadMethod.Page)
 {
     /// <summary>Gets the suffix of the site's source key, <c>{site key}_{suffix}</c>.</summary>
-    /// <remarks>A host with an import-only source and a collected one gives each its own suffix, so the two keys differ.</remarks>
+    /// <remarks>An import-only and a collected source on one host each take their own suffix.</remarks>
     public string SourceKeySuffix { get; init; } = "website";
 
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>

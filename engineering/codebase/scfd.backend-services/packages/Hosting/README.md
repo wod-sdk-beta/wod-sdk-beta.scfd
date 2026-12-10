@@ -17,3 +17,19 @@ app.Run();
 The shared host binds HTTP requests, resolves callers and dispatches typed operations to the SCFD module.
 Named-source registration runs after `Configure`, so explicit source adapters and transport bindings take precedence
 over generic defaults.
+
+## Startup
+
+- `Configure` lays the SDK boot floor first, before any domain seam; it reads `appsettings.Target.json`, which a
+  target mounts, and on a local run `appsettings.Local.json`.
+- `Configure(defaults)` applies the host's own SDK API defaults after SCFD's, such as `SpaHosting` for the app bundle it
+  serves.
+- The connection string is `DB_CONNECTION`, which wins over `DatabaseSettings:ConnectionString`.
+- A deployed host verifies the migration levels and the store at startup; a local run migrates the store.
+
+## Access policies
+
+- `harvest:operator` takes a live operator whatever scopes it holds: the operator key, an operator's console session or
+  an operator service grant; no tenant caller satisfies it.
+- `harvest:manage-sources` takes `sources:manage` held by the operator; it guards the console's source writes: publishers,
+  names and reading pace.

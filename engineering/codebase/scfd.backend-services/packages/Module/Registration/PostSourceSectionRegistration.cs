@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Registers the adapter's sections as dormant pipelines on source creation and backfills existing sources, except those the
-/// instance turned off.</summary>
+/// <summary>Registers the adapter's sections as dormant pipelines on creation and backfills existing sources.</summary>
 internal sealed class PostSourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
 {
     internal async Task ReconcileAsync(CancellationToken ct)

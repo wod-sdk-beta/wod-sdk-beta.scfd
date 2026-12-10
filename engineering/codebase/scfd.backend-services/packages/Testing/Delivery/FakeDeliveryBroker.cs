@@ -17,8 +17,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Implements pull subscriptions over a <see cref="FakePostBroker"/> for consumer tests: channels over one
-/// pipeline and selectors over Layer 1 tags and sources, by the module's rules.</summary>
+/// <summary>Implements pull subscriptions over a <see cref="FakePostBroker"/>, by the module's rules.</summary>
 public sealed class FakeDeliveryBroker : IDeliveryBroker
 {
     private readonly FakePostBroker posts;
@@ -292,9 +291,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason)
     {
-        // The module's rule: a passing revision goes out; a held post keeps its lifecycle events; its first failing
-        // revision goes out once as post.unmatched and later failing ones wait for a pass; an undecided filter keeps
-        // state changes only.
+        // A passing revision goes out; a held post's first failing one goes out once as post.unmatched.
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
         var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventType.PostNew
             or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted or DeliveryEventType.PostUnmatched);
@@ -324,8 +321,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         });
     }
 
-    /// <summary>Appends one event of a selector subscription with its verdict; a repeat of the same item and type writes
-    /// nothing.</summary>
+    /// <summary>Appends a selector event with its verdict; a repeated item and type writes nothing.</summary>
     private bool AppendSelector(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, int version, SelectorEvaluation evaluation, string suffix)
     {
         var itemId = ItemId(post, type, suffix);
@@ -344,9 +340,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return true;
     }
 
-    /// <summary>Reads what the log holds about a post, as the module's <c>previous</c> and <c>revision</c> laterals do: whether
-    /// it holds any event of it, whether its newest content event is <c>post.unmatched</c>, and whether the post's state
-    /// differs from the one its newest event carried.</summary>
+    /// <summary>Reads the log's state of a post, as the module's <c>previous</c> and <c>revision</c> do.</summary>
     private static (bool WasSeen, bool IsUnmatched, bool IsStateUpdated) History(Entry entry, PostModel post)
     {
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
@@ -379,8 +373,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static bool IsSame(SubscriptionSelector left, SubscriptionSelector right) =>
         JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left, TestWireJson.Options), JsonSerializer.SerializeToElement(right, TestWireJson.Options));
 
-    /// <summary>Returns the event as a pull reads it: the payload rendered for the subscription's schema and, for a selector
-    /// event, its top-level <c>context</c> set to the merged context of the refs that matched.</summary>
+    /// <summary>Returns the event as a pull reads it, its payload rendered for the subscription's schema.</summary>
     private static DeliveryEvent Rendered(Entry entry, DeliveryEvent item)
     {
         var data = Render(item.Data, entry.Subscription.Schema);
@@ -412,8 +405,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return JsonSerializer.SerializeToElement(values);
     }
 
-    /// <summary>Returns what a selector judges of a post revision: its envelope and links in the post's order, each link with
-    /// the publisher of its source; the context link a selector prefers is the one that supplied the post's title.</summary>
+    /// <summary>Returns what a selector judges of a post revision: its envelope and links with publishers.</summary>
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
@@ -422,8 +414,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     };
 
     /// <summary>Reads the publisher of each source and the section each referenced pipeline names.</summary>
-    /// <remarks>The caller holds the post store's lock inside a post write, where nothing can await; the fake registry
-    /// answers from memory, so these reads complete at once.</remarks>
+    /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
     internal static (IReadOnlyDictionary<Guid, Guid> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
         IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
     {
@@ -437,8 +428,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return (publishers, sections);
     }
 
-    /// <summary>Returns the problem in a normalized selector that needs the registry, or null: every source ref must name a
-    /// publisher, source or pipeline. Taxonomy keys are the module's alone to check.</summary>
+    /// <summary>Returns the problem in a normalized selector that needs the registry, or null.</summary>
     internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
     {
         var refs = Refs(selector).ToList();

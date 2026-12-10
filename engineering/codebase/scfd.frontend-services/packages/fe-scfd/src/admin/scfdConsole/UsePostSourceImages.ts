@@ -19,8 +19,7 @@ const ImageTypes = new Set([
   'image/vnd.microsoft.icon',
 ]);
 
-/** Resolves only private source-asset paths through the authenticated client. Public images keep their URLs.
- * Object URLs belong to this view and are revoked when its images, client or lifetime changes. */
+/** Resolves private source-asset paths through the authenticated client; its object URLs are revoked with the view. */
 export function usePostSourceImages(
   images: () => readonly string[],
   preset: () => PostSourceImagePreset | undefined = () => undefined,

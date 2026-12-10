@@ -7,7 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 /// <summary>Accesses registered post publishers.</summary>
 internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProvider time)
 {
-    /// <summary>Inserts a publisher or reads the current holder, giving key matches precedence over name matches.</summary>
+    /// <summary>Inserts a publisher or reads its holder, a key match taking precedence over a name match.</summary>
     public async Task<PostPublisherEntity> GetOrCreateAsync(string key, string name, string description, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();

@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Drains the extraction queue while the host composes AI and demand and its engine worker is enabled.</summary>
+/// <summary>Drains the extraction queue while the host composes AI and demand and its engine worker runs.</summary>
 internal sealed class PostExtractionWorker(
     IServiceScopeFactory scopes,
     IOptions<PostExtractionOptions> options,

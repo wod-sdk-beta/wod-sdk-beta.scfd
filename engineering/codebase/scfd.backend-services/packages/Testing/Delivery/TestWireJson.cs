@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Serializes the fake's snapshots with the public wire conventions without depending on core implementation.</summary>
+/// <summary>Serializes the fake's snapshots by the public wire conventions, independent of the core.</summary>
 internal static class TestWireJson
 {
     internal static JsonSerializerOptions Options { get; } = Create();

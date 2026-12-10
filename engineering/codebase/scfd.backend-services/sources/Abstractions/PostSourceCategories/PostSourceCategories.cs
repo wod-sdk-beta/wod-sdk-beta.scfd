@@ -3,23 +3,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 
-/// <summary>Holds one registry's categories: the source's own, the curated internal tree and the map between them.</summary>
-/// <typeparam name="TExternal">The registry's external category enum, such as <c>OlxExternalCategoryType</c>.</typeparam>
-/// <typeparam name="TInternal">The registry's internal category enum, such as <c>OlxInternalCategoryType</c>.</typeparam>
-/// <remarks>
-/// - The categories live on the enums as attributes, read once at construction in member order:
-///   <see cref="CategoryRouteAttribute"/> gives an external member its route; <see cref="ParentCategoryAttribute"/> gives an
-///   internal member its parent; <see cref="ExternalCategoriesAttribute"/> gives an internal leaf the external members it
-///   covers, each with its whole route subtree.
-/// - A parent gets everything its descendants map. An external mapped by two internals belongs to the first in member order.
-/// - A declaration-shape error throws <see cref="InvalidOperationException"/> at construction, as the compiler would if it
-///   could: two members of an enum sharing a value, an attribute argument that is no defined member of its enum, or an
-///   attribute on the wrong enum.
-/// - Every other rule break never throws: a member without a route has no entry in <see cref="Routes"/>, and the registry's
-///   unit test runs <c>PostSourceCategoriesValidator</c> over <see cref="Routes"/>, <see cref="Parents"/> and
-///   <see cref="Mappings"/>.
-/// - A lookup of a value that is no member of the enum throws <see cref="ArgumentException"/>.
-/// </remarks>
+/// <summary>Holds one registry's categories: its own, the curated internal tree and the map between them.</summary>
+/// <typeparam name="TExternal">The registry's external enum, such as <c>OlxExternalCategoryType</c>.</typeparam>
+/// <typeparam name="TInternal">The registry's internal enum, such as <c>OlxInternalCategoryType</c>.</typeparam>
+/// <remarks>Described in <c>engineering/development/source-categories.md</c>.</remarks>
 public sealed class PostSourceCategories<TExternal, TInternal>
     where TExternal : struct, Enum
     where TInternal : struct, Enum
@@ -37,8 +24,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
     /// <summary>Initializes the categories of one registry from the attributes on its enums.</summary>
     /// <param name="sourceUrl">The absolute URL of the post source; a route's host is matched against its host.</param>
     /// <exception cref="ArgumentException"><paramref name="sourceUrl"/> is not an absolute URL.</exception>
-    /// <exception cref="InvalidOperationException">An enum's declaration has the wrong shape: two members share a value, an
-    /// attribute argument is no defined member of its enum, or an attribute sits on the wrong enum.</exception>
+    /// <exception cref="InvalidOperationException">An enum's declaration has the wrong shape.</exception>
     public PostSourceCategories(Uri sourceUrl)
     {
         ArgumentNullException.ThrowIfNull(sourceUrl);
@@ -83,23 +69,19 @@ public sealed class PostSourceCategories<TExternal, TInternal>
         Mappings = mappings;
     }
 
-    /// <summary>Gets the routes of the external categories that carry a <see cref="CategoryRouteAttribute"/>, in member
-    /// order.</summary>
+    /// <summary>Gets the routes of the external categories that carry a <see cref="CategoryRouteAttribute"/>.</summary>
     public IReadOnlyDictionary<TExternal, string> Routes { get; }
 
-    /// <summary>Gets the parents of the internal categories that carry a <see cref="ParentCategoryAttribute"/>, in member
-    /// order; a top category has no entry.</summary>
+    /// <summary>Gets the parents of the internal categories with a <see cref="ParentCategoryAttribute"/>.</summary>
     public IReadOnlyDictionary<TInternal, TInternal> Parents { get; }
 
-    /// <summary>Gets the external categories of the internal categories that carry an
-    /// <see cref="ExternalCategoriesAttribute"/>, in member order; each list is as written, duplicates kept.</summary>
+    /// <summary>Gets the externals each internal leaf merges, per <see cref="ExternalCategoriesAttribute"/>.</summary>
     public IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> Mappings { get; }
 
     /// <summary>Gets the route of a source category, as declared.</summary>
     /// <param name="external">The source category.</param>
     /// <returns>The relative path on the source's host, such as <c>/nedvizhimost/kvartiry/</c>.</returns>
-    /// <exception cref="ArgumentException"><paramref name="external"/> is no member of the enum, or carries no
-    /// route.</exception>
+    /// <exception cref="ArgumentException">The category is no member of the enum, or has no route.</exception>
     public string RouteOf(TExternal external)
     {
         if (routes.TryGetValue(external, out var route))
@@ -111,8 +93,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
     }
 
     /// <summary>Finds the source category whose route is, or is the deepest segment prefix of, a path or URL.</summary>
-    /// <param name="pathOrUrl">A path such as <c>/nedvizhimost/kvartiry/prodazha/tashkent/</c>, or an absolute URL on the
-    /// source's host; the query, the fragment, a trailing <c>/</c> and a leading <c>www.</c> on the host do not matter.</param>
+    /// <param name="pathOrUrl">A path or an absolute URL on the source's host.</param>
     /// <param name="external">The category, when one is found.</param>
     /// <returns>Whether a route matches; false for a URL on another host.</returns>
     public bool TryFindExternal(string pathOrUrl, out TExternal external)
@@ -159,8 +140,7 @@ public sealed class PostSourceCategories<TExternal, TInternal>
 
     /// <summary>Lists the source categories an internal category covers: those it and its descendants map.</summary>
     /// <param name="category">The internal category.</param>
-    /// <returns>The mapped categories: the category's own, then each child's in member order; each covers its whole route
-    /// subtree.</returns>
+    /// <returns>The mapped categories: the category's own, then each child's in member order.</returns>
     /// <exception cref="ArgumentException"><paramref name="category"/> is no member of the enum.</exception>
     public IReadOnlyList<TExternal> ExternalsOf(TInternal category)
     {
@@ -176,11 +156,9 @@ public sealed class PostSourceCategories<TExternal, TInternal>
         return ExternalsOf(category).Select(external => routes[external]).ToArray();
     }
 
-    /// <summary>Finds the internal leaf a source category falls under: the one that maps the category or its nearest route
-    /// ancestor.</summary>
+    /// <summary>Finds the internal leaf a source category falls under.</summary>
     /// <param name="external">The source category.</param>
-    /// <returns>The internal leaf; null when neither the category nor an ancestor is mapped, or the category carries no
-    /// route.</returns>
+    /// <returns>The internal leaf; null when neither it nor an ancestor is mapped, or it has no route.</returns>
     /// <exception cref="ArgumentException"><paramref name="external"/> is no member of the enum.</exception>
     public TInternal? InternalOf(TExternal external)
     {

@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Api.Configurations;
 
-/// <summary>Reads the options of the AI host verbs (<c>post-tags</c>, <c>extract</c>) and registers their versioned use
-/// cases: <c>--name value</c> pairs, <c>--dry-run</c> without a value, dates, counts and prompt drafts.</summary>
+/// <summary>Reads the AI host verbs' options (<c>post-tags</c>, <c>extract</c>) and registers use cases.</summary>
 internal static partial class VerbArguments
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web)
@@ -17,8 +16,7 @@ internal static partial class VerbArguments
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    /// <summary>Reads <c>--name value</c> pairs; <c>--dry-run</c> and <c>--all-sources</c> take no value. A repeated or
-    /// valueless option fails.</summary>
+    /// <summary>Reads <c>--name value</c> pairs; <c>--dry-run</c> and <c>--all-sources</c> take no value.</summary>
     internal static bool TryOptions(IReadOnlyList<string> arguments, out Dictionary<string, string?> options)
     {
         options = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -94,7 +92,7 @@ internal static partial class VerbArguments
     internal static IReadOnlyList<string> List(IReadOnlyDictionary<string, string?> options, string name) =>
         options.TryGetValue(name, out var raw) ? (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
-    /// <summary>Reads a JSON prompt draft from a file or, for <c>-</c>, standard input; null with a message when unreadable.</summary>
+    /// <summary>Reads a JSON prompt draft from a file or, for <c>-</c>, standard input.</summary>
     internal static async Task<(PromptDraft? Draft, string? Error)> ReadDraftAsync(string file, Stream input, CancellationToken ct)
     {
         try
@@ -117,12 +115,8 @@ internal static partial class VerbArguments
         }
     }
 
-    /// <summary>Creates a versioned use case with the code-owned schema and kept outputs, or confirms an existing one is
-    /// compatible; false when the existing one differs.</summary>
-    /// <remarks><paramref name="refreshSchema"/> lets a use case whose schema the code owns follow the code: an existing use case
-    /// that keeps versions and outputs but holds an older schema is saved again with the code's schema and its route and
-    /// description (the AI module's <c>PutUseCaseAsync</c> replaces the schema in place), so a schema change needs no new use
-    /// case key; one with another prompt mode or no kept outputs still counts as different.</remarks>
+    /// <summary>Creates a versioned use case with the code-owned schema, or confirms an existing one fits.</summary>
+    /// <remarks><paramref name="refreshSchema"/> replaces an older stored schema in place.</remarks>
     internal static async Task<bool> EnsureUseCaseAsync(IPromptsBroker prompts, string key, string description, string schema, CancellationToken ct,
         bool refreshSchema = false)
     {
@@ -144,7 +138,7 @@ internal static partial class VerbArguments
             }, ct) is Result<UseCaseModel>.Success;
     }
 
-    /// <summary>Whether a registered use case keeps versions and outputs and answers with <paramref name="schema"/>.</summary>
+    /// <summary>Whether a use case keeps versions and outputs and answers with <paramref name="schema"/>.</summary>
     internal static bool IsCompatible(UseCaseModel useCase, string schema)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } actual })
@@ -155,7 +149,7 @@ internal static partial class VerbArguments
         return JsonElement.DeepEquals(expected.RootElement, stored.RootElement);
     }
 
-    /// <summary>Names the first template placeholder outside <paramref name="variables"/>, or null when all are known.</summary>
+    /// <summary>Names the first placeholder outside <paramref name="variables"/>, or null when all are known.</summary>
     internal static string? UnknownPlaceholder(PromptDraft draft, IReadOnlyList<string> variables) =>
         Placeholders().Matches(draft.SystemTemplate + "\n" + draft.UserTemplate)
             .Select(match => match.Groups["name"].Value)

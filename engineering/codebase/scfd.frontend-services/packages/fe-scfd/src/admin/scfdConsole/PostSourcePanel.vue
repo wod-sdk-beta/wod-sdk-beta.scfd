@@ -37,19 +37,7 @@ import { ReadState } from './ReadState';
 import { PostSourceTab } from './PostSourceTab';
 import { PlaceKind } from './PlaceKind';
 
-/**
- * One source on its own page, as Wheelhouse opens a product: the header card over its tabs — Overview, Posts (what the
- * source gave), Processed (what the AI made of it, on a client that reads it), Runs and, for operators, Settings.
- * A tab's label carries no count: each tab counts in its own filter row, in its filter summary. Each tab is its own
- * place, `/sources/{id}/{tab}`, so a tab change goes through the host app's router. The strip scrolls sideways on a
- * narrow screen: it brings the open tab into view by moving its own scroll position, never the page's, and fades the
- * edge that has more tabs beyond it. On a phone its labels are one step smaller (`text-xs`), so more of the six show.
- *
- * From tablets up the head is locked by the fe sdk's `LockedHeadLayout`: the page fills the frame's main region, so main
- * never scrolls, and the open tab scrolls in the layout's body under the banner and the tabs, its filter bar stuck at
- * the top. The body is a scroll region while locked, so the router restores it per tab, and the tabs' loaders find it
- * as their scroller. On a phone the page scrolls in main: the banner scrolls away and the tabs and filters stick.
- */
+/** One source on its own page: the header card over its Overview, Posts, Processed, Runs and Settings tabs. */
 defineOptions({ name: 'PostSourcePanel' });
 const props = withDefaults(
   defineProps<{
@@ -88,10 +76,7 @@ const edges = useScrollEdges(listElement);
 const edgeFade = computed(() => scrollEdgeMask({ left: edges.left.value, right: edges.right.value }));
 const tabKeys = computed(() => tabs.value.map((entry) => entry.value).join());
 
-/**
- * Centers the open tab in the strip. It sets the strip's own `scrollLeft` from the tab's offset inside it (the strip is
- * the tab's offset parent), so the page never scrolls the way `scrollIntoView` would.
- */
+/** Centers the open tab in the strip by setting the strip's own `scrollLeft`, so the page never scrolls. */
 function revealOpenTab() {
   const strip = listElement.value;
   const tab = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
@@ -102,14 +87,10 @@ function revealOpenTab() {
   if (next !== strip.scrollLeft) strip.scrollLeft = next;
 }
 watch([listElement, () => props.tab, tabKeys], revealOpenTab, { flush: 'post', immediate: true });
-// Centre it again when the strip changes width (a turned phone, a scrollbar coming or going): the offset set at mount
-// was measured against the old width, and an end tab such as Runs was left up to that change off its place.
+// Centre it again when the strip changes width (a turned phone, a scrollbar): the mount-time offset went stale.
 useResizeObserver(listElement, revealOpenTab);
 
-/**
- * The drawn heights of the tab row, which a phone's filter bar sticks under, and of the open tab's filter bar, which
- * the `N new` pill sticks under. A part with no box measures 0 and sets no variable.
- */
+/** Sets the drawn heights of the tab row and the open tab's filter bar as variables; a part with no box sets none. */
 const tabRow = useTemplateRef<HTMLElement>('tab-row');
 const region = useTemplateRef<InstanceType<typeof TabsGroupPanel>>('region');
 const regionElement = computed(() => (region.value?.el as HTMLElement | null | undefined) ?? null);

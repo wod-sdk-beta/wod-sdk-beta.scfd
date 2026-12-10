@@ -3,9 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <summary>Represents a price an offer asks: its amount, currency and, for a rent, its period.</summary>
 internal sealed record ListingPrice(decimal Amount, string? Currency, string? Period);
 
-/// <summary>Represents what identifies an offered thing across ads: the offer, the source's category path, the place and
-/// the item's own facts (the answer's <c>item</c>: rooms, total area, floor, floors, building, year built), with the prices its
-/// offers ask.</summary>
+/// <summary>Represents what identifies an offered thing across ads: offer, path, place, item facts, prices.</summary>
 internal sealed record ListingFacts
 {
     internal string? OfferType { get; init; }
@@ -21,15 +19,8 @@ internal sealed record ListingFacts
     internal IReadOnlyList<ListingPrice> Prices { get; init; } = [];
 }
 
-/// <summary>Scores whether an ad offers the same thing as a listing, 0 to 1: the item-identity match of the build plan.</summary>
-/// <remarks>
-///   - a known fact that differs rules the pair out: offer type, category path (neither a prefix of the other), city,
-///     district, rooms, area beyond the tolerance (5% by default), floor, floor count, building or year built
-///   - each fact both sides know and share adds its weight: area 0.3, district 0.2, rooms 0.2, price band 0.15, building 0.15,
-///     floor 0.1, year built 0.1, city 0.05, category path 0.05, floor count 0.05
-///   - a price outside the band (20% by default) beyond every offer of the listing, in the same currency and period,
-///     takes 0.2 off; the same author adds 0.2
-/// </remarks>
+/// <summary>Scores whether an ad offers the same thing as a listing, 0 to 1.</summary>
+/// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
 internal static class ListingIdentity
 {
     /// <summary>Scores an ad against a listing.</summary>
@@ -98,8 +89,7 @@ internal static class ListingIdentity
         return Math.Clamp(score, 0, 1);
     }
 
-    /// <summary>Adds 0.15 when the ad's price sits within the band of the listing's offers in the same currency and
-    /// period, takes 0.2 off when it sits outside, and adds nothing when they share no currency and period.</summary>
+    /// <summary>Scores the price against the listing's offers: +0.15 inside the band, -0.2 outside.</summary>
     private static double Band(IReadOnlyList<ListingPrice> ad, IReadOnlyList<ListingPrice> listing, double band)
     {
         foreach (var price in ad)
@@ -123,7 +113,7 @@ internal static class ListingIdentity
 
     private static bool IsSame(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether two category paths agree: either is unknown, or one is a prefix of the other, step by step.</summary>
+    /// <summary>Whether two category paths agree: either is unknown, or one is a prefix of the other.</summary>
     private static bool IsPathAgreeing(IReadOnlyList<string> left, IReadOnlyList<string> right)
     {
         int shared = Math.Min(left.Count, right.Count);

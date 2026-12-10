@@ -5,26 +5,11 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Collection;
 
-/// <summary>Turns a refused or failed read into the kernel's <see cref="AppError"/>, with the fetch outcome as its code.</summary>
-/// <remarks>
-/// <list type="bullet">
-/// <item><see cref="FetchOutcomeType.Gone"/> is <see cref="AppErrorType.NotFound"/>.</item>
-/// <item><see cref="FetchOutcomeType.RobotsDisallowed"/>, <see cref="FetchOutcomeType.Restricted"/> and <see cref="FetchOutcomeType.NotApproved"/>
-/// are <see cref="AppErrorType.Forbidden"/>.</item>
-/// <item>A challenge, waiting room, block, rate limit or login wall is <see cref="AppErrorType.ExternalUnavailable"/>; only
-/// these keep the host's wait.</item>
-/// <item><see cref="FetchOutcomeType.RenderRequired"/> and <see cref="FetchOutcomeType.CapabilityUnavailable"/> are
-/// <see cref="AppErrorType.ExternalUnavailable"/> with the code <see cref="RenderRequiredCode"/>.</item>
-/// <item>Every other outcome is <see cref="AppErrorType.ExternalUnavailable"/>; a malformed request is
-/// <see cref="AppErrorType.Validation"/> with the code <see cref="InvalidRequestCode"/>.</item>
-/// <item>A refused or failed read carries a <see cref="SourceFailure"/> under <see cref="FailureKey"/>; a malformed request
-/// carries none.</item>
-/// </list>
-/// </remarks>
+/// <summary>Turns a refused or failed read into the kernel's <see cref="AppError"/>.</summary>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Abstractions/README.md</c>.</remarks>
 public static class SourceCollectionErrors
 {
-    /// <summary>The metadata key of the error's code: the snake-case fetch outcome, <see cref="RenderRequiredCode"/> or
-    /// <see cref="InvalidRequestCode"/>.</summary>
+    /// <summary>The metadata key of the error's code.</summary>
     public const string CodeKey = "code";
 
     /// <summary>The metadata key of the read's typed <see cref="SourceFailure"/>.</summary>
@@ -43,7 +28,7 @@ public static class SourceCollectionErrors
     /// <param name="challenge">The challenge kind, when the host answered one.</param>
     /// <param name="evidence">What the read saw; empty by default.</param>
     /// <returns>The error, with its code and <see cref="SourceFailure"/> in <see cref="AppError.Metadata"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outcome"/> is <see cref="FetchOutcomeType.Ok"/> or undefined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The outcome is <c>Ok</c> or undefined.</exception>
     public static AppError FromOutcome(FetchOutcomeType outcome, TimeSpan? retryAfter = null, string? message = null,
         ChallengeType? challenge = null, SourceFailureEvidence? evidence = null)
     {
@@ -67,8 +52,7 @@ public static class SourceCollectionErrors
         return AppError.Of(type, message ?? $"The source answered {outcome}.", metadata);
     }
 
-    /// <summary>Creates the error of a malformed request: neither or both of two exclusive fields, a category of another
-    /// registry, a deal the category does not have.</summary>
+    /// <summary>Creates the error of a malformed request.</summary>
     /// <param name="message">What is wrong with the request.</param>
     /// <returns>A <see cref="AppErrorType.Validation"/> error with the code <see cref="InvalidRequestCode"/>.</returns>
     public static AppError InvalidRequest(string message) =>

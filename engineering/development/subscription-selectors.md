@@ -23,6 +23,22 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   `Scfd__Processing__Extraction__Wanted__N__*`, wanted for every post of the pool, so no new setting
   is needed and no other tenant's posts are extracted for it, nor the pool's unless it follows the pool. A change
   queues the extractions for its new pairs (`extraction.md`).
+- The registration (`AddScfdSelectorDemand`) replaces `IPostExtractionDemand` with `SelectorPostExtractionDemand` whichever
+  of it and `AddScfdPostExtraction` runs first, because the module's default is registered only when none is, and adds
+  `SelectorExtractionHook`.
+- A selector's pair reaches every post of the one shared pool. `except` lists and topics add nothing (`PostExtractionWant`
+  has no topic field); a post under an excepted node is still extracted, so the answer is ready the day the exception is
+  removed. The configured list keeps serving pairs no selector names, such as another product's listing pair. The selectors
+  are read at most every ten seconds; a selector change calls `Invalidate`, so its own extraction backfill sees the new
+  pairs at once.
+- `SelectorExtractionHook` refreshes `SelectorPostExtractionDemand` when that is the registered demand, then, when the host
+  composes the module's extraction broker, asks it to queue the stored posts whose done tags match a wanted pair and have no
+  done answer: the posts since the change's window, or every post for a new subscription. A host without extraction leaves
+  the hook idle; a refused backfill is logged and never fails the selector write.
+- The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
+  source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
+  the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction
+  broker and returns.
 
 ## Running the verb
 
@@ -41,6 +57,12 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 - Wheelhouse keeps a last output line whole only up to 16 KiB. The verb says so on stderr when a result line is longer;
   lower `--limit` or `--samples` then. A diff item runs from about 350 bytes to well over 600 with full-length titles, so
   the default 50 can overflow; the shadow procedure below uses 30 and 40.
+- The verb's diff compares against the host's own `ocharo-fashion-v1` filter. Its tests seed posts through `IPostBroker`
+  with their Layer 1 tags in the envelope: Ocharo's selector in miniature (`style-fashion` without `beauty`, the apparel
+  industry, the topics `fashion-show` and `textile`) over one post publisher. The eight posts: a fashion week and a
+  textile fair the selector passes; CAEx Build and Co and a beauty expo the rules pass and the selector holds back; a
+  beauty expo with a fashion-show topic the selector passes and the rules miss; a marathon both refuse; an untagged post
+  it cannot judge yet; and a fashion week of a source outside its publisher.
 
 ## Verbs
 
@@ -54,6 +76,13 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 | `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` | compares the selector with a registered filter and writes nothing -> § Diff |
 | `explain --subscription … --post <id>` | judges one post's current revision: verdict, clauses, merged context, and what the log holds of it |
 | `adopt --into <id\|name> --from <id>[,<id>…] [--dry-run]` | writes the posts older subscriptions hold into the selector's log -> § Adopt |
+
+- Every verdict is `SubscriptionSelectorMatcher.Evaluate` over the stored revision's own envelope, the function the delivery
+  writer, the change window and the preview use. `preview`, `diff` and `explain` read in one repeatable-read transaction and
+  write nothing; `adopt` writes under the container lock through the same `DeliveryEventWriter.AppendOneAsync` a selector
+  change uses.
+- `explain` is not found for a missing subscription or a post outside its container, and refuses a subscription that is not
+  a selector.
 
 ### Changing a selector
 
@@ -86,6 +115,14 @@ tenant and judges each post as delivery does.
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
   without it (`removes`).
 - `samples` (default 10, 0 to 50) are the newest matches and `nearMisses` up to 10 refused posts one relaxation admits.
+- `ModuleSubscriptionPreviewBroker` judges the live posts newest first, posts and links in two batches, never one post at
+  a time. Every preview reads the whole pool, as delivery does; the saved selector alone decides what a post counts as.
+- Each post is judged once with `SubscriptionSelectorMatcher.Evaluate`: a clause's `adds` read off the matched posts'
+  clauses, and its `removes` judge only the refused posts whose own clauses name that exclusion, again with the matcher,
+  against the selector with that exclusion alone removed.
+- A post's context link is the title's link when the selector's sources admit it, else the first admitted link; admission
+  is asked of the matcher itself, one link at a time, over the selector's sources alone, so a post none admits joins no
+  source row.
   Their titles are an operator review: phone numbers (9 or more digits), emails, handles and messenger links are replaced
   by `…` and a title stops at 140 characters, as in the diff.
 
@@ -102,6 +139,8 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
 - `items` list the disagreements, filter-only first, then selector-only, then the pending posts with `--pending`, each in
   post id order, together at most `--limit` (default 50, 1 to 1,000); the counts always cover every post.
   `--counts-only` lists none and excludes `--limit` and `--pending`.
+- A bad window or limit, an unregistered filter, a subscription that is not a selector and a window of more than 10,000
+  posts are refused (validation); a missing subscription is not found. The window is bounded by `SelectorRules.MaxWindowDays`.
 - An item carries `postId`, `postSource` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
   140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selector`
   (`match` · `noMatch` · `pending`), the `clauses` behind it, `subjectType`, the most specific `domains`, `topics` and the
@@ -116,13 +155,32 @@ consumer that switches to the selector keeps what it holds and drops what the se
 selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
 adopter.
 
-- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`.
+- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`. A post that is
+  no longer live (gone, merged or purged) was withdrawn from the older subscription already, so the selector never learns it
+  as new. A malformed or mixed `--from` set is a validation failure, an adopter that is not active a conflict, a missing
+  subscription not found.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
   judges the tenant's copy of the current revision (§ Preview): refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
   learned from the selector; passes → `post.new` (`backfill`); pending → counted and given nothing until its tags arrive.
 - Item ids carry `:s{version}` (`contract.md` § Event additions). `--dry-run` counts what would be written and rolls back;
   a second run writes nothing (everything it wrote is `alreadyHeld`; pending posts are counted again).
 - stdout: `{ into, intoId, from, considered, alreadyHeld, unmatched, new, pending, isDryRun }`.
+
+Test fixtures:
+
+- `SelectorDeliveryTests`: posts carry their Layer 1 tags in the capture's envelope, which a post without a stored
+  answer keeps as resolved; `TagsHost` runs the real answer path. The window, rule, ref, changer, channel, unknown and
+  archived refusals run in `SelectorDeliveryConformance`; taxonomy existence is the module's alone. The hook recorder
+  reads the selector version through a separate connection, which proves the change committed before the hook ran.
+- `SubscriptionOperationsTests`: a test filter keyed `test-fashion-v1` stands in for Ocharo's relevance filter; the
+  selector is Ocharo's in miniature: events under `style-fashion` except `beauty`, or under the apparel industry, or on a
+  clothing topic.
+  - Adoption fixture: `A` a fashion week the selector passes, `B` a marathon it refuses, `C` an untagged post it cannot
+    judge yet, `E` an expo revised into a marathon.
+  - The unfiltered channel `Old` holds all four; the filtered one holds every post whose title has "fashion" until its
+    revision. The selector subscribes, without a backfill, before `D`, a second fashion week that it holds already.
+- `SelectorDemandTests`: the tagging host starts with the extraction pass, its demand the selector's beside the
+  configured pairs, and the extraction use cases and prompts registered as the extraction tests register them.
 
 ## Provisioning and switching a consumer
 
@@ -132,7 +190,7 @@ puts the shipped file back after a client's edit. The file, `ocharo-selector.jso
 instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `postSources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
 is not provisioned is skipped; an instance with no registry publisher refuses, and `postSources` may be empty only with the
-flag. Without it the file lists the publishers it binds and refuses one that is missing. A consumer's cutover to
+flag. Without it the file lists the publishers it binds and refuses one that is missing. `ocharo-selector.json` lists CAEx's calendar, a selected channel the default setup lacks. A consumer's cutover to
 a selector subscription runs in this order:
 
 1. Provision the selector once the sources are `auto` and tagged (§ What the selector needs); a second `ocharo setup …

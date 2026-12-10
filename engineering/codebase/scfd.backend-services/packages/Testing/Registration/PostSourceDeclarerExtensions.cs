@@ -8,22 +8,21 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 /// <summary>Holds the helpers a test uses to give a declared source its publisher.</summary>
 public static class PostSourceDeclarerExtensions
 {
-    /// <summary>Declares a publisher a test names and returns its identifier; the same key returns the same publisher.</summary>
+    /// <summary>Declares the publisher a test names and returns its identifier.</summary>
     /// <param name="declarer">The declarations to declare through.</param>
-    /// <param name="key">The publisher's key; any letters and digits, normalized by <see cref="PostSourceKeys.PublisherKey"/>.</param>
+    /// <param name="key">The publisher's key, normalized by <see cref="PostSourceKeys.PublisherKey"/>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's identifier.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the key leaves nothing to declare with, or the declaration fails.</exception>
+    /// <exception cref="InvalidOperationException">Thrown for an unusable key or a failed call.</exception>
     public static async Task<Guid> PublisherIdAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
         (await DeclarePublisherAsync(declarer, key, cancellationToken)).Id;
 
-    /// <summary>Declares a publisher a test names and returns its key, the one a post source's specification names to be filed under it;
-    /// the same name returns the same key.</summary>
+    /// <summary>Declares the publisher a test names and returns its key for a source's specification.</summary>
     /// <param name="declarer">The declarations to declare through.</param>
-    /// <param name="key">The publisher's name; any letters and digits, normalized by <see cref="PostSourceKeys.PublisherKey"/>.</param>
+    /// <param name="key">The publisher's name, normalized by <see cref="PostSourceKeys.PublisherKey"/>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's key.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the name leaves nothing to declare with, or the declaration fails.</exception>
+    /// <exception cref="InvalidOperationException">Thrown for an unusable name or a failed call.</exception>
     public static async Task<string> PublisherKeyAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
         (await DeclarePublisherAsync(declarer, key, cancellationToken)).Key;
 

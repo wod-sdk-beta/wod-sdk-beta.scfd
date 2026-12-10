@@ -27,26 +27,22 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 /// <param name="LastNeedingAttentionAt">When the newest of them finished.</param>
 internal sealed record SummaryRuns(PostSourcePostFollowUpCaptureModel? LastSuccessful, int NeedingAttention, DateTimeOffset? LastNeedingAttentionAt);
 
-/// <summary>Holds the SQL of the Sources overview read model: the runs, posts, links, subscriptions, assets, host state and revisions
-/// the console's Sources area counts and lists (<c>scfd.runs</c>, <c>scfd.posts</c>, <c>scfd.post_links</c>, <c>scfd.post_tags</c>,
-/// <c>scfd.subscriptions</c>, <c>scfd.source_assets</c>, <c>scfd.host_state</c>, <c>scfd.post_revisions</c>); the broker keeps the rules,
-/// the registry reads and the mapping into the console's models.</summary>
+/// <summary>Holds the SQL of the Sources overview read model; the broker keeps the rules and the mapping.</summary>
 internal static partial class PostgresPostSourceOverviewReadRepository
 {
-    /// <summary>The column of <see cref="ReadPosts"/> that tells whether the post's title or text holds the search.</summary>
+    /// <summary>The column of <see cref="ReadPosts"/> that tells whether the title or text holds the search.</summary>
     private const int SearchHitColumn = 24;
 
     /// <summary>The column of <see cref="ReadPosts"/> that holds the source of the duplicate reference link.</summary>
     private const int ReferencePostSourceColumn = 25;
 
-    /// <summary>Starts a whole-source scan from the source's links: each post's first link by first seen, then id — the row
-    /// the lateral join of <see cref="PostsStart"/> picks — so both starts select the same posts with the same link.</summary>
+    /// <summary>Starts a whole-source scan from the source's links; both starts select the same link.</summary>
     private const string PostSourceLinksStart = """
         FROM scfd.post_links fl
         JOIN scfd.posts p ON p.id=fl.post_id
         """;
 
-    /// <summary>Keeps the first link of each post among the source's links, for <see cref="PostSourceLinksStart"/>.</summary>
+    /// <summary>Keeps each post's first link of the source, for <see cref="PostSourceLinksStart"/>.</summary>
     private const string PostSourceLinksFilter = """
         AND fl.post_source_id=@source
         AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
@@ -66,9 +62,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
 
     private static readonly string PostsSql = PostSourcePostsSql(PostsStart, "");
 
-    /// <summary>Reads a source's posts. A scan of every post (no ids, no exact post, no media) starts from the source's links;
-    /// a newest-first list, named posts and one exact post start from the posts. Without media the event dates, images and
-    /// places are left out.</summary>
+    /// <summary>Reads a source's posts; without media the event dates, images and places are left out.</summary>
     private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostSourceModel source,
         int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
         connection.Command(transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
@@ -145,8 +139,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             ORDER BY p.first_seen_at DESC,p.id DESC LIMIT NULLIF(@limit,0)
             """;
 
-    /// <summary>Turns JIT compilation off for the rest of the transaction: a list scan's estimate passes the JIT thresholds,
-    /// and compiling it costs more than the scan it speeds up.</summary>
+    /// <summary>Turns JIT off for the transaction; compiling a list scan costs more than the scan.</summary>
     private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
 
@@ -192,8 +185,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return runs;
     }
 
-    /// <summary>Reads each source's newest run of <paramref name="kinds"/> across its pipelines; with <paramref name="successful"/>,
-    /// the newest completed or partial one (<see cref="PostSourceCollectionSelection.IsSuccessful"/>).</summary>
+    /// <summary>Reads each source's newest run of the kinds, or its newest successful one when asked.</summary>
     internal static async Task<Dictionary<Guid, PostSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, IEnumerable<WorkType> kinds, bool successful, CancellationToken ct)
     {
         var collects = new Dictionary<Guid, PostSourcePostFollowUpCaptureModel>();
@@ -282,8 +274,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return (sources, sections);
     }
 
-    /// <summary>Counts each source's processed posts by the rule the processed list's unfiltered total uses: the source's
-    /// non-merged posts with a completed <c>scfd.post_tags</c> row.</summary>
+    /// <summary>Counts each source's non-merged posts with a completed tags row, as the processed total does.</summary>
     internal static async Task<Dictionary<Guid, int>> ProcessedCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = connection.Command(null, """
@@ -318,7 +309,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return counts;
     }
 
-    /// <summary>Holds the finished statuses as SQL literals, so the stage's last run reads them in the index's terms.</summary>
+    /// <summary>Holds the finished statuses as SQL literals, in the index's terms.</summary>
     private static readonly string FinishedSql = Literals(PostSourceSummaryRules.Finished);
 
     /// <summary>Holds the active statuses as SQL literals, the predicate of <c>ux_runs_active</c>.</summary>
@@ -327,8 +318,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     /// <summary>Holds the stages' work kinds as the store names them.</summary>
     private static readonly string[] StageKindsText = [.. PipelineStageKinds.All.Select(SnakeCaseEnum<WorkType>.ToText)];
 
-    /// <summary>Reads each section stage's newest finished run and its active run: one indexed lookup per pipeline, stage and
-    /// state, in one query; the overview asks it once for every listed source's pipelines.</summary>
+    /// <summary>Reads each section stage's newest finished run and its active run, in one query.</summary>
     internal static async Task<Dictionary<(Guid Pipeline, WorkType Stage, bool IsActive), PostSourcePostFollowUpCaptureModel>> StageRunsAsync(
         NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
     {
@@ -355,8 +345,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return runs;
     }
 
-    /// <summary>Reads each section's Post FollowUp Capture backlog, queued and failed, by the stage list's own count, and its
-    /// active subscriptions.</summary>
+    /// <summary>Reads each section's Post FollowUp Capture backlog and its active subscriptions.</summary>
     internal static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> SectionCountsAsync(NpgsqlConnection connection,
         Guid[] pipelines, CancellationToken ct)
     {
@@ -373,8 +362,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return counts;
     }
 
-    /// <summary>Reads the source's runs that need attention in the window (<see cref="RunAttention.IsMatch"/>, as the store
-    /// repeats it) and its last successful details run, the overview's <c>lastSuccessfulPostFollowUpCapture</c>.</summary>
+    /// <summary>Reads the source's runs needing attention in the window and its last successful details run.</summary>
     internal static async Task<SummaryRuns> SummaryRunsAsync(NpgsqlConnection connection, Guid[] pipelines, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -396,8 +384,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1));
     }
 
-    /// <summary>Reads the source's activity by UTC day over the grid's window in one query: its stage runs by the day they
-    /// finished and their kind, and its links by the day they were first seen.</summary>
+    /// <summary>Reads the source's stage runs and links by UTC day over the grid's window.</summary>
     internal static async Task<IReadOnlyList<PostSourceDayActivityModel>> SummaryDaysAsync(NpgsqlConnection connection, PostSourceModel source,
         Guid[] pipelines, DateTimeOffset now, CancellationToken ct)
     {
@@ -444,10 +431,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
     private static string Literals(IEnumerable<RunStatus> statuses) =>
         string.Join(",", statuses.Select(status => $"'{SnakeCaseEnum<RunStatus>.ToText(status)}'"));
 
-    /// <summary>Selects the fields the general filter set reads for every processed post of the source, the same posts
-    /// <see cref="ProcessedSql"/> selects, each with the subject type of the tags answer it picks: the done answer about the
-    /// current title and text, else the newest done one. The content hash is only worked out for a post with more than one
-    /// done answer, the one case where it decides.</summary>
+    /// <summary>Selects the filter set's fields for the posts <see cref="ProcessedSql"/> selects.</summary>
     internal static readonly string ProcessedScanSql = $"""
         SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.status,
             p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
@@ -476,9 +460,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
             {PostSourceLinksFilter}
         """;
 
-    /// <summary>Selects the named posts among the source's surviving posts with a completed tags answer: the answer about
-    /// the current title and text, else the newest completed one; and the extraction of
-    /// the tagged type about that answer's content, newest first seen first.</summary>
+    /// <summary>Selects the named processed posts of a source, each with its tags answer and extraction.</summary>
     internal static readonly string ProcessedSql = $"""
         WITH candidates AS (
             SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,

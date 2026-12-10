@@ -27,8 +27,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The <c>extract</c> host verb on the source host: prompt registration per use case, a run, a backfill and a
-/// report, answered by the scripted caller — no live model call, and no post text in the report.</summary>
+/// <summary>The <c>extract</c> host verb: prompts, a run, a backfill and a report, via the scripted caller.</summary>
 public sealed class PostExtractionVerbTests
 {
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";

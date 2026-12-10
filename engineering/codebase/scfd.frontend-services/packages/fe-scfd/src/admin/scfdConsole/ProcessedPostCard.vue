@@ -23,10 +23,7 @@ import { PlaceKind } from './PlaceKind';
 import { LineKey } from './LineKey';
 import { ExtendedPlacement } from './ExtendedPlacement';
 
-/**
- * Opens the processed detail from the whole card. Listings show property facts on the cover, and other posts show
- * their title and extraction summary. The details page carries the post's tags and evidence.
- */
+/** Opens the processed detail from the whole card; a listing shows its property facts on the cover. */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
   source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'faviconUrl'>;

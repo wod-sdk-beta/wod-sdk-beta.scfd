@@ -8,11 +8,7 @@ import PostSourceRow from './PostSourceRow.vue';
 import type { GalleryPublisher } from './PostPublishers';
 import { plural, GalleryView } from './PostSourceWords';
 
-/**
- * A publisher's sources under a minimal separator — its name, how many it shows and a fold control, then a rule — as a
- * three-column grid of cards or one bordered list of rows. The publisher's figures live on its tile above, not here. With
- * a lone `Other` section the separator goes too (`isBare`): the sources stand alone, never folded.
- */
+/** A publisher's sources under a minimal separator, as a grid of cards or one bordered list of rows. */
 defineOptions({ name: 'PostPublisherSection' });
 const props = defineProps<{
   publisher: GalleryPublisher;

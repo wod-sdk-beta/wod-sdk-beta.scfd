@@ -340,10 +340,7 @@ function runIdOf(postId: string, pass: number) {
   return `${postId.replace(NonWordCharacters, '').slice(-8).padStart(8, '0')}-0000-4000-8000-${String(pass).padStart(12, '0')}`;
 }
 
-/**
- * A pass's calls as the inference log keeps them: the final call that produced the answer and, when `failedId` is set,
- * a rate-limited call two minutes before it. A rule's answer has no calls. @internal
- */
+/** A pass's calls as the inference log keeps them: the final one and, with `failedId`, a rate-limited one. @internal */
 function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: string): ProcessedAttemptModel[] {
   if (answer.rule || !answer.provider || !answer.model) return [];
   const answered = Date.parse(answer.answeredAt);

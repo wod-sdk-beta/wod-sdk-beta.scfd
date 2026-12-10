@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <param name="AtUtc">When the write ran: a value after it was a pause in force.</param>
 /// <param name="Lanes">Each cleared lane's values before the write, ordered by lane.</param>
 /// <param name="HostPausedUntilUtc">The host's own pause (<c>host_state.paused_until</c>) before the write.</param>
-/// <param name="RetryAfterUntilUtc">The host's Retry-After (<c>host_state.retry_after_until</c>) before the write.</param>
+/// <param name="RetryAfterUntilUtc">The host's <c>host_state.retry_after_until</c> before the write.</param>
 /// <param name="PauseReasonType">The host's pause reason (<c>host_state.pause_reason</c>) before the write.</param>
 public sealed record HostUnpause(
     string HostKey,
@@ -17,7 +17,7 @@ public sealed record HostUnpause(
     DateTimeOffset? RetryAfterUntilUtc,
     string? PauseReasonType)
 {
-    /// <summary>Gets whether any pause the write cleared was still in force: a lane's, the host's or its Retry-After.</summary>
+    /// <summary>Gets whether any cleared pause was still in force: a lane's, the host's or its Retry-After.</summary>
     public bool WasPaused => HostPausedUntilUtc > AtUtc || RetryAfterUntilUtc > AtUtc || Lanes.Any(lane => lane.PausedUntilUtc > AtUtc);
 }
 

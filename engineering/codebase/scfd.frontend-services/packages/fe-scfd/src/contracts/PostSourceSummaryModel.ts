@@ -2,14 +2,14 @@ import type { PipelineStageKind } from './PipelineStagesModel';
 import type { PostSourcePostFollowUpCaptureModel } from './PostSourceOverviewModel';
 import type { FetchOutcomeType } from './WireVocabularies';
 
-/** Mirrors `PostSourceSummaryModel`: what a source's Overview reads — its sections' stages, what needs the operator, its days. */
+/** Mirrors `PostSourceSummaryModel`: what a source's Overview reads — stages, what needs the operator, its days. */
 export interface PostSourceSummaryModel {
   readonly postSourceId: string;
   /** Sections with at least one available stage, in the overview's section order. */
   readonly sections: readonly PostSourceSummarySectionModel[];
   /** Most severe first (danger, then warning), then newest `at` first; empty when nothing needs the operator. */
   readonly attention: readonly PostSourceAttentionModel[];
-  /** UTC days with any run or new post over the last 371 days (53 weeks), oldest first; days with nothing are omitted. */
+  /** UTC days with any run or new post over the last 371 days (53 weeks), oldest first; empty days are omitted. */
   readonly days: readonly PostSourceDayActivityModel[];
 }
 

@@ -23,7 +23,7 @@ public sealed record PipelineModel
     /// <summary>Gets the pipeline's lifecycle state.</summary>
     public required PipelineStatus Status { get; init; }
 
-    /// <summary>Gets why the pipeline is paused; null unless <see cref="Status"/> is <see cref="PipelineStatus.Paused"/>.</summary>
+    /// <summary>Gets why the pipeline is paused; null unless <see cref="PipelineStatus.Paused"/>.</summary>
     public PipelinePauseReasonType? PauseReasonType { get; init; }
 
     /// <summary>Gets whether the pipeline keeps running with no subscriber.</summary>
@@ -41,7 +41,7 @@ public sealed record PipelineModel
     /// <summary>Gets the cadence rows, ordered by work kind.</summary>
     public required IReadOnlyList<ScheduleModel> Schedules { get; init; }
 
-    /// <summary>Gets the turn-off in force: the schedules a failure streak turned off and what ended it; null when there is none.</summary>
+    /// <summary>Gets the turn-off in force, if any: the schedules a failure streak turned off.</summary>
     public PipelineAutoOffModel? AutoOff { get; init; }
 
     /// <summary>Gets when the pipeline was declared (UTC).</summary>

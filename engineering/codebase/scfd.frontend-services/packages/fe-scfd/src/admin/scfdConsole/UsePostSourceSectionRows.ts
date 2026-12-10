@@ -25,7 +25,7 @@ export function isCollected(row: SectionRow) {
   );
 }
 
-/** Whether the section's Post Preview Capture or Post FollowUp Capture stage is on; those stages replace the capture schedule. */
+/** Whether the section's Post Preview Capture or FollowUp Capture stage is on; those replace the capture schedule. */
 export function isCollectedByStages(row: SectionRow) {
   return !!row.pipeline?.schedules.some(
     (schedule) =>
@@ -39,13 +39,7 @@ export function isSectionOn(row: SectionRow) {
   return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.status !== PostSourceStatus.Paused);
 }
 
-/**
- * A source's sections as Settings and the Overview's Categories both list them: every section the adapter lists, each
- * with the pipeline that collects it, then any pipeline of the source that matches no listed section. `toggle` turns a
- * section's collecting on or off through the session, as the Settings switch does; off keeps the pipeline and only stops
- * its capture. A section its stages collect turns off and on by pausing and resuming its pipeline, its stages kept.
- * Resolves `true` when the change was saved.
- */
+/** A source's sections as Settings and the Overview list them: each adapter section with its pipeline, then orphans. */
 export function usePostSourceSectionRows(postSourceId: MaybeRefOrGetter<string>) {
   const session = useScfdConsole();
   const pipelines = computed(() =>

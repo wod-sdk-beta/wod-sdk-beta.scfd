@@ -1,7 +1,4 @@
-/**
- * The functions the key-route suite runs inside the page. Each is self-contained: Playwright sends its source to the
- * page, so none may use anything outside its own body.
- */
+/** The functions the key-route suite runs inside the page, each self-contained: Playwright sends its source. */
 
 /** One element as a run saw it: its box, its visible styles and what the declarations match on. */
 export interface ElementShot {
@@ -44,13 +41,7 @@ export interface ReachMiss {
   thieves: string[];
 }
 
-/**
- * Test-only CSS for every run: no scroller draws a scrollbar. Its thickness follows the OS setting (classic or
- * overlay), not the input: desktop WebKit reserves 10px where touch WebKit reserves none, and a flex line that once
- * held a classic bar kept its 10px in one run only. With no bar anywhere, a box differs only by our rules or by the
- * browser's input behaviour. A constructed sheet applies before the first layout, so no run lays out twice.
- * Sideways overflow is still read from `scrollWidth`, which no scrollbar style changes.
- */
+/** Test-only CSS for every run: no scroller draws a scrollbar, so a box differs only by our rules or the input. */
 export function neutralScrollbarsScript(): string {
   return `(() => {
     const sheet = new CSSStyleSheet();
@@ -84,10 +75,7 @@ export function inputRulesScript(mode: 'mouse' | 'touch'): string {
         } catch {}
       }
     };
-    // After a rewrite, lay \`main\` out from scratch. WebKit keeps the scrollable overflow it computed under the old
-    // media: \`main\` went on scrolling sideways (498 > 365 at 375 on Runs), though a fresh layout of the same styles
-    // does not. Only \`main\`: a whole-page relayout also dropped the sideways filter row's 10px scrollbar, which the
-    // \`touch\` run (real touch media) keeps, and moved 958 boxes on /sources. No device rewrites its media after load.
+    // After a rewrite, lay \`main\` out from scratch: WebKit keeps the overflow it computed under the old media.
     window.__applyInputRules = () => {
       rewritten = 0;
       for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch {} }
@@ -159,8 +147,7 @@ export function shootPage(): PageShot {
     'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option]';
   const root = document.documentElement;
   const round = (value: number) => Math.round(value * 10) / 10;
-  // A body child is keyed by what it is, not where it sits: portal layers (the `z-modal` layer, live regions) are
-  // added to the body when first used, so their order differs between runs. Below the body the index is stable.
+  // A body child is keyed by what it is, not where it sits: portal layers join the body when first used.
   const signature = (node: Element) =>
     [
       node.tagName.toLowerCase(),
@@ -183,9 +170,7 @@ export function shootPage(): PageShot {
     }
     return parts.reverse().join('>');
   };
-  // A box clipped to 1px or less draws nothing (sr-only text, live regions), nor does anything inside it, so its styles
-  // cannot show and are not compared. WebKit left the live regions' inherited color stale in one run only. An element
-  // that is clipped in one run and drawn in the other still differs: it is only in one shot.
+  // A box clipped to 1px or less draws nothing, nor does anything inside it, so its styles are not compared.
   const unseen = new Map<Element, boolean>();
   const drawsNothing = (element: Element | null): boolean => {
     if (!element || element === document.body) return false;
@@ -278,16 +263,7 @@ export function shootPage(): PageShot {
   };
 }
 
-/**
- * Hit-tests every visible control under touch: 81 points over the 44px square centred on it (its box where larger).
- * A control passes when every point lands on it, or, in a dense row, on a neighbouring control while the central 24px
- * square stays its own (WCAG 2.5.8 spacing). Points that land on nothing are the miss.
- *
- * A control that misses at the page's resting scroll is scrolled to the middle of its scrollers and tested again, as a
- * person scrolls before tapping: at rest the frame's bars (top bar, bottom bar) may cover part of a control below the
- * fold. Every scroller is put back afterwards, so the next load starts from the same place in every run. `scope`, a
- * selector, limits the audit to the controls inside an open layer, such as a drawer above an inert page.
- */
+/** Hit-tests every visible control under touch over its 44px square; `scope`, a selector, limits it to a layer. */
 export function auditReach(scope?: string): ReachMiss[] {
   const Interactive =
     'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option], [tabindex]:not([tabindex="-1"])';
@@ -308,8 +284,7 @@ export function auditReach(scope?: string): ReachMiss[] {
     if (Number(computed.opacity) === 0 || element.closest('[inert], [aria-hidden="true"]')) return undefined;
     if (rect.left < 22 || rect.top < 22 || rect.right > innerWidth - 22 || rect.bottom > innerHeight - 22)
       return undefined;
-    // Likewise at an edge of a region that scrolls on past it (the page's scroll region above a bottom bar): a scroll
-    // brings the control into the open, so its reach is not measured against what lies past that edge.
+    // Likewise at an edge of a region that scrolls on past it: a scroll brings the control into the open.
     let region = element.parentElement;
     while (region && !/(auto|scroll)/.test(getComputedStyle(region).overflowY)) region = region.parentElement;
     if (region && region.scrollHeight > region.clientHeight) {

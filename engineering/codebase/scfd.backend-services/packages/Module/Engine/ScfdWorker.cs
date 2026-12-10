@@ -6,12 +6,7 @@ using Microsoft.Extensions.Options;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Runs explicitly enabled schedules and claims until the host stops.</summary>
-/// <remarks>One dispatcher queues the due schedules and fills the worker's slots, and each claim runs as its own task in its own
-/// service scope. The shared slot takes the claims of every run that fetches one item at a time, one claim at a time; each of
-/// <see cref="ScfdEngineOptions.ParallelSlots"/> parallel slots takes a claim of a run whose Post FollowUp Capture stage sets parallel
-/// fetches. With no such run, only the shared slot works: one claim at a time. When nothing was claimed, the dispatcher waits for
-/// <see cref="ScfdEngineOptions.PollInterval"/> or for a running claim to end, whichever comes first, because a run's own
-/// completion locks its run row and the claim query skips locked rows, so a full wait would leave the slots idle.</remarks>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/packages/Module/Engine/engine.md</c>.</remarks>
 internal sealed class ScfdWorker(
     IServiceScopeFactory scopes,
     IOptions<ScfdEngineOptions> options,
@@ -70,8 +65,7 @@ internal sealed class ScfdWorker(
                     logger.LogError(error, "SCFD claim tick failed; expired work remains recoverable");
                 }
 
-                // A finished claim is dropped here, so the wait below never hands the finished task to WhenAny, which would
-                // return at once and make an idle worker re-query the queue with no poll interval.
+                // A finished claim is dropped here: WhenAny would return at once and spin the worker.
                 if (shared is { IsCompleted: true })
                     shared = null;
                 parallel.RemoveAll(task => task.IsCompleted);
@@ -81,13 +75,12 @@ internal sealed class ScfdWorker(
         }
         finally
         {
-            // A stopped host waits for its claims to see the cancellation; a claim cut short stays recoverable by its lease.
+            // A stopped host waits for its claims to see the cancellation; the lease recovers a claim cut short.
             await Task.WhenAll([.. parallel, .. shared is null ? [] : new[] { shared }]);
         }
     }
 
-    /// <summary>Waits for the poll interval or for a claim that is still running to end, whichever comes first; a claim that has
-    /// already ended is not waited for.</summary>
+    /// <summary>Waits for the poll interval or for a running claim to end, whichever comes first.</summary>
     private async Task WaitAsync(Task? shared, List<Task> parallel, CancellationToken stoppingToken)
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
@@ -113,7 +106,7 @@ internal sealed class ScfdWorker(
         }
     }
 
-    /// <summary>Runs one claim as its own task in its own scope; a failure is logged and the claim stays recoverable by its lease.</summary>
+    /// <summary>Runs one claim as a task in its own scope; a failure is logged and the lease recovers it.</summary>
     private Task RunAsync(ScfdEngine.WorkClaim claim, CancellationToken stoppingToken) => Task.Run(async () =>
     {
         try

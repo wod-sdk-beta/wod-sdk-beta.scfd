@@ -10,9 +10,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 
-/// <summary>Checks that a phone a seller published in the display name or in the listing attributes reaches the post's contacts as
-/// plain E.164 text, with nothing removed from the author, the title or the text. The captures mirror what the OLX reader writes;
-/// every number is invented.</summary>
+/// <summary>A seller's phone in the display name or listing attributes reaches the post's contacts as E.164.</summary>
 public sealed class SellerPhonesExtractionTests
 {
     private const string OlxAd = "https://www.olx.uz/d/obyavlenie/desk-IDAb12.html";
@@ -185,8 +183,7 @@ public sealed class SellerPhonesExtractionTests
     private static async Task<PostEnvelope> Extract(Capture capture) =>
         (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
 
-    /// <summary>Builds the capture an OLX ad reads into: the normalized product with the seller as its offer's seller, and the
-    /// metadata node with the listing attributes under <c>sourceFields.fields.attributes</c>.</summary>
+    /// <summary>Builds an OLX ad's capture: a product with the seller, a metadata node with the attributes.</summary>
     private static Capture Olx(string seller, object? attributes = null, string[]? contacts = null, string url = OlxAd, string text = "Full description.") =>
         CaptureOf(url, [Product(seller, text), Metadata(seller, attributes ?? new Dictionary<string, string> { ["Состояние"] = "Б/у" }, contacts ?? [], "olx.ad.v1", text)]);
 

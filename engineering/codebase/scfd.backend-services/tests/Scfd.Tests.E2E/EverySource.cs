@@ -24,8 +24,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Registers the sources the deployed host leaves out, for the host tests that exercise one of them: the host registers
-/// Afisha's and OLX's websites only, and a test registers every other reader, Instagram and the registered sets of every source itself.</summary>
+/// <summary>Registers the sources the deployed host leaves out, for host tests that exercise one of them.</summary>
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
@@ -35,9 +34,9 @@ internal static class EverySource
     private static readonly MarketplaceRegisteredSites Marketplace = new(
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).ToHashSet(StringComparer.Ordinal));
 
-    /// <summary>Adds every reader the host does not register, Instagram and the registered sets of every source, which the provisioners read.</summary>
+    /// <summary>Adds every reader the host leaves out, Instagram and every source's registered sets.</summary>
     /// <param name="services">The host's services.</param>
-    /// <param name="configuration">The host's configuration, which Instagram's settings are validated from, or none to leave them unvalidated.</param>
+    /// <param name="configuration">The host's configuration that Instagram's settings come from, or none.</param>
     internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null)
     {
         services.AddScfdWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();

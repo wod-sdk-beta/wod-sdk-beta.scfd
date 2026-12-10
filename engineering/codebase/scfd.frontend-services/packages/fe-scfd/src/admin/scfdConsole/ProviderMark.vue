@@ -8,11 +8,7 @@ import { markAttrsOf, markLabel } from './ProcessedWords';
 import { Glyph } from './PostGlyphs';
 import { Size, SurfaceBlur } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * Shows the answering AI brand or the rule that tagged the post. Its tooltip shows the recorded passes and metrics.
- * Given a `variant`, it is a pill in a card's pill row: the SDK pill's tint at its `md` height, as a circle. Without
- * one it is the `xl` circle of the pipeline and processing rows: a card fill and an edge.
- */
+/** The answering AI brand or the rule that tagged the post; with a `variant` it is a pill, else the `xl` circle. */
 defineOptions({ name: 'ProviderMark' });
 const props = withDefaults(
   defineProps<{

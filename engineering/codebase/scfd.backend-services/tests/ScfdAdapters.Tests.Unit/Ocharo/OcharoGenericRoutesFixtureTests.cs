@@ -6,9 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary>Reads one trimmed, synthetic fixture per Wave 1 route family through the generic readers. Each fixture is
-/// shaped like a body probed on 2026-11-21 with every name, host and text replaced; a reader is picked as the generic
-/// step broker picks it, the first registered one that recognizes the response. A fixture parse is no live access.</summary>
+/// <summary>One synthetic fixture per Wave 1 route family, read through the generic readers; no live access.</summary>
 public sealed class OcharoGenericRoutesFixtureTests
 {
     private static readonly IReadOnlyList<ICaptureReader> Registered = new ServiceCollection().AddScfdReaders()

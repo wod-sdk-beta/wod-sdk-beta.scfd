@@ -75,7 +75,7 @@ public sealed class PostMediaRefreshTests
             with { OriginKey = "https://organizer.example/event/42" };
         var envelope = PostStoreTests.Envelope("Event", capture.ContentProjection) with { Media = Media("primary") };
         var primary = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
-        // Authority no longer breaks a capture-time tie, so the second link is captured earlier and the first stays the media supplier.
+        // Authority no longer breaks a capture-time tie; the second link is captured earlier, the first supplies media.
         var otherCapture = capture with { Url = "https://organizer.example/shared-image", CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-1) };
         var other = PostHost.Value(await host.Posts.SaveCaptureAsync(otherSource, null,
             otherCapture, envelope with { Media = Media("secondary") }));

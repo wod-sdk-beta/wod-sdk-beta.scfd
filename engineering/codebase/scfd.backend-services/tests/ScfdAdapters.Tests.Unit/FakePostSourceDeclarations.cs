@@ -8,16 +8,13 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>Hands the source provisioners the fake registry's publisher and source declarations, as the module hands them its own:
-/// each post source declaration passes the same gates the module runs (<see cref="RegistrationRules.ValidateDeclaredPostSource"/>,
-/// and the publisher its specification's key names) before the fake registry takes it.</summary>
+/// <summary>Hands the provisioners the fake registry's declarations, each passed through the module's gates.</summary>
 internal sealed class FakePostSourceDeclarations(FakeRegistrationBroker registry) : IPostSourceDeclarations
 {
     /// <summary>Gets the source declarations the gates let through, in order.</summary>
     internal List<PostSourceRegistration> Declared { get; } = [];
 
-    /// <summary>Gets what rewrites each declaration before the gates see it, so a test can stand in for a registry whose code
-    /// declares a bad source; none by default.</summary>
+    /// <summary>Gets what rewrites a declaration before the gates, as a bad registry would; none by default.</summary>
     internal Func<PostSourceRegistration, PostSourceRegistration>? Rewrite { get; init; }
 
     /// <inheritdoc />

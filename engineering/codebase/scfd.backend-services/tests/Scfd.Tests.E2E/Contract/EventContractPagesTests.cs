@@ -28,10 +28,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E.Contract;
 
-/// <summary>Renders SCFD's golden <c>wow2.event.v1</c> pull pages through the real HTTP host over a fresh database and
-/// pins them in <c>tests/Contract/wow2.event.v1/</c>, which Events replays.</summary>
-/// <remarks>With <c>SCFD_WRITE_CONTRACT=1</c> the test writes the files and the manifest; otherwise each rendered
-/// file must equal its checked-in copy byte for byte. Pages chain: each pull passes the previous page's cursor.</remarks>
+/// <summary>Renders SCFD's golden <c>wow2.event.v1</c> pull pages through the real host and pins them.</summary>
 public sealed class EventContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
@@ -44,8 +41,7 @@ public sealed class EventContractPagesTests
     public async Task Pages_ShouldEqualTheCheckedInContract()
     {
         string database = (await PostgresServer.SharedAsync()).NewDatabase("contract");
-        // The shared AI module on, with Ocharo's wanted pair and the scripted caller, for cases 11 and 12: tagging stays off,
-        // so no other case queues or carries an answer.
+        // Shared AI on with Ocharo's wanted pair and the scripted caller, for cases 11 and 12; tagging stays off.
         var caller = new ScriptedAiModelCaller();
         await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?>
         {
@@ -70,8 +66,7 @@ public sealed class EventContractPagesTests
         var wire = host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
         var normalizer = new ContractNormalizer(wire);
 
-        // The subscription every page comes from: the event schema under Ocharo's filter and catalog, as `ocharo setup`
-        // provisions it, live from now on. Every post below passes the filter unless a case says otherwise.
+        // The subscription every page comes from: the event schema under Ocharo's filter and catalog, live from now on.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
         string postSourceId = (await new HostSourceDeclarer(host.Services).DeclareSiteAsync(PostSourceHost)).Id.ToString();
         string pipelineId = await CreateAsync(client, "/api/pipelines",
@@ -126,8 +121,7 @@ public sealed class EventContractPagesTests
             }
         }
 
-        // 01: a rich event, new. A concert saved before it is a post the filter rejects: it never appears, on this page
-        // or any later one, although the page that carries the later event is readable past it.
+        // 01: a rich event, new; a concert saved before it is rejected by the filter and never appears on any page.
         var rejected = await SaveAsync(Simple(Tick(), "chamber-concert", "Концерт камерной музыки"));
         var rich = await SaveAsync(Rich(Tick(), "150000"));
         var (newBytes, newPage) = await PullAsync(null, 1);
@@ -164,8 +158,7 @@ public sealed class EventContractPagesTests
         emptyPage.GetProperty("hasMore").GetBoolean().Should().BeFalse();
         files.Add(new("04-empty.json", ["empty"], normalizer.Normalize(emptyBytes)));
 
-        // 05: lifecycle through the real broker — a duplicate listing, the link gone and relisted, merge and unmerge.
-        // post.relisted, pipeline.run and pipeline.health have no producer yet, so no page can carry them.
+        // 05: lifecycle through the real broker: a duplicate listing, the link gone and relisted, merge and unmerge.
         var mirror = await SaveAsync(Mirror(Tick()));
         Tick();
         (await posts.ObserveLinkAsync(source, new LinkObservation
@@ -195,8 +188,7 @@ public sealed class EventContractPagesTests
             ["post.new", "link.state:gone", "link.state:relisted", "post.merged", "post.changed:survivor", "post.unmerged:survivor", "post.unmerged:loser"],
             normalizer.Normalize(lifecycleBytes)));
 
-        // 06: the event kind, set from the test so a named kind and none both appear; case 11 has the extract-event pass
-        // write one from its format. Each title passes the filter, and no page carries a relevance verdict.
+        // 06: the event kind, set from the test so a named kind and none both appear; case 11 sets one by extraction.
         var kinds = new (string Slug, string Title, string? Kind)[]
         {
             ("runway-main", "Tashkent Fashion Week: показ коллекции весна-лето", "runway"),
@@ -235,8 +227,7 @@ public sealed class EventContractPagesTests
         purged.TryGetProperty("data", out _).Should().BeFalse("a row without a payload serves no data");
         files.Add(new("08-purged.json", ["post.purged"], normalizer.Normalize(purgedBytes)));
 
-        // 09: a Craftfair-shaped call whose reader namespace states a closed application deadline; the extractor types
-        // it, and the event carries it in `deadlines` beside the untouched namespace.
+        // 09: a Craftfair-shaped call whose reader namespace states a closed application deadline.
         await SaveAsync(CraftFair(Tick()));
         var (deadlineBytes, deadlinePage) = await PullAsync(Next(purgedPage), 1);
         var deadlines = Events(deadlinePage).Single().GetProperty("data").GetProperty("deadlines");
@@ -248,8 +239,7 @@ public sealed class EventContractPagesTests
         deadlines[0].GetProperty("status").GetString().Should().Be("closed");
         files.Add(new("09-deadline.json", ["deadline:application:closed"], normalizer.Normalize(deadlineBytes)));
 
-        // 10: a delivered post whose next revision the filter rejects — the page announced a concert instead — arrives
-        // once as post.unmatched with that revision; Events holds the event it made.
+        // 10: a delivered post whose next revision the filter rejects arrives once as post.unmatched.
         var market = await SaveAsync(Simple(Tick(), "makers-market", "Маркет ремесленников и дизайнеров"));
 
         (await SaveAsync(Simple(Tick(), "makers-market", "Концерт в арт-пространстве"))).Id.Should().Be(market.Id);
@@ -262,9 +252,7 @@ public sealed class EventContractPagesTests
         Events(unmatchedPage)[1].GetProperty("data").GetProperty("title").GetString().Should().Be("Концерт в арт-пространстве");
         files.Add(new("10-unmatched.json", ["post.new", "post.unmatched"], normalizer.Normalize(unmatchedBytes)));
 
-        // 11: an undated show. Its tags are one revision, with no kind yet; the extract-event answer estimates its month, so
-        // `starts.certainty` is `estimated` and the kind is the answer's format; a later capture that states the day
-        // replaces the estimate with a stated start.
+        // 11: an undated show: the extract-event answer estimates its month and kind; a later capture states the day.
         await RegisterPromptsAsync(scope.ServiceProvider);
         var undated = await SaveAsync(Undated(Tick(), null));
         caller.Enqueue(
@@ -296,9 +284,7 @@ public sealed class EventContractPagesTests
         files.Add(new("11-estimated.json", ["post.new:undated", "post.changed:tagged", "post.changed:estimated", "post.changed:stated"],
             normalizer.Normalize(estimatedBytes)));
 
-        // 12: SCFD's English title. A Russian post arrives untitled in English; its tags pass writes a title and a domain off
-        // the wanted pair, so `titles` appears with the tags' revision; a later capture changes the Russian title and the
-        // English one stays, because the tags stay on the post until a new answer replaces them.
+        // 12: a Russian post arrives untitled in English; its tags pass writes the English title, kept later.
         var expo = await SaveAsync(Simple(Tick(), "textile-expo-2026", "Выставка текстиля и швейного оборудования"));
         caller.Enqueue(ScriptedAiModelCaller.Answer(TagsAnswer("business-and-finance", "textile-expo", "Textile and Sewing Equipment Exhibition")));
         Tick();
@@ -328,8 +314,7 @@ public sealed class EventContractPagesTests
         files.Add(new("12-english-title.json", ["post.new:untitled", "post.changed:english-title", "post.changed:english-title-kept"],
             normalizer.Normalize(titledBytes)));
 
-        // 13: a post with two images, the first already copied into Files. `media[].fileRef` names the copy's file id and `url`
-        // stays the source link; the image with no copy keeps a null `fileRef`.
+        // 13: a post with two images, the first already copied into Files; the other keeps a null `fileRef`.
         await SaveAsync(Posters(Tick()));
         var copiedFile = Guid.NewGuid();
         await CopyImageAsync(database, source, PosterUrl(1), copiedFile);
@@ -368,14 +353,12 @@ public sealed class EventContractPagesTests
         {"@context":"https://schema.org","@type":"Event","name":"TITLE","description":"TITLE. Вход по регистрации.","startDate":"2026-12-12","location":{"@type":"Place","name":"Ташкент"}}
         """.Replace("TITLE", title));
 
-    /// <summary>Shapes the event node as <c>CraftfairCaptureReader</c> writes it: the event span, and the call's deadline,
-    /// printed deadline and status badge in its <c>craftfair</c> namespace.</summary>
+    /// <summary>Shapes the event node as <c>CraftfairCaptureReader</c> writes it, with the call's deadline.</summary>
     private static Capture CraftFair(DateTimeOffset at) => EventCapture(at, "craft-fair-2026", """
         {"@context":"https://schema.org","@type":"Event","name":"Craft Fair 2026","description":"Garments and artisan crafts.","startDate":"2026-11-25","endDate":"2026-11-27","inLanguage":"en","location":{"name":"Example expo centre"},"craftfair":{"reader":"craftfair","recordKind":"event","eventDatesRaw":"25 - 27 November, 2026","applicationDeadline":"2026-10-26T23:59:59+05:00","applicationDeadlineRaw":"26 October, 2026","applicationStatusRaw":"Applications are closed","participation":{"artisan":"closed","visitor":"unknown","vendor":"unknown","exhibitor":"unknown","runway":"unknown"},"eligibility":"unknown","fees":"unknown"}}
         """);
 
-    /// <summary>A show whose page states only "in December"; with <paramref name="start"/>, a later capture of the same
-    /// page that states the day.</summary>
+    /// <summary>A show whose page states only "in December"; with <paramref name="start"/>, a later capture.</summary>
     private static Capture Undated(DateTimeOffset at, string? start) => EventCapture(at, "fashion-week-winter", """
         {"@context":"https://schema.org","@type":"Event","name":"Tashkent Fashion Week","description":"Показ коллекций пройдёт в декабре.",STARTDATE"location":{"@type":"Place","name":"Ташкент"}}
         """.Replace("STARTDATE", start is null ? "" : $"\"startDate\":\"{start}\","));
@@ -544,7 +527,7 @@ internal sealed record ContractFile(string Name, IReadOnlyList<string> Cases, by
 /// <summary>Writes or verifies <c>tests/Contract/wow2.event.v1/</c>, found above the test assembly.</summary>
 internal static class ContractFolder
 {
-    /// <summary>Writes the files when <paramref name="write"/> is set; otherwise fails on the first byte that differs.</summary>
+    /// <summary>Writes the files when <paramref name="write"/> is set, else fails on a differing byte.</summary>
     public static void WriteOrVerify(IReadOnlyList<ContractFile> files, bool write)
     {
         var folder = Locate();

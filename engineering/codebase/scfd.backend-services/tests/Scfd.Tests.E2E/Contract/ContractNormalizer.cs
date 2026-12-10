@@ -7,15 +7,7 @@ using System.Text.RegularExpressions;
 namespace Scfd.Tests.E2E.Contract;
 
 /// <summary>Applies the contract's stable-value rule to served bytes, so two runs give identical files.</summary>
-/// <remarks>
-///   - every Guid becomes <c>00000000-0000-7000-8000-0000000000NN</c>, numbered in order of first appearance; one map
-///     spans the folder's files in their order, so an id equal in two files stays equal
-///   - an <c>itemId</c> is recomputed by the writer's rule, <c>sha256("{postId:N}:{revision}:{type}")</c>, over the
-///     renumbered post; the served one must match the rule over the served post
-///   - a cursor keeps its shape, <c>base64("{subscription:N}:{tx}:{row}")</c>: the subscription is renumbered, the
-///     PostgreSQL transaction id becomes its ordinal, the row id stays as served; equal cursors stay equal
-///   - everything else stays byte for byte as served; replacement strings are encoded with the host's own JSON options
-/// </remarks>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/tests/Contract/contract.md</c>.</remarks>
 /// <param name="wire">The host's JSON options, which encode a replacement exactly as the host would.</param>
 internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
 {

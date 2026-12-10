@@ -13,8 +13,7 @@ public static class RentalTermsDefinition
     /// <summary>The shared AI use case looked up at the pinned prompt version.</summary>
     public const string UseCase = "olx-rental-terms";
 
-    // The answer types, their wire options and the evidence check live in the module's PostExtraction lane, which
-    // embeds the same terms in extract-listing.
+    // The answer types, wire options and evidence check live in the PostExtraction lane, which embeds the same terms.
     internal static JsonSerializerOptions Wire => EvidenceWire.Options;
 
     /// <summary>The JSON schema for the model answer passed to the use case registry.</summary>

@@ -18,7 +18,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 [Route("api/subscriptions")]
 public sealed class SubscriptionsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Subscribes a tenant to a pipeline in an accessible container, or with a selector to Layer 1 tags and sources over one.</summary>
+    /// <summary>Subscribes a tenant to a pipeline, or with a selector to Layer 1 tags and sources.</summary>
     [HttpPost]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> Subscribe([FromBody] SubscriptionDeclaration declaration, CancellationToken ct)

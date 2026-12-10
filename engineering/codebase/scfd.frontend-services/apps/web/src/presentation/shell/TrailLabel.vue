@@ -4,12 +4,7 @@ import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
 import { PillIcon } from '@wow-two-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 
-/**
- * A crumb's label: its text, or its glyph first and then its text, never the glyph alone. A long label shortens with an
- * ellipsis on one line, so the trail never overflows a 320px bar, and its hover text keeps the full words: a glyph
- * crumb's `title`, else the label itself. A plain crumb whose `title` differs from its label — a stage's pipeline by its
- * initials — shows the title in a tooltip and hands it to screen readers in place of the short label.
- */
+/** A crumb's label: its text, or its glyph first and then its text, never the glyph alone. */
 defineOptions({ name: 'TrailLabel' });
 const props = defineProps<{ item: TrailItem }>();
 

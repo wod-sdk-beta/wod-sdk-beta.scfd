@@ -86,10 +86,7 @@ export const Glyph = {
 
 export type Glyph = (typeof Glyph)[keyof typeof Glyph];
 
-/**
- * The glyphs of the post pills, each a `lucide-vue-next` component. `PillIcon` renders one through the SDK `Icon`, so
- * every pill draws at the one icon stroke; a glyph is never pasted as a path.
- */
+/** The glyphs of the post pills, each a `lucide-vue-next` component that `PillIcon` renders. */
 export const Glyphs = {
   [Glyph.Event]: Calendar,
   [Glyph.Article]: Newspaper,
@@ -164,10 +161,7 @@ const ConcertTopic = /concert|music|festival|live/;
 /** The name of a section about events. @internal */
 const EventTopic = /event|show|afisha|what.?s on/;
 
-/**
- * The glyph of a post's kind: `event`, `article`, an `offer` on a marketplace, else the catch-all dots. The kind is the
- * adapter's own word, so any text is accepted and an unknown one gets the catch-all.
- */
+/** The glyph of a post's kind: `event`, `article`, an `offer`, else the catch-all dots. */
 export function kindGlyphOf(kind: string): GlyphName {
   if (kind === ReportedKind.Event) return Glyph.Event;
   if (ArticleKinds.has(kind)) return Glyph.Article;
@@ -175,10 +169,7 @@ export function kindGlyphOf(kind: string): GlyphName {
   return Glyph.Other;
 }
 
-/**
- * The glyph of a section, from the topic its name carries: exhibitions, fashion, theatre, concerts, events; any other
- * name gets the folder. The adapter's section list carries a name only, so the topic is read from it.
- */
+/** The glyph of a section, from the topic its name carries; any other name gets the folder. */
 export function sectionGlyphOf(name: string): GlyphName {
   const topic = name.toLowerCase();
   if (ExhibitionTopic.test(topic)) return Glyph.Exhibition;

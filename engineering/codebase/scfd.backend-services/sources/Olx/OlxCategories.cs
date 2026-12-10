@@ -5,17 +5,12 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Holds OLX Uzbekistan's categories.</summary>
-/// <remarks>The categories are declared on the enum members as attributes (<c>[CategoryRoute]</c> on
-/// <see cref="OlxExternalCategoryType"/>, <c>[ParentCategory]</c> and <c>[ExternalCategories]</c> on
-/// <see cref="OlxInternalCategoryType"/>) and read once into <see cref="Current"/>; the registry test in
-/// <c>Scfd.Sources.Tests.Unit</c> runs <c>PostSourceCategoriesValidator</c> over them, so <see cref="Current"/> trusts
-/// them.</remarks>
+/// <remarks>Described in <c>engineering/development/source-categories.md</c>.</remarks>
 public static class OlxCategories
 {
     private static readonly Lazy<PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>> Registry = new(Build);
 
-    /// <summary>Gets OLX.uz's categories, built once on first read from the attributes on the enum members and matched
-    /// against the host of <see cref="OlxConstants.WebsiteUrl"/>.</summary>
+    /// <summary>Gets OLX.uz's categories, read once from the attributes on the enum members.</summary>
     public static PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Current => Registry.Value;
 
     /// <summary>Makes the ref of an OLX.uz category of the external layer.</summary>

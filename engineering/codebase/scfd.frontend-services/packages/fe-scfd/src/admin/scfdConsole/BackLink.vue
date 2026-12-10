@@ -5,10 +5,7 @@ import { Icon } from '@wow-two-beta/fe/foundation/icons';
 import ConsoleLink from './ConsoleLink.vue';
 import type { ConsolePlace } from './ScfdConsole';
 
-/**
- * The one back link of a detail page: a chevron and the name of the place it returns to ("Posts of Afisha.uz", "All
- * subjects"), muted above the page header, with a visible focus ring for the keyboard.
- */
+/** The one back link of a detail page: a chevron and the name of the place it returns to, above the header. */
 defineOptions({ name: 'BackLink' });
 defineProps<{
   /** The place the link returns to. */

@@ -19,14 +19,12 @@ public sealed record PostSourceSectionDefinition(string Label, string Url, strin
     /// <summary>Gets whether source registration creates a passive pipeline for this section.</summary>
     public bool ShouldRegisterPassivePipeline { get; init; } = true;
 
-    /// <summary>Gets the tags every post this section supplies already carries, or none: the host writes them in code with the
-    /// post, so a post whose title and text come only from such sections needs no tagging call.</summary>
+    /// <summary>Gets the tags the host writes in code on every post this section supplies, or none.</summary>
     public SectionImpliedTags? ImpliedTags { get; init; }
 }
 
 /// <summary>Represents a section's implied subject type and taxonomy node.</summary>
-/// <remarks>Example: an OLX apartment rental catalog implies <c>listing</c> under <c>real-estate/apartments</c>. The node is a
-/// key of the host's taxonomy; a host whose taxonomy lacks it ignores the declaration and tags the post as usual.</remarks>
+/// <remarks>Example: an OLX apartment catalog implies <c>listing</c> under <c>real-estate/apartments</c>.</remarks>
 /// <param name="SubjectType">The subject type, <c>event</c> or <c>listing</c>.</param>
 /// <param name="Domain">The taxonomy node, such as <c>real-estate/apartments</c>.</param>
 public sealed record SectionImpliedTags(string SubjectType, string Domain);

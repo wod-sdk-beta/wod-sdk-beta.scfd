@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The code-owned answer schemas of <c>extract-event</c> and <c>extract-listing</c>, generated from the answer
-/// records: every field required, no extra properties, the agreed enums, and the rental terms of <c>rental-terms@2</c>.</summary>
+/// <summary>The answer schemas of <c>extract-event</c> and <c>extract-listing</c>, from the answer records.</summary>
 public sealed class PostExtractionDefinitionsTests
 {
     [Fact]

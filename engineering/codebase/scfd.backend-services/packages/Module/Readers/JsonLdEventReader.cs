@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 
-/// <summary>Reads schema.org Event nodes from JSON-LD scripts or a JSON-LD response, including arrays and graphs.</summary>
+/// <summary>Reads schema.org Event nodes from JSON-LD scripts or responses, arrays and graphs included.</summary>
 public sealed class JsonLdEventReader : ICaptureReader
 {
     /// <inheritdoc />

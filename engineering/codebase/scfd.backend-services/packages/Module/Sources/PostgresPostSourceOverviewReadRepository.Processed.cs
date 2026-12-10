@@ -15,12 +15,10 @@ using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Holds the read of the processed posts, which map the stored rows into the processed models; the SQL is in the main part.</summary>
+/// <summary>Holds the read of the processed posts into the processed models; the SQL is in the main part.</summary>
 internal static partial class PostgresPostSourceOverviewReadRepository
 {
-    /// <summary>Reads a processed page in two phases over one snapshot: <see cref="ProcessedScanSql"/> gives the general
-    /// filter set every processed post's filter, sort and facet fields, then <see cref="ProcessedSql"/> reads the page's
-    /// posts in full, in the page's order.</summary>
+    /// <summary>Reads a processed page in two phases over one snapshot: a filter scan, then the page in full.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="postSourceId">The source whose processed posts are read.</param>
     /// <param name="selection">The query's selection, which takes each post's facts and answers with the page.</param>
@@ -48,8 +46,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return (page, [.. page.Items.Select(post => byId[post.PostId])]);
     }
 
-    /// <summary>Runs <see cref="ProcessedSql"/> for the named posts of a source; a post the source does not hold, or one not
-    /// processed, has no row.</summary>
+    /// <summary>Runs <see cref="ProcessedSql"/> for named posts; one not held or not processed has no row.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The transaction the read joins, or null.</param>
     /// <param name="postSourceId">The source.</param>
@@ -68,8 +65,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         return rows;
     }
 
-    /// <summary>Reads one row of <see cref="PostgresPostSourceOverviewReadRepository.ProcessedScanSql"/> as the general filter set sees a processed post: no answer
-    /// beyond the tags' subject type, no image.</summary>
+    /// <summary>Reads one row of <see cref="ProcessedScanSql"/> as the filter set sees a processed post.</summary>
     private static PostSourceProcessedPostModel ReadProcessedFacts(NpgsqlDataReader reader) => new()
     {
         PostId = reader.GetGuid(0),
@@ -234,8 +230,7 @@ internal static partial class PostgresPostSourceOverviewReadRepository
         };
     }
 
-    /// <summary>Names a listing price's currency as the card shows it: the code in capitals, none for an unsure one (an answer
-    /// of the first version wrote the code itself).</summary>
+    /// <summary>Names a listing price's currency as the card shows it: capitals, none when unsure.</summary>
     private static string? Currency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
 
     private static string? Period(string? period) => period == "unsure" ? null : period;

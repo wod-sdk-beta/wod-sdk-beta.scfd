@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Represents the done <c>post-tags</c> answer an extraction reads: the one for the post's current title and text.</summary>
+/// <summary>Represents the done <c>post-tags</c> answer for the post's current title and text.</summary>
 internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTagsDomain> Domains, string? About, string? Timeframe, string? TitleEn)
 {
     /// <summary>Gets the primary node, the first when none is marked.</summary>
@@ -24,9 +24,7 @@ internal sealed record ExtractionCorpus(string Text, int Visible, string? Prices
     {
     }
 
-    /// <summary>Gets the one text a rental-term check reads, so the terms of one answer may quote the title and text or the attribute
-    /// lines: what the model read of the title and text, a separator no quote holds, then the attribute lines. A quote that
-    /// spans the two does not appear in it as written; its length is the visible part.</summary>
+    /// <summary>Gets the text a term check reads: the visible text, a separator, then the attribute lines.</summary>
     internal (string Text, int Visible) TermSource()
     {
         if (Attributes is null)
@@ -42,17 +40,14 @@ internal sealed record ExtractionCorpus(string Text, int Visible, string? Prices
     internal IEnumerable<string> Structured => new[] { Prices, Dates, Place, Attributes }.OfType<string>();
 }
 
-/// <summary>Turns a post and its tags into what the extraction prompt receives and what its quotes must come from.</summary>
+/// <summary>Turns a post and its tags into the extraction prompt and the corpus its quotes must come from.</summary>
 internal static partial class PostExtractionContent
 {
     private const int MaxPrices = 10;
     private const int MaxAttributes = 40;
     private const int MaxLine = 200;
 
-    /// <summary>Builds the quote corpus: the title, a line break and the text, both phone-scrubbed as the prompt gets them, of which
-    /// the model reads the title and the text cut to <paramref name="maxTextChars"/>, plus the <c>prices</c>, <c>dates</c> and <c>place</c> renders the prompt received,
-    /// word for word: the dates leave out an estimated one, and a render that reads <c>none</c> or <c>unknown</c> is no source.
-    /// <paramref name="maps"/> supplies the site's attribute lines.</summary>
+    /// <summary>Builds the quote corpus: the scrubbed title and text plus the prompt's structured renders.</summary>
     /// <remarks>A single captured asking price can serve as evidence for a listing price.</remarks>
     internal static ExtractionCorpus Corpus(PostEnvelope envelope, ListingFieldMaps maps, int maxTextChars)
     {
@@ -66,10 +61,7 @@ internal static partial class PostExtractionContent
             Render(Attributes(envelope, maps), ""), listed);
     }
 
-    /// <summary>Builds the prompt variables: the post fields <c>title</c>, <c>text</c> (phone-scrubbed, then cut), <c>sourceCategory</c>,
-    /// <c>language</c>, <c>dates</c>, <c>place</c>, <c>prices</c>, <c>postedAt</c>, and the tags <c>subjectType</c>,
-    /// <c>domains</c>, <c>about</c>, <c>timeframe</c>, <c>titleEn</c>; an absent value reads <c>unknown</c> or <c>none</c>.
-    /// <paramref name="firstSeen"/> bounds an unknown publication date.</summary>
+    /// <summary>Builds the post and tag variables; an absent value reads <c>unknown</c> or <c>none</c>.</summary>
     internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, ExtractionTags tags, int maxTextChars,
         DateTimeOffset? firstSeen = null) => new()
     {
@@ -89,8 +81,7 @@ internal static partial class PostExtractionContent
         ["titleEn"] = string.IsNullOrWhiteSpace(tags.TitleEn) ? "unknown" : tags.TitleEn,
     };
 
-    /// <summary>Builds the prompt variables for one use case, including allowed event formats or listing details.
-    /// An eval subject resolves exactly what the pass sends.</summary>
+    /// <summary>Builds one use case's prompt variables, exactly as an eval subject resolves them.</summary>
     /// <param name="useCase"><c>extract-event</c> or <c>extract-listing</c>.</param>
     /// <param name="envelope">The post's current fields.</param>
     /// <param name="maps">The host's listing field maps, which read the site's attributes and seller.</param>
@@ -98,7 +89,7 @@ internal static partial class PostExtractionContent
     /// <param name="tags">The done tags for the post's current title and text.</param>
     /// <param name="maxTextChars">How much of the text the prompt receives.</param>
     /// <param name="firstSeen">The post's first capture, which bounds an unknown publication date.</param>
-    /// <param name="section">The Post FollowUp Capture section the post came from: its catalog key, else its name; none reads empty.</param>
+    /// <param name="section">The post's section: its catalog key, else its name; empty when none.</param>
     internal static Dictionary<string, string?> VariablesFor(string useCase, PostEnvelope envelope, ListingFieldMaps maps, string? sourceCategory, ExtractionTags tags,
         int maxTextChars, DateTimeOffset? firstSeen = null, string? section = null)
     {
@@ -115,8 +106,7 @@ internal static partial class PostExtractionContent
         return variables;
     }
 
-    /// <summary>Renders the post's own listing attributes, one <c>label: value</c> line each in the source's order and language,
-    /// phone-scrubbed, when the site's map has the prompt read them (<see cref="IListingFieldMap.ShouldPromptAttributes"/>).</summary>
+    /// <summary>Renders the attributes as <c>label: value</c> lines when the site's map asks for them.</summary>
     internal static string Attributes(PostEnvelope envelope, ListingFieldMaps maps)
     {
         if (maps.Find(envelope) is not { Map.ShouldPromptAttributes: true } found
@@ -140,9 +130,7 @@ internal static partial class PostExtractionContent
         return PhoneScrub.Apply(string.Join('\n', lines)) ?? "";
     }
 
-    /// <summary>Reads the site's own account type of the seller through the site's map (<see cref="IListingFieldMap.Seller"/>),
-    /// such as <c>business</c>, <c>owner</c> or <c>unknown</c>; a source with no map reads empty. It names no person: the
-    /// seller's name and registration date never reach a prompt.</summary>
+    /// <summary>Reads the seller's account type through the site's map; empty for a source with no map.</summary>
     internal static string Seller(PostEnvelope envelope, ListingFieldMaps maps) =>
         maps.Find(envelope) is { } found ? found.Map.Seller(found.Fields) : "";
 
@@ -155,7 +143,7 @@ internal static partial class PostExtractionContent
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Whitespace();
 
-    /// <summary>Renders the prices a reader mapped, one <c>role: amount[–max] currency[/per]</c> per price, or <c>none</c>.</summary>
+    /// <summary>Renders the prices, each <c>role: amount[–max] currency[/per]</c>, or <c>none</c>.</summary>
     internal static string Prices(IReadOnlyList<PostPrice> prices) => prices.Count == 0 ? "none"
         : string.Join("; ", prices.Take(MaxPrices).Select(price =>
         {

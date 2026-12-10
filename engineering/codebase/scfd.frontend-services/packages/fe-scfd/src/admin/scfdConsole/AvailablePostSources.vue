@@ -14,15 +14,7 @@ import { CatalogPostSourceState } from '../../contracts';
 import { ReadState } from './ReadState';
 import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * Collect › Available, for operators: the registered sources this instance has not turned on — never turned on, or
- * turned off — under Events and Listings, as cards or rows, with search and **Turn on** on each. The page reads the
- * instance's catalog when it opens and again after every switch, never on the workspace refresh. The host owns the
- * Cards | Rows choice and passes it as `view`.
- *
- * The filter bar is one strip: the search, then the filter summary — `3 of 12 sources`, the icon-only refresh that
- * reads the catalog again, and clear, which empties the search.
- */
+/** Collect › Available: the registered sources this instance has not turned on, with search and **Turn on**. */
 defineOptions({ name: 'AvailablePostSources' });
 const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: GalleryView.Cards });
 const session = useScfdConsole();

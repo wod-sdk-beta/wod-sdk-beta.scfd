@@ -29,19 +29,7 @@ import PostSourceFilterPills from './PostSourceFilterPills.vue';
 import { bindPostSourceFilterAddress } from './UsePostSourceFilterAddress';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query.
- *
- * Row: search · `type` pills · the sort pills (Posted · Collected · Deleted) · the tab's `#actions` (Refresh) ·
- * FilterSummary. The summary's filters button opens the advanced panel under the row — `section` pills, a `language`
- * dropdown with pills inside, `availability` pills — and applied advanced values show as removable pills. Clear empties
- * the search and every filter; the sort stays. The search, filters and sort are kept in the address (`q`, `type`,
- * `section`, `language`, `availability`, `sort`), and no other key is touched.
- *
- * Layout: the row wraps; `type` turns into a dropdown with its pills inside when the strip is narrower than its pills
- * need, measured on the strip itself, never by device. Touch: iterated at desktop width only for now (widths-automated
- * § iterate a redesign at desktop width); the touch pass runs once the design settles.
- */
+/** The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query. */
 defineOptions({ name: 'PostSourceFilterBar' });
 const props = withDefaults(
   defineProps<{
@@ -112,12 +100,7 @@ const sortModel = computed({
   },
 });
 
-/**
- * The row without the type pills, measured at 1440 and 2560 (2026-11-28): the search at its 15rem floor (240), the
- * sort pills (312), Refresh and the summary (301 on Posts, 334 on Processed), three 10px gaps and the pill track's 8px
- * padding. One type pill with its count measures 86–101px, so 100 each. Below the sum the pills turn into the
- * dropdown, so the row stays one line: at 1440 (a 1118px strip) five types take the dropdown.
- */
+/** The row's width without the type pills (px), measured at 1440 and 2560 on 2026-11-28. */
 const RowWithoutTypes = 924;
 const TypePillWidth = 100;
 const strip = useTemplateRef<HTMLElement>('strip');

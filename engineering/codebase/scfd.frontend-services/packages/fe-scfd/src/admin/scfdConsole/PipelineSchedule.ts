@@ -79,10 +79,7 @@ export const TriggerWords: Record<RunTriggerType, string> = {
   [RunTriggerType.Link]: 'submitted link',
 };
 
-/**
- * How long something took, from its start to its end: `850ms` and `12.3s` under a minute, then `4m 12s` and `1h 5m`.
- * Nothing until both ends are known.
- */
+/** How long something took, from start to end: `850ms`, `12.3s`, `4m 12s`; nothing until both ends are known. */
 export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
   if (!startedAtUtc || !finishedAtUtc) return undefined;
   const ms = Date.parse(finishedAtUtc) - Date.parse(startedAtUtc);
@@ -226,7 +223,7 @@ export function postBatchLimit(
   return model?.trim() ? ModelBatchLimit : DefaultBatchLimit;
 }
 
-/** The shortest interval a schedule of a kind may run at, in seconds: 15 s for Post FollowUp Capture, 5 minutes for every other kind. */
+/** The shortest interval a schedule of a kind may run at, in seconds: 15 for Post FollowUp Capture, else 300. */
 export function minimumInterval(kind: ScheduleModel['type']) {
   return kind === PipelineStageKind.PostFollowUpCapture ? PostFollowUpCaptureMinimumInterval : MinimumInterval;
 }

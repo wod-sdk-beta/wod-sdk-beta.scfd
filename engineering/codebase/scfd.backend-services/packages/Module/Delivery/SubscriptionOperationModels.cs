@@ -21,14 +21,12 @@ public sealed record SelectorDiffRequest
     /// <summary>Gets whether to list disagreements at all; false answers with the counts alone.</summary>
     public bool ShouldIncludeItems { get; init; } = true;
 
-    /// <summary>Gets whether the list also names the posts the selector cannot judge yet, after the disagreements.</summary>
+    /// <summary>Gets whether the list also names the posts the selector cannot judge yet.</summary>
     public bool ShouldIncludePending { get; init; }
 }
 
 /// <summary>Represents the counts and the disagreements of a selector subscription set against a filter.</summary>
-/// <remarks>Each post compared falls in exactly one count, in this order: <see cref="OutOfScope"/>, then
-/// <see cref="Pending"/>, then <see cref="FilterUndecided"/>, then one of <see cref="Both"/>, <see cref="FilterOnly"/>,
-/// <see cref="SelectorOnly"/> and <see cref="Neither"/>; <see cref="Posts"/> is their sum.</remarks>
+/// <remarks>Each post compared falls in exactly one count; <see cref="Posts"/> is their sum.</remarks>
 public sealed record SelectorDiffModel
 {
     /// <summary>Gets the subscription's name.</summary>
@@ -43,10 +41,10 @@ public sealed record SelectorDiffModel
     /// <summary>Gets the earliest last change of the posts compared.</summary>
     public required DateTimeOffset SinceUtc { get; init; }
 
-    /// <summary>Gets how many posts of the container changed since <see cref="SinceUtc"/>, merged and purged posts aside.</summary>
+    /// <summary>Gets how many posts changed since <see cref="SinceUtc"/>, merged and purged ones aside.</summary>
     public int Posts { get; init; }
 
-    /// <summary>Gets how many posts none of whose links the selector's sources admit; neither side delivers them.</summary>
+    /// <summary>Gets how many posts the selector's sources admit no link of; neither side delivers them.</summary>
     public int OutOfScope { get; init; }
 
     /// <summary>Gets how many posts both the selector and the filter pass.</summary>
@@ -61,18 +59,17 @@ public sealed record SelectorDiffModel
     /// <summary>Gets how many posts both refuse.</summary>
     public int Neither { get; init; }
 
-    /// <summary>Gets how many in-scope posts the selector cannot judge yet, whatever the filter says: they wait for their tags.</summary>
+    /// <summary>Gets how many in-scope posts the selector cannot judge yet; they wait for their tags.</summary>
     public int Pending { get; init; }
 
     /// <summary>Gets how many posts the selector judged and the filter could not, because the filter failed.</summary>
     public int FilterUndecided { get; init; }
 
-    /// <summary>Gets the disagreements, filter-only first, then selector-only, then the pending posts when asked, each in
-    /// post id order and together at most the request's limit.</summary>
+    /// <summary>Gets the disagreements: filter-only, selector-only, then pending, each in post id order.</summary>
     public IReadOnlyList<SelectorDiffItem> Items { get; init; } = [];
 }
 
-/// <summary>Represents one post the selector and the filter treat differently, or one the selector cannot judge yet.</summary>
+/// <summary>Represents a post the selector and the filter treat differently, or the selector cannot judge.</summary>
 public sealed record SelectorDiffItem
 {
     /// <summary>Gets the post.</summary>
@@ -110,7 +107,7 @@ public sealed record SelectorDiffItem
     public string? Timeframe { get; init; }
 }
 
-/// <summary>Represents what a selector says about one post's current revision and what its log holds of the post.</summary>
+/// <summary>Represents what a selector says of one post's current revision and what its log holds of it.</summary>
 public sealed record SelectorExplainModel
 {
     /// <summary>Gets the post.</summary>
@@ -141,7 +138,7 @@ public sealed record SelectorExplainModel
     public IReadOnlyList<string> Topics { get; init; } = [];
 }
 
-/// <summary>Represents a request to carry the posts other subscriptions delivered into a selector subscription's log.</summary>
+/// <summary>Represents a request to carry other subscriptions' posts into a selector subscription's log.</summary>
 public sealed record SelectorAdoptRequest
 {
     /// <summary>Gets the active selector subscription that adopts the posts.</summary>
@@ -155,19 +152,16 @@ public sealed record SelectorAdoptRequest
 }
 
 /// <summary>Represents what an adoption considered and wrote.</summary>
-/// <remarks>A second run writes nothing: a post the adopter has any record of is counted in <see cref="AlreadyHeld"/>, and a
-/// pending post is counted again without a write.</remarks>
+/// <remarks>A second run writes nothing: held posts count in <see cref="AlreadyHeld"/>, pending ones recount.</remarks>
 public sealed record SelectorAdoptModel
 {
-    /// <summary>Gets how many posts some source subscription currently holds: its newest content record of the post is not
-    /// <c>post.unmatched</c>, and the post is live: neither gone, merged nor purged. A post that is no longer live was
-    /// withdrawn from the older subscription already, so the selector never learns it as new.</summary>
+    /// <summary>Gets how many live posts some source subscription holds; its newest record is not an unmatch.</summary>
     public int Considered { get; init; }
 
-    /// <summary>Gets how many of those the adopter's log already holds a record of; they are left as they are.</summary>
+    /// <summary>Gets how many of those the adopter's log already holds a record of; they are left alone.</summary>
     public int AlreadyHeld { get; init; }
 
-    /// <summary>Gets how many the selector refuses: each got a <c>post.unmatched</c> so a consumer drops the post.</summary>
+    /// <summary>Gets how many the selector refuses: each got <c>post.unmatched</c>, so a consumer drops it.</summary>
     public int Unmatched { get; init; }
 
     /// <summary>Gets how many the selector passes: each got a <c>post.new</c>.</summary>

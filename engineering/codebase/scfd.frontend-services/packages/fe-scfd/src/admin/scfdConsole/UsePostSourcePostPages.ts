@@ -94,11 +94,7 @@ function connectionOf(client: object | null) {
   return id;
 }
 
-/**
- * A source's posts through `useLoadMore`: search (250 ms debounce), the general multi-value filters and the sort select
- * the collection, and a change resets it. Browsing is remembered per source when a post or another tab opens and comes back on return; the
- * head refreshes on that return, on tab focus and when the source's last collection changes — never on a timer.
- */
+/** A source's posts through `useLoadMore`: search, filters and sort select the collection, and a change resets it. */
 export function usePostSourcePostPages(
   source: () => PostSourceOverviewModel,
   list: MaybeRefOrGetter<Element | ComponentPublicInstance | null | undefined>,
@@ -235,8 +231,7 @@ export function usePostSourcePostPages(
       ...(settled ? { loader: loader.snapshot() } : {}),
     });
   }
-  // Getters, not the client's shallow ref: a shallow ref in the sources makes the watcher run on every change of
-  // `source()`, so each overview refresh would replay this switch and reset the list.
+  // Getters, not the client's shallow ref: a shallow ref replays this watcher on every `source()` change.
   watch(
     [() => source().postSourceId, () => session.client.value],
     () => {
@@ -245,9 +240,7 @@ export function usePostSourcePostPages(
     },
     { flush: 'sync' },
   );
-  // Until run events arrive over SignalR, a new or finished run refreshes the head: the source's last collection, or any
-  // section's last run of any kind, so a finished Post Content Processing run refreshes the Processed tab too. The section key is one
-  // string, since a new array on each overview poll would fire every time.
+  // Until SignalR run events arrive, a new or finished run of the source refreshes the head, as the summary does.
   watch(
     [
       () => source().lastPostFollowUpCapture?.runId,

@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
-/// <summary>Maps a Joymee ad's native fields (<c>joymee.ad.v1</c>) for listing work: the apartment projection from the API's
-/// provider codes, the attribute lines and the advertiser type.</summary>
+/// <summary>Maps a Joymee ad's <c>joymee.ad.v1</c> fields for listing work: apartment projection and seller.</summary>
 public sealed partial class JoymeeSourceAdapter : IListingFieldMap
 {
     /// <inheritdoc />
@@ -14,8 +13,7 @@ public sealed partial class JoymeeSourceAdapter : IListingFieldMap
     public bool ShouldPromptAttributes => true;
 
     /// <inheritdoc />
-    /// <remarks>Reads <c>owner</c> for <c>advertiserType</c> 1, <c>agent</c> for 2, else <c>unknown</c>; a badge among the
-    /// attributes is never read.</remarks>
+    /// <remarks>Reads <c>owner</c> for <c>advertiserType</c> 1, <c>agent</c> for 2, else <c>unknown</c>.</remarks>
     public string Seller(JsonElement fields) =>
         fields.TryGetProperty("advertiserType", out var type) ? AccountType(type) : "unknown";
 

@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Subjects;
 
-/// <summary>Forms 2 and 3: the client against the service host in process with the operator key, its worker disabled;
-/// subjects are seeded straight into the host's database, so this form never targets a running image.</summary>
+/// <summary>Forms 2 and 3: the client against the in-process service host, worker off; never a running image.</summary>
 public sealed class SubjectClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;

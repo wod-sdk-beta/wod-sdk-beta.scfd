@@ -11,8 +11,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>The instance's source catalog on the source host: <c>GET api/post-sources/catalog</c> for the operator, <c>PUT
-/// api/post-sources/catalog/{key}</c> for <c>ManagePostSources</c>, what the Sources page then lists, and the <c>sources catalog</c> verb.</summary>
+/// <summary>The instance's source catalog on the source host: its routes, the Sources page and the verb.</summary>
 public sealed class PostSourceCatalogTests
 {
     private const string OperatorKey = "hv_SourceCatalogOperator00000000000";

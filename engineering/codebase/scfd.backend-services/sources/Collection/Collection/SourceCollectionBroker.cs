@@ -4,12 +4,8 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
-/// <summary>The request checks, cursor walk and outcome mapping both broker modes share; a registry derives from
-/// <see cref="StaticSourceCollectionBroker"/> or <see cref="BrowserRenderedSourceCollectionBroker"/>, never from this class.</summary>
-/// <remarks>By default a registry reads a catalog by URL and an ad by URL; a registry with a category tree overrides
-/// <see cref="RoutesFor"/>, one with ad ids <see cref="UrlForId"/>, one with categories <see cref="Describe"/>, and one whose
-/// reader tells a missing ad by its id <see cref="ExternalKeyForUrl"/>. The cursor walks the pages of one route, then the next
-/// route; it is valid only with the request that produced it.</remarks>
+/// <summary>The request checks, cursor walk and outcome mapping the two broker modes share.</summary>
+/// <remarks>Derive from a mode's broker, not this class; see <c>sources/Collection/README.md</c> § Brokers.</remarks>
 public abstract class SourceCollectionBroker : ISourceCollectionBroker
 {
     private const char CursorSeparator = '|';
@@ -27,7 +23,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <summary>Gets the registry's readers, in precedence order.</summary>
     protected abstract IReadOnlyList<ICaptureReader> Readers { get; }
 
-    /// <summary>Gets the registry's hosts, such as <c>www.olx.uz</c>; every URL a request names or a page lists must be on one.</summary>
+    /// <summary>Gets the registry's hosts, such as <c>www.olx.uz</c>; every URL must be on one.</summary>
     protected abstract IReadOnlyCollection<string> Hosts { get; }
 
     /// <summary>Gets the registry's own minimum gap between requests to its host, over the fetch default.</summary>
@@ -107,11 +103,9 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             : Result<SourceCollectionItem>.Ok(Describe(capture, collected.ResourceUsage));
     }
 
-    /// <summary>Gets the catalog routes a request walks, in order; by default the request's <see cref="SourceGetAllRequest.Url"/>
-    /// alone, and a <see cref="SourceGetAllRequest.Category"/> fails validation (a registry without a category tree).</summary>
-    /// <param name="request">The checked request: exactly one of Category or Url, a category of this registry, a URL on its host.</param>
-    /// <returns>The routes, each on the registry's host; a validation failure for a request the registry cannot serve, such
-    /// as a category the registry lacks.</returns>
+    /// <summary>Gets the catalog routes a request walks, in order; by default the request's URL alone.</summary>
+    /// <param name="request">The checked request: a category of this registry or a URL on its host.</param>
+    /// <returns>The routes on the registry's host; a validation failure for a request it cannot serve.</returns>
     protected virtual Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -120,9 +114,8 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             : Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest($"{SourceKey} reads a catalog by URL only; it has no category tree."));
     }
 
-    /// <summary>Gets the URL of an ad; by default the request's <see cref="SourceGetByIdRequest.Url"/>, and an
-    /// <see cref="SourceGetByIdRequest.Id"/> fails validation.</summary>
-    /// <param name="request">The checked request: exactly one of Id or Url.</param>
+    /// <summary>Gets the URL of an ad; by default the request's <see cref="SourceGetByIdRequest.Url"/>.</summary>
+    /// <param name="request">The checked request, by id or by URL.</param>
     /// <returns>The ad's URL; a validation failure for an id the registry cannot resolve.</returns>
     protected virtual Result<Uri> UrlForId(SourceGetByIdRequest request)
     {
@@ -132,16 +125,13 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
             : Result<Uri>.Fail(SourceCollectionErrors.InvalidRequest($"{SourceKey} reads an ad by URL only."));
     }
 
-    /// <summary>Gets the registry's ad id in an ad's URL, so a missing ad read by URL can be matched by the reader's
-    /// availability check; by default none.</summary>
+    /// <summary>Gets the registry's ad id in an ad's URL; by default none.</summary>
     /// <param name="url">The ad's URL, on a registry host.</param>
-    /// <returns>The ad id; <see langword="null"/> when the URL holds none, and the read is then keyed by the URL.</returns>
-    /// <remarks><see cref="GetByIdAsync"/> asks only for a request by URL; a request by id is keyed by that id. A reader that
-    /// checks availability by ad id ends a missing ad without one as <see cref="FetchOutcomeType.Unrecognized"/>.</remarks>
+    /// <returns>The ad id; <see langword="null"/> when the URL holds none.</returns>
+    /// <remarks>An ad without one ends as <c>Unrecognized</c> when its reader checks availability by id.</remarks>
     protected virtual string? ExternalKeyForUrl(Uri url) => null;
 
-    /// <summary>Gets the next page of the route being walked; by default the first listing URL the reader found that is not the
-    /// page itself.</summary>
+    /// <summary>Gets the next page of the route; by default the first listing URL other than the page.</summary>
     /// <param name="read">The reader's result for the page.</param>
     /// <param name="page">The page that was read.</param>
     /// <returns>The next page; <see langword="null"/> when the route ends.</returns>

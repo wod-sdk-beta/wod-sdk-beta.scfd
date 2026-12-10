@@ -1,7 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 
-/// <summary>Represents the key of one answer's attempt: the inference log's subject for the post revision it answered, and the
-/// attempt's id.</summary>
+/// <summary>Represents the key of one answer's attempt: the inference log's subject and the attempt's id.</summary>
 internal sealed record AttemptKeyModel
 {
     /// <summary>Gets the inference log's subject for the post revision.</summary>

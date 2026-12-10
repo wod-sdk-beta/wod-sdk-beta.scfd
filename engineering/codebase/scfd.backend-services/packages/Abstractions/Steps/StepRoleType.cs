@@ -6,7 +6,7 @@ public enum StepRoleType
     /// <summary>Lists what exists: detail targets, the next page, an enumeration-complete flag.</summary>
     Enumerate,
 
-    /// <summary>Fetches one post: a page or an API object; yields a capture and contact, media and thread targets.</summary>
+    /// <summary>Fetches one post: a page or an API object; yields a capture and its follow-up targets.</summary>
     Detail,
 
     /// <summary>Reveals a hidden contact point.</summary>

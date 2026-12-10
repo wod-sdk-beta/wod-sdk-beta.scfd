@@ -25,8 +25,7 @@ internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
     public static bool TryParse(string text, out TEnum value) =>
         Values.TryGetValue(text.ToLowerInvariant(), out value);
 
-    /// <summary>Reads stored text that is the schema's snake_case form or, in a row an older writer left, the member's own
-    /// name (<c>RateLimited</c>), and reports no value for text that names neither, comma-separated names included.</summary>
+    /// <summary>Reads stored text in the snake_case form or an older writer's member name; else null.</summary>
     /// <param name="text">The stored text; null reads as no value.</param>
     /// <returns>The value, or null when the text is null or names none.</returns>
     public static TEnum? ReadStored(string? text)

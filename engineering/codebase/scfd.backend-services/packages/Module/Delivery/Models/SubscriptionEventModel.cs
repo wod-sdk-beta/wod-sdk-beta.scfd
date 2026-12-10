@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
-/// <summary>Represents one stored subscription event a pull reads, its payload and its match still as stored text.</summary>
+/// <summary>Represents one stored subscription event a pull reads; payload and match stay as stored text.</summary>
 internal sealed record SubscriptionEventModel
 {
     /// <summary>Gets the writing transaction's id, the first half of the cursor.</summary>

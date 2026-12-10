@@ -6,7 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Represents an active selector subscription of a container, with what its log holds about one post.</summary>
+/// <summary>Represents an active selector subscription of a container, with what its log holds of one post.</summary>
 /// <param name="Id">The subscription's identifier.</param>
 /// <param name="Version">The version of <paramref name="Selector"/>.</param>
 /// <param name="Selector">The stored, normalized selector.</param>
@@ -18,9 +18,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
     IReadOnlyDictionary<string, string> Context, bool WasSeen, string? State, bool IsUnmatched);
 
-/// <summary>Represents what a selector needs of the store to judge a post: the publisher of each source and the pipelines its
-/// section refs name.</summary>
-/// <param name="PostPublishers">The post publisher of each source of the container, null for a source with none.</param>
+/// <summary>Represents what a selector needs of the store to judge a post: publishers and section pipelines.</summary>
+/// <param name="PostPublishers">The post publisher of each source of the container, null for none.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
 internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
@@ -41,8 +40,7 @@ internal sealed record StoredMatch(int SelectorVersion, SelectorVerdictType Verd
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
 internal static class PostgresSelectorRepository
 {
-    /// <summary>Reads the container's active selector subscriptions with, for one post, the same <c>previous</c> and
-    /// <c>revision</c> laterals <see cref="DeliveryEventWriter.AppendAsync"/> reads for a channel.</summary>
+    /// <summary>Reads the container's active selector subscriptions with what each log holds of one post.</summary>
     internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid postId, CancellationToken ct)
     {
@@ -68,9 +66,7 @@ internal static class PostgresSelectorRepository
         return selectors;
     }
 
-    /// <summary>Reads the container's posts a change window re-judges: every live post changed since
-    /// <paramref name="since"/>, and every post the subscription's log holds an event of, merged and purged posts aside.
-    /// At most <paramref name="limit"/> rows, so a caller sees that it was exceeded by asking for one more.</summary>
+    /// <summary>Reads the posts a change window re-judges, up to <paramref name="limit"/>.</summary>
     internal static async Task<IReadOnlyList<SelectorCandidate>> ReadWindowAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
     {
@@ -94,8 +90,7 @@ internal static class PostgresSelectorRepository
         return candidates;
     }
 
-    /// <summary>Reads the publisher of each source of the container, which of them a tenant may not see, and the section each
-    /// referenced pipeline names.</summary>
+    /// <summary>Reads the container's source publishers, hidden sources and pipeline sections.</summary>
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var publishers = new Dictionary<Guid, Guid>();
@@ -121,8 +116,7 @@ internal static class PostgresSelectorRepository
         return new SelectorScope(publishers, sections);
     }
 
-    /// <summary>Returns what a selector judges of a post revision: its envelope and its links in the post's order, each with
-    /// the publisher of its source. The context link a selector prefers is the one that supplied the post's title.</summary>
+    /// <summary>Returns what a selector judges of a revision: its envelope and links with publishers.</summary>
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
@@ -130,14 +124,11 @@ internal static class PostgresSelectorRepository
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
-    /// <summary>Returns the json an event stores in <c>matched</c>: the selector version, the verdict, the clauses and the
-    /// merged context.</summary>
+    /// <summary>Returns the json an event stores in <c>matched</c>: version, verdict, clauses and context.</summary>
     internal static string Matched(int version, SelectorEvaluation evaluation) =>
         StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
 
-    /// <summary>Returns the problem in a normalized selector, or null when it is valid: the limits and forms of
-    /// <see cref="SelectorRules.Validate"/>, then every domain key an active taxonomy node, and every source ref a publisher,
-    /// source or pipeline of the container.</summary>
+    /// <summary>Returns a normalized selector's problem, or null when valid: limits, taxonomy keys and refs.</summary>
     internal static async Task<string?> ValidateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         if (SelectorRules.Validate(selector) is { } problem)
@@ -198,7 +189,7 @@ internal static class PostgresSelectorRepository
             SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
             """, ct, ("since", since)))!;
 
-    /// <summary>Reads each post of a diff window with its stored envelope and field provenance as JSON text, in id order.</summary>
+    /// <summary>Reads each post of a diff window with its envelope and field provenance as JSON text, by id.</summary>
     internal static async Task<List<(Guid PostId, string Base, string FieldProvenance)>> ReadWindowRowsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
     {

@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Validates an adapter's saved pipeline configuration before the registry writes it, without provider I/O.</summary>
+/// <summary>Validates an adapter's saved pipeline configuration before the registry writes it, with no I/O.</summary>
 public interface IPostSourcePipelineValidator
 {
     /// <summary>Checks a pipeline's scope and effective limits against the selected source adapter.</summary>

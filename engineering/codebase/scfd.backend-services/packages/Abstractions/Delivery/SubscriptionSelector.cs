@@ -8,15 +8,14 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
 /// <summary>Represents the tag and source criteria for a selector subscription.</summary>
 public sealed record SubscriptionSelector
 {
-    /// <summary>Gets the subject types a post must carry (<c>event</c>, <c>listing</c>); empty means no type clause.</summary>
+    /// <summary>Gets the subject types a post must carry, such as <c>event</c>; empty means no type clause.</summary>
     [JsonConverter(typeof(EnumNameListConverter<SubjectType>))]
     public IReadOnlyList<SubjectType> SubjectTypes { get; init; } = [];
 
     /// <summary>Gets the domain includes, any of which admits a post (OR with <see cref="Topics"/>).</summary>
     public IReadOnlyList<SelectorDomain> Domains { get; init; } = [];
 
-    /// <summary>Gets the topic terms, matched as whole hyphen tokens, any of which admits a post (OR with
-    /// <see cref="Domains"/>).</summary>
+    /// <summary>Gets the topic terms, matched as whole hyphen tokens, any of which admits a post.</summary>
     public IReadOnlyList<string> Topics { get; init; } = [];
 
     /// <summary>Gets the domain keys that veto a post tagged at or under them.</summary>
@@ -25,8 +24,8 @@ public sealed record SubscriptionSelector
     /// <summary>Gets the topic terms that veto a post carrying a topic that matches them.</summary>
     public IReadOnlyList<string> ExcludeTopics { get; init; } = [];
 
-    /// <summary>Gets the timeframes (<c>upcoming</c>, <c>ongoing</c>, <c>past</c>, <c>evergreen</c>, <c>unsure</c>) that
-    /// veto a post whose <c>timeframe:</c> tag names one. A post without that tag is not vetoed, and never pending.</summary>
+    /// <summary>Gets the timeframes that veto a post whose <c>timeframe:</c> tag names one.</summary>
+    /// <remarks>A post without that tag is never vetoed and never pending.</remarks>
     [JsonConverter(typeof(EnumNameListConverter<PostTimeframeType>))]
     public IReadOnlyList<PostTimeframeType> ExcludeTimeframes { get; init; } = [];
 
@@ -50,7 +49,7 @@ public sealed record SelectorPostSources
     /// <summary>Gets the refs a link must match; empty means every link of the container.</summary>
     public IReadOnlyList<SelectorPostSourceRef> Include { get; init; } = [];
 
-    /// <summary>Gets the refs that remove a link; an excluded link never counts, even when an include matches it.</summary>
+    /// <summary>Gets the refs that remove a link, even one an include matches.</summary>
     public IReadOnlyList<SelectorPostSourceRef> Exclude { get; init; } = [];
 }
 

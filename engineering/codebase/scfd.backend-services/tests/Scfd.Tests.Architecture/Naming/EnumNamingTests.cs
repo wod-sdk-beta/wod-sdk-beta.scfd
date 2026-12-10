@@ -2,11 +2,7 @@ using System.Reflection;
 
 namespace Scfd.Tests.Architecture.Naming;
 
-/// <summary>
-/// Every enum the SCFD production assemblies hold ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or <c>Method</c>
-/// (naming convention § Classification names). The assemblies are the <c>WoW.Two.Sdk.Beta.Be.Scfd*</c> ones this tier's
-/// output folder holds, so a project this tier references joins by reference.
-/// </summary>
+/// <summary>Every SCFD enum ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or <c>Method</c>.</summary>
 public sealed class EnumNamingTests
 {
     private const string ScfdAssemblyPattern = "WoW.Two.Sdk.Beta.Be.Scfd*.dll";

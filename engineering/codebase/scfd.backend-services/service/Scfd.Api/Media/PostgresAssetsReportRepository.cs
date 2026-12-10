@@ -6,8 +6,7 @@ using Scfd.Api.Media.ReadProjections;
 
 namespace Scfd.Api.Media;
 
-/// <summary>Holds the read SQL of the assets report: each source's image copies by state and outcome, their bytes, and how many
-/// of its live posts carry a contact.</summary>
+/// <summary>Holds the read SQL of the assets report: image copies, their bytes and posts with a contact.</summary>
 internal static class PostgresAssetsReportRepository
 {
     private const string PostSourcesSql = """
@@ -63,9 +62,9 @@ internal static class PostgresAssetsReportRepository
         FROM flags f GROUP BY GROUPING SETS ((f.post_source_id),())
         """;
 
-    /// <summary>Reads the listed sources' image jobs, outcomes and linked posts in one read-only, repeatable-read transaction.</summary>
+    /// <summary>Reads the listed sources' image jobs, outcomes and posts in one repeatable-read transaction.</summary>
     /// <param name="dataSource">The store.</param>
-    /// <param name="only">The sources to list, or none for every active source with an asset job or a linked post.</param>
+    /// <param name="only">The sources to list, or none for every active source with a job or a linked post.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>What the store holds for each listed source and for all of them.</returns>
     internal static async Task<AssetsReportModel> ReadAsync(NpgsqlDataSource dataSource, IReadOnlyList<Guid> only, CancellationToken ct)
@@ -159,7 +158,7 @@ internal static class PostgresAssetsReportRepository
         PostsWithEmail = post.WithEmail,
     };
 
-    /// <summary>Reads a grouped statement over the listed sources: the source id (<c>null</c> for the row over all of them) and its row.</summary>
+    /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
     private static async IAsyncEnumerable<(Guid? PostSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         Guid[] sources, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {

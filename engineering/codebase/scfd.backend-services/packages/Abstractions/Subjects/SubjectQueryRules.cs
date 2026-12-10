@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Holds the request rules every form of <see cref="ISubjectsBroker"/> applies, so the module, the client's
-/// service and the fake refuse the same requests: filters are trimmed and lowercased, then checked.</summary>
+/// <summary>Holds the request rules every <see cref="ISubjectsBroker"/> form applies, so all refuse alike.</summary>
 public static partial class SubjectQueryRules
 {
     /// <summary>Holds the longest allowed search text length.</summary>
@@ -53,13 +52,11 @@ public static partial class SubjectQueryRules
     /// <param name="query">The text as sent.</param>
     public static string? Text(string? query) => string.IsNullOrWhiteSpace(query) ? null : query.Trim();
 
-    /// <summary>Whether a taxonomy key is well formed: lowercase slugs joined by <c>/</c>, such as
-    /// <c>style-fashion/womens-fashion</c>.</summary>
+    /// <summary>Whether a taxonomy key is well formed, such as <c>style-fashion/womens-fashion</c>.</summary>
     /// <param name="domain">The normalized key.</param>
     public static bool IsDomainKey(string domain) => TaxonomyKey().IsMatch(domain);
 
-    /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it: <c>style-fashion/womens-fashion</c>
-    /// is under <c>style-fashion</c>; <c>style-fashion-x</c> is not. A null key keeps every node.</summary>
+    /// <summary>Whether <paramref name="node"/> is <paramref name="key"/> or sits under it; null keeps all.</summary>
     /// <param name="node">A subject's primary domain.</param>
     /// <param name="key">The normalized filter.</param>
     public static bool IsAtOrUnder(string? node, string? key) =>

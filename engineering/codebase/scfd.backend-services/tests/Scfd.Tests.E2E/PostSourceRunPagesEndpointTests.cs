@@ -8,8 +8,7 @@ using Npgsql;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks <c>GET api/post-sources/{id}/runs</c> through the real API: its access policy, the
-/// keyset token and the whole-history counts.</summary>
+/// <summary>Checks <c>GET api/post-sources/{id}/runs</c> through the real API: access, keyset, counts.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class PostSourceRunPagesEndpointTests(ScfdApiFixture fixture)
 {

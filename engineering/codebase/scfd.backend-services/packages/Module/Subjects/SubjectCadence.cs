@@ -1,19 +1,10 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Represents an inferred cadence: its name, how sure it is, 0 to 1, and its period in days when it has one.</summary>
+/// <summary>Represents an inferred cadence: its name, confidence, 0 to 1, and its period in days if any.</summary>
 internal sealed record CadenceEstimate(string Cadence, decimal Confidence, int? PeriodDays);
 
 /// <summary>Infers how often an event runs from its stated starts and predicts its next run.</summary>
-/// <remarks>
-///   - two or more distinct stated starts are needed; fewer is <c>unknown</c>
-///   - the median gap picks the period: ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, each within its
-///     configured tolerance; anything else is <c>irregular</c>
-///   - confidence is the mean fit of every gap to that period (1 on the period, 0 at the tolerance's edge), scaled by
-///     the sample: one gap counts ⅔, two ⅘, more approach 1
-///   - the prediction is the last start plus the period in calendar units (a year, six months, three months, a month),
-///     keeping the last run's length; once that date passes it moves one period on, and once that one passes too the
-///     event predicts nothing
-/// </remarks>
+/// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
 internal static class SubjectCadence
 {
     private static readonly (string Cadence, int Days)[] Periods = [("annual", 365), ("semiannual", 182), ("quarterly", 91), ("monthly", 30)];
@@ -45,12 +36,10 @@ internal static class SubjectCadence
         return new("irregular", Round(sample), null);
     }
 
-    /// <summary>Returns the next start after <paramref name="last"/> for a regular cadence, or null for another one.</summary>
+    /// <summary>Returns the next start after <paramref name="last"/> for a regular cadence, else null.</summary>
     internal static DateOnly? Next(DateOnly last, string cadence) => Step(last, cadence, 1);
 
-    /// <summary>Returns the start to predict after <paramref name="last"/> as of <paramref name="today"/>: the next start when
-    /// it is today or later, the one after it when only the next has passed, and null once both have passed or the cadence
-    /// is not regular.</summary>
+    /// <summary>Returns the start to predict as of <paramref name="today"/>, or null for none.</summary>
     /// <param name="last">The last real run's start.</param>
     /// <param name="cadence">The inferred cadence.</param>
     /// <param name="today">The UTC date the prediction is made on.</param>

@@ -18,7 +18,7 @@ internal static class AdvisoryLocks
     /// <summary>Takes the scheduler lock until the transaction ends, or returns false when another holds it.</summary>
     internal const string TryLockScheduler = "SELECT pg_try_advisory_xact_lock(" + SchedulerKey + ")";
 
-    /// <summary>Serializes all post membership and subscription changes in the pool until the transaction ends.</summary>
+    /// <summary>Serializes post membership and subscription changes in the pool until the transaction ends.</summary>
     internal const string LockPosts = "SELECT pg_advisory_xact_lock(" + PostsKey + ")";
 
     /// <summary>Serializes subject writes until the transaction ends.</summary>

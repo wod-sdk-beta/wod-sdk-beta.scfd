@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-/// <summary>Maps a SalomUy ad's native fields (<c>salomuy.ad.v1</c>) to the resale apartment projection its catalog route
-/// implies; the listing prompt receives none of its attributes and no seller.</summary>
+/// <summary>Maps SalomUy <c>salomuy.ad.v1</c> fields to the resale projection; no attributes or seller.</summary>
 public sealed partial class SalomUySourceAdapter : IListingFieldMap
 {
     /// <inheritdoc />

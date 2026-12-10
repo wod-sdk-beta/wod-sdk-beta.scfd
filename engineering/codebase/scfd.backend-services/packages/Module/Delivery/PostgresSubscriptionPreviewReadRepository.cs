@@ -9,12 +9,10 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Holds the reads a subscription preview makes over the pool: the taxonomy and the container's refs it validates against,
-/// its sections, sources, live posts and their links. It joins no table group, so no group's repository owns it.</summary>
+/// <summary>Holds the reads a subscription preview makes over the pool; no table group's repository owns it.</summary>
 internal static class PostgresSubscriptionPreviewReadRepository
 {
-    /// <summary>Refuses what the selector alone cannot: a domain, exception or excluded-domain key that is not an active
-    /// taxonomy node, and a source ref outside the container. Repeats the subscribe path's check in this file.</summary>
+    /// <summary>Refuses a taxonomy key that is not an active node and a source ref outside the container.</summary>
     internal static async Task<string?> ValidateStoreAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         string[] keys = [.. selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
@@ -91,7 +89,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         return sources;
     }
 
-    /// <summary>Reads the window's live posts, newest first, one more than <paramref name="maxPosts"/> so a longer window is noticed.</summary>
+    /// <summary>Reads the window's live posts, newest first, one more than <paramref name="maxPosts"/>.</summary>
     internal static async Task<(IReadOnlyList<PreviewPostModel> Posts, bool IsTruncated)> ReadPostsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DateTimeOffset since, int maxPosts, CancellationToken ct)
     {

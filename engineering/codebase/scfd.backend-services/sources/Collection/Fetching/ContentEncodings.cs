@@ -5,12 +5,8 @@ using System.Net.Http.Headers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Decodes a response body whose <c>Content-Encoding</c> is <c>gzip</c> or <c>br</c>, the two a fetch asks for, and
-/// says whether the encoded stream ended where it should.</summary>
-/// <remarks>The runtime's decoders return what they have when a stream is cut short, which would store a partial page, so the
-/// decoder checks the end itself: a Brotli stream must reach its last block (<see cref="BrotliDecodingStream"/>) and a gzip stream's
-/// trailer must hold the decoded length, with the runtime's own check of the gzip checksum. A gzip body of several members is
-/// therefore a decode error.</remarks>
+/// <summary>Decodes a <c>gzip</c> or <c>br</c> response body and checks that the encoded stream was whole.</summary>
+/// <remarks>Described in <c>sources/Collection/README.md</c> § Decoding.</remarks>
 internal sealed class ContentDecoder : IAsyncDisposable
 {
     private const int GzipTrailerBytes = 8;
@@ -34,7 +30,7 @@ internal sealed class ContentDecoder : IAsyncDisposable
     /// <summary>Opens the decoder a response's encoding calls for.</summary>
     /// <param name="headers">The response's content headers.</param>
     /// <param name="wire">The raw, metered response stream; the decoder leaves it open.</param>
-    /// <param name="decoder">The decoder, or null when no encoding or <c>identity</c> is named: the caller reads <paramref name="wire"/>.</param>
+    /// <param name="decoder">The decoder; null when no encoding is named.</param>
     /// <returns>False for any other encoding, or a stacked list of encodings.</returns>
     internal static bool TryOpen(HttpContentHeaders headers, MeteredStream wire, out ContentDecoder? decoder)
     {
@@ -73,7 +69,7 @@ internal sealed class ContentDecoder : IAsyncDisposable
     public ValueTask DisposeAsync() => Stream.DisposeAsync();
 }
 
-/// <summary>Reads a Brotli stream through the decoder's own status, so a stream cut short fails instead of ending quietly.</summary>
+/// <summary>Reads a Brotli stream through the decoder's own status, so a cut-short stream fails.</summary>
 internal sealed class BrotliDecodingStream(Stream wire) : Stream
 {
     private readonly byte[] input = new byte[16 * 1024];

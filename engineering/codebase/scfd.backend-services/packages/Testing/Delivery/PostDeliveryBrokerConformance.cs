@@ -80,8 +80,7 @@ public abstract class PostDeliveryBrokerConformance
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
     }
 
-    /// <summary>A held post re-extracted into an article that its filter rejects sends one <c>post.unmatched</c>; further
-    /// failing revisions are withheld, and the revision that passes again arrives as <c>post.changed</c>.</summary>
+    /// <summary>A held post re-extracted into an article its filter rejects sends one <c>post.unmatched</c>.</summary>
     [Fact]
     public async Task Pull_ShouldSendUnmatchedOnce_WhenAHeldPostStopsMatching()
     {
@@ -146,9 +145,7 @@ public abstract class PostDeliveryBrokerConformance
         Value(await Posts.SaveCaptureAsync(context.PostSource, null, capture, Envelope("Removed"))).Post.Status.Should().Be(PostStatus.Gone);
     }
 
-    /// <summary>A gone post comes back when a capture newer than its gone state arrives: the post is live again with its
-    /// link relisted, and the subscription's log carries each state the link passed through. A capture no newer than the
-    /// gone state keeps the post gone, even with other content.</summary>
+    /// <summary>A gone post returns on a capture newer than its gone state; an older one keeps it gone.</summary>
     [Fact]
     public async Task SaveCapture_ShouldRelistAGonePost_WhenANewerCaptureArrives()
     {

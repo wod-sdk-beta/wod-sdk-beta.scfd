@@ -9,8 +9,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 namespace Scfd.Tests.Unit.Budget;
 
-/// <summary>The spend guard's reading service over a fake inference log: the window it sums, how long it reuses a reading,
-/// and what it does when the log cannot be read.</summary>
+/// <summary>The spend guard's reading service over a fake inference log: window, reuse and an unreadable log.</summary>
 public sealed class ProcessingBudgetTests
 {
     private static readonly DateTimeOffset Start = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
@@ -288,7 +287,7 @@ public sealed class ProcessingBudgetTests
         UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
     };
 
-    /// <summary>Builds the guard; a given log comes with a runner (shared AI on) unless <paramref name="runner"/> is false.</summary>
+    /// <summary>Builds the guard; a log gets a runner (AI on) unless <paramref name="runner"/> is false.</summary>
     private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true)
     {
         var clock = new TestClock(Start);

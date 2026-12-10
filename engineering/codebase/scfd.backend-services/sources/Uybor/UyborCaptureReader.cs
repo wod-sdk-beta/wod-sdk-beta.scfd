@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
-/// <summary>Reads a page of Uybor's public listing API, filtered to Tashkent apartments for rent or sale, and captures
-/// every item on it with the URL a visitor opens on <c>uybor.uz</c>.</summary>
+/// <summary>Reads a page of Uybor's listing API for Tashkent apartments, one capture per item.</summary>
 public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "uybor-api@1";
@@ -99,8 +98,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return Result<CaptureReadResult>.Ok(new() { Captures = captures, Discovered = discovered, IsComplete = false });
     }
 
-    // The Tashkent gate: the catalog filter is on the request, and each item must still say Tashkent city, apartments and
-    // the catalog's own operation.
+    // The request carries the catalog filter; each item must still say Tashkent city, apartments and this operation.
     private static bool IsInScope(JsonElement item, string operation)
     {
         return Integer(item, "regionId") == Tashkent && Integer(item, "categoryId") == Apartments

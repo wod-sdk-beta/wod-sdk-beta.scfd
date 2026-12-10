@@ -138,8 +138,7 @@ public sealed class AfishaSectionCrawlTests
         clock.Advance(TimeSpan.FromHours(7));
         await CaptureAsync(scope, route, fetcher);
 
-        // Runs 7 h apart, against a 6-hour capture schedule: every known item is stale at each run, so only the read
-        // times differ. Page order alone would take items 1-4 every time and never reach the rest.
+        // Runs 7 h apart on a 6-hour schedule: all items are stale, so read times decide; page order alone stalls.
         clock.Advance(TimeSpan.FromHours(7));
         string[] third = await CaptureAsync(scope, route, fetcher);
         clock.Advance(TimeSpan.FromHours(7));
@@ -154,7 +153,7 @@ public sealed class AfishaSectionCrawlTests
         ShouldReadTheListingAndOnly(fifth, early);
     }
 
-    /// <summary>Checks a run read its listing first and then exactly the given articles; the admitted details are claimed in no set order.</summary>
+    /// <summary>Checks a run read its listing, then exactly the given articles, claimed in no set order.</summary>
     private static void ShouldReadTheListingAndOnly(string[] calls, params string[] articles)
     {
         calls[0].Should().Be(Listing);
@@ -207,7 +206,7 @@ public sealed class AfishaSectionCrawlTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    /// <summary>Serves the recorded listing and a synthetic event page for each fashion article; any other URL fails.</summary>
+    /// <summary>Serves the recorded listing and a synthetic event page per fashion article; other URLs fail.</summary>
     private sealed class ReplayFetcher(string listing, TimeProvider? clock = null) : IPageFetcher
     {
         internal List<string> Calls { get; } = [];

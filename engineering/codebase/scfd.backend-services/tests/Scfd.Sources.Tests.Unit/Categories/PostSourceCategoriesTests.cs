@@ -4,9 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
-/// <summary>Pins what a registry's categories read from the attributes on a small OLX-shaped pair of enums: routes, the
-/// deepest route match, the host check, the tree, what a parent covers and the internal leaf of an external category; then
-/// each declaration-shape error the constructor throws.</summary>
+/// <summary>Pins what a registry's categories read from a small pair of enums, and each declaration error.</summary>
 public sealed class PostSourceCategoriesTests
 {
     private static readonly Uri SourceUrl = new("https://www.olx.uz/");

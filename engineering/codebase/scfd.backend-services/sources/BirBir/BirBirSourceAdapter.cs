@@ -33,8 +33,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     };
 
     /// <inheritdoc />
-    /// <remarks>The rental category implies <c>listing</c> and <c>real-estate/apartments</c>, as OLX's apartments section does, so a
-    /// post it supplies is tagged in code, not by a model.</remarks>
+    /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsCollected(source)
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {

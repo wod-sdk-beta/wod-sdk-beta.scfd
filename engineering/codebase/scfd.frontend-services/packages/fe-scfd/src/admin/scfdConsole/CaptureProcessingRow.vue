@@ -24,11 +24,7 @@ const CamelCaseBoundary = /([a-z])([A-Z])/g;
 /** How many levels of a nested value are listed. @internal */
 const MaxValueDepth = 3;
 
-/**
- * One capture processor's result for the post, in the shape the AI passes share: the provider's mark (a reader's
- * glyph when no model answered), the processor and its model, when it ran and its run. Its fields with the captured
- * statements behind them, the raw output and the capture identifiers fold into a block below.
- */
+/** One capture processor's result for the post, in the AI passes' shape, its details folded into a block below. */
 defineOptions({ name: 'CaptureProcessingRow' });
 const props = defineProps<{ postSourceId: string; result: PostProcessingModel }>();
 

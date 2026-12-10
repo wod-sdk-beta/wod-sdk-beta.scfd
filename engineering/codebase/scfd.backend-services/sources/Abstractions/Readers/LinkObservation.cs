@@ -9,7 +9,7 @@ public sealed record LinkObservation
     /// <summary>Gets what the step learned.</summary>
     public required LinkSignalType SignalType { get; init; }
 
-    /// <summary>Gets the reason, such as <c>direct_404</c>, <c>soft_404</c> or <c>absent_from_enumeration</c>.</summary>
+    /// <summary>Gets the reason, such as <c>direct_404</c> or <c>soft_404</c>.</summary>
     public required string Reason { get; init; }
 
     /// <summary>Gets the HTTP status behind the evidence.</summary>

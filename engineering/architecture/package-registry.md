@@ -1,6 +1,6 @@
 # wow-two-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
 > Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -65,6 +65,10 @@ its reader and collection broker ship as the packable `Scfd.Sources.Olx`, and `s
 
 A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
 own HttpClient.
+
+- The deployed host registers only Afisha's website (Ocharo) and OLX's website (Haven) as private sources over public
+  SCFD, until they run cleanly for a week; the other readers stay in the solution and are registered again where
+  `OcharoPostSourceRegistry` and `MarketplaceRegisteredSites` say.
 
 | Project | Responsibility | References |
 |---|---|---|

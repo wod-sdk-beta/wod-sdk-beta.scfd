@@ -21,7 +21,7 @@ public sealed record FetchResponse
     /// <summary>Gets whether a conditional fetch returned 304; existing content remains authoritative.</summary>
     public bool IsNotModified { get; init; }
 
-    /// <summary>Gets actual transport attempts and bytes read, including robots and redirect hops; cached body replay costs no bytes.</summary>
+    /// <summary>Gets the transport attempts and bytes read, including robots and redirect hops.</summary>
     public FetchResourceUsage ResourceUsage { get; init; } = new();
 
     /// <summary>Gets a short outcome description without URL query data or cookies.</summary>

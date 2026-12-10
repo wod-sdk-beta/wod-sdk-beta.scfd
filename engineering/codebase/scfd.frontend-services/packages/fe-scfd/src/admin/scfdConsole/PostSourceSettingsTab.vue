@@ -64,15 +64,7 @@ const PaceSeconds = [2, 5, 10, 30];
 /** The page limits a section can stop after. @internal */
 const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 
-/**
- * A source's Settings, for operators only: every section the adapter lists, each with its collecting on or off, how often
- * it is collected and checked for changes and where it stops; how the source is read — on or off, its pace, and the
- * pause, failures in a row and last refusal that hold it back; and its publisher, picked from the declared ones, and
- * name. Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog entry set up also reads
- * "Turned on for this instance" with **Turn off**, after a confirm that names every source the entry covers. Wide, the
- * sections take the main column and Reading and Publisher stack in a 22rem column beside it, as the post page lays out
- * its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding step.
- */
+/** A source's Settings, for operators: its sections and schedules, how it is read, its publisher and name. */
 defineOptions({ name: 'PostSourceSettingsTab' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
@@ -264,8 +256,7 @@ function saveName() {
           <PostSourceProfilePipelines :source="source" :schema="profileSchema" is-flat />
         </div>
         <div v-else class="mt-4">
-          <!-- `relative` anchors the head that turns sr-only on narrow panes; unanchored, it sits against the page root and
-               makes the whole document scroll. The panel's own padding insets the first and last columns. -->
+          <!-- `relative` anchors the head that turns sr-only on narrow panes; else the whole document scrolls. -->
           <table class="relative block w-full text-sm @min-[40rem]/sections:table" role="table">
             <thead class="@max-[40rem]/sections:sr-only" role="rowgroup">
               <tr class="border-b border-border text-left text-xs text-muted-foreground">

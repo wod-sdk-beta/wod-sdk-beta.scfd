@@ -3,7 +3,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 /// <summary>Serializes a provider request under the run's shared host permission and pacing policy.</summary>
 public interface IPostSourceRequestLease : IAsyncDisposable
 {
-    /// <summary>Gets whether the request may proceed: only <see cref="FetchOutcomeType.Ok"/> permits provider I/O.</summary>
+    /// <summary>Gets whether the request may proceed: only <see cref="FetchOutcomeType.Ok"/> permits it.</summary>
     FetchOutcomeType OutcomeType { get; }
 
     /// <summary>Gets the remaining host pause when admission was refused.</summary>

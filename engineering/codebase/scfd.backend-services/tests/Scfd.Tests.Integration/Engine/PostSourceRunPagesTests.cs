@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Pages a long run history across a source's pipelines over PostgreSQL: the keyset SQL, the index it reads through
-/// and the whole-history counts.</summary>
+/// <summary>Pages a long run history across a source's pipelines over PostgreSQL: keyset SQL and counts.</summary>
 public sealed class PostSourceRunPagesTests
 {
     private const int RunCount = 10_000;
@@ -35,8 +34,7 @@ public sealed class PostSourceRunPagesTests
                 Scope = new PipelineScope { Url = $"https://mstar.uz/{section}" },
             })).Id);
 
-        // Five runs share each queue time, so ties fall within a pipeline as well as across them. Every seventh run failed;
-        // every eleventh stopped partway, at its page limit (no attention) or its request budget (attention).
+        // Five runs share each queue time; every 7th failed, every 11th stopped at its page limit or request budget.
         await host.ExecuteAsync("""
             INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,completion_reason_type,finished_at)
             SELECT gen_random_uuid(), (@pipelines)[1 + n % 3], 'capture', 'schedule',
@@ -86,7 +84,7 @@ public sealed class PostSourceRunPagesTests
         }
     }
 
-    /// <summary>Plans one page of the module's own SQL and returns every plan node's type, relation and index.</summary>
+    /// <summary>Plans one page of the module's SQL and returns every plan node's type, relation and index.</summary>
     private static async Task<IReadOnlyList<(string Type, string? Relation, string? Index)>> PlanAsync(string connectionString, Guid postSourceId,
         bool? attention, RunModel? after)
     {

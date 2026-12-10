@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.Tagging;
 
-/// <summary>The phone scrub every prompt passes through: a number becomes <c>[phone]</c>, and prices, years, areas, floors and
-/// dates survive. All numbers here are invented.</summary>
+/// <summary>The phone scrub every prompt uses: a number becomes <c>[phone]</c>, other numbers survive.</summary>
 public sealed class PhoneScrubTests
 {
     [Theory]

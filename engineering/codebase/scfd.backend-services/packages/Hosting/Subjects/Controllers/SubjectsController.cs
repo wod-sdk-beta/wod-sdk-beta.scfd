@@ -15,13 +15,12 @@ using WoW.Two.Sdk.Beta.Be.Mediator;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
 
-/// <summary>Exposes the subject reads and change feed inside the containers a caller may see, under <c>posts:read</c>:
-/// subjects are what posts are about, and every read carries no more of a post than its title and link.</summary>
+/// <summary>Exposes the subject reads and change feed inside the containers a caller may see.</summary>
 [ApiController]
 [Route(SubjectRouteConstants.Subjects)]
 public sealed class SubjectsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Finds a visible container's subjects by name, type and domain, with the years each has something for.</summary>
+    /// <summary>Finds a visible container's subjects by name, type and domain, with their years.</summary>
     /// <param name="query">The name to search for; blank lists by filters only.</param>
     /// <param name="type">The subject type, <c>event</c> or <c>listing</c>.</param>
     /// <param name="domain">The taxonomy key the primary domain equals or sits under.</param>
@@ -61,7 +60,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a visible subject's posts from every source, newest posted first, optionally of one year and role.</summary>
+    /// <summary>Lists a visible subject's posts from every source, newest posted first.</summary>
     /// <param name="subjectId">The subject.</param>
     /// <param name="year">The year the posts are about.</param>
     /// <param name="role">The relation role.</param>
@@ -110,7 +109,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a snapshot-stable page of a visible container's subject change feed, with a cursor for a later poll.</summary>
+    /// <summary>Reads a snapshot-stable page of a visible container's subject change feed, plus a cursor.</summary>
     /// <param name="cursor">The cursor a previous page returned.</param>
     /// <param name="limit">The page size, 1 to 500.</param>
     /// <param name="type">The subject type.</param>

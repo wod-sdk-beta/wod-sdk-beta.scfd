@@ -33,7 +33,7 @@ public static class PipelineConstants
     /// <summary>Holds the longest allowed canonical scope key length.</summary>
     public const int MaxScopeKeyLength = 2000;
 
-    /// <summary>Gets the shortest interval a schedule may run at, for every kind but Post FollowUp Capture; see <see cref="MinIntervalFor"/>.</summary>
+    /// <summary>Gets the shortest schedule interval, per kind in <see cref="MinIntervalFor"/>.</summary>
     public static TimeSpan MinInterval { get; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Gets the shortest interval a Post FollowUp Capture schedule may run at.</summary>
@@ -41,7 +41,7 @@ public static class PipelineConstants
 
     /// <summary>Gets the shortest interval a schedule of a kind may run at.</summary>
     /// <param name="kind">The schedule's work kind.</param>
-    /// <returns><see cref="MinPostFollowUpCaptureInterval"/> for <see cref="WorkType.PostFollowUpCapture"/>, else <see cref="MinInterval"/>.</returns>
+    /// <returns>The shortest interval for the kind.</returns>
     public static TimeSpan MinIntervalFor(WorkType kind) => kind == WorkType.PostFollowUpCapture ? MinPostFollowUpCaptureInterval : MinInterval;
 
     /// <summary>Gets the work kinds a schedule row may run.</summary>

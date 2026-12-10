@@ -7,13 +7,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
-/// <summary>Integrates SCFD's registry — tenants, their API keys, sources and pipelines — in process or
-/// over the running service.</summary>
-/// <remarks>
-/// Every form implements this one contract, and <c>RegistrationBrokerConformance</c> runs against each. Failures are
-/// <c>Validation</c> for a malformed request, <c>NotFound</c> for an unknown reference and <c>Conflict</c> for a
-/// duplicate identity; the HTTP form adds <c>Unauthorized</c>, <c>Forbidden</c> and <c>ExternalUnavailable</c>.
-/// </remarks>
+/// <summary>Integrates SCFD's registry of tenants, API keys, sources and pipelines, in process or over HTTP.</summary>
+/// <remarks>Every form implements this contract, checked by <c>RegistrationBrokerConformance</c>.</remarks>
 public interface IRegistrationBroker
 {
     /// <summary>Registers a tenant under a slug no other tenant holds.</summary>
@@ -39,8 +34,7 @@ public interface IRegistrationBroker
     /// <param name="tenantId">The tenant the key acts for.</param>
     /// <param name="issue">The key's name, scopes and expiry.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The key with its secret; <c>NotFound</c> for an unknown tenant, <c>Validation</c> for a blank name, an
-    /// unknown or operator scope, or an expiry in the past.</returns>
+    /// <returns>The key with its secret, or <c>NotFound</c> or <c>Validation</c>.</returns>
     Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(Guid tenantId, ApiKeyIssue issue, CancellationToken cancellationToken = default);
 
     /// <summary>Reads an API key's metadata.</summary>
@@ -74,15 +68,11 @@ public interface IRegistrationBroker
     Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Sets a source's display name, publisher, master pause and model access.</summary>
-    /// <remarks>
-    /// Send a blank display name to clear it. The master pause applies to active and operator-paused sources
-    /// and preserves pipeline schedules. The access mode and its boolean alias must agree if supplied together.
-    /// </remarks>
+    /// <remarks>The access mode and its boolean alias must agree when both are supplied.</remarks>
     /// <param name="postSourceId">The source to change.</param>
     /// <param name="update">The values to set; an omitted value keeps what is stored.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The source, <c>NotFound</c> for an unknown source or publisher, <c>Validation</c> for malformed values,
-    /// or <c>Conflict</c> if the source's current state prevents a pause change.</returns>
+    /// <returns>The source, or <c>NotFound</c>, <c>Validation</c> or <c>Conflict</c>.</returns>
     Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the post publishers, by name.</summary>
@@ -91,29 +81,18 @@ public interface IRegistrationBroker
     Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline for a source.</summary>
-    /// <remarks>
-    /// Omit the scope to collect the whole source. Request 1 to 1,000 items per provider page, subject to the source's
-    /// supported page size. The adapter supplies defaults for omitted limits.
-    /// Supply at most one schedule per work kind. Intervals must meet the minimum for that work kind
-    /// (<see cref="PipelineConstants.MinIntervalFor"/>). Cron schedules accept a five- or six-field expression.
-    /// A sweep combines Post Preview Capture, refresh and check schedules.
-    /// </remarks>
+    /// <remarks>Omit the scope to collect the whole source; supply at most one schedule per work kind.</remarks>
     /// <param name="declaration">The pipeline to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>
-    /// The pipeline or <c>NotFound</c> for an unknown source. A denied source or invalid configuration yields
-    /// <c>Validation</c>. An existing pipeline with the same source and scope yields <c>Conflict</c>.
-    /// </returns>
+    /// <returns>The pipeline, or <c>NotFound</c>, <c>Validation</c> or <c>Conflict</c>.</returns>
     Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default);
 
-    /// <summary>Replaces the saved scope and schedules without changing queued runs or the source, and sets the limits
-    /// the update states. Missing cadence kinds are disabled; schedule identifiers and run history are retained.</summary>
+    /// <summary>Replaces a pipeline's scope and schedules; kinds left out are disabled.</summary>
     /// <remarks>Omit a limit to retain its stored value. Schedule validation follows declaration.</remarks>
     /// <param name="pipelineId">The pipeline to edit.</param>
     /// <param name="update">The complete name, scope and cadence configuration, and any limits to set.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The pipeline; validation and identity conflicts follow declaration, <c>Validation</c> for a maximum of
-    /// pages outside 1–<see cref="PipelineConstants.MaxPagesOnUpdate"/>, or NotFound for an unknown pipeline.</returns>
+    /// <returns>The pipeline; failures follow declaration, and <c>NotFound</c> for an unknown pipeline.</returns>
     Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a pipeline with its schedule rows.</summary>

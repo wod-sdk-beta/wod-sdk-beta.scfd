@@ -20,21 +20,7 @@ import { computed } from 'vue';
 import { Spinner } from '@wow-two-beta/fe/foundation/icons';
 import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * An on/off set of short labels as a grid of outlined tiles, one or two columns and never more. Each tile is a
- * native button that states its state with `aria-pressed` and carries its label alone, with no checkbox, radio or
- * check ring: an unselected tile is a plain outlined cell, a selected one is highlighted in the primary tone -- a
- * primary border doubled by a 1px ring, so selection never rests on fill colour alone, over a primary tint. A tap emits
- * `toggle(value, on)`, `on` being the state the tile asks for; the grid holds no selection of its own, so the parent
- * applies the change and passes the new `modelValue` back. A tile listed in `pendingValues` shows a small spinner at
- * its trailing edge, reads `aria-busy` and takes no taps until it leaves the list; `isDisabled` stops every tile, an option's own `isDisabled` stops that tile. Labels wrap inside their
- * tile and display lowercase, as pill labels do; the option's own `label` is kept as given. Tab, Enter and Space reach and press the tiles; under a coarse pointer each tile's hit area is at least 44px.
- * An option's `code` shows in its tile, after the label, as small muted text, so every pointer type sees it.
- * The group's accessible name comes from the caller's `aria-label` or `aria-labelledby`.
- *
- * SDK extraction candidate (dev-cycle Cycle 1): built here first, generic, and moved to `@wow-two-beta/fe` once the
- * developer approves how it looks.
- */
+/** An on/off set of short labels as a grid of outlined tiles, one or two columns; emits `toggle(value, on)`. */
 defineOptions({ name: 'ToggleTileGrid' });
 const props = withDefaults(
   defineProps<{

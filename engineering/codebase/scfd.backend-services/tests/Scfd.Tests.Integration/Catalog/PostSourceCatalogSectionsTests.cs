@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
-/// <summary>Boot staging of source sections for a source whose entry the instance turned off: <c>ReconcileScfdPostSourceSectionsAsync</c>
-/// adds the adapter's dormant section pipelines to every source but that one, and stages it once its entry is on.</summary>
+/// <summary><c>ReconcileScfdPostSourceSectionsAsync</c> for a source whose entry the instance turned off.</summary>
 public sealed class PostSourceCatalogSectionsTests
 {
     [Fact]
@@ -58,7 +57,7 @@ public sealed class PostSourceCatalogSectionsTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
 
-    /// <summary>An adapter for Instagram sources that declares one passive section once <see cref="IsDeclaring"/> is on.</summary>
+    /// <summary>An Instagram adapter that declares one passive section once <see cref="IsDeclaring"/> is on.</summary>
     private sealed class SectionAdapter : ISourceAdapter, IPostSourceSectionCatalog
     {
         internal bool IsDeclaring { get; set; }

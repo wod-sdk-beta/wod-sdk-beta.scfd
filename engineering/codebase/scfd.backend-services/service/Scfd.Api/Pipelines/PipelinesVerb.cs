@@ -20,93 +20,14 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching;
 
 namespace Scfd.Api.Pipelines;
 
-/// <summary>Answers <c>pipelines</c>: sets a host's reading pace, queues, lists and cancels runs, pauses and resumes a pipeline,
-/// sets one schedule's cadence or switch, sets how many failed runs in a row turn a pipeline's collecting schedules off, and reads
-/// a pipeline's state and the host lanes' pauses, and lifts a host's pause, from the deployed host, so a platform job does each with
-/// no operator token — the
-/// verb forms of <c>PUT api/post-sources/{id}/reading</c>, <c>POST api/runs</c>, <c>POST api/runs/{id}/cancel</c>,
-/// <c>POST api/pipelines/{id}/pause</c>, <c>PUT api/pipelines/{id}</c>, <c>PUT api/pipelines/{id}/stages</c>,
-/// <c>GET api/pipelines/{id}</c> and <c>GET api/hosts</c>.</summary>
-/// <remarks>
-///   - <c>pipelines run --pipeline &lt;id&gt; [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]</c> queues one run (capture by
-///     default) and is refused while the pipeline has a queued or running run of that kind; the last stdout line is
-///     <c>{"pipelineId","runId","type","status","isWorkerEnabled"}</c>; <c>post_preview_capture</c> and <c>post_follow_up_capture</c> are the pair that walks a whole
-///     catalog, where a <c>capture</c> run restarts at page 1; <c>sweep</c> is a usage error; on a target whose
-///     <c>Scfd:Worker:Enabled</c> is false the run is queued, stderr says it waits for a worker, and <c>isWorkerEnabled</c> is false
-///   - <c>pipelines cancel --run &lt;id&gt;</c> cancels a queued, running or paused run and fences its outstanding work; a finished
-///     or unknown run is refused; the last line is <c>{"runId","pipelineId","type","status","previousStatus"}</c>
-///   - <c>pipelines pause|resume --pipeline &lt;id&gt;</c> pauses a pipeline as the operator, or resumes one the operator paused;
-///     a pipeline paused for another reason, or a resume of a pipeline whose source is off, is refused; the last line is
-///     <c>{"pipelineId","status","pauseReasonType"}</c>
-///   - <c>pipelines active</c> writes nothing and lists every queued, running and paused run, oldest first,
-///     in one read-only query: <c>{"runs":[{"runId","pipelineId","type","status","triggerType","queuedAtUtc","startedAtUtc","age"}]}</c>,
-///     <c>age</c> since it was queued
-///   - <c>pipelines hosts</c> writes nothing and lists each host lane the work items use, with the
-///     lane's pause and its host's pause and Retry-After (read from <c>host_state</c> in one read-only query):
-///     <c>{"hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}</c>;
-///     <c>paused</c> is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds
-///     work of a run kind the host's two hold: the engine's claim skips them for Post Content Processing runs only, judged by the
-///     run's kind, not the lane's name, so a lane whose work is all Post Content Processing prints the host fields but is not
-///     counted paused by them, while a capture item in a policy lane named <c>process</c> is; <c>pauseReasonType</c> is the host's stored reason
-///     as its fetch outcome's camelCase wire value (<c>rateLimited</c>); stderr names each pause and why
-///   - <c>pipelines unpause-host &lt;host&gt; [--lane &lt;lane&gt;]</c> lifts a host's pause as the operator, under the scheduler
-///     lock (<see cref="ScfdEngine.UnpauseHostAsync"/>): it clears the lanes' pause and failures in a row (every lane, or the one
-///     <c>--lane</c> names) and the host's pause, Retry-After and reason (<c>pauseReasonType</c> in the camelCase wire value, as in
-///     <c>hosts</c>); the last line is
-///     <c>{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeType"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType"},"cleared"}</c>,
-///     <c>cleared</c> naming each value the write changed; a host with no pause in force says so and exits 0, and a host the
-///     engine has planned no work for, or a lane it lacks, is refused
-///   - <c>pipelines pace --source &lt;id|key&gt; --ms &lt;1000-60000&gt;</c> sets the least gap
-///     between two requests to the source's host, which every source on that host shares; a source is named as
-///     <c>sources processing</c> names it, and the last line is <c>{"postSourceId","host","minDelayMs"}</c>
-///   - <c>pipelines schedule --pipeline &lt;id&gt; --kind capture|check|refresh|post_preview_capture|post_follow_up_capture
-///     (--every &lt;duration&gt; | --cron '&lt;expr&gt;' [--tz &lt;zone&gt;]) [--off|--on]
-///     [--walk full|new|resume] [--batch &lt;1-500&gt;] [--gap-ms &lt;0-60000|host&gt;] [--parallel &lt;1-16&gt;]</c>
-///     sets the schedule of that kind: <c>--every</c> makes it an interval schedule (<c>15m</c>, <c>1h</c>, <c>2h30m</c> or <c>01:00:00</c>, at least
-///     five minutes, and for <c>post_follow_up_capture</c> at least 15 seconds, <c>15s</c>), <c>--cron</c> a cron schedule (five or six
-///     fields, read by Cronos) in <c>--tz</c>, an IANA zone this host knows, else in the row's stored zone (<c>Asia/Tashkent</c> for a new
-///     row); either one is enabled unless <c>--off</c> is given; <c>--off</c> or <c>--on</c> alone turns the stored row off or on and keeps
-///     its mode, cron, zone, interval and window, and a kind with no row then is refused; every other schedule,
-///     the name, the scope and the limits stay as stored, and a pipeline with no schedule of that kind gets one; the last line is
-///     <c>{"pipelineId","schedules":[{"type","modeType","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}</c>; turning a row on that
-///     was off (or manual, or stage-disabled) clears a pipeline's automatic turn-off and starts its failed-run count again, and the
-///     report line says so; the stage flags tune a stage row, and an omitted flag keeps the stored value:
-///       <c>--walk</c> (Post Preview Capture only) reads the whole catalog on every run (<c>full</c>), reads from the first page until a
-///       page saves nothing new (<c>new</c>) or resumes at the cursor (<c>resume</c>, the default);
-///       <c>--batch</c> (Post FollowUp Capture only) is the items a run takes, and <c>--parallel</c> (Post FollowUp Capture only) how many it fetches at
-///       once;
-///       <c>--gap-ms</c> (Post Preview Capture and Post FollowUp Capture) is the gap between the starts of the stage's own requests to its host, which
-///       replaces the host's pace for them, and <c>host</c> clears it;
-///       a flag on another kind, a repeated flag or a non-number is a usage error, and a value out of range is refused with
-///       nothing saved; each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a <c>stage</c> object
-///       <c>{"batch","walkType","gapMs","parallel","isDisabled"}</c> with <c>"resume"</c>, <c>"host"</c> and <c>1</c> for the unset
-///       values, in this form and in <c>show</c>; the verb runs as the host's operator, which may set the gap and the parallel
-///       fetches
-///   - <c>pipelines auto-off --pipeline &lt;id&gt; --after &lt;0-1000|default&gt;</c> sets how many capture, check, refresh,
-///     Post Preview Capture or Post FollowUp Capture runs in a row may fail before the pipeline's schedules of those kinds turn themselves off (a
-///     pipeline's own value wins over <c>Scfd:Worker:AutoOffAfter</c>, 10 by default; <c>0</c> never turns it off;
-///     <c>default</c> returns to the host's); it writes only that value, never turns a row on or off and never starts the
-///     count again; the last line is <c>{"pipelineId","autoOff":{"after","fromDefault","failures","off"}}</c>
-///   - a <c>post_preview_capture</c> or <c>post_follow_up_capture</c> row is a stage row: it is saved through <see cref="PipelineStages.SaveAsync"/>, as
-///     <c>PUT api/pipelines/{id}/stages</c> saves it, with the stage's stored settings (or the defaults a run would use);
-///     enabling one while the pipeline has an enabled capture schedule is refused and names the
-///     <c>pipelines schedule --kind capture --off</c> that comes first
-///   - <c>pipelines show --pipeline &lt;id&gt; [--runs &lt;n&gt;]</c> writes nothing; the last line carries the pipeline's name,
-///     state, limits and schedules (the Post Preview Capture and Post FollowUp Capture stage rows among them), its <c>autoOff</c>
-///     (<c>{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reasonType"}}</c>) and its newest <c>n</c>
-///     runs (5 by default, 0–20), with counters only: no post text and no URL; each run row carries <c>bytes</c>, the metered wire
-///     bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an earlier one; <c>last24h</c> is
-///     <c>{"since","runs","requests","bytes","byType":[{"type","runs","requests","bytes"}]}</c> over the pipeline's runs that
-///     started (or, never started, were queued) since the UTC cutoff <c>since</c>, read in one read-only query
-///   - the sources are one shared pool, so no verb takes a tenant; a <c>key</c> that matches several sources is refused
-///   - exit codes: <c>0</c> done, <c>1</c> refused, not found or a store error (the host's <see cref="VerbGuard"/>), <c>2</c> usage
-/// </remarks>
+/// <summary>Answers <c>pipelines</c>: controls runs, schedules and pace; reads pipeline and host state.</summary>
+/// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Pipelines/pipelines.md</c>.</remarks>
 public static partial class PipelinesVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "pipelines";
 
-    /// <summary>Holds the stderr line a verb writes after it queues a run on a target whose engine worker is off.</summary>
+    /// <summary>Holds the stderr line a verb writes after it queues a run on a target with no engine worker.</summary>
     public const string WorkerOffWarning = "Scfd:Worker:Enabled is false on this target; the run waits for a worker.";
 
     private const int DefaultRuns = 5;
@@ -129,7 +50,7 @@ public static partial class PipelinesVerb
                pipelines show --pipeline <id> [--runs <0-20>]
         """;
 
-    /// <summary>Reads whether the host's engine worker runs queued work: <c>Scfd:Worker:Enabled</c>, on by default.</summary>
+    /// <summary>Reads whether the host's engine worker runs queued work (<c>Scfd:Worker:Enabled</c>).</summary>
     /// <param name="services">The host's services.</param>
     /// <returns>Whether a queued run will be claimed on this target.</returns>
     public static bool IsWorkerEnabled(IServiceProvider services) =>
@@ -208,7 +129,7 @@ public static partial class PipelinesVerb
         return new { pipelineId, runId = started.Id, type = Snake(started.Type), status = Snake(started.Status), isWorkerEnabled };
     }
 
-    /// <summary>Cancels a queued, running or paused run; a finished one, or one that finishes before the cancel lands, is refused.</summary>
+    /// <summary>Cancels a queued, running or paused run; a finished one is refused.</summary>
     private static async Task<object> CancelAsync(IRunBroker runs, Request request, TextWriter error, CancellationToken ct)
     {
         var runId = request.RunId!.Value;
@@ -263,9 +184,7 @@ public static partial class PipelinesVerb
         return new { runs };
     }
 
-    /// <summary>Lists the host lanes the work items use, with each lane's pause and its host's
-    /// pause and Retry-After, read from <c>host_state</c> in one read-only query; the claim honours the host's two for every run kind
-    /// but Post Content Processing, so a lane counts them only when it holds work of another kind (<see cref="PostgresPipelineReportRepository.ReadHostsAsync"/>).</summary>
+    /// <summary>Lists each host lane with its pause and its host's pause and Retry-After.</summary>
     private static async Task<object> HostsAsync(IRunBroker runs, IServiceProvider services, TextWriter error, CancellationToken ct)
     {
         var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
@@ -309,8 +228,7 @@ public static partial class PipelinesVerb
                     + $"{lane.consecutiveFailures} failure(s) in a row" + (lane.lastChallengeType is { Length: > 0 } challenge ? $", last challenge {challenge}" : ""));
         foreach (var group in hosts.GroupBy(lane => lane.host))
         {
-            // The host's pause and Retry-After hold no lane whose work is all Post Content Processing, so a host with only such
-            // lanes prints neither, and a host with some names them.
+            // A lane whose work is all Post Content Processing is exempt from the host's pause and Retry-After.
             string[] exempt = [.. group.Where(lane => !IsHeld(lane.host, lane.lane)).Select(lane => lane.lane)];
             if (exempt.Length == group.Count())
                 continue;
@@ -331,8 +249,7 @@ public static partial class PipelinesVerb
         bool IsHeld(string hostKey, string lane) => heldByHost.GetValueOrDefault((hostKey, lane), true);
     }
 
-    /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>, prints the values it held and names what it
-    /// cleared; a host with no pause in force says so and still exits 0.</summary>
+    /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>.</summary>
     private static async Task<object> UnpauseHostAsync(ScfdEngine engine, Request request, TextWriter error, CancellationToken ct)
     {
         var before = Value(await engine.UnpauseHostAsync(request.Host!, request.Lane, ct));
@@ -443,7 +360,7 @@ public static partial class PipelinesVerb
         return new { pipelineId, schedules = saved.Schedules.OrderBy(schedule => schedule.Type).Select(Describe).ToArray() };
     }
 
-    /// <summary>Spells a row's cadence for the report line: <c>runs every 1h</c>, <c>runs on cron '0 1 * * *' in Asia/Tashkent</c>.</summary>
+    /// <summary>Spells a row's cadence for the report line, such as <c>runs every 1h</c>.</summary>
     private static string Cadence(ScheduleModel schedule) => schedule switch
     {
         { ModeType: ScheduleModeType.Cron } => $"runs on cron '{schedule.Cron}' in {schedule.TimeZone}",
@@ -452,8 +369,7 @@ public static partial class PipelinesVerb
         _ => "runs only when queued",
     };
 
-    /// <summary>Applies the request to a row: <c>--every</c> makes it an interval row, <c>--cron</c> a cron row in <c>--tz</c> (else its
-    /// stored zone), and with neither the row keeps its mode, cron, zone, interval and window; it is on unless <c>--off</c> is given.</summary>
+    /// <summary>Applies the request's cadence and switch to a schedule row.</summary>
     private static ScheduleDeclaration Apply(ScheduleDeclaration row, Request request)
     {
         var cadence = request switch
@@ -466,7 +382,7 @@ public static partial class PipelinesVerb
         return cadence with { IsEnabled = !request.IsOff };
     }
 
-    /// <summary>Sets a capture, check or refresh row through the pipeline update, which carries every other row as stored.</summary>
+    /// <summary>Sets a capture, check or refresh row through the pipeline update.</summary>
     private static async Task<PipelineModel> SaveScheduleAsync(IRegistrationBroker registry, PipelineModel pipeline, WorkType kind,
         Request request, CancellationToken ct)
     {
@@ -482,7 +398,7 @@ public static partial class PipelinesVerb
             new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules }, ct));
     }
 
-    /// <summary>Sets a Post Preview Capture or Post FollowUp Capture stage row as <c>PUT api/pipelines/{id}/stages</c> does, so no other row is touched.</summary>
+    /// <summary>Sets a stage row as <c>PUT api/pipelines/{id}/stages</c> does, touching no other row.</summary>
     private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
         WorkType kind, Request request, CancellationToken ct)
     {
@@ -510,15 +426,14 @@ public static partial class PipelinesVerb
         return Value(await registry.GetPipelineAsync(pipeline.Id, ct));
     }
 
-    /// <summary>Gives a stage with no stored row the batch a run of it would use: the pipeline's page limit for Post Preview Capture, its item
-    /// limit for Post FollowUp Capture, at most the Post FollowUp Capture batch's own limit.</summary>
+    /// <summary>Gives a stage with no stored row the batch a run of it would use.</summary>
     private static PipelineStageOptions DefaultStage(PipelineModel pipeline, WorkType kind) => new()
     {
         BatchSize = kind == WorkType.PostFollowUpCapture
             ? Math.Min(pipeline.Limits.MaxItems ?? 50, PipelineConstants.MaxPostFollowUpCaptureBatch) : pipeline.Limits.MaxPages ?? 10,
     };
 
-    /// <summary>Spells a stage's tuning for the report line: the walk and gap of a Post Preview Capture row, the batch, gap and parallel fetches of a Post FollowUp Capture row.</summary>
+    /// <summary>Spells a stage's tuning for the report line.</summary>
     private static string Settings(WorkType kind, PipelineStageOptions stage)
     {
         string gap = stage.GapMs is { } ms ? $"{ms} ms" : "host pace";
@@ -588,7 +503,7 @@ public static partial class PipelinesVerb
         };
     }
 
-    /// <summary>Reads the pipeline's runs of the last 24 hours (by start, or by queueing when never started) in one read-only query.</summary>
+    /// <summary>Reads the pipeline's runs of the last 24 hours in one read-only query.</summary>
     private static async Task<object> ReadLast24hAsync(IServiceProvider services, Guid pipelineId, CancellationToken ct)
     {
         var since = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-24);
@@ -614,7 +529,7 @@ public static partial class PipelinesVerb
         stage = schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing ? DescribeStage(schedule.Stage) : null,
     };
 
-    /// <summary>Reads a stage row's tuning for the report; an unset walk is <c>resume</c>, an unset gap <c>host</c> and unset parallel fetches 1.</summary>
+    /// <summary>Reads a stage row's tuning for the report.</summary>
     private static object DescribeStage(PipelineStageOptions? stage) => new
     {
         batch = stage?.BatchSize, walkType = Snake(stage?.WalkType ?? DiscoveryWalkType.Resume),
@@ -628,8 +543,7 @@ public static partial class PipelinesVerb
         TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled, Stage = schedule.Stage,
     };
 
-    /// <summary>Reads a duration as the verb spells it: <c>15m</c>, <c>1h</c>, <c>2h30m</c>, with <c>d</c> and <c>s</c> too,
-    /// or a <c>TimeSpan</c> such as <c>01:00:00</c>.</summary>
+    /// <summary>Reads a duration as the verb spells it: <c>15m</c>, <c>2h30m</c> or <c>01:00:00</c>.</summary>
     /// <param name="value">The argument.</param>
     /// <param name="duration">The duration when the argument is one.</param>
     /// <returns>Whether the argument is a duration.</returns>
@@ -671,8 +585,7 @@ public static partial class PipelinesVerb
     private static string Age(TimeSpan age) =>
         age < TimeSpan.FromSeconds(1) ? "0s" : Duration(TimeSpan.FromSeconds(Math.Floor(age.TotalSeconds)));
 
-    /// <summary>Spells a host's stored pause reason as its fetch outcome's camelCase wire value (<c>rateLimited</c>), reading the
-    /// snake_case text or the member name an older writer left; text that names no outcome stays as stored.</summary>
+    /// <summary>Spells a host's stored pause reason as its fetch outcome's camelCase wire value.</summary>
     private static string HostPauseReason(string stored) =>
         SnakeCaseEnum<FetchOutcomeType>.ReadStored(stored) is { } outcome ? Camel(outcome) : stored;
 
@@ -810,7 +723,7 @@ public static partial class PipelinesVerb
             "pace" => seen.IsSubsetOf(["--source", "--ms"]) && request.PostSource is not null && request.Ms is not null,
             "schedule" => seen.IsSubsetOf(["--pipeline", "--kind", "--every", "--cron", "--tz", "--off", "--on", "--walk", "--batch", "--gap-ms", "--parallel"])
                 && request.Pipeline is not null && request.Type is not null
-                // One cadence at most: an interval or a cron with its zone; with neither, --off or --on switches the stored row.
+                // One cadence at most; with neither, --off or --on switches the stored row.
                 && !(seen.Contains("--every") && seen.Contains("--cron")) && (!seen.Contains("--tz") || seen.Contains("--cron"))
                 && !(seen.Contains("--off") && seen.Contains("--on"))
                 && (seen.Contains("--every") || seen.Contains("--cron") || seen.Contains("--off") || seen.Contains("--on"))
@@ -820,8 +733,7 @@ public static partial class PipelinesVerb
         };
     }
 
-    /// <summary>Reads whether the stage flags given belong to the kind: <c>--walk</c> to Post Preview Capture, <c>--batch</c> and
-    /// <c>--parallel</c> to collect, <c>--gap-ms</c> to either.</summary>
+    /// <summary>Reads whether the stage flags given belong to the kind.</summary>
     private static bool HasFlagsFittingKind(WorkType kind, HashSet<string> seen) =>
         (!seen.Contains("--walk") || kind == WorkType.PostPreviewCapture)
         && (!seen.Contains("--batch") || kind == WorkType.PostFollowUpCapture)
@@ -843,7 +755,7 @@ public static partial class PipelinesVerb
         return false;
     }
 
-    /// <summary>Reads <c>--after</c>: a count from 0 to 1000, or <c>default</c>, which is no value of the pipeline's own.</summary>
+    /// <summary>Reads <c>--after</c>: a count from 0 to 1000, or <c>default</c> for no value of its own.</summary>
     private static bool TryParseAfter(string value, out int? after)
     {
         after = null;
@@ -857,7 +769,7 @@ public static partial class PipelinesVerb
         return true;
     }
 
-    /// <summary>Reads <c>--cron</c> as the scheduler does: five fields, or six with seconds, that the SDK cron parser reads.</summary>
+    /// <summary>Reads <c>--cron</c> as the scheduler does.</summary>
     private static bool IsCron(string value)
     {
         int fields = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;

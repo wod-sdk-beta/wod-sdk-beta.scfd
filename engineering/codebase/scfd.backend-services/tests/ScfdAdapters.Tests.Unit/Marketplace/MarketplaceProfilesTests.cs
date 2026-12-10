@@ -16,7 +16,7 @@ namespace ScfdAdapters.Tests.Unit.Marketplace;
 
 public sealed class MarketplaceProfilesTests
 {
-    /// <summary>A post publisher always has a description, so every marketplace site states one the publisher column holds.</summary>
+    /// <summary>Every marketplace site states a publisher description, which a post publisher always has.</summary>
     [Fact]
     public void Sites_ShouldStateADescriptionThatFitsThePublisherColumn()
     {
@@ -31,7 +31,7 @@ public sealed class MarketplaceProfilesTests
             && site.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
     }
 
-    /// <summary>A marketplace source is keyed by its site's publisher key and <c>_website</c>, which the source validator accepts.</summary>
+    /// <summary>A marketplace source key, its publisher key plus <c>_website</c>, passes the validator.</summary>
     [Fact]
     public void Sites_ShouldYieldWebsiteSourceKeysTheValidatorAccepts()
     {

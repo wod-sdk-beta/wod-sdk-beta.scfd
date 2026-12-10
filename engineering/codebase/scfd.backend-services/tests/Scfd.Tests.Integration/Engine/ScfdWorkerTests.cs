@@ -10,8 +10,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Runs the real <see cref="ScfdWorker"/> over the real engine and PostgreSQL, with fixture fetches and a fake clock for
-/// its poll interval, and watches how often it ticks and how many claims it runs at once.</summary>
+/// <summary>The real <see cref="ScfdWorker"/> and engine on a fake clock: how often it ticks and claims.</summary>
 public sealed class ScfdWorkerTests
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(300);
@@ -49,15 +48,14 @@ public sealed class ScfdWorkerTests
             await WaitForAsync(() => clock.Polls >= 2, "the worker to wait on a poll after the claim ended");
             int before = ticks.Created;
 
-            // Each tick opens one scope, so a worker that waits the poll interval ticks once for each interval the clock passes; one
-            // that re-queries the queue at once with no wait ticks again and again while the clock stands still.
+            // Each tick opens one scope, so a worker that waits ticks once per interval; one that does not wait spins.
             for (int round = 1; round <= IdleRounds; round++)
             {
                 clock.Advance(Poll);
                 await WaitForAsync(() => clock.Polls >= 2 + round, $"the worker to wait on poll {2 + round}");
             }
 
-            // A spin takes real time to show: the one real wait of this test, a quiet check on a clock that stands still.
+            // A spin takes real time to show: the one real wait of this test, a quiet check on a stopped clock.
             await Task.Delay(TimeSpan.FromMilliseconds(100));
 
             (ticks.Created - before).Should().Be(IdleRounds, "an idle worker waits the poll interval between its ticks, finished claims or not");
@@ -169,7 +167,7 @@ public sealed class ScfdWorkerTests
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
-        // Every write to a schedule row fails, the scheduler's own fallback included, so each tick's queueing throws as a whole.
+        // Every write to a schedule row fails, the scheduler's own fallback included, so each tick's queueing throws.
         await host.ExecuteAsync("""
             CREATE FUNCTION scfd.fixture_refuse_schedule() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN RAISE EXCEPTION 'fixture: schedules cannot be written'; END $$;
@@ -202,8 +200,7 @@ public sealed class ScfdWorkerTests
 
     private static Task WaitForAsync(Func<bool> done, string what) => WaitForAsync(() => Task.FromResult(done()), what);
 
-    /// <summary>Waits for a condition that DB work or the worker's own ticks settle; the wait itself is real time. A worker clock
-    /// passed in lets one poll interval pass for each check that finds the work undone, so no claim waits on a poll that stands still.</summary>
+    /// <summary>Waits for a condition; a passed worker clock advances one poll interval per check.</summary>
     private static async Task WaitForAsync(Func<Task<bool>> done, string what, FakeTimeProvider? workerClock = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
@@ -217,7 +214,7 @@ public sealed class ScfdWorkerTests
         }
     }
 
-    /// <summary>A fake clock that counts the timers it hands out; the worker starts one for each wait on its poll interval.</summary>
+    /// <summary>A fake clock that counts the timers it hands out, one per wait on the worker's poll interval.</summary>
     private sealed class PollClock() : FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero))
     {
         private int polls;
@@ -233,7 +230,7 @@ public sealed class ScfdWorkerTests
         }
     }
 
-    /// <summary>Counts the scopes the worker opens; it opens one for each tick and one for each claim it runs.</summary>
+    /// <summary>Counts the scopes the worker opens: one per tick and one per claim.</summary>
     private sealed class TickCounter(IServiceScopeFactory inner) : IServiceScopeFactory
     {
         private int created;

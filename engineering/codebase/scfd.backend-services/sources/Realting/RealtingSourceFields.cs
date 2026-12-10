@@ -9,8 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Represents the native fields of a Realting property ad.</summary>
-/// <remarks>Every field the ad shows in its JSON-LD, its location and parameter blocks, its header and its price history has
-/// a typed slot, null when the ad leaves it out. Parameter labels without a typed slot stay in <see cref="Attributes"/>.</remarks>
+/// <remarks>Parameter labels without a typed slot stay in <see cref="Attributes"/>.</remarks>
 public sealed record RealtingSourceFields
 {
     /// <summary>Holds the native schema identifier for Realting ads.</summary>
@@ -56,7 +55,7 @@ public sealed record RealtingSourceFields
     [MaxLength(3)] public string? Currency { get; init; }
     /// <summary>Gets the period label beside the price, such as <c>в месяц</c>.</summary>
     [MaxLength(LabelLimit)] public string? PricePeriodText { get; init; }
-    /// <summary>Gets the header price in each display currency, keyed by ISO code, at the site's rate of the day.</summary>
+    /// <summary>Gets the header price per display currency, keyed by ISO code, at the site's rate of the day.</summary>
     [MaxLength(CurrencyLimit)] public required IReadOnlyDictionary<string, string> PriceByCurrency { get; init; }
     /// <summary>Gets the displayed price per square metre, such as <c>$1 500/м²</c>.</summary>
     [MaxLength(PriceTextLimit)] public string? PricePerSquareMetreText { get; init; }

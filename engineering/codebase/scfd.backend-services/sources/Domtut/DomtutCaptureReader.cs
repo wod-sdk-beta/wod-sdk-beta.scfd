@@ -15,9 +15,8 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
-/// <summary>Ports ListingShelf's Domtut extraction into pure SCFD reading and source-aware availability evidence.</summary>
-/// <remarks>A Domtut listing is a residential-complex page under <c>/nedvizhimost/{slug}</c>. Its key is the numeric post
-/// ID the page carries, not the slug, so a renamed slug keeps the post.</remarks>
+/// <summary>Reads Domtut's catalog and complex pages and checks a listing's availability from its own page.</summary>
+/// <remarks>A listing is a residential-complex page under <c>/nedvizhimost/{slug}</c>, keyed by its post ID.</remarks>
 public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IChallengeDetector
 {
     private const string ParserVersion = "domtut-html@1";
@@ -236,8 +235,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     }
 
     /// <inheritdoc />
-    /// <remarks>Reads Domtut's own HTML only. A Domtut challenge page (its title or challenge form) is a
-    /// <see cref="FetchOutcomeType.Challenge"/> even at 200, so the fetch pauses the host instead of the reader failing the page.</remarks>
+    /// <remarks>A challenge page (title or form) is a <see cref="FetchOutcomeType.Challenge"/> even at 200.</remarks>
     public ChallengeVerdict? Detect(ChallengeProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
@@ -317,7 +315,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         return html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null ? "challenge_element" : null;
     }
 
-    /// <summary>Moves Vue <c>template</c> contents into the document: Domtut hides most listing specs inside them.</summary>
+    /// <summary>Moves Vue <c>template</c> contents into the document, where Domtut hides most listing specs.</summary>
     private static void Expand(IDocument html)
     {
         while (html.QuerySelector("template") is IHtmlTemplateElement template)

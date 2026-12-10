@@ -14,8 +14,7 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Domtut;
 
-/// <summary>Pins the ported Domtut behaviors over trimmed live pages and guards identity, routes and inconclusive
-/// availability.</summary>
+/// <summary>Pins the ported Domtut behaviors over trimmed live pages; guards identity, routes, availability.</summary>
 public sealed class DomtutCaptureReaderTests
 {
     private const string Detail = "https://domtut.uz/nedvizhimost/zhiloj-kompleks-assalom-sohil";

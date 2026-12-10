@@ -4,10 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Testing.Architecture;
 
 namespace Scfd.Sources.Tests.Architecture.Naming;
 
-/// <summary>
-/// Every <c>IEntity</c> type the Sources aggregates assembly holds ends with <c>Entity</c>, singular (entity convention
-/// § Type name). Add an assembly here when another Scfd.Sources.* project starts holding entities.
-/// </summary>
+/// <summary>Every <c>IEntity</c> in the Sources aggregates assembly ends with <c>Entity</c>, singular.</summary>
 public sealed class EntityNamingTests : EntityNamingTestBase
 {
     protected override IEnumerable<Assembly> Assemblies =>

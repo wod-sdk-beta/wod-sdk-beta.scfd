@@ -17,7 +17,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 [Route("api/subscriptions/preview")]
 public sealed class SubscriptionPreviewController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Judges the container's live posts that changed in the window against a selector, saved or not, and writes nothing.</summary>
+    /// <summary>Judges a window's changed live posts against a selector, saved or not, and writes nothing.</summary>
     [HttpPost]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> Preview([FromBody] SubscriptionPreviewRequest request, CancellationToken ct)

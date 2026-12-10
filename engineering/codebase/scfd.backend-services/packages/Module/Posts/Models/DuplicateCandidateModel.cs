@@ -2,8 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 
-/// <summary>Represents a link that may be the reference of another: its reading and whether its projection hash equals the checked
-/// link's.</summary>
+/// <summary>Represents a link that may be another's reference, with its reading and projection-hash match.</summary>
 internal sealed record DuplicateCandidateModel
 {
     /// <summary>Gets the candidate link.</summary>

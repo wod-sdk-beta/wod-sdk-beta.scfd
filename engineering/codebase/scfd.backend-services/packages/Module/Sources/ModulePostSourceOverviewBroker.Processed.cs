@@ -21,8 +21,7 @@ using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
-/// <summary>Reads a source's processed posts: the tags answer each post carries and the extraction answer about the same
-/// content, with each answer's cost, latency and token counts from the AI module's inference log.</summary>
+/// <summary>Reads a source's processed posts: tags and extraction answers, priced from the inference log.</summary>
 internal sealed partial class ModulePostSourceOverviewBroker
 {
     /// <summary>The most inference rows read per post revision when matching an answer to its attempt.</summary>
@@ -100,8 +99,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
                 : null,
         };
 
-    /// <summary>Reads the inference log's rows for each post revision the answers name, one read per revision; empty when
-    /// the host composes no inference log.</summary>
+    /// <summary>Reads the inference log's rows per post revision the answers name; empty without a log.</summary>
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(IReadOnlyList<ProcessedPostModel> rows,
         CancellationToken ct)
     {
@@ -124,7 +122,7 @@ internal sealed partial class ModulePostSourceOverviewBroker
     private static IReadOnlyDictionary<Guid, InferenceModel> ById(IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
         subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
 
-    /// <summary>Returns a pass's attempts over the revision its answer is about, oldest first, leaving out eval calls.</summary>
+    /// <summary>Returns a pass's attempts over its answer's revision, oldest first, without eval calls.</summary>
     private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(string useCase, AttemptKeyModel? key,
         IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
         key is not null && subjects.TryGetValue(key.Subject, out var attempts)

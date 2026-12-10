@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Reads the application deadline a named reader records in its <c>schemaOrg.{reader}</c> namespace.</summary>
-/// <remarks>The reader namespace stays as recorded; this only copies a stated date into a typed
-/// <see cref="DateRoleType.Deadline"/>, so a deadline the source does not state never appears.</remarks>
+/// <remarks>It only copies a stated date; the reader namespace stays as recorded.</remarks>
 internal static class ApplicationDeadlines
 {
     /// <summary>Returns the stated application deadline of an Event node, or null when no reader states one.</summary>

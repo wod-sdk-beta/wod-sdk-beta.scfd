@@ -1,6 +1,6 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
-/// <summary>Receives each new or changed ad a pipeline collects; the product's own code, resolved once per run.</summary>
+/// <summary>Receives each new or changed ad a pipeline collects; the product's code, resolved once per run.</summary>
 public interface ISourceCollectionHandler
 {
     /// <summary>Handles one ad; the ad is checkpointed only after this call returns.</summary>

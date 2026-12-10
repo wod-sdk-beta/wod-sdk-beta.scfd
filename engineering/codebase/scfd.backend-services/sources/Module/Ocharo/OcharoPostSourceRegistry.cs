@@ -15,10 +15,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 /// <summary>Represents Ocharo's reviewed source registry.</summary>
 public sealed partial record OcharoPostSourceRegistry
 {
-    // A generic-* key is the key of the generic adapter of one read method from AddScfdReaders(). A source reaches its
-    // adapter by type and read method, never by the profile key: the generic adapter of the source's read method serves
-    // it, unless a named adapter serves its host, and the named one wins. A generic-site channel on a host a named reader
-    // owns therefore runs that reader.
+    // A generic-* key names the generic adapter of one read method; a named adapter serving a host wins over it.
     private static readonly CollectionProfile[] Profiles =
     [
         new("afisha-uz", "Afisha", PostSourceType.Web, PostSourceReadMethod.Page, "web-direct"),
@@ -69,10 +66,9 @@ public sealed partial record OcharoPostSourceRegistry
         }
     }
 
-    /// <summary>Returns the routes <see cref="Routes"/> gives that the instance registers (<see cref="OcharoRegisteredSources.Current"/>
-    /// unless another set is passed): the view the catalog and setup read, while <see cref="Routes"/> keeps returning every route.</summary>
-    /// <param name="includeInstagram">Whether Instagram channels are listed before the registered set filters them.</param>
-    /// <param name="postPublisherIds">The publishers to select, or none for the default channels of every publisher.</param>
+    /// <summary>Returns the registered subset of <see cref="Routes"/>, the view the catalog and setup read.</summary>
+    /// <param name="includeInstagram">Whether Instagram channels are listed before filtering.</param>
+    /// <param name="postPublisherIds">The publishers to select, or none for every publisher's default channels.</param>
     /// <param name="registered">The registered set, or none for the instance's.</param>
     internal IEnumerable<CollectionRoute> RegisteredRoutes(bool includeInstagram, IReadOnlySet<string>? postPublisherIds = null,
         OcharoRegisteredSources? registered = null)
@@ -143,9 +139,7 @@ public sealed partial record OcharoPostSourceRegistry
         }
     }
 
-    /// <summary>Names the address the source of a channel's seed carries: <c>https://www.instagram.com/{username}/</c> for an
-    /// Instagram account, <c>https://t.me/{username}</c> for a Telegram channel, the seed itself for a feed, and the site's root
-    /// for any other web source.</summary>
+    /// <summary>Names the address the source of a channel's seed carries, by the profile's type.</summary>
     /// <param name="profile">The channel's collection profile.</param>
     /// <param name="seed">The channel's pipeline URL.</param>
     /// <param name="url">The source's address when the seed is a valid address for the profile's type.</param>

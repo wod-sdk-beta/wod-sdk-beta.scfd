@@ -13,24 +13,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 
 namespace Scfd.Api.Subjects;
 
-/// <summary>Operates the subject layer: resolves a post, queues stored answers, reads, searches, merges and splits subjects,
-/// lists a subject's posts and a calendar, and reports.</summary>
-/// <remarks>
-///   - <c>resolve --post &lt;id&gt; [--dry-run]</c> binds a post's done extraction answers now; a dry run writes nothing
-///   - <c>backfill [--since &lt;date&gt;] [--limit N]</c> queues posts whose answers have no relation or flag yet
-///   - <c>show --id &lt;id&gt;</c> prints the subject, its occurrences by year and each relation's post, role and source
-///   - <c>search --q &lt;text&gt; [--type event|listing] [--domain &lt;key&gt;] [--limit N]</c> prints subjects whose name
-///     or alias is similar, with their years
-///   - <c>merge --from &lt;id&gt; --into &lt;id&gt;</c> and <c>split --a &lt;id&gt; --b &lt;id&gt;</c> correct subjects
-///   - <c>posts --id &lt;id&gt; [--year N] [--role R] [--limit N] [--cursor C]</c> prints one page of the subject's posts
-///     from every source, newest posted first, as <c>GET api/subjects/{id}/posts</c> does: role, source, link, posted date
-///     and title
-///   - <c>calendar --from &lt;date&gt; --to &lt;date&gt; [--domain &lt;key&gt;] [--type event|listing]</c>
-///     prints the occurrences overlapping the window, predicted ones marked, as <c>GET api/subjects/calendar</c> does
-///   - <c>report</c> prints counts by type, cadence and status and the open unsure flags
-///   - every sub-command prints one JSON line, except <c>show</c>, <c>search</c>, <c>posts</c> and <c>calendar</c>, which
-///     print one JSON document; none prints post text beyond titles
-/// </remarks>
+/// <summary>Operates the subject layer: resolves, queues, reads, merges, splits and reports subjects.</summary>
+/// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Subjects/subjects.md</c>.</remarks>
 public static class SubjectsVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

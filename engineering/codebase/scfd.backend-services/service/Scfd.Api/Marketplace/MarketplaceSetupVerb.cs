@@ -11,31 +11,8 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace Scfd.Api.Marketplace;
 
-/// <summary>Answers <c>marketplace setup|status</c>: the same idempotent setup as <c>POST api/marketplace/{profile}/setup</c>,
-/// run on the deployed host's services, so a platform job provisions a product's listing intake with no operator token.</summary>
-/// <remarks>
-///   - <c>marketplace setup --profile &lt;key&gt; [--schedules] [--run] [--model-processing &lt;mode&gt; | --allow-ai] [--issue-key | --rotate-key]</c>
-///   - <c>--schedules</c> enables the profile's capture and check cadences, on existing pipelines too, keeping a tuned
-///     interval; <c>--run</c> queues one bounded capture run per search for the running worker
-///   - <c>--model-processing off|manual|auto</c> sets that mode on every collected source of the profile, as
-///     <c>ocharo setup --model-processing</c> does: new sources are declared with it and existing ones are updated; without it new
-///     sources are declared <c>off</c> and existing ones keep their mode. Import-only sources stay <c>off</c>
-///   - <c>--allow-ai</c> is the older switch: it opens the collected sources that are <c>off</c> to <c>auto</c>, so a Process
-///     stage or the extraction pass can use them, and leaves a <c>manual</c> or <c>auto</c> one alone; it cannot be combined
-///     with <c>--model-processing</c>
-///   - <c>--issue-key</c> issues the consumer's <c>events:read</c> key when it holds no active one; <c>--rotate-key</c>
-///     revokes its active keys and issues one. The secret goes only into the last stdout line, once; stderr never carries it
-///   - every site setup sets up joins the instance's source catalog (<c>sources catalog</c>) and is turned on; a site the instance
-///     turned off is skipped, and its key (<c>marketplace.olx_uz</c>) is listed under <c>skipped</c>
-///   - stderr carries the report; the last stdout line is one JSON object with the tenant, searches (source,
-///     pipeline and subscription each), the consumer key, queued runs, <c>isWorkerEnabled</c> and the skipped entries; runs queued
-///     on a target whose <c>Scfd:Worker:Enabled</c> is false add a stderr line that they wait for a worker
-///   - <c>marketplace status --profile &lt;key&gt;</c> writes nothing; its last stdout line names each search's cadence,
-///     next due time, latest run of its kind and how many events its subscription's first pull page holds
-///     (<c>events 100+</c> past one page), so a deployed host proves delivery with no consumer key
-///   - exit codes: <c>0</c> done, <c>1</c> refused by setup or a run, nothing to read, or a store error (the host's
-///     <see cref="VerbGuard"/>), <c>2</c> usage
-/// </remarks>
+/// <summary>Answers <c>marketplace setup|status</c>: the idempotent listing-intake setup, run on the host.</summary>
+/// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Provisioning Haven on a target.</remarks>
 public static class MarketplaceSetupVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>

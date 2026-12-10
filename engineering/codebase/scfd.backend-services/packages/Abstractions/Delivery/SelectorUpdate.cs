@@ -13,7 +13,7 @@ public sealed record SelectorUpdate
     public string? UpdatedBy { get; init; }
 }
 
-/// <summary>Represents what a selector change did: the subscription as it stands and what the change window wrote.</summary>
+/// <summary>Represents what a selector change did: the subscription as it stands and what its window wrote.</summary>
 public sealed record SelectorUpdateModel
 {
     /// <summary>Gets the subscription after the change.</summary>

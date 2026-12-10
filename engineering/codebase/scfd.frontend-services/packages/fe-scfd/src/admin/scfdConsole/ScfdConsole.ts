@@ -190,7 +190,7 @@ const ConnectionKey = 'scfd.console.connection';
 const DefaultRefreshMs = 5000;
 /** A watched run the loaded runs lack this long is forgotten. @internal */
 const WatchMissingMs = 10 * 60_000;
-/** How long a refresh read may take before it fails as timed out, so one hung read cannot stall every refresh. @internal */
+/** How long a refresh read may take before it fails as timed out, so a hung read cannot stall the refresh. @internal */
 const ReadTimeoutMs = 15_000;
 
 /** Presents access failures without losing the server's actionable message. @internal */
@@ -213,10 +213,7 @@ function newestFirst(a: RunModel, b: RunModel) {
   return (b.queuedAtUtc ?? '').localeCompare(a.queuedAtUtc ?? '');
 }
 
-/**
- * Creates the console's shared session: the connection, the pool and its data, refreshed on an interval,
- * and every mutation the panels run. Call it from a component's setup; `ScfdConsoleProvider` does.
- */
+/** Creates the console's shared session: connection, pool, data and every mutation; call it from setup. */
 export function createScfdConsole(options: ScfdConsoleOptions) {
   const client = shallowRef<ScfdClient | null>(options.client ?? null);
   const canReadPostProcessing = computed(() => typeof client.value?.listPostProcessing === 'function');
@@ -403,20 +400,14 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     });
   }
 
-  /**
-   * Reports a failed tab read (a next page, a head refresh) as a danger notice. The tab's loader calls it once per
-   * failure episode; a 401 and a cancellation never notify. Without a feedback bus the message lands in `failure`.
-   */
+  /** Reports a failed tab read as a danger notice, once per failure episode; a 401 and a cancellation never notify. */
   function reportReadFailure(title: string, error: ApiFailure) {
     if (error.status === HttpStatus.Unauthorized || error.code === CancelledCode) return;
     if (options.feedback) options.feedback.notify({ tone: NoticeTone.Danger, title, description: failureText(error) });
     else failure.value = message(error);
   }
 
-  /**
-   * Reports each watched run that ended failed or interrupted once, and forgets every run that ended, or that the
-   * loaded runs have lacked for `WatchMissingMs`.
-   */
+  /** Reports each watched run that ended failed or interrupted once, and forgets the ended or missing ones. */
   function reportWatchedRuns() {
     if (!watchedRuns.size) return;
     const now = Date.now();
@@ -517,10 +508,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     subscriptionState.value = result.ok ? ReadState.Ready : failedState(subscriptionState.value);
   }
 
-  /**
-   * Loads a snapshot of the pool; an aborted or replaced connection cannot overwrite newer data. The overview shows as
-   * soon as it arrives, and a read that hangs fails as timed out.
-   */
+  /** Loads a snapshot of the pool; a replaced connection cannot overwrite newer data, and a hung read times out. */
   async function load() {
     const api = client.value;
     if (!api || !ready.value) return;
@@ -638,10 +626,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return inflight;
   }
 
-  /**
-   * Loads the visible registry before showing the workspace. A refused key or sign-in drops the client; any other
-   * failure keeps it, so `retryConnect` can try again without a reload.
-   */
+  /** Loads the visible registry; a refused key or sign-in drops the client, another failure keeps it for a retry. */
   async function initialize() {
     const api = client.value;
     if (!api) return;
@@ -793,11 +778,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     watchedRuns.clear();
   }
 
-  /**
-   * Runs one explicit mutation; repeat clicks cannot issue duplicate requests. Resolves `true` on success. `quiet`
-   * sends no success or failure notice, so the caller shows the outcome inline. A `success` function words the notice
-   * from the answer, and sends none when it returns nothing.
-   */
+  /** Runs one explicit mutation, never twice on repeat clicks; resolves `true` on success; `quiet` sends no notice. */
   async function mutate<T>(
     operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
     success: string | (() => string | undefined),
@@ -984,10 +965,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     };
   }
 
-  /**
-   * Turns a section's collecting on or off. On, a section nobody collects yet gets its own pipeline from the section's
-   * URL, never a typed one; an existing one enables its capture and resumes. Off disables its capture schedule.
-   */
+  /** Turns a section's collecting on or off; on, a section nobody collects gets its own pipeline from its URL. */
   async function setSectionCollecting(postSourceId: string, section: PostSourceSection, on: boolean): Promise<boolean> {
     const existing = pipelines.value.find(
       (pipeline) =>
@@ -1050,10 +1028,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /**
-   * Queues the configured entry stage for each enabled section, including legacy capture. The session watches each
-   * run it starts and reports one that later ends failed.
-   */
+  /** Queues the configured entry stage for each enabled section, including legacy capture. */
   function collectNow(postSourceId: string, options?: ActionOptions) {
     const source = postSourceOf(postSourceId);
     if (source && source.status !== PostSourceStatus.Active) return Promise.resolve(false);
@@ -1076,10 +1051,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /**
-   * Cancels each queued or running run of a source's sections, one after another, as one action: the loaded runs of
-   * its pipelines, and its last collection while that is active and not among them. Resolves `true` once all stopped.
-   */
+  /** Cancels each queued or running run of a source's sections as one action; resolves `true` once all stopped. */
   function stopPostSourceRuns(postSourceId: string, options?: ActionOptions) {
     const active = (status: RunStatus) => status === RunStatus.Queued || status === RunStatus.Running;
     const ids = pipelines.value
@@ -1119,10 +1091,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /**
-   * Turns a catalog entry on or off for this instance. A `new` entry is set up first, so a failure keeps the entry as
-   * it was; `name` words the notice when the catalog is not loaded. Resolves `true` on success.
-   */
+  /** Turns a catalog entry on or off for this instance; a `new` entry is set up first. Resolves `true` on success. */
   async function setCatalogPostSourceTurnedOn(key: string, isTurnedOn: boolean, name?: string) {
     const label = name ?? catalog.value.find((entry) => entry.key === key)?.name ?? key;
     const done = await mutate(

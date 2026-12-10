@@ -4,11 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 namespace Scfd.Collection.Tests.Architecture;
 
-/// <summary>
-/// The Collection family's dependency rule (engineering/development/sources-family.md): the Collection assembly
-/// references the Scfd.Sources.* family, the kernel and core, the ASP.NET framework and the runtime, and nothing else.
-/// It is a reflection rule because it reads assembly references, which a type-level NetArchTest rule cannot see.
-/// </summary>
+/// <summary>Enforces the Collection dependency rule of <c>engineering/development/sources-family.md</c>.</summary>
 public sealed class CollectionDependencyTests
 {
     private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.";

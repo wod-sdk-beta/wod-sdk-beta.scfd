@@ -13,11 +13,21 @@ stop before a provider credit runs out (`engineering/development/ai-operations.m
   `[SinceUtc, now)` when `SinceUtc` is set, which never resets. The log is read up to `now + 1 s`.
 - State (`BudgetCalculator.Classify`): `off` without a `LimitUsd` (or with no log composed), `hard` at spent ≥ limit, `soft` at
   spent ≥ `limit × SoftShare`, else `open`. The projection is spent ÷ elapsed × the window's length, monthly windows only.
+  A reading's amounts are micro-USD with the same figures in USD (four places) beside them; `HasReadFailed` marks a
+  guard that failed closed with no earlier reading, so the spend is unknown, not zero.
 - `ProcessingBudget` is a singleton: it reads the scoped log in a scope of its own, keeps a reading for `RefreshInterval`
-  (one refresh at a time), keeps the last good reading when a read fails, and with none fails closed at `hard`
+  (one refresh at a time; callers that arrive meanwhile wait for it and take its reading), keeps the last good reading when a read fails, and with none fails closed at `hard`
   (`ReadFailed`) when a limit is set. It never throws into a worker and logs each change of state once.
 - Who gates on it: `PostTagsBroker` and `PostExtractionBroker` (`ProcessDueAsync` claims nothing at `hard`; a call takes
   `BudgetReading.Routes` — the last route only at `soft`; an operator `RunAsync` is refused with `Conflict` at `hard`),
   `RentalTermsV2Processor` in `sources/Module` (no model call at `hard`) and `PostReprocessingBroker` (a dry run carries the
   reading). The host reads it through `processing budget` and `GET api/processing/budget`.
-- `AddScfdProcessingBudget()` is called by the tags, extraction and re-run registrations; the host binds the section once.
+- `AddScfdProcessingBudget()` is called by the tags, extraction and re-run registrations; the host binds the section once
+  and validation registers on the first call: `SoftShare` above zero and up to one, `CycleStartDay` 1 to 28. The guard
+  is off without a limit or an inference log; `RefreshInterval` keeps the workers' polling from summing the log per claim.
+- `BudgetReading.Routes` returns every route in order until the soft threshold, then only the last, the cheapest by the
+  host's own ordering; it returns the given routes themselves with one route or when not soft.
+- A gated pass stores, or a stage reports, the camelCase reason `ProcessingBudgetConstants.ExhaustedReason`
+  (`budgetExhausted`) in place of a model call at `hard`; it is the text of the AI failure reason `BudgetExhausted`.
+- One host has one inference log: hosts that share a provider key each count only their own, so their limits must add up
+  to the credit.

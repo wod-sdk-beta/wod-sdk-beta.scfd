@@ -14,7 +14,7 @@ internal static class PipelineRules
             ? RegistrationErrors.Invalid("The post source's permission is denied; nothing may be scheduled over it.")
             : null;
 
-    /// <summary>Returns a new pipeline's state: active over an open or granted source, else waiting for approval.</summary>
+    /// <summary>Returns a new pipeline's state: active over an open or granted source, else pending.</summary>
     public static PipelineStatus InitialState(PostSourcePermission permission) =>
         permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineStatus.Active : PipelineStatus.PendingApproval;
 }

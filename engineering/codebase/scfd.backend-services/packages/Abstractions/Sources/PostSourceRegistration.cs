@@ -7,8 +7,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 public sealed record PostSourceRegistration
 {
     /// <summary>Gets the post source's specification.</summary>
-    /// <remarks>Its <see cref="PostSourceSpec.PostPublisherKey"/> names the publisher the post source is filed under; registration
-    /// refuses a key no code declared a publisher for.</remarks>
+    /// <remarks>Registration refuses an undeclared <see cref="PostSourceSpec.PostPublisherKey"/>.</remarks>
     public required PostSourceSpec Spec { get; init; }
 
     /// <summary>Gets the operator's collecting switch.</summary>

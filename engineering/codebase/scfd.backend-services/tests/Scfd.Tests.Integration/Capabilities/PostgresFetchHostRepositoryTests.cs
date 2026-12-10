@@ -102,8 +102,7 @@ public sealed class PostgresFetchHostRepositoryTests
                 index = starts.Count;
             }
 
-            // The first reply waits for the second request to start, so the two overlap in flight; with the lock held through a
-            // request the second could never start while the first waits.
+            // The first reply waits for the second request to start, so the two overlap in flight.
             if (index == 1)
             {
                 firstStarted.TrySetResult();

@@ -5,8 +5,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
 
 namespace Scfd.Tests.Unit.Budget;
 
-/// <summary>The spend guard's arithmetic: the state at a spend, the monthly and one-off windows, the projection and the
-/// reading's wire form.</summary>
+/// <summary>The spend guard's arithmetic: state at a spend, monthly/one-off windows, projection, wire form.</summary>
 public sealed class BudgetCalculatorTests
 {
     private static readonly DateTimeOffset Nov19 = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);

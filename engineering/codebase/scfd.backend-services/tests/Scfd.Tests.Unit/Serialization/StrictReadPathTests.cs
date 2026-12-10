@@ -8,8 +8,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace Scfd.Tests.Unit.Serialization;
 
-/// <summary>Each read beside a schema, and each lenient stored read with a fallback, takes the one-name value and refuses the
-/// comma-combined one on the path it already had for an unreadable value.</summary>
+/// <summary>Each strict and lenient stored read takes a one-name enum value and refuses a comma-combined one.</summary>
 public sealed class StrictReadPathTests
 {
     [Fact]

@@ -12,9 +12,7 @@ using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
-/// <summary>The rule "every source belongs to a publisher, even a lone one", for the sources the Ocharo registry sets up
-/// (<c>engineering/development/source-catalog.md</c> § Every source has a publisher). Sources added at runtime, such as a
-/// user's own feed, are outside it.</summary>
+/// <summary>The rule "every source belongs to a publisher" for the sources the Ocharo registry sets up.</summary>
 public sealed class OcharoPostPublisherRuleTests
 {
     [Fact]
@@ -142,7 +140,7 @@ public sealed class OcharoPostPublisherRuleTests
 
     private static IReadOnlySet<string> AllPublisherIds(OcharoPostSourceRegistry registry) => registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>Lists the registry routes whose publisher declares no usable name, as <c>publisher/channel (seed)</c>.</summary>
+    /// <summary>Lists the routes whose publisher declares no usable name, as <c>publisher/channel (seed)</c>.</summary>
     private static string[] WithoutPublisher(OcharoPostSourceRegistry registry) =>
     [
         .. registry.Routes(includeInstagram: true, AllPublisherIds(registry))

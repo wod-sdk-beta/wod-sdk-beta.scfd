@@ -13,7 +13,7 @@ using FetchResponse = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Fetching.FetchResponse;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Verifies the failed-run count and the automatic turn-off of a pipeline's collecting schedules over the real engine.</summary>
+/// <summary>A pipeline's failed-run count and the automatic turn-off of its collecting schedules.</summary>
 public sealed class PipelineAutoOffTests
 {
     private const string Root = "https://mstar.uz/sitemap.xml";

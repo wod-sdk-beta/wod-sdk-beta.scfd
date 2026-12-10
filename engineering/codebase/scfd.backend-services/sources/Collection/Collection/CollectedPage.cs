@@ -1,9 +1,9 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
 
-/// <summary>Represents what a collector made of one page: the reader's result, or the outcome that stopped it.</summary>
+/// <summary>Represents what a collector made of one page: the reader's result or the stopping outcome.</summary>
 public sealed record CollectedPage
 {
-    /// <summary>Gets the page's outcome; <see cref="FetchOutcomeType.Ok"/> when <see cref="Read"/> holds the reader's result.</summary>
+    /// <summary>Gets the page's outcome; <c>Ok</c> when <see cref="Read"/> holds the reader's result.</summary>
     public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the page as it was read, when the host answered.</summary>

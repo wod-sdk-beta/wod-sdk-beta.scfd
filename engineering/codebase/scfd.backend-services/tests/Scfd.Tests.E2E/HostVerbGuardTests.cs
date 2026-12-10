@@ -7,9 +7,7 @@ using Scfd.Api.Configurations;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The deployed host's <see cref="VerbGuard"/>: a first word that names no verb exits 2 with the verb list and builds no
-/// host, <c>help</c> lists the verbs, a host setting or no argument still serves, and a host verb's store error exits 1 with one
-/// line while a cancelled verb exits 130.</summary>
+/// <summary>The deployed host's <see cref="VerbGuard"/>: unknown verbs, <c>help</c>, serving and exit codes.</summary>
 public sealed class HostVerbGuardTests
 {
     /// <summary>Holds a database nothing listens on, so a verb that reads the store fails at once.</summary>
@@ -140,6 +138,6 @@ public sealed class HostVerbGuardTests
         return (exit, output.ToString(), error.ToString(), isBuilt);
     }
 
-    /// <summary>Thrown where a serving boot would configure the HTTP host, so a test sees the boot without a listener.</summary>
+    /// <summary>Thrown where a serving boot configures the HTTP host, so a test sees the boot, no listener.</summary>
     private sealed class ServedException() : Exception("The host went on to serve.");
 }

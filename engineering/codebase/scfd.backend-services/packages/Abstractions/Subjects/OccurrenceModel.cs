@@ -27,7 +27,7 @@ public sealed record OccurrenceModel
     /// <summary>Gets whether the cadence predicted it and no source has announced it yet.</summary>
     public bool IsPredicted { get; init; }
 
-    /// <summary>Gets its status: <c>scheduled</c>, <c>cancelled</c>, <c>postponed</c>, <c>held</c> or <c>unknown</c>.</summary>
+    /// <summary>Gets its status.</summary>
     public required OccurrenceStatus Status { get; init; }
 
     /// <summary>Gets where it takes place, when known.</summary>

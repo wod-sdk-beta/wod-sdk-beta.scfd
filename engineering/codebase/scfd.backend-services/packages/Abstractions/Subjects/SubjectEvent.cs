@@ -3,8 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents a change to a subject and its occurrence in the subject feed.</summary>
-/// <remarks>The feed is at least once with no global order beyond the log's; a consumer deduplicates on
-/// <see cref="EventId"/> and, to rebuild a subject, reads it again with <c>GetAsync</c>. It never carries post text.</remarks>
+/// <remarks>At least once: deduplicate on <see cref="EventId"/>, rebuild a subject with <c>GetAsync</c>.</remarks>
 public sealed record SubjectEvent
 {
     /// <summary>Gets the event's id, stable across replays.</summary>
@@ -41,14 +40,13 @@ public sealed record SubjectEvent
     /// <summary>Gets the occurrence's state after the change; for <c>occurrence.removed</c>, its last state.</summary>
     public OccurrenceModel? Occurrence { get; init; }
 
-    /// <summary>Gets the occurrence's state before an <c>occurrence.updated</c> or <c>occurrence.confirmed</c>.</summary>
+    /// <summary>Gets the state before an <c>occurrence.updated</c> or <c>occurrence.confirmed</c>.</summary>
     public OccurrenceModel? Previous { get; init; }
 
-    /// <summary>Gets what changed: <c>dates</c>, <c>status</c> or <c>place</c> of an occurrence; <c>status</c>,
-    /// <c>cadence</c> or <c>price</c> of a subject.</summary>
+    /// <summary>Gets what changed, as <see cref="SubjectEventUpdateType"/> values.</summary>
     public IReadOnlyList<SubjectEventUpdateType> Updates { get; init; } = [];
 
-    /// <summary>Gets the subject a merge folded this one into, or the one a split keeps it apart from.</summary>
+    /// <summary>Gets the subject a merge folded this one into, or a split keeps apart.</summary>
     public Guid? RelatedSubjectId { get; init; }
 
     /// <summary>Gets the predicted occurrence an <c>occurrence.predicted</c> replaces.</summary>

@@ -32,3 +32,128 @@ off|manual|auto`; `isAiAllowed` is the alias that opens `off` sources to `auto`)
 selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being created beside it until they retire.
 
 Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or example capability.
+
+## Ocharo setup
+
+- `OcharoPostSourceProvisioner.EnsureAsync` creates missing registry rows and filtered subscriptions; repeat calls reuse
+  identities. Run it through one operator host at a time: the registry rejects conflicting creates.
+- DI builds the provisioner (internal, since publishers are declared inside the host only) from the registry, the host's
+  `IPostSourceDeclarations`, `IDeliveryBroker`, the instance's `IPostSourceCatalogRecords` (or none) and
+  `OcharoRegisteredSources` (or `Current`).
+- Cadences start disabled unless `enableSchedules`; a request also switches on the registry cadences of pipelines that
+  already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
+  The channel's profile gives the capture cadence (four daily windows on a cron by default); the check runs every 24 hours.
+- A source with no publisher joins its post publisher, keyed and named as the registry has it, and a source with no display
+  name gets one; a publisher or name an operator set is kept.
+- `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
+  same shared pool, such as an isolation probe.
+- `modelProcessing` sets the mode of every selected source: a new source is declared with it and an existing one is
+  updated. Without it a new source is declared `Off` and an existing source keeps its mode, so a source an operator
+  switched to `manual` or `auto` never makes a later setup refuse.
+- `selector` binds the shipped selector file to the instance's post publishers and creates the tenant's `ocharo-events`
+  subscription over it, live from now on; one that exists, whatever its state short of archived, is kept as it is so a
+  client's edits survive. A file that lists its publishers needs every one to have a post publisher, so a selected setup
+  that skips one refuses before the subscription is touched; a file that follows the registry binds every provisioned
+  publisher and refuses only when there is none.
+- `selectorReset` puts the file's selector back on an existing subscription as a selector change by `ocharo setup` and
+  requires `selector`; an equal selector keeps the current version.
+- Only registered sources are set up (`OcharoRegisteredSources`): a publisher or channel type outside the set is no
+  collector, and naming its publisher is refused as an unavailable one.
+- With the catalog records every publisher entry setup sets up is stamped on its sources and turned on (`setup`). A setup
+  that names no publisher skips the entries the instance turned off, lists their keys in `OcharoSetup.Skipped` and leaves
+  them off; naming a publisher (`postPublisherIds`) turns that entry on even when it was off. `recordCatalog` false leaves
+  the stamping and the record to the caller, as the catalog's own set-up does.
+- Status reads what setup owns on a target and writes nothing: the tenant and each selected channel's pipeline with its
+  schedules. A tenant setup has not created answers `NotFound`; a channel without a pipeline reads as a row with no
+  pipeline. With no publishers selected it lists every default channel and every other channel a selected setup provisioned,
+  such as CAEx's calendar.
+- A source's console name: a site by its host without `www.`, a Telegram channel by its `@username`, an Instagram account
+  by its username, a feed by its host.
+- A channel's source specification takes the profile's type and read method at the address `TryReadUrl` reads from the
+  seed: `https://www.instagram.com/{username}/` for an Instagram account, `https://t.me/{username}` for a Telegram channel,
+  the seed itself for a feed, the site's root for any other web source.
+- The stored source of a specification is the one with its key, else the one at its address, else a web source at the same
+  host read the same way, which is the site's source however many channels share it.
+- A generic route key (`generic-feed`, `generic-page`, `generic-site`) names the generic adapter of one read method from
+  `AddScfdReaders()`. A source reaches its adapter by type and read method, never by the profile key: the generic adapter of
+  the source's read method serves it, unless a named adapter serves its host, and the named one wins, so a `generic-site`
+  channel on a host a named reader owns runs that reader.
+- `ScheduleProvisioning` enables profile cadences while keeping the section's staged path and operator settings; an existing
+  capture row on a staged section stays disabled so it can be reused later, and a pipeline whose schedules went off
+  automatically (`PipelineModel.AutoOff`) gets none and stays as it is until an operator turns a row back on.
+
+## Ocharo selector and filters
+
+- `OcharoSelector.Resolve` binds the selector file to the Ocharo container's post publishers, matching a publisher by its
+  key (the registry's publisher id), never by name; every resolved reference carries the registry's `postPublisher` ID and
+  `sourceName`.
+- A listed selector binds the publishers `PostSources` lists, in that order, and answers a validation error naming the first
+  one the container lacks. A selector that follows the whole registry binds every provisioned publisher in registry rank
+  order, uses any listed entries as per-publisher context overrides, skips a listed one that is not provisioned and answers
+  a validation error when the container holds none.
+- `ocharo-relevance-v1` selects what `ocharo-fashion-v1` selects plus an event the model tagged under `style-fashion`: the
+  post carries tier `SmallModel` tags `type:event` and `domain:style-fashion`, each scored at `MinConfidence` (0.5) or above.
+  The tags overlay writes every ancestor of a node, so a post tagged `style-fashion/womens-fashion` carries
+  `domain:style-fashion` too.
+- The model's confidence is the score every tag of its answer carries; a rule's tag (tier `Rules`) carries none and never
+  counts. With tagging off no post carries a model tag, so the filter selects exactly what the rules select.
+- Another product's pair, such as Haven's `listing` + `real-estate`, stays out of Ocharo's feed.
+- The key stays `ocharo-relevance-v1`, which stored subscriptions reference.
+
+## Marketplace setup
+
+- `MarketplaceProvisioner.EnsureAsync` creates what the profile names and is missing, for the registered sites only: a search
+  on a site outside the set is left alone. Schedules start disabled unless requested; a request also switches on the
+  profile's cadences of pipelines that already exist, keeping an operator-tuned interval.
+- Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
+  rejects conflicting creates.
+- Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source, new or
+  existing, as `ocharo setup --model-processing` does, and without it an existing source keeps its mode. `allowAi` alone is
+  the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
+  `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their submitter-consent posture and mode.
+- `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and
+  its entry turns on even when it was off; none sets up the whole profile. A whole-profile setup skips the entries the
+  instance turned off and lists them in `MarketplaceSetup.Skipped`.
+- `recordCatalog` stamps the instance's catalog key on the sources setup sets up and turns their entries on (`setup`); false
+  leaves both to the caller, as the catalog's own set-up does. Without the catalog records setup neither stamps nor skips.
+- A site's source: created or reused, named and grouped for the console; an operator's name or publisher is kept, and a
+  collected source takes the requested model-processing mode. The stored source is the one with the site's source key, else
+  the web source at the site's host that is read the same way and is import-only exactly when the site is.
+- An import-only site's source sits at `/import`, so it does not share an address with the collection source of the same host;
+  its permission is restricted, any other site's open.
+- Status reads what setup owns for a profile and writes nothing: a tenant setup has not created answers `NotFound`; a search
+  without a pipeline reads as a row with no pipeline.
+- The consumer's `events:read` key is issued or rotated as `keys` asks; setup reports the newest active one, with its secret
+  only when this call issued it.
+- `MarketplaceProfile.Limits`: a run's page count includes every ad detail it reads, so `MaxPages` is the items plus a few
+  search pages; `MaxItems` is what bounds a run. An OLX search page weighs about 2 MB.
+- `MarketplaceListingFilter` delivers listings only: a search page, an article or an unrecognised post stays out. Lifecycle
+  events of a post the subscription already received (`link.state`, merges) pass regardless, as for every filter; a revision
+  that only adds or changes the post's tags, whatever wrote them (a section's implied tags, a model answer), raises no
+  `post.changed`, since the subscriber reads the listing, not Layer 1.
+- `MarketplaceProfiles.Haven` (`rent-res`): category slugs as OLX's own category tree names them (read
+  2026-11-14). Haven v1.0 read every Tashkent apartment and ListingShelf the same category; rent-only categories leave sales
+  out before classification.
+- `MarketplaceProfiles.Listings` (`listings`) is a local sample for a schema analysis of the posts' own fields, with no AI:
+  every catalog of OLX, Joymee, HATA, Realting, Realt24, SalomUy, Etagi and Immo, rent and sale where the site has both;
+  Uybor is left out while its route changes.
+- The sample is collected in two stages per search. Registration caps a run's pages at 100, and a capture run counts every ad
+  it reads as a page, so a capture run never reaches 500 ads: a Post Preview Capture run (catalog pages only, bounded by
+  `MaxRequests`; 80 pages hold at least 500 ads on every catalog, Joymee's eight a page included), then a Post FollowUp
+  Capture run that reads `MaxItems` (500, the batch cap) pending ads. Immo's apartment catalog yields its ads on the catalog
+  pages, so its preview run saves them directly; Etagi's rent catalog holds 74 ads, so its sale search carries the source.
+  Budgets allow a 500-ad run at a five-second pace on a host two searches share.
+- A site with an import-only and a collected source gives each its own source-key suffix (`{site key}_{suffix}`), so the two
+  keys differ.
+
+## Rental terms
+
+- `RentalTermsDefinition` names the versioned OLX rental-terms use case; the answer types, their wire options and the evidence
+  check live in the module's `PostExtraction` lane, which embeds the same terms in `extract-listing`.
+- `RentalTermsV2Processor` keeps the checked answer of a link whose description did not change (a price or photo edit) under
+  the same route and prompt, so a newer capture does not pay the model again.
+- The spend guard (`Scfd:Processing:Budget`), when the host composes it, stops the model call at its limit and the stage
+  reports its unavailable outcome, so a later run retries once the window resets.
+- The shared cache only validates schema; the evidence-checked result is stored and reused in SCFD.
+- A result names the description it answers by the lowercase hex SHA-256 of the whole saved text, not only the part sent to
+  the model, as the evidence check reads both.

@@ -25,9 +25,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
 
 namespace Scfd.Tests.Integration.Delivery;
 
-/// <summary>Selector subscriptions over PostgreSQL: subscribe and backfill, the verdict each write carries, the change
-/// window on the same cursor, the state machine, and the rendered payload. Posts carry their Layer 1 tags in the capture's
-/// envelope, which a post without a stored answer keeps as resolved; <c>TagsHost</c> runs the real answer path.</summary>
+/// <summary>Selector subscriptions over PostgreSQL: backfill, verdicts, the change window and the payload.</summary>
 [Collection("Post delivery transactions")]
 public sealed class SelectorDeliveryTests
 {
@@ -342,8 +340,7 @@ public sealed class SelectorDeliveryTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
     }
 
-    // The window, rule, ref, changer, channel, unknown and archived refusals run in SelectorDeliveryConformance; taxonomy
-    // existence is the module's alone, so it stays here.
+    // Other refusals run in SelectorDeliveryConformance; taxonomy existence is the module's alone, so it stays here.
     [Fact]
     public async Task SetSelector_ShouldRefuseUnknownTaxonomyKeys()
     {
@@ -517,7 +514,7 @@ public sealed class SelectorDeliveryTests
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
-    /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as the Layer 1 answer; none leaves it untagged.</summary>
+    /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? postSourceId = null, string domain = "mstar.uz") =>
         PostHost.Value(await host.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged($"Title of {key}", text, tags ?? [])));
@@ -569,10 +566,10 @@ public sealed class SelectorDeliveryTests
         public async ValueTask DisposeAsync() { await scope.DisposeAsync(); await provider.DisposeAsync(); }
     }
 
-    /// <summary>One call a hook saw: the subscription, the window, and the selector version the store held when it ran.</summary>
+    /// <summary>One call a hook saw: the subscription, the window, and the selector version the store held.</summary>
     private sealed record HookCall(Guid SubscriptionId, DateTimeOffset? Window, int? StoredVersion);
 
-    /// <summary>Records each call with the selector version a separate connection reads, so it proves the change committed first.</summary>
+    /// <summary>Records each call with the selector version a separate connection reads: committed first.</summary>
     private sealed class RecordingHook(string connectionString, bool fail = false) : ISelectorUpdateHook
     {
         internal List<HookCall> Calls { get; } = [];

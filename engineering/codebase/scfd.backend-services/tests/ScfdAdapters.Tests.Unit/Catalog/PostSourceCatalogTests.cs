@@ -12,8 +12,7 @@ using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.
 
 namespace ScfdAdapters.Tests.Unit.Catalog;
 
-/// <summary>The catalogs the image ships to an instance: the Ocharo registry's collectible publishers and the marketplace sites,
-/// and how setup treats an entry the instance turned off.</summary>
+/// <summary>The catalogs the image ships to an instance, and how setup treats an entry turned off.</summary>
 public sealed class PostSourceCatalogTests
 {
     [Fact]

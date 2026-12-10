@@ -20,7 +20,7 @@ public static class PostSourceScopeSchemas
         }),
     });
 
-    /// <summary>Describes a saved URL and string query overrides; an optional URL permits whole-source discovery.</summary>
+    /// <summary>Describes a saved URL and string query overrides; no URL discovers the whole source.</summary>
     /// <param name="description">The adapter's public URL guidance.</param>
     /// <param name="required">Whether this adapter requires an explicit URL.</param>
     public static JsonElement WebUrl(string description, bool required = true) => JsonSerializer.SerializeToElement(new

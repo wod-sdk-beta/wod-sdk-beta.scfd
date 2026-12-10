@@ -25,12 +25,12 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   payload carries no relevance verdict (`engineering/development/post-tags.md` § No relevance verdict)
 - `starts` and `ends` carry `certainty`: `stated`, or `estimated` for a date the extraction pass estimated (S17)
 - `titles` lists the English title the post-tags pass wrote (`Extras.postTags.titleEn`) as
-  `{ text, language: "en", machine: true }` right after `title`; the property is absent when the post has none
+  `{ text, language: "en", machine: true }` right after `title`; the property is absent, never empty, when the post has none, so a post without tags keeps its earlier bytes
 - dates retain stated year/month/day/time precision and offset. Invalid or relative dates remain unresolved
 - an application deadline a named reader states in its namespace (`schemaOrg.craftfair.applicationDeadline`,
   `schemaOrg.uzexpocentre.applicationDeadline`, `schemaOrg.afisha.applicationDeadlineEvidence.date`) becomes a
   `DateRoleType.Deadline` date with its precision, raw text and `CallStatus` (Craftfair's status badge: `closed` or `open`,
-  else `unknown`) since `rules@5`; the namespace stays untouched (`ApplicationDeadlines`)
+  else `unknown`) since `rules@5`; the namespace stays untouched and a deadline the source does not state never appears (`ApplicationDeadlines`)
 - the mapping's `deadlines` lists `{ kind: application, value, precision, raw, status }` per stated deadline, `[]` when
   none; an envelope from before `rules@5` reads them from its stored namespace
 - prices retain stated currency and amount, range or free status; absence never becomes zero
@@ -42,6 +42,13 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   objects and arrays are walked, other values ignored); the author name and each attribute value go in on their own
   line, so two of them never join into one number. `Author`, `Title` and `Text` keep what they hold. The listing prompt never renders the author name or the
   contacts, and `PhoneScrub` still scrubs the title and text it renders
+- `EventSchemaMapper.Map` returns null for a post that is not an event; the payload keeps nulls, so an absent value reads as an explicit
+  null, and lists the schema, `title`, `titles`, description, dates with certainty, `deadlines`, organizer, place, offers, source
+  structure, `kind` and the `mapping` stamp that names the versions which produced it
+- `ListingFieldMaps` holds the host's `IListingFieldMap` maps keyed by source-fields schema: a host collects every source adapter that
+  implements it and every map registered on its own, a later map for the same schema wins, and a post whose schema no map names has
+  no listing facts, attribute lines or seller; a post's map is the one its `source` extra's string `schema` names, provided its
+  `fields` is an object. `ListingSchemaMapper` projects through that map and names no site
 - language rules use explicit page/feed locale first, then script and small Uzbek/English lexicons; uncertain text stays `und`
 - requesting an AI tier reports `ai_skipped:capability_unavailable`; no model service is called
 

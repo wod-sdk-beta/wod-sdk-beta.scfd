@@ -2,25 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Replaces phone numbers in a post's words with <c>[phone]</c> before any prompt renders them, so no model call and no
-/// stored prompt holds a number a person could call.</summary>
-/// <remarks>
-///   - one helper for every pass that renders a post's <c>title</c> and <c>text</c> (<c>post-tags</c>, <c>extract-event</c>,
-///     <c>extract-listing</c>) and for the text its quotes are checked against, so a quote and its source agree
-///   - a number with a plus sign (<c>+998 90 123-45-67</c>, <c>+7 (999) 123 45 67</c>, any <c>+</c> number of 7 to 15 digits; a
-///     <c>+998</c> number is its first 12 digits), and a run of 9 to 12 digits with single separators between them
-///     (<c>90 123 45 67</c>, <c>998 90 123 45 67</c>, <c>(90) 123-45-67</c>, <c>8 (900) 123-45-67</c>); a bare run counts when it
-///     has 9 digits and starts with an Uzbek operator or city code, 11 and starts with 7 or 8, or 12 and starts with 998
-///   - a 9-digit number whose first two digits are an Uzbek operator code (20, 33, 50, 55, 61, 62, 65, 66, 67, 69, 70 to 79, 88,
-///     90, 91, 93, 94, 95, 97, 98, 99) is a phone with no cue word, written plain or grouped by spaces, hyphens, dots or
-///     brackets, a thousand grouping included (<c>901234567</c>, <c>901 234 567</c>, <c>90.123.45.67</c>), unless a currency or unit word or symbol follows within 3 characters (<c>сум</c>, <c>so'm</c>,
-///     <c>$</c>, <c>у.е.</c>, <c>м2</c>, <c>кв</c>) or the digits are a round price (<c>650 000 000</c>)
-///   - what stays: prices in thousand groups (<c>150 000 000</c>, <c>1.200.000.000</c>) and bare prices with six or more trailing
-///     zeros, a run followed by a currency or unit, years, areas, floors, dates, and a lone digit that follows a number
-///     (<c>90 123 45 67 2 комнаты</c> keeps its <c>2</c>); any other thousand-grouped run is a phone only right after a word that
-///     asks for a call (<c>тел</c>, <c>tel</c>, <c>whatsapp</c>, <c>звоните</c>)
-///   - a heuristic: a run that fits none of these is left alone, and the output check still removes a contact from a stored value
-/// </remarks>
+/// <summary>Replaces phone numbers in a post's words with <c>[phone]</c> before any prompt renders them.</summary>
+/// <remarks>Described in <c>engineering/development/post-tags.md</c> § Phone scrub.</remarks>
 internal static partial class PhoneScrub
 {
     /// <summary>The text a phone number becomes.</summary>
@@ -34,8 +17,7 @@ internal static partial class PhoneScrub
     private const int CueWindow = 24;
     private const int QuantityWindow = 16;
 
-    /// <summary>Returns <paramref name="text"/> with every phone number replaced by <see cref="Placeholder"/>; a text with none
-    /// comes back unchanged, and null or empty comes back as it is.</summary>
+    /// <summary>Returns <paramref name="text"/> with phone numbers replaced by <see cref="Placeholder"/>.</summary>
     /// <param name="text">The post's title or text, or another line a prompt receives.</param>
     internal static string? Apply(string? text)
     {
@@ -93,7 +75,7 @@ internal static partial class PhoneScrub
             && groups[^1].Length >= 2 && groups[0].Length <= 4 && groups.Length <= 6;
     }
 
-    /// <summary>Whether the digits are a 9-digit Uzbek mobile or city number: an operator code, and not a round price.</summary>
+    /// <summary>Whether the digits are a 9-digit Uzbek mobile or city number that is not a round price.</summary>
     private static bool IsUzbekMobile(string digits) => digits.Length == 9 && OperatorCode().IsMatch(digits) && !PriceLike().IsMatch(digits);
 
     private static bool IsBarePhone(string digits) => digits.Length switch
@@ -110,13 +92,13 @@ internal static partial class PhoneScrub
         return Cue().IsMatch(input.AsSpan(start, index - start));
     }
 
-    /// <summary>Whether a currency or unit word or symbol follows within 3 characters of the number: a quantity, not a phone.</summary>
+    /// <summary>Whether a currency or unit word or symbol follows within 3 characters of the number.</summary>
     private static bool HasFollowingQuantity(string input, int end) =>
         Quantity().IsMatch(input.AsSpan(end, Math.Min(QuantityWindow, input.Length - end)));
 
     private static bool IsThousandGrouped(string value) => ThousandShape().IsMatch(value.Replace("(", "").Replace(")", "").Trim());
 
-    /// <summary>Splits off the lone digits that trail a number (<c>90 123 45 67 2</c>) while 9 digits or more remain.</summary>
+    /// <summary>Splits off lone trailing digits (<c>90 123 45 67 2</c>) while 9 digits or more remain.</summary>
     private static (string Core, string Tail) TrimTail(string value)
     {
         string core = value;
@@ -145,8 +127,7 @@ internal static partial class PhoneScrub
     [GeneratedRegex(@"(?<![\w+])\+[ \t ]*\(?\d[\d \t \-.()]{5,20}\d", RegexOptions.CultureInvariant)]
     private static partial Regex Plus();
 
-    // A digit run with at most two separator characters (space, tab, hyphen, dot, parentheses) between digits; never glued to a
-    // longer number, a plus-number or a decimal.
+    // A digit run with at most two separators between digits, never glued to a longer number, plus-number or decimal.
     [GeneratedRegex(@"(?<![\d+])(?<![\d][.,])\(?\d(?:[ \t  \-.()]{0,2}\d){6,15}(?![\d]|[.,]\d)", RegexOptions.CultureInvariant)]
     private static partial Regex Run();
 
@@ -166,7 +147,7 @@ internal static partial class PhoneScrub
     [GeneratedRegex(@"^(?:20|33|50|55|6[125679]|7[0-9]|88|9[013-5789])\d{7}$", RegexOptions.CultureInvariant)]
     private static partial Regex OperatorCode();
 
-    // A currency or unit that follows a number within 3 separator characters: сум, so'm, sum, uzs, у.е., $, usd, м2, м², кв.
+    // A currency or unit word or symbol after a number, within 3 separator characters.
     [GeneratedRegex(@"^[ \t\u00a0.,:/\-]{0,3}(?:(?:сум|сўм|so['’‘ʻʼ`]?m|sum|uzs|usd|долл|dollar|eur)\p{L}*|(?:у\.?\s?е|y\.?\s?e)(?!\p{L})|\$|€|[мm]\s?[2²]|(?:кв|kv|sqm)(?:\.|(?!\p{L})))",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Quantity();

@@ -5,30 +5,25 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Runs Layer 2 extraction: parses a tagged post's fields into one canonical shape per subject type through the
-/// shared AI runner, keeps only evidence-backed values and stores each answer per post, content and use case. It never
-/// writes the post; the subject layer reads the stored answers.</summary>
+/// <summary>Runs Layer 2 extraction: parses a tagged post's fields into one shape per subject type.</summary>
+/// <remarks>It never writes the post; the subject layer reads the stored answers.</remarks>
 public interface IPostExtractionBroker
 {
-    /// <summary>Extracts one post now with the use case of its tagged subject type, whatever demand or the queue holds; a
-    /// dry run calls the model and stores nothing.</summary>
+    /// <summary>Extracts one post now, whatever the demand holds; a dry run stores nothing.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="dryRun">Whether to skip storing the answer.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The run; a failure when the post does not exist, its sources do not allow AI, its current title and text
-    /// have no done tags naming an event or a listing, or no AI runner is composed.</returns>
+    /// <returns>The run; a failure when the post, its done tags or the AI runner is missing.</returns>
     Task<Result<PostExtractionRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Queues stored posts whose current tags match a wanted pair and have no done answer: the backfill a new
-    /// wanted pair needs.</summary>
+    /// <summary>Queues stored posts whose current tags match a wanted pair and have no done answer.</summary>
     /// <remarks>Request 1–100,000 extractions. The most recently changed posts are queued first.</remarks>
     /// <param name="request">Which posts.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The number of extractions queued or re-armed.</returns>
     Task<Result<int>> BackfillAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Counts answers per use case by status and relation role, flags by proposed value, the queue, and each use
-    /// case's cost and latency from the inference log; never post text.</summary>
+    /// <summary>Counts answers, the queue, cost and latency per use case; never post text.</summary>
     /// <param name="sinceUtc">The earliest answer to count; seven days back when omitted.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<PostExtractionReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default);
@@ -72,8 +67,7 @@ public sealed record PostExtractionRunModel
     /// <summary>Gets whether the answer was stored.</summary>
     public bool IsStored { get; init; }
 
-    /// <summary>Gets the revision a done <c>extract-event</c> answer raised on the post — a new kind or an estimated
-    /// date — when it changed the post.</summary>
+    /// <summary>Gets the revision a done <c>extract-event</c> answer raised on the post, if any.</summary>
     public int? NewRevision { get; init; }
 
     /// <summary>Gets the deciding inference's id.</summary>

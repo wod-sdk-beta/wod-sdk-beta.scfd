@@ -13,11 +13,7 @@ import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostTex
 import { agoOf, dateTimeOf } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 
-/**
- * One pass over a processed post, in the shape every pass shares: the mark of the AI provider that answered (a rule's
- * glyph for a rule), the pass and its model, then the final call's start time, duration, cost, tokens, prompt and run.
- * The pass's other calls — a retry after a failure, an earlier re-run — fold into a block with their outcome and cost.
- */
+/** One pass over a processed post: its mark, model and final call's figures, with its other calls folded away. */
 defineOptions({ name: 'ProcessingPassRow' });
 const props = defineProps<{ pass: ProcessedPassModel }>();
 

@@ -12,10 +12,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-/// <summary>The SCFD module's context — a pure mapper over the SQL-owned schema in <c>Migrations/</c>, on snake_case
-/// columns.</summary>
-/// <remarks>Internal: consumers reach the store through the contract's brokers, never its tables. It maps the registry
-/// tables; each lane maps the tables it owns as it lands.</remarks>
+/// <summary>The SCFD module's context: a pure mapper over the SQL-owned schema in <c>Migrations/</c>.</summary>
+/// <remarks>Internal: consumers reach the store through the contract's brokers, never its tables.</remarks>
 /// <param name="options">The context options, configured by <c>AddScfd</c>.</param>
 internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : DbContext(options)
 {
@@ -103,8 +101,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         key.HasKey(row => row.Id);
     }
 
-    /// <summary>Converts an enum to the snake_case text the schema's CHECK constraints name; a native enum column needs none
-    /// (<see cref="ScfdEnumMappings"/>).</summary>
+    /// <summary>Converts an enum to the schema's snake_case text; native enum columns need none.</summary>
     private static ValueConverter<TEnum, string> Text<TEnum>() where TEnum : struct, Enum =>
         new(value => SnakeCaseEnum<TEnum>.ToText(value), text => SnakeCaseEnum<TEnum>.Parse(text));
 

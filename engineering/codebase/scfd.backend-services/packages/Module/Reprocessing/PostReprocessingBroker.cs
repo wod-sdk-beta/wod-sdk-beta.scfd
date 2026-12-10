@@ -14,7 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
-/// <summary>Queues operator re-runs through the passes' work queue, reads their progress, and fills eval sets from stored posts.</summary>
+/// <summary>Queues re-runs through the passes' work queue, reads their progress and fills eval sets.</summary>
 internal sealed partial class PostReprocessingBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     PostTagsGate tagging,
@@ -184,8 +184,7 @@ internal sealed partial class PostReprocessingBroker(
         return request.PromptBefore is <= 0 ? AppErrorFactory.Validation("The prompt version is positive.") : null;
     }
 
-    /// <summary>Prices a use case's queued posts from the inference log: the newest production calls of the last 30 days on
-    /// the use case's first configured route, summed per subject and averaged.</summary>
+    /// <summary>Prices a use case's queued posts from recent production inferences on its first route.</summary>
     private async Task<PostRerunCounts> EstimateAsync(string useCase, PostRerunCounts counts, DateTimeOffset now, CancellationToken ct)
     {
         string? model = (useCase == PostTagsConstants.UseCase ? tagOptions.Value.Models : extractionOptions.Value.Models).FirstOrDefault();

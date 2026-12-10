@@ -19,8 +19,7 @@ public sealed class PostClientFixture : IAsyncLifetime
     public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
     public ServiceProvider Services { get; private set; } = null!;
 
-    /// <summary>Gets the declarations of the in-process host's code; a running host declares its own sources and has none to reach,
-    /// so a case that seeds through it is skipped there (<see cref="ImageRunSkipException"/>).</summary>
+    /// <summary>Gets the in-process host's declarations; a running host has none, so a seeding case skips.</summary>
     public IPostSourceDeclarer Declarer => host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
         : throw new ImageRunSkipException();

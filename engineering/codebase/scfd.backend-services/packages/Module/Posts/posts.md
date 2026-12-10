@@ -46,3 +46,50 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   or raises its revision; `updated_fields` names the top-level `base` fields whose jsonb differs from the previous `base`,
   never `extraction`, `fieldSources` or `flags`, and is empty when only state or provenance moved. A merge records the
   loser's raised revision the same way; posts from before `006-source-groups` have no rows
+- `updated_fields` comes from PostgreSQL's own jsonb comparison of the previous and the new `base`, so key order and
+  spacing never count as a change; a revision already recorded stays as it is
+- `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done
+  `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
+  title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),
+  any other queues tagging (`QueueTagsAsync`); one with done tags a subscriber wants queues extraction
+  (`QueueExtractionAsync`); the dedup number signature stays the readers' own; `increment` false means the write just
+  created the post and records `created`; with `onlyIfChanged` an unchanged `base` writes nothing and returns false
+- `NumberSignature` keeps the key names its hashed booleans had before they became predicates, so every stored `num_sig`
+  still matches a new capture of the same post
+- `WriteTagsAsync`: the answer is keyed by `(post_id, content_hash)`; the write-back keeps the title and text, so its
+  content hash already has a done answer and queues nothing; the same resolve writes the event kind of a done
+  `extract-event` answer about the same content, in one revision; identical tags leave `base` unchanged, with no
+  revision and no event; a done answer clears the queue row for its hash, any other outcome sets the row's retry time
+  and error; a done answer about the current content queues the extraction its demand wants
+- `WriteImpliedTagsAsync` applies only when tagging is on and every link supplying the title and text sits in a section
+  that declares tags (`ImpliedTagResolver`); it writes a done `scfd.post_tags` row with no model, which the resolve
+  overlays as tier `Rules` tags in the same write, so the post raises no extra revision and no event and queues no
+  tagging; a done answer for the content, a model's included, is never replaced, a failed or unavailable one is; the
+  row's `prompt_hash` reads `rule:section-implied@1`; the row records the revision the write gives the post (`bump` more
+  than its stored one); the result is the stored tags to overlay, or null when the post is not section-implied
+- `ApplyImpliedTagsAsync` serves a worker that claimed its queued `post-tags` row (`post-tags backfill`, or a re-run no
+  operator named a post or source for): the post resolves again, and a changed `base` raises its revision with
+  `post.changed`, as any tag write does; it returns whether the current title and text now have tags a rule wrote
+- `QueueTagsAsync` queues `post-tags` when tagging is on and every source supplying the title and text processes
+  automatically; a waiting row takes the newer content and starts its attempts over
+- `WriteExtractionAsync` stores the answer in one transaction; a done `extract-event` answer about the post's current
+  title and text resolves the post again, so its kind and estimated dates become a new revision with `post.changed`; an
+  answer that changes nothing (a listing, the same kind, a stated start) raises no revision; a failed or unavailable
+  answer, and one about content the post has moved past, delivers nothing
+- `QueueExtractionAsync` runs inside the write's transaction once the tags are done: the use case of the tagged subject
+  type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the content
+  has no done answer for it; a host without AI or demand, or a container nothing is wanted in, skips it before any
+  query; tags an operator asked for (`explicitRow`) queue extraction under a `manual` source too
+- `QueueRerunExtractionAsync` carries the run: forced (a done answer is replaced) when the run asked for the tagged
+  type's use case, or when the tags extraction reads changed and the demand wants the pair in the post's container,
+  otherwise as after any tags; a run over listed or all sources asks only for what the demand wants, one over named
+  posts for any post tagged with the use case's subject type
+- a scrub batch skips a row another host holds, and a scrubbed row no longer matches, so hosts and repeats never overlap
+- a new link's check capability is `full` when its source declares a check schedule on a pipeline, else `none`
+- duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
+  best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart
+- `PostgresPostRepository` projects a post's base from the link its extras came from, else its first link;
+  `ReadSourceAvailabilityAsync` returns null for a missing source and false when its mode or the catalog turned it off
+- the processing-evidence read (`PostgresPostProcessingReadRepository`) runs in one read-only snapshot, so the post, its
+  links and their results show as of the same moment; it takes no container lock and no row lock, so it neither waits
+  for the container's writes nor holds them up

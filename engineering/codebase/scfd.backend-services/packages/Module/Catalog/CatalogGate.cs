@@ -1,11 +1,10 @@
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
 
-/// <summary>Holds the SQL that states "this source is turned off", once, for every gate that reads it when it acts.</summary>
-/// <remarks>A source is off when <c>scfd.catalog_sources</c> holds <c>turned_on = false</c> for its <c>catalog_key</c>; a source with
-/// no key, or an entry with no record, is on.</remarks>
+/// <summary>Holds the SQL that states "this source is turned off", once, for every gate that reads it.</summary>
+/// <remarks>A source is off when <c>scfd.catalog_sources</c> turns off its <c>catalog_key</c>.</remarks>
 internal static class CatalogGate
 {
-    /// <summary>The condition, over source alias <c>s</c>, that the instance turned the source's catalog entry off.</summary>
+    /// <summary>The condition, over alias <c>s</c>, that the instance turned the source's catalog entry off.</summary>
     internal const string PostSourceOff =
         "EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
@@ -14,8 +13,7 @@ internal static class CatalogGate
     internal static string Off(string alias) =>
         $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.is_turned_on)";
 
-    /// <summary>The condition, over the parameter <c>@post</c>, that the post has links and every one of them belongs to a source the
-    /// instance turned off: delivery writes no event for such a post.</summary>
+    /// <summary>The condition, over <c>@post</c>, that the post has links and all are of off sources.</summary>
     internal const string PostOff = """
         (EXISTS(SELECT 1 FROM scfd.post_links gl WHERE gl.post_id=@post AND gl.retired_at IS NULL)
          AND NOT EXISTS(SELECT 1 FROM scfd.post_links gl JOIN scfd.post_sources s ON s.id=gl.post_source_id

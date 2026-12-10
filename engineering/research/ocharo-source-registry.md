@@ -136,6 +136,9 @@ with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no li
 - Left out on purpose: the `gov.uz` channels (a Wave 2 reader), Ticketon (paused, a challenge), `afisha/calendar`
   (Afisha's reader owns that host), and the newsrooms `uzdaily`, `kabar`, `yuz`, `dunyo`, `namangan_today` and
   `tashkent_city` (whole sites; sections only, none confirmed).
+- Fixtures (`OcharoGenericRoutesFixtureTests`): one trimmed synthetic body per route family, shaped like a body probed
+  2026-11-21 with every name, host and text replaced; a fixture's reader is picked as the generic step broker picks it,
+  the first registered reader that recognizes the response.
 
 ### Wave 2: Telegram channels (2026-11-21)
 
@@ -164,7 +167,8 @@ between requests, `MaxPages` 3 a run, the newest page first.
 - Left as they were, the ledger having routed them `manual`: `hunarmand/telegram-announcements` (the preview redirects to
   the channel page, with no dated message widgets) and `caex/venue-telegram` and `human_house/gallery-telegram` (the body
   timed out).
-- `glamour_avenue/official-telegram` cites the channel page; its seed is the preview page. `twig/primary` (latest dated
+- A seed is the Telegram preview page of the same channel, whatever page the registry cites: `glamour_avenue/official-telegram`
+  cites the channel page; its seed is the preview page. `twig/primary` (latest dated
   message 2023-09-20) and `biexpo/organizer-telegram` (2026-11-10) are dated but quiet, so they may add little.
 - Posts are classified like every other source's: the publication time is the post's, never an event date. No live
   capture ran, and `t.me/robots.txt` answered 404 on 2026-11-21, which means no rules.

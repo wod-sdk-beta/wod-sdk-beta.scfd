@@ -21,12 +21,10 @@ public static partial class HostConfiguration
 {
     /// <summary>Configures the application builder (services).</summary>
     /// <param name="builder">The web application builder to configure.</param>
-    /// <param name="defaults">Optional SDK API defaults a host applies after SCFD's own, such as the app bundle it
-    /// serves (<see cref="ApiDefaultsOptions.SpaHosting"/>).</param>
+    /// <param name="defaults">Optional SDK API defaults applied after SCFD's own, such as <c>SpaHosting</c>.</param>
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder, Action<ApiDefaultsOptions>? defaults = null)
     {
-        // Lay the SDK boot floor before any domain seam. It reads the settings file a target mounts
-        // (appsettings.Target.json) and, on a local run, this machine's (appsettings.Local.json).
+        // Lay the SDK boot floor first; it reads appsettings.Target.json and, locally, appsettings.Local.json.
         builder.AddApiDefaults(options =>
         {
             options.ServiceName = "scfd";

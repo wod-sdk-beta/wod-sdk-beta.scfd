@@ -12,12 +12,10 @@ using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Sources.Readers.Capture;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Holds the SQL of the post group: the posts and their resolved text (<c>scfd.posts</c>, <c>scfd.post_texts</c>), the post read model
-/// with its links, latest check and duplicate (<c>scfd.post_links</c> joined with the schedule, reading, check log, runs and duplicates), and
-/// the reads a capture and a resolve make before they write.</summary>
+/// <summary>Holds the SQL of the post group: posts, their text, the read model with links, pre-write reads.</summary>
 internal static class PostgresPostRepository
 {
-    /// <summary>Reads the posts and their links in two reads, put back in the order of <paramref name="ids"/>.</summary>
+    /// <summary>Reads the posts and their links in two reads, in the order of <paramref name="ids"/>.</summary>
     /// <param name="maps">The listing field maps the posts' links are read with.</param>
     /// <param name="connection">The connection that runs the reads.</param>
     /// <param name="transaction">The transaction the reads join, or null.</param>
@@ -72,8 +70,7 @@ internal static class PostgresPostRepository
     /// <summary>Selects a post row as <see cref="ReadPostRow"/> reads it; the caller adds the filter.</summary>
     private const string PostColumns = "SELECT id,status,revision,base::text,field_prov::text,first_seen_at,last_updated_at,merged_into FROM scfd.posts";
 
-    /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it, and its post
-    /// at <see cref="LinkPostColumn"/>; the caller adds the filter and the order.</summary>
+    /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it.</summary>
     private const string LinkColumns = """
         SELECT l.id,l.post_source_id,l.external_key,l.url,l.status,l.role_type,l.latest_capture_id,l.latest_captured_at,
             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
@@ -121,7 +118,7 @@ internal static class PostgresPostRepository
         Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,
     };
 
-    /// <summary>Attaches a post's links and projects its base from the link its extras came from, else its first link.</summary>
+    /// <summary>Attaches a post's links and projects its base from the link its extras came from.</summary>
     private static PostModel WithLinks(ListingFieldMaps maps, PostModel post, IReadOnlyList<PostLinkModel> links)
     {
         var sourceUrl = post.FieldSources.TryGetValue("extras", out var extraLink)
@@ -146,7 +143,7 @@ internal static class PostgresPostRepository
         return ids;
     }
 
-    /// <summary>Reads whether a source takes captures: null when it does not exist, false when its mode or the instance's catalog turned it off.</summary>
+    /// <summary>Reads whether a source takes captures: null when absent, false when turned off.</summary>
     internal static async Task<bool?> ReadSourceAvailabilityAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, CancellationToken ct) =>
         (bool?)await connection.ScalarAsync(transaction,
             $"SELECT NOT {CatalogGate.PostSourceOff} FROM scfd.post_sources s WHERE s.id=@source", ct,
@@ -168,8 +165,7 @@ internal static class PostgresPostRepository
             "UPDATE scfd.posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
             ct, ("published", publishedAtUtc.ToUniversalTime()), ("id", postId));
 
-    /// <summary>Reads up to two posts a capture may be a copy of: the same address or origin, or the same kind, number signature and contacts
-    /// with the same content or text, unless the posts were kept apart.</summary>
+    /// <summary>Reads up to two posts a capture may be a copy of, unless the posts were kept apart.</summary>
     internal static async Task<IReadOnlyList<Guid>> ReadDuplicateCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, byte[] urlKey,
         string? originKey, string kind, bool isRich, byte[] contentHash, bool isTextRich, byte[] textHash, byte[] signature, string contactsJson, CancellationToken ct)
     {
@@ -220,7 +216,7 @@ internal static class PostgresPostRepository
             "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE id=@post", ct,
             ("base", StoreJson.Write(resolved)), ("post", postId)) is true;
 
-    /// <summary>Rolls the post's state up from its checkable links, and moves its state time when the state changed.</summary>
+    /// <summary>Rolls the post's state up from its checkable links; the state time moves with the state.</summary>
     internal static Task<int> RollUpStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             WITH rollup AS (SELECT CASE
@@ -232,7 +228,7 @@ internal static class PostgresPostRepository
                 status=rollup.state FROM rollup WHERE p.id=@post
             """, ct, ("post", postId), ("now", now));
 
-    /// <summary>Writes a resolved post: its base, provenance, kind and revision, and its text for the language.</summary>
+    /// <summary>Writes a resolved post: base, provenance, kind and revision, and its text for the language.</summary>
     internal static Task<int> WriteResolvedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, PostEnvelope resolved,
         IReadOnlyDictionary<string, Guid> provenance, string kind, int bump, DateTimeOffset now, string matchText, byte[] textHash, byte[] signature,
         Guid linkId, CancellationToken ct) =>

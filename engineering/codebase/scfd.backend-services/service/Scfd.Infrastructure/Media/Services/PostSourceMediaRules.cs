@@ -8,10 +8,8 @@ using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Infrastructure.Media.Services;
 
-/// <summary>Resolves which image hosts each active web source's adapter declares, for the queue scan and the copy worker.</summary>
-/// <remarks>The adapter is the one run planning picks (the last installed one that serves the source), read through the
-/// registry broker, so no schema holds the declaration. The answer is kept for one queue scan interval, so a scan,
-/// the claims after it and their copies share one registry read.</remarks>
+/// <summary>Resolves the image hosts each active web source's adapter declares, for the scan and the worker.</summary>
+/// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
@@ -70,12 +68,11 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
         return resolved;
     }
 
-    /// <summary>Keeps a declared domain only when it is a dotted host name; the queue's pattern and the destination policy
-    /// compare it in lower case.</summary>
+    /// <summary>Keeps a declared domain only when it is a dotted host name, in lower case.</summary>
     private static string? Domain(string value) => value.Trim().Trim('.').ToLowerInvariant() is { } domain
         && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
 
-    /// <summary>The sources the queue's media branch covers: an active source whose permission allows a fetch.</summary>
+    /// <summary>The sources the media branch covers: active ones whose permission allows a fetch.</summary>
     private static bool IsCopyable(PostSourceModel source) => source.Status == PostSourceStatus.Active
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
 }

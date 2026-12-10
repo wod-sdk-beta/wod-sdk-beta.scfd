@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>The evidence check and the field rules: a quote outside the post turns its value unknown with a flag, the
-/// rest of the answer stays; blocks fill only for their domain; contacts never stay.</summary>
+/// <summary>The evidence check and field rules: a quote outside the post makes its value unknown, flagged.</summary>
 public sealed class PostExtractionValidationTests
 {
     private const string Title = "Tashkent Fashion Week 2026";

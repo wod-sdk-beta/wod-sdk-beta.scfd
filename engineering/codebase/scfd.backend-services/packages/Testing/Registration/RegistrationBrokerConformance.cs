@@ -15,10 +15,8 @@ using Xunit;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
 
-/// <summary>The conformance suite of <see cref="IRegistrationBroker"/>: one set of rules every implementation passes.</summary>
-/// <remarks>Derive a test class per implementation — the module, the client against a host, the fake — and supply the
-/// broker and the clock it stamps rows with. Every case makes its own tenants and sources, so the suite runs over a store
-/// that other cases share; the one pool is reused when it exists.</remarks>
+/// <summary>The conformance suite of <see cref="IRegistrationBroker"/>, passed by every implementation.</summary>
+/// <remarks>Derive a test class per implementation and supply the broker and the clock it stamps rows with.</remarks>
 public abstract class RegistrationBrokerConformance
 {
     /// <summary>Gets the implementation under test.</summary>
@@ -97,7 +95,7 @@ public abstract class RegistrationBrokerConformance
             ExpiresAtUtc = expires,
         }));
 
-        // Identity's factory may append check characters after the random part, so the shape is checked, not one length.
+        // Identity's factory may append check characters after the random part, so the shape is checked, not a length.
         issued.Secret.Should().StartWith(ApiKeyConstants.Marker).And.MatchRegex($"^{ApiKeyConstants.Marker}[A-Za-z0-9]{{{ApiKeyConstants.RandomLength},}}$");
         issued.Secret.Should().StartWith(issued.Key.Prefix);
         issued.Key.Should().Match<ApiKeyModel>(key => key.TenantId == tenant.Id && key.Name == "events-service"
@@ -183,7 +181,7 @@ public abstract class RegistrationBrokerConformance
 
     // ── Sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A web source is stored at the address it declares, unchanged, and ships with the permissive posture switches.</summary>
+    /// <summary>A web source is stored at its declared address, with the permissive posture switches.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldStoreTheUrlAsGivenAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
     {
@@ -201,7 +199,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
 
-    /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c> as declared, so a second source at the same address conflicts.</summary>
+    /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c>; a second one there conflicts.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldConflict_WhenTheAddressExists()
     {
@@ -213,7 +211,7 @@ public abstract class RegistrationBrokerConformance
         Error(second).Type.Should().Be(AppErrorType.Conflict);
     }
 
-    /// <summary>An address is refused, never rewritten: another spelling of an address the registry would accept fails validation and stores nothing.</summary>
+    /// <summary>An address is refused, never rewritten: another spelling of an accepted one fails validation.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFailValidation_WhenTheAddressIsNotInItsExactForm()
     {
@@ -247,8 +245,7 @@ public abstract class RegistrationBrokerConformance
     public async Task GetPostSource_ShouldReturnNotFound_WhenThePostSourceIsUnknown() =>
         Error(await Broker.GetPostSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>A malformed address, retention class, check policy or capability policy, or a robots policy that
-    /// ignores <c>robots.txt</c>, fails validation.</summary>
+    /// <summary>A malformed address or policy, or a policy ignoring <c>robots.txt</c>, fails validation.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFailValidation_WhenAFieldIsMalformed()
     {
@@ -308,7 +305,7 @@ public abstract class RegistrationBrokerConformance
 
     // ── Pipelines ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A whole-site pipeline keys on <c>*</c>, starts active over an open source and reads back with its rows.</summary>
+    /// <summary>A whole-site pipeline keys on <c>*</c> and starts active over an open source.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldStoreTheWholeSitePipelineWithItsSchedulesAndSteps_WhenThePostSourceIsOpen()
     {
@@ -440,8 +437,7 @@ public abstract class RegistrationBrokerConformance
             Error(await Broker.DeclarePipelineAsync(declaration)).Type.Should().Be(AppErrorType.Validation, declaration.ToString());
     }
 
-    /// <summary>A Post FollowUp Capture row runs every 15 seconds with its batch, gap and parallel fetches, and a Post Preview Capture row walks its catalog and
-    /// paces its requests; both read back as saved, while a Post FollowUp Capture every 14 seconds and a Post Preview Capture every 15 seconds are refused.</summary>
+    /// <summary>Capture schedule rows read back as saved; a too short interval is refused.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
@@ -582,7 +578,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(original.Id)).Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
     }
 
-    // ── Post publishers and names ─────────────────────────────────────────────────────────────────────────────────────
+    // ── Post publishers and names ────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Every source-layer string takes a value as long as its column and refuses a longer one.</summary>
     [Fact]
@@ -603,8 +599,7 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = sourceName + "n" })).Type.Should().Be(AppErrorType.Validation);
     }
 
-    /// <summary>A post source files under the publisher its specification's key names, whatever its handle; a key no publisher holds is
-    /// refused and the refusal names the key.</summary>
+    /// <summary>A post source files under the publisher its specification's key names, whatever its handle.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFileItUnderThePublisherItsKeyNames()
     {
@@ -635,8 +630,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
-    /// <summary>The publisher is resolved by the key alone: a key that names no declared publisher is refused though other publishers are
-    /// declared, and one that names the second of two declared publishers files the post source under it.</summary>
+    /// <summary>The publisher is resolved by the key alone: a key no declared publisher holds is refused.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldResolveThePublisherByItsKey_WhateverOtherPublishersExist()
     {
@@ -658,7 +652,7 @@ public abstract class RegistrationBrokerConformance
         filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey).Id);
     }
 
-    /// <summary>A post source whose specification names no publisher is refused: no publisher is derived from its handle.</summary>
+    /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>
     [Fact]
     public async Task DeclarePostSource_ShouldFail_WhenNoPublisherIsNamed()
     {
@@ -674,8 +668,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(handle));
     }
 
-    /// <summary>A source takes a display name and a publisher and keeps them when the update omits them; a blank name is refused
-    /// and the stored name stays.</summary>
+    /// <summary>A source takes a display name and a publisher and keeps them when an update omits them.</summary>
     [Fact]
     public async Task UpdatePostSource_ShouldSetAndKeepTheNameAndPublisher_AndRefuseAnEmptyName()
     {
@@ -696,7 +689,7 @@ public abstract class RegistrationBrokerConformance
             .Should().Match<PostSourceModel>(value => value.Name == "Afisha.uz" && value.PostPublisherId == publisherId);
     }
 
-    /// <summary>The operator switches model access on and off; an update that omits it keeps the stored switch.</summary>
+    /// <summary>The operator switches model access on and off; an update that omits it keeps the switch.</summary>
     [Fact]
     public async Task UpdatePostSource_ShouldSwitchModelAccess_AndKeepItWhenOmitted()
     {
@@ -714,8 +707,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPostSourceAsync(source.Id)).IsAiAllowed.Should().BeTrue();
     }
 
-    /// <summary>The operator sets the model-processing mode; <c>isAiAllowed</c> reads true unless the mode is off, the older
-    /// switch maps to auto or off, and an update whose two switches disagree is refused.</summary>
+    /// <summary>The operator sets the model-processing mode; a disagreeing older switch is refused.</summary>
     [Fact]
     public async Task UpdatePostSource_ShouldSetTheModelProcessingMode_AndMapTheOlderSwitch()
     {

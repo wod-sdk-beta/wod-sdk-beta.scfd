@@ -43,8 +43,7 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
     };
 
     /// <inheritdoc />
-    /// <remarks>Each section implies <c>listing</c> and its real-estate node. Commercial catalogs cover several kinds
-    /// of premises, and their exact use is read from the individual ad.</remarks>
+    /// <remarks>Each section implies <c>listing</c> and a real-estate node; commercial use comes from the ad.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
     [
         Section("apartments-rent", "Tashkent long-term apartments", ApartmentRentCatalog, "real-estate/apartments"),

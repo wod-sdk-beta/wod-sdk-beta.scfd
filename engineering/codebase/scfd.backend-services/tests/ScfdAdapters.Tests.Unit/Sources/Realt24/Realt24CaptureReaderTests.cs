@@ -7,8 +7,7 @@ using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Realt24;
 
-// Synthetic fixtures shaped like the live realt24.uz pages probed on 2026-11-27: a Next.js page whose
-// __NEXT_DATA__ carries dehydrated React Query results. No real phone number or name appears here.
+// Synthetic fixtures shaped like realt24.uz pages probed 2026-11-27: Next.js __NEXT_DATA__ React Query results.
 public sealed class Realt24CaptureReaderTests
 {
     private const string Listing = "https://realt24.uz/listing/100/";

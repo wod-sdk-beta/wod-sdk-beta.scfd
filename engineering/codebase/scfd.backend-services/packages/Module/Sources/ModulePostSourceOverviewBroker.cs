@@ -20,8 +20,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads the console's Sources area over the registry, run, post and delivery tables.</summary>
-/// <remarks>Sources and pipelines come through <see cref="IRegistrationBroker"/>; the rest is one query per table
-/// for the whole container, so an overview costs the same few round trips however many sources it holds.</remarks>
+/// <remarks>Sources come through <see cref="IRegistrationBroker"/>; the rest is one query per table.</remarks>
 internal sealed partial class ModulePostSourceOverviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IRegistrationBroker registry,
@@ -196,8 +195,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
         };
     }
 
-    /// <summary>Holds the collection and processing work (<see cref="PostSourceCollectionSelection.IsCollection"/>) whose newest run
-    /// decides the state.</summary>
+    /// <summary>Holds the collection and processing work kinds whose newest run decides the state.</summary>
     private static readonly WorkType[] CollectionTypes = [.. Enum.GetValues<WorkType>().Where(PostSourceCollectionSelection.IsCollection)];
 
 }

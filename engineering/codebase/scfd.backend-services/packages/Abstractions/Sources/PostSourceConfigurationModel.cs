@@ -13,7 +13,7 @@ public sealed record PostSourceConfigurationModel
     public string? Message { get; init; }
     /// <summary>Gets a declarative JSON Schema for the saved pipeline scope. Execution remains authoritative.</summary>
     public required JsonElement ScopeSchema { get; init; }
-    /// <summary>Gets the JSON Schema for this adapter's native <c>sourceFields</c> envelope, if it declares one.</summary>
+    /// <summary>Gets the JSON Schema of the adapter's native <c>sourceFields</c> envelope, if declared.</summary>
     public JsonElement? SourceFieldsSchema { get; init; }
     /// <summary>Gets the optional facets this adapter supports over its stored posts.</summary>
     public IReadOnlyList<PostSourcePostFilterDefinition> PostFilters { get; init; } = [];

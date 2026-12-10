@@ -24,3 +24,10 @@ A link check counts an event as live only when its own page answers with a title
 ANONS page; a redirect to a list, the home page or another event is inconclusive, and a direct 404 or 410 retires it.
 
 It references SCFD's contract project in this repository and ships inside the service image.
+
+## Reader notes
+
+- A link check's evidence is about the requested event, whatever key the item carries (a link's canonical URL or a discovery's `url:<sha>`); only the event's own page answers for it.
+- An events listing leads only to its own locale's events, articles first, then calendar days and Events fragments. The engine admits targets in this order within the run's page budget, which counts detail pages too, so tag and day filters, the other locale's list and the home page (one events page links 100+ of them) would spend the budget on listings before any event.
+- Time conflict seen live 2026-11-17: Event `21:00+05:00` under a printed `16:00–18:00`, five hours apart. Neither is provably right, so the event keeps only its day.
+- The content projection keeps the key `timeConflict`, which the stored hashes of Anons posts were taken from; the evidence a post stores reads `hasTimeConflict`. Renaming the key makes every stored post look changed at its next capture.

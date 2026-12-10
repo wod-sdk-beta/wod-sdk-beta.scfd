@@ -21,8 +21,28 @@ source discovery and full post reads.
   Zero-score candidates are dropped, and ties preserve the retrieval order.
 - Each hit carries its rank and closeness on a 0–1 scale. Closeness is comparable within a mode and query.
   `method` records the ranking algorithm, retrieval modes, models used, AI batch count and `sortBy`.
-- Each duplicate group contributes one result. Source filters apply to citation links and field provenance.
+- Each duplicate group contributes one result: a browse keeps whichever duplicate it matches, the newer one when both
+  match, and a duplicate shares the rental's publisher. Source filters apply to citation links and field provenance.
   Removed posts and unavailable evidence are excluded.
+
+## Query shape
+
+- `PostgresPostSearchRepository` reads the stored `p.base` once per row: every expression over it would fetch and decompress
+  the JSON again, so `PostContent` takes `#> '{}'`, the whole base detoasted, and the content hash, the tag filter and the
+  listing facts the post states come from that copy. Each `OFFSET 0` keeps the planner from inlining a value back into every
+  reader; the field is declared before the fields built from it, because static fields initialize in textual order.
+- A saved page always reads the tag row `t`, so it always needs the content hash. A real-estate match reads the content hash
+  and the listing facts once in `PostContent`; any other match skips it, so `t`, often unused there, drops out of the plan
+  and the base read with it.
+- The listing facts a post states itself (`StatedListing`) are the native projection's kind and offered transactions, else a
+  BirBir apartment rental's (the source-fields schema of a BirBir ad marks it); null where the post states none, and the
+  current extraction answer fills them in `RealEstateJoin`. The answer joins on the hash `PostContent` computed; the facts
+  the post states outrank it, and the rest come from one detoasted copy of the answer, each computed once per row behind
+  its `OFFSET 0`.
+- The base may combine links: every recorded contributor to a returned field, one other than the requested source included,
+  passes the same visibility and processing rules as the citation.
+- A post of another kind matches only through a done tag of the requested kind: the `EXISTS` drops a post with none before
+  its content is read and hashed, and `t` then requires that tag to describe the current content.
 
 ## HTTP
 

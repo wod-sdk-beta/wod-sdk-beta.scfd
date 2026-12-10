@@ -11,10 +11,8 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
 /// <summary>Composes a private named-source parser with the public fetching and web-step engine.</summary>
 public static class ScfdWebBrokerServiceCollectionExtensions
 {
-    /// <summary>Registers one source adapter whose broker reads with its own reader alone: a page the reader cannot read is
-    /// unrecognized, never handed to the generic family readers.</summary>
-    /// <remarks>A reader that also implements <see cref="IChallengeDetector"/> joins the fetch's challenge chain behind the generic
-    /// detector, so its source's own challenge page pauses the host instead of failing to parse.</remarks>
+    /// <summary>Registers a source adapter whose broker reads with its own reader alone.</summary>
+    /// <remarks>Implement <see cref="IChallengeDetector"/> on the reader to add its own challenge pages.</remarks>
     public static IServiceCollection AddScfdWebBroker<TAdapter, TReader>(this IServiceCollection services)
         where TAdapter : class, ISourceAdapter
         where TReader : class, ICaptureReader

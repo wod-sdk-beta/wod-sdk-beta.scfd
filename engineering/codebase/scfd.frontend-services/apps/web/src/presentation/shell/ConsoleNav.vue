@@ -17,10 +17,7 @@ import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isPostSourceRoute } from './ConsoleDestinations';
 import { Size } from '@wow-two-beta/fe/foundation/styles';
 
-/**
- * The sidebar: SCFD's flow from source to subscriber — Home, Collect, Deliver, System — full or as an icon rail,
- * where labels stay for assistive technology and as tooltips. Keeps links to the last source and pipeline in the workspace.
- */
+/** The sidebar: SCFD's flow from source to subscriber, full or as an icon rail. */
 defineOptions({ name: 'ConsoleNav' });
 const props = withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false });
 const route = useRoute();
@@ -109,8 +106,7 @@ const sections = computed(() =>
     :is-collapsed="props.collapsed"
     class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]"
   >
-    <!-- Home's section has no label, so no heading row in either state: its icons and the ones below hold their place
-         when the sidebar collapses. -->
+    <!-- Home's section has no label, so no heading row: its icons hold their place when the sidebar collapses. -->
     <SidebarMenuSection v-for="section in sections" :key="section.label ?? ''" :label="section.label">
       <template v-for="destination in section.destinations" :key="destination.route">
         <Tooltip

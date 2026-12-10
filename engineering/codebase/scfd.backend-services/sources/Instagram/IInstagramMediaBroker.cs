@@ -6,7 +6,7 @@ namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Reads another eligible professional publisher through Meta's official Business Discovery API.</summary>
 public interface IInstagramMediaBroker
 {
-    /// <summary>Reads a bounded recent-media page; configuration, permission and throttling failures are explicit outcomes.</summary>
+    /// <summary>Reads a bounded media page; configuration, permission and throttle failures are outcomes.</summary>
     /// <param name="username">The publisher selected by the persisted pipeline scope.</param>
     /// <param name="pageSize">The saved pipeline's requested posts per response.</param>
     /// <param name="after">An opaque cursor from an earlier response.</param>

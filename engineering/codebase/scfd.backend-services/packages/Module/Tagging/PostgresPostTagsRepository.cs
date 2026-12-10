@@ -13,8 +13,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents a post as the pass reads it: the post, the strictest model-processing mode of the sources supplying
-/// its title and text, and the section hint for <c>sourceCategory</c>.</summary>
+/// <summary>Represents a post as the pass reads it: the post, its strictest source mode and the section hint.</summary>
 internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingModeType ModeType, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
@@ -23,19 +22,17 @@ internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProc
     /// <summary>Gets whether an operator who names the post may send it to a model: no source is <c>off</c>.</summary>
     internal bool IsExplicit => ModeType != ModelProcessingModeType.Off;
 
-    /// <summary>Gets whether a queued row may run: an automatic one needs <c>auto</c>, an explicit one any mode but <c>off</c>.</summary>
+    /// <summary>Gets whether a queued row may run, given whether an operator named its post.</summary>
     internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
 }
 
-/// <summary>Represents one claimed queue row; a re-run's row carries its run and whether an operator named the post.</summary>
+/// <summary>Represents one claimed queue row, with its re-run and whether an operator named the post.</summary>
 internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool IsExplicit = false);
 
-/// <summary>Holds the pass's SQL over <c>scfd.post_work</c>, <c>scfd.post_tags</c> and <c>scfd.taxonomy_nodes</c>.</summary>
+/// <summary>Holds the pass's SQL over <c>post_work</c>, <c>post_tags</c> and <c>taxonomy_nodes</c>.</summary>
 internal static class PostgresPostTagsRepository
 {
-    /// <summary>The condition, over post alias <c>p</c>, that the links supplying the title and text exist and that
-    /// every one of their sources processes automatically (<c>auto</c>): what any queue nobody named needs. A source in
-    /// <c>manual</c> or <c>off</c> mode, or one the instance turned off in its source catalog, keeps its words away from automatic work.</summary>
+    /// <summary>The condition, over alias <c>p</c>, that every source of the title and text is <c>auto</c>.</summary>
     internal const string AutoSql = $"""
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
@@ -43,8 +40,7 @@ internal static class PostgresPostTagsRepository
               AND (s.model_processing_mode_type<>'auto' OR {CatalogGate.PostSourceOff}))
         """;
 
-    /// <summary>The strictest mode, over post alias <c>p</c>, of the sources supplying the title and text: <c>off</c> when
-    /// none supplies them or any is off (its mode, or the instance's catalog), <c>manual</c> when any is manual, else <c>auto</c>.</summary>
+    /// <summary>The strictest mode, over alias <c>p</c>, of the sources supplying the title and text.</summary>
     internal const string ModeSql = $"""
         (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing_mode_type='off' OR {CatalogGate.PostSourceOff}) THEN 'off'
                      WHEN bool_or(s.model_processing_mode_type='manual') THEN 'manual' ELSE 'auto' END
@@ -60,8 +56,7 @@ internal static class PostgresPostTagsRepository
         _ => ModelProcessingModeType.Off,
     };
 
-    /// <summary>Reads the active taxonomy as <c>key — label</c> lines in key order, so the rendered system prompt stays
-    /// byte-identical between calls and the provider's prompt cache holds.</summary>
+    /// <summary>Reads the active taxonomy as <c>key — label</c> lines in key order, byte-identical per call.</summary>
     internal static async Task<(IReadOnlySet<string> Keys, string Rendered)> ReadTaxonomyAsync(NpgsqlDataSource dataSource, CancellationToken ct)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -116,8 +111,7 @@ internal static class PostgresPostTagsRepository
         return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, postSourceId);
     }
 
-    /// <summary>Reads the base of a post's revision from a delivered snapshot, for an eval subject that names a revision
-    /// the post has moved past; null when no subscription received it.</summary>
+    /// <summary>Reads the base of a post revision from a delivered snapshot; null when none was delivered.</summary>
     internal static async Task<PostEnvelope?> ReadDeliveredBaseAsync(NpgsqlDataSource dataSource, Guid postId, int revision, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -151,8 +145,7 @@ internal static class PostgresPostTagsRepository
         return claims;
     }
 
-    /// <summary>Removes a claimed queue row that no longer applies: the post is gone, merged, empty or its source's mode
-    /// refuses the row. A row re-queued for newer content stays, its lease released so the newer content runs next.</summary>
+    /// <summary>Removes a claimed queue row that no longer applies; a row re-queued for newer content stays.</summary>
     internal static async Task DropAsync(NpgsqlDataSource dataSource, PostTagsClaim claim, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -186,12 +179,10 @@ internal static class PostgresPostTagsRepository
             """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", postSourceId), ("limit", limit));
     }
 
-    /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer: tags a source section implies
-    /// (<see cref="PostTagsConstants.RuleHashPrefix"/>) are no answer to count against attempts and cost.</summary>
+    /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer, not a rule.</summary>
     private const string ModelAnswer = "COALESCE(prompt_hash,'') NOT LIKE 'rule:%'";
 
-    /// <summary>Counts model answers since a time: by status, subject type and primary domain, and flags by field and proposed
-    /// value; never post text. Tags a rule wrote are left out.</summary>
+    /// <summary>Counts model answers since a time by status, type, domain and flag; never post text.</summary>
     internal static async Task<PostTagsReportModel> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -222,7 +213,7 @@ internal static class PostgresPostTagsRepository
         };
     }
 
-    /// <summary>Stores a post-tags answer keyed by <c>(post_id, content_hash)</c>; a failed or unavailable answer never replaces a done one.</summary>
+    /// <summary>Stores an answer per <c>(post_id, content_hash)</c>; a failed one never replaces a done one.</summary>
     internal static Task<int> UpsertAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -248,8 +239,7 @@ internal static class PostgresPostTagsRepository
             ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)), ("error", record.Error), ("now", now));
     }
 
-    /// <summary>Settles the queue row after an answer: releases its lease, then a done answer clears the row for its hash and any
-    /// other outcome sets the row's retry time and error.</summary>
+    /// <summary>Settles the queue row after an answer: done clears it, any other outcome sets its retry.</summary>
     internal static Task<int> SettleWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -260,10 +250,7 @@ internal static class PostgresPostTagsRepository
             """, ct, ("post", record.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", record.ContentHash), ("done", done),
             ("retry", record.RetryAtUtc), ("error", record.Error));
 
-    /// <summary>Reads the done answers a resolve writes back: the tags for the post's current title and text, else the
-    /// newest, so tags stay on the post until a new answer replaces them; and the done <c>extract-event</c> answer about
-    /// the same content as those tags. Only an identified, dated event about the current content can supply a missing
-    /// post kind.</summary>
+    /// <summary>Reads the done tags a resolve writes back, and the done <c>extract-event</c> answer.</summary>
     internal static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
     {
@@ -293,8 +280,7 @@ internal static class PostgresPostTagsRepository
             reader.IsDBNull(9) ? null : reader.GetString(9), reader.GetBoolean(12)));
     }
 
-    /// <summary>Reads what extraction takes from a done tags answer — subject type, domains, about, timeframe and English
-    /// title — as one comparable text, or null when the content has no done answer.</summary>
+    /// <summary>Reads what extraction takes from a done answer as one comparable text; null when none.</summary>
     internal static async Task<string?> ReadExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
@@ -309,7 +295,7 @@ internal static class PostgresPostTagsRepository
             "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
             ("post", postId), ("hash", contentHash)) is not null;
 
-    /// <summary>Writes the done, model-less tags the post's source sections imply for its content; a done answer is never replaced.</summary>
+    /// <summary>Writes the model-less tags a post's source sections imply; a done answer is never replaced.</summary>
     internal static Task<int> UpsertImpliedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
         int bump, string subjectType, StoredPostTags stored, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
@@ -325,15 +311,14 @@ internal static class PostgresPostTagsRepository
             ("rule", PostTagsConstants.RuleHashPrefix + PostTagsConstants.SectionRule), ("subject", subjectType),
             ("domains", Json(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
 
-    /// <summary>Reads whether the content's done answer is a rule's: its <c>prompt_hash</c> starts with <see cref="PostTagsConstants.RuleHashPrefix"/>.</summary>
+    /// <summary>Reads whether the content's done answer is a rule's, by its <c>prompt_hash</c> prefix.</summary>
     internal static async Task<bool> IsRuleTaggedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", contentHash), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
 
-    /// <summary>Queues post-tags for the post when its content has no done answer and every source supplying its title and text
-    /// processes automatically; a waiting row takes the newer content and starts its attempts over.</summary>
+    /// <summary>Queues post-tags for a post with no done answer, when every source is <c>auto</c>.</summary>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
         DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, $"""

@@ -6,16 +6,7 @@ import { KnobSide } from './KnobSide';
 import { KnobTone } from './KnobTone';
 import { KnobTrackTone } from './KnobTrackTone';
 
-/**
- * A toggle-shaped control: one pill-shaped track, 42px high, with a 34px round knob inside, 4px from its edge, that
- * slides between the start and the end in 200ms (at once under reduced motion). The words and their icon centre in the
- * space beside the knob and truncate when they do not fit. The track shows the state and the knob the action: `tone` styles the track — slightly lit
- * (`on`) while on, plain (`off`) while off, dimmed further when disabled — and `knobTone` the knob — lit `solid` when
- * it can be pressed, `off` when it cannot, dimmed with its switch. The `knob` slot is the knob's icon, drawn for every
- * tone. `isLoading` spins the knob in place of the icon and marks the control busy; `isDisabled` dims and greys the
- * whole control and stops its clicks; `readonly` draws the same look as a plain box with no action. When an
- * `aria-label` names the control, its words describe it. Under a coarse pointer the hit area grows 4px on every side.
- */
+/** A toggle-shaped control: a pill track with a sliding knob; `tone` styles the track and `knobTone` the knob. */
 defineOptions({ name: 'KnobButton', inheritAttrs: false });
 const props = withDefaults(
   defineProps<{

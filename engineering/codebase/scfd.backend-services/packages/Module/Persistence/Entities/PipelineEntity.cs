@@ -39,7 +39,7 @@ internal sealed class PipelineEntity
 
     public required DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Gets or sets the pipeline's own failed-run threshold; null uses the host's, 0 never turns it off.</summary>
+    /// <summary>Gets or sets the pipeline's failed-run threshold; null uses the host's, 0 never turns it off.</summary>
     public int? AutoOffAfter { get; set; }
 
     /// <summary>Gets or sets when the failure count starts: runs queued before it never count.</summary>

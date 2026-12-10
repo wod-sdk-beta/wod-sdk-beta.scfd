@@ -8,18 +8,8 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Resolves <c>scfd:post:{id}@{revision}</c> eval subjects to the prompt variables of the use case the set
-/// evaluates, once, when an eval item is added — exactly as the passes build them.</summary>
-/// <remarks>
-///   - <c>post-tags</c>: title, text (phone-scrubbed, cut), the category hint, language, dates, place, publication date and taxonomy
-///   - <c>extract-event</c> and <c>extract-listing</c>: the post fields with prices, and the done tags for the revision's
-///     title and text, and for a listing its <c>attributes</c>, <c>section</c> and <c>seller</c>; a subject whose tags name
-///     another subject type, or none yet, resolves to nothing
-///   - the current post answers its own revision, or a subject with no revision; an older revision answers from a
-///     delivered snapshot when one exists
-///   - a post whose sources have model processing <c>off</c> resolves to nothing; <c>manual</c> resolves, as an operator
-///     adding an item names the post
-/// </remarks>
+/// <summary>Resolves <c>scfd:post:{id}@{revision}</c> eval subjects to the use case's prompt variables.</summary>
+/// <remarks>Described in <c>engineering/development/ai-operations.md</c> § Evals from stored posts.</remarks>
 internal sealed class PostTagsSubjectSource(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptions<PostTagsOptions> options,

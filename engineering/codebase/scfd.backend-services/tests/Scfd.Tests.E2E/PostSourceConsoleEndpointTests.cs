@@ -14,8 +14,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>The console's Sources routes on the wire: the overview's JSON shape, publishers, names, reading pace, page
-/// limits, a source's posts with their first image and a post's revisions — and the writes refused to anyone but the operator.</summary>
+/// <summary>The console's Sources routes on the wire: JSON shapes, reads, and writes for the operator only.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
 {
@@ -205,8 +204,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
             && pass.GetProperty("answer").GetProperty("provider").GetString() == "anthropic");
     }
 
-    /// <summary>Writes the tags answer, and optionally an event extraction with one quoted date, a pass would have left about
-    /// a captured post's current title and text.</summary>
+    /// <summary>Writes the tags answer, and optionally an extraction with one quoted date, as a pass does.</summary>
     private async Task SeedAnswersAsync(string postId, bool withExtraction)
     {
         const string hash = "sha256(convert_to(COALESCE(p.base->>'title','') || chr(31) || COALESCE(p.base->>'text',''),'UTF8'))";

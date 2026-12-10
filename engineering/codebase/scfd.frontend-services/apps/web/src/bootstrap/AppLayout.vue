@@ -52,13 +52,7 @@ import GalleryViewSwitch from '../presentation/shell/GalleryViewSwitch.vue';
 import ScfdLogo from '../presentation/shell/ScfdLogo.vue';
 import { destinationOf, isPipelineRoute, isPostSourceRoute } from '../presentation/shell/ConsoleDestinations';
 
-/**
- * The console frame on the fe sdk `AppFrame`: the logo and version above the sidebar, the sidebar toggle, the trail to
- * the current page, the Cards | Rows switch on the galleries, the workspace switch and the account menu. The sidebar
- * lists SCFD's flow and collapses to an icon rail, remembered under `scfd.sidebar-collapsed`. On a phone the SDK frame
- * hides the top bar while the reader scrolls down and brings it back on the way up. A source's page locks its head
- * (`LockedHeadLayout`): from tablets up the page column below hands it main's height and its tab scrolls on its own.
- */
+/** The console frame on the fe sdk `AppFrame`: sidebar, trail, gallery switch, workspace switch and account menu. */
 defineOptions({ name: 'AppLayout' });
 const props = defineProps<{
   appVersion: string;
@@ -79,12 +73,7 @@ const isPipeline = computed(() => isPipelineRoute(routeName.value));
 /** The galleries carry the Cards | Rows switch: Sources, Available and a source's Posts. */
 const hasViewSwitch = computed(() => ViewSwitchRoutes.includes(routeName.value));
 
-/**
- * Page › publisher › source › tab › post, the last one the current page. The page is the first crumb on every page, never
- * its sidebar section. The publisher leads with its glyph and is left out for a source with no publisher or an unknown
- * one; the source leads with its type glyph and carries the type's label, or its name where `postSourceCrumbOf` says so
- * (the phone's short trail reuses these crumbs).
- */
+/** Page › publisher › source › tab › post, the last one the current page; the phone trail reuses these crumbs. */
 const crumbs = computed<TrailItem[]>(() => {
   const place = destinationOf(routeName.value);
   if (!place) return [];
@@ -149,10 +138,7 @@ const crumbs = computed<TrailItem[]>(() => {
     ...(isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
   ];
 });
-/**
- * The phone bar's short trail, by `phoneTrailOf`. Its plain title is the page's title, so a plain crumb named by its
- * initials hands over its full words.
- */
+/** The phone bar's short trail, by `phoneTrailOf`. */
 const phoneCrumbs = computed(() =>
   phoneTrailOf({
     routeName: routeName.value,
@@ -197,8 +183,7 @@ watch(
     collapse-storage-key="scfd.sidebar-collapsed"
     @navigate="navigate"
   >
-    <!-- The frame keeps the 28px symbol (its default `--frame-brand-size`) at the rail-centred x in both states
-         (shell.md § Bar). -->
+    <!-- The frame keeps the 28px symbol at the rail-centred x in both states (shell.md § Bar). -->
     <template #brand="{ isRail }">
       <RouterLink :to="{ name: RouteName.Home }" class="flex shrink-0 items-center" aria-label="SCFD home">
         <ScfdLogo :compact="isRail" class="h-7" />
@@ -217,8 +202,7 @@ watch(
     <template #notice>
       <div v-if="$slots.notice" class="mb-6"><slot name="notice"></slot></div>
     </template>
-    <!-- A page on the SDK's LockedHeadLayout locks main (`data-page-locked`): this column then hands the page the height
-         main leaves, and the page keeps the 40px end inside its own scroll region. -->
+    <!-- A LockedHeadLayout page locks main (`data-page-locked`): this column hands the page the height main leaves. -->
     <div
       class="space-y-6 pb-10 in-data-page-locked:flex in-data-page-locked:min-h-0 in-data-page-locked:flex-1 in-data-page-locked:flex-col in-data-page-locked:pb-0"
     >

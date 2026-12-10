@@ -19,7 +19,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Extracts tagged posts through the shared AI runner and stores each checked answer per post, content and use case.</summary>
+/// <summary>Extracts tagged posts through the shared AI runner and stores each checked answer.</summary>
 internal sealed class PostExtractionBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     PostExtractionGate gate,
@@ -123,7 +123,7 @@ internal sealed class PostExtractionBroker(
     /// <inheritdoc />
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {
-        // At the spend limit nothing is claimed: the rows stay queued with their leases untouched until the window resets.
+        // At the spend limit nothing is claimed: rows stay queued until the window resets.
         if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard })
             return 0;
 
@@ -145,9 +145,7 @@ internal sealed class PostExtractionBroker(
                 var tags = hash is not null && hash.AsSpan().SequenceEqual(claim.ContentHash)
                     ? await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, claim.PostId, hash, cancellationToken) : null;
 
-                // The mode is read now: auto for any row, any mode but off for a row an operator named. A re-run's row
-                // was chosen for its use case already; it needs only tags of the use case's subject type, not the demand.
-                // Any other row needs a pair wanted in the post's own container or in every one.
+                // A re-run's row needs only its subject type's tags; any other row needs a wanted pair.
                 if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
                         ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
@@ -248,7 +246,7 @@ internal sealed class PostExtractionBroker(
         return answer is null ? new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null) : new(ExtractionStatus.Done, null, run, answer);
     }
 
-    /// <summary>Whether the registered use case keeps versions and outputs and answers with the code's schema.</summary>
+    /// <summary>Whether the registered use case keeps versions and outputs and uses the code's schema.</summary>
     internal static bool IsCompatible(UseCaseModel useCase)
     {
         if (useCase is not { PromptMode: PromptMode.Versioned, KeepOutputs: true, OutputSchema: { } schema }
@@ -274,7 +272,7 @@ internal sealed class PostExtractionBroker(
             }
             else if (useCase.Key == PostExtractionConstants.ListingUseCase)
             {
-                // A host with the earlier registry can keep processing its existing prompts until it registers the expanded schema.
+                // A host with the earlier registry keeps processing until it registers the expanded schema.
                 if (!storedProperties.ContainsKey("space"))
                     properties.Remove("space");
                 if (storedProperties["price"] is JsonObject storedPriceSchema

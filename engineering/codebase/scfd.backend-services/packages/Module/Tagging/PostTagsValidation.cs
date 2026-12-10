@@ -4,8 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-/// <summary>Represents an answer checked against the active taxonomy: every stored node exists, topics are normalized
-/// English slugs, and whatever did not fit is a flag (scfd-entity-model #9).</summary>
+/// <summary>Represents an answer checked against the active taxonomy; what did not fit is a flag.</summary>
 internal sealed record ValidatedPostTags(
     string SubjectType,
     IReadOnlyList<PostTagsDomain> Domains,
@@ -28,8 +27,7 @@ internal static partial class PostTagsValidation
     internal const string UnknownNode = "unknown taxonomy node";
     internal const string NotEnglish = "topic is not an English slug";
 
-    /// <summary>Validates <paramref name="answer"/>: an unknown node becomes an unsure <c>domains</c> flag carrying the
-    /// value, never a stored node; one known node is primary; an <c>unsure</c> pick always carries a flag.</summary>
+    /// <summary>Validates <paramref name="answer"/>: an unknown node becomes a flag, never a stored node.</summary>
     internal static ValidatedPostTags Validate(PostTagsAnswer answer, IReadOnlySet<string> activeNodes)
     {
         var flags = new List<PostTagsFlag>();

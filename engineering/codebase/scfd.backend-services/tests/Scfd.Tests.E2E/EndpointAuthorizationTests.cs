@@ -12,9 +12,7 @@ using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks every endpoint both hosts map, not a hand-picked list: each carries authorization metadata, only the
-/// status, console-access and health routes let an anonymous caller in, and every other route answers 401 without a key.
-/// The E2E tier's own <c>api/_test</c> probe is not part of a host.</summary>
+/// <summary>Checks every endpoint both hosts map is authorized, and anonymous only where the allowlist says.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
 {
@@ -30,9 +28,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         [RealEstateHost] = ["GET health"],
     };
 
-    /// <summary>Holds the routes the core SDK's API defaults map with <c>AllowAnonymous</c> outside the allowlist: the
-    /// OpenAPI document (served in full without a key), <c>.well-known</c>, the API's JSON 404 and the console's fallback.
-    /// They wait for the security lane's decision; drop an entry once it is made, and add none without one.</summary>
+    /// <summary>Holds the SDK-default anonymous routes pending the security lane; add none without it.</summary>
     private static readonly Dictionary<string, string[]> AwaitingSecurity = new()
     {
         [ApiHost] = ["GET .well-known/{**slug}", "GET api/{**slug}", "GET openapi/{documentName}.json", "GET {*path:nonfile}"],
@@ -77,7 +73,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         string.Join("; ", answered).Should().BeEmpty("a caller without a key gets nothing but 401");
     }
 
-    /// <summary>Reads every route endpoint the host maps, its probe routes left out, with its template filled in.</summary>
+    /// <summary>Reads every route endpoint the host maps, minus probes, with its template filled in.</summary>
     private static IReadOnlyList<MappedEndpoint> Endpoints(IServiceProvider services) =>
     [
         .. services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
@@ -94,8 +90,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
 
     private static string Template(RoutePattern pattern) => (pattern.RawText ?? string.Empty).TrimStart('/');
 
-    /// <summary>Fills each route parameter: a Guid where the template asks for one, a number for a numeric constraint, a
-    /// plain segment otherwise.</summary>
+    /// <summary>Fills each route parameter: a Guid, a number for a numeric constraint, else a plain segment.</summary>
     private static string Fill(RoutePattern pattern) => string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
     {
         RoutePatternLiteralPart literal => literal.Content,
@@ -137,7 +132,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         return new BootedHost(() => realEstate.CreateClient(), realEstate.Services, realEstate);
     }
 
-    /// <summary>One route and method a host maps: the name the allowlist uses, the filled path, and its metadata.</summary>
+    /// <summary>One route and method a host maps: its allowlist name, filled path and metadata.</summary>
     private sealed record MappedEndpoint(string Name, string Method, string Path, bool IsAuthorized, bool IsAnonymousAllowed);
 
     /// <summary>A booted host under test; it disposes the host only when the test booted it.</summary>

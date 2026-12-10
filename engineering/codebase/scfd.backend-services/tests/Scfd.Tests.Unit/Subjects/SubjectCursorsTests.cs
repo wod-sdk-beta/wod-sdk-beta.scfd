@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Tests.Unit.Subjects;
 
-/// <summary>The opaque cursors of the subject reads: each round-trips and the posts cursor belongs to its subject.</summary>
+/// <summary>The subject reads' opaque cursors: each round-trips; the posts cursor is bound to its subject.</summary>
 public sealed class SubjectCursorsTests
 {
     [Fact]

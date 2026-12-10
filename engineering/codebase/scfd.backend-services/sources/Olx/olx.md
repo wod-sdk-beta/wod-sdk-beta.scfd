@@ -45,7 +45,8 @@ such as `kvartiry_arenda` or `komnaty_arenda` stays unchecked. Other categories 
 unmeasured ads may publish neither.
 
 Where a page links several categories, the ad's path is the one naming the deepest tree category, however many city or
-district segments another carries.
+district segments another carries; between two paths to one depth, the longer one is published. A path is looked up whole,
+then by each parent, since OLX often appends the city or region as one more segment.
 
 Measured 2026-12-05.
 

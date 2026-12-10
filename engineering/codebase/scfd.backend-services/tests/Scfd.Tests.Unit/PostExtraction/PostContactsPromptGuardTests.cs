@@ -6,9 +6,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
-/// <summary>A post's contacts and author name are stored as plain text, but no listing prompt renders them: the seller number a post
-/// holds in its author name, its contacts, its source fields, its title or its text never reaches the model. The listing and the
-/// numbers are invented.</summary>
+/// <summary>No listing prompt renders a post's contacts or the seller number held in its other fields.</summary>
 public sealed class PostContactsPromptGuardTests
 {
     private const string Number = "+998 90 123 45 67";
