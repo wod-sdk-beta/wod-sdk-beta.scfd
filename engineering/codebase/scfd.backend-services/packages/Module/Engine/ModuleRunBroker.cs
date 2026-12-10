@@ -7,7 +7,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts.Paging;
@@ -156,9 +156,9 @@ internal sealed class ModuleRunBroker(
     /// <inheritdoc />
     public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
-        if (minDelayMs is < PostSourceConstants.MinReadingDelayMs or > PostSourceConstants.MaxReadingDelayMs)
+        if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
             return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation(
-                $"The reading pace must be {PostSourceConstants.MinReadingDelayMs}–{PostSourceConstants.MaxReadingDelayMs} ms."));
+                $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 

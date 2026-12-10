@@ -8,4 +8,7 @@ public static class RegistrationConstants
 
     /// <summary>Holds the longest allowed display name length.</summary>
     public const int MaxNameLength = 200;
+
+    /// <summary>Holds the retention class a source gets unless it states one.</summary>
+    public const string StandardRetentionClass = "standard";
 }

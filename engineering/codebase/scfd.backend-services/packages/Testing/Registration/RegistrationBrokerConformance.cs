@@ -194,7 +194,7 @@ public abstract class RegistrationBrokerConformance
         source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
             && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
-            && model.RetentionClass == PostSourceConstants.StandardRetentionClass && model.Status == PostSourceStatus.Active);
+            && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == PostSourceStatus.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
         Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }

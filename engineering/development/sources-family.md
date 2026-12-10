@@ -54,7 +54,7 @@ and collects, on the namespace root `WoW.Two.Sdk.Beta.Be.Scfd.Collection` (the c
 | `WoW2.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
 
 - Its seams (`ISourceCollectionBroker`, the readers, fetching, challenges, rendering) moved from `Scfd.Sources.Abstractions` to
-  `Scfd.Collection.Abstractions` (2026-12-10); `PostSourceConstants` keeps its reading-delay constants in `Scfd.Sources.Abstractions` for now.
+  `Scfd.Collection.Abstractions` (2026-12-10); the reading-delay constants moved to `ReadingPaceConstants` in `Scfd.Collection.Abstractions`, and the retention class to `RegistrationConstants`.
 - must reference only `Scfd.Sources.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
 
 ## Delivery family

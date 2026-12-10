@@ -3,7 +3,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -211,9 +211,9 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (minDelayMs is < PostSourceConstants.MinReadingDelayMs or > PostSourceConstants.MaxReadingDelayMs)
+        if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
             return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation(
-                $"The reading pace must be {PostSourceConstants.MinReadingDelayMs}–{PostSourceConstants.MaxReadingDelayMs} ms."));
+                $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
         if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
             return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
 
@@ -245,7 +245,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return new PostSourceHealthModel
             {
                 HostKey = source.Url.IdnHost,
-                MinDelayMs = paces.GetValueOrDefault(source.Url.IdnHost, PostSourceConstants.DefaultReadingDelayMs),
+                MinDelayMs = paces.GetValueOrDefault(source.Url.IdnHost, ReadingPaceConstants.DefaultDelayMs),
                 ConsecutiveFailures = 0,
                 LastRefusal = refused is null ? null : new PostSourceRefusalModel
                 {

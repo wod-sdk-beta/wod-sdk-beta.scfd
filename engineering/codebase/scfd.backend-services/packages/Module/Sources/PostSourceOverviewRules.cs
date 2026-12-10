@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
 using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
 
@@ -88,7 +88,7 @@ internal static class PostSourceOverviewRules
         return new PostSourceHealthModel
         {
             HostKey = hostKey,
-            MinDelayMs = host?.MinDelayMs ?? PostSourceConstants.DefaultReadingDelayMs,
+            MinDelayMs = host?.MinDelayMs ?? ReadingPaceConstants.DefaultDelayMs,
             PausedUntil = pausedUntil,
             PauseReasonType = pausedUntil is null ? null : reason,
             ConsecutiveFailures = Math.Max(host?.Failures ?? 0, host?.LaneFailures ?? 0),

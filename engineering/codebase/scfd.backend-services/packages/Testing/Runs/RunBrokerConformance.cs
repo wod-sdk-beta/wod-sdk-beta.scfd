@@ -4,7 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
 using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
 using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
 using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
@@ -398,9 +398,9 @@ public abstract class RunBrokerConformance
         health.HostKey.Should().Be(context.Host);
         health.MinDelayMs.Should().Be(5000);
         health.PausedUntil.Should().BeNull();
-        Value(await Runs.SetReadingPaceAsync(context.PostSource, PostSourceConstants.MaxReadingDelayMs)).MinDelayMs.Should().Be(PostSourceConstants.MaxReadingDelayMs);
-        Error(await Runs.SetReadingPaceAsync(context.PostSource, PostSourceConstants.MinReadingDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Runs.SetReadingPaceAsync(context.PostSource, PostSourceConstants.MaxReadingDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
+        Value(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MaxDelayMs)).MinDelayMs.Should().Be(ReadingPaceConstants.MaxDelayMs);
+        Error(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MinDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MaxDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(Guid.NewGuid(), 5000)).Type.Should().Be(AppErrorType.NotFound);
     }
 

@@ -2,7 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
 
-/// <summary>Holds the post source limits and defaults the store and the readers share.</summary>
+/// <summary>Holds the limits and formats of a post source declaration.</summary>
 public static class PostSourceConstants
 {
     /// <summary>Holds the longest allowed source key length.</summary>
@@ -16,16 +16,4 @@ public static class PostSourceConstants
 
     /// <summary>Holds the longest allowed source URL length.</summary>
     public const int MaxUrlLength = 2048;
-
-    /// <summary>Holds the retention class a source gets unless it states one.</summary>
-    public const string StandardRetentionClass = "standard";
-
-    /// <summary>Holds the minimum configurable request gap for a host in milliseconds.</summary>
-    public const int MinReadingDelayMs = 1000;
-
-    /// <summary>Holds the maximum configurable request gap for a host in milliseconds.</summary>
-    public const int MaxReadingDelayMs = 60000;
-
-    /// <summary>Holds the gap between two requests to a host that has no stored pace, in milliseconds.</summary>
-    public const int DefaultReadingDelayMs = 2000;
 }
