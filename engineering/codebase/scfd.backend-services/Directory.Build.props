@@ -11,7 +11,7 @@
                  the feed-delivery and querying side, after Sources and Collection — packable like packages/; it references
                  the SDK and the earlier families only (Directory.Build.targets, engineering/development/sources-family.md)
       to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, named for that repo
-                 (WoW.Two.Sdk.Beta.Be.SocialMedia.*, WoW.Two.Sdk.Beta.Be.Validation.*) — packable like packages/, packed on the
+                 (WoW.Two.Sdk.Beta.Be.SocialMedia.*, WoW.Two.Sdk.Beta.Be.Validation.*, WoD.Sdk.Beta.Be.World.*) — packable like packages/, packed on the
                  same line, and free of SCFD (Directory.Build.targets); SCFD references them
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
@@ -82,6 +82,7 @@
     <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true'">wow2;sdk;scfd</PackageTags>
     <PackageTags Condition="'$(IsDeliveryFamily)' == 'true'">wow2;sdk;delivery</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/social-media/'))">wow2;sdk;social-media</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/world/'))">wod;sdk;world</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/validation/'))">wow2;sdk;validation</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wow2;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>

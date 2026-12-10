@@ -57,6 +57,11 @@ itself never takes, and no SCFD project or package (an MSBuild error in `Directo
 `verify-release-packages.sh` on the nuspec); `Scfd.Sources.Validation` references it and keeps its own refusal message with
 `.WithMessage(...)`.
 
+`WoD.Sdk.Beta.Be.World.Parties.Abstractions`, `WoD.Sdk.Beta.Be.World.Platforms.Abstractions` and `WoD.Sdk.Beta.Be.World.Posts.Abstractions` are
+the world family: bound for the `wod-sdk-beta.world` repository, they live in `to-extract/world/packages/` and hold empty model
+contracts (parties, platforms, posts) until each relation is confirmed. Not packed yet; they reference no SCFD project or package
+(an MSBuild error in `Directory.Build.targets`). See `to-extract/world/world.md`.
+
 ## Source readers
 
 Not packable (`Directory.Build.props` packs only the `Sources.*` and `Collection[.*]` projects under `sources/`; the readers get XML docs

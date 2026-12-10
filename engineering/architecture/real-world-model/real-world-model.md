@@ -78,9 +78,17 @@ sponsored posts.
 
 ---
 
+## Packages
+
+- one `wod-sdk-beta.world` repository, a package family per layer: Parties, Platforms, Posts (developer, 2026-12-10)
+- Presence ships in Platforms: accounts and bots
+- facilities and memberships ship in Parties
+- until the repository exists: SCFD's [`to-extract/world/`](../../codebase/scfd.backend-services/to-extract/world/world.md)
+
+---
+
 ## Open
 
 - space -- where a post sits (a channel, a group, a catalog section); a post's URL pinpoints it, and a source's category
   may serve as its space
 - a general organization layer beyond the web -- a hospital, a retail chain with stores and warehouses
-- package and repository names for each layer

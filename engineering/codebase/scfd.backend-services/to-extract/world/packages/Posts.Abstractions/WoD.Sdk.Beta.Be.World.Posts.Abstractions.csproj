@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The real-world posts every WoD product can share: anything published publicly. Bound for the wod-sdk-beta.world repository, so it lives under to-extract/world/ shaped as that repo will be,
+    is named for it, references no SCFD project and is read by SCFD (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.World.Posts</RootNamespace>
+    <Description>Contracts for the real-world posts: anything published publicly.</Description>
+    <!-- not packed until the contracts carry members and the release covers WoD.Sdk.Beta.Be.World.* -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Parties.Abstractions/WoD.Sdk.Beta.Be.World.Parties.Abstractions.csproj" />
+    <ProjectReference Include="../Platforms.Abstractions/WoD.Sdk.Beta.Be.World.Platforms.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

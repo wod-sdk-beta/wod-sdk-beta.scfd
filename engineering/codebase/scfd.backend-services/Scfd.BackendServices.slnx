@@ -84,6 +84,11 @@
   <Folder Name="/ToExtract/Validation/Packages/">
     <Project Path="to-extract/validation/packages/Formats/WoW.Two.Sdk.Beta.Be.Validation.Formats.csproj" />
   </Folder>
+  <Folder Name="/ToExtract/World/Packages/">
+    <Project Path="to-extract/world/packages/Parties.Abstractions/WoD.Sdk.Beta.Be.World.Parties.Abstractions.csproj" />
+    <Project Path="to-extract/world/packages/Platforms.Abstractions/WoD.Sdk.Beta.Be.World.Platforms.Abstractions.csproj" />
+    <Project Path="to-extract/world/packages/Posts.Abstractions/WoD.Sdk.Beta.Be.World.Posts.Abstractions.csproj" />
+  </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj" />
     <Project Path="tools/ListingReplay/ListingReplay.csproj" />
