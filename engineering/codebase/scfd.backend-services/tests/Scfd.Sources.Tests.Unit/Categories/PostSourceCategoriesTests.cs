@@ -1,78 +1,62 @@
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
-/// <summary>Pins the lookups of a registry's categories over a small OLX-shaped pair of enums: routes, the deepest route
-/// match, the host check, the tree, what a parent covers and the internal leaf of an external category.</summary>
+/// <summary>Pins what a registry's categories read from the attributes on a small OLX-shaped pair of enums: routes, the
+/// deepest route match, the host check, the tree, what a parent covers and the internal leaf of an external category; then
+/// each declaration-shape error the constructor throws.</summary>
 public sealed class PostSourceCategoriesTests
 {
     private static readonly Uri SourceUrl = new("https://www.olx.uz/");
 
-    private static readonly PostSourceCategories<ShopExternal, ShopInternal> Categories = new(
-        SourceUrl,
-        [
-            new(ShopExternal.Estate, "/nedvizhimost/"),
-            new(ShopExternal.EstateFlats, "/nedvizhimost/kvartiry/"),
-            new(ShopExternal.EstateFlatsRent, "/nedvizhimost/kvartiry/arenda/"),
-            new(ShopExternal.EstateFlatsRentRooms, "/nedvizhimost/kvartiry/arenda/komnaty/"),
-            new(ShopExternal.EstateFlatsSale, "/nedvizhimost/kvartiry/prodazha/"),
-            new(ShopExternal.EstateDaily, "/nedvizhimost/posutochno/"),
-            new(ShopExternal.EstateDailyFlats, "/nedvizhimost/posutochno/kvartiry/"),
-            new(ShopExternal.Jobs, "/rabota/"),
-            new(ShopExternal.JobsDrivers, "/rabota/voditeli/"),
-        ],
-        [
-            new(ShopInternal.FlatsSale, ShopInternal.Flats),
-            new(ShopInternal.Flats, ShopInternal.Estate),
-            new(ShopInternal.Estate, null),
-            new(ShopInternal.FlatsRental, ShopInternal.Flats),
-            new(ShopInternal.FlatsDaily, ShopInternal.Flats),
-            new(ShopInternal.Work, null),
-            new(ShopInternal.Vacancies, ShopInternal.Work),
-        ],
-        new DictionaryCategoryMapper<ShopInternal, ShopExternal>(new Dictionary<ShopInternal, ShopExternal[]>
-        {
-            [ShopInternal.FlatsRental] = [ShopExternal.EstateFlatsRent],
-            [ShopInternal.FlatsSale] = [ShopExternal.EstateFlatsSale],
-            [ShopInternal.FlatsDaily] = [ShopExternal.EstateDailyFlats],
-            [ShopInternal.Vacancies] = [ShopExternal.Jobs],
-        }));
+    private static readonly PostSourceCategories<ShopExternalType, ShopInternalType> Categories = new(SourceUrl);
 
     [Fact]
     public void RouteOf_ShouldGiveTheRouteAsDeclared()
     {
-        Categories.RouteOf(ShopExternal.EstateFlatsSale).Should().Be("/nedvizhimost/kvartiry/prodazha/");
-        Categories.RouteOf(ShopExternal.Jobs).Should().Be("/rabota/");
+        Categories.RouteOf(ShopExternalType.EstateFlatsSale).Should().Be("/nedvizhimost/kvartiry/prodazha/");
+        Categories.RouteOf(ShopExternalType.Jobs).Should().Be("/rabota/");
     }
 
     [Fact]
-    public void RouteOf_ShouldRefuseACategoryTheRegistryDidNotDeclare()
+    public void RouteOf_ShouldRefuseACategoryThatIsNoMemberOfTheEnum()
     {
-        var undeclared = () => Categories.RouteOf((ShopExternal)99);
+        var undefined = () => Categories.RouteOf((ShopExternalType)99);
 
-        undeclared.Should().Throw<ArgumentException>().WithMessage("*external categories lack*");
+        undefined.Should().Throw<ArgumentException>().WithMessage("*external categories lack*");
+    }
+
+    [Fact]
+    public void RouteOf_ShouldRefuseAMemberThatCarriesNoRoute()
+    {
+        var categories = new PostSourceCategories<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
+
+        var unrouted = () => categories.RouteOf(RuleBreakExternalType.Gifts);
+
+        unrouted.Should().Throw<ArgumentException>().WithMessage("*Gifts*no route*");
     }
 
     [Theory]
-    [InlineData("/nedvizhimost/kvartiry/prodazha/", ShopExternal.EstateFlatsSale)]
-    [InlineData("/nedvizhimost/kvartiry/prodazha", ShopExternal.EstateFlatsSale)]
-    [InlineData("/nedvizhimost/kvartiry/prodazha/?page=2#top", ShopExternal.EstateFlatsSale)]
-    [InlineData("/nedvizhimost/", ShopExternal.Estate)]
-    [InlineData("/rabota/voditeli/", ShopExternal.JobsDrivers)]
-    public void TryFindExternal_ShouldFindTheCategoryOfARoute(string path, ShopExternal expected)
+    [InlineData("/nedvizhimost/kvartiry/prodazha/", ShopExternalType.EstateFlatsSale)]
+    [InlineData("/nedvizhimost/kvartiry/prodazha", ShopExternalType.EstateFlatsSale)]
+    [InlineData("/nedvizhimost/kvartiry/prodazha/?page=2#top", ShopExternalType.EstateFlatsSale)]
+    [InlineData("/nedvizhimost/", ShopExternalType.Estate)]
+    [InlineData("/rabota/voditeli/", ShopExternalType.JobsDrivers)]
+    public void TryFindExternal_ShouldFindTheCategoryOfARoute(string path, ShopExternalType expected)
     {
         Categories.TryFindExternal(path, out var found).Should().BeTrue();
         found.Should().Be(expected);
     }
 
     [Theory]
-    [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", ShopExternal.EstateFlatsSale)]
-    [InlineData("/nedvizhimost/kvartiry/arenda/komnaty/tashkent/yunusabad/", ShopExternal.EstateFlatsRentRooms)]
-    [InlineData("/nedvizhimost/kvartiry/arenda/tashkent/", ShopExternal.EstateFlatsRent)]
-    [InlineData("/nedvizhimost/zemlja/", ShopExternal.Estate)]
-    [InlineData("/rabota/voditeli/tashkent/", ShopExternal.JobsDrivers)]
-    public void TryFindExternal_ShouldFindTheDeepestCategoryWhoseRouteIsASegmentPrefix(string path, ShopExternal expected)
+    [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", ShopExternalType.EstateFlatsSale)]
+    [InlineData("/nedvizhimost/kvartiry/arenda/komnaty/tashkent/yunusabad/", ShopExternalType.EstateFlatsRentRooms)]
+    [InlineData("/nedvizhimost/kvartiry/arenda/tashkent/", ShopExternalType.EstateFlatsRent)]
+    [InlineData("/nedvizhimost/zemlja/", ShopExternalType.Estate)]
+    [InlineData("/rabota/voditeli/tashkent/", ShopExternalType.JobsDrivers)]
+    public void TryFindExternal_ShouldFindTheDeepestCategoryWhoseRouteIsASegmentPrefix(string path, ShopExternalType expected)
     {
         Categories.TryFindExternal(path, out var found).Should().BeTrue();
         found.Should().Be(expected);
@@ -89,13 +73,13 @@ public sealed class PostSourceCategoriesTests
     }
 
     [Theory]
-    [InlineData("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/?search=1", true, ShopExternal.EstateFlatsSale)]
-    [InlineData("https://olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/", true, ShopExternal.EstateFlatsSale)]
-    [InlineData("http://WWW.OLX.UZ/rabota/", true, ShopExternal.Jobs)]
-    [InlineData("https://www.olx.kz/nedvizhimost/kvartiry/prodazha/", false, (ShopExternal)0)]
-    [InlineData("https://example.com/nedvizhimost/", false, (ShopExternal)0)]
-    [InlineData("https://notolx.uz/nedvizhimost/", false, (ShopExternal)0)]
-    public void TryFindExternal_ShouldFindAUrlOnTheSourceHostOnly(string url, bool found, ShopExternal expected)
+    [InlineData("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/?search=1", true, ShopExternalType.EstateFlatsSale)]
+    [InlineData("https://olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/", true, ShopExternalType.EstateFlatsSale)]
+    [InlineData("http://WWW.OLX.UZ/rabota/", true, ShopExternalType.Jobs)]
+    [InlineData("https://www.olx.kz/nedvizhimost/kvartiry/prodazha/", false, (ShopExternalType)0)]
+    [InlineData("https://example.com/nedvizhimost/", false, (ShopExternalType)0)]
+    [InlineData("https://notolx.uz/nedvizhimost/", false, (ShopExternalType)0)]
+    public void TryFindExternal_ShouldFindAUrlOnTheSourceHostOnly(string url, bool found, ShopExternalType expected)
     {
         Categories.TryFindExternal(url, out var category).Should().Be(found);
         category.Should().Be(expected);
@@ -104,26 +88,27 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void ParentOf_ShouldGiveTheParent_AndNullForATopCategory()
     {
-        Categories.ParentOf(ShopInternal.FlatsRental).Should().Be(ShopInternal.Flats);
-        Categories.ParentOf(ShopInternal.Flats).Should().Be(ShopInternal.Estate);
-        Categories.ParentOf(ShopInternal.Estate).Should().BeNull();
+        Categories.ParentOf(ShopInternalType.FlatsRental).Should().Be(ShopInternalType.Flats);
+        Categories.ParentOf(ShopInternalType.Flats).Should().Be(ShopInternalType.Estate);
+        Categories.ParentOf(ShopInternalType.Estate).Should().BeNull();
     }
 
     [Fact]
-    public void ChildrenOf_ShouldListTheChildrenInDeclarationOrder_EvenWhenAParentIsDeclaredAfterItsChild()
+    public void ChildrenOf_ShouldListTheChildrenInMemberOrder_EvenWhenAParentIsDeclaredAfterItsChild()
     {
-        Categories.ChildrenOf(ShopInternal.Flats).Should().Equal(ShopInternal.FlatsSale, ShopInternal.FlatsRental, ShopInternal.FlatsDaily);
-        Categories.ChildrenOf(ShopInternal.Estate).Should().Equal(ShopInternal.Flats);
-        Categories.ChildrenOf(ShopInternal.FlatsSale).Should().BeEmpty();
+        Categories.ChildrenOf(ShopInternalType.Flats).Should().Equal(
+            ShopInternalType.FlatsSale, ShopInternalType.FlatsRental, ShopInternalType.FlatsDaily);
+        Categories.ChildrenOf(ShopInternalType.Estate).Should().Equal(ShopInternalType.Flats);
+        Categories.ChildrenOf(ShopInternalType.FlatsSale).Should().BeEmpty();
     }
 
     [Fact]
-    public void TheInternalLookups_ShouldRefuseACategoryTheRegistryDidNotDeclare()
+    public void TheInternalLookups_ShouldRefuseACategoryThatIsNoMemberOfTheEnum()
     {
-        var parent = () => Categories.ParentOf((ShopInternal)99);
-        var children = () => Categories.ChildrenOf((ShopInternal)99);
-        var externals = () => Categories.ExternalsOf((ShopInternal)99);
-        var routes = () => Categories.RoutesFor((ShopInternal)99);
+        var parent = () => Categories.ParentOf((ShopInternalType)99);
+        var children = () => Categories.ChildrenOf((ShopInternalType)99);
+        var externals = () => Categories.ExternalsOf((ShopInternalType)99);
+        var routes = () => Categories.RoutesFor((ShopInternalType)99);
 
         parent.Should().Throw<ArgumentException>().WithMessage("*internal categories lack*");
         children.Should().Throw<ArgumentException>();
@@ -134,146 +119,330 @@ public sealed class PostSourceCategoriesTests
     [Fact]
     public void ExternalsOf_ShouldGiveALeafItsMappedCategories()
     {
-        Categories.ExternalsOf(ShopInternal.FlatsRental).Should().Equal(ShopExternal.EstateFlatsRent);
-        Categories.ExternalsOf(ShopInternal.Vacancies).Should().Equal(ShopExternal.Jobs);
+        Categories.ExternalsOf(ShopInternalType.FlatsRental).Should().Equal(ShopExternalType.EstateFlatsRent);
+        Categories.ExternalsOf(ShopInternalType.Vacancies).Should().Equal(ShopExternalType.Jobs);
     }
 
     [Fact]
-    public void ExternalsOf_ShouldGiveAParentTheUnionOfItsDescendants_ChildByChildInDeclarationOrder()
+    public void ExternalsOf_ShouldGiveAParentTheUnionOfItsDescendants_ChildByChildInMemberOrder()
     {
-        Categories.ExternalsOf(ShopInternal.Flats).Should().Equal(
-            ShopExternal.EstateFlatsSale, ShopExternal.EstateFlatsRent, ShopExternal.EstateDailyFlats);
-        Categories.ExternalsOf(ShopInternal.Estate).Should().Equal(Categories.ExternalsOf(ShopInternal.Flats));
-        Categories.ExternalsOf(ShopInternal.Work).Should().Equal(ShopExternal.Jobs);
+        Categories.ExternalsOf(ShopInternalType.Flats).Should().Equal(
+            ShopExternalType.EstateFlatsSale, ShopExternalType.EstateFlatsRent, ShopExternalType.EstateDailyFlats);
+        Categories.ExternalsOf(ShopInternalType.Estate).Should().Equal(Categories.ExternalsOf(ShopInternalType.Flats));
+        Categories.ExternalsOf(ShopInternalType.Work).Should().Equal(ShopExternalType.Jobs);
     }
 
     [Fact]
     public void RoutesFor_ShouldGiveTheRoutesOfTheCoveredCategories()
     {
-        Categories.RoutesFor(ShopInternal.Flats).Should().Equal(
+        Categories.RoutesFor(ShopInternalType.Flats).Should().Equal(
             "/nedvizhimost/kvartiry/prodazha/", "/nedvizhimost/kvartiry/arenda/", "/nedvizhimost/posutochno/kvartiry/");
-        Categories.RoutesFor(ShopInternal.FlatsSale).Should().Equal("/nedvizhimost/kvartiry/prodazha/");
+        Categories.RoutesFor(ShopInternalType.FlatsSale).Should().Equal("/nedvizhimost/kvartiry/prodazha/");
     }
 
     [Fact]
     public void InternalOf_ShouldGiveAMappedCategoryItsLeaf()
     {
-        Categories.InternalOf(ShopExternal.EstateFlatsSale).Should().Be(ShopInternal.FlatsSale);
-        Categories.InternalOf(ShopExternal.Jobs).Should().Be(ShopInternal.Vacancies);
+        Categories.InternalOf(ShopExternalType.EstateFlatsSale).Should().Be(ShopInternalType.FlatsSale);
+        Categories.InternalOf(ShopExternalType.Jobs).Should().Be(ShopInternalType.Vacancies);
     }
 
     [Fact]
     public void InternalOf_ShouldGiveACategoryUnderAMappedOneThatOnesLeaf()
     {
-        Categories.InternalOf(ShopExternal.EstateFlatsRentRooms).Should().Be(ShopInternal.FlatsRental);
-        Categories.InternalOf(ShopExternal.JobsDrivers).Should().Be(ShopInternal.Vacancies);
+        Categories.InternalOf(ShopExternalType.EstateFlatsRentRooms).Should().Be(ShopInternalType.FlatsRental);
+        Categories.InternalOf(ShopExternalType.JobsDrivers).Should().Be(ShopInternalType.Vacancies);
     }
 
     [Fact]
     public void InternalOf_ShouldGiveNull_WhenNeitherTheCategoryNorAnAncestorIsMapped()
     {
-        Categories.InternalOf(ShopExternal.Estate).Should().BeNull();
-        Categories.InternalOf(ShopExternal.EstateFlats).Should().BeNull();
-        Categories.InternalOf(ShopExternal.EstateDaily).Should().BeNull();
+        Categories.InternalOf(ShopExternalType.Estate).Should().BeNull();
+        Categories.InternalOf(ShopExternalType.EstateFlats).Should().BeNull();
+        Categories.InternalOf(ShopExternalType.EstateDaily).Should().BeNull();
     }
 
     [Fact]
-    public void InternalOf_ShouldRefuseACategoryTheRegistryDidNotDeclare()
+    public void InternalOf_ShouldRefuseACategoryThatIsNoMemberOfTheEnum()
     {
-        var undeclared = () => Categories.InternalOf((ShopExternal)99);
+        var undefined = () => Categories.InternalOf((ShopExternalType)99);
 
-        undeclared.Should().Throw<ArgumentException>().WithMessage("*external categories lack*");
+        undefined.Should().Throw<ArgumentException>().WithMessage("*external categories lack*");
     }
 
     [Fact]
-    public void Constructor_ShouldRefuseANullDeclaration_AndARelativeSourceUrl()
+    public void Constructor_ShouldRefuseANullSourceUrl_AndARelativeOne()
     {
-        var noUrl = () => new PostSourceCategories<ShopExternal, ShopInternal>(null!, [], [], Empty());
-        var noExternal = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, null!, [], Empty());
-        var noInternal = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, [], null!, Empty());
-        var noMapper = () => new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, [], [], null!);
-        var relative = () => new PostSourceCategories<ShopExternal, ShopInternal>(new Uri("/olx", UriKind.Relative), [], [], Empty());
+        var noUrl = () => new PostSourceCategories<ShopExternalType, ShopInternalType>(null!);
+        var relative = () => new PostSourceCategories<ShopExternalType, ShopInternalType>(new Uri("/olx", UriKind.Relative));
 
         noUrl.Should().Throw<ArgumentNullException>();
-        noExternal.Should().Throw<ArgumentNullException>();
-        noInternal.Should().Throw<ArgumentNullException>();
-        noMapper.Should().Throw<ArgumentNullException>();
         relative.Should().Throw<ArgumentException>();
     }
 
     [Fact]
-    public void Externals_Internals_AndMapper_ShouldGiveTheDeclarationsAsGiven()
+    public void Routes_Parents_AndMappings_ShouldGiveTheAttributesInMemberOrder()
     {
-        ExternalCategory<ShopExternal>[] external =
-            [new(ShopExternal.Jobs, "/rabota/"), new(ShopExternal.Jobs, "/rabota-2/")];
-        InternalCategory<ShopInternal>[] internals =
-            [new(ShopInternal.Work, null), new(ShopInternal.Vacancies, ShopInternal.Work)];
-        var mapper = Empty();
+        Categories.Routes.Keys.Should().Equal(Enum.GetValues<ShopExternalType>());
+        Categories.Routes[ShopExternalType.EstateFlatsSale].Should().Be("/nedvizhimost/kvartiry/prodazha/");
 
-        var categories = new PostSourceCategories<ShopExternal, ShopInternal>(SourceUrl, external, internals, mapper);
+        Categories.Parents.Keys.Should().Equal(
+            ShopInternalType.FlatsSale, ShopInternalType.Flats, ShopInternalType.FlatsRental, ShopInternalType.FlatsDaily,
+            ShopInternalType.Vacancies);
+        Categories.Parents[ShopInternalType.Flats].Should().Be(ShopInternalType.Estate);
+        Categories.Parents.Should().NotContainKey(ShopInternalType.Estate).And.NotContainKey(ShopInternalType.Work);
 
-        categories.Externals.Should().Equal(external);
-        categories.Internals.Should().Equal(internals);
-        categories.Mapper.Should().BeSameAs(mapper);
+        Categories.Mappings.Keys.Should().Equal(
+            ShopInternalType.FlatsSale, ShopInternalType.FlatsRental, ShopInternalType.FlatsDaily, ShopInternalType.Vacancies);
+        Categories.Mappings[ShopInternalType.FlatsDaily].Should().Equal(ShopExternalType.EstateDailyFlats);
+        Categories.Mappings.Should().NotContainKey(ShopInternalType.Flats);
     }
 
     [Fact]
-    public void Constructor_ShouldTolerateBadDeclarations_TheFirstRowOfAMemberWinning()
+    public void Constructor_ShouldTolerateRuleBreaks_LeavingThemToTheValidator()
     {
-        var mapper = new DictionaryCategoryMapper<ShopInternal, ShopExternal>(new Dictionary<ShopInternal, ShopExternal[]>
-        {
-            [ShopInternal.Estate] = [ShopExternal.Jobs],
-            [ShopInternal.Flats] = [ShopExternal.Jobs, ShopExternal.Jobs, (ShopExternal)99],
-            [ShopInternal.Work] = [ShopExternal.Jobs],
-        });
+        var categories = new PostSourceCategories<RuleBreakExternalType, RuleBreakInternalType>(SourceUrl);
 
-        var categories = new PostSourceCategories<ShopExternal, ShopInternal>(
-            SourceUrl,
-            [
-                new(ShopExternal.Jobs, "/rabota/"),
-                new(ShopExternal.Jobs, "/other/"),
-                new(ShopExternal.Estate, "https://example.com/x/"),
-            ],
-            [
-                new(ShopInternal.Flats, ShopInternal.Flats),
-                new(ShopInternal.Flats, null),
-                new(ShopInternal.Estate, ShopInternal.Flats),
-                new(ShopInternal.Work, null),
-            ],
-            mapper);
-
-        categories.RouteOf(ShopExternal.Jobs).Should().Be("/rabota/");
-        categories.ParentOf(ShopInternal.Flats).Should().Be(ShopInternal.Flats);
-        categories.ExternalsOf(ShopInternal.Flats).Should().Equal(ShopExternal.Jobs);
-        categories.InternalOf(ShopExternal.Jobs).Should().Be(ShopInternal.Flats);
+        categories.Routes.Keys.Should().Equal(
+            RuleBreakExternalType.Jobs, RuleBreakExternalType.JobsAgain, RuleBreakExternalType.Estate);
+        categories.Routes.Should().NotContainKey(RuleBreakExternalType.Gifts);
+        categories.RouteOf(RuleBreakExternalType.Jobs).Should().Be("/rabota/");
+        categories.TryFindExternal("/rabota/", out var found).Should().BeTrue();
+        found.Should().Be(RuleBreakExternalType.Jobs);
+        categories.TryFindExternal("https://example.com/x/", out _).Should().BeFalse();
+        categories.ParentOf(RuleBreakInternalType.Flats).Should().Be(RuleBreakInternalType.Flats);
+        categories.Mappings[RuleBreakInternalType.Flats].Should().Equal(
+            RuleBreakExternalType.Jobs, RuleBreakExternalType.Jobs, RuleBreakExternalType.Gifts);
+        categories.ExternalsOf(RuleBreakInternalType.Flats).Should().Equal(RuleBreakExternalType.Jobs);
+        categories.ExternalsOf(RuleBreakInternalType.Work).Should().BeEmpty();
+        categories.InternalOf(RuleBreakExternalType.Jobs).Should().Be(RuleBreakInternalType.Flats);
+        categories.InternalOf(RuleBreakExternalType.Gifts).Should().BeNull();
     }
 
-    private static DictionaryCategoryMapper<ShopInternal, ShopExternal> Empty()
+    [Fact]
+    public void Constructor_ShouldThrow_WhenTwoExternalMembersShareAValue()
     {
-        return new(new Dictionary<ShopInternal, ShopExternal[]>());
+        var shared = () => new PostSourceCategories<SharedValueExternalType, ShopInternalType>(SourceUrl);
+
+        shared.Should().Throw<InvalidOperationException>().Which.Message
+            .Should().ContainAll("SharedValueExternalType", "First", "Second", "value");
     }
 
-    public enum ShopExternal
+    [Fact]
+    public void Constructor_ShouldThrow_WhenTwoInternalMembersShareAValue()
     {
+        var shared = () => new PostSourceCategories<ShopExternalType, SharedValueInternalType>(SourceUrl);
+
+        shared.Should().Throw<InvalidOperationException>().Which.Message
+            .Should().ContainAll("SharedValueInternalType", "First", "Second", "value");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAParentIsNoDefinedInternalMember()
+    {
+        var undefined = () => new PostSourceCategories<ShopExternalType, UndefinedParentInternalType>(SourceUrl);
+
+        undefined.Should().Throw<InvalidOperationException>()
+            .WithMessage("*UndefinedParentInternalType.Child*[ParentCategory]*42*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAParentIsAMemberOfAnotherEnum()
+    {
+        var foreign = () => new PostSourceCategories<ShopExternalType, ForeignParentInternalType>(SourceUrl);
+
+        foreign.Should().Throw<InvalidOperationException>()
+            .WithMessage("*ForeignParentInternalType.Child*[ParentCategory]*ShopExternalType*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAMappedExternalIsNoDefinedExternalMember()
+    {
+        var undefined = () => new PostSourceCategories<ShopExternalType, UndefinedMappingInternalType>(SourceUrl);
+
+        undefined.Should().Throw<InvalidOperationException>()
+            .WithMessage("*UndefinedMappingInternalType.Leaf*[ExternalCategories]*99*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAMappedExternalIsAMemberOfAnotherEnum()
+    {
+        var foreign = () => new PostSourceCategories<ShopExternalType, ForeignMappingInternalType>(SourceUrl);
+
+        foreign.Should().Throw<InvalidOperationException>()
+            .WithMessage("*ForeignMappingInternalType.Leaf*[ExternalCategories]*ForeignMappingInternalType*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAnExternalMemberCarriesAParent()
+    {
+        var parented = () => new PostSourceCategories<ParentedExternalType, ShopInternalType>(SourceUrl);
+
+        parented.Should().Throw<InvalidOperationException>()
+            .WithMessage("*ParentedExternalType.Estate*external*remove [ParentCategory]*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAnExternalMemberCarriesExternalCategories()
+    {
+        var mapping = () => new PostSourceCategories<MappingExternalType, ShopInternalType>(SourceUrl);
+
+        mapping.Should().Throw<InvalidOperationException>()
+            .WithMessage("*MappingExternalType.Estate*external*remove [ExternalCategories]*");
+    }
+
+    [Fact]
+    public void Constructor_ShouldThrow_WhenAnInternalMemberCarriesARoute()
+    {
+        var routed = () => new PostSourceCategories<ShopExternalType, RoutedInternalType>(SourceUrl);
+
+        routed.Should().Throw<InvalidOperationException>()
+            .WithMessage("*RoutedInternalType.Estate*internal*remove [CategoryRoute]*");
+    }
+
+    public enum ShopExternalType
+    {
+        [CategoryRoute("/nedvizhimost/")]
         Estate = 1,
+
+        [CategoryRoute("/nedvizhimost/kvartiry/")]
         EstateFlats,
+
+        [CategoryRoute("/nedvizhimost/kvartiry/arenda/")]
         EstateFlatsRent,
+
+        [CategoryRoute("/nedvizhimost/kvartiry/arenda/komnaty/")]
         EstateFlatsRentRooms,
+
+        [CategoryRoute("/nedvizhimost/kvartiry/prodazha/")]
         EstateFlatsSale,
+
+        [CategoryRoute("/nedvizhimost/posutochno/")]
         EstateDaily,
+
+        [CategoryRoute("/nedvizhimost/posutochno/kvartiry/")]
         EstateDailyFlats,
+
+        [CategoryRoute("/rabota/")]
         Jobs,
+
+        [CategoryRoute("/rabota/voditeli/")]
         JobsDrivers,
     }
 
-    public enum ShopInternal
+    public enum ShopInternalType
     {
-        Estate = 1,
+        [ParentCategory(ShopInternalType.Flats)]
+        [ExternalCategories(ShopExternalType.EstateFlatsSale)]
+        FlatsSale = 1,
+
+        [ParentCategory(ShopInternalType.Estate)]
         Flats,
+
+        Estate,
+
+        [ParentCategory(ShopInternalType.Flats)]
+        [ExternalCategories(ShopExternalType.EstateFlatsRent)]
         FlatsRental,
-        FlatsSale,
+
+        [ParentCategory(ShopInternalType.Flats)]
+        [ExternalCategories(ShopExternalType.EstateDailyFlats)]
         FlatsDaily,
+
         Work,
+
+        [ParentCategory(ShopInternalType.Work)]
+        [ExternalCategories(ShopExternalType.Jobs)]
         Vacancies,
+    }
+
+    public enum RuleBreakExternalType
+    {
+        [CategoryRoute("/rabota/")]
+        Jobs = 1,
+
+        [CategoryRoute("/rabota/")]
+        JobsAgain,
+
+        [CategoryRoute("https://example.com/x/")]
+        Estate,
+
+        Gifts,
+    }
+
+    public enum RuleBreakInternalType
+    {
+        [ParentCategory(RuleBreakInternalType.Flats)]
+        [ExternalCategories(RuleBreakExternalType.Jobs, RuleBreakExternalType.Jobs, RuleBreakExternalType.Gifts)]
+        Flats = 1,
+
+        [ParentCategory(RuleBreakInternalType.Flats)]
+        [ExternalCategories(RuleBreakExternalType.Jobs)]
+        Estate,
+
+        Work,
+    }
+
+    public enum SharedValueExternalType
+    {
+        [CategoryRoute("/first/")]
+        First = 1,
+
+        [CategoryRoute("/second/")]
+        Second = 1,
+    }
+
+    public enum SharedValueInternalType
+    {
+        First = 1,
+        Second = 1,
+    }
+
+    public enum UndefinedParentInternalType
+    {
+        Top = 1,
+
+        [ParentCategory((UndefinedParentInternalType)42)]
+        Child,
+    }
+
+    public enum ForeignParentInternalType
+    {
+        Top = 1,
+
+        [ParentCategory(ShopExternalType.Estate)]
+        Child,
+    }
+
+    public enum UndefinedMappingInternalType
+    {
+        [ExternalCategories(ShopExternalType.Jobs, (ShopExternalType)99)]
+        Leaf = 1,
+    }
+
+    public enum ForeignMappingInternalType
+    {
+        [ExternalCategories(ForeignMappingInternalType.Leaf)]
+        Leaf = 1,
+    }
+
+    public enum ParentedExternalType
+    {
+        [CategoryRoute("/nedvizhimost/")]
+        [ParentCategory(ShopInternalType.Estate)]
+        Estate = 1,
+    }
+
+    public enum MappingExternalType
+    {
+        [CategoryRoute("/nedvizhimost/")]
+        [ExternalCategories(MappingExternalType.Estate)]
+        Estate = 1,
+    }
+
+    public enum RoutedInternalType
+    {
+        [CategoryRoute("/nedvizhimost/")]
+        Estate = 1,
     }
 }

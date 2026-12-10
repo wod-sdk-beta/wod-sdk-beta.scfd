@@ -1,15 +1,14 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Mappers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Olx;
 
-/// <summary>Pins OLX.uz's declared categories: the validator checks the declaration data, so
-/// <see cref="OlxCategories.Current"/> trusts it, and these tests pin what the lookups give on it.</summary>
+/// <summary>Pins OLX.uz's declared categories: the validator checks the attributes on the enum members, so
+/// <see cref="OlxCategories.Current"/> trusts them, and these tests pin what the lookups give on it.</summary>
 public sealed class OlxCategoriesTests
 {
     private static readonly PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Categories = OlxCategories.Current;
@@ -27,23 +26,26 @@ public sealed class OlxCategoriesTests
     [Fact]
     public void Declarations_ShouldHoldOlxs917CategoriesAndTheCurated89()
     {
-        OlxCategories.External.Should().HaveCount(917);
-        OlxCategories.Internal.Should().HaveCount(89);
-        OlxCategories.External.Should().OnlyContain(category => category.Route.StartsWith('/') && category.Route.EndsWith('/'));
+        Categories.Routes.Should().HaveCount(917);
+        Enum.GetValues<OlxExternalCategoryType>().Should().HaveCount(917);
+        Enum.GetValues<OlxInternalCategoryType>().Should().HaveCount(89);
+        Categories.Parents.Should().HaveCount(77);
+        Categories.Mappings.Should().HaveCount(72);
+        Categories.Routes.Values.Should().OnlyContain(route => route.StartsWith('/') && route.EndsWith('/'));
     }
 
     [Fact]
-    public void External_ShouldKeepOlxsOrder_FromTheTopCategories()
+    public void Routes_ShouldKeepOlxsOrder_FromTheTopCategories()
     {
-        OlxCategories.External[0].Should().Be(new ExternalCategory<OlxExternalCategoryType>(OlxExternalCategoryType.Electronics, "/elektronika/"));
-        OlxCategories.External.Single(category => category.Category == OlxExternalCategoryType.RealEstateApartments).Route
-            .Should().Be("/nedvizhimost/kvartiry/");
+        Categories.Routes.Keys.Should().Equal(Enum.GetValues<OlxExternalCategoryType>());
+        Categories.Routes.First().Should().Be(new KeyValuePair<OlxExternalCategoryType, string>(OlxExternalCategoryType.Electronics, "/elektronika/"));
+        Categories.Routes[OlxExternalCategoryType.RealEstateApartments].Should().Be("/nedvizhimost/kvartiry/");
     }
 
     [Fact]
-    public void Internal_ShouldHoldTwelveVerticalsWithNoParent()
+    public void Parents_ShouldLeaveTwelveVerticalsWithNoParent()
     {
-        var verticals = OlxCategories.Internal.Where(category => category.Parent is null).Select(category => category.Category).ToList();
+        var verticals = Enum.GetValues<OlxInternalCategoryType>().Where(category => !Categories.Parents.ContainsKey(category)).ToList();
 
         verticals.Should().Equal(
             OlxInternalCategoryType.RealEstate, OlxInternalCategoryType.Transport, OlxInternalCategoryType.Electronics, OlxInternalCategoryType.HomeGarden,
@@ -61,15 +63,14 @@ public sealed class OlxCategoriesTests
     }
 
     [Fact]
-    public void Mapper_ShouldMapALeafToItsOlxCategories_AndAParentToNone()
+    public void Mappings_ShouldMapALeafToItsOlxCategories_AndAParentToNone()
     {
-        Categories.Mapper.Should().BeOfType<OlxCategoryMapper>();
-        Categories.Mapper.Map(OlxInternalCategoryType.RealEstateAccommodation).Should().Equal(
+        Categories.Mappings[OlxInternalCategoryType.RealEstateAccommodation].Should().Equal(
             OlxExternalCategoryType.RealEstateDailyRentHostels, OlxExternalCategoryType.RealEstateDailyRentHotels,
             OlxExternalCategoryType.RealEstateDailyRentSanatoriumsResorts);
-        Categories.Mapper.Map(OlxInternalCategoryType.OtherBarter).Should().Equal(OlxExternalCategoryType.Exchange);
-        Categories.Mapper.Map(OlxInternalCategoryType.RealEstateApartments).Should().BeEmpty();
-        Categories.Mapper.Map(OlxInternalCategoryType.RealEstate).Should().BeEmpty();
+        Categories.Mappings[OlxInternalCategoryType.OtherBarter].Should().Equal(OlxExternalCategoryType.Exchange);
+        Categories.Mappings.Should().NotContainKey(OlxInternalCategoryType.RealEstateApartments);
+        Categories.Mappings.Should().NotContainKey(OlxInternalCategoryType.RealEstate);
     }
 
     [Fact]
@@ -107,18 +108,17 @@ public sealed class OlxCategoriesTests
     [Fact]
     public void InternalOf_ShouldGiveEveryOlxCategoryAtOrBelowAMappedOneItsLeaf_AndNullAboveEveryMappedOne()
     {
-        var ownerOfPath = OlxCategories.Internal
-            .SelectMany(row => Categories.Mapper.Map(row.Category)
-                .Select(member => (Path: PathOf(Categories.RouteOf(member)), Owner: row.Category)))
+        var ownerOfPath = Categories.Mappings
+            .SelectMany(row => row.Value.Select(member => (Path: PathOf(Categories.RouteOf(member)), Owner: row.Key)))
             .ToDictionary(row => row.Path, row => row.Owner, StringComparer.Ordinal);
 
-        foreach (var category in OlxCategories.External)
+        foreach (var (category, route) in Categories.Routes)
         {
-            var path = PathOf(category.Route);
+            var path = PathOf(route);
             var expected = new[] { path }.Concat(Ancestors(path)).Where(ownerOfPath.ContainsKey)
                 .Select(found => (OlxInternalCategoryType?)ownerOfPath[found]).FirstOrDefault();
 
-            Categories.InternalOf(category.Category).Should().Be(expected, category.Category.ToString());
+            Categories.InternalOf(category).Should().Be(expected, category.ToString());
         }
 
         Categories.InternalOf(OlxExternalCategoryType.RealEstate).Should().BeNull();
@@ -164,7 +164,7 @@ public sealed class OlxCategoriesTests
         JsonSerializer.Deserialize<OlxInternalCategoryType>("\"OtherBarter\"").Should().Be(OlxInternalCategoryType.OtherBarter);
     }
 
-    private static string PathOf(string route) => CategoryRoute.RelativePathOf(route)!;
+    private static string PathOf(string route) => CategoryPaths.RelativePathOf(route)!;
 
     private static IEnumerable<string> Ancestors(string path)
     {

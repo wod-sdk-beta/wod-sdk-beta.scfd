@@ -1,48 +1,21 @@
 using AwesomeAssertions;
 using FluentValidation.Results;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
+using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
 namespace Scfd.Sources.Tests.Unit.Categories;
 
-/// <summary>Pins the nine rules a registry's category declarations must meet, over a small pair of enums: a valid
-/// registry, then one broken declaration for each rule.</summary>
+/// <summary>Pins the eight rules a registry's category attributes must meet, over small pairs of enums: a valid registry,
+/// then one broken declaration for each rule.</summary>
 public sealed class PostSourceCategoriesValidatorTests
 {
     private static readonly Uri SourceUrl = new("https://www.shop.example/");
 
-    private static readonly PostSourceCategoriesValidator<PetExternal, PetInternal> Validator = new();
-
-    private static readonly ExternalCategory<PetExternal>[] ValidExternals =
-    [
-        new(PetExternal.Animals, "/animals/"),
-        new(PetExternal.Dogs, "/animals/dogs/"),
-        new(PetExternal.Puppies, "/animals/dogs/puppies/"),
-        new(PetExternal.Cats, "/animals/cats/"),
-        new(PetExternal.Food, "/food/"),
-        new(PetExternal.Toys, "/toys/"),
-        new(PetExternal.Gifts, "/gifts/"),
-    ];
-
-    private static readonly InternalCategory<PetInternal>[] ValidInternals =
-    [
-        new(PetInternal.Store, null),
-        new(PetInternal.Pets, PetInternal.Store),
-        new(PetInternal.Goods, PetInternal.Store),
-        new(PetInternal.Playthings, PetInternal.Store),
-    ];
-
-    private static readonly Dictionary<PetInternal, PetExternal[]> ValidMap = new()
-    {
-        [PetInternal.Pets] = [PetExternal.Dogs, PetExternal.Cats],
-        [PetInternal.Goods] = [PetExternal.Food],
-        [PetInternal.Playthings] = [PetExternal.Toys, PetExternal.Gifts],
-    };
-
     [Fact]
     public void Validate_ShouldPass_ARegistryWhoseDeclarationsAreWholeAndConsistent()
     {
-        var result = Validate();
+        var result = Validate<PetExternalType, PetInternalType>();
 
         result.IsValid.Should().BeTrue(string.Join(' ', result.Errors.Select(error => error.ErrorMessage)));
     }
@@ -50,265 +23,388 @@ public sealed class PostSourceCategoriesValidatorTests
     [Fact]
     public void Validate_ShouldFail_ForNoRegistry()
     {
-        var result = Validator.Validate((PostSourceCategories<PetExternal, PetInternal>)null!);
+        var validator = new PostSourceCategoriesValidator<PetExternalType, PetInternalType>();
+
+        var result = validator.Validate((PostSourceCategories<PetExternalType, PetInternalType>)null!);
 
         result.Errors.Should().ContainSingle().Which.ErrorMessage.Should().Contain("post source categories");
     }
 
     [Fact]
-    public void Rule1_ShouldFail_WhenAnExternalMemberIsNotDeclared()
+    public void Rule1_ShouldFail_WhenAnExternalMemberCarriesNoRoute()
     {
-        var result = Validate(externals: ValidExternals.Where(row => row.Category != PetExternal.Animals));
+        var result = Validate<UnroutedExternalType, BareInternalType>();
 
-        ShouldFailOnce(result, "ExternalDeclaredOnce", "Externals", "Animals");
+        ShouldFailOnce(result, "ExternalRouteDeclared", "Routes", "Animals", "[CategoryRoute(");
     }
 
     [Fact]
-    public void Rule1_ShouldFail_WhenAnExternalMemberIsDeclaredTwice()
+    public void Rule2_ShouldFail_WhenARouteIsNotARelativePath()
     {
-        var result = Validate(externals: [.. ValidExternals, new(PetExternal.Cats, "/cats/")]);
+        var result = Validate<AbsoluteExternalType, BareInternalType>();
 
-        ShouldFailOnce(result, "ExternalDeclaredOnce", "Externals", "Cats", "2 times");
-    }
+        var errors = result.Errors.Where(error => error.ErrorCode == "ExternalRouteRelative").ToList();
 
-    [Fact]
-    public void Rule1_ShouldFail_WhenARowNamesNoMemberOfTheEnum()
-    {
-        var result = Validate(externals: [.. ValidExternals, new((PetExternal)99, "/ghost/")]);
-
-        ShouldFailOnce(result, "ExternalDeclaredOnce", "Externals", "99", nameof(PetExternal));
-    }
-
-    [Theory]
-    [InlineData("https://www.shop.example/food/")]
-    [InlineData("http://other.example/food/")]
-    public void Rule2_ShouldFail_WhenARouteIsNotARelativePath(string route)
-    {
-        var result = Validate(externals: WithRoute(PetExternal.Food, route));
-
-        ShouldFailOnce(result, "ExternalRouteRelative", "Externals", "Food", route);
+        errors.Should().HaveCount(2).And.OnlyContain(error => error.PropertyName == "Routes");
+        errors.Select(error => error.ErrorMessage).Should().Contain(message => message.Contains("Food") && message.Contains("https://www.shop.example/food/"))
+            .And.Contain(message => message.Contains("Toys") && message.Contains("http://other.example/food/"));
     }
 
     [Fact]
     public void Rule3_ShouldFail_WhenTwoRoutesAreTheSameAfterNormalisation()
     {
-        var result = Validate(externals: WithRoute(PetExternal.Toys, "/food"));
+        var result = Validate<SharedRouteExternalType, BareInternalType>();
 
-        ShouldFailOnce(result, "ExternalRouteUnique", "Externals", "Food", "Toys", "/food");
+        ShouldFailOnce(result, "ExternalRouteUnique", "Routes", "Food", "Toys", "/food");
     }
 
     [Fact]
-    public void Rule4_ShouldFail_WhenAnInternalMemberIsNotDeclared()
+    public void Rule4_ShouldFail_WhenAMemberIsItsOwnParent()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Playthings] = [PetExternal.Toys, PetExternal.Gifts, PetExternal.Food],
-        };
+        var result = Validate<PetExternalType, SelfParentInternalType>();
 
-        var result = Validate(internals: ValidInternals.Where(row => row.Category != PetInternal.Goods), map: map);
-
-        ShouldFailOnce(result, "InternalDeclaredOnce", "Internals", "Goods");
+        ShouldFailOnce(result, "InternalParentValid", "Parents", "Goods", "its own", "[ParentCategory]");
     }
 
     [Fact]
-    public void Rule4_ShouldFail_WhenAnInternalMemberIsDeclaredTwice()
+    public void Rule4_ShouldFail_WhenAParentChainLoops()
     {
-        var result = Validate(internals: [.. ValidInternals, new(PetInternal.Pets, PetInternal.Goods)]);
-
-        ShouldFailOnce(result, "InternalDeclaredOnce", "Internals", "Pets", "2 times");
-    }
-
-    [Fact]
-    public void Rule4_ShouldFail_WhenARowNamesNoMemberOfTheEnum()
-    {
-        var result = Validate(internals: [.. ValidInternals, new((PetInternal)99, PetInternal.Store)]);
-
-        ShouldFailOnce(result, "InternalDeclaredOnce", "Internals", "99", nameof(PetInternal));
-    }
-
-    [Fact]
-    public void Rule5_ShouldFail_WhenAParentIsNotADeclaredMember()
-    {
-        var result = Validate(internals: WithParent(PetInternal.Pets, (PetInternal)42));
-
-        ShouldFailOnce(result, "InternalParentValid", "Internals", "42", "Pets");
-    }
-
-    [Fact]
-    public void Rule5_ShouldFail_WhenAMemberIsItsOwnParent()
-    {
-        var result = Validate(internals: WithParent(PetInternal.Goods, PetInternal.Goods));
-
-        ShouldFailOnce(result, "InternalParentValid", "Internals", "Goods", "its own");
-    }
-
-    [Fact]
-    public void Rule5_ShouldFail_WhenAParentChainLoops()
-    {
-        var result = Validate(internals: WithParent(PetInternal.Store, PetInternal.Goods));
+        var result = Validate<PetExternalType, LoopInternalType>();
 
         var loops = result.Errors.Where(error => error.ErrorMessage.Contains("loop")).ToList();
 
         var error = loops.Should().ContainSingle().Which;
 
         error.ErrorCode.Should().Be("InternalParentValid");
-        error.PropertyName.Should().Be("Internals");
+        error.PropertyName.Should().Be("Parents");
         error.ErrorMessage.Should().ContainAll("Store", "Goods");
     }
 
     [Fact]
-    public void Rule6_ShouldFail_WhenAParentMapsAnExternal()
+    public void Rule5_ShouldFail_WhenAParentCarriesExternalCategories()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Store] = [PetExternal.Gifts],
-            [PetInternal.Playthings] = [PetExternal.Toys],
-        };
+        var result = Validate<PetExternalType, ParentMapsInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperLeafOnly", "Mapper", "Store", "children");
+        ShouldFailOnce(result, "MappingLeafOnly", "Mappings", "Store", "children", "[ExternalCategories]");
     }
 
     [Fact]
-    public void Rule6_ShouldFail_WhenALeafMapsNothing()
+    public void Rule5_ShouldFail_WhenALeafCarriesNoExternalCategories()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Goods] = [PetExternal.Food, PetExternal.Toys, PetExternal.Gifts],
-        };
-        map.Remove(PetInternal.Playthings);
+        var result = Validate<PetExternalType, UnmappedLeafInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperLeafOnly", "Mapper", "Playthings", "leaf");
+        ShouldFailOnce(result, "MappingLeafOnly", "Mappings", "Playthings", "leaf");
     }
 
     [Fact]
-    public void Rule6_ShouldFail_WhenALeafMapsAnExternalTheRegistryDoesNotDeclare()
+    public void Rule5_ShouldFail_WhenALeafNamesNoExternalCategory()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Playthings] = [PetExternal.Toys, PetExternal.Gifts, (PetExternal)99],
-        };
+        var result = Validate<PetExternalType, EmptyListInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperLeafOnly", "Mapper", "99", "Playthings");
+        ShouldFailOnce(result, "MappingLeafOnly", "Mappings", "Goods", "leaf");
     }
 
     [Fact]
-    public void Rule7_ShouldFail_WhenTwoLeavesMapTheSameExternal()
+    public void Rule6_ShouldFail_WhenTwoLeavesMapTheSameExternal()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Goods] = [PetExternal.Food, PetExternal.Toys],
-        };
+        var result = Validate<PetExternalType, TwiceAcrossInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperExternalOnce", "Mapper", "Toys", "Goods", "Playthings");
+        ShouldFailOnce(result, "MappingExternalOnce", "Mappings", "Toys", "Goods", "Playthings");
     }
 
     [Fact]
-    public void Rule7_ShouldFail_WhenOneLeafMapsAnExternalTwice()
+    public void Rule6_ShouldFail_WhenOneLeafMapsAnExternalTwice()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Playthings] = [PetExternal.Toys, PetExternal.Toys, PetExternal.Gifts],
-        };
+        var result = Validate<PetExternalType, TwiceWithinInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperExternalOnce", "Mapper", "Toys", "Playthings");
+        ShouldFailOnce(result, "MappingExternalOnce", "Mappings", "Toys", "Playthings");
     }
 
     [Fact]
-    public void Rule8_ShouldFail_WhenAMappedExternalNestsUnderAnotherMappedExternal()
+    public void Rule7_ShouldFail_WhenAMappedExternalNestsUnderAnotherMappedExternal()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Pets] = [PetExternal.Dogs, PetExternal.Cats, PetExternal.Puppies],
-        };
+        var result = Validate<PetExternalType, NestedInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperExternalNotNested", "Mapper", "Puppies", "Dogs");
+        ShouldFailOnce(result, "MappingExternalNotNested", "Mappings", "Puppies", "Dogs");
     }
 
     [Fact]
-    public void Rule9_ShouldFail_WhenAnExternalLeafIsCoveredByNoMappedExternal()
+    public void Rule8_ShouldFail_WhenAnExternalLeafIsCoveredByNoMappedExternal()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Pets] = [PetExternal.Dogs],
-        };
+        var result = Validate<PetExternalType, UncoveredInternalType>();
 
-        var result = Validate(map: map);
-
-        ShouldFailOnce(result, "MapperExternalLeafCovered", "Mapper", "Cats");
+        ShouldFailOnce(result, "MappingExternalLeafCovered", "Mappings", "Cats");
     }
 
     [Fact]
-    public void Rule9_ShouldPass_ALeafCoveredByAMappedExternalAboveIt()
+    public void Rule8_ShouldPass_ALeafCoveredByAMappedExternalAboveIt()
     {
-        var map = new Dictionary<PetInternal, PetExternal[]>(ValidMap)
-        {
-            [PetInternal.Pets] = [PetExternal.Animals],
-        };
-
-        Validate(map: map).IsValid.Should().BeTrue();
+        Validate<PetExternalType, CoveredAboveInternalType>().IsValid.Should().BeTrue();
     }
 
-    private static ValidationResult Validate(
-        IEnumerable<ExternalCategory<PetExternal>>? externals = null,
-        IEnumerable<InternalCategory<PetInternal>>? internals = null,
-        IReadOnlyDictionary<PetInternal, PetExternal[]>? map = null)
+    private static ValidationResult Validate<TExternal, TInternal>()
+        where TExternal : struct, Enum
+        where TInternal : struct, Enum
     {
-        var registry = new PostSourceCategories<PetExternal, PetInternal>(
-            SourceUrl,
-            [.. externals ?? ValidExternals],
-            [.. internals ?? ValidInternals],
-            new DictionaryCategoryMapper<PetInternal, PetExternal>(map ?? ValidMap));
+        var registry = new PostSourceCategories<TExternal, TInternal>(SourceUrl);
 
-        return Validator.Validate(registry);
-    }
-
-    private static IEnumerable<ExternalCategory<PetExternal>> WithRoute(PetExternal member, string route)
-    {
-        return ValidExternals.Select(row => row.Category == member ? row with { Route = route } : row);
-    }
-
-    private static IEnumerable<InternalCategory<PetInternal>> WithParent(PetInternal member, PetInternal parent)
-    {
-        return ValidInternals.Select(row => row.Category == member ? row with { Parent = parent } : row);
+        return new PostSourceCategoriesValidator<TExternal, TInternal>().Validate(registry);
     }
 
     private static void ShouldFailOnce(ValidationResult result, string code, string member, params string[] named)
     {
-        var error = result.Errors.Should().ContainSingle().Which;
+        var error = result.Errors.Where(failure => failure.ErrorCode == code).Should().ContainSingle().Which;
 
-        error.ErrorCode.Should().Be(code);
         error.PropertyName.Should().Be(member);
         error.ErrorMessage.Should().ContainAll(named);
     }
 
-    public enum PetExternal
+    public enum PetExternalType
     {
+        [CategoryRoute("/animals/")]
         Animals = 1,
+
+        [CategoryRoute("/animals/dogs/")]
         Dogs,
+
+        [CategoryRoute("/animals/dogs/puppies/")]
         Puppies,
+
+        [CategoryRoute("/animals/cats/")]
         Cats,
+
+        [CategoryRoute("/food/")]
         Food,
+
+        [CategoryRoute("/toys/")]
         Toys,
+
+        [CategoryRoute("/gifts/")]
         Gifts,
     }
 
-    public enum PetInternal
+    public enum PetInternalType
     {
         Store = 1,
+
+        [ParentCategory(PetInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
         Pets,
+
+        [ParentCategory(PetInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
         Goods,
+
+        [ParentCategory(PetInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum UnroutedExternalType
+    {
+        Animals = 1,
+
+        [CategoryRoute("/animals/dogs/")]
+        Dogs,
+    }
+
+    public enum AbsoluteExternalType
+    {
+        [CategoryRoute("https://www.shop.example/food/")]
+        Food = 1,
+
+        [CategoryRoute("http://other.example/food/")]
+        Toys,
+
+        [CategoryRoute("/gifts/")]
+        Gifts,
+    }
+
+    public enum SharedRouteExternalType
+    {
+        [CategoryRoute("/food/")]
+        Food = 1,
+
+        [CategoryRoute("/food")]
+        Toys,
+
+        [CategoryRoute("/gifts/")]
+        Gifts,
+    }
+
+    public enum BareInternalType
+    {
+        Store = 1,
+    }
+
+    public enum SelfParentInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(SelfParentInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(SelfParentInternalType.Goods)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(SelfParentInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum LoopInternalType
+    {
+        [ParentCategory(LoopInternalType.Goods)]
+        Store = 1,
+
+        [ParentCategory(LoopInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(LoopInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(LoopInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum ParentMapsInternalType
+    {
+        [ExternalCategories(PetExternalType.Gifts)]
+        Store = 1,
+
+        [ParentCategory(ParentMapsInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(ParentMapsInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(ParentMapsInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys)]
+        Playthings,
+    }
+
+    public enum UnmappedLeafInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(UnmappedLeafInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(UnmappedLeafInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
+        Goods,
+
+        [ParentCategory(UnmappedLeafInternalType.Store)]
+        Playthings,
+    }
+
+    public enum EmptyListInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(EmptyListInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(EmptyListInternalType.Store)]
+        [ExternalCategories]
+        Goods,
+
+        [ParentCategory(EmptyListInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum TwiceAcrossInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(TwiceAcrossInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(TwiceAcrossInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food, PetExternalType.Toys)]
+        Goods,
+
+        [ParentCategory(TwiceAcrossInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum TwiceWithinInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(TwiceWithinInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats)]
+        Pets,
+
+        [ParentCategory(TwiceWithinInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(TwiceWithinInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum NestedInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(NestedInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs, PetExternalType.Cats, PetExternalType.Puppies)]
+        Pets,
+
+        [ParentCategory(NestedInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(NestedInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum UncoveredInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(UncoveredInternalType.Store)]
+        [ExternalCategories(PetExternalType.Dogs)]
+        Pets,
+
+        [ParentCategory(UncoveredInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(UncoveredInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
+        Playthings,
+    }
+
+    public enum CoveredAboveInternalType
+    {
+        Store = 1,
+
+        [ParentCategory(CoveredAboveInternalType.Store)]
+        [ExternalCategories(PetExternalType.Animals)]
+        Pets,
+
+        [ParentCategory(CoveredAboveInternalType.Store)]
+        [ExternalCategories(PetExternalType.Food)]
+        Goods,
+
+        [ParentCategory(CoveredAboveInternalType.Store)]
+        [ExternalCategories(PetExternalType.Toys, PetExternalType.Gifts)]
         Playthings,
     }
 }

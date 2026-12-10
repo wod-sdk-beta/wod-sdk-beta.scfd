@@ -10,7 +10,7 @@ The registry-neutral Sources contract used by registry libraries, readers and SC
 | `Fetching` | `IPageFetcher`, `IFetchClientFactory`, transport and destination seams, `FetchRequest` / `FetchResponse`, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`, `RequestPace` |
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeedType` |
-| `PostSourceCategories` | `ExternalCategory<T>` — a source category's enum member and route; `InternalCategory<T>` — an internal category's enum member and parent; `PostSourceCategories<TExternal, TInternal>` — a registry's categories, with the routes, the tree, the map and the lookups; `PostSourceCategoryRef`, `CategoryLayerType` and `CategoryRoute` |
+| `PostSourceCategories` | `Attributes/` — `CategoryRouteAttribute` (an external member's route), `ParentCategoryAttribute` (an internal member's parent), `ExternalCategoriesAttribute` (the external members an internal leaf merges); `PostSourceCategories<TExternal, TInternal>` — a registry's categories read from those attributes, with the routes, the tree, the map and the lookups; `PostSourceCategoryRef`, `CategoryLayerType` and `CategoryPaths` |
 | `PostPublishers` | `Models/PostPublisherSpec` — a publisher declared in code; `PostPublisherConstants` — its bounds and key pattern |
 | `PostSources` | `Models/PostSourceSpec` — a source's key, publisher key, name, type, URL and read method; `PostSourceConstants`; the `PostSourceType` and `PostSourceReadMethod` enums come from `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` |
 

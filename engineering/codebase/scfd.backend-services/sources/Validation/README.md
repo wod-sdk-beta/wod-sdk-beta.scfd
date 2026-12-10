@@ -64,18 +64,18 @@ address; each refusal message above is this package's own.
 
 ## Post source categories
 
-A registry's categories are enums, declared in C# with their data and a mapper
+A registry's categories are enums whose members carry their data as attributes
 (`engineering/development/source-categories.md`).
 
 | Validator | Checks |
 |---|---|
 | `PostSourceCategoryRefValidator` | a ref: a post source key, a defined layer, a non-empty key of at most 128 characters |
-| `PostSourceCategoriesValidator<TExternal, TInternal>` | a registry's declarations: both enums' pairing with their data, and the mapper; each message names the member |
+| `PostSourceCategoriesValidator<TExternal, TInternal>` | a registry's declarations: both enums' attributes; each message names the member and the attribute |
 
 - the key is the name of a member of the registry's category enum for the layer, such as `RealEstateApartmentsSale`
 - whether the layer's enum has the member is a lookup in the registry (`Enum.TryParse` in its broker), not a validation
 - the declaration validator reports every offending member, not the first one
-- a pass of the declaration validator says the rows and the mapper are whole and consistent; it does not say a route
+- a pass of the declaration validator says the attributes are whole and consistent; it does not say a route
   exists on the source's site
 
 ```csharp
@@ -83,21 +83,20 @@ var result = new PostSourceCategoriesValidator<OlxExternalCategoryType, OlxInter
     .Validate(OlxCategories.Current);
 ```
 
-The nine rules of `PostSourceCategoriesValidator`:
+The eight rules of `PostSourceCategoriesValidator`:
 
 | # | Part | Rule |
 |---|---|---|
-| 1 | external members | every member of the external enum is declared exactly once, and no row names a value that is not a member |
-| 2 | external routes | every route is a relative path (`CategoryRoute.RelativePathOf` is not null) |
+| 1 | external routes | every external member carries `[CategoryRoute]` |
+| 2 | external routes | every route is a relative path (`CategoryPaths.RelativePathOf` is not null) |
 | 3 | external routes | routes are unique after normalisation (a trailing `/`, the query and the fragment do not count) |
-| 4 | internal members | every member of the internal enum is declared exactly once, and no row names a value that is not a member |
-| 5 | internal parents | a parent is a declared member, never the member itself, and no parent chain loops, so every sub-category has exactly one parent and the tree is rooted |
-| 6 | mapper | a parent (an internal member with children) maps nothing; every internal leaf maps at least one declared external |
-| 7 | mapper | no external is mapped twice, by two leaves or twice by one |
-| 8 | mapper | no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another category's ads |
-| 9 | mapper | every external leaf (an external no other external nests under) is covered by a mapped external at or above it |
+| 4 | internal parents | a member is never its own parent and no parent chain loops, so every sub-category has exactly one parent and the tree is rooted |
+| 5 | mappings | a parent (an internal member with children) carries no `[ExternalCategories]`; every internal leaf carries one naming at least one external |
+| 6 | mappings | no external is named twice, within one list or across members |
+| 7 | mappings | no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another category's ads |
+| 8 | mappings | every external leaf (an external no other external nests under) is covered by a mapped external at or above it |
 
-Rules 7, 8 and 9 together cover every external leaf exactly once, chosen over "at least one" because the registry's
-`InternalOf` gives an ad one internal category. A failure's property is `Externals`, `Internals` or `Mapper`, and its
-error code names the rule (`ExternalDeclaredOnce`, `ExternalRouteRelative`, `ExternalRouteUnique`, `InternalDeclaredOnce`,
-`InternalParentValid`, `MapperLeafOnly`, `MapperExternalOnce`, `MapperExternalNotNested`, `MapperExternalLeafCovered`).
+Rules 6, 7 and 8 together cover every external leaf exactly once, chosen over "at least one" because the registry's
+`InternalOf` gives an ad one internal category. A failure's property is `Routes`, `Parents` or `Mappings`, and its
+error code names the rule (`ExternalRouteDeclared`, `ExternalRouteRelative`, `ExternalRouteUnique`, `InternalParentValid`,
+`MappingLeafOnly`, `MappingExternalOnce`, `MappingExternalNotNested`, `MappingExternalLeafCovered`).

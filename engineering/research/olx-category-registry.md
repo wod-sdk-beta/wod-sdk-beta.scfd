@@ -1,11 +1,10 @@
 # OLX.uz category registry
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
-The 2026-11-29 read of OLX.uz's category list (917 categories at depths 1-4) seeded
-[`OlxCategories.External.cs`](../codebase/scfd.backend-services/sources/Olx/OlxCategories.External.cs) and
-[`OlxExternalCategoryType.cs`](../codebase/scfd.backend-services/sources/Olx/OlxExternalCategoryType.cs), which are now the
-source of truth: an OLX change is a hand edit of both, matched by route. The code keeps each category's route and its
+The 2026-11-29 read of OLX.uz's category list (917 categories at depths 1-4) seeded the routes on
+[`OlxExternalCategoryType.cs`](../codebase/scfd.backend-services/sources/Olx/OlxExternalCategoryType.cs), which is now the
+source of truth: an OLX change is a hand edit of the enum, matched by route. The code keeps each category's route (its `[CategoryRoute]`) and its
 Russian label (the member's summary); the OLX ids and uz labels below are the read's record, not code. This page records
 that read and its checks.
 

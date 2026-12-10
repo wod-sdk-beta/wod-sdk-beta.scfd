@@ -10,7 +10,7 @@ public sealed class OlxUrlsTests
     public void Allows_ShouldAcceptEveryRouteOfTheExternalTree()
     {
         var reader = new OlxCaptureReader();
-        var routes = OlxCategories.External.Select(category => category.Route).ToList();
+        var routes = OlxCategories.Current.Routes.Values.ToList();
 
         var refused = routes
             .Where(route => !reader.IsAllowed(new Uri(OlxConstants.WebsiteUrl, route)))

@@ -3,64 +3,57 @@ using FluentValidation.Results;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Validators;
 
-/// <summary>Validates what a registry declares for its post source categories: both enums' pairing with their data,
-/// and the mapper.</summary>
+/// <summary>Validates what a registry declares for its post source categories.</summary>
 /// <typeparam name="TExternal">The registry's external category enum.</typeparam>
 /// <typeparam name="TInternal">The registry's internal category enum.</typeparam>
-/// <remarks>A pass establishes that the declarations are whole and consistent, not that a route exists on the source's
-/// site. The assembly scan skips the open generic, so a registry's unit test runs it on that registry.</remarks>
+/// <remarks>A pass establishes that the attributes on both enums are whole and consistent, not that a route exists on the
+/// source's site. A declaration-shape error never gets here: the registry's constructor throws it. The assembly scan skips
+/// the open generic, so a registry's unit test runs it on that registry.</remarks>
 public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
     : AbstractValidator<PostSourceCategories<TExternal, TInternal>>
     where TExternal : struct, Enum
     where TInternal : struct, Enum
 {
-    private const string ExternalsMember = nameof(PostSourceCategories<TExternal, TInternal>.Externals);
-    private const string InternalsMember = nameof(PostSourceCategories<TExternal, TInternal>.Internals);
-    private const string MapperMember = nameof(PostSourceCategories<TExternal, TInternal>.Mapper);
+    private const string RoutesMember = nameof(PostSourceCategories<TExternal, TInternal>.Routes);
+    private const string ParentsMember = nameof(PostSourceCategories<TExternal, TInternal>.Parents);
+    private const string MappingsMember = nameof(PostSourceCategories<TExternal, TInternal>.Mappings);
 
-    private static readonly string ExternalType = typeof(TExternal).Name;
-    private static readonly string InternalType = typeof(TInternal).Name;
-
-    private static readonly Rule ExternalDeclaredOnce = new(ExternalsMember, nameof(ExternalDeclaredOnce));
-    private static readonly Rule ExternalRouteRelative = new(ExternalsMember, nameof(ExternalRouteRelative));
-    private static readonly Rule ExternalRouteUnique = new(ExternalsMember, nameof(ExternalRouteUnique));
-    private static readonly Rule InternalDeclaredOnce = new(InternalsMember, nameof(InternalDeclaredOnce));
-    private static readonly Rule InternalParentValid = new(InternalsMember, nameof(InternalParentValid));
-    private static readonly Rule MapperLeafOnly = new(MapperMember, nameof(MapperLeafOnly));
-    private static readonly Rule MapperExternalOnce = new(MapperMember, nameof(MapperExternalOnce));
-    private static readonly Rule MapperExternalNotNested = new(MapperMember, nameof(MapperExternalNotNested));
-    private static readonly Rule MapperExternalLeafCovered = new(MapperMember, nameof(MapperExternalLeafCovered));
+    private static readonly Rule ExternalRouteDeclared = new(RoutesMember, nameof(ExternalRouteDeclared));
+    private static readonly Rule ExternalRouteRelative = new(RoutesMember, nameof(ExternalRouteRelative));
+    private static readonly Rule ExternalRouteUnique = new(RoutesMember, nameof(ExternalRouteUnique));
+    private static readonly Rule InternalParentValid = new(ParentsMember, nameof(InternalParentValid));
+    private static readonly Rule MappingLeafOnly = new(MappingsMember, nameof(MappingLeafOnly));
+    private static readonly Rule MappingExternalOnce = new(MappingsMember, nameof(MappingExternalOnce));
+    private static readonly Rule MappingExternalNotNested = new(MappingsMember, nameof(MappingExternalNotNested));
+    private static readonly Rule MappingExternalLeafCovered = new(MappingsMember, nameof(MappingExternalLeafCovered));
 
     /// <summary>Initializes the rules for a registry's category declarations.</summary>
     public PostSourceCategoriesValidator()
     {
         RuleLevelCascadeMode = CascadeMode.Stop;
 
-        RuleFor(registry => registry.Externals)
-            .Custom(CheckExternalsDeclaredOnce);
+        RuleFor(registry => registry.Routes)
+            .Custom(CheckEveryExternalHasARoute);
 
-        RuleFor(registry => registry.Externals)
+        RuleFor(registry => registry.Routes)
             .Custom(CheckRoutesRelative);
 
-        RuleFor(registry => registry.Externals)
+        RuleFor(registry => registry.Routes)
             .Custom(CheckRoutesUnique);
 
-        RuleFor(registry => registry.Internals)
-            .Custom(CheckInternalsDeclaredOnce);
-
-        RuleFor(registry => registry.Internals)
+        RuleFor(registry => registry.Parents)
             .Custom(CheckParents);
 
-        RuleFor(registry => registry.Mapper)
+        RuleFor(registry => registry.Mappings)
             .Custom(CheckParentsMapNothingAndLeavesMap);
 
-        RuleFor(registry => registry.Mapper)
+        RuleFor(registry => registry.Mappings)
             .Custom(CheckNoExternalMappedTwice);
 
-        RuleFor(registry => registry.Mapper)
+        RuleFor(registry => registry.Mappings)
             .Custom(CheckNoMappedExternalNested);
 
-        RuleFor(registry => registry.Mapper)
+        RuleFor(registry => registry.Mappings)
             .Custom(CheckEveryExternalLeafCovered);
     }
 
@@ -79,45 +72,38 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
         return false;
     }
 
-    private static void CheckExternalsDeclaredOnce(
-        IReadOnlyList<ExternalCategory<TExternal>> externals,
+    private static void CheckEveryExternalHasARoute(
+        IReadOnlyDictionary<TExternal, string> routes,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
-        var counts = externals.GroupBy(row => row.Category).ToDictionary(group => group.Key, group => group.Count());
-
-        foreach (var member in Members<TExternal>())
+        foreach (var member in Members<TExternal>().Where(member => !routes.ContainsKey(member)))
         {
-            counts.TryGetValue(member, out var count);
-
-            if (count == 0)
-                Fail(context, ExternalDeclaredOnce, $"Declare external category {member} with its route.");
-            else if (count > 1)
-                Fail(context, ExternalDeclaredOnce, $"Declare external category {member} once, not {count} times.");
+            Fail(
+                context,
+                ExternalRouteDeclared,
+                $"Give external category {member} a route: [CategoryRoute(\"/section/\")].");
         }
-
-        foreach (var value in counts.Keys.Where(value => !Enum.IsDefined(value)))
-            Fail(context, ExternalDeclaredOnce, $"Remove the external row of {value}: no {ExternalType} member.");
     }
 
     private static void CheckRoutesRelative(
-        IReadOnlyList<ExternalCategory<TExternal>> externals,
+        IReadOnlyDictionary<TExternal, string> routes,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
-        foreach (var row in externals.Where(row => CategoryRoute.RelativePathOf(row.Route) is null))
+        foreach (var (member, route) in routes.Where(row => CategoryPaths.RelativePathOf(row.Value) is null))
         {
             Fail(
                 context,
                 ExternalRouteRelative,
-                $"Give external category {row.Category} a relative path such as /section/, not '{row.Route}'.");
+                $"Give external category {member} a relative [CategoryRoute] such as \"/section/\", not '{route}'.");
         }
     }
 
     private static void CheckRoutesUnique(
-        IReadOnlyList<ExternalCategory<TExternal>> externals,
+        IReadOnlyDictionary<TExternal, string> routes,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
-        var shared = FirstRows(externals)
-            .Select(row => (row.Category, Path: CategoryRoute.RelativePathOf(row.Route)))
+        var shared = routes
+            .Select(row => (Category: row.Key, Path: CategoryPaths.RelativePathOf(row.Value)))
             .Where(row => row.Path is not null)
             .GroupBy(row => row.Path)
             .Where(group => group.Count() > 1);
@@ -129,78 +115,44 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
             Fail(
                 context,
                 ExternalRouteUnique,
-                $"Give external categories {members} routes that differ: all read {group.Key}.");
+                $"Give external categories {members} [CategoryRoute] routes that differ: all read {group.Key}.");
         }
-    }
-
-    private static void CheckInternalsDeclaredOnce(
-        IReadOnlyList<InternalCategory<TInternal>> internals,
-        ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
-    {
-        var counts = internals.GroupBy(row => row.Category).ToDictionary(group => group.Key, group => group.Count());
-
-        foreach (var member in Members<TInternal>())
-        {
-            counts.TryGetValue(member, out var count);
-
-            if (count == 0)
-                Fail(context, InternalDeclaredOnce, $"Declare internal category {member} with its parent.");
-            else if (count > 1)
-                Fail(context, InternalDeclaredOnce, $"Declare internal category {member} once, not {count} times.");
-        }
-
-        foreach (var value in counts.Keys.Where(value => !Enum.IsDefined(value)))
-            Fail(context, InternalDeclaredOnce, $"Remove the internal row of {value}: no {InternalType} member.");
     }
 
     private static void CheckParents(
-        IReadOnlyList<InternalCategory<TInternal>> internals,
+        IReadOnlyDictionary<TInternal, TInternal> parents,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
-        var parents = FirstRows(internals).ToDictionary(row => row.Category, row => row.Parent);
-
-        foreach (var (category, parent) in parents)
-        {
-            if (parent is not { } found)
-                continue;
-
-            if (Same(found, category))
-                Fail(context, InternalParentValid, $"Give internal category {category} another parent: it is its own.");
-            else if (!parents.ContainsKey(found))
-                Fail(context, InternalParentValid, $"Declare internal category {found}, the parent of {category}.");
-        }
+        foreach (var category in parents.Where(row => Same(row.Key, row.Value)).Select(row => row.Key))
+            Fail(context, InternalParentValid, $"Give {category} another [ParentCategory]: it is its own.");
 
         foreach (var loop in LoopsOf(parents))
-            Fail(context, InternalParentValid, $"Break the parent loop of {Names(loop)}: a tree has a root.");
+            Fail(context, InternalParentValid, $"Break the [ParentCategory] loop of {Names(loop)}: a tree has a root.");
     }
 
     private static void CheckParentsMapNothingAndLeavesMap(
-        IPostSourceCategoryMapper<TInternal, TExternal> mapper,
+        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> mappings,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
         var registry = context.InstanceToValidate;
-        var declared = DeclaredExternals(registry).ToHashSet();
 
-        foreach (var category in DeclaredInternals(registry))
+        foreach (var category in Members<TInternal>())
         {
-            var mapped = mapper.Map(category);
             var isParent = registry.ChildrenOf(category).Any(child => !Same(child, category));
+            var merged = mappings.GetValueOrDefault(category);
 
-            if (isParent && mapped.Count > 0)
-                Fail(context, MapperLeafOnly, $"Map nothing for internal category {category}: it has children.");
-            else if (!isParent && mapped.Count == 0)
-                Fail(context, MapperLeafOnly, $"Map at least one external category for internal leaf {category}.");
-
-            foreach (var external in mapped.Where(external => !declared.Contains(external)))
-                Fail(context, MapperLeafOnly, $"Declare external category {external}, mapped by {category}.");
+            if (isParent && merged is not null)
+                Fail(context, MappingLeafOnly, $"Remove [ExternalCategories] from {category}: it has children.");
+            else if (!isParent && merged is not { Count: > 0 })
+                Fail(context, MappingLeafOnly, $"Give internal leaf {category} an [ExternalCategories] of 1+ members.");
         }
     }
 
     private static void CheckNoExternalMappedTwice(
-        IPostSourceCategoryMapper<TInternal, TExternal> mapper,
+        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> mappings,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
-        var twice = MappedPairs(mapper, context.InstanceToValidate)
+        var twice = MappedPairs(mappings)
             .GroupBy(pair => pair.External)
             .Where(group => group.Count() > 1);
 
@@ -208,16 +160,19 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
         {
             var owners = Names(group.Select(pair => pair.Internal));
 
-            Fail(context, MapperExternalOnce, $"Map external category {group.Key} once, not by {owners}.");
+            Fail(
+                context,
+                MappingExternalOnce,
+                $"Name external category {group.Key} in [ExternalCategories] once, not by {owners}.");
         }
     }
 
     private static void CheckNoMappedExternalNested(
-        IPostSourceCategoryMapper<TInternal, TExternal> mapper,
+        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> mappings,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
         var paths = PathsOf(context.InstanceToValidate);
-        var mappedByPath = MappedPairs(mapper, context.InstanceToValidate)
+        var mappedByPath = MappedPairs(mappings)
             .Select(pair => pair.External)
             .Distinct()
             .Where(paths.ContainsKey)
@@ -231,17 +186,17 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
 
             Fail(
                 context,
-                MapperExternalNotNested,
-                $"Map external category {external} or {mappedByPath[above]}, not both: one nests under the other.");
+                MappingExternalNotNested,
+                $"Name {external} or {mappedByPath[above]} in [ExternalCategories], not both: one nests in the other.");
         }
     }
 
     private static void CheckEveryExternalLeafCovered(
-        IPostSourceCategoryMapper<TInternal, TExternal> mapper,
+        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> mappings,
         ValidationContext<PostSourceCategories<TExternal, TInternal>> context)
     {
         var paths = PathsOf(context.InstanceToValidate);
-        var mappedPaths = MappedPairs(mapper, context.InstanceToValidate)
+        var mappedPaths = MappedPairs(mappings)
             .Where(pair => paths.ContainsKey(pair.External))
             .Select(pair => paths[pair.External])
             .ToHashSet(StringComparer.Ordinal);
@@ -250,7 +205,12 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
         foreach (var (external, path) in paths.Where(declared => !parentPaths.Contains(declared.Value)))
         {
             if (!mappedPaths.Contains(path) && !AncestorsOf(path).Any(mappedPaths.Contains))
-                Fail(context, MapperExternalLeafCovered, $"Map external leaf {external}, or a category above it.");
+            {
+                Fail(
+                    context,
+                    MappingExternalLeafCovered,
+                    $"Name external leaf {external}, or a category above it, in an [ExternalCategories].");
+            }
         }
     }
 
@@ -266,39 +226,19 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
         return Enum.GetValues<TEnum>().Distinct();
     }
 
-    private static IEnumerable<ExternalCategory<TExternal>> FirstRows(IEnumerable<ExternalCategory<TExternal>> rows)
-    {
-        return rows.DistinctBy(row => row.Category);
-    }
-
-    private static IEnumerable<InternalCategory<TInternal>> FirstRows(IEnumerable<InternalCategory<TInternal>> rows)
-    {
-        return rows.DistinctBy(row => row.Category);
-    }
-
-    private static IEnumerable<TExternal> DeclaredExternals(PostSourceCategories<TExternal, TInternal> registry)
-    {
-        return registry.Externals.Select(row => row.Category).Distinct();
-    }
-
-    private static IEnumerable<TInternal> DeclaredInternals(PostSourceCategories<TExternal, TInternal> registry)
-    {
-        return registry.Internals.Select(row => row.Category).Distinct().Where(category => Enum.IsDefined(category));
-    }
-
     private static List<(TInternal Internal, TExternal External)> MappedPairs(
-        IPostSourceCategoryMapper<TInternal, TExternal> mapper, PostSourceCategories<TExternal, TInternal> registry)
+        IReadOnlyDictionary<TInternal, IReadOnlyList<TExternal>> mappings)
     {
-        return DeclaredInternals(registry)
-            .SelectMany(category => mapper.Map(category).Select(external => (category, external)))
+        return mappings
+            .SelectMany(row => row.Value.Select(external => (row.Key, external)))
             .ToList();
     }
 
     private static Dictionary<TExternal, string> PathsOf(PostSourceCategories<TExternal, TInternal> registry)
     {
-        return FirstRows(registry.Externals)
-            .Where(row => Enum.IsDefined(row.Category) && CategoryRoute.RelativePathOf(row.Route) is not null)
-            .ToDictionary(row => row.Category, row => CategoryRoute.RelativePathOf(row.Route)!);
+        return registry.Routes
+            .Where(row => CategoryPaths.RelativePathOf(row.Value) is not null)
+            .ToDictionary(row => row.Key, row => CategoryPaths.RelativePathOf(row.Value)!);
     }
 
     private static IEnumerable<string> AncestorsOf(string path)
@@ -312,7 +252,7 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
         }
     }
 
-    private static IEnumerable<List<TInternal>> LoopsOf(Dictionary<TInternal, TInternal?> parents)
+    private static IEnumerable<List<TInternal>> LoopsOf(IReadOnlyDictionary<TInternal, TInternal> parents)
     {
         var walked = new HashSet<TInternal>();
 
@@ -333,7 +273,7 @@ public sealed class PostSourceCategoriesValidator<TExternal, TInternal>
 
                 path.Add(node);
 
-                if (parents[node] is not { } next || !parents.ContainsKey(next) || Same(next, node))
+                if (!parents.TryGetValue(node, out var next) || Same(next, node))
                     break;
 
                 node = next;

@@ -6,11 +6,11 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 [JsonConverter(typeof(JsonStringEnumConverter<CategoryLayerType>))]
 public enum CategoryLayerType
 {
-    /// <summary>The source's own categories, as the source shows them (<see cref="ExternalCategory{TCategory}"/>).</summary>
+    /// <summary>The source's own categories, as the source shows them.</summary>
     [JsonStringEnumMemberName("external")]
     External,
 
-    /// <summary>The registry's internal categories, the curated set a product picks from (<see cref="InternalCategory{TCategory}"/>).</summary>
+    /// <summary>The registry's internal categories, the curated set a product picks from.</summary>
     [JsonStringEnumMemberName("internal")]
     Internal,
 }

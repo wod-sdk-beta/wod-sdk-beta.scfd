@@ -4,7 +4,7 @@ namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 /// <remarks>A route is a path on the source's host, such as <c>/nedvizhimost/kvartiry/</c>. A lookup may also give an
 /// absolute URL on the host of the source's URL. The query, the fragment, a trailing <c>/</c> and a leading <c>www.</c>
 /// on the host do not matter.</remarks>
-public static class CategoryRoute
+public static class CategoryPaths
 {
     /// <summary>Holds the root a relative route resolves against, so a route reads as the same path whichever source it is
     /// bound to.</summary>

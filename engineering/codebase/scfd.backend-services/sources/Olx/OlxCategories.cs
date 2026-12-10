@@ -1,20 +1,21 @@
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Mappers;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Holds OLX Uzbekistan's categories.</summary>
-/// <remarks>The categories are declared in C# (<c>OlxCategories.External.cs</c> and <c>.Internal.cs</c>) and mapped by
-/// <see cref="OlxCategoryMapper"/>; the registry test in <c>Scfd.Sources.Tests.Unit</c> runs
-/// <c>PostSourceCategoriesValidator</c> over them, so <see cref="Current"/> trusts them.</remarks>
-public static partial class OlxCategories
+/// <remarks>The categories are declared on the enum members as attributes (<c>[CategoryRoute]</c> on
+/// <see cref="OlxExternalCategoryType"/>, <c>[ParentCategory]</c> and <c>[ExternalCategories]</c> on
+/// <see cref="OlxInternalCategoryType"/>) and read once into <see cref="Current"/>; the registry test in
+/// <c>Scfd.Sources.Tests.Unit</c> runs <c>PostSourceCategoriesValidator</c> over them, so <see cref="Current"/> trusts
+/// them.</remarks>
+public static class OlxCategories
 {
     private static readonly Lazy<PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>> Registry = new(Build);
 
-    /// <summary>Gets OLX.uz's categories, built once on first read from the declarations and matched against the host of
-    /// <see cref="OlxConstants.WebsiteUrl"/>.</summary>
+    /// <summary>Gets OLX.uz's categories, built once on first read from the attributes on the enum members and matched
+    /// against the host of <see cref="OlxConstants.WebsiteUrl"/>.</summary>
     public static PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Current => Registry.Value;
 
     /// <summary>Makes the ref of an OLX.uz category of the external layer.</summary>
@@ -35,7 +36,6 @@ public static partial class OlxCategories
 
     private static PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType> Build()
     {
-        return new PostSourceCategories<OlxExternalCategoryType, OlxInternalCategoryType>(
-            OlxConstants.WebsiteUrl, External, Internal, new OlxCategoryMapper());
+        return new(OlxConstants.WebsiteUrl);
     }
 }
