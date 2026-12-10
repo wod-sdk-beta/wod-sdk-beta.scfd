@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -277,6 +277,13 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 - [ ] Run `pipelines` run control and cron on dev → each verb answers.
 - [ ] Open a dev source's header → its next run reads due or late.
 - [ ] Open the console pages on dev → pills render on `InertPill` variants.
+
+## v0.6
+
+### Re-registration
+
+- [ ] Re-register the other readers, Telegram and Instagram included, once v0.4's reference sweep leaves them clean
+  (developer, 2026-12-10)
 
 ## Console
 
