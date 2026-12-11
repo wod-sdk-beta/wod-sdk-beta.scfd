@@ -10,6 +10,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Abstractions" />
   </ItemGroup>
   <ItemGroup>

@@ -8,9 +8,9 @@
 
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
-| `IParty` | a person or an organization | -- | none yet |
+| `IParty` | a person or an organization | -- | `Key` |
 | `IOrganization` | a legal entity, which can own other organizations | the operator behind OLX and Afisha | `LegalName`, `LegalForm`, `RegistrationNumber?`, `Country` |
-| `IBrand` | the public name a person or an organization carries | `PostPublisher` | `Name`, `Description`, `Logo` |
+| `IBrand` | the public name a person or an organization carries | `PostPublisher` | `Key`, `Name`, `Description`, `Logo` |
 
 - references Countries only
 - limits: `OrganizationConstants` -- the validation rules read them

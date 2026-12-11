@@ -1,6 +1,6 @@
 # Platforms
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-11*
 
 > Where content is published -- platforms, the accounts on them and their taxonomies -- bound for the
 > `wod-sdk-beta.platforms` repository. Until it exists it lives here, shaped as that repository will be, and SCFD
@@ -8,11 +8,12 @@
 
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
-| `IPlatform` | a product an organization runs where content is published; web is a kind of platform, not one | `PostSourceType` | none yet |
-| `IAccount` | an identity on one platform, owned by a brand or a party | `PostSource`, `PostAuthor` | none yet |
+| `IPlatform` | a product an organization runs where content is published; web is a kind of platform, not one | `PostSourceType` | `Key`, `Type`, `InstanceType` |
+| `IAccount` | an identity on one platform, owned by a brand or a party | `PostSource`, `PostAuthor` | `Key`, `PlatformKey`, `Name`, `Url`, `OwnerKey?` |
 | `ITaxonomy` | a platform's catalog category tree | `PostSourceCategory` | none yet |
 
 - references Parties only
+- enums: `PlatformType` (`SocialMedia`, `Marketplace`, `Classifieds`, `OfficialWebsite`, `EventFeed`) and `PlatformInstanceType` (`Website`, `Telegram`, `Instagram`, `Facebook`, `WhatsApp`, `YouTube`, `Threads`, `TikTok`, `X`)
 - not packed: it ships as a package once its contracts settle
 - the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
 

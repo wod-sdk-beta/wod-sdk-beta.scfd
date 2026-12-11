@@ -1,9 +1,10 @@
 using WoW.Two.Sdk.Beta.Be.Files.Content;
+using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
 
 namespace WoD.Sdk.Beta.Be.Parties.Brands.Models;
 
 /// <summary>Represents a brand: the public name a person or an organization carries.</summary>
-public interface IBrand
+public interface IBrand : IHasKey
 {
     /// <summary>Gets the brand's name.</summary>
     string Name { get; }

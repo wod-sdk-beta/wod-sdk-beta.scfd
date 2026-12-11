@@ -4,6 +4,7 @@ The platforms contracts: platforms, the accounts on them and their taxonomies. I
 
 | Namespace | Holds |
 |---|---|
-| `Platforms.Models` | `IPlatform` — a product an organization runs where content is published; no members yet |
-| `Platforms.Accounts.Models` | `IAccount` — an identity on one platform, owned by a brand or a party; no members yet |
+| `Platforms.Models` | `IPlatform` — a product an organization runs where content is published: `Key`, `Type`, `InstanceType` |
+| `Platforms.Enums` | `PlatformType` and `PlatformInstanceType` — the platform kind and instance enums |
+| `Platforms.Accounts.Models` | `IAccount` — an identity on one platform, owned by a brand or a party: `Key`, `PlatformKey`, `Name`, `Url`, `OwnerKey` (null when unknown) |
 | `Platforms.Taxonomies.Models` | `ITaxonomy` — a platform's catalog category tree; no members yet |
