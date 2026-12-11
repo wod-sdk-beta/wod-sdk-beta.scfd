@@ -97,3 +97,32 @@ sponsored posts.
 - space -- where a post sits (a channel, a group, a catalog section); a post's URL pinpoints it, and a source's category
   may serve as its space
 - a general organization layer beyond the web -- a hospital, a retail chain with stores and warehouses
+
+---
+
+## Points
+
+The open questions, in order; the next chat starts at the first.
+
+Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
+- `PlatformType` (5), `PlatformInstanceType` (9) and `PlatformComponentType` (19)
+- `IHasKey` on `IParty`, `IBrand`, `IPlatform`, `IAccount` and the coming `ICategory`
+- the `IAccount` and `IPlatform` members
+
+- [ ] Platform records: the platforms package ships the 8 named networks in memory, and SCFD declares its websites -- proposed, not confirmed
+- [ ] `PostSource` shape: an `IAccount`, or SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
+- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType`
+- [ ] `IBrand.OwnerKey?`: the organization behind a brand
+- [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
+- [ ] `IPost` members: `PlatformKey`, `AccountKey`, `Url` and `PublishedAt?`; author and subject later
+- [ ] Name clash: the post role "Publisher" is the account, while SCFD's `PostPublisher` is the brand
+- [ ] Spec validators: required or not
+- [ ] Extraction order of the `to-extract` packages
+- [ ] The `DbContext` exception to contract-first
+- [ ] The name of the extracted repository for SCFD's base layer (publisher, source, category, read brokers), after the platform layer
+- parked: post envelope A/B, URL path combiner, space
+
+Beyond the model:
+- [ ] SCFD's own WoD rename and re-pin to `WoD.Sdk.Beta.Be` `11.0.11-beta` (lane `L5` handed it to SCFD)
+- [ ] Package registry choice (the `registry-eval` chat), then the Events and AI nuget.org policies (lane `L4`) and the first npm publishes (lane `L2`, `D6`)
+- [ ] Wheelhouse migration to `11.0.11-beta`, after SCFD
