@@ -3,30 +3,30 @@ namespace WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
 /// <summary>Refers to the type of a post source: the platform it publishes on.</summary>
 public enum PostSourceType
 {
-    /// <summary>A website.</summary>
+    /// <summary>Refers to a website.</summary>
     Web,
 
-    /// <summary>A Telegram channel or group.</summary>
+    /// <summary>Refers to a Telegram channel or group.</summary>
     Telegram,
 
-    /// <summary>An Instagram account or tag.</summary>
+    /// <summary>Refers to an Instagram account or tag.</summary>
     Instagram,
 
-    /// <summary>An X account or search.</summary>
+    /// <summary>Refers to an X account or search.</summary>
     X,
 
-    /// <summary>A Facebook page or group.</summary>
+    /// <summary>Refers to a Facebook page or group.</summary>
     Facebook,
 
-    /// <summary>A WhatsApp channel or number.</summary>
+    /// <summary>Refers to a WhatsApp channel or number.</summary>
     WhatsApp,
 
-    /// <summary>A YouTube channel.</summary>
+    /// <summary>Refers to a YouTube channel.</summary>
     YouTube,
 
-    /// <summary>A Threads account.</summary>
+    /// <summary>Refers to a Threads account.</summary>
     Threads,
 
-    /// <summary>A TikTok account.</summary>
+    /// <summary>Refers to a TikTok account.</summary>
     TikTok,
 }
