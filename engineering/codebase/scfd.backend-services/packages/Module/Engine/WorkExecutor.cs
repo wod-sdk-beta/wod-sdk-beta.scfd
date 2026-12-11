@@ -1,0 +1,200 @@
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
+
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+
+/// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
+internal sealed class WorkExecutor(
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    WorkCompletion completion,
+    IEnumerable<IStepBroker> brokers,
+    IFetchClientFactory clients,
+    IChallengeDetector challenges,
+    IEnumerable<IBrowserRenderer> renderers,
+    IPostExtractor extractor,
+    IServiceProvider services,
+    IOptions<ScfdEngineOptions> options,
+    PipelineAutoOff autoOff,
+    TimeProvider clock,
+    ILogger<WorkExecutor> logger)
+{
+    /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
+    internal async Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        lifetime.CancelAfter(options.Value.LeaseDuration - TimeSpan.FromSeconds(5));
+        var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
+
+        if (claim.Frozen.Type == WorkType.PostContentProcessing)
+        {
+            await ProcessSavedCaptureAsync(claim, trace, lifetime.Token, cancellationToken);
+            return;
+        }
+
+        using HttpClient http = clients.CreateClient();
+        var context = new EngineStepContext(claim.Plan, claim.Frozen.PostSource, http, challenges, clock,
+            renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
+        {
+            Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
+            HostRequests = services.GetService<IFetchHostRepository>(),
+        };
+        StepResult result;
+        bool resumableCapture = false;
+        var readings = new List<(Capture Capture, PostEnvelope Envelope)>();
+
+        try
+        {
+            IStepBroker? broker = brokers.LastOrDefault(candidate => candidate.AdapterKey == claim.Frozen.AdapterKey
+                && candidate.StepKey == claim.Item.StepKey);
+            resumableCapture = (claim.Frozen.Type is WorkType.Capture or WorkType.Sweep) && claim.Frozen.Stage?.Parallel is not > 1
+                && broker?.ShouldResumeAfterRateLimit is true;
+            if (claim.Plan.Requirements.RenderNeedType == RenderNeedType.Required && context.Browser is null)
+                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No browser renderer is registered." };
+            else if (broker is null)
+                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No broker is registered for the frozen step." };
+            else if (broker.OperationKeys.Count > 0)
+                result = await broker.ExecuteAsync(claim.Item, context, lifetime.Token);
+            else
+                result = await trace.RunAsync(claim.Item.StepKey, () => broker.ExecuteAsync(claim.Item, context, lifetime.Token),
+                    value => new(value.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone
+                            ? StepOperationStatus.Completed : StepOperationStatus.Failed,
+                        Input: 1, Output: value.Captures.Count, Message: value.OutcomeType.ToString()));
+            if (result.OutcomeType == FetchOutcomeType.RenderRequired && context.Browser is null)
+                result = result with { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "This page needs the unbound browser renderer." };
+            StepSignal? refusal = context.Signals.LastOrDefault(signal => WorkCompletion.IsRefusal(signal.OutcomeType));
+            if (refusal is not null)
+                result = result with { OutcomeType = refusal.OutcomeType, ChallengeType = refusal.ChallengeType, RetryAfter = refusal.RetryAfter, Captures = [], Next = [], Links = [] };
+
+            if (result.OutcomeType == FetchOutcomeType.Ok && result.Captures.Count > 0)
+            {
+                var captures = claim.Frozen.Type == WorkType.PostPreviewCapture ? result.Captures
+                    : result.Captures.Take(claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems).ToArray();
+                await trace.RunAsync("normalize-capture", async () =>
+                {
+                    foreach (Capture capture in captures)
+                    {
+                        Result<PostEnvelope> extraction = await extractor.ExtractAsync(capture, new ExtractionRequest
+                        {
+                            AiModeType = AiModeType.Off,
+                            IsAiAllowed = false,
+                            IsAiWithinBudget = false,
+                        }, lifetime.Token);
+                        if (extraction is Result<PostEnvelope>.Success success)
+                            readings.Add((capture, success.Value));
+                        else
+                            throw new InvalidOperationException(((Result<PostEnvelope>.Failure)extraction).Error.Message);
+                    }
+
+                    return readings.Count;
+                }, count => new(Input: captures.Count, Output: count));
+            }
+            if (claim.Frozen.Type == WorkType.PostFollowUpCapture && result.OutcomeType == FetchOutcomeType.Ok && readings.Count == 0)
+                result = result with { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The listing did not yield a capture." };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            result = new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "The step exceeded its claim time budget." };
+        }
+        catch (Exception error)
+        {
+            logger.LogError(error, "SCFD step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
+            result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
+        }
+
+        int? httpStatus = result.OutcomeType is FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout
+            ? null : context.Signals.LastOrDefault()?.HttpStatus;
+        bool failed = await CompleteTracedAsync(claim, result, readings, null, httpStatus, trace, cancellationToken,
+            resumableCapture: resumableCapture);
+        // After the commit, so the run's own transaction writes no schedule or pipeline row.
+        if (failed)
+            await autoOff.AfterFailedRunAsync(claim.Item.PipelineId, cancellationToken);
+    }
+
+    private async Task ProcessSavedCaptureAsync(WorkClaim claim, StepTrace trace, CancellationToken stepToken, CancellationToken ct)
+    {
+        CaptureProcessResult processed;
+
+        try
+        {
+            processed = await CaptureProcessingService.ProcessAsync(database, services, claim.Frozen, claim.Item, trace, stepToken);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            processed = new(new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Processing exceeded the claim time budget." },
+                CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Saved capture processing failed for work item {WorkItemId} in run {RunId}",
+                claim.Item.WorkItemId, claim.Item.RunId);
+            // The stored message names the exception's type only: its text may quote the post.
+            processed = new(new StepResult
+                {
+                    OutcomeType = FetchOutcomeType.UnexpectedContent,
+                    Message = $"The processing result could not be read ({error.GetType().Name}).",
+                },
+                CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
+        }
+
+        await CompleteTracedAsync(claim, processed.StepResult, [], processed.Output, null, trace, ct, processed.CanRetry);
+    }
+
+    /// <returns>True only when this call wrote the run's terminal status and the run's verdict is failed.</returns>
+    private async Task<bool> CompleteTracedAsync(WorkClaim claim, StepResult result,
+        IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings, JsonElement? processingOutput, int? httpStatus,
+        StepTrace trace, CancellationToken ct, bool retryProcessing = true, bool resumableCapture = false)
+    {
+        string? operation = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone ? claim.Frozen.Type switch
+        {
+            WorkType.PostPreviewCapture => "save-discoveries",
+            WorkType.PostFollowUpCapture => "save-capture",
+            WorkType.PostContentProcessing => processingOutput is not null ? "save-result" : null,
+            _ => readings.Count > 0 ? "save-capture" : null,
+        } : null;
+        int? index = operation is null ? null : await trace.BeginAsync(operation);
+
+        try
+        {
+            return await completion.CompleteAsync(claim, result, readings, processingOutput, httpStatus, trace, index, ct, retryProcessing,
+                resumableCapture);
+        }
+        catch (WorkCompletion.StoreRefusalException refusal) when (!ct.IsCancellationRequested)
+        {
+            // The refused completion rolled back; a fresh fenced one fails the item with the store's message.
+            logger.LogWarning(refusal, "The post store refused a result of work item {WorkItemId} in run {RunId}",
+                claim.Item.WorkItemId, claim.Item.RunId);
+            if (index is int refusedOperation)
+                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: refusal.Message));
+            StepResult refused = result with
+            {
+                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = refusal.Message, ChallengeType = null, Captures = [], Next = [],
+                Links = [], IsEnumerationComplete = false, CompletionReasonType = null, RetryAfter = null,
+            };
+
+            return await completion.CompleteAsync(claim, refused, [], null, httpStatus, trace, null, ct, retryProcessing, resumableCapture);
+        }
+        catch (Exception error) when (index.HasValue && !ct.IsCancellationRequested)
+        {
+            trace.End(index.Value, StepTrace.Failure(error));
+            await trace.PublishAsync();
+            throw;
+        }
+    }
+}

@@ -14,7 +14,15 @@ public static class ScfdEngineServiceCollectionExtensions
     public static OptionsBuilder<ScfdEngineOptions> AddScfdEngine(this IServiceCollection services)
     {
         services.TryAddScoped<IRunBroker, ModuleRunBroker>();
-        services.TryAddScoped<ScfdEngine>();
+        services.TryAddScoped<RunScheduler>();
+        services.TryAddScoped<WorkClaimer>();
+        services.TryAddScoped<WorkCompletion>();
+        services.TryAddScoped<WorkExecutor>();
+        services.TryAddScoped<HostUnpauser>();
+        // The collaborators are internal, so the facade's constructor is too and the container is handed the factory.
+        services.TryAddScoped(provider => new ScfdEngine(provider.GetRequiredService<RunScheduler>(),
+            provider.GetRequiredService<WorkClaimer>(), provider.GetRequiredService<WorkExecutor>(),
+            provider.GetRequiredService<HostUnpauser>()));
         services.TryAddScoped<PipelineStages>();
         services.TryAddScoped<PipelineAutoOff>();
         return services.AddOptions<ScfdEngineOptions>()

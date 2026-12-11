@@ -24,6 +24,12 @@ calls the adapter's brokers.
 ## Execution
 
 - `AddScfdEngine` registers `IRunBroker` and `ScfdEngine`; `AddScfdWorker` explicitly starts the polling worker.
+- `ScfdEngine` is the facade the worker, the host verbs and the tests call; each member delegates to an internal collaborator, all scoped:
+  - `RunScheduler`: `QueueDueAsync`, the savepoint per due schedule row and the retry of a row that threw
+  - `WorkClaimer`: `ClaimAsync` from the shared or parallel pool, and the failing of an item that cannot run
+  - `WorkExecutor`: `ExecuteAsync`, the step, the extraction and the saved-capture processing, then the traced completion
+  - `WorkCompletion`: the fenced result write, the run's limits, the lane backoff and the rate-limit resume
+  - `HostUnpauser`: `UnpauseHostAsync`, the operator's lift of a host's pause
 - two claim pools, both under the same row locks and lane pause checks: the shared pool claims for runs whose frozen stage has no
   `parallel` or `parallel` 1, one running item per host lane, counting only those runs' items; the parallel pool claims for runs
   with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs on the lane. The worker

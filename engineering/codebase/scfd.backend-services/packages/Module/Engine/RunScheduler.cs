@@ -1,0 +1,154 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+
+/// <summary>Queues due schedule rows into runs, each row under its own savepoint, and turns a failing pipeline off.</summary>
+internal sealed class RunScheduler(
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    IRegistrationBroker registry,
+    IEnumerable<ISourceAdapter> adapters,
+    IServiceProvider services,
+    PipelineAutoOff autoOff,
+    TimeProvider clock,
+    ILogger<RunScheduler> logger)
+{
+    private const string CandidateSavepoint = "scfd_schedule_candidate";
+
+    /// <summary>Holds how long a schedule row whose queueing threw waits before the scheduler tries it again.</summary>
+    private static readonly TimeSpan FailedScheduleRetry = PipelineConstants.MinInterval;
+
+    /// <summary>Coalesces missed schedule ticks into one current execution per pipeline and work kind.</summary>
+    public async Task<int> QueueDueAsync(CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (NpgsqlCommand gate = connection.Command(transaction,
+            AdvisoryLocks.TryLockScheduler))
+        {
+            if (await gate.ExecuteScalarAsync(cancellationToken) is not true)
+                return 0;
+        }
+
+        var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>();
+        await using (NpgsqlCommand query = connection.Command(transaction,
+            $"""
+            SELECT s.id,s.pipeline_id,s.next_due_at,s.type FROM scfd.schedules s
+            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
+            WHERE s.is_enabled AND s.mode_type<>'manual' AND p.status='active' AND src.status='active'
+              AND s.stage_options->>'isDisabled' IS DISTINCT FROM 'true'
+              AND (s.type<>'capture' OR NOT EXISTS (
+                  SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
+                    AND staged.type IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode_type<>'manual'
+                    AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
+              AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
+            ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
+            FOR UPDATE OF s SKIP LOCKED
+            """, ("now", now)))
+        {
+            await using NpgsqlDataReader reader = await query.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                candidates.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                    reader.GetString(3)));
+        }
+
+        int queued = 0;
+        var turnedOff = new HashSet<Guid>();
+        foreach ((Guid id, Guid pipelineId, DateTimeOffset? storedDue, string kind) in candidates)
+        {
+            // A pipeline this tick turned off queues nothing more: its other rows were just switched off with it.
+            if (turnedOff.Contains(pipelineId))
+                continue;
+
+            // Each row works under its own savepoint: a row that throws rolls back alone and the tick goes on.
+            await transaction.SaveAsync(CandidateSavepoint, cancellationToken);
+
+            try
+            {
+                if (await QueueCandidateAsync(connection, transaction, id, pipelineId, storedDue, now, turnedOff, cancellationToken))
+                    queued++;
+                await transaction.ReleaseAsync(CandidateSavepoint, cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                await transaction.RollbackAsync(CandidateSavepoint, cancellationToken);
+                logger.LogWarning(error, "The {ScheduleKind} schedule {ScheduleId} could not queue its run; it is tried again after {RetryAfter}",
+                    KindName(kind), id, FailedScheduleRetry);
+                // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
+                await connection.ExecuteAsync(transaction,
+                    "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
+            }
+        }
+        await transaction.CommitAsync(cancellationToken);
+
+        return queued;
+    }
+
+    /// <summary>Queues one due schedule row and moves its next slot; returns whether it inserted a run.</summary>
+    private async Task<bool> QueueCandidateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid pipelineId,
+        DateTimeOffset? storedDue, DateTimeOffset now, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
+    {
+        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
+            || await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
+            return false;
+
+        ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);
+        DateTimeOffset? due;
+        DateTimeOffset? next;
+
+        try
+        {
+            due = storedDue ?? ScheduleCalculator.Next(schedule, now, first: true);
+            next = due <= now ? ScheduleCalculator.Next(schedule, now) : due;
+        }
+        catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
+        {
+            logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Type), id);
+            await connection.ExecuteAsync(transaction,
+                "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
+            return false;
+        }
+
+        bool inserted = false;
+        var outcome = new RunPlanner.QueueOutcome();
+        if (due <= now)
+        {
+            // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
+            Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
+                schedule.Type, now, id, due, cancellationToken, outcome);
+            inserted = result is Result<Guid>.Success;
+        }
+        await connection.ExecuteAsync(transaction,
+            "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
+            cancellationToken, ("id", id), ("next", next), ("ran", outcome.IsCreated), ("now", now));
+        // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
+        if (outcome.HasFailed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
+            turnedOff.Add(pipelineId);
+
+        return inserted;
+    }
+
+    /// <summary>Names a schedule kind in log text: a stage by its full name, any other by its stored name.</summary>
+    private static string KindName(string kind)
+    {
+        foreach (WorkType value in Enum.GetValues<WorkType>())
+        {
+            if (SnakeCaseEnum<WorkType>.ToText(value) == kind)
+                return RegistrationRules.ScheduleKindName(value);
+        }
+
+        return kind;
+    }
+
+    private static string KindName(WorkType kind) => RegistrationRules.ScheduleKindName(kind);
+}
