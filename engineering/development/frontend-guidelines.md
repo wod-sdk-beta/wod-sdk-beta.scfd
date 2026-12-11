@@ -794,7 +794,7 @@ pnpm lint && pnpm test && pnpm build && pnpm check:package
 
 ## Delivery
 
-`pnpm build` builds `fe-scfd` and the standalone app in `apps/web/dist/`. `publish-packages.yml` publishes
+`pnpm build` builds `fe-scfd` and the standalone app in `apps/web/dist/`. `publish-packages.yml` (paused, manual dispatch only) would publish
 `fe-scfd` at the version its `fe-v*` tags and npm give.
 
 - `UseSystemStatus` follows the backend's status for the component's lifetime: read on mount, every five minutes while

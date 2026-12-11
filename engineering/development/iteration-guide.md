@@ -10,4 +10,5 @@
 - Close: tick the item when it ships and delete its backlog row, with any older row it covers.
 - Versions: the version track drives the image version only (`v*` tags). The NuGet (`be-v*`) and npm (`fe-v*`)
   packages take their versions from tags in `publish-packages.yml`, never from the track
-  ([`scripts.md`](../scripts/scripts.md)).
+  ([`scripts.md`](../scripts/scripts.md)). Package publishing is paused (developer, 2026-12-11): the workflow runs
+  only by hand, so a push or tag publishes no package.

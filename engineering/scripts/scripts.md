@@ -19,6 +19,8 @@ repository.
 
 ## Releases
 
+Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` runs only by hand (`workflow_dispatch`); a push or tag publishes no package. The image still publishes.
+
 | Artifact | Line | Tag | Workflow |
 |---|---|---|---|
 | NuGet family | `11.y.z-beta` | `be-v{version}` | `publish-packages.yml`, jobs `be-build`, `be-release` |

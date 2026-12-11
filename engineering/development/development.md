@@ -34,7 +34,8 @@ Repository-specific development guidance:
   - No probe sees the NuGet policy, Wheelhouse or secrets; once they are checked, add
     `--confirmed nuget-policy,wheelhouse,secrets`.
   - The procedure: wow-two-ws/.claude/skills/create-library/SKILL.md.
-- Hand steps left per library, each the developer's:
+- Hand steps left per library, each the developer's (package publishing is paused, developer, 2026-12-11: the
+  publish workflow runs only by hand, so the two arming steps below wait until extraction):
   - NuGet trusted-publishing policy for `publish-packages.yml`, packages `WoW2.Sdk.Beta.Be.Scfd.*` and
     `WoW2.Sdk.Beta.Be.Scfd.Sources.*` → unblocks
     arming `PUBLISH_PACKAGES` and the be publish;

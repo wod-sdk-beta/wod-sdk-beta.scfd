@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-11*
 
-> Every package this repo publishes, one version line per registry, then the source readers that ship only inside the
+> Every package this repo packs (publishing paused 2026-12-11, manual dispatch only), one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md § Layers.
 
 | Package | Layer | References | Heavy deps | Forms | Consumers |

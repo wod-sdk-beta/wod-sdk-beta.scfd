@@ -51,7 +51,7 @@ engineering/             ← the HOW
 - Standalone UI work uses `pnpm dev:demo` with synthetic client data. `VITE_API_TARGET` selects a local API key host.
 - Source capability discovery returns declarative metadata through `IPostSourceConfigurationProvider`; no reader
   implementation or credential enters the UI package. See `engineering/architecture/composition.md`.
-- Package versions come from tags (`be-v*` NuGet, `fe-v*` npm) in `publish-packages.yml`; never commit a version,
+- Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` runs only by hand. When it runs, versions come from tags (`be-v*` NuGet, `fe-v*` npm); never commit a version,
   never create a GitHub Release for a package tag. The image version comes from the version track (`v*`).
 - Core is pinned (`BackendSdkVersion`, the exact `@wow-two-beta/fe`); a needed core change goes to core first, then the
   pin moves here. `core-latest.yml` tests the newest core nightly; a red run is a fix here, not a gate.

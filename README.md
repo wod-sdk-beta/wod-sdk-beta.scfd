@@ -19,6 +19,8 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 
 ## Artifacts
 
+Package publishing is paused (developer, 2026-12-11): the publish workflow runs only by hand, so no push or tag publishes these.
+
 | Artifact | Registry | Line · tag | Install |
 |---|---|---|---|
 | `WoW2.Sdk.Beta.Be.Scfd.Domain` — provider-free domain types | nuget.org | `11.y.z-beta` · `be-v*` | `dotnet add package WoW2.Sdk.Beta.Be.Scfd.Domain --prerelease` |

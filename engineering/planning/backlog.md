@@ -327,7 +327,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Console iteration 2 | feature | events-integration #32, #33, #37, #45: the client's sign-in with Sources and Following; Home's questions; the Subscribers page's design; a source's AI card and outgoing-server line once they exist |
 | Account name in the bar | engineering | fe sdk `AppFrame` 0.0.45: `AccountMenu`'s trigger shows initials only, with no prop for the name beside them; the fe sdk lane owns it |
 | Capture view and branch sources | feature | a post's "See the capture" needs a route that shows a stored capture; a store's branch needs a `branch` source family, which the console's icon map already names |
-| First NuGet and npm publish | engineering | events-integration #15, P2: Events keeps its own wire reader (#43), so no consumer waits; needs `PUBLISH_PACKAGES` and the nuget.org trusted-publishing policy |
+| First NuGet and npm publish | engineering | events-integration #15, P2: Events keeps its own wire reader (#43), so no consumer waits; paused until extraction (developer, 2026-12-11); needs `PUBLISH_PACKAGES` and the nuget.org trusted-publishing policy |
 | Afisha intake | policy | events-integration #32, #50: public category and article pages inside `robots.txt`, paced; internal use only; each item credits Afisha by its external link |
 | Afisha participation readings | feature | events-integration #18, P2: participation routes instead of `schemaOrg.afisha` evidence |
 | Events' recorded copies hold `wantsAi` | engineering | `wow-two-sdk-beta.events` holds recorded copies of the golden pages with the old `wantsAi`; the wire carries no such flag now, so the next contract sync drops it (`tests/Contract/contract.md` § Copying the pages) |

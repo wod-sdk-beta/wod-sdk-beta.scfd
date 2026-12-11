@@ -155,6 +155,6 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 - `B/Directory.Build.props` packs `delivery/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` and `WoW.Two.Sdk.Beta.Be.Scfd.Collection[.*]`; the other `sources/`
   projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
 - `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
-  the `Scfd.Sources` and `Scfd.Collection` unit and architecture tiers in the package gate and releases on a change under `sources/` or `delivery/`.
+  the `Scfd.Sources` and `Scfd.Collection` unit and architecture tiers in the package gate and, while publishing is paused (manual dispatch only), releases nothing on a change under `sources/` or `delivery/`.
 - A new `Scfd.Sources.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
   push; unverified until the first release.
