@@ -8,12 +8,12 @@
 
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
-| `IPlatform` | a product an organization runs where content is published; web is a kind of platform, not one | `PostSourceType` | `Key`, `Type`, `InstanceType` |
+| `IPlatform` | a product an organization runs where content is published; web is a kind of platform, not one | `PostSourceType` | `Key`, `Name`, `Url`, `OwnerKey?`, `Type`, `InstanceType`, `Components` |
 | `IAccount` | an identity on one platform, owned by a brand or a party | `PostSource`, `PostAuthor` | `Key`, `PlatformKey`, `Name`, `Url`, `OwnerKey?` |
 | `ITaxonomy` | a platform's catalog category tree | `PostSourceCategory` | none yet |
 
 - references Parties only
-- enums: `PlatformType` (`SocialMedia`, `Marketplace`, `Classifieds`, `OfficialWebsite`, `EventFeed`) and `PlatformInstanceType` (`Website`, `Telegram`, `Instagram`, `Facebook`, `WhatsApp`, `YouTube`, `Threads`, `TikTok`, `X`)
+- enums: `PlatformType` (`SocialMedia`, `Marketplace`, `Classifieds`, `OfficialWebsite`, `EventFeed`), `PlatformInstanceType` (`Website`, `Telegram`, `Instagram`, `Facebook`, `WhatsApp`, `YouTube`, `Threads`, `TikTok`, `X`) and `PlatformComponentType` (19 members, grouped Presence, Posts, Messaging, Listings)
 - not packed: it ships as a package once its contracts settle
 - the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
 
