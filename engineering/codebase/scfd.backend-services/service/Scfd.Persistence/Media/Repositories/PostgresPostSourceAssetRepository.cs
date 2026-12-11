@@ -5,7 +5,7 @@ using Npgsql;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module;
 using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
 using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Persistence.Media.Repositories;
 

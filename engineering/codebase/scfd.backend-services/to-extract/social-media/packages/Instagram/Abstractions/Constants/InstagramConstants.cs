@@ -1,7 +1,9 @@
-namespace WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using System.Text.RegularExpressions;
+
+namespace WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 /// <summary>Holds Instagram constants: the account and CDN hosts and the exact form of an account's address.</summary>
-public static class InstagramConstants
+public static partial class InstagramConstants
 {
     /// <summary>Holds the host of an Instagram account's canonical address.</summary>
     public const string Host = "www.instagram.com";
@@ -23,4 +25,8 @@ public static class InstagramConstants
 
     /// <summary>Holds the account name pattern: 1 to 30 lowercase letters, digits, periods or underscores.</summary>
     public const string AccountPattern = "^[a-z0-9._]{1,30}$";
+
+    /// <summary>Matches an Instagram account's name.</summary>
+    [GeneratedRegex(AccountPattern, RegexOptions.CultureInvariant)]
+    public static partial Regex AccountRegex();
 }

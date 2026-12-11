@@ -81,6 +81,30 @@
     <Project Path="to-extract/social-media/packages/Abstractions/WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions.csproj" />
     <Project Path="to-extract/social-media/packages/Validation/WoW.Two.Sdk.Beta.Be.SocialMedia.Validation.csproj" />
   </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/Facebook/">
+    <Project Path="to-extract/social-media/packages/Facebook/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.Facebook.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/Instagram/">
+    <Project Path="to-extract/social-media/packages/Instagram/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.Instagram.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/Telegram/">
+    <Project Path="to-extract/social-media/packages/Telegram/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.Telegram.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/Threads/">
+    <Project Path="to-extract/social-media/packages/Threads/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.Threads.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/TikTok/">
+    <Project Path="to-extract/social-media/packages/TikTok/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.TikTok.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/WhatsApp/">
+    <Project Path="to-extract/social-media/packages/WhatsApp/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.WhatsApp.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/X/">
+    <Project Path="to-extract/social-media/packages/X/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.X.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/SocialMedia/Packages/YouTube/">
+    <Project Path="to-extract/social-media/packages/YouTube/Abstractions/WoD.Sdk.Beta.Be.SocialMedia.YouTube.Abstractions.csproj" />
+  </Folder>
   <Folder Name="/ToExtract/Validation/Packages/">
     <Project Path="to-extract/validation/packages/Formats/WoW.Two.Sdk.Beta.Be.Validation.Formats.csproj" />
   </Folder>

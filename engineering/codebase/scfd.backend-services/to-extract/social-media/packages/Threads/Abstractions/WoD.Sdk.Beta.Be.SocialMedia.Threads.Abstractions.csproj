@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Threads contracts for a post source: its address host, the exact form of its address and its handle pattern with the regular
+    expression compiled from it. Bound for the social media repository, one project per platform, so it lives under
+    to-extract/social-media/packages/Threads/ shaped as that repo will be; SocialMedia.Abstractions references it as a class
+    library until it ships as a package. It references nothing (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.SocialMedia.Threads</RootNamespace>
+    <Description>Contracts for Threads post sources: the address host, the exact form of an address and the handle pattern with its compiled regular expression.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

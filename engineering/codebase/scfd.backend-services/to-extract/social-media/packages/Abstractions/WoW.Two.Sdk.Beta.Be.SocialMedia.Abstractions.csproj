@@ -1,13 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     What a post source is on a social platform, shared by the SCFD readers, registration and validation: the post source type and
-    read method with the pairs they allow, and each platform's host, address shape and handle pattern. Bound for its
-    own repo, so it lives under to-extract/social-media/ shaped as that repo will be, is named for it, references no SCFD
-    project and is read by SCFD (wow-two-ws conventions/development/repo/structure/domain-structure.md § To extract;
-    Directory.Build.targets checks the isolation).
+    read method with the pairs they allow, and each platform's address shape built from the platform's own constants. Each
+    platform owns its constants and its compiled handle regex in its own project under to-extract/social-media/packages/{Platform}/
+    (developer, 2026-12-11), which this project references. Bound for its own repo, so it lives under to-extract/social-media/
+    shaped as that repo will be, is named for it, references no SCFD project and is read by SCFD (wow-two-ws
+    conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks the isolation).
   -->
   <PropertyGroup>
     <RootNamespace>WoW.Two.Sdk.Beta.Be.SocialMedia</RootNamespace>
-    <Description>Social media post source types and read methods, the read methods each type allows, and each platform's host, address shape and handle pattern.</Description>
+    <Description>Social media post source types and read methods, the read methods each type allows, and each platform's address shape.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Facebook\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.Facebook.Abstractions.csproj" />
+    <ProjectReference Include="..\Instagram\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.Instagram.Abstractions.csproj" />
+    <ProjectReference Include="..\Telegram\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.Telegram.Abstractions.csproj" />
+    <ProjectReference Include="..\Threads\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.Threads.Abstractions.csproj" />
+    <ProjectReference Include="..\TikTok\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.TikTok.Abstractions.csproj" />
+    <ProjectReference Include="..\WhatsApp\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.WhatsApp.Abstractions.csproj" />
+    <ProjectReference Include="..\X\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.X.Abstractions.csproj" />
+    <ProjectReference Include="..\YouTube\Abstractions\WoD.Sdk.Beta.Be.SocialMedia.YouTube.Abstractions.csproj" />
+  </ItemGroup>
 </Project>

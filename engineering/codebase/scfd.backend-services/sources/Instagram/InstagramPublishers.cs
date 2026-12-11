@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
 

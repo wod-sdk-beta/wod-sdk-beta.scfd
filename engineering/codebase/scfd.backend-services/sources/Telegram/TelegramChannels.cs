@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
 

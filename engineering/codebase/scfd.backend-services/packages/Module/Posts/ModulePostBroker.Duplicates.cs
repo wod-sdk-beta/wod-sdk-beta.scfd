@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 using Npgsql;
+using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
 using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
 using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
 
 namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
 
