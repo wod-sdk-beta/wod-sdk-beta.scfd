@@ -1,6 +1,6 @@
 # Parties
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-11*
 
 > Who acts in the real world -- persons, organizations and the brands they carry -- bound for the
 > `wod-sdk-beta.parties` repository. Until it exists it lives here, shaped as that repository will be, and SCFD
@@ -9,10 +9,11 @@
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
 | `IParty` | a person or an organization | -- | none yet |
-| `IOrganization` | a legal entity, which can own other organizations | the operator behind OLX and Afisha | none yet |
+| `IOrganization` | a legal entity, which can own other organizations | the operator behind OLX and Afisha | `LegalName`, `LegalForm` |
 | `IBrand` | the public name a person or an organization carries | `PostPublisher` | `Name`, `Description`, `Logo` |
 
 - references no other layer
+- limits: `OrganizationConstants` -- the validation rules read them
 - not packed: it ships as a package once its contracts settle
 - a member lands once its relation is confirmed -- wow-two-ws `conventions/development/contract-first.md`
 - the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)

@@ -1,6 +1,6 @@
 # Real-world model
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-11*
 
 > The real-world entities SCFD collects from -- parties, platforms, accounts and posts -- and how SCFD's names map
 > onto them. A living doc: it changes as the layers are broken into packages.
@@ -81,6 +81,7 @@ sponsored posts.
 ## Packages
 
 - one repository per layer (developer, 2026-12-10): `wod-sdk-beta.parties`, `wod-sdk-beta.platforms`, `wod-sdk-beta.posts`
+- `wod-sdk-beta.countries` holds the countries an organization is registered in -- [countries](../../codebase/scfd.backend-services/to-extract/countries/countries.md)
 - the social media vector keeps its own repository, apart from the platforms layer
 - until each repository exists, SCFD holds it under `to-extract/` as a class library:
   [parties](../../codebase/scfd.backend-services/to-extract/parties/parties.md),

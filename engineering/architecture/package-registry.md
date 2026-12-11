@@ -61,6 +61,10 @@ itself never takes, and no SCFD project or package (an MSBuild error in `Directo
 holds the party, organization and brand contracts. SCFD references it as a class library; it is not packed yet and references no SCFD
 project or package (an MSBuild error in `Directory.Build.targets`). See `to-extract/parties/parties.md`.
 
+`WoD.Sdk.Beta.Be.Countries.Abstractions` is bound for the `wod-sdk-beta.countries` repository: it lives in `to-extract/countries/packages/Abstractions/` and
+holds the country contract. SCFD references it as a class library; it is not packed yet and references no SCFD project or package
+(an MSBuild error in `Directory.Build.targets`). See `to-extract/countries/countries.md`.
+
 `WoD.Sdk.Beta.Be.Platforms.Abstractions` is bound for the `wod-sdk-beta.platforms` repository: it lives in `to-extract/platforms/packages/Abstractions/` and
 holds the platform, account and taxonomy contracts. It references Parties only, is not packed yet and references no SCFD project or
 package (an MSBuild error in `Directory.Build.targets`). See `to-extract/platforms/platforms.md`.

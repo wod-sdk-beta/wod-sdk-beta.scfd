@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The countries contracts: the states and territories ISO 3166 lists. Bound for the wod-sdk-beta.countries repository, so it lives under to-extract/countries/ shaped as that repo will be; SCFD references it
+    as a class library until it ships as a package (wow-two-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Countries</RootNamespace>
+    <Description>Contracts for countries: the states and territories ISO 3166 lists.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
