@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-11*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wow-two-ws/conventions/planning/version-track/version-track.md
@@ -432,7 +432,7 @@ its posts per year from every source, the calendar) and the subject change feed 
 
 | Item | Type | Notes |
 |---|---|---|
-| Languages SCFD supports | research | developer, 2026-11-29: list every language SCFD needs, plus the languages customers across Central Asia need (start from Uzbek in Latin and Cyrillic, Russian, Kazakh, Kyrgyz, Tajik, Turkmen, Karakalpak and English). Feeds the translation layer below. |
+| Languages SCFD supports | research | developer, 2026-11-29: list every language SCFD needs, plus the languages customers across Central Asia need (start from Uzbek in Latin and Cyrillic, Russian, Kazakh, Kyrgyz, Tajik, Turkmen, Karakalpak and English). Feeds the translation layer below. Research, 2026-11-30 (the full report is lost): tier 1 is `ru`, `uz-Latn` and `uz-Cyrl`, plus `en` for the UI, with language detected per post; tier 2 is `kk`, `ky`, `tg`; tier 3 is `kaa`, `tk`. Uzbek Cyrillic stays in everyday use. Google has no Uzbek Cyrillic or Karakalpak option; DeepL and LLM quality are unverified. |
 | Translation layer | feature | after the language list: a translations part in the w2 SDK (shared by every product) and an SCFD translations component, so customers in each country get SCFD in their language. Source labels already carry the source's languages plus English (w2 `reference-data.md`). |
 
 ## Delivery
@@ -471,3 +471,34 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 | One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
 | Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 11.0.0 pin (GHSA-wr8v-9x5q-ggcm) in `Directory.Packages.props` is redundant: the pinned be sdk `11.0.5-beta` brings 11.0.0 itself (its nuspec) |
+
+## Parked from the 2026-11-30 audit
+
+Parked 2026-12-11, found before v0.4: re-check each row against the current code before acting. "Pick" is the audit
+chat's recommendation, not a developer decision. Older unasked points on source categories and glossary terms were not
+written down; v0.4 has since redesigned categories.
+
+| Item | Type | Notes |
+|---|---|---|
+| Capture partitions (TESTS-QUALITY-04) | decision, urgent | Only migration 001 creates monthly partitions (3 ahead); on 2026-12-11 no `.cs` file under `packages/` calls `ensure_capture_partitions`, so later captures land in `captures_default`. Check `SELECT min(captured_at), max(captured_at), count(*) FROM scfd.captures_default` first. (a) a migration moves stray rows, creates 12 months ahead and the worker ensures daily (pick); (b) a migration creates months only, safe while the default is empty. |
+| Suspended subscriptions (INTEGRATIONS-04) | decision | Writes are dropped while the contract says events accumulate: (a) accumulate (pick); (b) keep dropping, fix the docs, resync on resume. |
+| Key rotation (OPERATIONS-11) | decision | `marketplace setup --rotate-key` revokes Haven's live key before Haven has the new one: (a) rotate keeps the old key until `--revoke-key`; (b) rotate stays, `--add-key` gives an overlap (pick). |
+| `postedAt` zone (DOMAIN-12) | decision | Stored in UTC, so a post after 19:00 Tashkent lands on the previous day in prompts and entity windows: (a) carry the publisher's offset; (b) UTC on the wire, local date in prompts and windows (pick). |
+| Unsure flags (DOMAIN-02) | decision | Open flags are never re-checked: (a) re-queue on entity create, alias or merge (pick); (b) an operator backfill only. |
+| Source states (DOMAIN-05) | decision | `Unavailable`, `PreviewUnavailable`, `QuotaExhausted`, `Retired` are unreachable: (a) build Unavailable and Retired (pick); (b) delete the states. |
+| Entity merge undo (DOMAIN-15) | decision | (a) a merge journal and `entities unmerge`; (b) merges stay final, a verb re-resolves posts after a split (pick). |
+| Unserved delivery features (INTEGRATIONS-12) | decision | `WantsAi`, `MaxStaleness`, `WebhookUrl`, `Rules`, `DeliveryMode.Webhook/Both`: (a) remove them (pick); (b) mark each "not served". |
+| Audit retention (OPERATIONS-07) | decision | Run audit tables and raw capture bodies grow forever: (a) prune `work_item`, `step_attempts`, `usage` after 90 days, keep `runs`, scrub captures by policy (pick); (b) 30 days for all. |
+| Metrics (OPERATIONS-06) | decision | OTLP export is off: (a) export to the platform collector if Wheelhouse runs one (pick); (b) alert from logs. |
+| Image health check (DELIVERY-01) | decision | The image needs an apt mirror only for curl: (a) a `probe` verb (pick); (b) bash `/dev/tcp`; (c) keep curl with retries and a pinned base; (d) the verb plus a chiseled base. |
+| 2Captcha solver (SOURCES-16) | decision | An unused solver ships against the "no solvers" posture: (a) remove it (pick); (b) keep it behind an opt-in. |
+| Wire consumers (INTEGRATIONS-09) | decision | Events and Haven hand-roll the SCFD wire: (a) adopt the data client once the packages are public (pick); (b) keep, add a Haven golden page. |
+| `harvest-adapters` repo (DOCS-14) | decision | The merged repo may still run nightly crons: (a) the developer archives it after a merge notice (pick); (b) leave it. |
+| Contract package logic (DOCS-19) | decision | About 1,500 lines of rules sit there against its guideline: (a) amend the guideline (pick); (b) move the logic. |
+| Client broker suites (TESTS-QUALITY-07) | decision | Processing and real-estate search lack conformance suites: (a) suites and fakes; (b) Module and Client only (pick). |
+| Post search route (TESTS-QUALITY-10) | decision | No production route, so E2E cases use a test controller: (a) add the route; (b) keep it internal and move the cases (pick). |
+| Tenant routes and AI spend (SECURITY-04, SECURITY-01b) | decision, likely moot | Both concern tenant-registered sources; v0.4 removed containers and moves pipelines into the registries. |
+| Host pauses outside the verb | engineering | `GET /api/hosts`, the kit's `listHosts` and `marketplace status` show only `host_lane` pauses, not `host_state`. |
+| Joymee 304 auto-off | verify | Fixed in `v0.2.79`; whether harvest-prod runs it was never checked. |
+| Fixes outside this repo | engineering | Pipelines: print docker stderr and cache all layers. Ocharo e2e smoke: still points at old names. Events: re-copy the event contract fixtures. Haven: set the SCFD scope option and treat `post.unmatched` as gone. Core SDK: console CSP option, refuse unknown host verbs, map Kestrel's 413 (answers 500), and the OpenAPI document is anonymous. |
+| Post card link overlay | UI | The card's tall `::after` link block was analysed and never discussed. |
