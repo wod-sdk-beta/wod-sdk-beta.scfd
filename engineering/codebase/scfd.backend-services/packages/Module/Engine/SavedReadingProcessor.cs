@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Produces a model-free summary of the fields the reader saved.</summary>
 internal sealed class SavedReadingProcessor : ICaptureProcessor

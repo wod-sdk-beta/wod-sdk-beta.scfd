@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents a source post and its relationship to a subject.</summary>
 public sealed record SubjectPostModel

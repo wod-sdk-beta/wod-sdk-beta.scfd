@@ -1,16 +1,17 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
-using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
+using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit;
 
@@ -53,7 +54,7 @@ public sealed class DeclaredPostSourceGateTests
             declaration.Spec.Type.Should().Be(PostSourceType.Instagram);
             declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-            declaration.Spec.PostPublisherKey.Should().Be(publisher.Key);
+            declaration.Spec.ContentPublisherKey.Value.Should().Be(publisher.Key);
             sources.Should().ContainSingle(source => source.Type == PostSourceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
         }
 
@@ -131,7 +132,7 @@ public sealed class DeclaredPostSourceGateTests
         var declarations = new FakePostSourceDeclarations(registry) { Rewrite = declaration => Break(rule, declaration) };
         MarketplaceSite site = MarketplaceProfiles.Haven.Searches[0].Site;
         var spec = MarketplaceProvisioner.SpecOf(site);
-        string key = spec.Key;
+        string key = spec.Key.Value;
 
         var failure = Error(await NewMarketplace(registry, declarations).EnsureAsync(MarketplaceProfiles.Haven));
 
@@ -144,7 +145,7 @@ public sealed class DeclaredPostSourceGateTests
     /// <summary>Stands in for a registry whose code declares a source that breaks the rule.</summary>
     private static PostSourceRegistration Break(string rule, PostSourceRegistration declaration) => rule switch
     {
-        "publisher-naming" => declaration with { Spec = declaration.Spec with { PostPublisherKey = "undeclared_publisher" } },
+        "publisher-naming" => declaration with { Spec = declaration.Spec with { ContentPublisherKey = new OrganizationKey("undeclared_publisher") } },
         "robots-ignore" => declaration with { RobotsPolicyType = RobotsPolicyType.Ignore },
         "capability-policy" => declaration with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } },
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Not a declaration rule."),
@@ -154,7 +155,7 @@ public sealed class DeclaredPostSourceGateTests
     {
         foreach (PostSourceRegistration declaration in declared)
         {
-            RegistrationRules.ValidateDeclaredPostSource(declaration).Should().BeNull(declaration.Spec.Key);
+            RegistrationRules.ValidateDeclaredPostSource(declaration).Should().BeNull(declaration.Spec.Key.Value);
         }
     }
 

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents the configured limits for a source step.</summary>
 public sealed record StepCapabilityPolicy

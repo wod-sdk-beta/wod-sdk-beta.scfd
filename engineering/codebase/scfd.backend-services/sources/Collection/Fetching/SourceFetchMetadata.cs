@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Represents the classified outcome and diagnostics of a source fetch.</summary>
 internal sealed record SourceFetchMetadata(FetchOutcomeType OutcomeType, ChallengeType? ChallengeType = null, TimeSpan? RetryAfter = null, string? Message = null)

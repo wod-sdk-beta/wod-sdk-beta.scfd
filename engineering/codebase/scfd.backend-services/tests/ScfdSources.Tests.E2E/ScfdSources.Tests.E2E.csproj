@@ -3,13 +3,13 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../service/Scfd.Api/Scfd.Api.csproj" />
-    <ProjectReference Include="../../packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="../../packages/Testing/WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
     <ProjectReference Include="../Shared/Scfd.Tests.Shared.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>

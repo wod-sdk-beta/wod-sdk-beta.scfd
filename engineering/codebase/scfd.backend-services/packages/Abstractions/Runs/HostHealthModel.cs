@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents an engine host lane's current pause and queue.</summary>
 public sealed record HostHealthModel

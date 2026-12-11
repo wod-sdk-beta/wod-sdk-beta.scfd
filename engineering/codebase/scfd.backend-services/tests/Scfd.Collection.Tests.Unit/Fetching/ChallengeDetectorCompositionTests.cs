@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 

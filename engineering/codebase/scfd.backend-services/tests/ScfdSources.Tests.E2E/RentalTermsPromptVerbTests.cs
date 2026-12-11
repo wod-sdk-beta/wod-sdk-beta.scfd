@@ -9,11 +9,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Ai.Module;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Ai.Runs;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.Ai.Module;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdSources.Tests.E2E;
 

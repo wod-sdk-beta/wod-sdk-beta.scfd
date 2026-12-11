@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Operates a selector subscription's cutover: diff against a filter, explain one post, adopt posts.</summary>
 /// <remarks>The module's own surface for the <c>subscriptions</c> verb; not an HTTP contract.</remarks>

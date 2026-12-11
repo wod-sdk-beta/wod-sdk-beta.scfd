@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Ai.Providers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Api.Configurations;
 

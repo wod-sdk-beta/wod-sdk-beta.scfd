@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The SCFD contract: the registration broker and its models, the step-broker contract source adapters implement,
+    extraction output, and delivery types. The capability seams (fetching, challenge detection, rendering) and reader
+    output come from the registry-neutral Collection contract.
+    It references the shared SCFD Domain, the Sources, Collection and Delivery contracts, the AI contract WoD.Sdk.Beta.Be.Ai.Abstractions
+    (the call outcome and error kind a processed post reports) and the kernel WoD.Sdk.Beta.Be.Abstractions
+    (Result, AppError, IEvent).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd</RootNamespace>
+    <Description>SCFD contract: the registration broker, the step-broker contract, the wod.post.v1 envelope and delivery types, over the Collection contract's seams and captures.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Abstractions" />
+    <ProjectReference Include="../Domain/WoD.Sdk.Beta.Be.Scfd.Domain.csproj" />
+    <ProjectReference Include="../../to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="../../sources/Collection.Abstractions/WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
+    <ProjectReference Include="../../delivery/Abstractions/WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions.csproj" />
+  </ItemGroup>
+  <!-- The strict enum converter and the listing's write check are shared with the engine and the fakes, not published. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Module" />
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Testing" />
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to the finest unit a published date states; "September" stays a month, never 1 September.</summary>
 public enum DatePrecisionLevel

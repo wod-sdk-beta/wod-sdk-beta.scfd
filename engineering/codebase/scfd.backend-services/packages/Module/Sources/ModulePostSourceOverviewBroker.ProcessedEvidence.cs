@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using static WoD.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads the quotes an extraction answer keeps behind its fields, for the processed post's own page.</summary>
 internal sealed partial class ModulePostSourceOverviewBroker

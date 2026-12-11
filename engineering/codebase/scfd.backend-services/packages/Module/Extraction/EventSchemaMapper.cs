@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Maps an extracted event into the deterministic consumer payload without inventing missing fields.</summary>
 public static class EventSchemaMapper

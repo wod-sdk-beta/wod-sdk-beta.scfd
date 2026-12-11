@@ -4,15 +4,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Ports ListingShelf's OLX extraction into pure reading and source-aware availability evidence.</summary>
 public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy, IChallengeDetector

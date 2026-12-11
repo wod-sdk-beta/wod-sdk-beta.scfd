@@ -1,12 +1,12 @@
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Tests.Integration.Delivery;
 

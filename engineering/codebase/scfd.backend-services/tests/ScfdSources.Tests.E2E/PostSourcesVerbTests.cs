@@ -8,11 +8,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 

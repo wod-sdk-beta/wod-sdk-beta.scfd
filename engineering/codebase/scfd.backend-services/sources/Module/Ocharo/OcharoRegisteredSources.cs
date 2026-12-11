@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Names the Ocharo publishers and channel types this instance registers.</summary>
 /// <remarks>To register a source again, add its broker to the Ocharo composition and its ID and type here.</remarks>

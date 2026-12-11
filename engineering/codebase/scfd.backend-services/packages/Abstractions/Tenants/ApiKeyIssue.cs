@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents a request to issue an API key to a tenant.</summary>
 public sealed record ApiKeyIssue

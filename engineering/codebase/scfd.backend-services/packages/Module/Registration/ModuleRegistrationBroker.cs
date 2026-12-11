@@ -2,34 +2,34 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
     PostgresPostPublisherRepository publishers, PostgresPostSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
-    IEnumerable<ISourceAdapter> adapters, IValidator<PostPublisherSpec> publisherValidator, IValidator<PostSourceSpec> sourceValidator)
+    IEnumerable<ISourceAdapter> adapters, IValidator<ContentPublisherSpec> publisherValidator, IValidator<ContentSourceSpec> sourceValidator)
     : IRegistrationBroker, IPostSourceDeclarations
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -194,7 +194,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(validationError);
 
         var spec = declaration.Spec;
-        var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, PostSourceConstants.MaxNameLength);
+        var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, ContentSourceConstants.MaxNameLength);
 
         if (nameError is not null)
             return Result<PostSourceModel>.Fail(nameError);
@@ -203,10 +203,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(gateError);
         if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
             return Result<PostSourceModel>.Fail(postSourceError);
-        if (await publishers.GetByKeyAsync(spec.PostPublisherKey, cancellationToken) is not { } publisher)
-            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key, spec.PostPublisherKey));
-        if (await sources.ExistsAsync(spec.Key, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key));
+        if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
+            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
+        if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
         if (await sources.IsAddressTakenAsync(spec.Type, spec.Url.AbsoluteUri, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
 
@@ -214,7 +214,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var row = new PostSourceEntity
         {
             Id = Guid.CreateVersion7(now),
-            Key = spec.Key,
+            Key = spec.Key.Value,
             Type = spec.Type,
             Url = spec.Url.AbsoluteUri,
             ReadMethod = spec.ReadMethod,
@@ -235,7 +235,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == PostSourceAddressConstraint
             ? RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri)
-            : RegistrationErrors.PostSourceExists(spec.Key), cancellationToken,
+            : RegistrationErrors.PostSourceExists(spec.Key.Value), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }
 
@@ -267,7 +267,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         string? displayName = null;
         if (update.Name is not null)
         {
-            var (name, nameError) = RegistrationRules.NormalizeName(update.Name, PostSourceConstants.MaxNameLength);
+            var (name, nameError) = RegistrationRules.NormalizeName(update.Name, ContentSourceConstants.MaxNameLength);
 
             if (nameError is not null)
                 return Result<PostSourceModel>.Fail(nameError);
@@ -311,7 +311,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         if (publisherValidator.Validate(spec) is { } error)
             return Result<PostPublisherModel>.Fail(error);

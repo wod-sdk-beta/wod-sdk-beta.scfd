@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents the outcome of saving a capture observation.</summary>
 public sealed record CaptureSaveResult

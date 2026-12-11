@@ -1,14 +1,14 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a post source registration in an SCFD host.</summary>
 public sealed record PostSourceRegistration
 {
     /// <summary>Gets the post source's specification.</summary>
-    /// <remarks>Registration refuses an undeclared <see cref="PostSourceSpec.PostPublisherKey"/>.</remarks>
-    public required PostSourceSpec Spec { get; init; }
+    /// <remarks>Registration refuses an undeclared <see cref="ContentSourceSpec.ContentPublisherKey"/>.</remarks>
+    public required ContentSourceSpec Spec { get; init; }
 
     /// <summary>Gets the operator's collecting switch.</summary>
     public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;

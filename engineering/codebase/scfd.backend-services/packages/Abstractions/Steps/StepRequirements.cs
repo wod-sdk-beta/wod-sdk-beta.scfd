@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents a step's fetch, rendering and pacing requirements.</summary>
 /// <remarks>Nothing here gets past a host's defences; a challenge, block or rate limit backs the host off.</remarks>

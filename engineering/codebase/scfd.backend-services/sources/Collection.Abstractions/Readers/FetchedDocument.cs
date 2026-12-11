@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Represents the body and metadata of a fetched response.</summary>
 public sealed record FetchedDocument

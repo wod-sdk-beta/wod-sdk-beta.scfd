@@ -1,21 +1,21 @@
 using System.Text;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 using Xunit;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
 /// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake.</summary>
 /// <remarks>Each case makes its own sources and seeds two subjects through <see cref="SeedAsync"/>.</remarks>
@@ -274,7 +274,7 @@ public abstract class SubjectsBrokerConformance
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         }));
 
     private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)

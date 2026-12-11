@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to what a place mention names.</summary>
 public enum LocationType

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents a price as published.</summary>
 public sealed record PostPrice

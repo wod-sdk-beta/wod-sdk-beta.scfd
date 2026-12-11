@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents why a read failed: the outcome, its group and what the read saw.</summary>
 public sealed record SourceFailure

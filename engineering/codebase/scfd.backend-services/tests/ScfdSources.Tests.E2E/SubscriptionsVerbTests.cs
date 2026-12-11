@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
 using System.Text.Json;
@@ -10,22 +10,23 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Meta;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -496,11 +497,11 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var publisher = (await scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
+            var publisher = (await scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
 
             async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
+                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
             })).ValueOrThrow();
 
             var source = await PostSourceAsync("afisha.example");

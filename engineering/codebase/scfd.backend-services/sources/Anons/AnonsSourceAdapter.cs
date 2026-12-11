@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 /// <summary>Declares ANONS's public listing, event detail and known-link check steps.</summary>
 public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog

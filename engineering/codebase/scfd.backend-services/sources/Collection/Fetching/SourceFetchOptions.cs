@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Holds the settings for direct source fetching.</summary>
 public sealed class SourceFetchOptions
@@ -7,7 +7,7 @@ public sealed class SourceFetchOptions
     public const string SectionName = "Sources:Fetch";
 
     /// <summary>Gets or sets the identifying user agent.</summary>
-    public string UserAgent { get; set; } = "WoW2.Sources/0.1";
+    public string UserAgent { get; set; } = "WoD.Sources/0.1";
 
     /// <summary>Gets or sets the minimum interval between requests to a host.</summary>
     public TimeSpan MinimumDelay { get; set; } = TimeSpan.FromSeconds(2);

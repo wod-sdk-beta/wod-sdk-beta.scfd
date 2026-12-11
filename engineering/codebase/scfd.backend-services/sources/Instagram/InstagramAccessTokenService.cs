@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Integrations;
+using WoD.Sdk.Beta.Be.Integrations;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Supplies only this runtime's Instagram credential to the explicitly qualified provider client.</summary>
 internal sealed class InstagramAccessTokenService(IOptionsMonitor<InstagramOptions> configuration) : IAccessTokenService

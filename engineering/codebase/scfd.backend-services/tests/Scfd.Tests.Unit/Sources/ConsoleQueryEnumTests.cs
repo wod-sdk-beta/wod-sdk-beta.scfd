@@ -1,10 +1,10 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 

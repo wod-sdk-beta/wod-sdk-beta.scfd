@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents a selector's verdict, the matching clauses and context.</summary>
 /// <param name="VerdictType">What the selector said.</param>

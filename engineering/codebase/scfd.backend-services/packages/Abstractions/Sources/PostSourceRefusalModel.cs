@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source's newest run that a refusal or a challenge stopped.</summary>
 public sealed record PostSourceRefusalModel

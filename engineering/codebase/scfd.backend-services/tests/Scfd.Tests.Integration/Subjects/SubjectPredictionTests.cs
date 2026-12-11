@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;

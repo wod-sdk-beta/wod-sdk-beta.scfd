@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Tenants.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Maps an <see cref="ApiKeyScopeType"/> to the scope text the key table holds, and back.</summary>
 internal static class ApiKeyScopeExtensions

@@ -1,9 +1,9 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
-Shape: wow-two-ws/conventions/planning/version-track/version-track.md
+Shape: wod-ws/conventions/planning/version-track/version-track.md
 
 ## v0.5
 
@@ -306,7 +306,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 | Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no Post FollowUp Capture yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid gets sort and filters that surface sources never collected and sources with no schedule, where sources are compared |
 | Custom post-publisher glyph | feature | the shared Publisher glyph is provisional |
 | Pipelines in the sidebar or the operator menu | decision | the console lists Pipelines in the sidebar; console decision #42 puts it in the operator menu · needs the developer |
-| Map pins for processed places | feature | a processed event's or listing's place opens as a Yandex Maps pin and a Google Maps pin; a place neither search resolves is flagged on the card and queued for the custom locations list; resolution comes from the shared WoW2 Locations domain (wow-two-ws `docs/platform-apps.md` #18), never a console-only geocoder · the links shipped 2026-11-20 as the fe sdk `domain/maps` `MapLinks` (a search on the place text, no geocoding); the links now show in the console beside every place; the unresolved flag and the custom list wait for Locations |
+| Map pins for processed places | feature | a processed event's or listing's place opens as a Yandex Maps pin and a Google Maps pin; a place neither search resolves is flagged on the card and queued for the custom locations list; resolution comes from the shared WoD Locations domain (wod-ws `docs/platform-apps.md` #18), never a console-only geocoder · the links shipped 2026-11-20 as the fe sdk `domain/maps` `MapLinks` (a search on the place text, no geocoding); the links now show in the console beside every place; the unresolved flag and the custom list wait for Locations |
 | Evidence for every extracted field | feature | the processed post page quotes evidence only for dates, prices, registration and a listing's price and terms; the extraction answer stores none for name, place, format, access and status, so their rows show no quote. Add evidence spans to those fields in both extraction prompts, then the page shows them |
 | Console cards in light theme and at phone width | engineering | the 2026-11-20 card round (content-anchored blur, md pills, ↗ on Processed cards, the provider pill, the processed post page) was checked in dark theme at desktop width, and the page also at 390 px over the demo client; light theme and the dev host remain |
 | Available page lead | fix | the page shows its route description and the panel's own lead line, two lines saying the same; keep one |
@@ -316,7 +316,7 @@ Shape: wow-two-ws/conventions/planning/version-track/version-track.md
 
 ## Events integration
 
-Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2 = after it).
+Picks for `system/sessions/events-integration` in wod-ws (P1 = this goal, P2 = after it).
 
 | Item | Type | Notes |
 |---|---|---|
@@ -330,7 +330,7 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | First NuGet and npm publish | engineering | events-integration #15, P2: Events keeps its own wire reader (#43), so no consumer waits; paused until extraction (developer, 2026-12-11); needs `PUBLISH_PACKAGES` and the nuget.org trusted-publishing policy |
 | Afisha intake | policy | events-integration #32, #50: public category and article pages inside `robots.txt`, paced; internal use only; each item credits Afisha by its external link |
 | Afisha participation readings | feature | events-integration #18, P2: participation routes instead of `schemaOrg.afisha` evidence |
-| Events' recorded copies hold `wantsAi` | engineering | `wow-two-sdk-beta.events` holds recorded copies of the golden pages with the old `wantsAi`; the wire carries no such flag now, so the next contract sync drops it (`tests/Contract/contract.md` § Copying the pages) |
+| Events' recorded copies hold `wantsAi` | engineering | `wod-sdk-beta.events` holds recorded copies of the golden pages with the old `wantsAi`; the wire carries no such flag now, so the next contract sync drops it (`tests/Contract/contract.md` § Copying the pages) |
 
 ## Features
 
@@ -343,11 +343,11 @@ Picks for `system/sessions/events-integration` in wow-two-ws (P1 = this goal, P2
 | Webhook delivery | planned | — |
 | Link intake and manual entries | planned | — |
 | AI extraction tiers | partial v0.2: Layer 1 `post-tags` (iteration 10) and Layer 2 `extract-event` · `extract-listing` (iteration 11) | `development/post-tags.md` · `development/extraction.md` |
-| Subject layer: subject types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); subject reads and the subject change feed (iteration 13); the `fe-scfd` mirror and the console's Subjects page (2026-11-19); per-subscription routing of subject events (S09) remains | `development/subjects.md` · wow-two-ws `ideas/scfd-entity-model.md` |
+| Subject layer: subject types over the collector | partial v0.2: events and listings resolved from extraction answers (iteration 12); subject reads and the subject change feed (iteration 13); the `fe-scfd` mirror and the console's Subjects page (2026-11-19); per-subscription routing of subject events (S09) remains | `development/subjects.md` · wod-ws `ideas/scfd-entity-model.md` |
 
 ## Specced next
 
-ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-integration/tasks/tasks.md`; each row's spec is its id in the named file there. Delete a row when it ships, with any older row it covers.
+ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integration/tasks/tasks.md`; each row's spec is its id in the named file there. Delete a row when it ships, with any older row it covers.
 
 | Item | Type | Notes |
 |---|---|---|
@@ -380,7 +380,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | OLX image size | feature | OLX's unsized photo URL serves about 525 px wide JPEGs, about 52 KB each (3 copies on harvest-prod, 2026-11-21); request `;s=1280x960` in the OLX reader when Haven's UI needs larger photos, about 3-4× the bytes |
 | OLX phone reveal | decision | not built (#17, 2026-11-21). OLX reveals a phone through its friction gate (`friction.olxgroup.com` challenge → token → `limited-phones`), which escalates `delay` → `recaptcha_v2_checkbox` → `blocked` after about 20 reveals per window (Haven history). Revealing in volume would mean solving reCAPTCHA v2 to defeat a control against bulk phone collecting, and the building agent declines that; auto mode refused even the read-only probe. The `TwoCaptchaSolver` stays uncalled. Route chosen by the developer, 2026-11-21: only phones the seller published (display name, title, text, attributes, `tel:` links) go into `contacts` as E.164 plain text through `e164-and-email@3`; a count on 180 stored OLX posts found them in 29 (27 in the display name). Delivering contacts to Haven is a separate call |
 | Configured providers | feature | supply approved credentials and origins, then verify one real source protocol; a dedicated outgoing server per source is allowed, rotating proxy pools are not built (events-integration #50) |
-| ORE library | engineering | v0.4 or v0.5 (developer, 2026-12-03). Repo `wow-two-sdk-beta.ore`. Packages `WoW2.Sdk.Beta.Be.Ore.{Abstractions,Module,Testing}` cover the fetch, challenge and render seams, the fetch handler, host gate, robots and proxy routing, their fakes and conformance. Before it moves: the `cf-mitigated` lane lands, and SCFD's step outcomes and host permission strings leave `FetchOutcome` and `IFetchHostRepository`. Order: reshape in SCFD → move → release → SCFD re-pins via `OreSdkVersion` |
+| ORE library | engineering | v0.4 or v0.5 (developer, 2026-12-03). Repo `wod-sdk-beta.ore`. Packages `WoD.Sdk.Beta.Be.Ore.{Abstractions,Module,Testing}` cover the fetch, challenge and render seams, the fetch handler, host gate, robots and proxy routing, their fakes and conformance. Before it moves: the `cf-mitigated` lane lands, and SCFD's step outcomes and host permission strings leave `FetchOutcome` and `IFetchHostRepository`. Order: reshape in SCFD → move → release → SCFD re-pins via `OreSdkVersion` |
 | Browser rendering | decision | after the ORE library; replaces the Playwright companion, and iTicket waits on it. The browser repo turns stealth, humanize and the interstitial wait on by default, while SCFD never bypasses a challenge: bind it with all three off (proposed). The browser repo needs its create-library phases and a response-capture filter first |
 | ICS recurrence expansion and oEmbed | feature | recurrence masters and OpenGraph metadata work; expansion and secondary fetches remain separate |
 | Broader date and language rules | feature | current text dates cover ISO and DD.MM.YYYY; unresolved text stays unresolved |
@@ -404,7 +404,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Seed a running image for the client conformance suites | engineering | waits on the startup registry-sync design (v0.4 § Left for the later build): a case that declares a source through `IPostSourceDeclarer` is skipped while `CONFORMANCE_BASE_URL` is set, because sources are declared in code and no route seeds an image; once the sync exists, give the client fixtures a declarer that reaches it and drop `tests/Scfd.Tests.Conformance/Skipping` |
 | Requeue an item whose step has no broker | engineering | 2026-11-21: an older release deployed after a newer one ran for about 3 minutes and failed 6 Telegram page items with "No broker is registered for the frozen step" (`ScfdEngine.cs`, the frozen-step broker lookup); requeue it for a minute instead, and fail it only past the run's time limit |
 | AI processing as an operator switch | engineering | remove selector demand (`IPostExtractionDemand`'s selector implementation `SelectorPostExtractionDemand`, `SubscriptionSelectorConfiguration`) and `Scfd:Processing:Extraction:Wanted`; operators alone turn sources, categories and AI passes on (decisions.md, 2026-11-28; decided, not built) |
-| Subject-type architecture | feature | a basic collector (sources, pipelines, posts) with subject-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wow-two-ws `pln-tasks.md` `app-t-010`. Build plan in wow-two-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
+| Subject-type architecture | feature | a basic collector (sources, pipelines, posts) with subject-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wod-ws `pln-tasks.md` `app-t-010`. Build plan in wod-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
 wanted (subject type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
 (`development/extraction.md`); step C shipped in iteration 12 — the subject layer: events with occurrences, cadence and a
 predicted next run, listings with offers across authors and sites, role-bound relations, unsure flags, merge and split
@@ -425,8 +425,12 @@ its posts per year from every source, the calendar) and the subject change feed 
 | Versioned source schemas and immutable readings | feature | native `extras.source` snapshots are inspectable; schema enforcement and mapping history remain separate |
 | Availability attempt history and forced per-link checks | feature | link observations are exposed; failed attempts and source-aware HTTP 200/soft-deletion checks remain separate |
 | Contact ownership and participation evidence | feature | normalized phones/emails retain raw text; owner, purpose and evidence spans need a richer contract |
+| `IAccount` | engineering | an identity on one platform (`Key`, `PlatformKey`, `Name`, `Url`), for `to-extract/platforms`; deferred because the content source covers SCFD's need for the feed or channel itself (developer, 2026-12-12) |
 | Source layout guard | feature | later version (developer, 2026-11-29). A reader that cannot find a required field (its CSS selector or parse rule) shuts the whole source down, and a Needs attention row names the source until the reader is fixed, so no half-read posts land. Two triggers: (1) the share of recently collected posts that carry every required field falls below a threshold; (2) a periodic re-check fetches one or more recent posts that once passed every field: they still pass → false positive, the source keeps running; they fail too → a real layout change (a site's layout change usually breaks old posts as well), the source shuts down. Today pipeline auto-off (`PipelineAutoOff`) stops a pipeline only after 10 failed runs in a row, and an HTTP 200 page with missing fields counts as healthy. |
 | Strict enum input leftovers | engineering | The request enums (the source family, the pipeline AI switch, the capture envelope's kind and tiers run, the capture role, the real-estate `transaction` query) refuse comma lists and numbers since be sdk 11.0.4-beta, and `StrictEnumInputEndpointTests` pins them. Stored documents read through core's JSON preset stay lenient on purpose: a tolerant reader keeps old rows readable. Open: three stored-text reads accept numbers and comma lists and throw on an unknown value — the link's last outcome (`Enum.Parse<LinkSignal>`, `ModulePostBroker.Query.cs`), the challenge kind (`Enum.Parse<ChallengeKind>`, `ModuleRunBroker.cs`) and the AI error text (`AiFailureReason` through `Stored<TEnum>`, `ModulePostSourceOverviewBroker.Processed.cs`). Also noted: the operator CLI inputs `subscriptions --set` and `sources catalog --state` accepting combined names; at dc168be9 the code reads as rejecting them (`EnumNameListConverter` on the selector's two enum lists, the letters-only guard in `PostSourcesVerb`), so reproduce before changing either. Core's own gaps (minimal APIs, `[Flags]` query values, enum dictionary keys such as `?d[key]=value`) do not touch SCFD: its hosts have no minimal API, no `[Flags]` enum and no enum-keyed request dictionary |
+| Re-analyse the name ECA | engineering | "ECA" (External Content Access) was chosen "for now" (developer, 2026-12-12): decide the final name before any `WoD.Sdk.Beta.Be.Eca.*` id is published; it touches `to-extract/eca`, the ids, `Eca.Tests.*` and the docs |
+| Re-analyse the name OMD | engineering | "OMD" (Organization Master Data) was chosen "for now" (developer, 2026-12-12): decide the final name before `WoD.Sdk.Beta.Be.Omd.Abstractions` is published; it touches `to-extract/omd`, the id, the namespace and the docs |
+| Persons and `IParty` | engineering | deferred (developer, 2026-12-12): SCFD needs no persons now, so OMD dropped `IParty`, and `IOrganization` and `IBrand` carry `OrganizationKey`. Bring back `IParty` (a person or an organization), `IPerson`, `IMembership` and a brand owned by either once a product needs a person (`to-extract/omd/omd.md` § Later) |
 
 ## Languages
 
@@ -459,7 +463,7 @@ its posts per year from every source, the calendar) and the subject change feed 
 | Item | Type | Notes |
 |---|---|---|
 | Rename the boolean AI answer keys | engineering | `noAgents`, `urgent` and the ask's `negotiable` in the listing answer, `primary` in the post tags answer (`PostTagsDomain.Primary`, stored as `post_tags.domains[].primary`) and the `YearInferred` evidence the search prompt sends take their predicate names, and the event answer's `relation.changes` (`SubjectRelation.Updates`, flagged as `relation.changes`) becomes `updates`, with the next prompt revision plus an eval run. |
-| Rename `post.changed`, `offers[].free` and `titles[].machine` | engineering | One contract rename coordinated with wow-two-sdk-beta.events and 10x-ven-haven, which read them. Their recorded SCFD fixtures keep the other old names until recorded again. |
+| Rename `post.changed`, `offers[].free` and `titles[].machine` | engineering | One contract rename coordinated with wod-sdk-beta.events and 10x-ven-haven, which read them. Their recorded SCFD fixtures keep the other old names until recorded again. |
 
 ## One product
 
@@ -467,7 +471,7 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 
 | Item | Type | Notes |
 |---|---|---|
-| Names of the source projects | engineering | The SCFD rename moved the readers to `WoW.Two.Sdk.Beta.Be.ScfdAdapters.*`; whether they take another name stays open. |
+| Names of the source projects | engineering | The SCFD rename moved the readers to `WoD.Sdk.Beta.Be.ScfdAdapters.*`; whether they take another name stays open. |
 | One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
 | Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 11.0.0 pin (GHSA-wr8v-9x5q-ggcm) in `Directory.Packages.props` is redundant: the pinned be sdk `11.0.5-beta` brings 11.0.0 itself (its nuspec) |

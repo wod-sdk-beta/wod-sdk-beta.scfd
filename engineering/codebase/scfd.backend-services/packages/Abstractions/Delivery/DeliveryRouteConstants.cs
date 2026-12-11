@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Holds the public pull delivery routes.</summary>
 public static class DeliveryRouteConstants

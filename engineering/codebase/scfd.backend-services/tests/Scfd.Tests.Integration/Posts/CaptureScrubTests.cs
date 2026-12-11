@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 namespace Scfd.Tests.Integration.Posts;
 

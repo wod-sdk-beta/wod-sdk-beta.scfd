@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Decodes a <c>gzip</c> or <c>br</c> response body and checks that the encoded stream was whole.</summary>
 /// <remarks>Described in <c>sources/Collection/README.md</c> § Decoding.</remarks>

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents a content match to a different external URL in the same container.</summary>
 /// <param name="GroupId">The reference link identifier shared by the group's members.</param>

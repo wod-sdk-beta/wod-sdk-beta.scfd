@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Holds the SQL that states "this source is turned off", once, for every gate that reads it.</summary>
 /// <remarks>A source is off when <c>scfd.catalog_sources</c> turns off its <c>catalog_key</c>.</remarks>

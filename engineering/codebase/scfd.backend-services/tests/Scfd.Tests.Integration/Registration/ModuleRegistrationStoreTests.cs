@@ -1,22 +1,23 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace Scfd.Tests.Integration.Registration;
 
@@ -33,11 +34,11 @@ public sealed class ModuleRegistrationStoreTests
         using var secondScope = host.Services.CreateScope();
         var first = firstScope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
         var second = secondScope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
-        var spec = new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "example", Name = "Example", Description = "The first description." };
+        var spec = new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("example"), Name = "Example", Description = "The first description." };
 
         var results = await Task.WhenAll(
             first.DeclarePostPublisherAsync(spec),
-            second.DeclarePostPublisherAsync(spec with { Key = "example_uz", Name = "EXAMPLE", Description = "The second description." }));
+            second.DeclarePostPublisherAsync(spec with { Key = new OrganizationKey("example_uz"), Name = "EXAMPLE", Description = "The second description." }));
 
         Value(results[0]).Should().BeEquivalentTo(Value(results[1]));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers WHERE lower(name) = 'example'")).Should().Be(1);
@@ -51,7 +52,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("@WoWTwo") },
+            Spec = (PostSourceSpecs.Web("@WoWTwo") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("@WoWTwo") },
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
@@ -66,7 +67,7 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var source = Value(await Broker(host).Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Broker(host).Declarer().PublisherKeyAsync("afisha.uz") },
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Broker(host).Declarer().PublisherKeyAsync("afisha.uz") },
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
         var sourceCreationTime = $"SELECT created_at FROM scfd.post_sources WHERE id = '{source.Id}'";
@@ -113,7 +114,7 @@ public sealed class ModuleRegistrationStoreTests
         var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await broker.Declarer().PublisherKeyAsync("afisha.uz") },
+            Spec = PostSourceSpecs.Web("afisha.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("afisha.uz") },
             Permission = PostSourcePermission.Restricted,
         }));
 
@@ -199,7 +200,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
             RobotsPolicyType = RobotsPolicyType.Ignore,
         }));
 
@@ -216,7 +217,7 @@ public sealed class ModuleRegistrationStoreTests
 
         var error = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
+            Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") },
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 },
         }));
 
@@ -235,14 +236,14 @@ public sealed class ModuleRegistrationStoreTests
         var unknown = Error(await declarer.DeclarePostSourceAsync(declaration));
         await declarer.PublisherIdAsync("other.uz");
         var wrong = Error(await declarer.DeclarePostSourceAsync(declaration));
-        var blank = Error(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { PostPublisherKey = string.Empty } }));
+        var blank = Error(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = new OrganizationKey(string.Empty) } }));
 
         blank.Type.Should().Be(AppErrorType.Validation);
         new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.NotFound && error.Message.Contains("'olx_uz_source'")
             && error.Message.Contains("'publisher-naming'") && error.Message.Contains("'olx_uz'") && error.Message.Contains("post source"));
         Value(await Broker(host).ListPostSourcesAsync()).Should().BeEmpty();
 
-        var filed = Value(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { PostPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));
+        var filed = Value(await declarer.DeclarePostSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));
         filed.PostPublisherId.Should().Be(await declarer.PublisherIdAsync("olx.uz"));
     }
 

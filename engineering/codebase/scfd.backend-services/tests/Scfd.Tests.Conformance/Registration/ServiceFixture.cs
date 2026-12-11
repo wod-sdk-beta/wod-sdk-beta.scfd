@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Skipping;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Api;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client;
-using WoW.Two.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Scfd.Client;
+using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Registration;
 

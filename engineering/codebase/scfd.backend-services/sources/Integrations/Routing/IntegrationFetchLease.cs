@@ -1,9 +1,9 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Fences one fetch to its selected origin, account and finite IP allocation.</summary>
 /// <remarks>A shared proxy client is not the lease's: disposing the lease leaves it and its connections.</remarks>

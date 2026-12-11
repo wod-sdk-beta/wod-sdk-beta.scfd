@@ -5,12 +5,12 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E;
 
@@ -111,7 +111,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://voyage.uz/events") with { PostPublisherKey = await declarer.PublisherKeyAsync("voyage") },
+            Spec = PostSourceSpecs.Web("https://voyage.uz/events") with { ContentPublisherKey = await declarer.PublisherKeyAsync("voyage") },
             CapabilityPolicy = new CapabilityPolicy
             {
                 Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "detail", MaxUsdPerMonth = 3 } },
@@ -245,7 +245,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { PostPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
+            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
         })).ValueOrThrow().Id;
         using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);

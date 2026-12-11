@@ -1,12 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 
 /// <summary>Opts explicitly configured private-source integrations into a host; all providers start disabled.</summary>
 public sealed class ScfdIntegrationOptions

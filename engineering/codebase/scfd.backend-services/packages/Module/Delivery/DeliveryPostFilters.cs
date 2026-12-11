@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
 /// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>

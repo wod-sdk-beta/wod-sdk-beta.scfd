@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The registry-neutral ECA contract: the source category trees, and the post publisher and post source specs and bounds. It uses the backend kernel and Files.Abstractions for file
+    content, the social media package for a post source's type and read method, the OMD contract for a publisher's organization key (one way: OMD never references ECA) and the ORE URL helpers for the category paths. Bound for its own repository (name pending), so it lives under to-extract/eca/ shaped as that repo will be;
+    SCFD references it as a class library, never the other way (wod-ws conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>Registry-neutral contracts for post publishers, post sources and category trees.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Abstractions" />
+    <ProjectReference Include="..\SocialMedia\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\omd\packages\Abstractions\WoD.Sdk.Beta.Be.Omd.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\ore\packages\Urls\WoD.Sdk.Beta.Be.Ore.Urls.csproj" />
+  </ItemGroup>
+</Project>

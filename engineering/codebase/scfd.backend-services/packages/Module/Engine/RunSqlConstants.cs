@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Holds the SQL fragments every read of <c>scfd.runs</c> shares.</summary>
 internal static class RunSqlConstants

@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Normalizes known native housing fields while preserving their source evidence.</summary>
 public static class ListingSchemaMapper

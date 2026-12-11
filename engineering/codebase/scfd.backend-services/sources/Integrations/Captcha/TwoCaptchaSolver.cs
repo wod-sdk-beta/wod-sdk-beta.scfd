@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Implements 2Captcha's v2 submit/result protocol with one submission and bounded polling.</summary>
 public sealed class TwoCaptchaSolver(

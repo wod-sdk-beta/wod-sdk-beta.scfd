@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Holds what resolution and a merge do to the data-only subject and occurrence entities.</summary>
 internal static class SubjectEntityRules

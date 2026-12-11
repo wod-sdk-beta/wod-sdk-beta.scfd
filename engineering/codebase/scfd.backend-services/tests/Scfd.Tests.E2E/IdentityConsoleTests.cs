@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -17,10 +17,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Identity.Bff;
 
 namespace Scfd.Tests.E2E;
 

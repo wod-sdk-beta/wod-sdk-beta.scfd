@@ -11,14 +11,14 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 namespace ScfdSources.Tests.E2E;
 

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>Defines every PostgreSQL advisory lock of the store: its key and the statements that take it.</summary>
 internal static class AdvisoryLocks

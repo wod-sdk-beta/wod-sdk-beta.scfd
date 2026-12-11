@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
+using WoD.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
 /// <summary>Exposes API key metadata by key identifier — operator scope <c>tenants:manage</c>.</summary>
 [ApiController]

@@ -1,19 +1,19 @@
 using System.Text;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 using Xunit;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Reads;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Reads;
 
 /// <summary>Specifies source discovery and post reads over both broker forms.</summary>
 public abstract class ScfdReadBrokerConformance
@@ -63,7 +63,7 @@ public abstract class ScfdReadBrokerConformance
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
+            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
             Permission = permission,
         })).ValueOrThrow();
 

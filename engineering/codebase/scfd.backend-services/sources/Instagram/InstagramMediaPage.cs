@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Represents an Instagram media page or platform failure.</summary>
 public sealed record InstagramMediaPage

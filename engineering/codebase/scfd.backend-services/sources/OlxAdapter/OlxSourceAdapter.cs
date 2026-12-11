@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Declares OLX Uzbekistan's public catalog, detail, refresh and availability operations.</summary>
 public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog

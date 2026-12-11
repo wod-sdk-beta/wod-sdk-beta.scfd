@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 namespace Scfd.Tests.Unit.Subjects;
 

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Refers to how a link shows its post.</summary>
 public enum LinkRoleType

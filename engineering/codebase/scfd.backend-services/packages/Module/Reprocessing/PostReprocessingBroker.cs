@@ -2,17 +2,17 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Ai.Evals;
-using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
-using WoW.Two.Sdk.Beta.Be.Ai.Runs;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Ai.Evals;
+using WoD.Sdk.Beta.Be.Ai.Inferences;
+using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Queues re-runs through the passes' work queue, reads their progress and fills eval sets.</summary>
 internal sealed partial class PostReprocessingBroker(

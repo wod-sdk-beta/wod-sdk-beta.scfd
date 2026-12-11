@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Builds the shared URL-and-query scope schema without source-specific execution code.</summary>
 public static class PostSourceScopeSchemas

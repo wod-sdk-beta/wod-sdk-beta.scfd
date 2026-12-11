@@ -1,15 +1,15 @@
-# wow-two-sdk-beta.scfd — Backend Development Guidelines
+# wod-sdk-beta.scfd — Backend Development Guidelines
 
-Defer to wow-two-ws/conventions/development/backend/ and the domain repo shape in
-wow-two-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
+Defer to wod-ws/conventions/development/backend/ and the domain repo shape in
+wod-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). The source contract, entities, validators and the OLX source ship in
-  `WoW2.Sdk.Beta.Be.Scfd.Sources.*`. `Scfd.Collection.*` (the seams, the fetching and the test kit) ships beside them. The `ScfdAdapters.*` projects ship
+  by path in `Directory.Build.props`). The source contract, entities and validators ship in
+  `WoD.Sdk.Beta.Be.Eca.*` (`to-extract/eca/packages`) and the OLX source in `WoD.Sdk.Beta.Be.Scfd.Sources.Olx`. `Scfd.Collection.*` (the seams, the fetching and the test kit) ships beside them. The `ScfdAdapters.*` projects ship
   in the image, and `service/` and `tests/` hold the hosts and test tiers. [Sources family](sources-family.md)
-- A new package is a `packages/{Layer}/WoW.Two.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoW2.…`), its
-  namespaces root at `WoW.Two.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
-- A new source is a `sources/{Source}/WoW.Two.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
+- A new package is a `packages/{Layer}/WoD.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoD.…`), its
+  namespaces root at `WoD.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
+- A new source is a `sources/{Source}/WoD.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
   `packages/Abstractions` and its parser only, with an adapter and a capture reader that execute no page script. A
   reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
   own HttpClient. `sources/Module` registers it (`AddScfdWebBroker<TAdapter,TReader>`); its lead doc

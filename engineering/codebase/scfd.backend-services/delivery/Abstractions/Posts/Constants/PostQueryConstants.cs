@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 
 /// <summary>Holds post query constants: the page limits, the image cap and the day window a post query uses.</summary>
 public static class PostQueryConstants

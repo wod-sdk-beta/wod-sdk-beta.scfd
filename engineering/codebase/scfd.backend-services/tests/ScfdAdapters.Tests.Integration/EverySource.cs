@@ -1,12 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration;
 

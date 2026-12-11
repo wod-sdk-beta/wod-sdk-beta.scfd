@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Conformance.Sources;
 
@@ -67,7 +67,7 @@ internal static class ProcessedAnswerSeedWriter
         await transaction.CommitAsync();
     }
 
-    private static string Flags(IEnumerable<WoW.Two.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags) =>
+    private static string Flags(IEnumerable<WoD.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags) =>
         JsonSerializer.Serialize(flags.Select(flag => new { field = flag.Field, reason = flag.Reason, proposed = flag.Proposed }));
 
     /// <summary>Writes the summary back in the answer's own shape: its summarized fields and quotes.</summary>

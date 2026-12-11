@@ -1,8 +1,8 @@
 using System.Globalization;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>The request checks, cursor walk and outcome mapping the two broker modes share.</summary>
 /// <remarks>Derive from a mode's broker, not this class; see <c>sources/Collection/README.md</c> § Brokers.</remarks>
@@ -35,7 +35,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
         ArgumentNullException.ThrowIfNull(request);
         if ((request.Category is null) == (request.Url is null))
             return Invalid<SourceCollectionPage>("A catalog read takes exactly one of Category or Url.");
-        if (request.Category is { } category && !string.Equals(category.Source, SourceKey, StringComparison.Ordinal))
+        if (request.Category is { } category && !string.Equals(category.Source.Value, SourceKey, StringComparison.Ordinal))
             return Invalid<SourceCollectionPage>($"The category {category} belongs to another registry than {SourceKey}.");
         if (request.Url is { } url && !IsOnHost(url))
             return Invalid<SourceCollectionPage>($"The URL is not on a {SourceKey} host.");

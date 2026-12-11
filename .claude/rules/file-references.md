@@ -18,7 +18,7 @@
 | The broker contract, every form | `engineering/architecture/contract.md` |
 | Packages, layers, consumers | `engineering/architecture/package-registry.md` |
 | Runtime composition — standalone UI, capability discovery, artifact boundary | `engineering/architecture/composition.md` |
-| Real-world model -- parties, platforms, accounts, posts, SCFD's mapping | `engineering/architecture/real-world-model/real-world-model.md` |
+| Real-world model -- organizations, platforms, accounts, posts, SCFD's mapping | `engineering/architecture/real-world-model/real-world-model.md` |
 | Technical flows | `engineering/architecture/flows/flows.md` |
 | Architecture decisions | `engineering/architecture/decisions/decisions.md` |
 | What lives where in the code | `engineering/codebase/codebase.md` |
@@ -61,11 +61,14 @@
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
-| `sources/Aggregates` | the packable Scfd.Sources.Aggregates (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`): the publisher entities; references Scfd.Sources.Abstractions |
-| `sources/Abstractions` | the packable Scfd.Sources.Abstractions, the base layer: the publisher and source specs, the categories and their constants; no collection type |
-| `sources/Collection` | the packable Scfd.Collection (`WoW2.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers (`engineering/development/sources-family.md`) |
+| `to-extract/eca/packages/Aggregates` | the packable ECA aggregates (`WoD.Sdk.Beta.Be.Eca.Aggregates`): the content publisher entities; references Eca.Abstractions |
+| `to-extract/omd/packages/Abstractions` | the packable OMD contracts (`WoD.Sdk.Beta.Be.Omd.Abstractions`; lead doc `to-extract/omd/omd.md`): organizations, their typed `OrganizationKey` and the brands they carry |
+| `to-extract/ore/packages/Urls` | the ORE URL helpers (`WoD.Sdk.Beta.Be.Ore.Urls`, `UrlParts`; lead doc `to-extract/ore/ore.md`): not packed yet, used by ECA's category path parser |
+| `to-extract/eca/packages/SocialMedia/*` | the packable social media contracts inside ECA (`WoD.Sdk.Beta.Be.Eca.SocialMedia.*`, one project per network; lead doc `to-extract/eca/packages/SocialMedia/social-media.md`) |
+| `to-extract/eca/packages/Abstractions` | the packable ECA contract (`WoD.Sdk.Beta.Be.Eca.Abstractions`), the base layer: the content publisher and content source specs, `ContentSourceKey`, the content source categories and their constants; no collection type |
+| `sources/Collection` | the packable Scfd.Collection (`WoD.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers (`engineering/development/sources-family.md`) |
 | `sources/Collection.{Abstractions,Testing}` | the Collection family's contract (the readers, fetching, collection, rendering and challenge seams, the reading pace limits) and its test kit (`FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance`) |
-| `sources/Olx` | the packable Scfd.Sources family: the OLX source (`engineering/development/sources-family.md`) |
+| `sources/Olx` | the packable OLX source (`Scfd.Sources.Olx`; `engineering/development/sources-family.md`) |
 | `sources/{Source}` | the 17 named source readers (events, Telegram and the marketplace sites): adapter (`OlxAdapter` among them) and capture reader; readers only parse, brokers fetch via `IPageFetcher`, `IFetchHostGate` or collectors; the list: `engineering/architecture/package-registry.md` § Source readers |
 | `sources/Instagram` | opt-in Business Discovery client and source broker, disabled by default |
 | `sources/Integrations` | opt-in proxy/IP lease, supplied-session and CAPTCHA clients, disabled by default |
@@ -76,8 +79,8 @@
 | `tests/Scfd.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
 | `tests/Scfd.Tests.Architecture` | the architecture tier: entity naming rules over the Module assembly and the EF model; no I/O |
 | `tests/ScfdAdapters.Tests.{Unit,Integration}` · `tests/ScfdSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
-| `tests/Scfd.Sources.Tests.{Unit,Architecture}` | the Sources family's tiers: categories and the OLX source; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
-| `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching and pipelines; the dependency rules of the package and its contract (no I/O) |
+| `to-extract/eca/tests/Eca.Tests.{Unit,Architecture}` | the ECA tiers: the content publisher, content source and content source category declarations and their validators; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
+| `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching, pipelines and the OLX source; the dependency rules of the package, its contract and the OLX source (no I/O) |
 | `tests/Shared` | the Testcontainers PostgreSQL server and database helpers the database tiers share |
 | `tests/Contract` | golden `wod.event.v1` pull pages Events replays, written and checked by the E2E tier |
 | `tools/InterfaceDocumentation` | the analyzer that checks interface implementations inherit their XML docs |
@@ -87,5 +90,5 @@
 ### `codebase/scfd.frontend-services/`
 | Project | What it is |
 |---|---|
-| `packages/fe-scfd` | `@wow-two-beta/fe-scfd`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createScfdClient`, `createSubjectsClient`), `./admin` (`ScfdConsoleProvider` and one panel per console page) |
+| `packages/fe-scfd` | `@wod-sdk-beta/fe-scfd`: `./contracts` mirror, `./kit` (`createRegistryClient`, `createScfdClient`, `createSubjectsClient`), `./admin` (`ScfdConsoleProvider` and one panel per console page) |
 | `apps/web` | the console: one route per page under `AppLayout`, composing `./admin`; locally it proxies `/api` to `Scfd.Api` |

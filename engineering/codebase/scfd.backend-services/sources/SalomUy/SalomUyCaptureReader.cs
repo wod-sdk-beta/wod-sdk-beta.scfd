@@ -4,12 +4,12 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>Reads SalomUy's public Tashkent resale apartment pages and their published listing data.</summary>
 public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestinationPolicy

@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 /// <summary>Represents one change the feed records: what happened to a subject or occurrence, and its post.</summary>
 internal sealed record SubjectEventEntity : IEntityWithId<Guid>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Models;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Models;
 
 /// <summary>Represents an Ocharo source setup request.</summary>
 public sealed record OcharoSetupRequest

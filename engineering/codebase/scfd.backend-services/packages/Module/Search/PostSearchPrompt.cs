@@ -1,13 +1,13 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Defines the question and evidence contract used by the shared AI runner.</summary>
 public static class PostSearchPrompt

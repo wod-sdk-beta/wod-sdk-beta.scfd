@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
 /// <summary>Restricts navigation to Domtut's server-rendered routes, keeping catalog filters across pages.</summary>
 internal static partial class DomtutUrls

@@ -3,11 +3,11 @@ using System.Net.Http.Headers;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
@@ -145,7 +145,7 @@ public sealed class PageFetcherTests
 
         result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
-        host.Transport.Requests[0].Headers["User-Agent"].Should().Be("WoW2.Sources/0.1");
+        host.Transport.Requests[0].Headers["User-Agent"].Should().Be("WoD.Sources/0.1");
     }
 
     [Fact]

@@ -2,14 +2,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Appends a post revision to interested subscriptions inside the post writer's transaction.</summary>
 /// <remarks>Described in <c>packages/Module/Delivery/delivery.md</c>.</remarks>

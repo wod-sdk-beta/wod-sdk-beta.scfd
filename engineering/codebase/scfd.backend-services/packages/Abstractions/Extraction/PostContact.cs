@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents a contact point published in a post.</summary>
 public sealed record PostContact

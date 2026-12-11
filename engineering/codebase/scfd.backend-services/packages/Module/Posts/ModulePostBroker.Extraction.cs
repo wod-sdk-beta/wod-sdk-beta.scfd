@@ -1,13 +1,13 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 internal sealed partial class ModulePostBroker
 {

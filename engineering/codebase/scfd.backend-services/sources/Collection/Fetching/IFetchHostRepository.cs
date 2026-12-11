@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Serializes a host's fetches and keeps the host state the politeness policy reads and writes.</summary>
 /// <remarks>Register your own before <c>AddSourceCollection</c> for restart-proof or shared state.</remarks>

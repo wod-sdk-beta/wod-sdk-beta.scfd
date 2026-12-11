@@ -1,14 +1,14 @@
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Hata;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Realting;
+using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>The reviewed marketplace profiles setup can apply.</summary>
 public static class MarketplaceProfiles

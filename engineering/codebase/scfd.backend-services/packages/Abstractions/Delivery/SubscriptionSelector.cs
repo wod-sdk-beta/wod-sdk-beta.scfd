@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents the tag and source criteria for a selector subscription.</summary>
 public sealed record SubscriptionSelector

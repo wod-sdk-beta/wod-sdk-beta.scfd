@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 /// <summary>Searches the shared pool; the host resolves the caller's route scopes first.</summary>
 internal interface IPostSearchService

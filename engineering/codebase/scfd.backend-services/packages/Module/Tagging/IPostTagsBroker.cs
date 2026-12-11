@@ -1,8 +1,8 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Runs the Layer 1 <c>post-tags</c> pass: tags a post, stores the answer, writes the tags back.</summary>
 public interface IPostTagsBroker

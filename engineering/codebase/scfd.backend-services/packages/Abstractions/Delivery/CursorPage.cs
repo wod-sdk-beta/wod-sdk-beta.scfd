@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents one page of a pull cursor: <c>{ data, next, hasMore }</c>.</summary>
 /// <remarks>Commit the cursor only after storing the page; an older cursor replays from there.</remarks>

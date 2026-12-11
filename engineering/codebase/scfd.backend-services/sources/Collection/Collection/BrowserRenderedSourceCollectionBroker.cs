@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>The base of a registry's browser-rendered broker: a render behind the host gate.</summary>
 /// <remarks>Derive only for JavaScript-only pages; needs an <c>IBrowserRenderer</c> registered.</remarks>

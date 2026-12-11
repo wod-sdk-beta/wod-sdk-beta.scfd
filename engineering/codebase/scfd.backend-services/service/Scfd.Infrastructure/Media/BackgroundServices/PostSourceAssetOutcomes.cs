@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Infrastructure.Media.BackgroundServices;
 

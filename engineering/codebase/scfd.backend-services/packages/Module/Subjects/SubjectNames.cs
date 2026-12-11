@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Turns a subject's name into the key matching compares, so its language forms collapse to one.</summary>
 /// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>

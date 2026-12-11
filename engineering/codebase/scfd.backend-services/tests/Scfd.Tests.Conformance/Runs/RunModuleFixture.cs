@@ -1,13 +1,13 @@
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 namespace Scfd.Tests.Conformance.Runs;
 

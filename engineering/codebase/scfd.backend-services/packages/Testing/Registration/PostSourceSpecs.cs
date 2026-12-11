@@ -1,17 +1,17 @@
-using WoD.Sdk.Beta.Be.SocialMedia.Facebook.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.Threads.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.TikTok.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.WhatsApp.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.X.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.YouTube.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Holds the post source specifications a test declares.</summary>
 public static class PostSourceSpecs
@@ -21,7 +21,7 @@ public static class PostSourceSpecs
     /// <param name="readMethod">The way the site is read; a page by default.</param>
     /// <param name="name">The source's name; the host when omitted.</param>
     /// <returns>A web specification at <c>https://{host}/</c>, keyed by <see cref="PostSourceKeys"/>.</returns>
-    public static PostSourceSpec Web(string host, PostSourceReadMethod readMethod = PostSourceReadMethod.Page, string? name = null)
+    public static ContentSourceSpec Web(string host, PostSourceReadMethod readMethod = PostSourceReadMethod.Page, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(host);
 
@@ -32,7 +32,7 @@ public static class PostSourceSpecs
     /// <param name="channel">The channel's public username, with or without the <c>tg:</c> prefix.</param>
     /// <param name="name">The source's name; the channel when omitted.</param>
     /// <returns>A Telegram specification at <c>https://t.me/{channel}</c>, read as a page.</returns>
-    public static PostSourceSpec Telegram(string channel, string? name = null)
+    public static ContentSourceSpec Telegram(string channel, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(channel);
 
@@ -43,7 +43,7 @@ public static class PostSourceSpecs
     /// <param name="account">The account's name.</param>
     /// <param name="name">The source's name; the account when omitted.</param>
     /// <returns>An Instagram specification at <c>https://www.instagram.com/{account}/</c>.</returns>
-    public static PostSourceSpec Instagram(string account, string? name = null)
+    public static ContentSourceSpec Instagram(string account, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(account);
 
@@ -55,7 +55,7 @@ public static class PostSourceSpecs
     /// <param name="handle">The account's handle, username or channel id, with or without a leading <c>@</c>.</param>
     /// <param name="name">The source's name; the handle when omitted.</param>
     /// <returns>A specification at the platform's exact address, read by the one method its type allows.</returns>
-    public static PostSourceSpec Platform(PostSourceType type, string handle, string? name = null)
+    public static ContentSourceSpec Platform(PostSourceType type, string handle, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(handle);
 
@@ -65,10 +65,10 @@ public static class PostSourceSpecs
         return Build(type, handle, PostSourceTypeConstants.ReadMethods[type].Single(), name);
     }
 
-    private static PostSourceSpec Build(PostSourceType type, string handle, PostSourceReadMethod readMethod, string? name) => new()
+    private static ContentSourceSpec Build(PostSourceType type, string handle, PostSourceReadMethod readMethod, string? name) => new()
     {
         Key = PostSourceKeys.SourceKey(handle),
-        PostPublisherKey = PostSourceKeys.PublisherKey(handle),
+        ContentPublisherKey = PostSourceKeys.PublisherKey(handle),
         Name = name ?? handle,
         Type = type,
         Url = UrlOf(type, handle.Trim()),

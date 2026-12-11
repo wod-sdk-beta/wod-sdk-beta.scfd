@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Represents a resolved post and the source links that support its fields.</summary>
 public sealed record PostModel

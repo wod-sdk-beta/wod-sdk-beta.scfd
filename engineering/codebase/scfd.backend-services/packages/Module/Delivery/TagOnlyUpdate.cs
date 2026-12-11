@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Tells whether a revision differs from the last received one only by tags and Layer 2 answers.</summary>
 internal static class TagOnlyUpdate

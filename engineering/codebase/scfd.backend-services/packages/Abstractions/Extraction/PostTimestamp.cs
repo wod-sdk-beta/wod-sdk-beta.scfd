@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents when a post was published, as precise as the source said.</summary>
 public sealed record PostTimestamp

@@ -1,16 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>The SCFD module's context: a pure mapper over the SQL-owned schema in <c>Migrations/</c>.</summary>
 /// <remarks>Internal: consumers reach the store through the contract's brokers, never its tables.</remarks>
@@ -22,10 +24,10 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
 
     #region Sources
 
-    /// <summary>Holds the table of the Sources family's <see cref="PostPublisherEntity"/>.</summary>
+    /// <summary>Holds the table of the Sources family's <see cref="ContentPublisherEntity"/>.</summary>
     private const string PostPublishersTable = "post_publishers";
 
-    public DbSet<PostPublisherEntity> PostPublishers => Set<PostPublisherEntity>();
+    public DbSet<ContentPublisherEntity> PostPublishers => Set<ContentPublisherEntity>();
 
     public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
 
@@ -59,17 +61,17 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options) : D
         var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        var publisher = modelBuilder.Entity<PostPublisherEntity>().ToTable(PostPublishersTable);
+        var publisher = modelBuilder.Entity<ContentPublisherEntity>().ToTable(PostPublishersTable);
         publisher.HasKey(row => row.Id);
-        publisher.Property(row => row.Key).HasMaxLength(PostPublisherConstants.MaxKeyLength);
-        publisher.Property(row => row.Name).HasMaxLength(PostPublisherConstants.MaxNameLength);
-        publisher.Property(row => row.Description).HasMaxLength(PostPublisherConstants.MaxDescriptionLength);
+        publisher.Property(row => row.Key).HasConversion(organizationKey => organizationKey.Value, text => new OrganizationKey(text)).HasMaxLength(OrganizationKey.MaxLength);
+        publisher.Property(row => row.Name).HasMaxLength(ContentPublisherConstants.MaxNameLength);
+        publisher.Property(row => row.Description).HasMaxLength(ContentPublisherConstants.MaxDescriptionLength);
 
         var source = modelBuilder.Entity<PostSourceEntity>().ToTable("post_sources");
         source.HasKey(row => row.Id);
-        source.Property(row => row.Key).HasMaxLength(PostSourceConstants.MaxKeyLength);
-        source.Property(row => row.Url).HasMaxLength(PostSourceConstants.MaxUrlLength);
-        source.Property(row => row.Name).HasMaxLength(PostSourceConstants.MaxNameLength);
+        source.Property(row => row.Key).HasMaxLength(ContentSourceKey.MaxLength);
+        source.Property(row => row.Url).HasMaxLength(ContentSourceConstants.MaxUrlLength);
+        source.Property(row => row.Name).HasMaxLength(ContentSourceConstants.MaxNameLength);
         source.Property(row => row.ModelProcessingModeType).HasConversion(Text<ModelProcessingModeType>());
         Jsonb(source.Property(row => row.CapabilityPolicy));
 

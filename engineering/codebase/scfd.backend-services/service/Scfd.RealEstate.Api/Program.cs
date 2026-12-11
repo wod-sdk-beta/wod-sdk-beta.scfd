@@ -1,5 +1,5 @@
 using Scfd.RealEstate.Api.Configurations;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace Scfd.RealEstate.Api;
 

@@ -1,8 +1,8 @@
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace Scfd.Tests.Unit.Readers;
 

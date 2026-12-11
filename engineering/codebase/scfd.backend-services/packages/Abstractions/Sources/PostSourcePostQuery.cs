@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a query for a source's posts.</summary>
 public sealed record PostSourcePostQuery

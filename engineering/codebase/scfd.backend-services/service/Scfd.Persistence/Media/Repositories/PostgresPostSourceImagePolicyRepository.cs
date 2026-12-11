@@ -1,7 +1,7 @@
 using Scfd.Application.Media.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Persistence.Media.Repositories;
 

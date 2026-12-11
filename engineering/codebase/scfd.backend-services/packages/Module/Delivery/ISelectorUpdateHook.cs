@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Reacts to a created or changed selector subscription, after the change committed.</summary>
 /// <remarks>A hook's failure is logged and never fails the write; a retry is the hook's own state.</remarks>

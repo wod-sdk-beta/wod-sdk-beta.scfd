@@ -1,12 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 
 /// <summary>Maps post and subscription HTTP responses onto the capability result contract.</summary>
 internal static class ScfdDataHttp

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Paging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Paging;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents a query for matching posts.</summary>
 public sealed record PostSearchQuery : IIndexedPagination

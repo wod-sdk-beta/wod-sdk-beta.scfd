@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Unit tier of the ECA contracts, with zero I/O (no database, no network, no Docker): the publisher, source and
+    category declarations and their validators. It references the ECA packages only; the isolation guard rejects any
+    SCFD reference (Directory.Build.targets). The OLX source's tests are Scfd.Collection.Tests.Unit.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
+    <ProjectReference Include="..\..\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

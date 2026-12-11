@@ -1,8 +1,8 @@
 using System.Xml;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Reads sitemap URL sets and indexes into a frontier without treating their addresses as posts.</summary>
 public sealed class SitemapCaptureReader : ICaptureReader

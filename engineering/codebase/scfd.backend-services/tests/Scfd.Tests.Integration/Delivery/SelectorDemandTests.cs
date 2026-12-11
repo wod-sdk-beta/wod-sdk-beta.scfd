@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
@@ -6,20 +6,20 @@ using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Ai.Runs;
-using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Integration.Delivery;
 
@@ -306,7 +306,7 @@ public sealed class SelectorDemandTests
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{slug}.uz", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
+            Spec = PostSourceSpecs.Web($"{slug}.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");

@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using static WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using static WoD.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Maps an OLX ad's <c>olx.ad.v1</c> fields for listing work: housing, attribute lines and seller.</summary>
 public sealed partial class OlxSourceAdapter : IListingFieldMap

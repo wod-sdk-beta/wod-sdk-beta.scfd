@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents the registered source, pipeline and subscription for one Ocharo channel.</summary>
 /// <param name="PostSourceKey">The named adapter.</param>

@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Declares Joymee's public Tashkent apartment rental search.</summary>
 public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog

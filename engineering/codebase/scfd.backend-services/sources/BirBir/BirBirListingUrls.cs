@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 internal static class BirBirListingUrls
 {

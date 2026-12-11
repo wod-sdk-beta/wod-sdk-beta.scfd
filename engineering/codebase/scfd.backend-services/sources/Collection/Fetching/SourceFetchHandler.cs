@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Applies the same durable politeness policy to typed fetches and a step's raw HTTP client.</summary>
 /// <remarks>Described in <c>sources/Collection/README.md</c> § Fetching.</remarks>

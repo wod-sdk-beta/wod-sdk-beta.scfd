@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Names the marketplace sites this instance registers.</summary>
 /// <remarks>To register a site again, add its broker to the marketplace composition and its site key here.</remarks>

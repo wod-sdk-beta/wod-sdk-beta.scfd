@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Extracts only stated values; missing precision, currency and language stay unknown.</summary>
 internal static partial class ExtractionRules

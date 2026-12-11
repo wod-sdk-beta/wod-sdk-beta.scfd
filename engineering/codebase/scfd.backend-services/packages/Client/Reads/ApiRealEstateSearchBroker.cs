@@ -1,10 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Reads;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 
 internal sealed class ApiRealEstateSearchBroker(HttpClient http) : IRealEstateSearchBroker
 {

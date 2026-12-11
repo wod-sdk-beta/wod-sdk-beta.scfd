@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
 
 /// <summary>Represents an event match candidate with its recency and name similarity score.</summary>
 internal sealed record EventMatchModel

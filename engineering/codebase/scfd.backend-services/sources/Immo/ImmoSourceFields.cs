@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Represents the native fields of an Immo apartment ad or new-build complex.</summary>
 /// <remarks>One envelope serves both kinds; the other kind's fields are null or empty.</remarks>

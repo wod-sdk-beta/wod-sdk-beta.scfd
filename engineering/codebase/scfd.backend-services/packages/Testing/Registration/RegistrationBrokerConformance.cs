@@ -1,19 +1,20 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Tenants.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 using Xunit;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>The conformance suite of <see cref="IRegistrationBroker"/>, passed by every implementation.</summary>
 /// <remarks>Derive a test class per implementation and supply the broker and the clock it stamps rows with.</remarks>
@@ -188,7 +189,7 @@ public abstract class RegistrationBrokerConformance
 
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { PostPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
+            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { ContentPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
@@ -215,7 +216,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePostSource_ShouldFailValidation_WhenTheAddressIsNotInItsExactForm()
     {
-        PostSourceSpec[] spellings =
+        ContentSourceSpec[] spellings =
         [
             PostSourceSpecs.Web("https://Voyage.uz/events"),
             PostSourceSpecs.Web("https://voyage.uz"),
@@ -256,7 +257,7 @@ public abstract class RegistrationBrokerConformance
             valid with { Spec = valid.Spec with { Url = new Uri("/events", UriKind.Relative) } },
             valid with { Spec = valid.Spec with { Url = new Uri("ftp://example.com/") } },
             valid with { Spec = PostSourceSpecs.Telegram("@a") },
-            valid with { Spec = valid.Spec with { Name = new string('x', PostSourceConstants.MaxNameLength + 1) } },
+            valid with { Spec = valid.Spec with { Name = new string('x', ContentSourceConstants.MaxNameLength + 1) } },
             valid with { Spec = valid.Spec with { Type = (PostSourceType)int.MaxValue } },
             valid with { Spec = valid.Spec with { Url = null! } },
             valid with { RobotsPolicyType = RobotsPolicyType.Ignore },
@@ -585,8 +586,8 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclareAndUpdate_ShouldHoldEveryStringToItsColumnBound()
     {
         var host = $"bound-{Unique()}.example";
-        var atLimit = new Uri($"https://{host}/".PadRight(PostSourceConstants.MaxUrlLength, 'p'));
-        var spec = PostSourceSpecs.Web(host) with { Url = atLimit, PostPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var atLimit = new Uri($"https://{host}/".PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
+        var spec = PostSourceSpecs.Web(host) with { Url = atLimit, ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
         source.Url.Should().Be(atLimit);
         Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
@@ -606,16 +607,16 @@ public abstract class RegistrationBrokerConformance
         var host = $"bare-{Guid.NewGuid():N}.example";
         var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync(host) },
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
         Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
             .Should().Match<PostPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
-        var siteKey = Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId).Key;
+        var siteKey = new OrganizationKey(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId).Key);
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
         var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Telegram(channel) with { PostPublisherKey = siteKey },
+            Spec = PostSourceSpecs.Telegram(channel) with { ContentPublisherKey = siteKey },
         }));
         telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every post source filed under it");
         Value(await Broker.GetPostSourceAsync(telegram.Id)).PostPublisherId.Should().Be(site.PostPublisherId);
@@ -623,10 +624,10 @@ public abstract class RegistrationBrokerConformance
         var unknownKey = PostSourceKeys.PublisherKey($"unknown-{Unique()}");
         var unknown = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host) with { PostPublisherKey = unknownKey },
+            Spec = PostSourceSpecs.Web(host) with { ContentPublisherKey = unknownKey },
         }));
         unknown.Type.Should().Be(AppErrorType.NotFound);
-        unknown.Message.Should().Contain(unknownKey, "the refusal names the key no publisher holds");
+        unknown.Message.Should().Contain(unknownKey.Value, "the refusal names the key no publisher holds");
         Value(await Broker.ListPostSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
@@ -642,14 +643,14 @@ public abstract class RegistrationBrokerConformance
 
         var undeclared = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = PostSourceSpecs.Web(host) }));
         undeclared.Type.Should().Be(AppErrorType.NotFound);
-        undeclared.Message.Should().Contain(PostSourceKeys.PublisherKey(host), "the refusal names the key the specification carries");
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(host));
+        undeclared.Message.Should().Contain(PostSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(host).Value);
 
         var filed = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host) with { PostPublisherKey = secondKey },
+            Spec = PostSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
         }));
-        filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey).Id);
+        filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey.Value).Id);
     }
 
     /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>
@@ -660,12 +661,12 @@ public abstract class RegistrationBrokerConformance
 
         var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle) with { PostPublisherKey = string.Empty },
+            Spec = PostSourceSpecs.Web(handle) with { ContentPublisherKey = new OrganizationKey(string.Empty) },
         }));
 
         refused.Type.Should().Be(AppErrorType.Validation);
         Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(handle));
+        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(handle).Value);
     }
 
     /// <summary>A source takes a display name and a publisher and keeps them when an update omits them.</summary>
@@ -730,14 +731,14 @@ public abstract class RegistrationBrokerConformance
 
         var registered = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("manual.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync("manual.example") },
+            Spec = PostSourceSpecs.Web("manual.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync("manual.example") },
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         }));
 
         registered.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("closed.example", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await Declarer.PublisherKeyAsync("closed.example") },
+            Spec = PostSourceSpecs.Web("closed.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync("closed.example") },
             IsAiAllowed = false,
         })).ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
@@ -800,9 +801,9 @@ public abstract class RegistrationBrokerConformance
     /// <summary>Builds a minimal source declaration under a publisher a name gives.</summary>
     /// <param name="spec">The source's specification.</param>
     /// <param name="publisher">The name the publisher is known by.</param>
-    protected async Task<PostSourceRegistration> PostSource(PostSourceSpec spec, string publisher) => new()
+    protected async Task<PostSourceRegistration> PostSource(ContentSourceSpec spec, string publisher) => new()
     {
-        Spec = spec with { PostPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
+        Spec = spec with { ContentPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
     };
 
     /// <summary>Declares a fresh web source.</summary>

@@ -1,21 +1,31 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 namespace Scfd.Collection.Tests.Architecture;
 
-/// <summary>Enforces the Collection dependency rule of <c>engineering/development/sources-family.md</c>.</summary>
+/// <summary>
+/// Enforces the Collection dependency rules of <c>engineering/development/sources-family.md</c>: the Collection family and the
+/// OLX source take the ECA packages, the kernel and core, never an SCFD engine package, and open their internals to
+/// the Collection tests only.
+/// </summary>
 public sealed class CollectionDependencyTests
 {
-    private const string FamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.";
-    private const string CollectionFamilyPrefix = "WoW.Two.Sdk.Beta.Be.Scfd.Collection.";
-    private const string SourcesContractName = "WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions";
-    private const string KernelAbstractionsName = "WoW.Two.Sdk.Beta.Be.Abstractions";
-    private const string CorePrefix = "WoW.Two.Sdk.Beta.Be.";
-    private const string KernelName = "WoW.Two.Sdk.Beta.Be";
+    // The ECA packages (to-extract/eca), the family before Collection.
+    private const string FamilyPrefix = "WoD.Sdk.Beta.Be.Eca.";
+    private const string OlxName = "WoD.Sdk.Beta.Be.Scfd.Sources.Olx";
+    private const string CollectionName = "WoD.Sdk.Beta.Be.Scfd.Collection";
+    private const string CollectionFamilyPrefix = "WoD.Sdk.Beta.Be.Scfd.Collection.";
+    private const string CollectionTestsPrefix = "Scfd.Collection.Tests.";
+    private const string EcaContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions";
+    private const string KernelAbstractionsName = "WoD.Sdk.Beta.Be.Abstractions";
+    private const string CorePrefix = "WoD.Sdk.Beta.Be.";
+    private const string KernelName = "WoD.Sdk.Beta.Be";
 
-    // The SCFD engine: its packages (WoW.Two.Sdk.Beta.Be.Scfd.*, ScfdAdapters.*) and its hosts (Scfd.*, SCFD.*).
-    private static readonly string[] EnginePrefixes = ["WoW.Two.Sdk.Beta.Be.Scfd", "Scfd", "SCFD"];
+    // The SCFD engine: its packages (WoD.Sdk.Beta.Be.Scfd.*, ScfdAdapters.*) and its hosts (Scfd.*, SCFD.*).
+    private static readonly string[] EnginePrefixes = ["WoD.Sdk.Beta.Be.Scfd", "Scfd", "SCFD"];
 
     private static readonly string[] RuntimePrefixes = ["System", "netstandard", "mscorlib"];
 
@@ -32,7 +42,7 @@ public sealed class CollectionDependencyTests
             .ToList();
 
         references.Should().BeEmpty(
-            "Scfd.Collection takes Scfd.Sources.*, Scfd.Collection.*, the kernel, core and the ASP.NET framework, never an SCFD engine package");
+            "Scfd.Collection takes the ECA packages, Scfd.Collection.*, the kernel, core and the ASP.NET framework, never an SCFD engine package");
     }
 
     [Fact]
@@ -40,12 +50,47 @@ public sealed class CollectionDependencyTests
     {
         var references = typeof(ISourceCollectionBroker).Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name ?? "")
-            .Where(name => name != SourcesContractName && name != KernelAbstractionsName)
+            .Where(name => name != EcaContractName && name != KernelAbstractionsName)
             .Where(name => !RuntimePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
             .ToList();
 
         references.Should().BeEmpty(
-            "Scfd.Collection.Abstractions takes Scfd.Sources.Abstractions and the kernel, no framework reference, third-party package or SCFD engine package");
+            "Scfd.Collection.Abstractions takes Eca.Abstractions and the kernel, no framework reference, third-party package or SCFD engine package");
+    }
+
+    [Fact]
+    public void Family_ShouldIncludeTheCollectionFamilyAndTheOlxSource()
+    {
+        var names = OwnAssemblies().Select(assembly => assembly.GetName().Name).ToList();
+
+        names.Should().Contain([OlxName, CollectionName, CollectionName + ".Abstractions", CollectionName + ".Testing"]);
+    }
+
+    [Fact]
+    public void CollectionFamilyAndOlx_ShouldReferenceNoScfdEngineAssembly()
+    {
+        foreach (var assembly in OwnAssemblies().Append(typeof(CollectionDependencyTests).Assembly))
+        {
+            var engine = assembly.GetReferencedAssemblies()
+                .Select(reference => reference.Name ?? "")
+                .Where(name => EnginePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+                .Where(name => !IsOwn(name));
+
+            engine.Should().BeEmpty($"{assembly.GetName().Name} belongs to the Collection family or the OLX source, which take no SCFD engine assembly");
+        }
+    }
+
+    [Fact]
+    public void CollectionFamilyAndOlx_ShouldOpenInternalsToTheCollectionTestsOnly()
+    {
+        foreach (var assembly in OwnAssemblies())
+        {
+            var friends = assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
+                .Select(attribute => attribute.AssemblyName)
+                .Where(name => !name.StartsWith(CollectionTestsPrefix, StringComparison.Ordinal));
+
+            friends.Should().BeEmpty($"{assembly.GetName().Name} opens its internals to Scfd.Collection.Tests.* only");
+        }
     }
 
     private static bool IsAllowed(string name) =>
@@ -55,4 +100,15 @@ public sealed class CollectionDependencyTests
         || name == KernelName
         || (name.StartsWith(CorePrefix, StringComparison.Ordinal)
             && !EnginePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
+
+    private static bool IsOwn(string name) =>
+        name == OlxName || name == CollectionName || name.StartsWith(CollectionFamilyPrefix, StringComparison.Ordinal);
+
+    /// <summary>The Collection family's assemblies and the OLX source, read from the test output.</summary>
+    private static IReadOnlyList<Assembly> OwnAssemblies() =>
+        Directory.EnumerateFiles(AppContext.BaseDirectory, CollectionName + "*.dll")
+            .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, OlxName + ".dll"))
+            .Select(path => Assembly.Load(AssemblyName.GetAssemblyName(path)))
+            .OrderBy(assembly => assembly.GetName().Name, StringComparer.Ordinal)
+            .ToList();
 }

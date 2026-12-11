@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Reads the public listing JSON and emits the URL a renter opens in Joymee.</summary>
 public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolicy

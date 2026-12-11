@@ -59,7 +59,7 @@ git -C "$SCFD" archive "$TAG" engineering/codebase/scfd.backend-services/tests/C
 ```
 
 - The `rm` first: a page renamed or removed here must not linger in the copy.
-- Then set the copy's `source.json`: `repository` `wow-two-sdk-beta/wow-two-sdk-beta.scfd`, `path`
+- Then set the copy's `source.json`: `repository` `wod-sdk-beta/wod-sdk-beta.scfd`, `path`
   `engineering/codebase/scfd.backend-services/tests/Contract/wod.event.v1`, `tag`, `commit` (`git -C "$SCFD" rev-parse
   "$TAG^{commit}"`) and `copiedOn`.
 - Point Events' page and replay tests at any renamed case file in the same pass.
@@ -95,7 +95,7 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
   `sourceTags` stay. Breaking. Move: the Events golden copy and every reader of `links[].sourceId`; the `fe-scfd`
   `./contracts` mirror moved with it.
 - 2026-12-06: `PostPublisherModel` moved from `Sources.Abstractions` to `Scfd.Abstractions`, namespace
-  `WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers`; fields and wire are unchanged. Breaking for C#. The pages did not change.
+  `WoD.Sdk.Beta.Be.Scfd.PostPublishers`; fields and wire are unchanged. Breaking for C#. The pages did not change.
   Move: a consumer that names the type adds that `using`.
 - 2026-12-05: every post publisher has a unique `key` (`PostPublisherModel.key`; optional on a declaration), and the
   Ocharo selector binds publishers by it. The pages did not change. Move: the `fe-scfd` `./contracts` mirror moved with

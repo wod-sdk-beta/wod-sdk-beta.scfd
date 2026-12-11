@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>Maps SalomUy <c>salomuy.ad.v1</c> fields to the resale projection; no attributes or seller.</summary>
 public sealed partial class SalomUySourceAdapter : IListingFieldMap

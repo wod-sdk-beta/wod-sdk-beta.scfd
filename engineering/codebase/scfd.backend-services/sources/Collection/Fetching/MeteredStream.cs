@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Counts the bytes read from a response's wire stream into the fetch's usage, before any decoder.</summary>
 /// <remarks>Keeps the last eight bytes read, where a gzip stream holds its trailer.</remarks>

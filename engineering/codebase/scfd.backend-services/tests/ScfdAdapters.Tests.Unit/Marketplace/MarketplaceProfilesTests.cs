@@ -1,16 +1,16 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 
@@ -28,14 +28,14 @@ public sealed class MarketplaceProfilesTests
         ];
 
         sites.Should().OnlyContain(site => !string.IsNullOrWhiteSpace(site.Description) && site.Description == site.Description.Trim()
-            && site.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+            && site.Description.Length <= ContentPublisherConstants.MaxDescriptionLength);
     }
 
     /// <summary>A marketplace source key, its publisher key plus <c>_website</c>, passes the validator.</summary>
     [Fact]
     public void Sites_ShouldYieldWebsiteSourceKeysTheValidatorAccepts()
     {
-        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
         foreach (MarketplaceSite site in MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct())
         {

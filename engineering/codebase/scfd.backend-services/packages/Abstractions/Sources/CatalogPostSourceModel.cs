@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source catalog entry and its configured sources.</summary>
 public sealed record CatalogPostSourceModel

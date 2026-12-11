@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.Integrations;
-using WoW.Two.Sdk.Beta.Be.Integrations.Instagram;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
+using WoD.Sdk.Beta.Be.Integrations;
+using WoD.Sdk.Beta.Be.Integrations.Instagram;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
 
@@ -93,7 +93,7 @@ public sealed class InstagramRegistrationTests
             options.ApiVersion = "v1.0";
             configure?.Invoke(options);
         });
-        services.AddHttpClient("WoW.Two.Integrations.Instagram").ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddHttpClient("WoD.Integrations.Instagram").ConfigurePrimaryHttpMessageHandler(() => handler);
         return services;
     }
 

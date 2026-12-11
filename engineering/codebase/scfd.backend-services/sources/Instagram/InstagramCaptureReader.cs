@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Projects media records without metrics, paging URLs or credentials; its time is no event date.</summary>
 public static partial class InstagramCaptureReader

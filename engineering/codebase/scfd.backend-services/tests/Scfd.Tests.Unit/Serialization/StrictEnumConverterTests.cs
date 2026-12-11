@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace Scfd.Tests.Unit.Serialization;
 

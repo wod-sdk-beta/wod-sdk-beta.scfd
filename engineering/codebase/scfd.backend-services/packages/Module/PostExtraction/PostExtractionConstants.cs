@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the names the Layer 2 extraction shares with hosts, prompts and the subject layer.</summary>
 public static class PostExtractionConstants

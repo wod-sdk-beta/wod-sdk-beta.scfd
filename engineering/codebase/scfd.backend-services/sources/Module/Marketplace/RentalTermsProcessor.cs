@@ -1,13 +1,13 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Extracts explicit rental terms and checks their evidence against the saved description.</summary>
 internal sealed class RentalTermsProcessor(IServiceProvider services) : ICaptureProcessor

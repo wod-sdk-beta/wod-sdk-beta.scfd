@@ -1,14 +1,14 @@
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Integrates OLX.uz: reads a catalog page or one ad on demand, saving nothing.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Olx/README.md</c>.</remarks>
@@ -92,14 +92,14 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
 
     /// <summary>Gets the routes of a category ref: its own, or its subtree's for an internal one.</summary>
     /// <returns>The routes; null when the key is not the name of a member of the layer's enum.</returns>
-    private static IReadOnlyList<string>? RoutesOf(PostSourceCategoryRefModel category)
+    private static IReadOnlyList<string>? RoutesOf(ContentSourceCategoryRefModel category)
     {
         var categories = OlxCategories.Current;
 
         return category.LayerType switch
         {
-            PostSourceCategoryLayerType.External when Member<OlxExternalCategoryType>(category.Key) is { } external => [categories.RouteOf(external)],
-            PostSourceCategoryLayerType.Internal when Member<OlxInternalCategoryType>(category.Key) is { } inner => categories.RoutesFor(inner),
+            ContentSourceCategoryLayerType.External when Member<OlxExternalCategoryType>(category.Key) is { } external => [categories.RouteOf(external)],
+            ContentSourceCategoryLayerType.Internal when Member<OlxInternalCategoryType>(category.Key) is { } inner => categories.RoutesFor(inner),
             _ => null,
         };
     }

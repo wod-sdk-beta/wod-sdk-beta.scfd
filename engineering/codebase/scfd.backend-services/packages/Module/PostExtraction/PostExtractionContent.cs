@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the done <c>post-tags</c> answer for the post's current title and text.</summary>
 internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTagsDomain> Domains, string? About, string? Timeframe, string? TitleEn)

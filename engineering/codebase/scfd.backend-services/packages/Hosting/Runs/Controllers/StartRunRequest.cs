@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
 /// <summary>Represents the request body for queuing a pipeline run.</summary>
 public sealed record StartRunRequest

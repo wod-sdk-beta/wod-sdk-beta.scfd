@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Represents a URL found in source content, such as a sitemap entry.</summary>
 public sealed record DiscoveredUrl

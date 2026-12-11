@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents a request to preview matches for a subscription selector.</summary>
 public sealed record SubscriptionPreviewRequest

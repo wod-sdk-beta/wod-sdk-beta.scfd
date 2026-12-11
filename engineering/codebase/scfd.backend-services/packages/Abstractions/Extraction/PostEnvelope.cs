@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Represents the base envelope <c>wod.post.v1</c>: what extraction makes of one capture.</summary>
 /// <remarks>A missing value is null or empty, never a default; text stays in the source language.</remarks>

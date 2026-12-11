@@ -1,14 +1,14 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Options;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 
 /// <summary>Registers the registry-neutral collection edge, with no store of its own.</summary>
 public static class SourceCollectionServiceCollectionExtensions

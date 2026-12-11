@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
 internal sealed class PostgresFetchHostRepository(

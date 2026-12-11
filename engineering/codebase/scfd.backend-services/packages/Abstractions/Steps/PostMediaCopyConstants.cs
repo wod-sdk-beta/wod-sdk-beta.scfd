@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Holds post media copy constants: the limit media copy keeps to when it stores a post's images.</summary>
 public static class PostMediaCopyConstants

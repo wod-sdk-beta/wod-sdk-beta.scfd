@@ -37,6 +37,7 @@ sites:
 shared:
   - codebase/scfd.backend-services/Directory.*.props
   - codebase/scfd.backend-services/global.json
+  - codebase/scfd.backend-services/NuGet.config
 services:
   harvest:
     build:

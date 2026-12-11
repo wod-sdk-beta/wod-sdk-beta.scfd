@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Checks AI answers' quotes against the text the model read: verbatim, on whole tokens.</summary>
 internal static partial class RentalTermEvidence

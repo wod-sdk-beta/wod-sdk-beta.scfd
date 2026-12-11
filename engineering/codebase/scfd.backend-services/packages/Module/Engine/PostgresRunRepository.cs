@@ -1,8 +1,8 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Holds the SQL over <c>scfd.runs</c>, <c>scfd.work_item</c> and <c>scfd.step_attempts</c>.</summary>
 internal static class PostgresRunRepository

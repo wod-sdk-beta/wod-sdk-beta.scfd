@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Refers to the kind of media a post references.</summary>
 public enum MediaType

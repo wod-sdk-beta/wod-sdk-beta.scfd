@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client;
+namespace WoD.Sdk.Beta.Be.Scfd.Client;
 
 /// <summary>Holds the settings of the SCFD HTTP client.</summary>
 public sealed class ScfdClientOptions

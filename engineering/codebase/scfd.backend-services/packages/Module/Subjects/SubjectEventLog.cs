@@ -1,13 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents a subject as it was before a change: what the change feed compares against.</summary>
 /// <param name="Status">The subject's status.</param>

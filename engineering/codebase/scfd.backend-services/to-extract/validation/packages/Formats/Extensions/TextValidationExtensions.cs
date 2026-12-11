@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace WoW.Two.Sdk.Beta.Be.Validation.Formats.Extensions;
+namespace WoD.Sdk.Beta.Be.Validation.Formats.Extensions;
 
 /// <summary>Extends FluentValidation rule builders with the text-form checks.</summary>
 public static class TextValidationExtensions

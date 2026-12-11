@@ -1,19 +1,19 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
+using WoD.Sdk.Beta.Be.Mediator;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
 
 /// <summary>Exposes the subject reads and change feed inside the containers a caller may see.</summary>
 [ApiController]

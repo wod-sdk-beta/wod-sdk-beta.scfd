@@ -3,9 +3,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Scrubs expired capture bodies at start and then hourly, while the host's engine worker is on.</summary>
 internal sealed class CaptureScrubWorker(

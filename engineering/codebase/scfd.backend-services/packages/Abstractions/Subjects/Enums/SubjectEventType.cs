@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 /// <summary>Refers to what a subject change feed event reports.</summary>
 public enum SubjectEventType

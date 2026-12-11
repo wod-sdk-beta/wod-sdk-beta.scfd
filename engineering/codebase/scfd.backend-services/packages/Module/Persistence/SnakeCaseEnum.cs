@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Naming;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>Maps an enum to the snake_case text the schema's CHECK constraints name, and back.</summary>
 /// <typeparam name="TEnum">The enum type.</typeparam>

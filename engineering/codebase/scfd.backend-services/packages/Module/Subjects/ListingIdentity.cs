@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents a price an offer asks: its amount, currency and, for a rent, its period.</summary>
 internal sealed record ListingPrice(decimal Amount, string? Currency, string? Period);

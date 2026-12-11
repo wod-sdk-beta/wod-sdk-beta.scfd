@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Encodes the opaque cursors of the subject reads: the change feed and a subject's posts.</summary>
 internal static class SubjectCursors

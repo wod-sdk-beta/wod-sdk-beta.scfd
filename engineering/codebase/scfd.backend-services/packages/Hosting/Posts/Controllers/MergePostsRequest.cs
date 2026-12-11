@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
 
 /// <summary>Represents the request body for merging two posts.</summary>
 public sealed record MergePostsRequest

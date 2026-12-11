@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 
 /// <summary>Bounds provider diagnostics before parsing JSON; response text never becomes an error message.</summary>
 internal static class ProviderJson

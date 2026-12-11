@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.AspNetCore.DataProtection;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
-using WoW.Two.Sdk.Beta.Be.Foundation.Options;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Identity.Bff;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 
 public static partial class HostConfiguration
 {

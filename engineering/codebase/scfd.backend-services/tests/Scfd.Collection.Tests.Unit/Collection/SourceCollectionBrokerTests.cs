@@ -1,13 +1,14 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
 
@@ -23,7 +24,7 @@ public sealed class SourceCollectionBrokerTests
         pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
             .Page(new Uri("https://www.test.uz/a?page=2"), $"item {TestRegistry.Ad("2")}\nnext https://www.test.uz/a?page=2")
             .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel(TestRegistry.Key, PostSourceCategoryLayerType.Internal, "two-routes") };
+        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey(TestRegistry.Key), ContentSourceCategoryLayerType.Internal, "two-routes") };
         var seen = new List<string>();
 
         for (int page = 0; page < 5; page++)
@@ -65,7 +66,7 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheRegistryHasNoCategoryTree()
     {
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel(TestRegistry.Key, PostSourceCategoryLayerType.External, "flats") };
+        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey(TestRegistry.Key), ContentSourceCategoryLayerType.External, "flats") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }

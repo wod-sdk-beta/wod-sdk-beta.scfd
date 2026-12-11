@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Represents the native fields of a Realt24 Tashkent apartment ad.</summary>
 public sealed record Realt24SourceFields

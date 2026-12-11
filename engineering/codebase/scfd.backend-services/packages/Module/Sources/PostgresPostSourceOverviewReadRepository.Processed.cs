@@ -2,18 +2,18 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using static WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using static WoD.Sdk.Beta.Be.Scfd.Module.Sources.ProcessedAnswerText;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Holds the read of the processed posts into the processed models; the SQL is in the main part.</summary>
 internal static partial class PostgresPostSourceOverviewReadRepository

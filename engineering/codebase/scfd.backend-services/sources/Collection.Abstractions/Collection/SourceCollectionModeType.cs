@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Refers to how a broker reads a registry's pages.</summary>
 public enum SourceCollectionModeType

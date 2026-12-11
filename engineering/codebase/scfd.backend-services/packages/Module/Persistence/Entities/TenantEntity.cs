@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.tenants</c>.</summary>
 internal sealed class TenantEntity

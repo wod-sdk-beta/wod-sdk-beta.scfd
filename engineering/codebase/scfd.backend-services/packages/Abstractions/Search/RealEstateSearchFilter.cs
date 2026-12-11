@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents the category and advertised terms of a listing search.</summary>
 /// <param name="Type">The category selected by the route.</param>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Refers to a pipeline's AI switch; the deterministic and rule tiers always run.</summary>
 public enum AiModeType

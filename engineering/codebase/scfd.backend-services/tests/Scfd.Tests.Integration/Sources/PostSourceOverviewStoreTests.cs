@@ -1,19 +1,20 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -28,7 +29,7 @@ public sealed class PostSourceOverviewStoreTests
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
         var source = await RegisterAsync(host);
-        var publisher = PostSourceHost.Value(await host.Publishers.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Afisha", Description = "Event listings." }));
+        var publisher = PostSourceHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." }));
         PostSourceHost.Value(await host.Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { Name = "Afisha.uz", PostPublisherId = publisher.Id }));
         var fashion = await FashionAsync(host, source);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -416,7 +417,7 @@ public sealed class PostSourceOverviewStoreTests
     private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     private static async Task CheckableAsync(PostSourceHost host, Guid source) =>

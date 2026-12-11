@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Holds the request rules every <see cref="ISubjectsBroker"/> form applies, so all refuse alike.</summary>
 public static partial class SubjectQueryRules

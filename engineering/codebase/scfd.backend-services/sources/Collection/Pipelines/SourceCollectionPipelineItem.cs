@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Represents a collected ad in a source pipeline.</summary>
 /// <param name="Pipeline">The pipeline's name.</param>

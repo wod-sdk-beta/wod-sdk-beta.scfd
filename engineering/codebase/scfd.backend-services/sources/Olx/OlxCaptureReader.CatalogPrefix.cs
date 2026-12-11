@@ -2,10 +2,10 @@ using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using AngleSharp.Html.Parser.Tokens;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 public sealed partial class OlxCaptureReader
 {

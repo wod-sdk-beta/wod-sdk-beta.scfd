@@ -86,7 +86,7 @@ profile captures on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`.
 ### Wave 1: generic routes (2026-11-21)
 
 25 channels of 22 publishers take a generic route with `mode` `reader` and `setup` `default`: 7 `generic-feed`,
-1 `generic-structured` and 17 `generic-site`. The probe ledger of 2026-11-21 (`source-probes.md`, wow-two-ws)
+1 `generic-structured` and 17 `generic-site`. The probe ledger of 2026-11-21 (`source-probes.md`, wod-ws)
 proposed 29. Each feed was fetched once that day under the identified agent, inside `robots.txt`, and every one parsed
 with dated items (6 RSS, 1 iCalendar). A fixture parse and a feed read are no live capture; the channels run only after
 `ocharo setup` provisions them.
@@ -176,7 +176,7 @@ between requests, `MaxPages` 3 a run, the newest page first.
 ### Wave 5: unranked publishers (2026-11-21)
 
 21 channels of 21 new publishers take a generic route or the Telegram preview with `mode` `reader` and `setup` `default`:
-4 `generic-feed`, 15 `generic-site` and 2 `telegram-preview`. The source screen of 2026-11-21 (`source-screen.md`, wow-two-ws)
+4 `generic-feed`, 15 `generic-site` and 2 `telegram-preview`. The source screen of 2026-11-21 (`source-screen.md`, wod-ws)
 kept 32 of 277 unranked hosts; these are the 21 it routed to a generic reader or a Telegram channel, in its order. Each is
 its own group, ranked 101 to 121, tier `P3`, with one `owned` `primary` channel, so each provisions as one source and
 one catalog entry (`ocharo.{groupId}`) that starts `new` on every instance.

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents the turn-off of a pipeline's collecting schedules after failed runs in a row.</summary>
 public sealed record PipelineAutoOffModel

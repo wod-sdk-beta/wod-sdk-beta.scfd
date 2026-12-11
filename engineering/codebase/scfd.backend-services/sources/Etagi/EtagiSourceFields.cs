@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Etagi;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>Represents the native fields of an Etagi Tashkent apartment ad.</summary>
 public sealed record EtagiSourceFields

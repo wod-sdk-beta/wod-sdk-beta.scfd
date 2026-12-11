@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Selects one exact-origin route before fetching and holds it fixed for the whole request.</summary>
 /// <remarks>Described in <c>sources/Integrations/integrations.md</c> § Fixed proxy clients.</remarks>

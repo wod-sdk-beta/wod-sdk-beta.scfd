@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Represents a host's pause state before it was cleared.</summary>
 /// <param name="HostKey">The host.</param>

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Joymee's public rental search and listing reader for SCFD.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../packages/Abstractions/WoW.Two.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Registration;
 
 /// <summary>Holds the error catalogue of the registration contract.</summary>
 public static class RegistrationErrors

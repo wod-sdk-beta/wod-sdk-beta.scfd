@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Registers the operator controls of the AI passes over an existing SCFD module.</summary>
 public static class ScfdReprocessingServiceCollectionExtensions

@@ -1,16 +1,16 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Maps registry rows and entities to the contract's models.</summary>
 internal static class RegistrationMapper
@@ -62,10 +62,10 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static PostPublisherModel ToModel(this PostPublisherEntity publisher) => new()
+    public static PostPublisherModel ToModel(this ContentPublisherEntity publisher) => new()
     {
         Id = publisher.Id,
-        Key = publisher.Key,
+        Key = publisher.Key.Value,
         Name = publisher.Name,
         Description = publisher.Description,
         LogoFileId = publisher.LogoFileId,

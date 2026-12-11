@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Submits and polls one explicitly requested CAPTCHA task; no host refusal invokes it.</summary>
 public interface ICaptchaSolver

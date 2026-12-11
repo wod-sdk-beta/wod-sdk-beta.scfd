@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents one claim of a run step.</summary>
 /// <param name="WorkItemId">The work item this attempt tried.</param>

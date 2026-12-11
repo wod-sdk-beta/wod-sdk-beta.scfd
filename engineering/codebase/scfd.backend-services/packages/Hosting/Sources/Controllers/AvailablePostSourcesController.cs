@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
 /// <summary>Exposes the sources a caller can read within a container.</summary>
 [ApiController]

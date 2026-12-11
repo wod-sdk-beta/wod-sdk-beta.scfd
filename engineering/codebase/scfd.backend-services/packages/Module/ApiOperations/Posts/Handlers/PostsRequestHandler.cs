@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 
 internal sealed class PostsRequestHandler(IPostBroker posts)
     : IQueryHandler<ListPostsQuery, AppResult<IReadOnlyList<PostModel>>>,

@@ -1,16 +1,16 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using System.Security.Claims;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Resolves authenticated service credentials or browser sessions to an SCFD operator or tenant.</summary>
 /// <param name="broker">The tenant and key registry.</param>

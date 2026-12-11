@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Reads RSS, Atom and JSON Feed, retaining each item's own identity and content projection.</summary>
 public sealed class FeedCaptureReader : ICaptureReader

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents an inclusive calendar-day range over a post date field.</summary>
 /// <param name="Type">The required date field to use.</param>

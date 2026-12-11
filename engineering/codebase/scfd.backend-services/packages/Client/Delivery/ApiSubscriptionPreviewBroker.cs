@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 
 /// <summary>Integrates selector previews over the SCFD service.</summary>
 internal sealed class ApiSubscriptionPreviewBroker(HttpClient http) : ISubscriptionPreviewBroker

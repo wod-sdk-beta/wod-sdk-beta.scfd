@@ -1,19 +1,18 @@
-using System.Text.RegularExpressions;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using Xunit;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 /// <summary>The conformance suite every registry's <see cref="ISourceCollectionBroker"/> passes.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Collection.Testing/README.md</c>.</remarks>
-public abstract partial class SourceCollectionBrokerConformance
+public abstract class SourceCollectionBrokerConformance
 {
     /// <summary>Gets the broker under test.</summary>
     protected abstract ISourceCollectionBroker Broker { get; }
@@ -36,8 +35,7 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
     {
-        PostSourceKey().IsMatch(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
-        Broker.SourceKey.Length.Should().BeLessThanOrEqualTo(PostSourceConstants.MaxKeyLength);
+        ContentSourceKey.IsValid(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
         Enum.IsDefined(Broker.ModeType).Should().BeTrue();
     }
 
@@ -66,7 +64,7 @@ public abstract partial class SourceCollectionBrokerConformance
     {
         var request = new SourceGetAllRequest
         {
-            Category = new PostSourceCategoryRefModel(Broker.SourceKey, PostSourceCategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
+            Category = new ContentSourceCategoryRefModel(new ContentSourceKey(Broker.SourceKey), ContentSourceCategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
         };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
@@ -76,7 +74,7 @@ public abstract partial class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheCategoryBelongsToAnotherRegistry()
     {
-        var request = new SourceGetAllRequest { Category = new PostSourceCategoryRefModel("another-registry", PostSourceCategoryLayerType.Internal, "RealEstate") };
+        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey("another-registry"), ContentSourceCategoryLayerType.Internal, "RealEstate") };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -167,7 +165,4 @@ public abstract partial class SourceCollectionBrokerConformance
         result.Should().BeOfType<Result<T>.Failure>();
         return ((Result<T>.Failure)result).Error;
     }
-
-    [GeneratedRegex(PostSourceConstants.KeyPattern, RegexOptions.CultureInvariant)]
-    private static partial Regex PostSourceKey();
 }

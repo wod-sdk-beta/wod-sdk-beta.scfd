@@ -1,14 +1,14 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Queries;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Commands;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Queries;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Commands;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Handlers;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Handlers;
 
 internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provisioner, MarketplaceListingImporter importer)
     : IQueryHandler<ListMarketplaceProfilesQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,

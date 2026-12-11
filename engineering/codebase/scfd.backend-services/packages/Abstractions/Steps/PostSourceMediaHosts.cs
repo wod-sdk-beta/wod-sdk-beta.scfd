@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents the external image hosts and copy allowance for a post source.</summary>
 /// <remarks>Without a declaration a source copies from its own host only; it never relaxes the copy checks.</remarks>

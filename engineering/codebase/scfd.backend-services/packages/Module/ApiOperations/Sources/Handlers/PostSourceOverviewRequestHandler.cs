@@ -1,17 +1,17 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Handlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Handlers;
 
 internal sealed class PostSourceOverviewRequestHandler(IPostSourceOverviewBroker overview, IRegistrationBroker registry)
     : IQueryHandler<ListPostSourceOverviewsQuery, AppResult<IReadOnlyList<PostSourceOverviewModel>>>,

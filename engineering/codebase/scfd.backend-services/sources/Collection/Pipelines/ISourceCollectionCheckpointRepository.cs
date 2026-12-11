@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Remembers which ads a pipeline handled, by pipeline, external key and summary hash.</summary>
 /// <remarks>Register your own before <c>AddPipeline</c> when the checkpoints must survive restarts.</remarks>

@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Tests.Unit.Readers;
 

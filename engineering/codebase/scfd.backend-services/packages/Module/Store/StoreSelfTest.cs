@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Store;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Store;
 
 /// <summary>Checks that the database can hold SCFD: UTF-8, and trigrams that see Cyrillic.</summary>
 /// <remarks>Matching folds Cyrillic and Uzbek Latin into trigrams; a locale that skips them fails silently.</remarks>

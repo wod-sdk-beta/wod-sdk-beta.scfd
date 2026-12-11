@@ -1,12 +1,12 @@
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Turns a refused or failed read into the kernel's <see cref="AppError"/>.</summary>
-/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Abstractions/README.md</c>.</remarks>
+/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/README.md</c>.</remarks>
 public static class SourceCollectionErrors
 {
     /// <summary>The metadata key of the error's code.</summary>

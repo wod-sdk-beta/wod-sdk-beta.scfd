@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Gives a step broker what its claim needs: a client, the renderer, the detectors and the clock.</summary>
 /// <remarks>Report the host's answer by <see cref="Observe"/>; never retry a challenge, block or rate limit.</remarks>

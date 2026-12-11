@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Reads another eligible professional publisher through Meta's official Business Discovery API.</summary>
 public interface IInstagramMediaBroker

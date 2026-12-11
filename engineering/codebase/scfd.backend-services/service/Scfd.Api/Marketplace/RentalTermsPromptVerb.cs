@@ -4,10 +4,10 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Scfd.Api.Configurations;
 using Microsoft.EntityFrameworkCore;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace Scfd.Api.Marketplace;
 

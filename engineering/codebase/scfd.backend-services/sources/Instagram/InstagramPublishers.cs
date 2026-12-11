@@ -1,6 +1,6 @@
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 /// <summary>Validates professional publisher names and the profile scopes saved in the registry.</summary>
 public static class InstagramPublishers

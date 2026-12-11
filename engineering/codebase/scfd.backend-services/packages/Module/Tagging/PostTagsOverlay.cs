@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents the done <c>scfd.post_tags</c> answer a resolve writes back, from a model or a rule.</summary>
 /// <remarks><see cref="Rule"/> names the rule that wrote tags a source section implies.</remarks>

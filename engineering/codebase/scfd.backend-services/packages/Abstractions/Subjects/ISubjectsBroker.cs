@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Reads the subjects posts are about, events and listings, and their change feed.</summary>
 /// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>

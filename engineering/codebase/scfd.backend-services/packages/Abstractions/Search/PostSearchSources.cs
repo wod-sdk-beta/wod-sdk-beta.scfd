@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents the post sources and publishers available as search filters.</summary>
 /// <param name="PostSources">Eligible sources, including sources with no collected posts.</param>

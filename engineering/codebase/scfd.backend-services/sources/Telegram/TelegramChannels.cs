@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Names a public Telegram channel as the registry, the preview page and the permalinks spell it.</summary>
 /// <remarks>Every channel shares the host <see cref="TelegramConstants.Host"/>, so all queue behind one lane.</remarks>

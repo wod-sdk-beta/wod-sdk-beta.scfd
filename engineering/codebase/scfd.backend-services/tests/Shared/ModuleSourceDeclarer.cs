@@ -1,13 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Shared;
 
@@ -37,7 +37,7 @@ public sealed class ModuleSourceDeclarer : IPostSourceDeclarer
         new(services.GetRequiredService<IPostSourceDeclarations>());
 
     /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
         declarations.DeclarePostPublisherAsync(spec, cancellationToken);
 
     /// <inheritdoc />
@@ -51,10 +51,10 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceD
     /// <summary>Declares a source the way a provisioner does, under a publisher named after its handle.</summary>
     /// <param name="spec">The source's specification.</param>
     /// <param name="handle">The name the source's publisher is known by.</param>
-    public async Task<PostSourceModel> DeclareAsync(PostSourceSpec spec, string handle) =>
+    public async Task<PostSourceModel> DeclareAsync(ContentSourceSpec spec, string handle) =>
         (await DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = spec with { PostPublisherKey = await this.PublisherKeyAsync(handle) },
+            Spec = spec with { ContentPublisherKey = await this.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
 
     /// <summary>Declares an own-fetch site source the way a provisioner does, filed under its handle.</summary>
@@ -62,7 +62,7 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IPostSourceD
     public Task<PostSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap), handle);
 
     /// <inheritdoc />
-    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
 

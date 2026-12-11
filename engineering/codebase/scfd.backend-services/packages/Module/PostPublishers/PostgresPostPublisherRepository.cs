@@ -1,20 +1,22 @@
 using Microsoft.EntityFrameworkCore;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostPublishers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 
 /// <summary>Accesses registered post publishers.</summary>
 internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProvider time)
 {
     /// <summary>Inserts a publisher or reads its holder, a key match taking precedence over a name match.</summary>
-    public async Task<PostPublisherEntity> GetOrCreateAsync(string key, string name, string description, CancellationToken cancellationToken)
+    public async Task<ContentPublisherEntity> GetOrCreateAsync(OrganizationKey key, string name, string description, CancellationToken cancellationToken)
     {
+        var keyText = key.Value;
         var now = time.GetUtcNow();
         var id = Guid.CreateVersion7(now);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO scfd.post_publishers (id, key, name, description, is_registered, created_at, updated_at)
-            VALUES ({id}, {key}, {name}, {description}, TRUE, {now}, {now})
+            VALUES ({id}, {keyText}, {name}, {description}, TRUE, {now}, {now})
             ON CONFLICT DO NOTHING
             """, cancellationToken);
 
@@ -22,8 +24,8 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
         return await RelationalQueryableExtensions.FromSql(db.PostPublishers, $"""
                 SELECT *
                 FROM scfd.post_publishers
-                WHERE key = {key} OR lower(name) = lower({name})
-                ORDER BY (key = {key}) DESC
+                WHERE key = {keyText} OR lower(name) = lower({name})
+                ORDER BY (key = {keyText}) DESC
                 LIMIT 1
                 """)
             .AsNoTracking()
@@ -38,11 +40,11 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
     /// <param name="key">The publisher's key.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher, or none when no publisher holds the key.</returns>
-    public Task<PostPublisherEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken) =>
+    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken) =>
         db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Key == key, cancellationToken);
 
     /// <summary>Gets all publishers in case-insensitive display-name order.</summary>
-    public async Task<IReadOnlyList<PostPublisherEntity>> GetAllAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ContentPublisherEntity>> GetAllAsync(CancellationToken cancellationToken)
     {
         var publishers = await db.PostPublishers.AsNoTracking().ToListAsync(cancellationToken);
         return [.. publishers.OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)];

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Clears the bodies of captures past their expiry; the row, its hashes and its size stay.</summary>
 internal static class CaptureScrub

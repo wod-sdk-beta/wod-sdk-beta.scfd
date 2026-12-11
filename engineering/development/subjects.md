@@ -4,7 +4,7 @@ The subject layer binds every extracted post, with a role, to the one real-world
 record per recurring event, holding its occurrences, a cadence and a predicted next occurrence) or a **listing** (one
 record per offered thing, across authors and sites, each ad an offer). It is the "one subject / one source of truth" a
 subscriber searches: Visa Fashion Week Tashkent with every year it ran and each source's posts for that year.
-Design: wow-two-ws `ideas/scfd-entity-model.md` #2, #3, #3.1, #4, #7, #8, #9 and build plan steps C (resolution) and D
+Design: wod-ws `ideas/scfd-entity-model.md` #2, #3, #3.1, #4, #7, #8, #9 and build plan steps C (resolution) and D
 (reads and the change feed); answers: `extraction.md`. Code: `packages/Module/Subjects/` (lead doc `subjects.md`); the
 read contract `ISubjectsBroker` in `packages/Abstractions/Subjects/`, its routes in `packages/Hosting/Subjects/`.
 

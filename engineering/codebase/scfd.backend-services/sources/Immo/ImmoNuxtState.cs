@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Immo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Decodes the Nuxt state in <c>window.__NUXT__</c> into JSON without running any script.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Immo/immo.md</c>.</remarks>

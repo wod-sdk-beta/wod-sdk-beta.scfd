@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Represents what a reader made of a document: the posts it holds and the addresses it points to.</summary>
 public sealed record CaptureReadResult

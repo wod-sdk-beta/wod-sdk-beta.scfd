@@ -2,11 +2,11 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Ai.Evals;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Ai.Evals;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Resolves <c>scfd:post:{id}@{revision}</c> eval subjects to the use case's prompt variables.</summary>
 /// <remarks>Described in <c>engineering/development/ai-operations.md</c> § Evals from stored posts.</remarks>

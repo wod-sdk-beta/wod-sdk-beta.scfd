@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
 /// <summary>Represents a source's publisher and display name as a preview reads them.</summary>
 internal sealed record PreviewPostSourceModel

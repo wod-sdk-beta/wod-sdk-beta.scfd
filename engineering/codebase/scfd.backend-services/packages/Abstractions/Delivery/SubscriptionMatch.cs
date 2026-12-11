@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents a subscription selector's verdict and the clauses behind it.</summary>
 public sealed record SubscriptionMatch

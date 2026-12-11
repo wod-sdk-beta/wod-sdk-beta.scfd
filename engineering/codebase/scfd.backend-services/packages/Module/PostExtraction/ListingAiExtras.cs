@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Builds <c>extras.listingAi</c> for the <c>post.extracted</c> event of a done listing answer.</summary>
 /// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>

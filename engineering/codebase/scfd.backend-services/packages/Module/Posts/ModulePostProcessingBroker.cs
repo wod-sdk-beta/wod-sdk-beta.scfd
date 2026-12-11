@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Reads processor evidence through the owning post and container.</summary>
 internal sealed class ModulePostProcessingBroker(

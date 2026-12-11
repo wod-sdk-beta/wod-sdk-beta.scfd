@@ -1,8 +1,8 @@
 using Scfd.Infrastructure.Subjects.Services;
 using Scfd.Api.Subjects;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Ai.Providers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Api.Configurations;
 

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The local lanes' image: the main Dockerfile's `build` and `final` stages, unchanged, with no `console` stage. The
-# console is built on the host from the working tree's own node_modules (the pinned @wow-two-beta/fe lacks exports the
+# console is built on the host from the working tree's own node_modules (the pinned @wod-sdk-beta/fe lacks exports the
 # tree's console uses), and arrives as the named build context `console`:
 #   docker build -f local-lanes/Dockerfile.local --build-context console=<apps/web/dist> <engineering/codebase>
 # `lanes.sh build` does both steps. When the SDK publishes those exports and the pin moves, use ../Dockerfile again.

@@ -1,8 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 
 /// <summary>Leases existing HTTPS account sessions to one in-process fetch at a time.</summary>
 public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options, TimeProvider clock)

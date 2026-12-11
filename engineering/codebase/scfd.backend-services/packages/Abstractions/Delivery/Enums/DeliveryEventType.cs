@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 
 /// <summary>Refers to what an event of a subscription's log reports.</summary>
 [JsonConverter(typeof(PascalCaseEnumConverter<DeliveryEventType>))]

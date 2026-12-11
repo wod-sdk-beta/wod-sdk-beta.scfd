@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Says how a pass that calls a model behaves at the current spend.</summary>
 public enum BudgetStatus

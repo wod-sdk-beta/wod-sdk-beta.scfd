@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 namespace Scfd.Api.Configurations;
 

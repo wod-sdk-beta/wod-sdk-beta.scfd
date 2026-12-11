@@ -1,13 +1,13 @@
 using System.Text.Json;
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Declares the bounded read of one public Telegram channel's web preview, one source per channel.</summary>
 /// <remarks>Every channel source shares one host key, so the engine paces all of them through one lane.</remarks>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents who a request acts for: the operator, or one tenant.</summary>
 /// <param name="IsOperator">Whether the caller has an operator binding.</param>

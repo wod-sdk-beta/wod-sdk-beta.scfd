@@ -1,14 +1,14 @@
 using System.Net.Http.Headers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Scfd.Api;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.E2E;
 

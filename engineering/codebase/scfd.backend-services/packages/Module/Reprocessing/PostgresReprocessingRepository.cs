@@ -1,9 +1,9 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Represents which posts a re-run or sample reads: named posts, listed sources or all sources.</summary>
 internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? PostSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)

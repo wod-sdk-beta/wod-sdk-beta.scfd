@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents one available stage of a section: its driver, last and current run, and next run.</summary>
 public sealed record PostSourceStageSummaryModel

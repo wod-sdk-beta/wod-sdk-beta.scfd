@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Acquires one explicitly configured network route after the host's permission and pause gates.</summary>
 public interface IFetchTransportFactory

@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace ListingReplay;
 

@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Configures service tokens for the shared SCFD API.</summary>
 public sealed class ScfdServiceAccessOptions

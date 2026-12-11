@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 
 /// <summary>Refers to how far a discovered listing's detail capture got.</summary>
 public enum DiscoveryStatus

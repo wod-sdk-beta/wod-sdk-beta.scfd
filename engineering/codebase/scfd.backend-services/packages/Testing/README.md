@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Scfd.Testing
+# WoD.Sdk.Beta.Be.Scfd.Testing
 
 The SCFD test kit:
 
@@ -161,5 +161,5 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 - Sources: the daily activity leaves out a run before the window and a day with nothing.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Testing --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease
 ```

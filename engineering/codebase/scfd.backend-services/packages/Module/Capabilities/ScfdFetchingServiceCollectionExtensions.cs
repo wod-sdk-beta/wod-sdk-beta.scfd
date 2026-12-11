@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Registers SCFD's direct fetching capability explicitly in a host.</summary>
 public static class ScfdFetchingServiceCollectionExtensions

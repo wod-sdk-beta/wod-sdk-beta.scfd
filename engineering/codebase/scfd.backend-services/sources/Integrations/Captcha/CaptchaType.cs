@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Identifies the explicitly supported token-task formats.</summary>
 public enum CaptchaType

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents where an occurrence takes place, as sources named it.</summary>
 public sealed record OccurrencePlaceModel

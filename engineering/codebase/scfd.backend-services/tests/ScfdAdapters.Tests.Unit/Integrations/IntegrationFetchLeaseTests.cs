@@ -1,8 +1,8 @@
 using System.Net;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
 namespace ScfdAdapters.Tests.Unit.Integrations;
 

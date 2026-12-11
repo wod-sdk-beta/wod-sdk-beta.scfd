@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents an adapter's source configuration and work plans.</summary>
 public sealed record AdapterDescriptor

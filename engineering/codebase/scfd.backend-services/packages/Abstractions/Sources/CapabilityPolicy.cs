@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a source's capability policy: defaults for every step, per-step limits and a budget.</summary>
 public sealed record CapabilityPolicy

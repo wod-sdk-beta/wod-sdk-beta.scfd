@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Represents the status and result of a token task.</summary>
 public sealed record CaptchaTaskResult

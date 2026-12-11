@@ -1,4 +1,4 @@
 # W2 interface documentation enforcement: every implementation of an interface member carries a root-level <inheritdoc />.
 # The analyzer runs in the projects Directory.Build.props references it from.
 [*.cs]
-dotnet_diagnostic.W2DOC001.severity = error
+dotnet_diagnostic.WODDOC001.severity = error

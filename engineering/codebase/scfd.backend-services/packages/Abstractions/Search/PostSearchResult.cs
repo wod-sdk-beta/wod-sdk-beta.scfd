@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
 /// <summary>Represents a current post and the evidence available to a search client.</summary>
 public sealed record PostSearchHit(

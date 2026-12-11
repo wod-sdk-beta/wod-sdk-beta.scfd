@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Represents a source pipeline checkpoint for one ad.</summary>
 /// <param name="Pipeline">The pipeline's name.</param>

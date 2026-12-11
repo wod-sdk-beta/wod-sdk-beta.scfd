@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Ai.Runs;
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a processed post, its extraction evidence and processing runs.</summary>
 /// <remarks>Every tag and the unsure flags ride in <see cref="Post"/>; a list card cuts them for room.</remarks>

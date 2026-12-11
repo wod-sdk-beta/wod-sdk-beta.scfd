@@ -1,17 +1,18 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Applies a marketplace profile: its tenant, sources, per-search pipelines, subscriptions and key.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Module/module.md</c>.</remarks>
@@ -214,7 +215,7 @@ public sealed class MarketplaceProvisioner
             var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
                 ?? Value(await declarations.DeclarePostPublisherAsync(new()
                 {
-                    Key = site.Key,
+                    Key = new OrganizationKey(site.Key),
                     Name = site.PostPublisher,
                     Description = site.Description,
                     Logo = PostPublisherLogoResources.Load(site.Key),
@@ -258,7 +259,7 @@ public sealed class MarketplaceProvisioner
         var all = sources as IReadOnlyCollection<PostSourceModel> ?? [.. sources];
         var spec = SpecOf(site);
 
-        return all.FirstOrDefault(item => item.Key == spec.Key)
+        return all.FirstOrDefault(item => item.Key == spec.Key.Value)
             ?? all.SingleOrDefault(item => item.Type == spec.Type && item.Url?.IdnHost == site.Host
                 && (site.IsImportOnly ? item.Permission == PostSourcePermission.Restricted
                     : item.Permission != PostSourcePermission.Restricted && item.ReadMethod == site.ReadMethod));
@@ -271,10 +272,10 @@ public sealed class MarketplaceProvisioner
 
     /// <summary>Builds a site's source spec: a web source at its root, or <c>/import</c> if import-only.</summary>
     /// <param name="site">The marketplace site.</param>
-    internal static PostSourceSpec SpecOf(MarketplaceSite site) => new()
+    internal static ContentSourceSpec SpecOf(MarketplaceSite site) => new()
     {
-        Key = $"{site.Key}_{site.SourceKeySuffix}",
-        PostPublisherKey = site.Key,
+        Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
+        ContentPublisherKey = new OrganizationKey(site.Key),
         Name = site.Name,
         Type = PostSourceType.Web,
         Url = new Uri(site.IsImportOnly ? $"https://{site.Host}/import" : $"https://{site.Host}/"),

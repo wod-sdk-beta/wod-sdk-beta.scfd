@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to how a model may process a source's posts: never, by operator run or automatically.</summary>
 /// <remarks>A post whose title or text comes from several sources takes the strictest of their modes.</remarks>

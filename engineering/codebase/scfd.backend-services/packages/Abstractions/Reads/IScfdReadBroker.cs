@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Reads;
+namespace WoD.Sdk.Beta.Be.Scfd.Reads;
 
 /// <summary>Integrates SCFD's source directory and post reads.</summary>
 public interface IScfdReadBroker

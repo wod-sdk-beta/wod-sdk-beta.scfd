@@ -2,14 +2,14 @@
 
 *Last updated: 2026-12-10*
 
-`WoW2.Sdk.Beta.Be.Scfd.Sources.*` is the registry-neutral base package family: the publishers, sources and categories a registry
+`WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
-(`WoW2.Sdk.Beta.Be.Scfd.*`) builds on the family one way, never back. Developer, 2026-11-29: "split now so that
+(`WoD.Sdk.Beta.Be.Scfd.*`) builds on the family one way, never back. Developer, 2026-11-29: "split now so that
 we'll have strict separation".
 
-Code: `B/sources/Abstractions` (`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions`) and `B/sources/Aggregates`
-(`WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates`), both on the namespace root `WoW.Two.Sdk.Beta.Be.Scfd.Sources`, their tests
-in `B/tests/Scfd.Sources.Tests.Unit` and `B/tests/Scfd.Sources.Tests.Architecture`; `B` =
+Code: `B/to-extract/eca/packages/Abstractions` (`WoD.Sdk.Beta.Be.Eca.Abstractions`) and `B/to-extract/eca/packages/Aggregates`
+(`WoD.Sdk.Beta.Be.Eca.Aggregates`), both on the namespace root `WoD.Sdk.Beta.Be.Eca`, their tests
+in `B/to-extract/eca/tests/Eca.Tests.Unit` and `B/to-extract/eca/tests/Eca.Tests.Architecture`; `B` =
 `engineering/codebase/scfd.backend-services`. The family order is Sources, Collection, Delivery: `Scfd.Collection` is its own
 family after Sources, and `Scfd.Delivery`, the feed-delivery and querying side, comes after both (below). A family references
 only the families before it and the SDK.
@@ -21,112 +21,111 @@ became `Scfd.Collection.{same}`.
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` | `sources/Abstractions` | contract | the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Files.Abstractions` and `WoW2.Sdk.Beta.Be.SocialMedia.Abstractions` (the post source type and read method) | `PostPublishers` (`Models/PostPublisherSpec`, `PostPublisherConstants`) · `PostSources` (`Models/PostSourceSpec`, `PostSourceSpecConstants`, family and posture vocabularies) · `Categories`; no collection, reader, fetching, challenge or rendering seam |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates` | `sources/Aggregates` | aggregates | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions`, `WoW2.Sdk.Beta.Be.Data.Abstractions` | `PostPublishers.Entities` (`PostPublisherEntity`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Validation` | `sources/Validation` | edge | Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.SocialMedia.Validation` (a platform's own address), `WoW2.Sdk.Beta.Be.Validation.Formats` (the trimmed-text and address-form rules), core `WoW2.Sdk.Beta.Be`, ASP.NET shared framework | `PostPublisherSpecValidator` exposes `IValidator<PostPublisherSpec>` through its default SDK adapter |
-| `WoW2.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Scfd.Sources.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
+| `WoD.Sdk.Beta.Be.Eca.Abstractions` | `to-extract/eca/packages/Abstractions` | contract | the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions` (the post source type and read method), `WoD.Sdk.Beta.Be.Omd.Abstractions` (`OrganizationKey`) and `WoD.Sdk.Beta.Be.Ore.Urls` (the URL helpers) | `ContentPublishers` (`Models/ContentPublisherSpec`, `ContentPublisherConstants`) · `ContentSources` (`Models/ContentSourceKey`, `Models/ContentSourceSpec`, `ContentSourceConstants`, family and posture vocabularies) · `ContentSourceCategories`; no collection, reader, fetching, challenge or rendering seam |
+| `WoD.Sdk.Beta.Be.Eca.Aggregates` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
+| `WoD.Sdk.Beta.Be.Eca.Validation` | `to-extract/eca/packages/Validation` | edge | Eca.Abstractions, `WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation` (a platform's own address), `WoD.Sdk.Beta.Be.Validation.Formats` (the trimmed-text and address-form rules), core `WoD.Sdk.Beta.Be`, ASP.NET shared framework | `ContentPublisherSpecValidator` exposes `IValidator<ContentPublisherSpec>` through its default SDK adapter |
+| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.
 - `Scfd.Module`, `Scfd.Sources.Olx` and `ScfdAdapters.Integrations` reference `Scfd.Collection`.
-- `Scfd.Module` references `Scfd.Sources.Aggregates` and holds the entities' EF mapping and migrations.
+- `Scfd.Module` references `Eca.Aggregates` and holds the entities' EF mapping and migrations.
   Its `PostgresPostPublisherRepository` owns publisher storage.
-- `Scfd.Module` and `Scfd.Testing` share the publisher rules from `Scfd.Sources.Validation`. Registry consumers can
+- `Scfd.Module` and `Scfd.Testing` share the publisher rules from `Eca.Validation`. Registry consumers can
   take that package when they need to validate declarations independently.
-- `Scfd.Abstractions` references `Scfd.Sources.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
-  the `Scfd.Sources` `PostSourceCategories` and `PostPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
+- `Scfd.Abstractions` references `Eca.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
+  the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
   `Challenges` and `Rendering` namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the types unqualified.
 - `PostPublisherModel` is not in the family: it lives in `Scfd.Abstractions`
-  (`WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers`) until a later layering analysis (developer, 2026-12-06).
+  (`WoD.Sdk.Beta.Be.Scfd.PostPublishers`) until a later layering analysis (developer, 2026-12-06).
 - `Scfd.Abstractions` owns `PostSourceRegistration` and `PostSourceModel` for hosts. `Scfd.Module` owns
   `PostSourceEntity` and its repository because the source row carries SCFD's catalog, retention and processing state.
 
 ## Collection family
 
-`WoW2.Sdk.Beta.Be.Scfd.Collection.*` is the Collection family, listed after Sources: the run-stage seams, and the edge that fetches
-and collects, on the namespace root `WoW.Two.Sdk.Beta.Be.Scfd.Collection` (the contract and the edge share it). Its tests are
+`WoD.Sdk.Beta.Be.Scfd.Collection.*` is the Collection family, listed after Sources: the run-stage seams, and the edge that fetches
+and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contract and the edge share it). Its tests are
 `B/tests/Scfd.Collection.Tests.Unit` and `B/tests/Scfd.Collection.Tests.Architecture`.
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Scfd.Sources.Abstractions, the kernel `WoW2.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
-| `WoW2.Sdk.Beta.Be.Scfd.Collection` | `sources/Collection` | edge | Scfd.Sources.Abstractions, Scfd.Collection.Abstractions, core `WoW2.Sdk.Beta.Be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
-| `WoW2.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Scfd.Sources.Abstractions, `WoW2.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
+| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
+| `WoD.Sdk.Beta.Be.Scfd.Collection` | `sources/Collection` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, core `WoD.Sdk.Beta.Be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
+| `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
 
-- Its seams (`ISourceCollectionBroker`, the readers, fetching, challenges, rendering) moved from `Scfd.Sources.Abstractions` to
+- Its seams (`ISourceCollectionBroker`, the readers, fetching, challenges, rendering) moved from `Eca.Abstractions` to
   `Scfd.Collection.Abstractions` (2026-12-10); the reading-delay constants moved to `ReadingPaceConstants` in `Scfd.Collection.Abstractions`, and the retention class to `RegistrationConstants`.
-- must reference only `Scfd.Sources.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
+- must reference only `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
 
 ## Delivery family
 
-`WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, listed after Sources and Collection: the feed-delivery
-and querying side. Packages are `WoW2.Sdk.Beta.Be.Scfd.Delivery.{Layer}` on the namespace root
-`WoW.Two.Sdk.Beta.Be.Scfd.Delivery`, in `B/delivery/{Layer}`. Its tests will be `Scfd.Delivery.Tests.{Tier}`.
+`WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, listed after Sources and Collection: the feed-delivery
+and querying side. Packages are `WoD.Sdk.Beta.Be.Scfd.Delivery.{Layer}` on the namespace root
+`WoD.Sdk.Beta.Be.Scfd.Delivery`, in `B/delivery/{Layer}`. Its tests will be `Scfd.Delivery.Tests.{Tier}`.
 Developer, 2026-12-09: sources must not define how much a query returns; querying is delivery logic.
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | `delivery/Abstractions` | contract | nothing yet; at most the kernel `WoW2.Sdk.Beta.Be.Abstractions` and `Scfd.Sources.Abstractions` | `Posts.Constants` (`PostQueryConstants`: `DefaultPostsLimit`, `MaxPostsLimit`, `OverviewDays`) |
+| `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | `delivery/Abstractions` | contract | nothing yet; at most the kernel `WoD.Sdk.Beta.Be.Abstractions` and `Eca.Abstractions` | `Posts.Constants` (`PostQueryConstants`: `DefaultPostsLimit`, `MaxPostsLimit`, `OverviewDays`) |
 
 - `Scfd.Abstractions` references `Scfd.Delivery.Abstractions`: its post source overview contract defaults a query's limit to
   `PostQueryConstants.DefaultPostsLimit`, and `Scfd.Module`, `Scfd.Client`, `Scfd.Hosting` and `Scfd.Testing` read the limits through it.
-- The delivery types already in `Scfd.Abstractions` (`WoW.Two.Sdk.Beta.Be.Scfd.Delivery`) share the namespace root and
+- The delivery types already in `Scfd.Abstractions` (`WoD.Sdk.Beta.Be.Scfd.Delivery`) share the namespace root and
   stay there until a later split of the family.
-- must reference only the SDK, `Scfd.Sources.*`, `Scfd.Collection` and `Scfd.Delivery.*`, never an SCFD engine package.
+- must reference only the SDK, `Eca.*`, `Scfd.Collection` and `Scfd.Delivery.*`, never an SCFD engine package.
 
 ## Layer rules
 
-- must not reference any `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project, or any `WoW2.Sdk.Beta.Be.Scfd.*`
-  package, from a `Scfd.Sources.*` or `Scfd.Collection.*` project (`Scfd.Collection` included) or a `Scfd.Sources.Tests.*` or `Scfd.Collection.Tests.*` tier;
-  the `Scfd.Sources.*` and `Scfd.Collection[.*]` names are the families', not the engine's. `Scfd.Delivery.*` is after them, so
+- must not reference any `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project, or any `WoD.Sdk.Beta.Be.Scfd.*`
+  package, from an `Eca.*` project or an `Eca.Tests.*` tier, or from a `Scfd.Sources.Olx` or `Scfd.Collection.*` project (`Scfd.Collection` included) or a `Scfd.Collection.Tests.*` tier;
+  the `Eca.*`, `Scfd.Sources.Olx` and `Scfd.Collection[.*]` names are the families', not the engine's. `Scfd.Delivery.*` is after them, so
   to them it is an engine package.
-- must reference, from a `Scfd.Delivery.*` project or a `Scfd.Delivery.Tests.*` tier, only the SDK, `Scfd.Sources.*`,
+- must reference, from a `Scfd.Delivery.*` project or a `Scfd.Delivery.Tests.*` tier, only the SDK, `Eca.*`,
   `Scfd.Collection[.*]` and `Scfd.Delivery.*`: no other `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project and no other
-  `WoW2.Sdk.Beta.Be.Scfd.*` package.
+  `WoD.Sdk.Beta.Be.Scfd.*` package.
 - must give no `InternalsVisibleTo` from a `Scfd.Delivery.*` project to anything but `Scfd.Delivery.Tests.*`.
-- must keep `Scfd.Sources.Abstractions` to the kernel, Files abstractions and the social media abstractions (the post source type and read method). `PostPublisherSpec.Logo` uses the Files
+- must keep `Eca.Abstractions` to the kernel, Files abstractions, the social media abstractions (the post source type and read method), `Omd.Abstractions` (`OrganizationKey`) and `Ore.Urls` (the URL helpers). `ContentPublisherSpec.Logo` uses the Files
   package's `FileContentSpec`. The runtime supplies framework types. It references no `Scfd.Collection.*` project or package: the
   base layer knows nothing of collection.
-- must keep `Scfd.Collection.Abstractions` to `Scfd.Sources.Abstractions` and the kernel: no framework reference, third-party package
+- must keep `Scfd.Collection.Abstractions` to `Eca.Abstractions` and the kernel: no framework reference, third-party package
   or SCFD project.
-- must keep `Scfd.Sources.Aggregates` to `Scfd.Sources.Abstractions`, the kernel and `WoW2.Sdk.Beta.Be.Data.Abstractions`: no
+- must keep `Eca.Aggregates` to `Eca.Abstractions`, the kernel and `WoD.Sdk.Beta.Be.Data.Abstractions`: no
   framework reference beyond the runtime, no third-party package, no ORM.
-- must point `Scfd.Sources.Aggregates` and `Scfd.Sources.Validation` at `Scfd.Sources.Abstractions`. Consumers can take
+- must point `Eca.Aggregates` and `Eca.Validation` at `Eca.Abstractions`. Consumers can take
   the specification contract, opt into the validator or choose the publisher entity according to their needs.
 - must keep the entities' EF mapping and migrations in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
-- must give no `InternalsVisibleTo` from a `Scfd.Sources.*` or `Scfd.Collection[.*]` project to anything but `Scfd.Sources.Tests.*` and `Scfd.Collection.Tests.*`.
-- must release `Scfd.Sources.*`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
+- must give no `InternalsVisibleTo` from an `Eca.*` project to anything but `Eca.Tests.*`, nor from a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` project to anything but `Scfd.Collection.Tests.*`.
+- must release `Eca.*`, `Scfd.Sources.Olx`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
 
 ## Enforcement
 
 | Check | Where | Catches |
 |---|---|---|
-| MSBuild error before references resolve | `B/Directory.Build.targets` | a forbidden project or package reference; a Sources or Collection contract, or aggregates, package, project or framework reference beyond its row (`CheckSourcesContractReferences`, `CheckCollectionContractReferences`); a foreign `InternalsVisibleTo` |
-| `SourcesSeparationTests` | `B/tests/Scfd.Sources.Tests.Architecture` (`--filter FullyQualifiedName~SourcesSeparation`; NetArchTest type rules, reflection for references and friend assemblies) | a built `Scfd.Sources.*` assembly that references SCFD, a contract or aggregates reference beyond its row, the Sources contract referencing or using any `Scfd.Collection.*` assembly (`Contract_ShouldReferenceNoCollectionAssembly`, `Contract_ShouldNotUseAnyCollectionType`), a public type outside the namespace root, a foreign friend assembly |
-| `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Sources and Collection check refuses the reverse |
-| `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Scfd.Sources.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package); a Collection contract reference beyond `Scfd.Sources.Abstractions`, the kernel and the runtime |
-| `EntityNamingTests` | `B/tests/Scfd.Sources.Tests.Architecture` | a Sources aggregates entity not named `*Entity`, singular |
-| `verify-release-packages.sh` | `engineering/scripts/` | a `Scfd.Sources.*` or `Scfd.Collection[.*]` nuspec on a `Scfd.*` engine package (`Scfd.Delivery` included); a `Scfd.Delivery.*` nuspec on an engine package; the Sources contract or aggregates, the Collection contract, or the Delivery contract, on more than its row |
+| MSBuild error before references resolve | `B/Directory.Build.targets` | a forbidden project or package reference; an ECA or Collection contract, or aggregates, package, project or framework reference beyond its row (`CheckEcaContractReferences`, `CheckEcaAggregatesReferences`, `CheckCollectionContractReferences`); an `Eca.*` project reference beyond the SDK, its own packages and the social media and validation packages (`CheckEcaIsolation`); a foreign `InternalsVisibleTo` |
+| `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` (`--filter FullyQualifiedName~EcaSeparation`; NetArchTest type rules, reflection for references and friend assemblies) | a built `Eca.*` assembly that references SCFD, a contract or aggregates reference beyond its row, the ECA contract referencing or using any `Scfd.Collection.*` assembly (`Contract_ShouldReferenceNoCollectionAssembly`, `Contract_ShouldNotUseAnyCollectionType`), a public type outside the namespace root, a foreign friend assembly |
+| `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Collection check refuses the reverse |
+| `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package); a Collection contract reference beyond `Eca.Abstractions`, the kernel and the runtime; the Collection family or the OLX source referencing an SCFD engine assembly or opening internals beyond `Scfd.Collection.Tests.*` |
+| `EntityNamingTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | an ECA aggregates entity not named `*Entity`, singular |
+| `verify-release-packages.sh` | `engineering/scripts/` | an `Eca.*` nuspec on any `Scfd.*` package; a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` nuspec on a `Scfd.*` engine package (`Scfd.Delivery` included); a `Scfd.Delivery.*` nuspec on an engine package; the ECA contract or aggregates, the Collection contract, or the Delivery contract, on more than its row |
 
 ## Architecture tests
 
-- `SourcesSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
-  reflection, which NetArchTest cannot express. It checks every `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` assembly the tier
+- `EcaSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
+  reflection, which NetArchTest cannot express. It checks every `WoD.Sdk.Beta.Be.Eca.*` assembly the tier
   references, so a new library joins by reference.
-- Layer rules: no Sources assembly references SCFD; the contract takes the kernel and Files abstractions and no Collection
-  assembly; the aggregates take the Sources contract, the kernel and the be data abstractions; internals open to the Sources and
-  Collection tests.
-- `Scfd.Collection.*` is the Collection family's: allowed as a reference (the OLX source builds on it); its own rules are in
-  `Scfd.Collection.Tests.Architecture`.
+- Layer rules: no ECA assembly references SCFD; the contract takes the kernel, Files abstractions and the social media abstractions and no Collection
+  assembly; the aggregates take the ECA contract, the kernel and the be data abstractions; internals open to the ECA tests.
+- `Scfd.Collection.*` and the OLX source are SCFD's: the ECA tier references neither; their rules (no SCFD engine
+  reference, internals open to the Collection tests only) are in `Scfd.Collection.Tests.Architecture`.
 - `CollectionDependencyTests` is a reflection rule because it reads assembly references, which a type-level NetArchTest
-  rule cannot see; the Collection assembly references the `Scfd.Sources.*` and `Scfd.Collection.*` families, the kernel and core,
-  the ASP.NET framework and the runtime, and nothing else; the Collection contract assembly references `Scfd.Sources.Abstractions`,
+  rule cannot see; the Collection assembly references the `Eca.*` and `Scfd.Collection.*` families, the kernel and core,
+  the ASP.NET framework and the runtime, and nothing else; the Collection contract assembly references `Eca.Abstractions`,
   the kernel and the runtime, and nothing else.
-- `EnumNamingTests` (Sources, Collection and SCFD tiers): the checked assemblies are the `WoW.Two.Sdk.Beta.Be.Scfd*`
+- `EnumNamingTests` (ECA, Collection and SCFD tiers): the checked assemblies are the `WoD.Sdk.Beta.Be.Scfd*` (ECA tier: `WoD.Sdk.Beta.Be.Eca*`)
   ones in the tier's output folder, so a project the tier references joins by reference; the SCFD tier's list is the
-  production assemblies, the Sources tier's the Sources family and `Scfd.Collection[.*]`, the Collection tier's
-  `Scfd.Collection[.*]` and the Sources family it references (naming convention § Classification names).
+  production assemblies, the ECA tier's the ECA packages, the Collection tier's
+  `Scfd.Collection[.*]` and the OLX source (naming convention § Classification names).
 - `EntityNamingTests`: every `IEntity` type ends with `Entity`, singular (entity convention § Type name); add an
   assembly when another project starts holding entities.
 - `MappedEntityNamingTests`: the EF model is built from the provider options alone, as `AddScfd` configures them; the
@@ -145,16 +144,16 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   they flag pauses the host.
 - `OlxCategoriesTests`: the validator checks the attributes on the enum members, so `OlxCategories.Current` trusts them;
   the tests pin what the lookups give on it.
-- `PostSourceCategoryRegistryTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
+- `ContentSourceCategoryRegistryTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
   tree, what a parent covers and the internal leaf of an external category; then each declaration-shape error the
-  constructor throws. `PostSourceCategoryRegistryValidatorTests` pin the eight rules, a valid registry first, then one broken
+  constructor throws. `ContentSourceCategoryRegistryValidatorTests` pin the eight rules, a valid registry first, then one broken
   declaration per rule.
 
 ## Release
 
-- `B/Directory.Build.props` packs `delivery/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoW.Two.Sdk.Beta.Be.Scfd.Sources.*` and `WoW.Two.Sdk.Beta.Be.Scfd.Collection[.*]`; the other `sources/`
+- `B/Directory.Build.props` packs `delivery/` projects named `WoD.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` and `WoD.Sdk.Beta.Be.Scfd.Collection[.*]`, and the `to-extract/{target}/packages` projects (`WoD.Sdk.Beta.Be.Eca.*` among them); the other `sources/`
   projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
 - `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
-  the `Scfd.Sources` and `Scfd.Collection` unit and architecture tiers in the package gate and, while publishing is paused (manual dispatch only), releases nothing on a change under `sources/` or `delivery/`.
-- A new `Scfd.Sources.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
+  the `Eca` and `Scfd.Collection` unit and architecture tiers in the package gate and, while publishing is paused (manual dispatch only), releases nothing on a change under `sources/` or `delivery/`.
+- A new `Eca.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
   push; unverified until the first release.

@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Queues, inspects and cancels durable pipeline executions.</summary>
 public interface IRunBroker
@@ -28,7 +28,7 @@ public interface IRunBroker
     Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default);
     /// <summary>Sets the least gap between two requests to a source's host, shared by its sources.</summary>
     /// <param name="postSourceId">The source whose host to pace.</param>
-    /// <param name="minDelayMs">The gap in milliseconds; see <see cref="PostSourceConstants"/> for its limits.</param>
+    /// <param name="minDelayMs">The gap in milliseconds; see <see cref="ContentSourceConstants"/> for its limits.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The host's health; <c>NotFound</c> for an unknown source, <c>Validation</c> for a bad gap.</returns>
     Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default);

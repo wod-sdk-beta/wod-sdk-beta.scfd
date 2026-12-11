@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module;
+namespace WoD.Sdk.Beta.Be.Scfd.Module;
 
 /// <summary>Holds the names the module registers under, so a Form 1 host's own registrations never collide.</summary>
 public static class ScfdModuleConstants

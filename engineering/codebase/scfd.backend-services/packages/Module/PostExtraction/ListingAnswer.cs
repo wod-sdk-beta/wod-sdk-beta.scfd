@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the extracted facts of a listing.</summary>
 /// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>

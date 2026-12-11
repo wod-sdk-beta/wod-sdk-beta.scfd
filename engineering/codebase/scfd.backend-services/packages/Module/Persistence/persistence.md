@@ -7,7 +7,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | Maps (`Entities/`) | Table |
 |---|---|
 | `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `PostPublisherEntity` (the `Scfd.Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`) |
+| `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
@@ -15,8 +15,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
 - The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`PostSourceEntity`,
-  `PostPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
-  (`PostPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
+  `ContentPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
+  (`ContentPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.

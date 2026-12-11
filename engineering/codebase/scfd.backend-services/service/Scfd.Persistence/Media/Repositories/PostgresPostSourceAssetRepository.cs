@@ -2,10 +2,10 @@ using Scfd.Application.Media.Repositories;
 using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
 
 namespace Scfd.Persistence.Media.Repositories;
 

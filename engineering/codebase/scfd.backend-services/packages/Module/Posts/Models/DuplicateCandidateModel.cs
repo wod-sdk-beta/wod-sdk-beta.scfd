@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 
 /// <summary>Represents a link that may be another's reference, with its reading and projection-hash match.</summary>
 internal sealed record DuplicateCandidateModel

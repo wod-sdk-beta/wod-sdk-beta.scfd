@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Keeps the newest <see cref="MaximumEntries"/> checkpoints in memory; the oldest go first.</summary>
 public sealed class InMemorySourceCollectionCheckpointRepository : ISourceCollectionCheckpointRepository

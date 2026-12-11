@@ -1,18 +1,18 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Normalizes and validates registration requests — the registry's pure rules, with no store access.</summary>
 /// <remarks>Each rule returns the first problem's error, or null; normalizers return the stored form.</remarks>
@@ -80,7 +80,7 @@ internal static partial class RegistrationRules
     /// <param name="declaration">The declared post source.</param>
     public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration)
     {
-        var key = declaration.Spec.Key;
+        var key = declaration.Spec.Key.Value;
 
         if (declaration.RobotsPolicyType != RobotsPolicyType.Obey)
             return RegistrationErrors.Invalid(BreaksRule(key, RobotsIgnoreRule,

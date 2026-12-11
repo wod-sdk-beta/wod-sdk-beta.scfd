@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Module" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Providers" />
-    <ProjectReference Include="../../packages/Hosting/WoW.Two.Sdk.Beta.Be.Scfd.Hosting.csproj" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Module" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Providers" />
+    <ProjectReference Include="../../packages/Hosting/WoD.Sdk.Beta.Be.Scfd.Hosting.csproj" />
   </ItemGroup>
 </Project>

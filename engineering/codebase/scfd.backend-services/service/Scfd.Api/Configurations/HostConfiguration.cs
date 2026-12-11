@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace Scfd.Api.Configurations;
 
@@ -14,7 +14,7 @@ public static partial class HostConfiguration
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder)
     {
         builder.AddProcessingModels();
-        global::WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.Configure(builder, ServeConsole);
+        global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.Configure(builder, ServeConsole);
         builder.AddRentalTermsAi();
         builder.AddProcessingBudget();
         builder.AddPostTagsAi();
@@ -36,7 +36,7 @@ public static partial class HostConfiguration
     /// <returns>The configured application.</returns>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
-        await global::WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
+        await global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
         await app.MigrateRentalTermsAiLocallyAsync(app.Lifetime.ApplicationStopping);
         await app.Services.ReconcileScfdPostSourceCatalogAsync(app.Lifetime.ApplicationStopping);
         await app.Services.ReconcileScfdPostSourceSectionsAsync(app.Lifetime.ApplicationStopping);

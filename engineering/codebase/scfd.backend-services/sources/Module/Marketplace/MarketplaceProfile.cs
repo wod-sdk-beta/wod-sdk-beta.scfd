@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Represents a product's marketplace intake profile.</summary>
 public sealed record MarketplaceProfile

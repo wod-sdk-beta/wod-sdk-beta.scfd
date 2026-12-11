@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module;
+namespace WoD.Sdk.Beta.Be.Scfd.Module;
 
 /// <summary>Holds the settings of the in-process SCFD module.</summary>
 public sealed class ScfdModuleOptions

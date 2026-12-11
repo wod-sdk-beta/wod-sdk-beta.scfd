@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions
+# WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions
 
 The Delivery contract: the feed-delivery and querying side of SCFD, the family after Sources and Collection. It references
 nothing yet and holds no SCFD engine type; a Delivery package may reference only the SDK and the earlier families.
@@ -11,5 +11,5 @@ Sources do not define how much a query returns: the limits belong to the query, 
 constants.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease
 ```

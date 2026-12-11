@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 /// <summary>Passes a page read that is not a direct fetch, such as a render, through a fetch's host gate.</summary>
 /// <remarks>The read gets no cookies, must stay on the requested host, and never solves a challenge.</remarks>

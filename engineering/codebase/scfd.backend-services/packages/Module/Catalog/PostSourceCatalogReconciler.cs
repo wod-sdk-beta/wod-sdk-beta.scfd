@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Keeps existing sources on when the catalog arrives: stamps their keys and records the entries.</summary>
 /// <remarks>It never changes an existing record, and a rerun changes nothing.</remarks>

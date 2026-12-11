@@ -1,6 +1,6 @@
 using Scfd.Application.Media.Commands;
 using FluentValidation;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Store;
 
 namespace Scfd.Infrastructure.Media.Validators;
 

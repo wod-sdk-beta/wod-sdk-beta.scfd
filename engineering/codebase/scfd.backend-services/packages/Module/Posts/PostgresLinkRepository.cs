@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Holds the SQL of a post link's observation (checks, schedule, state, events) and its evidence.</summary>
 internal static class PostgresLinkRepository

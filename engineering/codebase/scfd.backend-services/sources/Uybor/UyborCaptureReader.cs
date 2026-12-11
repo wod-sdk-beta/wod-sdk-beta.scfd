@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Reads a page of Uybor's listing API for Tashkent apartments, one capture per item.</summary>
 public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy

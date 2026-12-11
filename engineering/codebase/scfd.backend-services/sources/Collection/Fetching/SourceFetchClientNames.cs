@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Names the guarded, proxy-free <see cref="HttpClient"/> registrations of the direct route.</summary>
 /// <remarks>A transport factory using the host's own connection creates its client by one of these names.</remarks>

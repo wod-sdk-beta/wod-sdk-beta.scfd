@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
 /// <summary>Represents the outcome of a source pipeline run.</summary>
 /// <param name="Pipeline">The pipeline's name.</param>

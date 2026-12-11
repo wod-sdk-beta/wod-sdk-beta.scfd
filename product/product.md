@@ -21,7 +21,7 @@ page does not prove exhibitor, vendor, runway or artisan admission.
 |---|---|---|
 | In-process library | `Scfd.Module` over the consumer's PostgreSQL | implemented locally |
 | Self-hosted service | the `harvest` image and `Scfd.Client` | implemented; no self-hosted consumer yet |
-| Provided service | `Scfd.Client` or the HTTP API pointed at the WoW2 instance | the dev SCFD serves Events; harvest-prod serves Haven's listings |
+| Provided service | `Scfd.Client` or the HTTP API pointed at the WoD instance | the dev SCFD serves Events; harvest-prod serves Haven's listings |
 
 ## Model
 

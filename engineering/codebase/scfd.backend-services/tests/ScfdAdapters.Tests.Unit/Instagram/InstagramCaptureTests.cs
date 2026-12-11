@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
 
@@ -40,7 +40,7 @@ public sealed class InstagramCaptureTests
         capture.Warnings.Should().Contain(warning => warning.Contains("publication time"));
 
         var result = await new RulesPostExtractor().ExtractAsync(capture, new());
-        var envelope = ((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value;
+        var envelope = ((WoD.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value;
         envelope.Type.Should().Be(PostType.Event);
         envelope.Dates.Should().BeEmpty();
         new OcharoFashionFilter().IsMatch(envelope).Should().BeTrue();
@@ -77,7 +77,7 @@ public sealed class InstagramCaptureTests
         var capture = InstagramCaptureReader.Read(Media(caption, 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
         var result = await new RulesPostExtractor().ExtractAsync(capture, new());
 
-        new OcharoFashionFilter().IsMatch(((WoW.Two.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
+        new OcharoFashionFilter().IsMatch(((WoD.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
     }
 
     internal static JsonElement Media(string caption, int likes) => JsonSerializer.SerializeToElement(new

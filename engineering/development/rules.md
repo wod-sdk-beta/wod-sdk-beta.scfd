@@ -1,8 +1,8 @@
-# wow-two-sdk-beta.scfd — Engineering Rules
+# wod-sdk-beta.scfd — Engineering Rules
 
 *Last updated: 2026-11-12*
 
-> Working rules for agents in this repo — repo-specific deltas only. Shared rules: wow-two-ws/conventions/.
+> Working rules for agents in this repo — repo-specific deltas only. Shared rules: wod-ws/conventions/.
 
 - Sourcing serves internal use only, and every item credits its source by the external link (events-integration #50).
   A change that exposes collected items outside the subscribing products, or shows one without its link, breaks it.

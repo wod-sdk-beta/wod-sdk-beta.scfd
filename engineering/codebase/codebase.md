@@ -5,11 +5,11 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 ## Backend
 
 - `Scfd.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
-- `packages/` holds the NuGet family `WoW2.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
+- `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `PostPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
   `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
-  `WoW.Two.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
+  `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the
@@ -26,9 +26,11 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence and subject event
   entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
-- `sources/` holds the packable Sources family `Abstractions`, `Aggregates`, `Olx` and `Validation`
-  (`WoW2.Sdk.Beta.Be.Scfd.Sources.*`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
-  (`WoW2.Sdk.Beta.Be.Scfd.Collection[.*]`; `engineering/development/sources-family.md`), the 17 named source readers
+- `to-extract/eca/` holds the ECA (External Content Access) packages `Abstractions`, `Aggregates` and `Validation`
+  (`WoD.Sdk.Beta.Be.Eca.*`) and their tiers `Eca.Tests.Unit` and `Eca.Tests.Architecture`, shaped for the `wod-sdk-beta.eca`
+  repository (lead doc `to-extract/eca/eca.md`).
+- `sources/` holds the packable OLX source `Olx` (`WoD.Sdk.Beta.Be.Scfd.Sources.Olx`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
+  (`WoD.Sdk.Beta.Be.Scfd.Collection[.*]`; `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in
   `Instagram` and `Integrations` clients, and `Module` (the Ocharo registry `Ocharo/ocharo-event-sources.json`,
   provisioner and filter; `Marketplace/` for the marketplace sites). The readers, the clients and `Module` are not
@@ -42,7 +44,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
-- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Architecture` (the entity naming rules over the Module assembly and the EF model, no I/O; the family tiers `Scfd.Sources.Tests.Architecture` and `Scfd.Collection.Tests.Architecture` check the Sources aggregates and the Collection rule), `Integration` (the module over PostgreSQL: rows, self-test, key
+- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Architecture` (the entity naming rules over the Module assembly and the EF model, no I/O; the tiers `Eca.Tests.Architecture` (in `to-extract/eca/tests`) and `Scfd.Collection.Tests.Architecture` check the ECA aggregates and the Collection and OLX rules), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
   process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`
@@ -159,8 +161,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 
 ## Frontend
 
-The pnpm workspace publishes `packages/fe-scfd` as `@wow-two-beta/fe-scfd` with `./contracts`, `./kit` and
+The pnpm workspace publishes `packages/fe-scfd` as `@wod-sdk-beta/fe-scfd` with `./contracts`, `./kit` and
 `./admin` exports. `apps/web` is the console: one route per page, composing `fe-scfd/admin`; `pnpm dev:demo` serves
 it with synthetic data.
 
-Rules: wow-two-ws/conventions/development/repo/structure/domain-structure.md
+Rules: wod-ws/conventions/development/repo/structure/domain-structure.md

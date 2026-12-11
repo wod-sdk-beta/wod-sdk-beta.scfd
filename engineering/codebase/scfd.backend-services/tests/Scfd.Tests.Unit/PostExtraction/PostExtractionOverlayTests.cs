@@ -1,9 +1,9 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace Scfd.Tests.Unit.PostExtraction;
 
@@ -81,9 +81,9 @@ public sealed class PostExtractionOverlayTests
     [Fact]
     public void EventKind_ShouldBeOmittedFromTheStoredEnvelope_WhenNone()
     {
-        JsonSerializer.Serialize(Envelope(), WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+        JsonSerializer.Serialize(Envelope(), WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
             .Should().NotContain("formatType", "posts without an event answer keep their bytes");
-        JsonSerializer.Serialize(Envelope() with { FormatType = "runway" }, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+        JsonSerializer.Serialize(Envelope() with { FormatType = "runway" }, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
             .Should().Contain("\"formatType\":\"runway\"");
     }
 
@@ -92,7 +92,7 @@ public sealed class PostExtractionOverlayTests
     {
         var stated = new PostDate { RoleType = DateRoleType.Start, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day };
 
-        JsonSerializer.Serialize(stated, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+        JsonSerializer.Serialize(stated, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
             .Should().NotContain("certainty");
     }
 

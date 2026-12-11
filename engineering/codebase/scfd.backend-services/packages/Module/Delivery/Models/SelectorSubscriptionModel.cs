@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
 /// <summary>Represents the stored fields a selector subscription's operations read.</summary>
 internal sealed record SelectorSubscriptionModel

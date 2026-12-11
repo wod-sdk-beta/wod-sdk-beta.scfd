@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -10,26 +10,27 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Ai.Prompts;
-using WoW.Two.Sdk.Beta.Be.Ai.Providers;
-using WoW.Two.Sdk.Beta.Be.Ai.Testing.Providers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using WoW.Two.Sdk.Beta.Be.Testing;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Client;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Search;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
@@ -454,8 +455,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
-        var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new PostPublisherSpec
-            { Logo = PostPublisherTestLogo.Svg, Key = "arts_publisher", Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
+        var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new ContentPublisherSpec
+            { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("arts_publisher"), Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");
@@ -870,7 +871,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     private static Task<HttpResponseMessage> SearchAsync(HttpClient client, PostSearchQuery query, bool omitPageSize = false,
         bool omitPageToken = false)
     {
-        var model = JsonSerializer.SerializeToElement(query, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
+        var model = JsonSerializer.SerializeToElement(query, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
         var parameters = QueryParameters(model).Where(parameter =>
             (!omitPageSize || parameter.Key != "pageSize") && (!omitPageToken || parameter.Key != "pageToken"));
 
@@ -924,7 +925,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
+            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");

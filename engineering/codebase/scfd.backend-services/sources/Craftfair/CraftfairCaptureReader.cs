@@ -4,13 +4,13 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Craftfair;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Reads published event dates and artisan application evidence separately.</summary>
 public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDestinationPolicy, ILinkAvailabilityReader

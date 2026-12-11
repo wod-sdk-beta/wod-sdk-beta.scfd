@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-11*
 
-> The real-world entities SCFD collects from -- parties, platforms, accounts and posts -- and how SCFD's names map
+> The real-world entities SCFD collects from -- organizations, platforms, accounts and posts -- and how SCFD's names map
 > onto them. A living doc: it changes as the layers are broken into packages.
 
 ![Parties, platforms, accounts and posts](parties-platforms-posts.png)
@@ -15,7 +15,7 @@ Source: [parties-platforms-posts.html](parties-platforms-posts.html), rendered t
 
 | Layer | Holds | Examples |
 |---|---|---|
-| Parties | a person; an organization -- a legal entity with legal name, legal form, country and registration number, which can own other organizations; a brand, the name the public sees, carried by a person or an organization; a bot, software acting for a party | a designer; OLX Uzbekistan LLC; OLX; an autoposting bot |
+| Organizations | an organization -- a legal entity, keyed by an `OrganizationKey`, which can own other organizations; a brand, the name the public sees, carried by an organization; a person and a bot, software acting for an organization, wait in `## Later` | a designer; OLX Uzbekistan LLC; OLX; an autoposting bot |
 | Platforms | products an organization runs: kind, market (country, language), surfaces, taxonomy | Instagram, Telegram, YouTube, OLX, Afisha, a news site, a party's own site |
 | Presence | an account: an identity on one platform, owned by a brand or party, claimed or verified | `@brand` on Instagram, a Telegram channel, an OLX seller shop |
 | Content | a post: anything published publicly -- a social post, channel message, article, video, event or listing | an OLX listing, an Afisha event |
@@ -54,7 +54,7 @@ Source: [parties-platforms-posts.html](parties-platforms-posts.html), rendered t
 | `PostPublisher` | a brand, linked to a legal entity |
 | `PostSource` | an account or a catalog section on a platform |
 | `PostSourceType` | the platform, by kind |
-| `PostSourceCategory` | the platform's taxonomy |
+| `ContentSourceCategory` | the platform's taxonomy |
 | `PostAuthor` | the author |
 
 ---
@@ -80,15 +80,15 @@ sponsored posts.
 
 ## Packages
 
-- one repository per layer (developer, 2026-12-10): `wod-sdk-beta.parties`, `wod-sdk-beta.platforms`, `wod-sdk-beta.posts`
+- one repository per layer (developer, 2026-12-10): `wod-sdk-beta.omd`, `wod-sdk-beta.platforms`, `wod-sdk-beta.posts`
 - `wod-sdk-beta.countries` holds the countries an organization is registered in -- [countries](../../codebase/scfd.backend-services/to-extract/countries/countries.md)
 - the social media vector keeps its own repository, apart from the platforms layer
 - until each repository exists, SCFD holds it under `to-extract/` as a class library:
-  [parties](../../codebase/scfd.backend-services/to-extract/parties/parties.md),
+  [OMD](../../codebase/scfd.backend-services/to-extract/omd/omd.md),
   [platforms](../../codebase/scfd.backend-services/to-extract/platforms/platforms.md),
   [posts](../../codebase/scfd.backend-services/to-extract/posts/posts.md)
 - each `to-extract` contract carries only what SCFD maps today; the rest waits in its lead doc's `## Later` (developer, 2026-12-11)
-- SCFD carves out `IParty`, `IOrganization`, `IBrand`, `IPlatform`, `IAccount`, `ITaxonomy` and `IPost`; the rest waits
+- SCFD carves out `IOrganization`, `IBrand`, `IPlatform`, `ITaxonomy` and `IPost`; the rest waits
   in each lead doc's `## Later`
 
 ---
@@ -107,14 +107,14 @@ The open questions, in order; the next chat starts at the first.
 
 Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 - `PlatformType` (5), `PlatformInstanceType` (9); `PlatformComponentType` moved to Platforms `## Later` 2026-12-11
-- `IHasKey` on `IParty`, `IBrand`, `IPlatform`, `IAccount` and the coming `ICategory`
-- the `IAccount` and `IPlatform` members
+- `IHasKey` on `IOrganization` (typed `OrganizationKey`), `IBrand`, `IPlatform` and the coming `ICategory`
+- the `IPlatform` members
 
-- [ ] Platform records: the platforms package ships the 8 named networks in memory, and SCFD declares its websites -- proposed, not confirmed
-- [ ] `PostSource` shape: an `IAccount`, or SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
-- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType`
-- [x] `IBrand.OwnerKey?`: the organization behind a brand -- confirmed and built (developer, 2026-12-11)
-- [x] An organization's legal identity moved to Parties `## Later` (developer, 2026-12-11)
+- [x] Platform records: each named network's to-extract package ships its own record, `InstagramPlatform` first; the other networks follow from `social-media.md` (developer, 2026-12-11); websites keep `PlatformInstanceType.Website` and a string key, never an enum member per site
+- [ ] `PostSource` shape: SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
+- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer, 2026-12-12)
+- [x] `IBrand.OrganizationKey`: the organization behind a brand, non-null; `IPlatform.OrganizationKey`: the organization that runs it -- confirmed and built (developer, 2026-12-12)
+- [x] An organization's legal identity moved to OMD `## Later` (developer, 2026-12-11)
 - [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
 - [ ] `IPost` members: `PlatformKey`, `AccountKey`, `Url` and `PublishedAt?`; author and subject later
 - [ ] Name clash: the post role "Publisher" is the account, while SCFD's `PostPublisher` is the brand

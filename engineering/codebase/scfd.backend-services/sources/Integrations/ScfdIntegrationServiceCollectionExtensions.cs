@@ -1,14 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 
 /// <summary>Registers private integrations explicitly after the generic engine's fetching services.</summary>
 public static class ScfdIntegrationServiceCollectionExtensions

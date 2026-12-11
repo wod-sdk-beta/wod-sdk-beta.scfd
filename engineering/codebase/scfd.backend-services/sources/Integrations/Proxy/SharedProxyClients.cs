@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Keeps one guarded proxy client, and so one connection pool, per fixed route and source origin.</summary>
 /// <remarks>Described in <c>sources/Integrations/integrations.md</c> § Fixed proxy clients.</remarks>

@@ -4,8 +4,8 @@ using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Scfd.Api;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.E2E;
 

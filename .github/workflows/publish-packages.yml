@@ -1,12 +1,14 @@
 # PAUSED (developer, 2026-12-11): this workflow runs only by hand; no push or tag publishes a package until extraction.
 # What follows is the procedure for when it resumes.
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   line be  the NuGet families WoW2.Sdk.Beta.Be.Scfd.* and the registry-neutral WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection[.*],
-#            plus the Delivery family WoW2.Sdk.Beta.Be.Scfd.Delivery.* and the to-extract WoW2.Sdk.Beta.Be.SocialMedia.* and
-#            WoW2.Sdk.Beta.Be.Validation.* packages bound for their own repo or the SDK, one
-#            line 11.y.z-beta, tag be-v{version}, nuget.org; engineering/scripts/packable-projects.sh lists the projects
-#   line fe  @wow-two-beta/fe-scfd, line 0.0.z, tag fe-v{version}, npm
-#   job unlist  a manual dispatch with `unlist` hides versions on nuget.org instead (engineering/scripts/unlist-packages.sh)
+#   line be  the NuGet families WoD.Sdk.Beta.Be.Scfd.* and the registry-neutral WoD.Sdk.Beta.Be.Scfd.Sources.Olx and WoD.Sdk.Beta.Be.Scfd.Collection[.*],
+#            plus the Delivery family WoD.Sdk.Beta.Be.Scfd.Delivery.* and the to-extract WoD.Sdk.Beta.Be.Eca.*, WoD.Sdk.Beta.Be.Eca.SocialMedia.*,
+#            WoD.Sdk.Beta.Be.Omd.*, WoD.Sdk.Beta.Be.Ore.* and WoD.Sdk.Beta.Be.Validation.* packages bound for their own repo or the SDK, one
+#            line 11.y.z-beta, tag be-v{version}, GitHub Packages; engineering/scripts/packable-projects.sh lists the projects
+#   job be-mirror  the same family on nuget.org once be-release succeeded, or the `mirror_version` a dispatch names
+#   line fe  @wod-sdk-beta/fe-scfd, line 0.0.z, tag fe-v{version}, GitHub Packages (npm)
+#   job unlist  a manual dispatch with `unlist` deletes versions from GitHub Packages (it has no unlist), then unlists them on
+#            nuget.org (engineering/scripts/unlist-packages.sh)
 # Each line runs only when its sources changed since its newest tag (for be: the packable projects' folders and the
 # build files they share, never a source reader), as two jobs. {be,fe}-build versions, builds, tests, packs and checks
 # with read-only rights and uploads the archive; {be,fe}-release holds the tag-push and OIDC rights, runs no build or
@@ -14,9 +16,16 @@
 # its number and never reuses it. No GitHub Release is created for a be-v or fe-v tag: the shared publish workflow
 # reads the newest release as the image's base.
 #
-# Both registries trust this file by name through OIDC (trusted publishing); the repository stores no token. Disarmed
-# until the repository variable PUBLISH_PACKAGES is true, which is set once nuget.org trusts this workflow; the fe line
-# also waits for the package's first version, published by hand, before its trusted publisher can exist.
+# GitHub Packages takes the workflow's own GITHUB_TOKEN with packages: write, for NuGet and npm alike; the first
+# version creates the package, linked to this repository through `repository` in its package.json. Restores read the
+# org secret WOD_PACKAGES_TOKEN (read:packages) through NuGet.config and .npmrc. nuget.org trusts this file by name
+# through OIDC (trusted publishing); the repository stores no token. Disarmed until the repository variable
+# PUBLISH_PACKAGES is true, which is set once nuget.org trusts this workflow.
+#
+# GitHub Packages is the primary NuGet source and nuget.org its mirror of the same version: job be-mirror pushes the
+# packages be-build verified to nuget.org, only after be-release succeeded. A failed mirror re-runs its own job, never a
+# new version, and leaves the release as it is. A dispatch with `mirror_version` plans, builds and publishes nothing: it
+# downloads that existing version from GitHub Packages and mirrors it.
 name: publish-packages
 
 # Paused 2026-12-11 (developer): SCFD packages are unreviewed project libraries; nothing publishes until extraction.
@@ -24,10 +33,13 @@ on:
   workflow_dispatch:
     inputs:
       unlist:
-        description: 'Unlist instead of publishing: a family version (11.0.3-beta) or space-separated <id>@<version> pairs'
+        description: 'Delete instead of publishing: a family version (11.0.3-beta) or space-separated <id>@<version> pairs'
         required: false
         default: ''
-
+      mirror_version:
+        description: 'Mirror instead of publishing: push this version, already on GitHub Packages, to nuget.org'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -39,11 +51,11 @@ concurrency:
 env:
   BACKEND: engineering/codebase/scfd.backend-services
   FRONTEND: engineering/codebase/scfd.frontend-services
-  FE_PACKAGE: '@wow-two-beta/fe-scfd'
+  FE_PACKAGE: '@wod-sdk-beta/fe-scfd'
 
 jobs:
   plan:
-    if: vars.PUBLISH_PACKAGES == 'true' && github.ref == 'refs/heads/main' && !inputs.unlist
+    if: vars.PUBLISH_PACKAGES == 'true' && github.ref == 'refs/heads/main' && !inputs.unlist && !inputs.mirror_version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -54,9 +66,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: engineering/codebase/scfd.frontend-services/.nvmrc
       - name: Pick the lines whose sources changed since their newest tag
         id: plan
         run: |
@@ -74,15 +83,6 @@ jobs:
           be=$(changed 'be-v*' "${be_paths[@]}" "$BACKEND"/Directory.*.props "$BACKEND/Directory.Build.targets" \
             "$BACKEND/global.json" "$BACKEND/tools/InterfaceDocumentation")
           fe=$(changed 'fe-v*' "$FRONTEND/packages")
-          # npm creates a package only by hand: its first version has no trusted publisher to accept this workflow.
-          # The answer is read before grep: under pipefail, `npm view | grep` takes npm's failing exit and never skips.
-          if [ "$fe" = true ]; then
-            answer=$(npm view "$FE_PACKAGE" version 2>&1 || true)
-            if grep -q E404 <<< "$answer"; then
-              echo "::notice::$FE_PACKAGE has no npm version yet; publish 0.0.1 by hand and add the trusted publisher."
-              fe=false
-            fi
-          fi
           echo "be=$be" >> "$GITHUB_OUTPUT"
           echo "fe=$fe" >> "$GITHUB_OUTPUT"
           echo "Lines to release: be=$be, fe=$fe" >> "$GITHUB_STEP_SUMMARY"
@@ -96,6 +96,9 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
+    env:
+      # NuGet.config reads it to restore WoD.* from GitHub Packages (the build and the pack-smoke consumer's core).
+      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     defaults:
@@ -123,10 +126,10 @@ jobs:
           dotnet build Scfd.BackendServices.slnx -c Release -p:Version="$VERSION"
           -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA"
 
-      - name: Test the package gate (Sources and Collection unit and architecture; SCFD unit, architecture, integration, migrations, conformance)
+      - name: Test the package gate (ECA and Collection unit and architecture; SCFD unit, architecture, integration, migrations, conformance)
         run: |
-          for tier in Scfd.Sources.Tests.Unit Scfd.Sources.Tests.Architecture Scfd.Collection.Tests.Unit Scfd.Collection.Tests.Architecture; do
-            dotnet test "tests/$tier" -c Release --no-build
+          for tier in to-extract/eca/tests/Eca.Tests.Unit to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Unit tests/Scfd.Collection.Tests.Architecture; do
+            dotnet test "$tier" -c Release --no-build
           done
           for tier in Unit Architecture Integration Migrations Conformance; do
             dotnet test "tests/Scfd.Tests.$tier" -c Release --no-build
@@ -156,7 +159,7 @@ jobs:
           path: ${{ runner.temp }}/packages
           if-no-files-found: error
 
-  # Holds the tag-push and OIDC rights and runs no build, restore or install: it tags the commit be-build packed and
+  # Holds the tag-push and packages rights and runs no build, restore or install: it tags the commit be-build packed and
   # pushes exactly the packages be-build verified.
   be-release:
     needs: be-build
@@ -164,7 +167,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: write # push the be-v tag
-      id-token: write # mint the OIDC token for NuGet trusted publishing
+      packages: write # push to GitHub Packages and read the versions back
     env:
       VERSION: ${{ needs.be-build.outputs.version }}
     defaults:
@@ -191,22 +194,86 @@ jobs:
           git tag -a "be-v$VERSION" -m "NuGet family $VERSION"
           git push origin "refs/tags/be-v$VERSION"
 
+      # The symbol packages (*.snupkg) stay in the kept artifact: GitHub Packages takes no symbol packages.
+      - name: Publish to GitHub Packages
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          dotnet nuget push "$RUNNER_TEMP/packages/*.nupkg" --source https://nuget.pkg.github.com/wod-sdk-beta/index.json
+          --api-key "$GITHUB_PACKAGES_TOKEN" --skip-duplicate
+
+      - name: Verify the published family
+        timeout-minutes: 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ../../scripts/verify-published-packages.sh "$VERSION"
+
+  # nuget.org mirrors the version GitHub Packages already holds, after be-release succeeded: its verify step has seen the
+  # whole family there. The release path pushes the packages be-build kept; a mirror_version dispatch downloads the
+  # version from GitHub Packages first. A failed push re-runs this job alone, never a new version: the be-v tag and the
+  # GitHub Packages versions are be-release's and stay as they are.
+  be-mirror:
+    name: mirror to nuget.org
+    needs: [be-build, be-release]
+    if: >-
+      ${{ !cancelled() && !inputs.unlist && vars.PUBLISH_PACKAGES == 'true' && github.ref == 'refs/heads/main' &&
+      (needs.be-release.result == 'success' || inputs.mirror_version != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the package list of a mirror_version dispatch
+      packages: read # download an existing version from GitHub Packages
+      id-token: write # mint the OIDC token for NuGet trusted publishing
+    env:
+      VERSION: ${{ inputs.mirror_version || needs.be-build.outputs.version }}
+    steps:
+      - name: Download the kept packages
+        if: ${{ !inputs.mirror_version }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-${{ needs.be-build.outputs.version }}
+          path: packages
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ inputs.mirror_version }}
+        with:
+          persist-credentials: false
+
+      # The ids are the ones verify-published-packages.sh polls (packable-projects.sh). GitHub Packages holds no symbol
+      # packages, so a mirrored existing version has no .snupkg.
+      - name: Download the version from GitHub Packages
+        if: ${{ inputs.mirror_version }}
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::'$VERSION' is not a version"; exit 2; }
+          ids=()
+          while IFS= read -r project; do
+            ids+=("$(basename "$project" .csproj)")
+          done < <(bash engineering/scripts/packable-projects.sh)
+          [ "${#ids[@]}" -gt 0 ] || { echo "::error::packable-projects.sh printed no project"; exit 1; }
+          mkdir packages
+          for id in "${ids[@]}"; do
+            lower=${id,,}
+            curl --fail --silent --show-error --location --user "x:$GITHUB_PACKAGES_TOKEN" \
+              --output "packages/$lower.$VERSION.nupkg" \
+              "https://nuget.pkg.github.com/wod-sdk-beta/download/$lower/$VERSION/$lower.$VERSION.nupkg"
+            echo "downloaded: $id $VERSION"
+          done
+
       - name: Authenticate to nuget.org (trusted publishing)
         id: nuget
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: MaxDev
 
-      - name: Publish to nuget.org
+      - name: Push to nuget.org # the adjacent .snupkg is pushed automatically
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: >-
-          dotnet nuget push "$RUNNER_TEMP/packages/*.nupkg" --source https://api.nuget.org/v3/index.json
+          dotnet nuget push "packages/*.nupkg" --source https://api.nuget.org/v3/index.json
           --api-key "$NUGET_API_KEY" --skip-duplicate
-
-      - name: Verify the published family
-        timeout-minutes: 17
-        run: bash ../../scripts/verify-published-packages.sh "$VERSION"
 
   # Read-only: pnpm install and every npm tool (vite, vitest, eslint, vue-tsc) run here, away from the tag-push and
   # OIDC rights.
@@ -217,6 +284,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      # .npmrc reads it: the install and next-version.sh's `npm view` read @wod-sdk-beta/* from GitHub Packages.
+      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     defaults:
@@ -260,15 +330,15 @@ jobs:
           path: ${{ runner.temp }}/fe-scfd.tgz
           if-no-files-found: error
 
-  # Holds the tag-push and OIDC rights and runs no build or install: it tags the commit fe-build packed and publishes
-  # the archive fe-build checked (npm runs no lifecycle script for a tarball).
+  # Holds the tag-push and packages rights and runs no build or install: it tags the commit fe-build packed and
+  # publishes the archive fe-build checked (npm runs no lifecycle script for a tarball).
   fe-release:
     needs: fe-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write # push the fe-v tag
-      id-token: write # npm trusted publishing and provenance
+      packages: write # publish to GitHub Packages with the workflow token
     env:
       VERSION: ${{ needs.fe-build.outputs.version }}
     defaults:
@@ -293,37 +363,102 @@ jobs:
           git tag -a "fe-v$VERSION" -m "$FE_PACKAGE $VERSION"
           git push origin "refs/tags/fe-v$VERSION"
 
-      # Publishes exactly the archive the consumer check installed; the OIDC token also signs provenance.
-      - name: Publish to npm
-        run: npm publish "$RUNNER_TEMP/fe-scfd.tgz" --access public --provenance --registry https://registry.npmjs.org
+      # Publishes exactly the archive the consumer check installed, with the workflow token (packages: write): no stored
+      # secret, no provenance (GitHub Packages has none). It runs from $RUNNER_TEMP, away from the workspace's .npmrc,
+      # which npm reads from the working directory and which carries the read-only WOD_PACKAGES_TOKEN. The file holds
+      # no token: npm expands ${NODE_AUTH_TOKEN} from the step's env.
+      - name: Configure the GitHub Packages publish
+        run: |
+          cat > "$RUNNER_TEMP/gpr.npmrc" <<'EOF'
+          @wod-sdk-beta:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+          EOF
 
-  # A manual dispatch with `unlist` hides versions instead of publishing: a family version, or <id>@<version> pairs.
+      - name: Publish to GitHub Packages
+        working-directory: ${{ runner.temp }}
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/gpr.npmrc
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm publish "$RUNNER_TEMP/fe-scfd.tgz" --registry=https://npm.pkg.github.com
+
+  # A manual dispatch with `unlist` deletes versions instead of publishing: a family version, or <id>@<version> pairs.
+  # GitHub Packages has no unlist, so a version is deleted for good and its number cannot be pushed again. nuget.org
+  # has no delete: its mirror of the version is unlisted, which hides it from search and new restores while every
+  # existing restore keeps working; relisting is the web UI's.
   unlist:
+    name: delete
     if: inputs.unlist && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      packages: write # delete package versions
       id-token: write # mint the OIDC token for NuGet trusted publishing (the policy carries the unlist scope)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Delete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTION: ${{ inputs.unlist }}
+        run: |
+          set -euo pipefail
+          version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          id_pattern='^[A-Za-z0-9_.-]+$'
+          targets=()
+          # Word splitting is intended: every token is validated before it reaches the API.
+          read -r -a tokens <<< "$SELECTION"
+          if [ "${#tokens[@]}" -eq 1 ] && [[ "${tokens[0]}" =~ $version_pattern ]]; then
+            while IFS= read -r project; do
+              targets+=("$(basename "$project" .csproj)@${tokens[0]}")
+            done < <(bash engineering/scripts/packable-projects.sh)
+          else
+            for target in "${tokens[@]}"; do
+              id=${target%@*} version=${target#*@}
+              if [ "$id" = "$target" ] || ! [[ "$id" =~ $id_pattern ]] || ! [[ "$version" =~ $version_pattern ]]; then
+                echo "::error::'$target' is neither a version nor <id>@<version>"
+                exit 2
+              fi
+              targets+=("$target")
+            done
+          fi
+          [ "${#targets[@]}" -gt 0 ] || { echo "::error::nothing to delete"; exit 2; }
+          failed=0
+          for target in "${targets[@]}"; do
+            id=${target%@*} version=${target#*@}
+            # A version never published is skipped, so a family-wide delete tolerates a package added later.
+            version_id=$(gh api "/orgs/wod-sdk-beta/packages/nuget/$id/versions?per_page=100" --paginate \
+              --jq ".[] | select(.name == \"$version\") | .id" 2> /dev/null || true)
+            if [ -z "$version_id" ]; then
+              echo "skipped: $id $version is not published"
+              continue
+            fi
+            if gh api -X DELETE "/orgs/wod-sdk-beta/packages/nuget/$id/versions/$version_id" > /dev/null; then
+              echo "deleted: $id $version"
+            else
+              echo "::error::could not delete $id $version"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: ${{ env.BACKEND }}/global.json
 
-      - name: Authenticate to nuget.org (trusted publishing)
+      - name: Authenticate to nuget.org (trusted publishing) # the policy carries the unlist scope
         id: nuget
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: MaxDev
 
-      - name: Unlist
+      - name: Unlist on nuget.org
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
           SELECTION: ${{ inputs.unlist }}
-        # Word splitting is intended: the script validates every token before it touches nuget.org.
+        # The selection splits into tokens without globbing; the script validates every token before it touches nuget.org.
         run: |
-          # shellcheck disable=SC2086
-          bash engineering/scripts/unlist-packages.sh $SELECTION
+          read -r -a selection <<< "$SELECTION"
+          bash engineering/scripts/unlist-packages.sh "${selection[@]}"

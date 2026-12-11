@@ -3,32 +3,32 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Globalization;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Tenants.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Validators;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry; it passes the conformance suite.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
 /// <param name="publisherValidator">The validator of a declared publisher; the publisher rules when omitted.</param>
 /// <param name="sourceValidator">The validator of a declared source; the source rules when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IValidator<PostPublisherSpec>? publisherValidator = null,
-    IValidator<PostSourceSpec>? sourceValidator = null) : IRegistrationBroker, IPostSourceDeclarer
+public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IValidator<ContentPublisherSpec>? publisherValidator = null,
+    IValidator<ContentSourceSpec>? sourceValidator = null) : IRegistrationBroker, IPostSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -42,11 +42,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
     private readonly List<PostPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
 
-    private readonly IValidator<PostPublisherSpec> publisherRules =
-        publisherValidator ?? new FluentValidationAdapter<PostPublisherSpec>([new PostPublisherSpecValidator()]);
+    private readonly IValidator<ContentPublisherSpec> publisherRules =
+        publisherValidator ?? new FluentValidationAdapter<ContentPublisherSpec>([new ContentPublisherSpecValidator()]);
 
-    private readonly IValidator<PostSourceSpec> sourceRules =
-        sourceValidator ?? new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+    private readonly IValidator<ContentSourceSpec> sourceRules =
+        sourceValidator ?? new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -181,8 +181,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
         var spec = registration.Spec;
         var name = spec.Name.Trim();
-        if (name is { Length: 0 or > PostSourceConstants.MaxNameLength })
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{PostSourceConstants.MaxNameLength} characters."));
+        if (name is { Length: 0 or > ContentSourceConstants.MaxNameLength })
+            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{ContentSourceConstants.MaxNameLength} characters."));
         if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
             return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared post source reads inside robots.txt: its robots policy is obey."));
         if (!SeededRetentionClasses.Contains(registration.RetentionClass))
@@ -193,11 +193,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
         lock (gate)
         {
-            if (publishers.Find(item => item.Key == spec.PostPublisherKey) is not { } publisher)
-                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.PostPublisherKey));
+            if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
+                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.ContentPublisherKey.Value));
 
-            if (sources.Any(source => source.Key == spec.Key))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key));
+            if (sources.Any(source => source.Key == spec.Key.Value))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key.Value));
             if (sources.Any(source => source.Type == spec.Type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
 
@@ -205,7 +205,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
-                Key = spec.Key,
+                Key = spec.Key.Value,
                 Type = spec.Type,
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
@@ -289,14 +289,14 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
     }
 
     /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default)
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         if (publisherRules.Validate(spec) is { } error)
             return Fail<PostPublisherModel>(error);
 
         lock (gate)
         {
-            var existing = publishers.Find(publisher => publisher.Key == spec.Key)
+            var existing = publishers.Find(publisher => publisher.Key == spec.Key.Value)
                 ?? publishers.Find(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
 
             if (existing is not null)
@@ -306,7 +306,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
             var publisher = new PostPublisherModel
             {
                 Id = Guid.CreateVersion7(now),
-                Key = spec.Key,
+                Key = spec.Key.Value,
                 Name = spec.Name,
                 Description = spec.Description,
                 IsRegistered = true,

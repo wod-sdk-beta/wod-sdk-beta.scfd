@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Represents a direct page fetch request.</summary>
 public sealed record FetchRequest

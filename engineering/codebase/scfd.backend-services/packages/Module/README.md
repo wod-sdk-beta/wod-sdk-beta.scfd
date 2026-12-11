@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Scfd.Module
+# WoD.Sdk.Beta.Be.Scfd.Module
 
 Form 1 of SCFD: the contract's brokers in the consumer's process, over the consumer's PostgreSQL database. The
 database must be UTF-8 and offer `pg_trgm`; boot refuses it otherwise. The module keeps its own Npgsql data source
@@ -6,7 +6,7 @@ database must be UTF-8 and offer `pg_trgm`; boot refuses it otherwise. The modul
 tables (schema `scfd`, `Migrations/migrations.md` § Schema) sit beside the consumer's without touching them.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Module --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Module --prerelease
 ```
 
 ```csharp

@@ -2,9 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Drains the post-tags queue while tagging is on and the host's engine worker is enabled.</summary>
 internal sealed class PostTagsWorker(

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.pipelines</c>.</summary>
 internal sealed class PipelineEntity

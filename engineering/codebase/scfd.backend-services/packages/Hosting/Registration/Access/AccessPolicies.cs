@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Holds the authorization policies beside the one-per-scope policies, which take the scope's name.</summary>
 public static class AccessPolicies

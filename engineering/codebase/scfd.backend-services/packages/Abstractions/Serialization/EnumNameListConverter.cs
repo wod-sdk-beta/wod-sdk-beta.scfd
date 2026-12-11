@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+namespace WoD.Sdk.Beta.Be.Scfd.Serialization;
 
 /// <summary>Reads and writes a list of enum values by their camelCase member names, one name per element.</summary>
 /// <remarks>A name reads in any case; a number, an unknown name or several names in one element is refused.</remarks>

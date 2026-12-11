@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one stage in a source section.</summary>
 /// <param name="Type">The stage's work kind.</param>

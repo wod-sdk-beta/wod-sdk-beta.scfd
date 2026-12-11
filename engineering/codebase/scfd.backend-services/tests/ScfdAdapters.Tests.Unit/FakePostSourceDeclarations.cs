@@ -1,10 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
 namespace ScfdAdapters.Tests.Unit;
 
@@ -18,7 +18,7 @@ internal sealed class FakePostSourceDeclarations(FakeRegistrationBroker registry
     internal Func<PostSourceRegistration, PostSourceRegistration>? Rewrite { get; init; }
 
     /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(PostPublisherSpec spec, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
         registry.DeclarePostPublisherAsync(spec, cancellationToken);
 
     /// <inheritdoc />
@@ -29,8 +29,8 @@ internal sealed class FakePostSourceDeclarations(FakeRegistrationBroker registry
         var error = RegistrationRules.ValidateDeclaredPostSource(declaration);
 
         if (error is null && await registry.ListPostPublishersAsync(cancellationToken) is Result<IReadOnlyList<PostPublisherModel>>.Success { Value: var publishers }
-            && !publishers.Any(publisher => publisher.Key == declaration.Spec.PostPublisherKey))
-            error = RegistrationRules.PublisherNotDeclared(declaration.Spec.Key, declaration.Spec.PostPublisherKey);
+            && !publishers.Any(publisher => publisher.Key == declaration.Spec.ContentPublisherKey.Value))
+            error = RegistrationRules.PublisherNotDeclared(declaration.Spec.Key.Value, declaration.Spec.ContentPublisherKey.Value);
 
         if (error is not null)
             return Result<PostSourceModel>.Fail(error);

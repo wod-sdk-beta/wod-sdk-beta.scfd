@@ -1,14 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
-using static WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourcePostFilterKeys;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using static WoD.Sdk.Beta.Be.Scfd.Sources.PostSourcePostFilterKeys;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Applies the general filter set to a source's Posts and retains one page in the requested order.</summary>
 public sealed class PostSourcePostQuerySelection

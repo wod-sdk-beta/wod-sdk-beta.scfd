@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 /// <summary>Refers to when a post's subject happens relative to its publication.</summary>
 public enum PostTimeframeType

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 public sealed partial class OlxCaptureReader
 {

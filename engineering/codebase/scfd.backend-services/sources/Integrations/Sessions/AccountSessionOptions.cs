@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 
 /// <summary>Describes an existing approved account session; the application never signs in or creates one.</summary>
 public sealed class AccountSessionOptions

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Http.Auth.OAuth2ClientCredentials;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Http.Auth.OAuth2ClientCredentials;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client;
+namespace WoD.Sdk.Beta.Be.Scfd.Client;
 
 /// <summary>Points every SCFD broker's HTTP client at the service root and attaches its credential.</summary>
 internal static class ScfdHttp

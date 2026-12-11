@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents the registration details of a tenant.</summary>
 public sealed record TenantRegistration

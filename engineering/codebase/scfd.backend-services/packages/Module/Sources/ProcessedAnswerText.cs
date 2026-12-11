@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
 /// <summary>Reads the enum names of a processed row and the fields of a stored extraction answer.</summary>
 internal static class ProcessedAnswerText

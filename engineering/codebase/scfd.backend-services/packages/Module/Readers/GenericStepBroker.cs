@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Fetches one direct web step, selects a parser and reports refusal or link evidence unchanged.</summary>
 public sealed class GenericStepBroker : IStepBroker

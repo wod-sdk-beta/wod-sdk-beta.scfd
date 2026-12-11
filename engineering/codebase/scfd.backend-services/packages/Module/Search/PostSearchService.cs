@@ -1,13 +1,13 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Paging.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed partial class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, TimeProvider time,
     IRegistrationBroker registry) : IPostSearchService

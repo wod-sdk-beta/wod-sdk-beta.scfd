@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>Declarative validators for the publisher, source and category declarations a registry supplies.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\SocialMedia\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="..\SocialMedia\Validation\WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation.csproj" />
+    <ProjectReference Include="..\..\..\validation\packages\Formats\WoD.Sdk.Beta.Be.Validation.Formats.csproj" />
+  </ItemGroup>
+
+</Project>

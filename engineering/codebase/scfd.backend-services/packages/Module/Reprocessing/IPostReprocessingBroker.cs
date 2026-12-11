@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Gives operators control over the AI passes: re-runs, their progress and eval sets.</summary>
 /// <remarks>Re-runs queue through the passes' own work queue; nothing here calls a model.</remarks>

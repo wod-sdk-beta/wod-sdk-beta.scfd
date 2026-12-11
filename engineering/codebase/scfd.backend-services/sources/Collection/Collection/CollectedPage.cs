@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents what a collector made of one page: the reader's result or the stopping outcome.</summary>
 public sealed record CollectedPage

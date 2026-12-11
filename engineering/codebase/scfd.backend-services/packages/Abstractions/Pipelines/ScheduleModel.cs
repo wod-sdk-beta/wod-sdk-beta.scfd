@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents a stored schedule row of a pipeline.</summary>
 public sealed record ScheduleModel

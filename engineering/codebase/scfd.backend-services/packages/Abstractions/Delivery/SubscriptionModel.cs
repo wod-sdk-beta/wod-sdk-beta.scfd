@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Represents a tenant's interest (channel, tags, keywords or selector) with its own event log.</summary>
 public sealed record SubscriptionModel

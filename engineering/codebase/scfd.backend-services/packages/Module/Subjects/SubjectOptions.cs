@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Holds the settings for subject resolution.</summary>
 /// <remarks>Queueing and the worker need <see cref="Enabled"/>; the operator verbs work either way.</remarks>

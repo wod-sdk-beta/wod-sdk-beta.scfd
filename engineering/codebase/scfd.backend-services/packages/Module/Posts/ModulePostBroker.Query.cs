@@ -3,17 +3,17 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 internal sealed partial class ModulePostBroker
 {
@@ -105,7 +105,7 @@ internal sealed partial class ModulePostBroker
         var extractionSources = new Dictionary<string, FieldSource>();
         foreach (var (linkId, envelope) in readings)
         {
-            var json = JsonSerializer.SerializeToElement(envelope, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
+            var json = JsonSerializer.SerializeToElement(envelope, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
             foreach (var field in json.EnumerateObject())
             {
                 if (field.Name == "fieldSources" || values.ContainsKey(field.Name) || !HasValue(field.Value)) continue;
@@ -118,7 +118,7 @@ internal sealed partial class ModulePostBroker
                         extractionSources[qualifier] = qualifierPostSource;
             }
         }
-        values["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
+        values["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
         return (StoreJson.Read(StoreJson.Write(values), readings[0].Envelope), provenance);
     }
 

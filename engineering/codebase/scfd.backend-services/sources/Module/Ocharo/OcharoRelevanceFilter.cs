@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Selects what <see cref="OcharoFashionFilter"/> selects, plus events the model tagged as fashion.</summary>
 /// <remarks>The key stays <see cref="FilterKey"/>, which stored subscriptions reference.</remarks>

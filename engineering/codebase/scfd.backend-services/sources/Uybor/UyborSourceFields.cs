@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Uybor;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Represents the native fields of a Uybor Tashkent apartment ad.</summary>
 /// <remarks>Retains provider codes for operation, currency, repair, foundation and room.</remarks>

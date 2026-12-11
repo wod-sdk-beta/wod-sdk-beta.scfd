@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
 
 namespace Scfd.RealEstate.Api.RealEstate.Models;
 

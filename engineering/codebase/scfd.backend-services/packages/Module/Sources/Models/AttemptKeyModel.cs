@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 
 /// <summary>Represents the key of one answer's attempt: the inference log's subject and the attempt's id.</summary>
 internal sealed record AttemptKeyModel

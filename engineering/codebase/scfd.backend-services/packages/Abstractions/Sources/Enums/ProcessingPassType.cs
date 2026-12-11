@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 /// <summary>Refers to the model pass over a post.</summary>
 public enum ProcessingPassType

@@ -1,14 +1,15 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
-using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
+using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
@@ -78,7 +79,7 @@ public sealed class OcharoPostPublisherRuleTests
         var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         Guid postSourceId = setup.PostSources[0].PostSourceId;
 
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "operators_own_publisher", Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
+        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("operators_own_publisher"), Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
         Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));
         Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
@@ -129,7 +130,7 @@ public sealed class OcharoPostPublisherRuleTests
     public async Task Setup_keys_a_publisher_by_its_registry_id_and_reuses_the_key_under_any_name()
     {
         var registry = new FakeRegistrationBroker();
-        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = "afisha", Name = "Our Afisha", Description = "Our event listings." }));
+        var kept = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Our Afisha", Description = "Our event listings." }));
 
         Value(await Provisioner(registry).EnsureAsync(postPublisherIds: ["afisha", "caex"]));
 

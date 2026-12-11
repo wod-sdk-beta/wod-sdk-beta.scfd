@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Scfd.RealEstate.Api.RealEstate.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
+using WoD.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace Scfd.RealEstate.Api.RealEstate.Controllers;
 

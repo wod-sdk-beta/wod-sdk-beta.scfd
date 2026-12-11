@@ -14,8 +14,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../sources/Module/WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
-    <ProjectReference Include="../../packages/Testing/WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="../../sources/Module/WoD.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
+    <ProjectReference Include="../../packages/Testing/WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,12 +28,12 @@
 
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 
 </Project>

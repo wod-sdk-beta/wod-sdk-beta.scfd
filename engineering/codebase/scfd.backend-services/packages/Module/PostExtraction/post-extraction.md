@@ -1,13 +1,13 @@
 # PostExtraction/
 
-Layer 2 extraction (wow-two-ws `ideas/scfd-entity-model.md` build plan step B): a post whose done `post-tags` answer
+Layer 2 extraction (wod-ws `ideas/scfd-entity-model.md` build plan step B): a post whose done `post-tags` answer
 matches a wanted (subject type, domain) pair gets its fields parsed into one canonical shape per subject type, with a
 verbatim quote behind every date, price and rental term. The subject layer (step C) reads the stored answers; the post
 takes only an `extract-event` answer's format, as its `formatType`, and an estimated date.
 
 | Implements | Over |
 |---|---|
-| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (subject type × domain) pairs) | the shared AI contract `WoW2.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
+| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (subject type × domain) pairs) | the shared AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
 
 - Owns: `scfd.post_extractions` and the `extract-event` / `extract-listing` kinds of `scfd.post_work` (013).
 - Demand: `Scfd:Processing:Extraction:Wanted` lists `{ subjectType, domain }` pairs (`event` + `style-fashion`,

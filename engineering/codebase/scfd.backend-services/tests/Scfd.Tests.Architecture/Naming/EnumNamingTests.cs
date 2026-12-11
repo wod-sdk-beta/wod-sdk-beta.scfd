@@ -5,7 +5,7 @@ namespace Scfd.Tests.Architecture.Naming;
 /// <summary>Every SCFD enum ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or <c>Method</c>.</summary>
 public sealed class EnumNamingTests
 {
-    private const string ScfdAssemblyPattern = "WoW.Two.Sdk.Beta.Be.Scfd*.dll";
+    private const string ScfdAssemblyPattern = "WoD.Sdk.Beta.Be.Scfd*.dll";
 
     private static readonly string[] Suffixes = ["Type", "Status", "Level", "Method"];
 

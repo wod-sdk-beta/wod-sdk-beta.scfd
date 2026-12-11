@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Anons;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 internal static partial class AnonsEventProjector
 {

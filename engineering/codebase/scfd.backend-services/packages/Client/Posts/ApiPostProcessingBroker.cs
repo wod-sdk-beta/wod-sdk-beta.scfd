@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Posts;
 
 /// <summary>Reads capture processing evidence through the authenticated service.</summary>
 internal sealed class ApiPostProcessingBroker(HttpClient http) : IPostProcessingBroker

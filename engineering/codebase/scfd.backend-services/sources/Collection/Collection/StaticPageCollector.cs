@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one page with a direct, paced fetch, then the reader and the shell check.</summary>
 /// <remarks>Never runs a script; a JavaScript-only shell ends as <c>RenderRequired</c>.</remarks>

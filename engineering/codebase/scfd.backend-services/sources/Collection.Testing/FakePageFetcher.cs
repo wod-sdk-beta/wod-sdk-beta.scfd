@@ -1,8 +1,8 @@
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 /// <summary>Answers fetches from registered pages in memory; an unknown URL is a <c>404</c>.</summary>
 /// <remarks>It honours the destination policy and records every request; it applies no robots and no pace.</remarks>

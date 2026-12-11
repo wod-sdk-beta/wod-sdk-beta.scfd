@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 namespace Scfd.Tests.Unit.Store;
 

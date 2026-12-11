@@ -1,7 +1,7 @@
 using Cronos;
-using WoW.Two.Sdk.Beta.Be.Foundation.Time.Parsers;
+using WoD.Sdk.Beta.Be.Foundation.Time.Parsers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Reads the cron expressions of pipeline schedules: five fields, or six with seconds.</summary>
 internal static class ScheduleCron

@@ -11,7 +11,7 @@ commit=0123456789012345678901234567890123456789
 
 setup() { # setup <folder> <assembly>: a throwaway repository whose one packable project is <folder>/<assembly>.csproj
   assembly=$2
-  id=${assembly/WoW.Two.Sdk./WoW2.Sdk.}
+  id=${assembly}
   repo="$fixture/$assembly/repo"
   artifacts="$fixture/$assembly/artifacts"
   content="$fixture/$assembly/content"
@@ -59,167 +59,213 @@ rejects() { # rejects <expected error> <label>: the packed fixture fails with th
   echo "ok   $2"
 }
 
-setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
+setup packages/Module WoD.Sdk.Beta.Be.Scfd.Module
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
 accepts 'independent Identity.Auth version is not an SCFD family dependency'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=11.0.0-beta"
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'mismatched SCFD family dependency is rejected'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=11.0.0-beta"
-rejects "a family dependency is not at $version" 'mismatched Sources family dependency is rejected'
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'mismatched ECA family dependency is rejected'
 
-pack "WoW2.Sdk.Beta.Be=11.0.0-beta" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "WoD.Sdk.Beta.Be=11.0.0-beta" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects "be sdk floor is not the pin $core" 'mismatched core dependency is rejected'
 
-setup sources/Collection WoW.Two.Sdk.Beta.Be.Scfd.Collection
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'a Sources package on the core and its own family is accepted'
+setup sources/Collection WoD.Sdk.Beta.Be.Scfd.Collection
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'a Collection package on the core and the ECA contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
-rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Sources or Collection package on an SCFD engine package is rejected'
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Collection package on an SCFD engine package is rejected'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"
-rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Sources or Collection package on the Delivery family is rejected'
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"
+rejects 'a Sources or Collection package depends on an SCFD engine package' 'a Collection package on the Delivery family is rejected'
 
-setup sources/Collection.Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'the Collection contract on the kernel and the Sources contract is accepted'
+setup sources/Collection.Abstractions WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'the Collection contract on the kernel and the ECA contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
 rejects 'the contract depends on more than its allowed contracts' 'the Collection contract on the Files abstractions is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a Sources or Collection package depends on an SCFD engine package' 'the Collection contract on an SCFD engine package is rejected'
 
-setup sources/Collection.Testing WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing
-pack "WoW2.Sdk.Beta.Be.Testing=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'the Collection test kit on the SDK test kit and the Collection and Sources contracts is accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'the Collection contract on a mismatched ECA contract is rejected'
 
-setup sources/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
-accepts 'the Sources contract on the kernel and Files abstractions is accepted'
+setup sources/Collection.Testing WoD.Sdk.Beta.Be.Scfd.Collection.Testing
+pack "WoD.Sdk.Beta.Be.Testing=$core" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'the Collection test kit on the SDK test kit and the Collection and ECA contracts is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Files.Client=11.0.2-beta"
-rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Files client is rejected'
+setup to-extract/eca/packages/Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
+accepts 'the ECA contract on the kernel and Files abstractions is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
-rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on a third-party package is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Files.Client=11.0.2-beta"
+rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on the Files client is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Aggregates=$version"
-rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Sources aggregates is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
+rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on a third-party package is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
-rejects 'the contract depends on more than its allowed contracts' 'the Sources contract on the Collection contract is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Aggregates=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on the ECA aggregates is rejected'
 
-setup sources/Aggregates WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Data.Abstractions=$core" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'the Sources aggregates on the contract, the kernel and the data abstractions are accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA contract on the Collection contract is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
-rejects 'the Sources aggregates depend on more than their allowed packages' 'the Sources aggregates on a Sources implementation are rejected'
+setup to-extract/eca/packages/Aggregates WoD.Sdk.Beta.Be.Eca.Aggregates
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'the ECA aggregates on the contract, the kernel and the data abstractions are accepted'
 
-setup packages/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Abstractions
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'the SCFD contract on the kernel, its Domain and the Sources contract is accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
+rejects 'the ECA aggregates depend on more than their allowed packages' 'the ECA aggregates on a Collection implementation are rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
-rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Sources implementation is rejected'
+setup packages/Abstractions WoD.Sdk.Beta.Be.Scfd.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'the SCFD contract on the kernel, its Domain and the ECA contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
-accepts 'the SCFD contract on the kernel, its Domain, the Sources contract and the Collection contract is accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the SCFD contract on a Collection implementation is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"
-accepts 'the SCFD contract on the kernel, its Domain, the Sources contract and the Delivery contract is accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+accepts 'the SCFD contract on the kernel, its Domain, the ECA contract and the Collection contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Domain=$version" \
-  "WoW2.Sdk.Beta.Be.Scfd.Delivery.Abstractions=11.0.0-beta"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions=$version"
+accepts 'the SCFD contract on the kernel, its Domain, the ECA contract and the Delivery contract is accepted'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'a mismatched Delivery dependency is rejected'
 
-setup delivery/Abstractions WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Abstractions
+setup delivery/Abstractions WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions
 pack
 accepts 'the Delivery contract with no dependency is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-accepts 'the Delivery contract on the kernel and the Sources contract is accepted'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+accepts 'the Delivery contract on the kernel and the ECA contract is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a Delivery package depends on an SCFD engine package' 'the Delivery contract on an SCFD engine package is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Collection=$version"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects 'the contract depends on more than its allowed contracts' 'the Delivery contract on the Collection edge is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=11.0.0-beta"
-rejects "a family dependency is not at $version" 'a mismatched Sources dependency on the Delivery contract is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'a mismatched ECA dependency on the Delivery contract is rejected'
 
-setup to-extract/social-media/packages/Abstractions WoW.Two.Sdk.Beta.Be.SocialMedia.Abstractions
+setup to-extract/eca/packages/SocialMedia/Abstractions WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions
 pack
 accepts 'the social media constants package with no dependency is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core"
+pack "WoD.Sdk.Beta.Be.Abstractions=$core"
 accepts 'a social media package on the kernel is accepted'
 
-pack "WoW2.Sdk.Beta.Be.Abstractions=$core" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on a Sources package is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on an ECA package is rejected'
 
-pack "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a social media package depends on more than the kernel and its own packages' 'a social media package on an SCFD package is rejected'
 
 pack "FluentValidation=12.2.0"
 rejects 'a social media package depends on more than the kernel and its own packages' 'a social media contract on FluentValidation is rejected'
 
-setup packages/Module WoW.Two.Sdk.Beta.Be.Scfd.Module
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version"
+setup packages/Module WoD.Sdk.Beta.Be.Scfd.Module
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
 accepts 'an SCFD package on the social media package at the release version is accepted'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=11.0.0-beta"
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=11.0.0-beta"
 rejects "a social media dependency is not at $version" 'a mismatched social media dependency is rejected'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.Validation.Formats=$version"
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Validation.Formats=$version"
 accepts 'an SCFD package on the validation package at the release version is accepted'
 
-pack "WoW2.Sdk.Beta.Be=$core" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoW2.Sdk.Beta.Be.Validation.Formats=11.0.0-beta"
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Validation.Formats=11.0.0-beta"
 rejects "a validation dependency is not at $version" 'a mismatched validation dependency is rejected'
 
-setup to-extract/validation/packages/Formats WoW.Two.Sdk.Beta.Be.Validation.Formats
+setup to-extract/validation/packages/Formats WoD.Sdk.Beta.Be.Validation.Formats
 pack "FluentValidation=12.2.0"
 accepts 'the validation package on FluentValidation alone is accepted'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Abstractions=$core"
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Abstractions=$core"
 accepts 'a validation package on FluentValidation and the kernel is accepted'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on a Sources package is rejected'
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on an ECA package is rejected'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on an SCFD package is rejected'
 
 pack "FluentValidation=12.2.0" "Microsoft.Extensions.Options=10.0.0"
 rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on another third-party package is rejected'
 
-setup to-extract/social-media/packages/Validation WoW.Two.Sdk.Beta.Be.SocialMedia.Validation
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version"
+setup to-extract/eca/packages/SocialMedia/Validation WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
 accepts 'the social media validation package on FluentValidation and the social media contract is accepted'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=11.0.0-beta"
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=11.0.0-beta"
 rejects "a social media dependency is not at $version" 'a mismatched social media contract dependency is rejected'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions=$version"
-rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on a Sources package is rejected'
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
+rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on an ECA package is rejected'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "WoW2.Sdk.Beta.Be.Scfd.Abstractions=$version"
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on an SCFD package is rejected'
 
-pack "FluentValidation=12.2.0" "WoW2.Sdk.Beta.Be.SocialMedia.Abstractions=$version" "Microsoft.Extensions.Options=10.0.0"
+pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" "Microsoft.Extensions.Options=10.0.0"
 rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on another third-party package is rejected'
+
+setup to-extract/eca/packages/Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
+accepts 'the ECA contract on the kernel and the social media contract is accepted'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=11.0.0-beta"
+rejects "a social media dependency is not at $version" 'a mismatched social media dependency on the ECA contract is rejected'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA contract on an SCFD package is rejected'
+
+setup to-extract/eca/packages/Aggregates WoD.Sdk.Beta.Be.Eca.Aggregates
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'a mismatched ECA contract dependency on the ECA aggregates is rejected'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'the ECA aggregates depend on more than their allowed packages' 'the ECA aggregates on an SCFD package are rejected'
+
+setup to-extract/eca/packages/Validation WoD.Sdk.Beta.Be.Eca.Validation
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation=$version" "WoD.Sdk.Beta.Be.Validation.Formats=$version"
+accepts 'the ECA validators on the kernel, the ECA contract and the social media and validation packages are accepted'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'a mismatched ECA contract dependency on the ECA validators is rejected'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA validators on an SCFD package are rejected'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA validators on the Collection contract are rejected'
+
+setup sources/Olx WoD.Sdk.Beta.Be.Scfd.Sources.Olx
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
+accepts 'the OLX source on the ECA contract and the Collection packages is accepted'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'a Sources or Collection package depends on an SCFD engine package' 'the OLX source on an SCFD engine package is rejected'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta" "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
+rejects "a family dependency is not at $version" 'a mismatched ECA dependency on the OLX source is rejected'

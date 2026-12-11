@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Represents a subscription backfill's <c>post.new</c> event.</summary>
 /// <param name="Post">The post revision the event carries.</param>

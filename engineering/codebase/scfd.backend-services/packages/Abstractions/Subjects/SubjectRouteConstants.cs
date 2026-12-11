@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Holds the subject routes, their query parameters and limits, shared by service and client.</summary>
 public static class SubjectRouteConstants

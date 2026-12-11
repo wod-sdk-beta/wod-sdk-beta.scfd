@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Client.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 
 /// <summary>Registers the post, delivery and selector preview HTTP forms under the SCFD client's endpoint.</summary>
 public static class ScfdDataClientServiceCollectionExtensions

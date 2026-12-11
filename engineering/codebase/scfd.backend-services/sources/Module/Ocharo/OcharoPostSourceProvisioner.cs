@@ -1,19 +1,20 @@
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Explicitly registers reviewed channels; existing operator settings are preserved.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Module/module.md</c>.</remarks>
@@ -123,7 +124,7 @@ public sealed class OcharoPostSourceProvisioner
                     if (!publishers.Exists(item => item.Key == publisher.Id))
                         publishers.Add(Value(await declarations.DeclarePostPublisherAsync(new()
                         {
-                            Key = publisher.Id,
+                            Key = new OrganizationKey(publisher.Id),
                             Name = publisher.Name,
                             Description = publisher.Description,
                             Logo = PostPublisherLogoResources.Load(publisher.Id),
@@ -363,11 +364,11 @@ public sealed class OcharoPostSourceProvisioner
     /// <param name="channel">The channel.</param>
     /// <param name="profile">The channel's collection profile.</param>
     /// <param name="address">The source's address.</param>
-    internal static PostSourceSpec SpecOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
+    internal static ContentSourceSpec SpecOf(OcharoPostPublisher publisher, OcharoPostSourceChannel channel,
         OcharoPostSourceRegistry.CollectionProfile profile, Uri address) => new()
     {
-        Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
-        PostPublisherKey = publisher.Id,
+        Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
+        ContentPublisherKey = new OrganizationKey(publisher.Id),
         Name = channel.DisplayName ?? DisplayName(profile, address),
         Type = profile.Type,
         Url = address,
@@ -377,7 +378,7 @@ public sealed class OcharoPostSourceProvisioner
     /// <summary>Builds the declaration specification of a route's source.</summary>
     /// <param name="route">The collection route.</param>
     /// <returns>The specification, or none when the channel's seed is no address for its profile.</returns>
-    internal static PostSourceSpec? SpecOf(OcharoPostSourceRegistry.CollectionRoute route) =>
+    internal static ContentSourceSpec? SpecOf(OcharoPostSourceRegistry.CollectionRoute route) =>
         OcharoPostSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
             ? SpecOf(route.PostPublisher, route.Channel, route.Profile, address) : null;
 
@@ -385,8 +386,8 @@ public sealed class OcharoPostSourceProvisioner
     /// <param name="sources">The stored sources.</param>
     /// <param name="spec">The specification.</param>
     /// <returns>The source, or none when the registry has not declared it yet.</returns>
-    internal static PostSourceModel? FindPostSource(IReadOnlyCollection<PostSourceModel> sources, PostSourceSpec spec) =>
-        sources.FirstOrDefault(item => item.Key == spec.Key)
+    internal static PostSourceModel? FindPostSource(IReadOnlyCollection<PostSourceModel> sources, ContentSourceSpec spec) =>
+        sources.FirstOrDefault(item => item.Key == spec.Key.Value)
         ?? sources.FirstOrDefault(item => item.Type == spec.Type && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
         ?? (spec.Type == PostSourceType.Web
             ? sources.FirstOrDefault(item => item.Type == PostSourceType.Web && item.ReadMethod == spec.ReadMethod

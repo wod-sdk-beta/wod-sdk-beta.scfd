@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
-using WoW.Two.Sdk.Beta.Be.Ai.Hosting;
-using WoW.Two.Sdk.Beta.Be.Ai.Hosting.Access;
-using WoW.Two.Sdk.Beta.Be.Ai.Module;
+using WoD.Sdk.Beta.Be.Ai.Hosting;
+using WoD.Sdk.Beta.Be.Ai.Hosting.Access;
+using WoD.Sdk.Beta.Be.Ai.Module;
 
 namespace Scfd.Api.Configurations;
 

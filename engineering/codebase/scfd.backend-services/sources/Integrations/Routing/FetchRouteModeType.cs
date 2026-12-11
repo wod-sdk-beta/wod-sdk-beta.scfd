@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 
 /// <summary>Identifies one explicitly chosen route; refusals never select another route automatically.</summary>
 public enum FetchRouteModeType

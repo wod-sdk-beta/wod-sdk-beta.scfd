@@ -6,7 +6,7 @@ using Scfd.Api.Configurations;
 using Scfd.Api.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Api.Media;
 

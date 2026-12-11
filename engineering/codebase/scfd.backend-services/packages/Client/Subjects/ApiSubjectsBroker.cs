@@ -1,14 +1,14 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using System.Globalization;
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Subjects;
 
 /// <summary>Reads subjects and their change feed over the running SCFD service's <c>api/subjects</c> routes.</summary>
 internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker

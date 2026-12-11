@@ -1,6 +1,6 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Capabilities;
 

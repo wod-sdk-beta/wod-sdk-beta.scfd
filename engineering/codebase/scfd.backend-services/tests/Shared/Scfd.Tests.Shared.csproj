@@ -7,12 +7,12 @@
     a tier starts the server.
   -->
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
   </ItemGroup>
 
 </Project>

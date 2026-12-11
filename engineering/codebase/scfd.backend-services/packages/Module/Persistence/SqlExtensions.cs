@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>Extends the SQL capability of a store connection: parameterized commands and the pool lock.</summary>
 internal static class SqlExtensions

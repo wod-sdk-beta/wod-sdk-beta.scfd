@@ -1,12 +1,12 @@
-# wow-two-sdk-beta.scfd — Frontend Development Guidelines
+# wod-sdk-beta.scfd — Frontend Development Guidelines
 
-Defer to `wow-two-ws/conventions/development/frontend/`.
+Defer to `wod-ws/conventions/development/frontend/`.
 
 ## Workspace
 
 - Frontend root: `engineering/codebase/scfd.frontend-services/`; Node `24.11.0` from `.nvmrc`, `pnpm@10.33.2`.
-- `packages/fe-scfd` is `@wow-two-beta/fe-scfd`, published to npm: `./contracts` (the TypeScript mirror of the
-  registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wow-two-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
+- `packages/fe-scfd` is `@wod-sdk-beta/fe-scfd`, published to npm: `./contracts` (the TypeScript mirror of the
+  registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wod-sdk-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
   version; `check:package` enforces it and fails when one of the three exports is missing.
 - `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its
   Overview, Posts, Processed, Pipelines, Runs and Settings tabs; Pipelines; Subjects and one subject; Subscribers;
@@ -15,7 +15,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   beside a 22rem side column (offer, place, capture, revisions); its header links the processed post when one exists,
   and processing answers live only there. Processed uses the same media proportions and
   shows the model's fields and AI brand mark. Event dates and stated event languages sit in the extraction summary. The AI brand mark
-  (`@wow-two-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
+  (`@wod-sdk-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
   latency, tokens and prompt version.
   The processed post page (`/sources/{id}/processed/{postId}`) puts the original title and the post's dates above the
   page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
@@ -43,7 +43,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 
 - The console serves three classes: phone, tablet and desktop. Desktop is primary; phone and tablet adapt it.
 - `AppRoot` declares them once with `provideDeviceTargets([Phone, Tablet, Desktop], TailwindBreakpoints)` from
-  `@wow-two-beta/fe/foundation/device`; the console keeps Tailwind's default breakpoints. `AppFrame` follows the
+  `@wod-sdk-beta/fe/foundation/device`; the console keeps Tailwind's default breakpoints. `AppFrame` follows the
   provided class by itself, so a landscape phone (844 × 390, finger) gets the phone layout with its bottom bar.
 - A script reads the class only through `useDeviceClass()`; never `window.innerWidth` or an ad hoc media query.
 - CSS follows the class through the SDK variants `phone:`, `tablet:`, `desktop:` and their `not-*` wherever the
@@ -52,7 +52,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   overrides of an unattributed base, for the class is set after mount. `sm:`..`2xl:` and container queries stay for
   width-only decisions: column counts, truncation, spacing, a column dropped for room. A test that needs the class
   mounts under the console root (`apps/web/tests/DeviceClass.test.ts`).
-- Verify the three classes at the sets in `wow-two-ws/conventions/development/frontend/shapes/app/responsive/widths-manual.md`
+- Verify the three classes at the sets in `wod-ws/conventions/development/frontend/shapes/app/responsive/widths-manual.md`
   (by hand) and `.../widths-automated.md` (by tests), phone and tablet in both orientations. Wiring:
   `.../responsive/device-class.md`.
 
@@ -296,7 +296,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   pointer.
 - `BackLink` is muted above the page header, names the place it returns to (`Posts of Afisha.uz`, `All subjects`) and
   has a visible focus ring for the keyboard.
-- `CalendarHeatmap` is an SDK extraction candidate: the SDK's `HeatmapCalendarGrid` (`@wow-two-beta/fe/presentation/display`)
+- `CalendarHeatmap` is an SDK extraction candidate: the SDK's `HeatmapCalendarGrid` (`@wod-sdk-beta/fe/presentation/display`)
   copied from `fe-v0.0.77`, with a `tooltip` slot that renders each day as a card and a finger's tap that shows the card,
   held open for its buttons, instead of choosing the day. It is generic, no product term inside; once it looks right it
   moves into the SDK grid and this file goes. The contract and the delta: `CalendarHeatmap.spec.md`.
@@ -648,7 +648,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   and press the tiles; under a coarse pointer each hit area is at least 44px. The group's accessible name comes from
   the caller's `aria-label` or `aria-labelledby`.
 - `ToggleTileGrid` is an SDK extraction candidate (dev-cycle Cycle 1): built here first, generic, and moved to
-  `@wow-two-beta/fe` once the developer approves how it looks.
+  `@wod-sdk-beta/fe` once the developer approves how it looks.
 
 ### Subjects and subscribers
 

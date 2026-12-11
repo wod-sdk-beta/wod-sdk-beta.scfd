@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Checks the five rental terms of <c>extract-listing@2</c>, term by term.</summary>
 /// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>

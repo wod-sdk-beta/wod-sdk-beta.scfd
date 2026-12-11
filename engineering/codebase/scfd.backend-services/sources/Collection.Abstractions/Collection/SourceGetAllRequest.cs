@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents a source catalog read request.</summary>
 public record SourceGetAllRequest
 {
     /// <summary>Gets the registry's external or internal category.</summary>
-    public PostSourceCategoryRefModel? Category { get; init; }
+    public ContentSourceCategoryRefModel? Category { get; init; }
 
     /// <summary>Gets the URL of a catalog view.</summary>
     public Uri? Url { get; init; }

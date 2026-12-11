@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 
 /// <summary>Represents a processed post with its inference attempt references.</summary>
 internal sealed record ProcessedPostModel

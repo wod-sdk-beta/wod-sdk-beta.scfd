@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Executes one step of one adapter — the broker a source adapter implements per step.</summary>
 /// <remarks>Report a challenge, block or rate limit, never retry it; return an outcome instead of throwing.</remarks>

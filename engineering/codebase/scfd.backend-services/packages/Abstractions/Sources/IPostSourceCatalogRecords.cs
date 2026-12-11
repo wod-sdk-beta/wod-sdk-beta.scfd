@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Reads and writes the instance's record of which catalog entries are turned on.</summary>
 /// <remarks>Call it after a successful setup; the record belongs to the instance, not a tenant.</remarks>

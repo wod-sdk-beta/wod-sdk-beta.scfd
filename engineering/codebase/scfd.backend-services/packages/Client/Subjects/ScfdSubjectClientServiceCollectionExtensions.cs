@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Subjects;
 
 /// <summary>Registers the subject reads and change feed under the configured SCFD service endpoint.</summary>
 public static class ScfdSubjectClientServiceCollectionExtensions

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 /// <summary>Reads one format of fetched document — RSS, ICS, JSON-LD, a sitemap, a link card — into captures.</summary>
 /// <remarks>A reader only parses; I/O goes through <c>IPageFetcher</c>, <c>IFetchHostGate</c> or a collector.</remarks>

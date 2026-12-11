@@ -2,8 +2,8 @@ using Scfd.Application.Media.Repositories;
 using Scfd.Application.Media.Models;
 using Scfd.Application.Media.Commands;
 using Scfd.Application.Media.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace Scfd.Infrastructure.Media.Handlers;
 

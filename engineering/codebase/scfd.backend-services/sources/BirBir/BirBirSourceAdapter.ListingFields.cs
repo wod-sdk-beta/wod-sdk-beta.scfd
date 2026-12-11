@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>Maps a BirBir ad's <c>birbir.ad.v1</c> fields to the rental projection; no attributes or seller.</summary>
 public sealed partial class BirBirSourceAdapter : IListingFieldMap

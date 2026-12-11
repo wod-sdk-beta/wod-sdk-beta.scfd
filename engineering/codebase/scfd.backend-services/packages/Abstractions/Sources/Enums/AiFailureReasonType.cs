@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 /// <summary>Refers to why a model pass has no answer.</summary>
 public enum AiFailureReasonType

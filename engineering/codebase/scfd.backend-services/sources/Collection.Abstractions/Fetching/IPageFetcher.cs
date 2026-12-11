@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Fetches public pages directly under shared host pacing, robots and conditional-request policies.</summary>
 public interface IPageFetcher

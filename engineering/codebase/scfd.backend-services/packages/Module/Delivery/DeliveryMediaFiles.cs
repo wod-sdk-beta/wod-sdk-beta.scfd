@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Fills each <c>media[]</c> image's <c>fileRef</c> in a rendered payload with its Files copy's id.</summary>
 /// <remarks>Runs at pull time, since the copy follows storage; an image with no copy keeps null.</remarks>

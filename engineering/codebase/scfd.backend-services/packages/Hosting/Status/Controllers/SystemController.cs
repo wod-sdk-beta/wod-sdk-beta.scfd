@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Status.Models;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Status.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.Queries;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Status.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Status.Controllers;
 
 /// <summary>Exposes system status over HTTP.</summary>
 [ApiController]

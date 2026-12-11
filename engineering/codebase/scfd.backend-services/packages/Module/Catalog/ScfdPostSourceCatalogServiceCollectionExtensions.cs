@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Catalog;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 
 /// <summary>Registers the module's source catalog.</summary>
 public static class ScfdPostSourceCatalogServiceCollectionExtensions

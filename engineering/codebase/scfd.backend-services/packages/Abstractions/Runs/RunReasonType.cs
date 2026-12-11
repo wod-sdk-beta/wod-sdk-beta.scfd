@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Refers to why a run stopped — the first of the three outcome levels.</summary>
 public enum RunReasonType

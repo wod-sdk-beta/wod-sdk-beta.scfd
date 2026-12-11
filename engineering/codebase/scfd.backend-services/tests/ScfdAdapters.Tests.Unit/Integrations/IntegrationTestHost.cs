@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
 namespace ScfdAdapters.Tests.Unit.Integrations;
 

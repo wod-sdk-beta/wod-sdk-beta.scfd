@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps the key of a seeded <c>scfd.check_policies</c> row; the engine reads the policy.</summary>
 internal sealed class CheckPolicyEntity

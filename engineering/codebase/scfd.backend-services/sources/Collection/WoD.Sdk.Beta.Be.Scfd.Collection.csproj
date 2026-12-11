@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The registry-neutral, store-less collection edge: fetching (robots, pacing, decoding, metering), the in-memory host
+    store and AddSourceCollection. It references the Sources and Collection contracts and core alone, never an SCFD project
+    (engineering/development/sources-family.md); SCFD plugs its PostgreSQL host repository in through IFetchHostRepository.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd.Collection</RootNamespace>
+    <Description>Sources collection edge: direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository and AddSourceCollection, free of any registry or SCFD store.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\Collection.Abstractions\WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
+  </ItemGroup>
+  <!-- The seams live in Scfd.Collection.Abstractions, on the same namespace root; the Collection types name them
+       without a using each. -->
+  <ItemGroup>
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Challenges" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Readers" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Collection.Tests.Unit" />
+  </ItemGroup>
+</Project>

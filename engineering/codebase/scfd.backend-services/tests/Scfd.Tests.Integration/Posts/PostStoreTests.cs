@@ -1,11 +1,11 @@
 using System.Text;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Posts;
 
@@ -301,8 +301,8 @@ public sealed class PostStoreTests
         listed.Select(post => post.Id).Should().Equal(ids[2], ids[1], ids[0]);
         listed.Should().OnlyContain(post => post.Links.Count == 3);
         listed[2].Links.Single(link => link.PostSourceId == host.PostSourceId).CheckCount.Should().Be(1);
-        System.Text.Json.JsonSerializer.Serialize(listed, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
-            .Should().Be(System.Text.Json.JsonSerializer.Serialize(single, WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
+        System.Text.Json.JsonSerializer.Serialize(listed, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default)
+            .Should().Be(System.Text.Json.JsonSerializer.Serialize(single, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
                 "the list reads each post, its links and their order as the single read does");
         PostHost.Value(await host.Posts.ListPostsAsync(limit: 2)).Select(post => post.Id).Should().Equal(ids[2], ids[1]);
     }

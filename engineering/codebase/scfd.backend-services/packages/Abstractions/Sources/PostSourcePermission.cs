@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to the operator's switch on collecting a source; the stricter of source and host wins.</summary>
 public enum PostSourcePermission

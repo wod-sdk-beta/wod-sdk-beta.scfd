@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Holds the public post routes shared by the service and HTTP client.</summary>
 public static class PostRouteConstants

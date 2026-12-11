@@ -1,18 +1,19 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
 /// <summary>A source address is validated strictly and never rewritten: only a type's exact form passes.</summary>
 public sealed class PostSourceUrlTests
 {
-    private readonly IValidator<PostSourceSpec> validator =
-        new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+    private readonly IValidator<ContentSourceSpec> validator =
+        new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
     [Theory]
     [InlineData(PostSourceType.Web, "https://mstar.uz/")]
@@ -86,7 +87,7 @@ public sealed class PostSourceUrlTests
     public void Validate_ShouldRefuse_WhenTheAddressIsOverTheLengthLimitMeasuredOnTheOneString()
     {
         const string root = "https://mstar.uz/";
-        var atLimit = new Uri(root.PadRight(PostSourceConstants.MaxUrlLength, 'p'));
+        var atLimit = new Uri(root.PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
 
         validator.Validate(Spec(PostSourceType.Web, atLimit)).Should().BeNull();
         AssertRefused(validator.Validate(Spec(PostSourceType.Web, new Uri(atLimit.AbsoluteUri + "p"))));
@@ -145,6 +146,8 @@ public sealed class PostSourceUrlTests
         spec.ReadMethod.Should().Be(PostSourceReadMethod.Sitemap);
         spec.Url.AbsoluteUri.Should().Be("https://mstar.uz/");
         spec.Name.Should().Be("mstar.uz");
+        spec.Key.Should().Be(new ContentSourceKey("mstar_uz_source"));
+        spec.ContentPublisherKey.Should().Be(new OrganizationKey("mstar_uz"));
     }
 
     [Fact]
@@ -204,10 +207,10 @@ public sealed class PostSourceUrlTests
         build.Should().Throw<ArgumentException>();
     }
 
-    private static PostSourceSpec Spec(PostSourceType type, Uri url) => new()
+    private static ContentSourceSpec Spec(PostSourceType type, Uri url) => new()
     {
-        Key = "mstar_uz_source",
-        PostPublisherKey = "mstar_uz",
+        Key = new ContentSourceKey("mstar_uz_source"),
+        ContentPublisherKey = new OrganizationKey("mstar_uz"),
         Name = "Mstar",
         Type = type,
         Url = url,
@@ -217,6 +220,6 @@ public sealed class PostSourceUrlTests
     private static void AssertRefused(ValidationError? error)
     {
         error.Should().NotBeNull();
-        error!.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(PostSourceSpec.Url));
+        error!.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(ContentSourceSpec.Url));
     }
 }

@@ -1,8 +1,8 @@
-# WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions
+# WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions
 
 The registry-neutral Collection contract used by registry libraries, readers, the collection edge and SCFD: the seams a
-registry read runs through and the captures it returns. It references `WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions` and
-`WoW2.Sdk.Beta.Be.Abstractions`; the Sources contract knows nothing of it.
+registry read runs through and the captures it returns. It references `WoD.Sdk.Beta.Be.Eca.Abstractions` and
+`WoD.Sdk.Beta.Be.Abstractions`; the Sources contract knows nothing of it.
 
 | Namespace | Holds |
 |---|---|
@@ -73,5 +73,5 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
   answers a JavaScript shell, never a challenge, block or rate limit.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions --prerelease
 ```

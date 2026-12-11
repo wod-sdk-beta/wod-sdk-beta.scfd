@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Sources;
 
 /// <summary>Registers the console's Sources reads under the configured SCFD service endpoint.</summary>
 public static class ScfdPostSourceClientServiceCollectionExtensions

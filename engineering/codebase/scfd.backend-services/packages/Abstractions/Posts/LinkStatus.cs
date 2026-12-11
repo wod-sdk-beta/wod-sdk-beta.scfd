@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
 /// <summary>Refers to one link's state; it moves only on authoritative negatives from an available source.</summary>
 public enum LinkStatus

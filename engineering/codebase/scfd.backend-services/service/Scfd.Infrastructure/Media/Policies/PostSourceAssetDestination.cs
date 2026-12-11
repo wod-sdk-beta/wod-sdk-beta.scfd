@@ -1,5 +1,5 @@
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Infrastructure.Media.Policies;
 

@@ -2,12 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Stores catalog checkpoints and listing identities beyond the lifetime of a run.</summary>
 internal static class PostgresDiscoveryRepository
@@ -200,7 +200,7 @@ internal static class PostgresDiscoveryRepository
             {
                 StepKey = step, Target = candidate.Url,
                 Payload = JsonSerializer.SerializeToElement(new { discoveryId = candidate.Id, candidate.Revision, externalKey = candidate.ExternalKey },
-                    WoW.Two.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
+                    WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
             };
             if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResultType.Enqueued)
                 await connection.ExecuteAsync(transaction,

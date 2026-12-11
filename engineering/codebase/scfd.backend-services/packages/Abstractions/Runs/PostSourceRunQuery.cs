@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents a query for a page of a source's pipeline runs.</summary>
 public sealed record PostSourceRunQuery

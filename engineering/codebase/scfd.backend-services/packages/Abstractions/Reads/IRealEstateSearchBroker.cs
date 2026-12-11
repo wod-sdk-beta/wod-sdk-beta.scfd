@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Reads;
+namespace WoD.Sdk.Beta.Be.Scfd.Reads;
 
 /// <summary>Reads collected listings through the separate real-estate API.</summary>
 public interface IRealEstateSearchBroker

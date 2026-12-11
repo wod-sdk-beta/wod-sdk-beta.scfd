@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares a HATA ad's <c>hata.ad.v1</c> fields: attribute lines only, no projection or seller.</summary>
 public sealed partial class HataSourceAdapter : IListingFieldMap

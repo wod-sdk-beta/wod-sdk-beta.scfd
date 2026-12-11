@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 /// <summary>Runs a read through the fetch handler, so the fetch's own politeness policy applies.</summary>
 /// <remarks>Nothing in the policy is evaluated twice or copied; <c>robots.txt</c> goes to the real route.</remarks>

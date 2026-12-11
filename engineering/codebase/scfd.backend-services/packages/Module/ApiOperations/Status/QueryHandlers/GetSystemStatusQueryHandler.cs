@@ -1,12 +1,12 @@
 using System.Reflection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.QueryHandlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Status.QueryHandlers;
 
 internal sealed class GetSystemStatusQueryHandler(IHostEnvironment environment, IOptions<ScfdEngineOptions> worker)
     : IQueryHandler<GetSystemStatusQuery, AppResult<SystemStatusModel>>

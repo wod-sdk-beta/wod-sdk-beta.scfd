@@ -24,7 +24,7 @@ if [ "$#" -eq 1 ] && [[ "$1" =~ $version_pattern ]]; then
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   while IFS= read -r project; do
     assembly=$(basename "$project" .csproj)
-    targets+=("${assembly/WoW.Two.Sdk./WoW2.Sdk.}@$1")
+    targets+=("${assembly}@$1")
   done < <(cd "$here" && bash packable-projects.sh)
   [ "${#targets[@]}" -gt 0 ] || { echo "::error::packable-projects.sh printed no project" >&2; exit 2; }
 else

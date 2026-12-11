@@ -2,23 +2,23 @@
 
 *Last updated: 2026-12-10*
 
-How SCFD names a post source's categories in code. The data rules — C# declarations as an enum, English member names,
+How SCFD names a content source's categories in code. The data rules — C# declarations as an enum, English member names,
 the registry's codes only in the member's attributes (the route), stable names — are the w2 convention
-wow-two-ws/conventions/development/backend/dotnet/core/mla/constructs/data/reference-data.md; this doc adds SCFD's
+wod-ws/conventions/development/backend/dotnet/core/mla/constructs/data/reference-data.md; this doc adds SCFD's
 names (developer, 2026-11-29).
 
-## Two layers per post source
+## Two layers per content source
 
-- must keep two category layers per post source, each its own enum (developer, 2026-12-09):
-  - `{Registry}ExternalCategory` — the registry's own categories, one member per native node, carrying its route as `[PostSourceCategoryRoute]`:
+- must keep two category layers per content source, each its own enum (developer, 2026-12-09):
+  - `{Registry}ExternalCategory` — the registry's own categories, one member per native node, carrying its route as `[ContentSourceCategoryRoute]`:
     `OlxExternalCategoryType.RealEstateApartmentsSale` → route `/nedvizhimost/kvartiry/prodazha/`.
   - `{Registry}InternalCategory` — the registry library's own categories, one member each, carrying its parent as
-    `[PostSourceParentCategory]`; each internal leaf carries the external members it merges as `[PostSourceExternalCategories]`, and a parent
+    `[ContentSourceCategoryParent]`; each internal leaf carries the external members it merges as `[ContentSourceCategoryExternals]`, and a parent
     gets everything its descendants map:
     `OlxInternalCategoryType.RealEstateApartments` covers long-term rent, sale, exchange and daily-rent apartments.
     It exists because an external tree is not always fit to select by: split by deal, too fine, or mixing subjects.
-- must not keep an SCFD-wide category tree: a consumer selects by the internal categories of each post source it
-  includes; search and subscription across post sources improve later (developer, 2026-12-09).
+- must not keep an SCFD-wide category tree: a consumer selects by the internal categories of each content source it
+  includes; search and subscription across content sources improve later (developer, 2026-12-09).
 - must keep an internal category abstract: one subject, cut at a level-2 grain, never one per registry section
   (OLX: 63 subject categories under 12 verticals, and 14 deal children) (developer, 2026-11-29).
 - must merge every external node into an internal category, never exclude one: a consumer that does not want a
@@ -62,40 +62,40 @@ declares its own enums, with the attributes on the members.
 
 | Part | Where | Holds |
 |---|---|---|
-| Attributes | `sources/Abstractions/PostSourceCategories/Attributes/` | `PostSourceCategoryRouteAttribute(route)` on an external member, `PostSourceParentCategoryAttribute(parent)` on an internal member that has a parent, `PostSourceExternalCategoriesAttribute(params categories)` on an internal leaf |
-| Lookups | `sources/Abstractions/PostSourceCategories/Registries/` | `PostSourceCategoryRegistry<TExternal, TInternal>` over the enums' attributes, read once at construction: `RouteOf`, `TryFindExternal`, `ParentOf`, `ChildrenOf`, `ExternalsOf`, `RoutesFor`, `InternalOf`, and the declarations as read: `Routes`, `Parents`, `Mappings` |
-| Ref | `sources/Abstractions/PostSourceCategories/Models/`, `Enums/` and `Parsers/` | `PostSourceCategoryRefModel` (source key, `PostSourceCategoryLayerType`, the enum member's name as key) and `PostSourceCategoryPathParser` (route and URL reading) |
-| Ref validator | `sources/Validation/PostSourceCategories/Validators/` | `PostSourceCategoryRefModelValidator` |
-| Declaration validator | `sources/Validation/PostSourceCategories/Validators/` | `PostSourceCategoryRegistryValidator<TExternal, TInternal>`: the eight rules below |
+| Attributes | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Attributes/` | `ContentSourceCategoryRouteAttribute(route)` on an external member, `ContentSourceCategoryParentAttribute(parent)` on an internal member that has a parent, `ContentSourceCategoryExternalsAttribute(params categories)` on an internal leaf |
+| Lookups | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Registries/` | `ContentSourceCategoryRegistry<TExternal, TInternal>` over the enums' attributes, read once at construction: `RouteOf`, `TryFindExternal`, `ParentOf`, `ChildrenOf`, `ExternalsOf`, `RoutesFor`, `InternalOf`, and the declarations as read: `Routes`, `Parents`, `Mappings` |
+| Ref | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Models/`, `Enums/` and `Parsers/` | `ContentSourceCategoryRefModel` (a sealed record of a `ContentSourceKey`, `ContentSourceCategoryLayerType` and the enum member's name as key) and `ContentSourceCategoryPathParser` (route and URL reading; the URL helpers are `UrlParts` of `Ore.Urls`) |
+| Ref validator | `to-extract/eca/packages/Validation/ContentSourceCategories/Validators/` | `ContentSourceCategoryRefModelValidator` |
+| Declaration validator | `to-extract/eca/packages/Validation/ContentSourceCategories/Validators/` | `ContentSourceCategoryRegistryValidator<TExternal, TInternal>`: the eight rules below |
 | Per registry | `sources/{Registry}/` | the enums `{Registry}ExternalCategoryType` and `{Registry}InternalCategoryType` with their attributes, and the static `{Registry}Categories` |
 
 - must declare a registry's categories as two enums whose members carry the data as attributes, plus `OlxCategories.cs`
   (developer, 2026-12-10):
-  - external members — `[PostSourceCategoryRoute("/nedvizhimost/kvartiry/")]`, one per member in the source's order, a relative
+  - external members — `[ContentSourceCategoryRoute("/nedvizhimost/kvartiry/")]`, one per member in the source's order, a relative
     path on the source's host.
-  - internal members — `[PostSourceParentCategory(...)]` on every member but a vertical; `[PostSourceExternalCategories(...)]` on every leaf,
+  - internal members — `[ContentSourceCategoryParent(...)]` on every member but a vertical; `[ContentSourceCategoryExternals(...)]` on every leaf,
     the external members it merges in the order written, each covering its whole route subtree.
-  - `Current` — the lazy `PostSourceCategoryRegistry<TExternal, TInternal>` over the registry's `WebsiteUrl`, and a `ToRef()`
-    extension on each enum that makes the `PostSourceCategoryRefModel` of source key, layer and member name.
+  - `Current` — the lazy `ContentSourceCategoryRegistry<TExternal, TInternal>` over the registry's `WebsiteUrl`, and a `ToRef()`
+    extension on each enum that makes the `ContentSourceCategoryRefModel` of source key, layer and member name.
 - must give an external member's enum summary the source's own label (OLX: the ru label) and an internal member's the
   English label; both enums serialize by name (`JsonStringEnumConverter<T>`), never as a number.
-- must keep the runtime type free of data validation: `PostSourceCategoryRegistry` and `PostSourceCategoryRefModel` guard against
-  `null` only and trust the declarations. `PostSourceCategoryRegistry` reads the attributes once at construction and tolerates
+- must keep the runtime type free of data validation: `ContentSourceCategoryRegistry` and `ContentSourceCategoryRefModel` guard against
+  `null` only and trust the declarations. `ContentSourceCategoryRegistry` reads the attributes once at construction and tolerates
   a rule break (the first member in order wins), so the validator can report it; a declaration-shape error the compiler
   would catch if it could (two members sharing a value, an attribute argument that is not a defined member, an attribute
   on the wrong enum) throws `InvalidOperationException` naming the member and the fix. Lookups keep their
   `ArgumentException` for a caller's mistake: a member the enum does not define, or a member with no route.
-- must validate a registry's declarations with `PostSourceCategoryRegistryValidator<TExternal, TInternal>`, which checks both
+- must validate a registry's declarations with `ContentSourceCategoryRegistryValidator<TExternal, TInternal>`, which checks both
   enums' attributes; every message names the offending member and the attribute (developer, 2026-12-09). The
   open generic is not picked up by the assembly scan, so the registry's unit test runs it:
-  `new PostSourceCategoryRegistryValidator<OlxExternalCategoryType, OlxInternalCategoryType>().Validate(OlxCategories.Current)`
+  `new ContentSourceCategoryRegistryValidator<OlxExternalCategoryType, OlxInternalCategoryType>().Validate(OlxCategories.Current)`
   must be valid. The eight rules:
-  1. every external member carries `[PostSourceCategoryRoute]`;
+  1. every external member carries `[ContentSourceCategoryRoute]`;
   2. every route is a relative path;
   3. routes are unique after normalisation;
   4. a parent is never the member itself and no parent chain loops, so every sub-category has exactly one parent and the
      tree is rooted;
-  5. a parent (an internal member with children) carries no `[PostSourceExternalCategories]`, and every internal leaf carries one
+  5. a parent (an internal member with children) carries no `[ContentSourceCategoryExternals]`, and every internal leaf carries one
      naming at least one external;
   6. no external is named twice, by two leaves or twice by one;
   7. no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another
@@ -105,12 +105,12 @@ declares its own enums, with the attributes on the members.
 - must keep the registry's own unit test for the lookups on real data, not for the rules above: `OlxCategoriesTests`
   asserts the lookups (`RoutesFor(RealEstateApartments)` is four routes; `InternalOf` of a child of a mapped external is
   that external's leaf), the attributes' counts and `ToRef()`.
-- must validate a ref where the host accepts it: `PostSourceCategoryRefModelValidator` sits in `Scfd.Sources.Validation`,
-  which the `AddScfd()` scan of that assembly registers, so a host resolves `IValidator<PostSourceCategoryRefModel>`. It checks
-  the source is a post source key (`PostSourceConstants`), the layer is defined and the key is not empty and at most 128
+- must validate a ref where the host accepts it: `ContentSourceCategoryRefModelValidator` sits in `Eca.Validation`,
+  which the `AddScfd()` scan of that assembly registers, so a host resolves `IValidator<ContentSourceCategoryRefModel>`. It checks
+  the source is a content source key (`ContentSourceKey`), the layer is defined and the key is not empty and at most 128
   characters. Whether the layer's enum has the member is the broker's parse (`Enum.TryParse`, ordinal, exact name), which
   answers an invalid request naming the layer and key.
-- must target a category at its post source's key: `PostSourceCategoryRefModel.Source` holds the post source key, a snake_case
+- must target a category at its content source's key: `ContentSourceCategoryRefModel.Source` holds the `ContentSourceKey`, a snake_case
   key that starts with the publisher key and `_` (`olx_uz_website`), never a registry name such as `olx-uz`.
 - must name an enum member by its English path in PascalCase (`RealEstateApartmentsSale`) and never rename one once
   published; only the source key is snake_case.
@@ -122,8 +122,8 @@ declares its own enums, with the attributes on the members.
 
 - a route is a path on the source's host (`/nedvizhimost/kvartiry/`); a lookup also takes an absolute URL on the host of
   the source's URL. The query, the fragment, a trailing `/` and a leading `www.` on the host do not matter
-  (`PostSourceCategoryPathParser.PathOf`).
-  - `PostSourceCategoryPathParser.RelativePathOf` reads a route that names no host: null for an absolute URL, a host or a non-path.
+  (`ContentSourceCategoryPathParser.PathOf`, which reads addresses through `UrlParts` in `Ore.Urls`).
+  - `ContentSourceCategoryPathParser.RelativePathOf` reads a route that names no host: null for an absolute URL, a host or a non-path.
   - a relative route resolves against one placeholder root, so it reads as the same path whichever source it is bound to.
 - `TryFindExternal(pathOrUrl)` finds the external whose route is the path, or the deepest segment prefix of it; false for a
   URL on another host.
@@ -131,17 +131,17 @@ declares its own enums, with the attributes on the members.
   order; each covers its whole route subtree. `RoutesFor` lists their routes as declared.
 - `InternalOf(external)` is the internal leaf that maps the external, else the leaf of its nearest mapped route ancestor;
   null when neither maps it or the external has no route. An external two internals map belongs to the first in member order.
-- `Routes`, `Parents` and `Mappings` expose the declarations as read, in member order, for the validator: a member without a
+- `Routes`, `Parents` and `Mappings` are `FrozenDictionary` maps, frozen at the end of the constructor; they expose the declarations as read, for the validator (enumeration order is not the member order): a member without a
   route has no `Routes` entry, a top category no `Parents` entry, and a `Mappings` list is as written, duplicates kept.
 - each attribute sits on one enum only; the other enum's member carrying one is a declaration-shape error:
-  - `[PostSourceCategoryRoute]` on an external member.
-  - `[PostSourceParentCategory]` on an internal member that has a parent; a top category carries none.
-  - `[PostSourceExternalCategories]` on an internal leaf; a parent carries none, since it gets its descendants'.
-- `[PostSourceParentCategory]` and `[PostSourceExternalCategories]` take `object` arguments to keep a call site short
-  (`[PostSourceExternalCategories(OlxExternalCategoryType.Jobs)]`); the registry's constructor checks each is a defined member of
+  - `[ContentSourceCategoryRoute]` on an external member.
+  - `[ContentSourceCategoryParent]` on an internal member that has a parent; a top category carries none.
+  - `[ContentSourceCategoryExternals]` on an internal leaf; a parent carries none, since it gets its descendants'.
+- `[ContentSourceCategoryParent]` and `[ContentSourceCategoryExternals]` take `object` arguments to keep a call site short
+  (`[ContentSourceCategoryExternals(OlxExternalCategoryType.Jobs)]`); the registry's constructor checks each is a defined member of
   the registry's enum.
-- a ref's key is the name of the registry's enum member for its layer. Equality reads the source, the layer and the key
-  alone, ordinally, whatever the runtime type, so a ref equals the same ref read from the wire.
+- a ref's key is the name of the registry's enum member for its layer. A ref is a sealed record, so equality reads the source,
+  the layer and the key, ordinally, and a ref equals the same ref read from the wire.
   - wire form: `{"source":"olx_uz_website","layerType":"internal","key":"RealEstateApartments"}`.
   - `ToString()`: `{source}:{layer}:{key}`, such as `olx_uz_website:internal:RealEstateApartments`.
   - the constructor checks no data: a ref read from the wire is valid only after its validator passed it.

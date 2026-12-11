@@ -1,18 +1,19 @@
 using System.Xml.Linq;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Validators;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Validators;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.PostPublishers;
 
 public sealed class PostPublisherLogoResourcesTests
 {
-    private readonly IValidator<PostPublisherSpec> validator =
-        new FluentValidationAdapter<PostPublisherSpec>([new PostPublisherSpecValidator()]);
+    private readonly IValidator<ContentPublisherSpec> validator =
+        new FluentValidationAdapter<ContentPublisherSpec>([new ContentPublisherSpecValidator()]);
 
     [Fact]
     public void Registries_ShouldBundleAnSvgForEveryPublisher()
@@ -27,7 +28,7 @@ public sealed class PostPublisherLogoResourcesTests
         foreach (var (key, name, description) in publishers)
         {
             var logo = PostPublisherLogoResources.Load(key);
-            var spec = new PostPublisherSpec { Key = key, Name = name, Description = description, Logo = logo };
+            var spec = new ContentPublisherSpec { Key = new OrganizationKey(key), Name = name, Description = description, Logo = logo };
             validator.Validate(spec).Should().BeNull($"publisher '{key}' supplies a valid specification");
 
             using var stream = new MemoryStream(logo.Content.ToArray());

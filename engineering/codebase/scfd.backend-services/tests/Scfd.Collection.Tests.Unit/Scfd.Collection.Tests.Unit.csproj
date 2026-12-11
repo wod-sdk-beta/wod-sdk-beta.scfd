@@ -5,9 +5,10 @@
   </PropertyGroup>
 
   <!--
-    Unit tier of the Collection family — zero I/O (no database, no network, no Docker): the collection brokers, the
-    fetching (robots, pacing, decoding, metering) and the collection pipelines. It references Scfd.Sources.* and
-    Scfd.Collection projects only; the layer guard rejects any SCFD engine reference (Directory.Build.targets).
+    Unit tier of the Collection family and the OLX source — zero I/O (no database, no network, no Docker): the collection
+    brokers, the fetching (robots, pacing, decoding, metering), the collection pipelines and the OLX source (its categories,
+    URLs and collection broker). It references the ECA packages, Scfd.Sources.Olx and Scfd.Collection projects only; the
+    layer guard rejects any SCFD engine reference (Directory.Build.targets).
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -17,11 +18,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\sources\Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\..\sources\Aggregates\WoW.Two.Sdk.Beta.Be.Scfd.Sources.Aggregates.csproj" />
-    <ProjectReference Include="..\..\sources\Collection.Abstractions\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
-    <ProjectReference Include="..\..\sources\Collection\WoW.Two.Sdk.Beta.Be.Scfd.Collection.csproj" />
-    <ProjectReference Include="..\..\sources\Collection.Testing\WoW.Two.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
+    <ProjectReference Include="..\..\sources\Collection.Abstractions\WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sources\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
+    <ProjectReference Include="..\..\sources\Collection.Testing\WoD.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\Olx\WoD.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,12 +33,12 @@
 
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 
 </Project>

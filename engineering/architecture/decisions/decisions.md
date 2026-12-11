@@ -1,7 +1,7 @@
 # decisions/
 
 One ADR per decision, `NNNN-{slug}.md`, once a decision needs more than a line; this lead doc lists them. Decisions
-that span capabilities live in wow-two-ws/docs/platform-decisions.md. Dated product decisions: `product/context.md`.
+that span capabilities live in wod-ws/docs/platform-decisions.md. Dated product decisions: `product/context.md`.
 
 - One repository owns the contracts, engine, persistence, HTTP API, console and the named source readers; one image
   ships them (2026-11-12, events-integration #63).

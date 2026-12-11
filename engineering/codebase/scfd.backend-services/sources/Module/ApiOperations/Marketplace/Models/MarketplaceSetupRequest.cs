@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Models;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Models;
 
 /// <summary>Represents a marketplace setup request.</summary>
 public sealed record MarketplaceSetupRequest

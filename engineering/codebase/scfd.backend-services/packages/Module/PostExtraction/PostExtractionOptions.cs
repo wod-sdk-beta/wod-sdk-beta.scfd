@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Holds the settings for Layer 2 post extraction.</summary>
 /// <remarks>Queues only for <see cref="Wanted"/> pairs, with the AI module composed and AI-allowed sources.</remarks>

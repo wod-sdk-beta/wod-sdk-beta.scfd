@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Ai.Inferences;
+using WoD.Sdk.Beta.Be.Ai.Inferences;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Holds the guard's arithmetic: the window, the state at a spend and the projection, with no I/O.</summary>
 internal static class BudgetCalculator

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 
 /// <summary>Maps a row of <c>scfd.api_keys</c>: the hash and prefix of a secret, never the secret.</summary>
 internal sealed class ApiKeyEntity

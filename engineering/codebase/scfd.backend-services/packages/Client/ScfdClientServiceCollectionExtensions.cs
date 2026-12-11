@@ -1,11 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Reads;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Reads;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Client.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client;
+namespace WoD.Sdk.Beta.Be.Scfd.Client;
 
 /// <summary>Registers the SCFD HTTP client (Forms 2 and 3).</summary>
 public static class ScfdClientServiceCollectionExtensions

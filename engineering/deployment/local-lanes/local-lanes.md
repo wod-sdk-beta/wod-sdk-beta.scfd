@@ -37,7 +37,7 @@ engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram c
   sha; vite writes both into `/scfd-console.json` as `version` and `sourceRevision`. The version moves with the
   commit, not with uncommitted edits: the image content does.
 - Caveat: the console is built on the host, from the working tree's own `node_modules`, because the pinned
-  `@wow-two-beta/fe` (the main Dockerfile's console stage installs it from the lockfile) lacks exports the tree's
+  `@wod-sdk-beta/fe` (the main Dockerfile's console stage installs it from the lockfile) lacks exports the tree's
   console uses (`PhotoPreviewGrid`, `PhotoPreviewLimit`, `useAdaptiveWindow`) and the working tree links a local fe
   build that has them. `build` installs nothing, so `node_modules` must already be there. When the SDK publishes those
   exports and the pin moves, switch `lanes.sh build` back to the main Dockerfile (`../Dockerfile`, its console stage, no

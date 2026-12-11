@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 /// <summary>Refers to what a search hit is.</summary>
 public enum PostSearchHitType

@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Store;
+using WoD.Sdk.Beta.Be.Scfd.Module.Store;
 
 namespace Scfd.Tests.Unit.Store;
 

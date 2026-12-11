@@ -5,15 +5,15 @@ using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Domtut;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
 /// <summary>Reads Domtut's catalog and complex pages and checks a listing's availability from its own page.</summary>
 /// <remarks>A listing is a residential-complex page under <c>/nedvizhimost/{slug}</c>, keyed by its post ID.</remarks>
@@ -90,7 +90,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             ?? Amount(block?.QuerySelector("meta[itemprop='lowPrice']")?.GetAttribute("content"))
             ?? Amount(block?.QuerySelector("meta[itemprop='price']")?.GetAttribute("content"))
             ?? Amount(Text(originalOffer, "lowPrice")) ?? Amount(Text(originalOffer, "price"));
-        string? currency = WoW.Two.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(NonEmpty(main?.QuerySelector(".price_postfix")))
+        string? currency = WoD.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(NonEmpty(main?.QuerySelector(".price_postfix")))
             ?? Code(block?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content")) ?? Code(Text(originalOffer, "priceCurrency"));
         bool from = main?.QuerySelector(".price-from") is not null || priceText?.StartsWith("от ", StringComparison.OrdinalIgnoreCase) == true;
         string? perMeter = block?.Children.Where(child => child.LocalName == "span").Select(child => Clean(child.TextContent))

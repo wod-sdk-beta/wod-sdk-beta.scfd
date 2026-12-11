@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Refers to how a Post Preview Capture stage walks its section's catalog on each run.</summary>
 public enum DiscoveryWalkType

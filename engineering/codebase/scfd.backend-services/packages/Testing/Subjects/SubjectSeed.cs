@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
 /// <summary>Describes a subject a test writes straight into a store, as resolution would leave it.</summary>
 public sealed record SubjectSeed

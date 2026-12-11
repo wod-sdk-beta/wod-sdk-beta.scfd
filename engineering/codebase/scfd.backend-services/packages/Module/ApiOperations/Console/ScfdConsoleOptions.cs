@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 
 /// <summary>Configures Identity sign-in and the accounts and organizations authorized to use SCFD.</summary>
 public sealed class ScfdConsoleOptions

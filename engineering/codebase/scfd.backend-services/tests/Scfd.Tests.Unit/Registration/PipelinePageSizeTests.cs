@@ -1,10 +1,10 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
@@ -57,7 +57,7 @@ public sealed class PipelinePageSizeTests
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
         var source = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Web("example.test", PostSourceReadMethod.Sitemap) with { PostPublisherKey = await registry.PublisherKeyAsync("example.test") },
+            Spec = PostSourceSpecs.Web("example.test", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("example.test") },
         }));
         var declaration = new PipelineDeclaration
         {

@@ -1,16 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using WoD.Sdk.Beta.Be.SocialMedia.Instagram.Constants;
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Caex;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Identifiers;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Caex;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents Ocharo's reviewed source registry.</summary>
 public sealed partial record OcharoPostSourceRegistry

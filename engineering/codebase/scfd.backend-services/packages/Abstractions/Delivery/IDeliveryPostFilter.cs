@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
+namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 /// <summary>Selects which captured posts enter subscriptions that request a host-registered filter.</summary>
 public interface IDeliveryPostFilter

@@ -16,6 +16,6 @@ permissions:
 
 jobs:
   codeql:
-    uses: wod-platform/wod-platform.pipelines/.github/workflows/codeql.yml@v0.15.0
+    uses: wod-platform/wod-platform.pipelines/.github/workflows/codeql.yml@v0.18.0
     with:
       languages: '["csharp", "javascript-typescript", "actions"]'

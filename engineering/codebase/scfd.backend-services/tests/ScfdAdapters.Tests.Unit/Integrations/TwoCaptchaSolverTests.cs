@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 namespace ScfdAdapters.Tests.Unit.Integrations;
 

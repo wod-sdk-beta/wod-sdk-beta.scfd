@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 /// <summary>Holds the host's <see cref="IListingFieldMap"/> maps, keyed by source-fields schema.</summary>
 /// <remarks>A later map for the same schema wins; a post whose schema no map names has no listing facts.</remarks>

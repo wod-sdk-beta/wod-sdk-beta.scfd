@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
 
 internal sealed record MergePostsCommand(
     Guid SurvivorId,

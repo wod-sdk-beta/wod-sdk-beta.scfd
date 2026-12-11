@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one registry on demand: a catalog page or one ad, with no store and no SCFD type.</summary>
 /// <remarks>Resolve a registry's broker by its <see cref="SourceKey"/>.</remarks>

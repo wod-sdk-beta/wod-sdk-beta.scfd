@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiKeys;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
 /// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
 /// <remarks>A tenant key is live while unrevoked, unexpired and active; the operator key holds every scope.</remarks>

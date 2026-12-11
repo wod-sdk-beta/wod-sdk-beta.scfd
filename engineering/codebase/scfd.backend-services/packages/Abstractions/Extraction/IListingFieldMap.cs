@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Maps one site's native fields to listing facts; an adapter implements it beside its reader.</summary>
 /// <remarks>The engine keys maps by <see cref="FieldSchema"/>; one schema has one map.</remarks>

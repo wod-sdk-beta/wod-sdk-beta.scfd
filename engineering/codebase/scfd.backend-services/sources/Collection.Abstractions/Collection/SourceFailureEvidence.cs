@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents what a failed read saw: the answer's status, URL and a diagnostic message.</summary>
 public sealed record SourceFailureEvidence

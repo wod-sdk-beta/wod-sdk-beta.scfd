@@ -1,10 +1,10 @@
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
 namespace ScfdAdapters.Tests.Unit.Integrations;
 

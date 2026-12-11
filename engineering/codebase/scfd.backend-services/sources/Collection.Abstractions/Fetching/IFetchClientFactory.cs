@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Creates the HTTP clients SCFD fetches with: direct, through core's safe outbound client.</summary>
 /// <remarks>There is no other route: no proxy, no rotation, no disguised client, no generic retry.</remarks>

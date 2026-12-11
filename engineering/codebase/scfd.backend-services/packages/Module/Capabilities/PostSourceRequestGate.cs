@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
 /// <summary>Reuses the HTTP host repository for provider SDK calls without replacing their transport.</summary>
 internal static class PostSourceRequestGate

@@ -10,21 +10,21 @@
     and the capture partitions. No HTTP.
   -->
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- The post-tags pass runs the real AI runner over the same database, answered by the scripted caller. -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Module" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Ai.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Module" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Module\WoW.Two.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="..\..\packages\Testing\WoW.Two.Sdk.Beta.Be.Scfd.Testing.csproj" />
-    <ProjectReference Include="..\..\sources\OlxAdapter\WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="..\..\sources\OlxAdapter\WoD.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 
@@ -35,7 +35,7 @@
 
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 /// <summary>Represents a change to a subject and its occurrence in the subject feed.</summary>
 /// <remarks>At least once: deduplicate on <see cref="EventId"/>, rebuild a subject with <c>GetAsync</c>.</remarks>

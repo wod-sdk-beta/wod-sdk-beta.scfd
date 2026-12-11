@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Scfd.Api.Configurations;
 using Microsoft.Extensions.Configuration;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
 

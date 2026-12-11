@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Holds the names the post-tags pass shares with hosts, prompts and subscribers.</summary>
 public static class PostTagsConstants

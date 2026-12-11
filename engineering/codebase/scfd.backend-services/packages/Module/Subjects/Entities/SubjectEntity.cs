@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
 
 /// <summary>Represents an event or listing that posts resolve into, with names, facts and status.</summary>
 internal sealed record SubjectEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable

@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Scfd.Collection.Testing
+# WoD.Sdk.Beta.Be.Scfd.Collection.Testing
 
 The test kit of the Collection family: fakes over the fetch and render seams, and the conformance suite every
 `ISourceCollectionBroker` passes. No network, no browser, no store.

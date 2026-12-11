@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Architecture tier of the ECA contracts, with zero I/O (no database, no network, no Docker): the SDK kit's entity
+    naming rule over the ECA aggregates assembly, the layer rules in NetArchTest, and the assembly-reference and
+    InternalsVisibleTo rules in reflection, which NetArchTest cannot express. It references the ECA packages only;
+    the isolation guard rejects any SCFD reference (Directory.Build.targets).
+  -->
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

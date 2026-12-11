@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+namespace WoD.Sdk.Beta.Be.Scfd.Serialization;
 
 /// <summary>Reads and writes enums by name in one casing, refusing unknown names, numbers and lists of names.</summary>
 /// <remarks>Options that build a schema keep the framework's converter and read via <see cref="ReadCopy"/>.</remarks>

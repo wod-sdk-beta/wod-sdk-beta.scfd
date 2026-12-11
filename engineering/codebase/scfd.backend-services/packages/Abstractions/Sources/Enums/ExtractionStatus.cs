@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 /// <summary>Refers to how far a model pass over a post got.</summary>
 public enum ExtractionStatus

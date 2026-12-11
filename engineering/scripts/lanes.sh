@@ -69,7 +69,7 @@ cmd_build() {
   sha="$(git -C "$repo_root" rev-parse HEAD)"
   version="$track-local.$short"
   printf 'building %s  APP_VERSION=%s  VCS_REF=%s\n' "$image" "$version" "$sha"
-  # The console is built on the host, from the working tree's own node_modules: the pinned @wow-two-beta/fe lacks
+  # The console is built on the host, from the working tree's own node_modules: the pinned @wod-sdk-beta/fe lacks
   # exports the tree uses, so the main Dockerfile's console stage cannot build it. Typecheck, then vite, which reads
   # APP_VERSION and VCS_REF into scfd-console.json. Nothing is installed; a failure stops here.
   command -v pnpm >/dev/null 2>&1 || die "pnpm is not on PATH (the console is built on the host)"

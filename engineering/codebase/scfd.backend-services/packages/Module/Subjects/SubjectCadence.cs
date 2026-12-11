@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents an inferred cadence: its name, confidence, 0 to 1, and its period in days if any.</summary>
 internal sealed record CadenceEstimate(string Cadence, decimal Confidence, int? PeriodDays);

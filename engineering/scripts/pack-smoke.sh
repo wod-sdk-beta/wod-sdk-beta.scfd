@@ -34,36 +34,36 @@ cat > "$consumer/Consumer.csproj" <<XML
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Module" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Client" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Testing" Version="$version" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Module" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Client" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Testing" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions" Version="$version" />
   </ItemGroup>
 </Project>
 XML
 
 cat > "$consumer/Program.cs" <<CS
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Client.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Capabilities;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Engine;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Runs;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Client;
+using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Client.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 var formOne = new ServiceCollection().AddLogging();
 formOne.AddScfd().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");

@@ -10,18 +10,19 @@ using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Identity.ApiKeys;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using Capture = WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
 
@@ -59,12 +60,12 @@ public sealed class SelectorContractPagesTests
         // One container, one publisher and one source in it; the selector follows the publisher.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
-        var postPublisher = (await declarer.DeclarePostPublisherAsync(new PostPublisherSpec
-            { Logo = PostPublisherTestLogo.Svg, Key = "example_publisher", Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
+        var postPublisher = (await declarer.DeclarePostPublisherAsync(new ContentPublisherSpec
+            { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("example_publisher"), Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap) with { PostPublisherKey = postPublisher.Key },
+            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = new OrganizationKey(postPublisher.Key) },
         })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's schema and catalog over the publisher's fashion events.

@@ -3,14 +3,14 @@ using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts;
-using WoW.Two.Sdk.Beta.Be.Testing.Data.Migrations.Lint;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Testing.Data.Migrations.Lint;
 
 namespace Scfd.Tests.Migrations;
 
@@ -27,7 +27,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
             "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys",
             "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage",
-            "063-capture-retention", "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy"];
+            "063-capture-retention", "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -434,9 +434,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(filed)).Should().Be(snake, "059 rewrites what 055 keyed");
         const string required = "table_name = 'scfd.post_sources' AND column_name = 'post_publisher_id' AND is_nullable = 'NO'";
         (await ColumnCountAsync(required)).Should().Be(1);
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "081-post-source-shape");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal("083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape");
         await ExecuteAsync(MigrationSql("055-post-source-publisher-required", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("081-post-source-shape", "082-drop-source-check-policy");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids");
         (await ScalarAsync<string>(filed)).Should().Be(snake, "a rerun files nothing again");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal(Migrations.Skip(54).Reverse());
@@ -509,9 +509,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await FluentActions.Awaiting(() => ExecuteAsync(UnstatedAtHead("unstated.uz"))).Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         // 056 names the columns as they stood, so its rerun waits for the schema 080 renames them in
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal("083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names");
         await ExecuteAsync(MigrationSql("056-drop-post-source-defaults", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal(Migrations.Skip(55).Reverse());
         (await ScalarAsync<string>(defaulted)).Should().Be(all);
@@ -1363,12 +1363,12 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>(foreignKey)).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.check_policies")).Should().Be(2, "the table stays for the re-check contract");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal("082-drop-source-check-policy");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal("083-wod-schema-ids", "082-drop-source-check-policy");
 
         (await ColumnCountAsync(column + " AND is_nullable = 'YES'")).Should().Be(1);
         (await ScalarAsync<long>(foreignKey)).Should().Be(1);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("082-drop-source-check-policy");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "083-wod-schema-ids");
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 

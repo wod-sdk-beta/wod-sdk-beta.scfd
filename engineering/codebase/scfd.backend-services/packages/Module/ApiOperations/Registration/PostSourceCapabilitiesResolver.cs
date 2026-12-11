@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
 
 /// <summary>Resolves the same adapter precedence as run planning without making a source request.</summary>
 /// <param name="adapters">The runtime's explicitly installed adapters, in registration order.</param>

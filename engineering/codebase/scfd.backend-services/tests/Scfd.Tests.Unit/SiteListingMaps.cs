@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Extraction;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.BirBir;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Hata;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Olx;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Hata;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
+using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 namespace Scfd.Tests.Unit;
 

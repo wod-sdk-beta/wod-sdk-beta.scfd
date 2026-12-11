@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Authorizes a live SCFD caller and its granted scopes.</summary>
 public sealed class ScfdAccessAuthorizationHandler(CallerResolver callers, IHttpContextAccessor contexts)

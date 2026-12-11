@@ -1,14 +1,14 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Queries;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Console;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 
 /// <summary>Exposes the console sign-in mode and the session's SCFD permissions.</summary>
 [ApiController]

@@ -3,12 +3,12 @@ using System.Text;
 using System.Text.Json;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realt24;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Reads Realt24's Tashkent apartment catalogs and each ad's fields from <c>__NEXT_DATA__</c>.</summary>
 public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPolicy

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents changes to a source's display name, publisher, pause state or model access.</summary>
 public sealed record PostSourceUpdate
@@ -23,9 +23,9 @@ public sealed record PostSourceUpdate
     /// <returns>The requested mode, if supplied, and whether the two settings disagree.</returns>
     public (ModelProcessingModeType? Mode, bool HasConflict) ResolveModelProcessing() => (ModelProcessingModeType, IsAiAllowed) switch
     {
-        ({ } mode, { } allowed) => (mode, allowed != (mode != global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off)),
+        ({ } mode, { } allowed) => (mode, allowed != (mode != global::WoD.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off)),
         ({ } mode, null) => (mode, false),
-        (null, { } allowed) => (allowed ? global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Auto : global::WoW.Two.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off, false),
+        (null, { } allowed) => (allowed ? global::WoD.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Auto : global::WoD.Sdk.Beta.Be.Scfd.Sources.ModelProcessingModeType.Off, false),
         _ => (null, false),
     };
 }

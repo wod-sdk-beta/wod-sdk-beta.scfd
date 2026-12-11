@@ -1,7 +1,7 @@
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Joymee;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Maps a Joymee ad's <c>joymee.ad.v1</c> fields for listing work: apartment projection and seller.</summary>
 public sealed partial class JoymeeSourceAdapter : IListingFieldMap

@@ -1,10 +1,10 @@
-# WoW2.Sdk.Beta.Be.Scfd.Client
+# WoD.Sdk.Beta.Be.Scfd.Client
 
 Forms 2 and 3 of SCFD: the contract's brokers over the running SCFD service's HTTP API. The product changes form
 by configuration with `AddScfdClient(…)` in its composition root.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Client --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Client --prerelease
 ```
 
 ```csharp

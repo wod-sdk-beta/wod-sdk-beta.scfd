@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Collection contract: the collection broker, reader, fetch, challenge and render seams, and the captures they
+    return. It uses the Sources contract and the backend kernel alone, never an SCFD project
+    (engineering/development/sources-family.md).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd.Collection</RootNamespace>
+    <Description>Registry-neutral collection contracts: the collection broker, readers, captures, fetching, challenge and rendering seams.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

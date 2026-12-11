@@ -1,10 +1,10 @@
 using Npgsql;
 using NpgsqlTypes;
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed record SearchSnapshot(Guid Id, PostSearchCriteria Criteria, PostSearchMethod Method, DateTimeOffset ExpiresAt,
     int PageSize, bool IsCandidateLimitReached, int LastPosition);

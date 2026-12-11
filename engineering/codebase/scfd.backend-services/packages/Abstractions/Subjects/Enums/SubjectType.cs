@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Subjects.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 /// <summary>Refers to what a subject is.</summary>
 public enum SubjectType

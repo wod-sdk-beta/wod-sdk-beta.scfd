@@ -1,0 +1,47 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Composes the source readers over SCFD contracts and runtime services. -->
+  <PropertyGroup>
+    <Description>Source composition and Ocharo event filtering over the SCFD engine.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Afisha\WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
+    <ProjectReference Include="..\Anons\WoD.Sdk.Beta.Be.ScfdAdapters.Anons.csproj" />
+    <ProjectReference Include="..\BirBir\WoD.Sdk.Beta.Be.ScfdAdapters.BirBir.csproj" />
+    <ProjectReference Include="..\Caex\WoD.Sdk.Beta.Be.ScfdAdapters.Caex.csproj" />
+    <ProjectReference Include="..\Craftfair\WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair.csproj" />
+    <ProjectReference Include="..\Telegram\WoD.Sdk.Beta.Be.ScfdAdapters.Telegram.csproj" />
+    <ProjectReference Include="..\Uzexpocentre\WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre.csproj" />
+    <ProjectReference Include="..\Integrations\WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.csproj" />
+    <ProjectReference Include="..\Instagram\WoD.Sdk.Beta.Be.ScfdAdapters.Instagram.csproj" />
+    <ProjectReference Include="..\OlxAdapter\WoD.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\Domtut\WoD.Sdk.Beta.Be.ScfdAdapters.Domtut.csproj" />
+    <ProjectReference Include="..\Hata\WoD.Sdk.Beta.Be.ScfdAdapters.Hata.csproj" />
+    <ProjectReference Include="..\Realting\WoD.Sdk.Beta.Be.ScfdAdapters.Realting.csproj" />
+    <ProjectReference Include="..\Realt24\WoD.Sdk.Beta.Be.ScfdAdapters.Realt24.csproj" />
+    <ProjectReference Include="..\SalomUy\WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
+    <ProjectReference Include="..\Immo\WoD.Sdk.Beta.Be.ScfdAdapters.Immo.csproj" />
+    <ProjectReference Include="..\Etagi\WoD.Sdk.Beta.Be.ScfdAdapters.Etagi.csproj" />
+    <ProjectReference Include="..\Uybor\WoD.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
+    <ProjectReference Include="..\Joymee\WoD.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
+    <ProjectReference Include="../../packages/Module/WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
+    <InternalsVisibleTo Include="ScfdAdapters.Tests.Integration" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Ocharo/ocharo-event-sources.json" LogicalName="Ocharo.EventSources.json" />
+    <EmbeddedResource Include="Ocharo/ocharo-selector.json" LogicalName="Ocharo.Selector.json" />
+    <EmbeddedResource Include="Ocharo/PublisherLogos/*.svg;Marketplace/PublisherLogos/*.svg" LogicalName="PublisherLogos.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.Api" />
+  </ItemGroup>
+</Project>

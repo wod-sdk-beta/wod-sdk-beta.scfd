@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Registration;
 
 /// <summary>Holds the limits shared by every registration request.</summary>
 public static class RegistrationConstants

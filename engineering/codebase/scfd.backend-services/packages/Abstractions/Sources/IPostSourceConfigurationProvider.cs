@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>An optional adapter interface for safe, declarative console metadata.</summary>
 public interface IPostSourceConfigurationProvider

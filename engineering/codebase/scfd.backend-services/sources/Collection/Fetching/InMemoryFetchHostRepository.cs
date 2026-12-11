@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Keeps host state in process: one lock and one state per host, and a bounded validator cache.</summary>
 /// <remarks>State lasts for the process; validators keep the newest <see cref="MaximumValidators"/> URLs.</remarks>

@@ -6,7 +6,7 @@ using AwesomeAssertions;
 using Scfd.Api.Media;
 using Scfd.Infrastructure.Media.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace ScfdSources.Tests.E2E;
 

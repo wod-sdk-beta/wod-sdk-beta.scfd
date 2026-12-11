@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
+namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents changes to a pipeline's name, scope, cadence or limits.</summary>
 public sealed record PipelineUpdate

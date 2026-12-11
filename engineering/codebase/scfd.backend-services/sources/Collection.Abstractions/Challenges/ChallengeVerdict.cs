@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 /// <summary>Represents what a detector found in place of content: a challenge, a block or a rate limit.</summary>
 public sealed record ChallengeVerdict

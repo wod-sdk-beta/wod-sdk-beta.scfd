@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Reads iCalendar VEVENT records with folded lines, all-day precision and explicit time zones.</summary>
 public sealed class IcsCaptureReader : ICaptureReader

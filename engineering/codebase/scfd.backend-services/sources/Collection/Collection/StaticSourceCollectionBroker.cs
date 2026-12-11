@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>The base of a registry's static broker: a direct, paced fetch read by the registry's reader.</summary>
 /// <remarks>Name the key, hosts and readers; override the routes, id and category hooks as needed.</remarks>

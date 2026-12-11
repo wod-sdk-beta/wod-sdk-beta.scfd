@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Identifiers;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Identifiers;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a registered post source.</summary>
 public sealed record PostSourceModel : IHasId<Guid>

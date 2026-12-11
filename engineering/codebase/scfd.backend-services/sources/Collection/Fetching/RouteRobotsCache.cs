@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Holds the <c>robots.txt</c> a host answered through one fixed route.</summary>
 /// <remarks>In memory; an entry is read and written only under its host's fetch lock.</remarks>

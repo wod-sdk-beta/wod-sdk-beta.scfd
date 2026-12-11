@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Replaces phone numbers in a post's words with <c>[phone]</c> before any prompt renders them.</summary>
 /// <remarks>Described in <c>engineering/development/post-tags.md</c> § Phone scrub.</remarks>

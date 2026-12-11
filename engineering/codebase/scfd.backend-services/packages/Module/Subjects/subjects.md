@@ -1,6 +1,6 @@
 # Subjects/
 
-The subject layer (wow-two-ws `ideas/scfd-entity-model.md` build plan step C): every extracted post binds, with a role,
+The subject layer (wod-ws `ideas/scfd-entity-model.md` build plan step C): every extracted post binds, with a role,
 to the one real-world event or listing it is about. An event is one record across its editions, with a cadence and a
 predicted next run; a listing is one record across authors and sites, each ad an offer. Dedup is the binding. This lane
 never writes the post and never calls a model.

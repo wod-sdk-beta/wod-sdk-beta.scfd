@@ -1,15 +1,15 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Subjects;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Handlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Handlers;
 
 internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects)
     : IQueryHandler<SearchSubjectsQuery, AppResult<IReadOnlyList<SubjectSummaryModel>>>,

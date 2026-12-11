@@ -4,7 +4,7 @@ The `post-tags` pass tags every post revision whose title or text changed: subje
 English topics, and routing fields. Done tags become a new post revision that subscriptions receive as `post.changed`.
 Whether a post is relevant is each subscriber's call from the tags and its own filters; SCFD stores and delivers no
 relevance verdict (§ No relevance verdict).
-Design: wow-two-ws `ideas/scfd-entity-model.md` #4, #6, #9 and build plan step A; fields: `ideas/scfd-ai-layers.md` #6.
+Design: wod-ws `ideas/scfd-entity-model.md` #4, #6, #9 and build plan step A; fields: `ideas/scfd-ai-layers.md` #6.
 Code: `packages/Module/Tagging/` (lead doc `tagging.md`).
 
 Taxonomy: IAB Tech Lab Content Taxonomy 3.1, licensed CC BY 3.0, keyed by our own slugs with English labels.

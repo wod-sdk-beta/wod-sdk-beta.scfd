@@ -1,8 +1,8 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.Http.Safety;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Http.Safety;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 
 /// <summary>Builds the SDK's public-address proxy transport for an SCFD source.</summary>
 public sealed class GuardedProxyClientFactory(IOutboundAddressResolver resolver) : IProxyHttpClientFactory

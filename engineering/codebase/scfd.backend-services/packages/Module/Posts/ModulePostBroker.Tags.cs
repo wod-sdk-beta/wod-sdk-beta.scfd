@@ -1,12 +1,12 @@
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Posts;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Represents one post-tags answer to store: a done answer carries its validated tags.</summary>
 internal sealed record PostTagsRecord(
@@ -72,7 +72,7 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Writes the tags a post's source sections imply, in code, when its text has no done answer.</summary>
     /// <remarks>Applies only when every link supplying its title and text sits in a tag-declaring section.</remarks>
-    private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
+    private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
         int bump, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved)
@@ -124,7 +124,7 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on.</summary>
     private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        WoW.Two.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
+        WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
     {
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved))
             return;

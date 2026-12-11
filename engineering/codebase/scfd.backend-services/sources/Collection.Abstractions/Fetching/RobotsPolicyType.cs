@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Refers to whether fetches of a source obey the host's <c>robots.txt</c>.</summary>
 public enum RobotsPolicyType

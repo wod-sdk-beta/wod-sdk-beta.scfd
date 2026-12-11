@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Refers to where a source's collecting stands, decided in this order.</summary>
 public enum PostSourceCollectionStatus

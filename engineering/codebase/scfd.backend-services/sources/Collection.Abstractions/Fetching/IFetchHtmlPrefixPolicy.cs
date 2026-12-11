@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Allows a reader to recognize sufficient HTML before the response body ends.</summary>
 public interface IFetchHtmlPrefixPolicy

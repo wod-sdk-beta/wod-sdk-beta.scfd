@@ -32,7 +32,11 @@ concurrency:
 
 jobs:
   delivery:
-    uses: wod-platform/wod-platform.pipelines/.github/workflows/delivery.yml@v0.15.0
+    uses: wod-platform/wod-platform.pipelines/.github/workflows/delivery.yml@v0.18.0
+    # A caller in another organization passes the secret by name; `secrets: inherit` reaches only the caller's own
+    # organization. The pipelines export it to the restore and build jobs and hand it to buildx as a build secret.
+    secrets:
+      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     with:
       commit: ${{ inputs.commit }}
       # The ten backend test projects in three parallel checks with the same paths, each project run once. Backend unit
@@ -46,7 +50,7 @@ jobs:
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
           "run": ["dotnet build Scfd.BackendServices.slnx",
                   "failed=0",
-                  "for project in Scfd.Tests.Unit Scfd.Sources.Tests.Unit Scfd.Collection.Tests.Unit ScfdAdapters.Tests.Unit Scfd.Tests.Architecture Scfd.Sources.Tests.Architecture Scfd.Collection.Tests.Architecture; do dotnet test \"tests/$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "for project in tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture; do dotnet test \"$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
                   "exit $failed"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},

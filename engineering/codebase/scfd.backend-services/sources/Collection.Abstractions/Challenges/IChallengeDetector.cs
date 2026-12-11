@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 /// <summary>Classifies a response as a challenge, a block or a rate limit, not a parse failure.</summary>
 /// <remarks>It only classifies; nothing solves or routes around what it finds.</remarks>

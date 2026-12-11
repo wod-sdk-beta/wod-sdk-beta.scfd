@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 /// <summary>Refers to the stored post kinds and tagged subject types available in search.</summary>
 public enum PostSearchType

@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 namespace Scfd.Api.Configurations;
 

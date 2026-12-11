@@ -83,13 +83,13 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
   existing source keeps its publisher, as it keeps its name.
 - **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
-  publisher at all"). `PostSourceRegistration.PostPublisherKey` is required: the Module-internal declare
+  publisher at all"). `PostSourceRegistration.Spec`'s `ContentPublisherKey` is required: the Module-internal declare
   (`IPostSourceDeclarations.DeclarePostSourceAsync`) fails with a validation error when none is named and with not found
   when that publisher is not declared, and no publisher is derived from a URL. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
-- **Key.** The publisher's logical registry identity. The registry supplies up to 64 characters in lowercase
-  snake_case. SCFD validates the supplied key. Publisher keys are unique across the SCFD database.
+- **Key.** The publisher's logical registry identity, an organization's `OrganizationKey`. The registry supplies up to
+  `OrganizationKey.MaxLength` (64) characters in lowercase snake_case. SCFD validates the supplied key. Publisher keys are unique across the SCFD database.
 - **Name.** The publisher's display label. The current database also enforces case-insensitive name uniqueness.
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
@@ -103,14 +103,14 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 
 ## Post source declaration and storage
 
-A registry groups each source under its owning publisher. `PostSourceSpec` carries, in order, the source's `Key`,
-`PostPublisherKey`, `Name`, `Type`, `Url` and `ReadMethod`. The host resolves the publisher's UUID and puts it in
+A registry groups each source under its owning publisher. `ContentSourceSpec` carries, in order, the source's `Key`,
+`ContentPublisherKey`, `Name`, `Type`, `Url` and `ReadMethod`. The host resolves the publisher's UUID and puts it in
 `PostSourceRegistration` along with the declaration and host policy.
 
 | Field | Holds |
 |---|---|
-| `Key` | The source's snake_case key, up to 64 characters, such as `olx_uz_website`; it need not start with the publisher's key. Categories target it. |
-| `PostPublisherKey` | The key of the publisher that runs the source. |
+| `Key` | The source's `ContentSourceKey`: snake_case, up to `ContentSourceKey.MaxLength` (64) characters, such as `olx_uz_website`; it need not start with the publisher's key. Categories target it. |
+| `ContentPublisherKey` | The `OrganizationKey` of the content publisher that runs the source. |
 | `Name` | The source's name; every source has one. |
 | `Type` | The platform the source publishes on: `Web`, `Telegram`, `Instagram`, `X`, `Facebook`, `WhatsApp`, `YouTube`, `Threads` or `TikTok`. |
 | `Url` | The address the source is read from, absolute http or https, up to 2048 characters, in its exact absolute form (stored as declared, never rewritten). Required for every source. A website takes any such address; every other type takes exactly its platform's address (the table below). |
@@ -118,7 +118,7 @@ A registry groups each source under its owning publisher. `PostSourceSpec` carri
 
 The validator also checks the key's, the publisher key's and the name's shape and bounds. It refuses any address that is not
 exactly its type's shape and any read method its type does not allow; a refused address is a failure on `Url` and a refused
-pair a failure on `ReadMethod`. The social media package (`WoW2.Sdk.Beta.Be.SocialMedia.Abstractions`) owns the type and
+pair a failure on `ReadMethod`. The social media package (`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions`) owns the type and
 read method enums, the allowed pairs (`PostSourceTypeConstants`) and each platform's host, address shape and handle pattern
 (`TelegramConstants`, `InstagramConstants`, `XConstants`, `FacebookConstants`, `WhatsAppConstants`, `YouTubeConstants`,
 `ThreadsConstants`, `TikTokConstants`).
@@ -143,7 +143,7 @@ Discovery).
 In SCFD, `scfd.post_sources.id` is the source's UUID and `post_publisher_id` is required. The stored source carries the
 spec's fields: `key` (unique), `name` (required), `type`, `url` (the canonical absolute URI) and `read_method`. The unique
 `(type, url)` pair identifies the address across the host, so two sources cannot read the same address. The EF mapping
-widths come from `PostSourceConstants`, the one constants class the spec validator and the entity share.
+widths come from `ContentSourceConstants` and `ContentSourceKey.MaxLength`, which the spec validator and the entity share. SCFD's own wire models keep the keys as plain strings; the typed keys end at the ECA boundary.
 
 Registration stores the declared URL as given; the validator refuses any URL not already in its exact form (every type:
 absolute http or https, no fragment, the string equals its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly
@@ -172,7 +172,7 @@ page while reading it.
 
 - The setup paths and declaration contract. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoPostSourceProvisioner.cs) ·
   [Marketplace setup](../codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProvisioner.cs) ·
-  [PostPublisherSpec](../codebase/scfd.backend-services/sources/Abstractions/PostPublishers/Models/PostPublisherSpec.cs)
+  [ContentPublisherSpec](../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/ContentPublishers/Models/ContentPublisherSpec.cs)
 - The host registration and field checks. [AddScfd](../codebase/scfd.backend-services/packages/Module/ScfdModuleServiceCollectionExtensions.cs) ·
   [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IPostPublisherDeclarations.cs) ·
   [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
@@ -216,16 +216,16 @@ data cleanup and re-seed together in v0.4.
 ### Publisher logo design
 
 Each registry keeps its approved artwork in a UTF-8 `.svg` file and embeds it as an assembly resource. The registry
-reads the resource once when building its declaration and supplies the bytes in `PostPublisherSpec.Logo` as a Files
-`FileContentSpec`. `PostPublisherSpecValidator` requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
-type of `image/svg+xml`. `PostPublisherConstants` owns the size and type values.
+reads the resource once when building its declaration and supplies the bytes in `ContentPublisherSpec.Logo` as a Files
+`FileContentSpec`. `ContentPublisherSpecValidator` requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
+type of `image/svg+xml`. `ContentPublisherConstants` owns the size and type values.
 
 Ocharo and Marketplace bundle an SVG monogram for every publisher under their respective `PublisherLogos/` folders.
 Each filename uses its publisher key. Publisher declarations require the asset bytes before the host writes a
 publisher. Review official artwork in v0.4.
 
 Consumers can serve the bytes directly or map them into their own storage. In SCFD's sync design, the host uploads
-the `FileContentSpec` to FSS and assigns the returned file's GUID to `PostPublisherEntity.LogoFileId`.
+the `FileContentSpec` to FSS and assigns the returned file's GUID to `ContentPublisherEntity.LogoFileId`.
 Use the publisher key and content fingerprint for the upload's idempotency key so retries
 return the same file. Today the field is nullable and the publisher insert omits it. Before making the column required,
 decide how SCFD hosts with FSS disabled can serve the registry-supplied assets.

@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Validation.Formats
+# WoD.Sdk.Beta.Be.Validation.Formats
 
 FluentValidation rule extensions for generic formats: trimmed text and the form of an http address. They name no domain
 concept, so a validator of any domain takes them and keeps its own refusal message with `.WithMessage(...)`. It references
@@ -28,5 +28,5 @@ The package is bound for the SDK. Until it is extracted it lives in the SCFD rep
 is packed and published on SCFD's `be-v*` line, and is read by SCFD (never the other way).
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Validation.Formats --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Validation.Formats --prerelease
 ```

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
-using WoW.Two.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Search;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 
 /// <summary>Projects SCFD broker inputs into the application search requests.</summary>
 internal static class PostSearchQueryMapping

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Tenants.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents an issued API key as the store keeps it: the prefix and metadata, never the secret.</summary>
 public sealed record ApiKeyModel

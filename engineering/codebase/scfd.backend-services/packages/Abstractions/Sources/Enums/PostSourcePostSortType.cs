@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 /// <summary>Refers to the order of a source's posts in the Posts and Processed queries, each newest first.</summary>
 public enum PostSourcePostSortType

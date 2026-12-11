@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 /// <summary>Refers to how an operation inside a work item ended.</summary>
 public enum StepOperationStatus

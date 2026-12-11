@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 /// <summary>Represents what a detector reads of a response: status, headers and the start of the body.</summary>
 public sealed record ChallengeProbe

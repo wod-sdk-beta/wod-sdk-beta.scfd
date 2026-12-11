@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Registers the AI spend guard over an existing SCFD module.</summary>
 public static class ScfdProcessingBudgetServiceCollectionExtensions

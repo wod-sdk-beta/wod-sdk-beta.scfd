@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Steps;
+namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 
 /// <summary>Represents the result of one operation in a work item.</summary>
 /// <param name="Status">How the operation ended.</param>

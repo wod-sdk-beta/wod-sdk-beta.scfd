@@ -1,4 +1,4 @@
-# WoW2 SCFD
+# WoD SCFD
 
 SCFD stands for **Source Collection and Feed Delivery**. It collects from scheduled sources, normalizes records and
 delivers updates to connected products. Its source readers and opt-in egress ship in the same image.
@@ -8,11 +8,11 @@ delivers updates to connected products. Its source readers and opt-in egress shi
 | Surface | Name |
 |---|---|
 | Platform catalog, wordmark and standalone demo | SCFD |
-| Full product name | WoW2 SCFD |
+| Full product name | WoD SCFD |
 | Solution | `Scfd.BackendServices.slnx` |
 | Deployed host | `Scfd.Api` |
-| GitHub checkout | `wow-two-sdk-beta.scfd` |
-| SDKs | `WoW2.Sdk.Beta.Be.Scfd.*` · `@wow-two-beta/fe-scfd` |
+| GitHub checkout | `wod-sdk-beta.scfd` |
+| SDKs | `WoD.Sdk.Beta.Be.Scfd.*` · `@wod-sdk-beta/fe-scfd` |
 | Deployment ID | `harvest` (`scfd` after the deployment cut-over) |
 
 The integration vocabulary uses `Scfd` for C# symbols and configuration keys, `SCFD_` for environment variables and

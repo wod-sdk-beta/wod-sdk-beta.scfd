@@ -11,7 +11,7 @@ namespace Scfd.InterfaceDocumentation;
 public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
 {
     private static readonly DiagnosticDescriptor Rule = new(
-        id: "W2DOC001",
+        id: "WODDOC001",
         title: "Interface implementations require inherited documentation",
         messageFormat: "Document interface implementation '{0}' with a root-level <inheritdoc />",
         category: "Documentation",

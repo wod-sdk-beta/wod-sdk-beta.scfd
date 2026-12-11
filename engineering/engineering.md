@@ -2,7 +2,7 @@
 
 The HOW of SCFD: one .NET solution (`Scfd.BackendServices.slnx`) for the NuGet family, the source readers and the
 hosts, one pnpm workspace for `fe-scfd` and the console, one image. Rules:
-wow-two-ws/conventions/development/repo/structure/domain-structure.md
+wod-ws/conventions/development/repo/structure/domain-structure.md
 
 - [Architecture](architecture/architecture.md): forms, package graph, the source host and its readers.
 - [Real-world model](architecture/real-world-model/real-world-model.md): parties, platforms, accounts and posts, and how SCFD's names map onto them.

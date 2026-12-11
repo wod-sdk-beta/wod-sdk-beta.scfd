@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Represents a tenant registered with SCFD.</summary>
 public sealed record TenantModel

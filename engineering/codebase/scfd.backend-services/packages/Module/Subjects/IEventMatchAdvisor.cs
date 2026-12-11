@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Subjects;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Uses a post's evidence and a scoped read-only lookup to resolve an uncertain event identity.</summary>
 public interface IEventMatchAdvisor

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
 /// <summary>Holds OLX Uzbekistan's identifiers.</summary>
 public static class OlxConstants

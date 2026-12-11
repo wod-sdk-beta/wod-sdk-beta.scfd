@@ -54,7 +54,7 @@ tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.m
   `build`, `up`, `status` (health, URL, each console's `version` and `sourceRevision`), `down` and `logs <ocharo|haven>`
   run the parts. `APP_VERSION` is the newest version-track folder plus `-local.<short sha>`.
 - Caveat: the console is built on the host from the working tree's own `node_modules` and copied in
-  (`local-lanes/Dockerfile.local`), because the pinned `@wow-two-beta/fe` lacks exports the tree's console uses. When the
+  (`local-lanes/Dockerfile.local`), because the pinned `@wod-sdk-beta/fe` lacks exports the tree's console uses. When the
   SDK publishes them and the pin moves, switch back to the main `Dockerfile`.
 - The env files are ignored, each with its own database password and operator key; the console's sign-in asks for the
   lane's key. The Haven snapshot carries live OLX, Joymee and BirBir schedules, so its worker stays off.
@@ -511,7 +511,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 
 - `Dockerfile` builds the console in a Node stage (`pnpm --filter "@scfd/web..." build`, fe-scfd first) into the
   image's `wwwroot`, and publishes `service/Scfd.Api` from `engineering/codebase`. The image is
-  built through shared pipelines `v0.15.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
+  built through shared pipelines `v0.18.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
   builds the release bundle. Wheelhouse v0.12+ runs migration, configuration check, rollout and verification.
 - The descriptor exposes `/` and `/api` on the `app` site, and a change under `scfd.frontend-services` rebuilds the
   image. The service health probe calls `/health` over the platform network.

@@ -1,9 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoW.Two.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Holds the helpers a test uses to give a declared source its publisher.</summary>
 public static class PostSourceDeclarerExtensions
@@ -23,14 +24,14 @@ public static class PostSourceDeclarerExtensions
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's key.</returns>
     /// <exception cref="InvalidOperationException">Thrown for an unusable name or a failed call.</exception>
-    public static async Task<string> PublisherKeyAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
-        (await DeclarePublisherAsync(declarer, key, cancellationToken)).Key;
+    public static async Task<OrganizationKey> PublisherKeyAsync(this IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
+        new OrganizationKey((await DeclarePublisherAsync(declarer, key, cancellationToken)).Key);
 
     private static async Task<PostPublisherModel> DeclarePublisherAsync(IPostSourceDeclarer declarer, string key, CancellationToken cancellationToken)
     {
         var slug = PostSourceKeys.PublisherKey(key);
 
-        return await declarer.DeclarePostPublisherAsync(new PostPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = slug, Name = slug, Description = $"The publisher {slug}." }, cancellationToken)
+        return await declarer.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = slug, Name = slug.Value, Description = $"The publisher {slug}." }, cancellationToken)
             is Result<PostPublisherModel>.Success { Value: var publisher }
             ? publisher
             : throw new InvalidOperationException($"The publisher '{slug}' was not declared.");

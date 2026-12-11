@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Requires a live SCFD caller and, when named, one of its granted scopes.</summary>
 /// <param name="Scope">The required scope, when specified.</param>

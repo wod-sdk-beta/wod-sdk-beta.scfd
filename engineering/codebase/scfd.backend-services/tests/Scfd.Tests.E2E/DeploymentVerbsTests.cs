@@ -1,8 +1,8 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Hosting.Configurations;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 using AwesomeAssertions;
 using Npgsql;
 

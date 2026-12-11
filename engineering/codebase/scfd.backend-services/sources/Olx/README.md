@@ -1,4 +1,4 @@
-# WoW2.Sdk.Beta.Be.Scfd.Sources.Olx
+# WoD.Sdk.Beta.Be.Scfd.Sources.Olx
 
 OLX Uzbekistan for the Sources family: the collection broker, the capture reader, the URL rules and the categories.
 It references no SCFD package. A reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a
@@ -45,9 +45,9 @@ var reader = new OlxCaptureReader();
 // document: a FetchedDocument of a public OLX catalog or ad page the caller fetched
 Result<CaptureReadResult> read = await reader.ReadAsync(document);
 
-PostSourceCategoryRegistry<OlxExternalCategoryType, OlxInternalCategoryType> categories = OlxCategories.Current;
+ContentSourceCategoryRegistry<OlxExternalCategoryType, OlxInternalCategoryType> categories = OlxCategories.Current;
 
-PostSourceCategoryRefModel sale = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(); // key: RealEstateApartmentsSale
+ContentSourceCategoryRefModel sale = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(); // key: RealEstateApartmentsSale
 IReadOnlyList<string> routes = categories.RoutesFor(OlxInternalCategoryType.RealEstateApartments); // 4 OLX routes
 OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.RealEstateApartmentsLongTermRentRooms); // RealEstateApartmentsRental
 ```
@@ -57,11 +57,11 @@ OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.Re
 - `OlxUrls.IsHost` answers whether a host is OLX Uzbekistan's.
 - `OlxSourceFields` names the native field schema `olx.ad.v1` and gives its JSON Schema.
 - `OlxExternalCategoryType` is an enum with one member per category of OLX.uz's own tree (917), each carrying its route as
-  `[PostSourceCategoryRoute]`, and `OlxInternalCategoryType` one per internal category (89), carrying its parent as
-  `[PostSourceParentCategory]` and, on a leaf, the OLX categories it covers as `[PostSourceExternalCategories]`; `OlxCategories.Current` holds
-  the lookups, and `ToRef()` makes the `PostSourceCategoryRefModel` of a member (source `olx_uz_website`, the layer and the
+  `[ContentSourceCategoryRoute]`, and `OlxInternalCategoryType` one per internal category (89), carrying its parent as
+  `[ContentSourceCategoryParent]` and, on a leaf, the OLX categories it covers as `[ContentSourceCategoryExternals]`; `OlxCategories.Current` holds
+  the lookups, and `ToRef()` makes the `ContentSourceCategoryRefModel` of a member (source `olx_uz_website`, the layer and the
   member's name as key). A test runs the declaration validator over them.
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease
 ```

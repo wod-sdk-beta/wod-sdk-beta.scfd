@@ -6,7 +6,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Realting;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Represents the native fields of a Realting property ad.</summary>
 /// <remarks>Parameter labels without a typed slot stay in <see cref="Attributes"/>.</remarks>

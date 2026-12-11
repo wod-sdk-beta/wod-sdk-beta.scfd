@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Registration;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Declares post sources inside the host, on top of the publisher declarations; no route carries it.</summary>
 internal interface IPostSourceDeclarations : IPostPublisherDeclarations

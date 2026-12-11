@@ -296,6 +296,11 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.post_sources.check_policy_id` with its foreign key `fk_sources_check_policy`. `scfd.check_policies` and its two rows
   stay for the re-check contract. A new link takes `check_capability` `full` when its source's pipelines declare a check
   schedule and `none` when they declare none. Its Rollback adds the column back nullable and empty, with the foreign key.
+- The wire schema ids are `wod.*` (`wod.event.v1`, `wod.post.v1`, `wod.listing.v1`; renamed in code from the old prefix on
+  2026-12-10, d5bf6e59, with no data change): `083-wod-schema-ids` rewrites the stored old ids to the new ones, in
+  `scfd.subscriptions.schema` and in every jsonb document of the `scfd` schema (a post's `base.schema` and
+  `extras.listing.schema`, a delivered event's payload, a link reading's fields). Only a JSON string value that is exactly an
+  old id changes. A rerun finds nothing left to do; its Rollback is a no-op (a rewritten value cannot be told from one the code wrote as `wod.*`, and the release before 083 already reads the `wod.*` ids).
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

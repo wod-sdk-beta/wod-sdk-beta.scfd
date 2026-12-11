@@ -1,10 +1,10 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
-using WoD.Sdk.Beta.Be.SocialMedia.Telegram.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Turns a message's HTML body into plain text and keeps its web links beside their labels.</summary>
 internal static partial class TelegramMessageText

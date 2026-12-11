@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Holds the settings for post tagging.</summary>
 /// <remarks>The pass runs only when <see cref="Enabled"/> is set and the host composes the shared AI module.</remarks>

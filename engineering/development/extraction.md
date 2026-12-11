@@ -6,7 +6,7 @@ quote behind every date, price and rental term, and stores each answer beside th
 an `extract-event` answer: its format as the post's `eventKind` (`wod.event.v1`'s top-level `kind`), and an estimated
 date when the post states none.
 The subject layer (build plan step C) turns the answers into event and listing subjects.
-Design: wow-two-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
+Design: wod-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
 Code: `packages/Module/PostExtraction/` (lead doc `post-extraction.md`).
 
 ## Host settings

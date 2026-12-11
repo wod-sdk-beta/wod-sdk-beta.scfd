@@ -45,7 +45,7 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-10-27 — Events reuses Harvest pipelines and delivery; consumer prompts and schema selection remain its own.
 - 2026-11-10 — sourcing is for internal use only, each item credited by its external link (events-integration #50). No person
   accepts sourced events; Events classifies them (#53), so subscriptions carry no `review` context.
-- 2026-11-12 — merged `wow-two-sdk-beta.harvest-adapters` into this repository (events-integration #63): SCFD serves
+- 2026-11-12 — merged `wod-sdk-beta.harvest-adapters` into this repository (events-integration #63): SCFD serves
   internal use only and authenticates every caller, so the source readers need no private repo. One solution, one
   image, one Wheelhouse product `harvest`; the source pin, the image build that downloaded public Harvest and the
   separate workflows are gone. A fixed outgoing route per source is allowed; rotating proxy pools stay out.

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Afisha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Restricts discovery and canonical identity to Afisha's public source routes.</summary>
 internal static partial class AfishaUrls

@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 /// <summary>Refers to how a run step's attempt ended: a <see cref="FetchOutcomeType"/>, or an engine end.</summary>
 public enum RunAttemptOutcomeType

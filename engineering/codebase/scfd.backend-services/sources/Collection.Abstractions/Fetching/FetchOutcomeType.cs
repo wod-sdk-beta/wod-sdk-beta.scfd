@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Refers to what a host or platform answered a step — the second of the three outcome levels.</summary>
 /// <remarks>Only <see cref="Gone"/> is an authoritative negative; a challenge is never a deletion.</remarks>

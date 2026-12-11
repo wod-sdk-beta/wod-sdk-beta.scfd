@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.Queries;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.QueryHandlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console.QueryHandlers;
 
 internal sealed class GetConsoleAccessQueryHandler(IOptions<ScfdConsoleOptions> options)
     : IQueryHandler<GetConsoleAccessQuery, AppResult<ConsoleAccessModel>>

@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.ReadProjections;
 
 /// <summary>Represents a run's outcome and activity counts.</summary>
 /// <remarks><c>At</c> prefers the finish time; <c>Captured</c> prefers the new-post count.</remarks>

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
+namespace WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 /// <summary>Holds the scopes an API key grants: operator scopes for the registry, tenant scopes for its work.</summary>
 public static class ScfdScopeConstants

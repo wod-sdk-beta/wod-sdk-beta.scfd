@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 /// <summary>Refers to where an event stands against the time it is read.</summary>
 public enum EventTimingType

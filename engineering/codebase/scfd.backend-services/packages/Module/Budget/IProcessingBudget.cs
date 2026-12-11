@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Reads how much of the AI spend limit the host has used in the current window.</summary>
 /// <remarks>Hosts sharing a provider key count only their own log; set limits that add up to the credit.</remarks>

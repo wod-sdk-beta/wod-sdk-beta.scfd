@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SCFD HTTP hosting with scoped service tokens, local API key access and database startup.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Auth" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Client" />
+    <ProjectReference Include="..\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scfd.RealEstate.Api" />
+    <InternalsVisibleTo Include="Scfd.Tests.E2E" />
+  </ItemGroup>
+
+  <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
+  <ItemGroup>
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+  </ItemGroup>
+
+</Project>

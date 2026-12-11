@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
 /// <summary>Represents one stored subscription event a pull reads; payload and match stay as stored text.</summary>
 internal sealed record SubscriptionEventModel

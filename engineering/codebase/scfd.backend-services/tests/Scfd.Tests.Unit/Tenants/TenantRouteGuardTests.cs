@@ -1,17 +1,17 @@
 using AwesomeAssertions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Tenants;
 
@@ -83,7 +83,7 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { PostPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
+        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
 
 /// <summary>Refers to what a subscription's log holds of one post, read from its newest content record.</summary>
 public enum PostHoldStatus

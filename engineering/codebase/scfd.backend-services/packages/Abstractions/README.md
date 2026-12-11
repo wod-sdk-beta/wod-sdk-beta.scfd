@@ -1,14 +1,14 @@
-# WoW2.Sdk.Beta.Be.Scfd.Abstractions
+# WoD.Sdk.Beta.Be.Scfd.Abstractions
 
 The SCFD contract. A product's Domain and Application projects reference this package only; its composition root
 picks an implementation:
 
-- `WoW2.Sdk.Beta.Be.Scfd.Module` — Form 1, in process, over the product's own PostgreSQL database.
-- `WoW2.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running SCFD service.
+- `WoD.Sdk.Beta.Be.Scfd.Module` — Form 1, in process, over the product's own PostgreSQL database.
+- `WoD.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over the running SCFD service.
 
 The capability seams (fetching, challenge detection, rendering) and reader output (`Capture`, `ICaptureReader`) come from
-the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the source category trees from
-`WoW2.Sdk.Beta.Be.Scfd.Sources.Abstractions`; this package depends on both.
+the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the source category trees from
+`WoD.Sdk.Beta.Be.Eca.Abstractions`; this package depends on both.
 
 | Namespace | Holds |
 |---|---|
@@ -17,7 +17,7 @@ the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the so
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
 | `Sources` | `IPostSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions — and post publishers |
-| `PostPublishers` | `PostPublisherModel` — a stored post publisher; its spec and bounds come from `Scfd.Sources.Abstractions` |
+| `PostPublishers` | `PostPublisherModel` — a stored post publisher; its spec and bounds come from `Sources.Abstractions` |
 | `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page |
 | `Subjects` | `ISubjectsBroker` — subjects searched with their years, a subject's occurrences by year, its posts per year, the calendar and the subject change feed — its routes, rules and errors |
 
@@ -64,5 +64,5 @@ the registry-neutral `WoW2.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the so
 - `Attempts` holds every attempt the inference log has for the pass over the post revision the answer is about, oldest first: failed calls and earlier re-runs beside the attempt whose id is `InferenceId`; eval calls are left out; empty for a rule's answer or without a log
 
 ```bash
-dotnet add package WoW2.Sdk.Beta.Be.Scfd.Abstractions --prerelease
+dotnet add package WoD.Sdk.Beta.Be.Scfd.Abstractions --prerelease
 ```

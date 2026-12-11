@@ -2,17 +2,18 @@
 
   <!--
     Solution-wide build defaults for the SCFD domain (.NET 11). The folder decides the role:
-      packages/  the NuGet family WoW2.Sdk.Beta.Be.Scfd.* — packable, XML docs, warnings as errors
-      sources/   the registry-neutral NuGet families WoW2.Sdk.Beta.Be.Scfd.Sources.* and WoW2.Sdk.Beta.Be.Scfd.Collection[.*]
-                 (project names WoW.Two.Sdk.Beta.Be.Scfd.Sources.*, WoW.Two.Sdk.Beta.Be.Scfd.Collection and WoW.Two.Sdk.Beta.Be.Scfd.Collection.*)
+      packages/  the NuGet family WoD.Sdk.Beta.Be.Scfd.* — packable, XML docs, warnings as errors
+      sources/   the Collection family WoD.Sdk.Beta.Be.Scfd.Collection[.*] and the OLX source WoD.Sdk.Beta.Be.Scfd.Sources.Olx
+                 (project names WoD.Sdk.Beta.Be.Scfd.Collection, WoD.Sdk.Beta.Be.Scfd.Collection.* and WoD.Sdk.Beta.Be.Scfd.Sources.Olx)
                  — packable like packages/; the other projects there are the source readers and their composition
                  — not packable, built into the image
-      delivery/  the Delivery family WoW2.Sdk.Beta.Be.Scfd.Delivery.* (project names WoW.Two.Sdk.Beta.Be.Scfd.Delivery.*),
+      delivery/  the Delivery family WoD.Sdk.Beta.Be.Scfd.Delivery.* (project names WoD.Sdk.Beta.Be.Scfd.Delivery.*),
                  the feed-delivery and querying side, after Sources and Collection — packable like packages/; it references
                  the SDK and the earlier families only (Directory.Build.targets, engineering/development/sources-family.md)
       to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, named for that repo
-                 (WoW.Two.Sdk.Beta.Be.SocialMedia.*, WoW.Two.Sdk.Beta.Be.Validation.*, WoD.Sdk.Beta.Be.Countries.*, WoD.Sdk.Beta.Be.Parties.*, WoD.Sdk.Beta.Be.Platforms.*,
-                 WoD.Sdk.Beta.Be.Posts.*) — packable like packages/, packed on the
+                 (WoD.Sdk.Beta.Be.Eca.* with its social media packages WoD.Sdk.Beta.Be.Eca.SocialMedia.* in
+                 to-extract/eca/packages/SocialMedia, WoD.Sdk.Beta.Be.Validation.*, WoD.Sdk.Beta.Be.Countries.*,
+                 WoD.Sdk.Beta.Be.Omd.* (OMD, Organization Master Data), WoD.Sdk.Beta.Be.Ore.*, WoD.Sdk.Beta.Be.Platforms.*, WoD.Sdk.Beta.Be.Posts.*) — packable like packages/, packed on the
                  same line, and free of SCFD (Directory.Build.targets); SCFD references them
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
@@ -25,8 +26,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <DomainProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</DomainProjectFolder>
-    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoW.Two.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Collection.')) Or $(MSBuildProjectName.StartsWith('Scfd.Sources.Tests.')) Or $(MSBuildProjectName.StartsWith('Scfd.Collection.Tests.'))">true</IsSourcesFamily>
-    <IsDeliveryFamily Condition="$(MSBuildProjectName.StartsWith('WoW.Two.Sdk.Beta.Be.Scfd.Delivery.')) Or $(MSBuildProjectName.StartsWith('Scfd.Delivery.Tests.'))">true</IsDeliveryFamily>
+    <IsSourcesFamily Condition="$(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Scfd.Sources.')) Or '$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Collection' Or $(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Scfd.Collection.')) Or $(MSBuildProjectName.StartsWith('Scfd.Collection.Tests.'))">true</IsSourcesFamily>
+    <IsDeliveryFamily Condition="$(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Scfd.Delivery.')) Or $(MSBuildProjectName.StartsWith('Scfd.Delivery.Tests.'))">true</IsDeliveryFamily>
     <IsToExtract Condition="$(DomainProjectFolder.StartsWith('to-extract/'))">true</IsToExtract>
     <IsDomainPackage Condition="$(DomainProjectFolder.StartsWith('packages/'))">true</IsDomainPackage>
     <IsDomainPackage Condition="'$(IsToExtract)' == 'true' And $(DomainProjectFolder.Contains('/packages/'))">true</IsDomainPackage>
@@ -44,12 +45,12 @@
     <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Readers" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Fetching" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Challenges" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Collection.Rendering" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories" />
-    <Using Include="WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Readers" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Fetching" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Challenges" />
+    <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Rendering" />
+    <Using Include="WoD.Sdk.Beta.Be.Eca.ContentSourceCategories" />
+    <Using Include="WoD.Sdk.Beta.Be.Eca.ContentPublishers" />
   </ItemGroup>
 
   <PropertyGroup Condition="$(DomainProjectFolder.StartsWith('tests/'))">
@@ -60,7 +61,7 @@
     Versions. A package release passes -p:Version (from the newest be-v* tag, engineering/scripts/next-version.sh),
     which wins over everything here. The image build passes APP_VERSION (X.Y.Z from the version track). A local
     build reports 0.0.0-dev. AssemblyVersion stays 11.0.0.0 so a patch never breaks binding.
-    See wow-two-ws/conventions/development/repo/structure/domain-structure.md § Releases.
+    See wod-ws/conventions/development/repo/structure/domain-structure.md § Releases.
   -->
   <PropertyGroup>
     <Version Condition="'$(Version)' == '' and '$(APP_VERSION)' != ''">$(APP_VERSION)</Version>
@@ -71,24 +72,27 @@
   <!-- The NuGet family: one version line, MIT, symbols, Source Link, a README beside each csproj. -->
   <PropertyGroup Condition="'$(IsDomainPackage)' == 'true'">
     <IsPackable>true</IsPackable>
-    <PackageId>$(MSBuildProjectName.Replace('WoW.Two.Sdk.', 'WoW2.Sdk.'))</PackageId>
-    <Authors>WoW 2.0</Authors>
-    <Company>WoW 2.0</Company>
+    <PackageId>$(MSBuildProjectName)</PackageId>
+    <Authors>WoD</Authors>
+    <Company>WoD</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.scfd</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/wow-two-sdk-beta/wow-two-sdk-beta.scfd</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/wod-sdk-beta/wod-sdk-beta.scfd</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/wod-sdk-beta/wod-sdk-beta.scfd</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true'">wow2;sdk;scfd</PackageTags>
-    <PackageTags Condition="'$(IsDeliveryFamily)' == 'true'">wow2;sdk;delivery</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/social-media/'))">wow2;sdk;social-media</PackageTags>
+    <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true'">wod;sdk;scfd</PackageTags>
+    <PackageTags Condition="'$(IsDeliveryFamily)' == 'true'">wod;sdk;delivery</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/countries/'))">wod;sdk;countries</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/parties/'))">wod;sdk;parties</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/omd/'))">wod;sdk;omd</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/ore/'))">wod;sdk;ore</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/platforms/'))">wod;sdk;platforms</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/posts/'))">wod;sdk;posts</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/validation/'))">wow2;sdk;validation</PackageTags>
-    <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wow2;sdk;sources</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/'))">wod;sdk;eca</PackageTags>
+    <!-- After the eca line: the social media packages sit under to-extract/eca/ and the last matching line wins. -->
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">wod;sdk;social-media</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/validation/'))">wod;sdk;validation</PackageTags>
+    <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wod;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -107,15 +111,15 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <!-- The service layer's infrastructure and persistence projects: XML docs are generated so W2DOC001 sees them (the
+  <!-- The service layer's infrastructure and persistence projects: XML docs are generated so WODDOC001 sees them (the
        analyzer reads no docs without it). Warnings stay as the build's -warnaserror makes them. -->
   <PropertyGroup Condition="'$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- W2DOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers,
+  <!-- WODDOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers,
        the source composition and the service layer's infrastructure and persistence carries a root-level <inheritdoc />. -->
-  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection.Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'to-extract/eca/packages/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection.Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

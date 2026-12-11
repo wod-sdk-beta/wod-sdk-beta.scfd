@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Client.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Client.Runs;
 
 /// <summary>Registers execution control explicitly under the configured SCFD service endpoint.</summary>
 public static class ScfdRunClientServiceCollectionExtensions

@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Tagging;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents an answer checked against the active taxonomy; what did not fit is a flag.</summary>
 internal sealed record ValidatedPostTags(

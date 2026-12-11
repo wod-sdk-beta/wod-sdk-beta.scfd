@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Serialization;
+namespace WoD.Sdk.Beta.Be.Scfd.Serialization;
 
 /// <summary>Reads and writes an enum field by its member names in snake_case, strictly.</summary>
 /// <typeparam name="TEnum">The enum the field carries.</typeparam>

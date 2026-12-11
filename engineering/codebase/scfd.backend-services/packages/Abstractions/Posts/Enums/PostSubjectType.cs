@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Posts.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 /// <summary>Refers to what kind of subject a post is about.</summary>
 public enum PostSubjectType

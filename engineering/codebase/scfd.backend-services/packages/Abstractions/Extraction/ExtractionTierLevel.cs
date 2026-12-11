@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Extraction;
+namespace WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 /// <summary>Refers to an extraction cascade tier, run in order; a later tier fills only what is missing.</summary>
 public enum ExtractionTierLevel

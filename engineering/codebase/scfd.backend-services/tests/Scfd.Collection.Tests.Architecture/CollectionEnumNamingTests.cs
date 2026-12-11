@@ -6,7 +6,7 @@ namespace Scfd.Collection.Tests.Architecture;
 /// <summary>Every Collection family enum ends with <c>Type</c>, <c>Status</c>, <c>Level</c> or <c>Method</c>.</summary>
 public sealed class CollectionEnumNamingTests
 {
-    private const string ScfdAssemblyPattern = "WoW.Two.Sdk.Beta.Be.Scfd*.dll";
+    private const string ScfdAssemblyPattern = "WoD.Sdk.Beta.Be.Scfd*.dll";
 
     private static readonly string[] Suffixes = ["Type", "Status", "Level", "Method"];
 

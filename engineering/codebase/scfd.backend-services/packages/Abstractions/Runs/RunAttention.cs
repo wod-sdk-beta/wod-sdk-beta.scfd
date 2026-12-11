@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Runs;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Holds the one rule for whether a run needs a person's attention.</summary>
 /// <remarks>The store repeats the rule in SQL; a <c>RunBrokerConformance</c> case ties the two.</remarks>

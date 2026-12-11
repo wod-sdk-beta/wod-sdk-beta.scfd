@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 
 /// <summary>Holds the settings for the 2Captcha connection.</summary>
 public sealed class TwoCaptchaOptions

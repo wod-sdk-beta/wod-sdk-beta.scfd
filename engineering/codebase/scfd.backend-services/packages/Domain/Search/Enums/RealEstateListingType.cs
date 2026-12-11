@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+namespace WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 
 /// <summary>Identifies a real-estate search route.</summary>
 public enum RealEstateListingType

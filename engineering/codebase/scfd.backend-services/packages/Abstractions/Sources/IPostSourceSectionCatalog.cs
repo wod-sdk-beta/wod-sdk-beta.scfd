@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Declares the published content sections a source adapter can discover.</summary>
 public interface IPostSourceSectionCatalog

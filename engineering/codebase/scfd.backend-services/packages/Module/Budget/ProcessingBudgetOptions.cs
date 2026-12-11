@@ -1,4 +1,4 @@
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Holds the settings for the AI spend guard.</summary>
 /// <remarks>The guard compares the inference log with <see cref="LimitUsd"/>; it is off without one.</remarks>

@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSourceCategories.Attributes;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Attributes;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Sources.Olx;
+namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
 /// <summary>Names one internal category of OLX.uz; each member's summary is its English label.</summary>
 /// <remarks>A deal is a child category, such as <c>RealEstateApartmentsRental</c>.</remarks>
@@ -45,138 +45,138 @@ public enum OlxInternalCategoryType
     Other,
 
     /// <summary>Apartments</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
     RealEstateApartments,
 
     /// <summary>Apartments: rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateApartments)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateApartmentsLongTermRent)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsLongTermRent)]
     RealEstateApartmentsRental,
 
     /// <summary>Apartments: sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateApartments)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateApartmentsSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsSale)]
     RealEstateApartmentsSale,
 
     /// <summary>Apartments: exchange</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateApartments)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateApartmentsExchange)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsExchange)]
     RealEstateApartmentsExchange,
 
     /// <summary>Apartments: daily rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateApartments)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateDailyRentApartments)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateDailyRentApartments)]
     RealEstateApartmentsDailyRental,
 
     /// <summary>Houses and dachas</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
     RealEstateHouses,
 
     /// <summary>Houses and dachas: rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateHouses)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateHousesLongTermRent)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesLongTermRent)]
     RealEstateHousesRental,
 
     /// <summary>Houses and dachas: sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateHouses)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateHousesSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesSale)]
     RealEstateHousesSale,
 
     /// <summary>Houses and dachas: exchange</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateHouses)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateHousesExchange)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesExchange)]
     RealEstateHousesExchange,
 
     /// <summary>Houses and dachas: daily rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateHouses)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateDailyRentHousesDachas)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateDailyRentHousesDachas)]
     RealEstateHousesDailyRental,
 
     /// <summary>Land</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
     RealEstateLand,
 
     /// <summary>Land: rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateLand)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateLandRent)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateLand)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateLandRent)]
     RealEstateLandRental,
 
     /// <summary>Land: sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateLand)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateLandSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateLand)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateLandSale)]
     RealEstateLandSale,
 
     /// <summary>Commercial premises</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
     RealEstateCommercial,
 
     /// <summary>Commercial premises: rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateCommercial)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateCommercialPremisesRent)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateCommercial)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateCommercialPremisesRent)]
     RealEstateCommercialRental,
 
     /// <summary>Commercial premises: sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateCommercial)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateCommercialPremisesSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateCommercial)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateCommercialPremisesSale)]
     RealEstateCommercialSale,
 
     /// <summary>Garages and parking</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
     RealEstateGaragesParking,
 
     /// <summary>Garages and parking: rental</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateGaragesParking)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateGaragesParkingRent)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateGaragesParking)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateGaragesParkingRent)]
     RealEstateGaragesParkingRental,
 
     /// <summary>Garages and parking: sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstateGaragesParking)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.RealEstateGaragesParkingSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateGaragesParking)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateGaragesParkingSale)]
     RealEstateGaragesParkingSale,
 
     /// <summary>Hostels, hotels and resorts</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.RealEstate)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.RealEstateDailyRentHostels,
         OlxExternalCategoryType.RealEstateDailyRentHotels,
         OlxExternalCategoryType.RealEstateDailyRentSanatoriumsResorts)]
     RealEstateAccommodation,
 
     /// <summary>Cars</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.TransportCars)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.TransportCars)]
     TransportCars,
 
     /// <summary>Motorcycles and scooters</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.TransportMoto)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.TransportMoto)]
     TransportMotorcycles,
 
     /// <summary>Trucks, buses and trailers</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.TransportBuses,
         OlxExternalCategoryType.TransportCargoVehicles,
         OlxExternalCategoryType.TransportTrailers)]
     TransportCommercialVehicles,
 
     /// <summary>Special and farm machinery</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.TransportSpecialMachinery,
         OlxExternalCategoryType.TransportFarmMachinery)]
     TransportSpecialMachinery,
 
     /// <summary>Boats and other vehicles</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.TransportOtherTransport,
         OlxExternalCategoryType.TransportWaterTransport)]
     TransportOtherVehicles,
 
     /// <summary>Parts, tyres and accessories</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Transport)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.TransportCarPartsAndAccessories,
         OlxExternalCategoryType.TransportTiresRimsWheels,
         OlxExternalCategoryType.TransportMotoPartsAndAccessories,
@@ -185,38 +185,38 @@ public enum OlxInternalCategoryType
     TransportPartsAccessories,
 
     /// <summary>Phones</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsPhones)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsPhones)]
     ElectronicsPhones,
 
     /// <summary>Computers</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsComputers)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsComputers)]
     ElectronicsComputers,
 
     /// <summary>Cameras and optics</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsPhotoVideo)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsPhotoVideo)]
     ElectronicsPhotoVideo,
 
     /// <summary>TV, video and audio</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsTvVideo, OlxExternalCategoryType.ElectronicsAudio)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsTvVideo, OlxExternalCategoryType.ElectronicsAudio)]
     ElectronicsTvAudio,
 
     /// <summary>Smart devices</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsSmartDevices)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsSmartDevices)]
     ElectronicsSmartDevices,
 
     /// <summary>Games and consoles</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.ElectronicsGamesAndConsoles)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsGamesAndConsoles)]
     ElectronicsGamesConsoles,
 
     /// <summary>Home appliances</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.ElectronicsHomeAppliancesSmall,
         OlxExternalCategoryType.ElectronicsKitchenAppliances,
         OlxExternalCategoryType.ElectronicsClimateAppliances,
@@ -224,35 +224,35 @@ public enum OlxInternalCategoryType
     ElectronicsHomeAppliances,
 
     /// <summary>Other electronics</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Electronics)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.ElectronicsAccessoriesAndComponents,
         OlxExternalCategoryType.ElectronicsOtherElectronics)]
     ElectronicsOther,
 
     /// <summary>Furniture</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HomeAndGardenFurniture)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenFurniture)]
     HomeGardenFurniture,
 
     /// <summary>Interior and decor</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HomeAndGardenInteriorItems)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenInteriorItems)]
     HomeGardenInterior,
 
     /// <summary>Building and repair supplies</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HomeAndGardenBuildingRepairSupplies)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenBuildingRepairSupplies)]
     HomeGardenBuildingRepair,
 
     /// <summary>Tools</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HomeAndGardenTools)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenTools)]
     HomeGardenTools,
 
     /// <summary>Garden, plants and pools</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.HomeAndGardenGarden,
         OlxExternalCategoryType.HomeAndGardenHouseplants,
         OlxExternalCategoryType.HomeAndGardenGardenTools,
@@ -260,8 +260,8 @@ public enum OlxInternalCategoryType
     HomeGardenGardenPlants,
 
     /// <summary>Household goods</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.HomeAndGardenTablewareKitchenware,
         OlxExternalCategoryType.HomeAndGardenHouseholdGoodsChemicals,
         OlxExternalCategoryType.HomeAndGardenStationeryConsumables,
@@ -269,52 +269,52 @@ public enum OlxInternalCategoryType
     HomeGardenHousehold,
 
     /// <summary>Food and drinks</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HomeGarden)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HomeAndGardenFoodDrinks)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenFoodDrinks)]
     HomeGardenFoodDrinks,
 
     /// <summary>Clothing and footwear</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Fashion)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.FashionAndStyleClothingFootwear,
         OlxExternalCategoryType.FashionAndStyleFashionMisc)]
     FashionClothingFootwear,
 
     /// <summary>Accessories, jewellery and watches</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Fashion)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.FashionAndStyleWristwatches,
         OlxExternalCategoryType.FashionAndStyleAccessories)]
     FashionAccessoriesWatches,
 
     /// <summary>Wedding</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Fashion)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.FashionAndStyleForWeddings)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleForWeddings)]
     FashionWedding,
 
     /// <summary>Beauty and health goods</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Fashion)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.FashionAndStyleBeautyHealth)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleBeautyHealth)]
     FashionBeautyHealth,
 
     /// <summary>Gifts</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Fashion)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.FashionAndStyleGifts)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleGifts)]
     FashionGifts,
 
     /// <summary>Kids' clothing and shoes</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Kids)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.KidsWorldKidsClothing, OlxExternalCategoryType.KidsWorldKidsShoes)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldKidsClothing, OlxExternalCategoryType.KidsWorldKidsShoes)]
     KidsClothingFootwear,
 
     /// <summary>Toys</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Kids)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.KidsWorldToys)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldToys)]
     KidsToys,
 
     /// <summary>Strollers, car seats, furniture and feeding</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Kids)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.KidsWorldStrollers,
         OlxExternalCategoryType.KidsWorldCarSeats,
         OlxExternalCategoryType.KidsWorldKidsFurniture,
@@ -324,13 +324,13 @@ public enum OlxInternalCategoryType
     KidsBabyGear,
 
     /// <summary>School supplies</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Kids)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.KidsWorldSchoolSupplies)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldSchoolSupplies)]
     KidsSchoolSupplies,
 
     /// <summary>Pets</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Animals)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.AnimalsDogs,
         OlxExternalCategoryType.AnimalsCats,
         OlxExternalCategoryType.AnimalsAquaristics,
@@ -342,65 +342,65 @@ public enum OlxInternalCategoryType
     AnimalsPets,
 
     /// <summary>Farm animals</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Animals)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.AnimalsFarmAnimals)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsFarmAnimals)]
     AnimalsFarmAnimals,
 
     /// <summary>Pet supplies</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Animals)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.AnimalsPetSupplies)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsPetSupplies)]
     AnimalsPetSupplies,
 
     /// <summary>Lost and found</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Animals)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.AnimalsLostAndFound)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsLostAndFound)]
     AnimalsLostAndFound,
 
     /// <summary>Sport and leisure</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HobbiesLeisureSportSportLeisure)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportSportLeisure)]
     HobbiesSportSportLeisure,
 
     /// <summary>Musical instruments</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HobbiesLeisureSportMusicalInstruments)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportMusicalInstruments)]
     HobbiesSportMusicalInstruments,
 
     /// <summary>Antiques and collections</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HobbiesLeisureSportAntiquesCollections)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportAntiquesCollections)]
     HobbiesSportCollectibles,
 
     /// <summary>Books and media</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.HobbiesLeisureSportBooksMagazines,
         OlxExternalCategoryType.HobbiesLeisureSportCdDvdVinylCassettes)]
     HobbiesSportBooksMedia,
 
     /// <summary>Tickets</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HobbiesLeisureSportTickets)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportTickets)]
     HobbiesSportTickets,
 
     /// <summary>Other hobby goods</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.HobbiesSport)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.HobbiesLeisureSportOther)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportOther)]
     HobbiesSportOther,
 
     /// <summary>Car and motorbike services</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesAutoMotoServices)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesAutoMotoServices)]
     ServicesAuto,
 
     /// <summary>Beauty and health services</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesBeautyHealth)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesBeautyHealth)]
     ServicesBeautyHealth,
 
     /// <summary>Home, repair and cleaning services</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.BusinessAndServicesCleaningWasteDisinfection,
         OlxExternalCategoryType.BusinessAndServicesHouseholdServices,
         OlxExternalCategoryType.BusinessAndServicesApplianceRepair,
@@ -408,25 +408,25 @@ public enum OlxInternalCategoryType
     ServicesHome,
 
     /// <summary>Nannies, caregivers and pet care</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.BusinessAndServicesNannyCaregiverServices,
         OlxExternalCategoryType.BusinessAndServicesPetServices)]
     ServicesCare,
 
     /// <summary>Transport, moving and vehicle hire</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesTransportVehicleRental)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesTransportVehicleRental)]
     ServicesTransport,
 
     /// <summary>Goods hire</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesGoodsRental)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesGoodsRental)]
     ServicesRental,
 
     /// <summary>Business, finance, legal and translation</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.BusinessAndServicesBusinessServicesMarketing,
         OlxExternalCategoryType.BusinessAndServicesAccountingFinancialServices,
         OlxExternalCategoryType.BusinessAndServicesTranslationTypingServices,
@@ -434,55 +434,55 @@ public enum OlxInternalCategoryType
     ServicesBusiness,
 
     /// <summary>Courses, tutoring and sport classes</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesEducationCoursesTutoringSport)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEducationCoursesTutoringSport)]
     ServicesEducation,
 
     /// <summary>Event organisation, photo and video</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesEventsPhotoVideo)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEventsPhotoVideo)]
     ServicesEventsPhoto,
 
     /// <summary>Tourism and visas</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesTourism)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesTourism)]
     ServicesTourism,
 
     /// <summary>Other services</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Services)]
-    [PostSourceExternalCategories(
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
+    [ContentSourceCategoryExternals(
         OlxExternalCategoryType.BusinessAndServicesFoodDelivery,
         OlxExternalCategoryType.BusinessAndServicesSportsComplexes,
         OlxExternalCategoryType.BusinessAndServicesOtherServices)]
     ServicesOther,
 
     /// <summary>Equipment</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Business)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesEquipmentForSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEquipmentForSale)]
     BusinessEquipment,
 
     /// <summary>Businesses for sale</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Business)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesBusinessForSale)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesBusinessForSale)]
     BusinessBusinessForSale,
 
     /// <summary>Raw materials</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Business)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.BusinessAndServicesRawMaterials)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesRawMaterials)]
     BusinessRawMaterials,
 
     /// <summary>Vacancies</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Jobs)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.Jobs)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Jobs)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.Jobs)]
     JobsVacancies,
 
     /// <summary>Giveaways</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Other)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.FreeGiveaway)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Other)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.FreeGiveaway)]
     OtherGiveaways,
 
     /// <summary>Barter</summary>
-    [PostSourceParentCategory(OlxInternalCategoryType.Other)]
-    [PostSourceExternalCategories(OlxExternalCategoryType.Exchange)]
+    [ContentSourceCategoryParent(OlxInternalCategoryType.Other)]
+    [ContentSourceCategoryExternals(OlxExternalCategoryType.Exchange)]
     OtherBarter,
 }

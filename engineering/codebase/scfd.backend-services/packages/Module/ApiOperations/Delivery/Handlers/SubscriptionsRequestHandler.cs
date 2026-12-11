@@ -1,14 +1,14 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Tenants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
 
 internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
     : IQueryHandler<ListSubscriptionsQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,

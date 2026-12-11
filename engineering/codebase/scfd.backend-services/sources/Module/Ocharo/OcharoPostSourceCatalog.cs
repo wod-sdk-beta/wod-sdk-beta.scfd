@@ -1,10 +1,10 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Scfd.Registration;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Offers each registered Ocharo publisher as a catalog entry keyed <c>ocharo.{postPublisherId}</c>.</summary>
 /// <remarks>Described in <c>engineering/development/source-catalog.md</c>.</remarks>
@@ -46,7 +46,7 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
     /// <inheritdoc />
     public async Task<IReadOnlyList<CatalogPostSourceLink>> FindPostSourcesAsync(CancellationToken cancellationToken = default)
     {
-        if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoW.Two.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
+        if (await registry.ListTenantsAsync(cancellationToken) is not Result<IReadOnlyList<WoD.Sdk.Beta.Be.Scfd.Tenants.TenantModel>>.Success { Value: var tenants }
             || tenants.SingleOrDefault(item => item.Slug == OcharoPostSourceProvisioner.DefaultTenantSlug) is not { } tenant
             || await registry.ListPostSourcesAsync(cancellationToken) is not Result<IReadOnlyList<PostSourceModel>>.Success { Value: var sources })
             return [];

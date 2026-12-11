@@ -1,7 +1,7 @@
 using System.Text;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
-namespace WoW.Two.Sdk.Beta.Be.Scfd.Collection.Collection;
+namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Reads one page with a browser render behind the host gate, then the reader.</summary>
 /// <remarks>A renderer failure is <c>CapabilityUnavailable</c>; the renderer gets no cookies.</remarks>

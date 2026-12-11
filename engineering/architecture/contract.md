@@ -1,10 +1,10 @@
-# wow-two-sdk-beta.scfd — Contract
+# wod-sdk-beta.scfd — Contract
 
 *Last updated: 2026-12-10*
 
 > Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
 > source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
-> wow-two-ws/conventions/development/capability-forms.md § Contract. The source host's own routes: § Source host.
+> wod-ws/conventions/development/capability-forms.md § Contract. The source host's own routes: § Source host.
 
 ---
 
@@ -32,7 +32,7 @@
   ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
   source. The Module-internal `IPostSourceDeclarations.DeclarePostSourceAsync(PostSourceRegistration)` (the Ocharo and
-  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.PostPublisherKey`,
+  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.Spec`'s `ContentPublisherKey`,
   required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
   the key, URL, read method, retention class and capability policy checks of the old registration still apply. A post source names no check policy (decided 2026-12-09).
   Tests seed through the Testing package's `IPostSourceDeclarer` (below).

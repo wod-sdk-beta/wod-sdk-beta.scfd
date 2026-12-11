@@ -1,22 +1,23 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Scfd.Module.Readers;
-using WoW.Two.Sdk.Beta.Be.Scfd.Pipelines;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Models;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostSources.Validators;
-using WoW.Two.Sdk.Beta.Be.Scfd.Steps;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Delivery;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Posts;
-using WoW.Two.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoW.Two.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoW.Two.Sdk.Beta.Be.SocialMedia.PostSources.Enums;
-using OcharoFashionFilter = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
-using OcharoPostSourceRegistry = WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
+using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
+using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
 
@@ -28,23 +29,23 @@ public sealed class OcharoRegistryTests
     {
         OcharoPostSourceRegistry.Current.PostPublishers.Should().OnlyContain(publisher =>
             !string.IsNullOrWhiteSpace(publisher.Description) && publisher.Description == publisher.Description.Trim()
-            && publisher.Description.Length <= PostPublisherConstants.MaxDescriptionLength);
+            && publisher.Description.Length <= ContentPublisherConstants.MaxDescriptionLength);
     }
 
     /// <summary>A channel's source key, its publisher's key plus its own id, passes the source validator.</summary>
     [Fact]
     public void Every_channel_yields_a_source_key_the_validator_accepts()
     {
-        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
         foreach (var publisher in OcharoPostSourceRegistry.Current.PostPublishers)
         {
             foreach (var channel in publisher.Channels)
             {
-                var spec = new PostSourceSpec
+                var spec = new ContentSourceSpec
                 {
-                    Key = $"{publisher.Id}_{channel.Id.Replace('-', '_')}",
-                    PostPublisherKey = publisher.Id,
+                    Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
+                    ContentPublisherKey = new OrganizationKey(publisher.Id),
                     Name = "example.test",
                     Type = PostSourceType.Web,
                     Url = new Uri("https://example.test/"),
@@ -60,7 +61,7 @@ public sealed class OcharoRegistryTests
     [Fact]
     public void Every_route_declares_a_source_address_the_validator_accepts_exactly_as_the_registry_states_it()
     {
-        IValidator<PostSourceSpec> validator = new FluentValidationAdapter<PostSourceSpec>([new PostSourceSpecValidator()]);
+        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
         foreach (var route in OcharoPostSourceRegistry.Current.Routes(includeInstagram: true))
         {
@@ -263,7 +264,7 @@ public sealed class OcharoRegistryTests
         var initial = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
         var legacy = Value(await registry.DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Instagram("www.instagram.com") with { PostPublisherKey = await registry.PublisherKeyAsync("www.instagram.com") },
+            Spec = PostSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.PublisherKeyAsync("www.instagram.com") },
         }));
         var legacyPipeline = Value(await registry.DeclarePipelineAsync(new()
         {

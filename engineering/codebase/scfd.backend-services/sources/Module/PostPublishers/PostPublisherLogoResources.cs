@@ -1,7 +1,7 @@
-using WoW.Two.Sdk.Beta.Be.Files.Content;
-using WoW.Two.Sdk.Beta.Be.Scfd.Sources.PostPublishers.Constants;
+using WoD.Sdk.Beta.Be.Files.Content;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 
-namespace WoW.Two.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
 
 /// <summary>Loads the bundled logos of post publishers.</summary>
 internal static class PostPublisherLogoResources
@@ -19,7 +19,7 @@ internal static class PostPublisherLogoResources
 
         return new FileContentSpec
         {
-            ContentType = PostPublisherConstants.LogoContentType,
+            ContentType = ContentPublisherConstants.LogoContentType,
             Content = content,
         };
     }
