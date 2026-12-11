@@ -13,7 +13,4 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Abstractions" />
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\countries\packages\Abstractions\WoD.Sdk.Beta.Be.Countries.Abstractions.csproj" />
-  </ItemGroup>
 </Project>

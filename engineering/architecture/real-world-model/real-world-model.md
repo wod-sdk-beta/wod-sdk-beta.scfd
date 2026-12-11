@@ -87,6 +87,7 @@ sponsored posts.
   [parties](../../codebase/scfd.backend-services/to-extract/parties/parties.md),
   [platforms](../../codebase/scfd.backend-services/to-extract/platforms/platforms.md),
   [posts](../../codebase/scfd.backend-services/to-extract/posts/posts.md)
+- each `to-extract` contract carries only what SCFD maps today; the rest waits in its lead doc's `## Later` (developer, 2026-12-11)
 - SCFD carves out `IParty`, `IOrganization`, `IBrand`, `IPlatform`, `IAccount`, `ITaxonomy` and `IPost`; the rest waits
   in each lead doc's `## Later`
 
@@ -105,14 +106,15 @@ sponsored posts.
 The open questions, in order; the next chat starts at the first.
 
 Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
-- `PlatformType` (5), `PlatformInstanceType` (9) and `PlatformComponentType` (19)
+- `PlatformType` (5), `PlatformInstanceType` (9); `PlatformComponentType` moved to Platforms `## Later` 2026-12-11
 - `IHasKey` on `IParty`, `IBrand`, `IPlatform`, `IAccount` and the coming `ICategory`
 - the `IAccount` and `IPlatform` members
 
 - [ ] Platform records: the platforms package ships the 8 named networks in memory, and SCFD declares its websites -- proposed, not confirmed
 - [ ] `PostSource` shape: an `IAccount`, or SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
 - [ ] Retire `PostSourceType`: a source's platform carries `InstanceType`
-- [ ] `IBrand.OwnerKey?`: the organization behind a brand
+- [x] `IBrand.OwnerKey?`: the organization behind a brand -- confirmed and built (developer, 2026-12-11)
+- [x] An organization's legal identity moved to Parties `## Later` (developer, 2026-12-11)
 - [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
 - [ ] `IPost` members: `PlatformKey`, `AccountKey`, `Url` and `PublishedAt?`; author and subject later
 - [ ] Name clash: the post role "Publisher" is the account, while SCFD's `PostPublisher` is the brand

@@ -14,4 +14,7 @@ public interface IBrand : IHasKey
 
     /// <summary>Gets the brand's logo.</summary>
     FileContentSpec Logo { get; }
+
+    /// <summary>Gets the key of the person or organization that carries the brand; null when unknown.</summary>
+    string? OwnerKey { get; }
 }
