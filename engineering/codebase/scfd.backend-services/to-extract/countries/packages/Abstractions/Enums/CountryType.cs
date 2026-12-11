@@ -9,7 +9,7 @@ public enum CountryType
     [CountryCodes("AF", "AFG", "004")]
     Afghanistan,
 
-    /// <summary>Aland Islands.</summary>
+    /// <summary>Åland Islands.</summary>
     [CountryCodes("AX", "ALA", "248")]
     AlandIslands,
 
@@ -109,9 +109,13 @@ public enum CountryType
     [CountryCodes("BT", "BTN", "064")]
     Bhutan,
 
-    /// <summary>Bolivia.</summary>
+    /// <summary>Bolivia, Plurinational State of.</summary>
     [CountryCodes("BO", "BOL", "068")]
     Bolivia,
+
+    /// <summary>Bonaire, Sint Eustatius and Saba.</summary>
+    [CountryCodes("BQ", "BES", "535")]
+    BonaireSintEustatiusAndSaba,
 
     /// <summary>Bosnia and Herzegovina.</summary>
     [CountryCodes("BA", "BIH", "070")]
@@ -133,11 +137,7 @@ public enum CountryType
     [CountryCodes("IO", "IOT", "086")]
     BritishIndianOceanTerritory,
 
-    /// <summary>British Virgin Islands.</summary>
-    [CountryCodes("VG", "VGB", "092")]
-    BritishVirginIslands,
-
-    /// <summary>Brunei.</summary>
+    /// <summary>Brunei Darussalam.</summary>
     [CountryCodes("BN", "BRN", "096")]
     Brunei,
 
@@ -153,6 +153,10 @@ public enum CountryType
     [CountryCodes("BI", "BDI", "108")]
     Burundi,
 
+    /// <summary>Cabo Verde.</summary>
+    [CountryCodes("CV", "CPV", "132")]
+    CaboVerde,
+
     /// <summary>Cambodia.</summary>
     [CountryCodes("KH", "KHM", "116")]
     Cambodia,
@@ -164,14 +168,6 @@ public enum CountryType
     /// <summary>Canada.</summary>
     [CountryCodes("CA", "CAN", "124")]
     Canada,
-
-    /// <summary>Cape Verde (Cabo Verde).</summary>
-    [CountryCodes("CV", "CPV", "132")]
-    CapeVerde,
-
-    /// <summary>Caribbean Netherlands (Bonaire, Sint Eustatius and Saba).</summary>
-    [CountryCodes("BQ", "BES", "535")]
-    CaribbeanNetherlands,
 
     /// <summary>Cayman Islands.</summary>
     [CountryCodes("KY", "CYM", "136")]
@@ -209,6 +205,14 @@ public enum CountryType
     [CountryCodes("KM", "COM", "174")]
     Comoros,
 
+    /// <summary>Congo.</summary>
+    [CountryCodes("CG", "COG", "178")]
+    Congo,
+
+    /// <summary>Congo, Democratic Republic of the.</summary>
+    [CountryCodes("CD", "COD", "180")]
+    CongoDemocraticRepublic,
+
     /// <summary>Cook Islands.</summary>
     [CountryCodes("CK", "COK", "184")]
     CookIslands,
@@ -216,6 +220,10 @@ public enum CountryType
     /// <summary>Costa Rica.</summary>
     [CountryCodes("CR", "CRI", "188")]
     CostaRica,
+
+    /// <summary>Côte d'Ivoire.</summary>
+    [CountryCodes("CI", "CIV", "384")]
+    CoteDivoire,
 
     /// <summary>Croatia.</summary>
     [CountryCodes("HR", "HRV", "191")]
@@ -225,7 +233,7 @@ public enum CountryType
     [CountryCodes("CU", "CUB", "192")]
     Cuba,
 
-    /// <summary>Curacao.</summary>
+    /// <summary>Curaçao.</summary>
     [CountryCodes("CW", "CUW", "531")]
     Curacao,
 
@@ -236,10 +244,6 @@ public enum CountryType
     /// <summary>Czechia.</summary>
     [CountryCodes("CZ", "CZE", "203")]
     Czechia,
-
-    /// <summary>Democratic Republic of the Congo.</summary>
-    [CountryCodes("CD", "COD", "180")]
-    DemocraticRepublicOfTheCongo,
 
     /// <summary>Denmark.</summary>
     [CountryCodes("DK", "DNK", "208")]
@@ -393,6 +397,10 @@ public enum CountryType
     [CountryCodes("HM", "HMD", "334")]
     HeardIslandAndMcDonaldIslands,
 
+    /// <summary>Holy See.</summary>
+    [CountryCodes("VA", "VAT", "336")]
+    HolySee,
+
     /// <summary>Honduras.</summary>
     [CountryCodes("HN", "HND", "340")]
     Honduras,
@@ -417,7 +425,7 @@ public enum CountryType
     [CountryCodes("ID", "IDN", "360")]
     Indonesia,
 
-    /// <summary>Iran.</summary>
+    /// <summary>Iran, Islamic Republic of.</summary>
     [CountryCodes("IR", "IRN", "364")]
     Iran,
 
@@ -440,10 +448,6 @@ public enum CountryType
     /// <summary>Italy.</summary>
     [CountryCodes("IT", "ITA", "380")]
     Italy,
-
-    /// <summary>Ivory Coast (Cote d'Ivoire).</summary>
-    [CountryCodes("CI", "CIV", "384")]
-    IvoryCoast,
 
     /// <summary>Jamaica.</summary>
     [CountryCodes("JM", "JAM", "388")]
@@ -481,7 +485,7 @@ public enum CountryType
     [CountryCodes("KG", "KGZ", "417")]
     Kyrgyzstan,
 
-    /// <summary>Laos.</summary>
+    /// <summary>Lao People's Democratic Republic.</summary>
     [CountryCodes("LA", "LAO", "418")]
     Laos,
 
@@ -569,11 +573,11 @@ public enum CountryType
     [CountryCodes("MX", "MEX", "484")]
     Mexico,
 
-    /// <summary>Micronesia.</summary>
+    /// <summary>Micronesia, Federated States of.</summary>
     [CountryCodes("FM", "FSM", "583")]
     Micronesia,
 
-    /// <summary>Moldova.</summary>
+    /// <summary>Moldova, Republic of.</summary>
     [CountryCodes("MD", "MDA", "498")]
     Moldova,
 
@@ -609,7 +613,7 @@ public enum CountryType
     [CountryCodes("NA", "NAM", "516")]
     Namibia,
 
-    /// <summary>Nauru (Naoero).</summary>
+    /// <summary>Nauru.</summary>
     [CountryCodes("NR", "NRU", "520")]
     Nauru,
 
@@ -617,7 +621,7 @@ public enum CountryType
     [CountryCodes("NP", "NPL", "524")]
     Nepal,
 
-    /// <summary>Netherlands.</summary>
+    /// <summary>Netherlands, Kingdom of the.</summary>
     [CountryCodes("NL", "NLD", "528")]
     Netherlands,
 
@@ -649,7 +653,7 @@ public enum CountryType
     [CountryCodes("NF", "NFK", "574")]
     NorfolkIsland,
 
-    /// <summary>North Korea.</summary>
+    /// <summary>Korea, Democratic People's Republic of.</summary>
     [CountryCodes("KP", "PRK", "408")]
     NorthKorea,
 
@@ -677,7 +681,7 @@ public enum CountryType
     [CountryCodes("PW", "PLW", "585")]
     Palau,
 
-    /// <summary>Palestine.</summary>
+    /// <summary>Palestine, State of.</summary>
     [CountryCodes("PS", "PSE", "275")]
     Palestine,
 
@@ -721,11 +725,7 @@ public enum CountryType
     [CountryCodes("QA", "QAT", "634")]
     Qatar,
 
-    /// <summary>Republic of the Congo.</summary>
-    [CountryCodes("CG", "COG", "178")]
-    RepublicOfTheCongo,
-
-    /// <summary>Reunion.</summary>
+    /// <summary>Réunion.</summary>
     [CountryCodes("RE", "REU", "638")]
     Reunion,
 
@@ -733,7 +733,7 @@ public enum CountryType
     [CountryCodes("RO", "ROU", "642")]
     Romania,
 
-    /// <summary>Russia.</summary>
+    /// <summary>Russian Federation.</summary>
     [CountryCodes("RU", "RUS", "643")]
     Russia,
 
@@ -741,13 +741,13 @@ public enum CountryType
     [CountryCodes("RW", "RWA", "646")]
     Rwanda,
 
-    /// <summary>Saint Barthelemy.</summary>
+    /// <summary>Saint Barthélemy.</summary>
     [CountryCodes("BL", "BLM", "652")]
     SaintBarthelemy,
 
     /// <summary>Saint Helena, Ascension and Tristan da Cunha.</summary>
     [CountryCodes("SH", "SHN", "654")]
-    SaintHelena,
+    SaintHelenaAscensionAndTristanDaCunha,
 
     /// <summary>Saint Kitts and Nevis.</summary>
     [CountryCodes("KN", "KNA", "659")]
@@ -833,7 +833,7 @@ public enum CountryType
     [CountryCodes("GS", "SGS", "239")]
     SouthGeorgiaAndTheSouthSandwichIslands,
 
-    /// <summary>South Korea.</summary>
+    /// <summary>Korea, Republic of.</summary>
     [CountryCodes("KR", "KOR", "410")]
     SouthKorea,
 
@@ -869,11 +869,11 @@ public enum CountryType
     [CountryCodes("CH", "CHE", "756")]
     Switzerland,
 
-    /// <summary>Syria.</summary>
+    /// <summary>Syrian Arab Republic.</summary>
     [CountryCodes("SY", "SYR", "760")]
     Syria,
 
-    /// <summary>Taiwan.</summary>
+    /// <summary>Taiwan, Province of China.</summary>
     [CountryCodes("TW", "TWN", "158")]
     Taiwan,
 
@@ -881,7 +881,7 @@ public enum CountryType
     [CountryCodes("TJ", "TJK", "762")]
     Tajikistan,
 
-    /// <summary>Tanzania.</summary>
+    /// <summary>Tanzania, United Republic of.</summary>
     [CountryCodes("TZ", "TZA", "834")]
     Tanzania,
 
@@ -913,9 +913,9 @@ public enum CountryType
     [CountryCodes("TN", "TUN", "788")]
     Tunisia,
 
-    /// <summary>Turkey (Turkiye).</summary>
+    /// <summary>Türkiye.</summary>
     [CountryCodes("TR", "TUR", "792")]
-    Turkey,
+    Turkiye,
 
     /// <summary>Turkmenistan.</summary>
     [CountryCodes("TM", "TKM", "795")]
@@ -941,21 +941,17 @@ public enum CountryType
     [CountryCodes("AE", "ARE", "784")]
     UnitedArabEmirates,
 
-    /// <summary>United Kingdom.</summary>
+    /// <summary>United Kingdom of Great Britain and Northern Ireland.</summary>
     [CountryCodes("GB", "GBR", "826")]
     UnitedKingdom,
 
-    /// <summary>United States.</summary>
+    /// <summary>United States of America.</summary>
     [CountryCodes("US", "USA", "840")]
     UnitedStates,
 
     /// <summary>United States Minor Outlying Islands.</summary>
     [CountryCodes("UM", "UMI", "581")]
     UnitedStatesMinorOutlyingIslands,
-
-    /// <summary>United States Virgin Islands.</summary>
-    [CountryCodes("VI", "VIR", "850")]
-    UnitedStatesVirginIslands,
 
     /// <summary>Uruguay.</summary>
     [CountryCodes("UY", "URY", "858")]
@@ -969,17 +965,21 @@ public enum CountryType
     [CountryCodes("VU", "VUT", "548")]
     Vanuatu,
 
-    /// <summary>Holy See (Vatican City).</summary>
-    [CountryCodes("VA", "VAT", "336")]
-    VaticanCity,
-
-    /// <summary>Venezuela.</summary>
+    /// <summary>Venezuela, Bolivarian Republic of.</summary>
     [CountryCodes("VE", "VEN", "862")]
     Venezuela,
 
-    /// <summary>Vietnam.</summary>
+    /// <summary>Viet Nam.</summary>
     [CountryCodes("VN", "VNM", "704")]
-    Vietnam,
+    VietNam,
+
+    /// <summary>Virgin Islands (British).</summary>
+    [CountryCodes("VG", "VGB", "092")]
+    VirginIslandsBritish,
+
+    /// <summary>Virgin Islands (U.S.).</summary>
+    [CountryCodes("VI", "VIR", "850")]
+    VirginIslandsUs,
 
     /// <summary>Wallis and Futuna.</summary>
     [CountryCodes("WF", "WLF", "876")]
