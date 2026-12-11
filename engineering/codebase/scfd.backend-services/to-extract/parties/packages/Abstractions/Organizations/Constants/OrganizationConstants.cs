@@ -8,4 +8,7 @@ public static class OrganizationConstants
 
     /// <summary>Holds the longest allowed legal form length.</summary>
     public const int MaxLegalFormLength = 128;
+
+    /// <summary>Holds the longest allowed registration number length.</summary>
+    public const int MaxRegistrationNumberLength = 64;
 }

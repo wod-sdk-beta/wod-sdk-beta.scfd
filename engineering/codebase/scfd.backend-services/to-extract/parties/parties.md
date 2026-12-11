@@ -9,10 +9,10 @@
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
 | `IParty` | a person or an organization | -- | none yet |
-| `IOrganization` | a legal entity, which can own other organizations | the operator behind OLX and Afisha | `LegalName`, `LegalForm` |
+| `IOrganization` | a legal entity, which can own other organizations | the operator behind OLX and Afisha | `LegalName`, `LegalForm`, `RegistrationNumber?`, `Country` |
 | `IBrand` | the public name a person or an organization carries | `PostPublisher` | `Name`, `Description`, `Logo` |
 
-- references no other layer
+- references Countries only
 - limits: `OrganizationConstants` -- the validation rules read them
 - not packed: it ships as a package once its contracts settle
 - a member lands once its relation is confirmed -- wow-two-ws `conventions/development/contract-first.md`

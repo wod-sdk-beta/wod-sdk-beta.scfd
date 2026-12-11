@@ -8,8 +8,10 @@
 | Contract | Is | SCFD today | Members |
 |---|---|---|---|
 | `ICountry` | a state or territory as ISO 3166 lists it | an organization's country | none yet |
+| `CountryType` | the ISO 3166-1 list as reference data, codes in `CountryCodes` attributes; stored by name | an organization's country | 249 |
 
 - references no other layer
+- `Countries.Tests.Unit` checks every member carries its codes
 - not packed: it ships as a package once its contracts settle
 - the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
 

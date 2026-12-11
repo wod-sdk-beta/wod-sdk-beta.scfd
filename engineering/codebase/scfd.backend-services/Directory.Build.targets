@@ -94,7 +94,7 @@
   <Target Name="CheckPartiesIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="$(DomainProjectFolder.StartsWith('to-extract/parties/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Parties.')))"
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Parties.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Countries.')))"
            Text="$(MSBuildProjectName): a parties package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoW2.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
            Text="$(MSBuildProjectName): a parties package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />

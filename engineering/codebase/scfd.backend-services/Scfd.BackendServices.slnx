@@ -87,6 +87,9 @@
   <Folder Name="/ToExtract/Countries/Packages/">
     <Project Path="to-extract/countries/packages/Abstractions/WoD.Sdk.Beta.Be.Countries.Abstractions.csproj" />
   </Folder>
+  <Folder Name="/ToExtract/Countries/Tests/">
+    <Project Path="to-extract/countries/tests/Countries.Tests.Unit/Countries.Tests.Unit.csproj" />
+  </Folder>
   <Folder Name="/ToExtract/Parties/Packages/">
     <Project Path="to-extract/parties/packages/Abstractions/WoD.Sdk.Beta.Be.Parties.Abstractions.csproj" />
   </Folder>
