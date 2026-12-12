@@ -27,6 +27,10 @@
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.8.3" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="11.0.0" />
   </ItemGroup>
+  <!-- The hub client of the E2E tier, on the 11.0 line the host's SignalR runs. -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
+  </ItemGroup>
 
   <!-- be sdk: one family, bumped together. The Sources contract takes the kernel and the Files content contract.
        Sources.Aggregates also takes the BCL-only data abstractions (IEntityWithId). -->

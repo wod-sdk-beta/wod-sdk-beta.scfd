@@ -313,6 +313,22 @@ route requires `posts:read` and scopes search pages to that category and the cal
 
 ---
 
+### Run feed
+
+- Channel: Postgres `scfd_run_changed`, notified by the `AFTER INSERT OR UPDATE` row trigger of `scfd.runs` (`084-run-change-notify`) with
+  `{ runId, pipelineId, postSourceId, status }`; delivery waits for the commit. The module reads it through `IRunChangeFeed`, which is
+  Module-public and not part of this contract yet.
+- Hub: SignalR `/hubs/scfd` on `Scfd.Api`, authenticated like `/api` (the console session cookie, or the API key in the `X-Api-Key`
+  header, which a service client sets on the WebSocket; a key is never read from the URL query) and authorized by `pipelines:read`.
+  A client calls nothing.
+- Messages: `RunChanged({ runId, pipelineId, postSourceId, status })` and `RunsResync()`. A run's first change in a 500 ms window is sent
+  at once; its later changes in that window coalesce to the latest, sent when the window closes. Each is a hint to read the run over REST
+  (`GET api/runs/{id}`, `GET api/post-sources/{id}/runs`); the counters are not in it.
+- Visibility: every connection receives every run, as any caller with `pipelines:read` may read any existing pipeline's runs over REST.
+- Resync: the listener's connection drops and returns, a subscriber's buffer overflows and drops a change, or the broadcaster restarts,
+  and changes are lost; the hub sends `RunsResync()` ahead of the window's changes, and a client reads its runs again, as it does after
+  each connect.
+
 ## Subscription selectors
 
 A selector subscription (`SubscriptionType.Selector`) follows Layer 1 tags and sources over the pool instead of one

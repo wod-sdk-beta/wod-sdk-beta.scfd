@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -81,6 +82,8 @@ public static partial class HostConfiguration
             {
                 // Key-only mode requires a key on protected /api calls, this machine included.
                 gate.IsLocalAllowedWithoutKey = false;
+                // The hub's negotiate and WebSocket requests need a live key like an /api call.
+                gate.GuardedPaths.Add(ScfdHubServiceExtensions.HubPath);
                 gate.OpenPaths.Add("/api/system/status");
                 gate.OpenPaths.Add("/api/console/access");
             });

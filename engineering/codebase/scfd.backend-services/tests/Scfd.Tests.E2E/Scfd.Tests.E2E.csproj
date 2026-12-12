@@ -15,6 +15,8 @@
     <!-- The contract's estimated-date case runs the post-tags and extraction passes, answered by the scripted caller. -->
     <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- The run feed test connects a hub client to the booted host. -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
   </ItemGroup>
 

@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
@@ -38,6 +39,9 @@ public static partial class HostConfiguration
             .AddMediator(typeof(ScfdModuleAssembly).Assembly)
             .AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly)
             .AddMediatorValidatingInterceptor();
+
+        // The console's live run feed; the host that serves the console is the one that pushes it.
+        builder.Services.AddScfdRunHub();
 
         return builder
             .AddScfdModule()
@@ -84,6 +88,7 @@ public static partial class HostConfiguration
         if (consoleIdentity)
             app.MapIdentityBffEndpoints();
         app.MapControllers().RequireAuthorization(AccessPolicies.AnyCaller);
+        app.MapScfdRunHub();
 
         return app;
     }

@@ -301,6 +301,10 @@ pair; a change takes the next free number. Source readers add no schema.
   `scfd.subscriptions.schema` and in every jsonb document of the `scfd` schema (a post's `base.schema` and
   `extras.listing.schema`, a delivered event's payload, a link reading's fields). Only a JSON string value that is exactly an
   old id changes. A rerun finds nothing left to do; its Rollback is a no-op (a rewritten value cannot be told from one the code wrote as `wod.*`, and the release before 083 already reads the `wod.*` ids).
+- `084-run-change-notify` adds the function `scfd.notify_run_changed()` and the `AFTER INSERT OR UPDATE ... FOR EACH ROW` trigger
+  `trg_runs_notify_changed` on `scfd.runs`. The trigger only calls `pg_notify('scfd_run_changed', …)` with the run's id, pipeline id,
+  post source id and status, which the module's run change feed listens for (`Engine/engine.md` § Run feed); it changes no data.
+  Its Rollback drops the trigger and the function.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

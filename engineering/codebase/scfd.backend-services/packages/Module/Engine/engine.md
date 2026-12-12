@@ -152,6 +152,29 @@ calls the adapter's brokers.
   the same rows; a host's row is shared by every source and container on it, and the planner creates it the same way
 - a pipeline pause by the operator changes no row when refused; a resume needs its source open or granted, active and on
 
+## Run feed
+
+- `084-run-change-notify` adds a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) that calls `pg_notify('scfd_run_changed', …)` with
+  `runId`, `pipelineId`, `postSourceId` and `status`. It changes no data, and Postgres delivers the notification only when the writing
+  transaction commits, so a rollback sends nothing. Run counters live on the same row, so progress rides on the same channel.
+- `IRunChangeFeed.SubscribeAsync` (Module-public, not in the contract) streams `RunChange` (`RunId`, `PipelineId`, `PostSourceId`,
+  `Status` as `RunStatus`, `IsResync`). It subscribes at the call, not at the first read, into a bounded buffer of
+  `ScfdRunChangeFeedOptions.SubscriberCapacity` (256) that drops its oldest change and lives until the enumeration ends or the token passed
+  to `SubscribeAsync` is cancelled (a caller that never enumerates cancels it). A subscriber whose buffer dropped a change reads one
+  `RunChange.Resync` before its next change, so an overflow is never silent.
+- `PostgresRunChangeFeed` holds one `LISTEN` connection per process, taken from the keyed data source, and waits on it. After a quiet
+  `PingInterval` (30 s) it checks the connection. When the connection fails it waits `ReconnectDelay` (2 s, on the host's `TimeProvider`),
+  listens again and emits one `RunChange.Resync` to every subscriber, since notifications sent in the gap are lost. `AddScfdRunChangeFeed()` registers it and starts it with the
+  host; only a host that serves the hub calls it.
+- Hosting's `ScfdHub` (`/hubs/scfd`) and `RunChangeBroadcaster` send the feed to every connected console. A run's first change in a 500 ms
+  window goes out at once as `RunChanged`; its later changes in that window coalesce to the latest, which goes out when the window closes
+  and counts as that run's first send of the next window. A resync (the listener reconnected, a subscriber overflowed, or the broadcaster
+  restarted) clears what was gathered and goes out first as `RunsResync`, once per window. The window and the restart wait run on the host's
+  `TimeProvider`, so a test advances them. A message is a hint; the console reads the run over REST.
+- The hub is authenticated like `/api`: the console reaches it with its BFF session cookie, or a service client sets the
+  `X-Api-Key` header on the WebSocket. A key never travels in the URL query, and the host reads none from it. The console's Vite dev
+  proxy forwards only `/api` and adds no key, so a local dev proxy must also forward `/hubs` (frontend work, not done yet).
+
 ## Stage reads and processing
 
 - a section can run a stage when its source is readable and its pipeline active, the adapter plans the stage's steps and discovery
