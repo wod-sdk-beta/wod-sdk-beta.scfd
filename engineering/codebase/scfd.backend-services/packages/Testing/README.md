@@ -15,6 +15,15 @@ The SCFD test kit:
   by the module's rules; `FakeRegistrationBroker.SetNextDue` stands in for the scheduler's due times.
 - `FakeSubjectsBroker` and `SubjectsBrokerConformance` — the subject reads and change feed over the registry and post
   fakes; `Seed(SubjectSeed)` stands in for resolution and `Append` adds a change event of the test's own.
+- `SourceAdapterConformance` and `CaptureProcessorConformance` (`Testing.Steps`) — the engine's step seams: derive a
+  class and supply the adapter, the host's step brokers and sample sources it serves (or the registered processors).
+  The cases are the rules the engine enforces at run time (the adapter serves its samples and is the one the engine
+  selects, unique pattern-valid step keys, defined work kinds, plans
+  naming declared steps, a valid source address and host key, an Enumerate step behind a preview plan and a required
+  Detail step behind a follow-up plan, a stable `Describe`, the default processor, processor keys that fit the stage
+  setting) plus two guards against silent shadowing: one broker per declared step and unique processor keys. They do
+  not call a processor, so a processor's `CanServe` and configuration validation stay unchecked. No network, no store;
+  a case a subclass must skip is overridden with `[Fact(Skip = "reason")]`.
 
 The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Testing.Sources` and `Testing.Subjects` namespaces. A fake post broker's
 `RegisterRun` method supplies a run reference when a consumer tests run-attributed ingest.

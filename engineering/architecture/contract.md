@@ -195,6 +195,16 @@ the step contract. Every type references the BCL and the kernel only.
   core, and a host registers each in code.
 - `AdapterDescriptor.Plans`: each work kind's plan is the step keys it runs in order, such as capture → `enumerate`,
   `detail`, `contact`, `media`, `extract`.
+- Conformance: `SourceAdapterConformance` and `CaptureProcessorConformance` (`packages/Testing/Steps`) check an adapter,
+  the brokers serving its steps and the registered processors against what the engine enforces at run time: the adapter
+  serves its samples and is the one the engine selects, unique pattern-valid step keys and lanes, defined work kinds, plans naming declared steps, a valid `SourceUrl` and `HostKey`,
+  an Enumerate step behind a `PostPreviewCapture` plan and a non-optional Detail step behind a `PostFollowUpCapture` plan,
+  a `Describe` that repeats itself (every step's key, role, optionality, lane and requirements, the address and the
+  plans), the default processor and processor keys that fit the stage setting. Two cases guard against silent shadowing,
+  where the engine takes the last registration: one broker per declared step and unique processor keys. The suites call
+  no processor, so a processor's `CanServe` and configuration validation are not covered. `tests/Scfd.Tests.Unit/Steps`
+  runs them over the deployed host's registrations, and `DeployedStepCoverageTests` fails when a registered adapter or
+  processor has no case.
 - `PostSourceMediaHosts`: a source that declares none copies only the images served from its own host. A declared set
   copies a post's whole image list at a two-second gap unless the adapter narrows it; it widens where a copy may come
   from and never relaxes the scheme, port, credential, public-address, redirect or size checks. Domains are registrable,
