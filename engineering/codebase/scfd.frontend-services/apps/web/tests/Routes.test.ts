@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppRoot from '../src/bootstrap/AppRoot.vue';
 import { useGalleryView } from '../src/application/preferences/UseGalleryView';

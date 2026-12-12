@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { PostSourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { postSourcePauseReason } from './PostSourcePresentation';
 import { CategoryWords } from './PostSourceWords';
 import { isSectionOn, usePostSourceSectionRows } from './UsePostSourceSectionRows';
-import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A source's categories on its Overview: one tile per section, a selected tile meaning it is collected. */
 defineOptions({ name: 'SourceCategoriesPanel' });

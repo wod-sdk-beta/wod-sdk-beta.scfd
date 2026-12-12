@@ -1,8 +1,8 @@
 import { defineComponent, h, ref, shallowRef, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SubjectPostModel, SubjectTimelineModel } from '../src/contracts';
 import BackLink from '../src/admin/scfdConsole/BackLink.vue';

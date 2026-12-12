@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { SwitchInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { SwitchInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   AlertModal,
   AlertModalAction,
@@ -13,7 +13,7 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
-} from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ModelProcessingModeType,
   type PostSourceOverviewModel,
@@ -46,9 +46,9 @@ import {
   plural,
   whenOf,
 } from './PostSourceWords';
-import { Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 import { PostSourceTab } from './PostSourceTab';

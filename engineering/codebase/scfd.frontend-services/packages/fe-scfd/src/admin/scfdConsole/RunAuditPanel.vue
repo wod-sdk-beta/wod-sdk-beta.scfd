@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { RunModel } from '../../contracts/EngineModels';
 
 import type { PipelineStageKind, RunAttemptModel } from '../../contracts/PipelineStagesModel';
@@ -19,7 +19,7 @@ import RunFacts from './RunFacts.vue';
 import { agoOf, dateTimeOf, statusWords, webUrlOf } from './PostSourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
 
-import { Size, Padding, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { Size, Padding, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { PostSourceTab } from './PostSourceTab';

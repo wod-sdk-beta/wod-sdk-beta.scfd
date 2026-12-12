@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { PostSourcesFilter, PostSourcesGallery, type PostSourcesGalleryState } from '@wow-two-beta/fe-scfd/admin';
+import { PostSourcesFilter, PostSourcesGallery, type PostSourcesGalleryState } from '@wod-sdk-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** The `active` query value that turns the active-only filter off. @internal */

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type CatalogPostSourceModel, CatalogPostSourceState, PostSourceType } from '../../contracts';
 
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailablePostSourceWords';

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import ListingCardFacts from '../src/admin/scfdConsole/ListingCardFacts.vue';
 import ListingPostFacts from '../src/admin/scfdConsole/ListingPostFacts.vue';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';

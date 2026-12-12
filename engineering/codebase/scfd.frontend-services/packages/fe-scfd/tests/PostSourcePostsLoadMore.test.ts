@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import type { LoadMore } from '@wow-two-beta/fe/foundation/virtualization';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import type { LoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';

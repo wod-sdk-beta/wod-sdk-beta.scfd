@@ -5,10 +5,10 @@ import {
   createBffStrategy,
   useBffAuth,
   type BffUser,
-} from '@wow-two-beta/fe/auth';
-import { ApiFailureFactory, createApiClient } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { createScfdClient, type ScfdClient } from '@wow-two-beta/fe-scfd/kit';
+} from '@wod-sdk-beta/fe/auth';
+import { ApiFailureFactory, createApiClient } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { createScfdClient, type ScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
 
 interface ConsoleAccess {
   readonly isIdentityEnabled: boolean;

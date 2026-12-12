@@ -4,8 +4,8 @@ import {
   DeviceClassAttribute,
   DeviceClassKey,
   type DeviceClassState,
-} from '@wow-two-beta/fe/foundation/device';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+} from '@wod-sdk-beta/fe/foundation/device';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, inject } from 'vue';
 import AppRoot from '../src/bootstrap/AppRoot.vue';

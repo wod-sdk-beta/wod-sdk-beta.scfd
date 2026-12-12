@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunModel } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';

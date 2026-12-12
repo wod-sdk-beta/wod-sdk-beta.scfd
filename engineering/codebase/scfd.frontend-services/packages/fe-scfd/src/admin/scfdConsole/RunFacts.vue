@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { runCounts } from './PipelineActivity';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ScfdConnectPanel } from '@wow-two-beta/fe-scfd/admin';
+import { ScfdConnectPanel } from '@wod-sdk-beta/fe-scfd/admin';
 import ScfdLogo from './ScfdLogo.vue';
 
 /** The screen outside the frame while the console is not connected: sign-in, the key form, or connecting. */

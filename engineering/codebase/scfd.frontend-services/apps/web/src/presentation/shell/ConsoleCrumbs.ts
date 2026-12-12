@@ -1,6 +1,6 @@
-import type { BreadcrumbItem } from '@wow-two-beta/fe/presentation/nav';
-import { readMethodOf, postSourceTypeLabel, type ReadMethod } from '@wow-two-beta/fe-scfd/admin';
-import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { BreadcrumbItem } from '@wod-sdk-beta/fe/presentation/nav';
+import { readMethodOf, postSourceTypeLabel, type ReadMethod } from '@wod-sdk-beta/fe-scfd/admin';
+import type { PostPublisherModel, PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
 
 /** One crumb of the trail: a `glyph` leads the label, and `title` is the hover text that names what it shortens. */
 export interface TrailItem extends BreadcrumbItem {

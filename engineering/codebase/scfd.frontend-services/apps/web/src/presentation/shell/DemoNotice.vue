@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** Says the console runs on synthetic data in this tab, and resets it. */
 defineOptions({ name: 'DemoNotice' });

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useTemplateRef } from 'vue';
 import { House, ImageOff, MapPin, RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { resolveElement } from '@wow-two-beta/fe/foundation/dom';
-import { LoadMoreStateExtensions } from '@wow-two-beta/fe/foundation/virtualization';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { resolveElement } from '@wod-sdk-beta/fe/foundation/dom';
+import { LoadMoreStateExtensions } from '@wod-sdk-beta/fe/foundation/virtualization';
 import {
   CardLink,
   Carousel,
@@ -18,17 +18,17 @@ import {
   InertPillVariant,
   MetaInlineItemTone,
   InertPill,
-} from '@wow-two-beta/fe/presentation/display';
+} from '@wod-sdk-beta/fe/presentation/display';
 import {
   Button,
   LoadMoreButton,
   NewItemsButton,
   ButtonShape,
   ButtonVariant,
-} from '@wow-two-beta/fe/presentation/actions';
-import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
-import { Grid } from '@wow-two-beta/fe/presentation/layout';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/actions';
+import { DataRegion } from '@wod-sdk-beta/fe/presentation/feedback';
+import { Grid } from '@wod-sdk-beta/fe/presentation/layout';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type PostSourceOverviewModel,
   type PostSourcePostModel,
@@ -75,7 +75,7 @@ import {
   webUrlOf,
   GalleryView,
 } from './PostSourceWords';
-import { CoarseHitArea, Size, Tone, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { PostSourceTab } from './PostSourceTab';
@@ -94,7 +94,7 @@ const { search, filters, sort, displayedFilters, page, loader } = usePostSourceP
   list,
   () => (props.view === GalleryView.Cards ? 'grid' : 'list'),
 );
-// `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
+// `@wod-sdk-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
 async function refresh() {
   refreshing.value = true;

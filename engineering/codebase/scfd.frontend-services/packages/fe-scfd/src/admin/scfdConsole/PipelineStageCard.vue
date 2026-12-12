@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, ref, useId, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind } from '../../contracts';
 
 import type { ScheduleModel } from '../../contracts/PipelineModel';
@@ -24,10 +24,10 @@ import { modelLabel } from './ProcessedWords';
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
 import { clockOf, statusWords } from './PostSourceWords';
-import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { PlaceKind } from './PlaceKind';
 
 /** Digits and nothing else. @internal */

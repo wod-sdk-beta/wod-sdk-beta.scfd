@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import type { PipelineModel, PipelineUpdate } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type PostSourceProfileSchema } from './PostSourceProfileSchema';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 
 /** Saves a profile and its run bounds; creating a profile never enables a schedule. */
 defineOptions({ name: 'PostSourceProfileForm' });

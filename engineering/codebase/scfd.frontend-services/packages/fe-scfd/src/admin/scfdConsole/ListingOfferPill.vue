@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { listingOfferOf } from './ListingWords';
 import PillIcon from './PillIcon.vue';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 
 /** A listing's offer, `for rent` or `for sale`, as the SDK pill at `md`; the caller picks the variant. */

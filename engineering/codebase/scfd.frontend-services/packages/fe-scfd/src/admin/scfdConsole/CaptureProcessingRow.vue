@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
-import { CoarseHitArea, FocusRing, Size } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import type { PostProcessingModel } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';

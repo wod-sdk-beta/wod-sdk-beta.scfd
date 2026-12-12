@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { ChevronLeft } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import ConsoleLink from './ConsoleLink.vue';
 import type { ConsolePlace } from './ScfdConsole';
 

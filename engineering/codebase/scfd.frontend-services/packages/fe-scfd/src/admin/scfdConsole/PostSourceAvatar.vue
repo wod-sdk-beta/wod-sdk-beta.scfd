@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { imageSrcOf, readMethodOf, ReadMethod } from './PostSourceWords';
 import { usePostSourceImages } from './UsePostSourceImages';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A source as a brand tile showing who publishes it: a favicon or the name's initial; the default slot overlays it. */
 defineOptions({ name: 'PostSourceAvatar' });

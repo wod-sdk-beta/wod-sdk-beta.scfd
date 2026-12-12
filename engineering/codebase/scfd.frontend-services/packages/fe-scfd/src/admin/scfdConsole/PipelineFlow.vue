@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import {
   Braces,
@@ -22,8 +22,8 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-vue-next';
-import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { AiBrandMark } from '@wod-sdk-beta/fe/domain/aiBrands';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
 
 import { modelLabel } from './ProcessedWords';

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { StringExtensions } from '@wow-two-beta/fe/foundation/formatters';
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { StringExtensions } from '@wod-sdk-beta/fe/foundation/formatters';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ListingCardSummary,
   type PostSourceOverviewModel,
@@ -28,7 +28,7 @@ import PostSourceImage from './PostSourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
 import { cardAnswer, subjectTypeWords, provenanceLines } from './ProcessedWords';
 import { imageSrcOf, webUrlOf } from './PostSourceWords';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { UndeterminedLanguage } from './PostSourceSections';
 import { ExtendedPlacement } from './ExtendedPlacement';
 

@@ -1,7 +1,7 @@
 import { defineComponent, h, shallowRef, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card, Table } from '@wow-two-beta/fe/presentation/display';
+import { Card, Table } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineDiscoveryModel } from '../src/contracts/PipelineStagesModel';
 import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';

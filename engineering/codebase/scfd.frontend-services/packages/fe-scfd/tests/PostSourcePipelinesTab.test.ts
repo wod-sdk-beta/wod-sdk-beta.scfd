@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PostSourceOverviewModel } from '../src/contracts';
 import PostSourcePipelinesTab from '../src/admin/scfdConsole/PostSourcePipelinesTab.vue';

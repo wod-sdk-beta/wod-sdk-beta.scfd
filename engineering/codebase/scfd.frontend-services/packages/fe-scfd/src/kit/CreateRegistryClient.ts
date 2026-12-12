@@ -3,8 +3,8 @@ import {
   createApiClient,
   type ApiFailure,
   type ApiClientOptions,
-} from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+} from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type PostSourceModel } from '../contracts';
 
 /** The slashes at the end of a base url. @internal */

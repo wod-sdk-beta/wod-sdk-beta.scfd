@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';

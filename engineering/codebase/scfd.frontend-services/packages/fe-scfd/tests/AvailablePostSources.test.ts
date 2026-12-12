@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { createFeedbackBus, NoticeTone } from '@wow-two-beta/fe/feedback';
+import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type VNodeChild } from 'vue';
 import AvailablePostSources from '../src/admin/scfdConsole/AvailablePostSources.vue';

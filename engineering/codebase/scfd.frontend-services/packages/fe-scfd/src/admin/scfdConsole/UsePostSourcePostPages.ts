@@ -16,7 +16,7 @@ import {
   type LoadMoreSnapshot,
   LoadMorePhase,
   LoadMoreStateExtensions,
-} from '@wow-two-beta/fe/foundation/virtualization';
+} from '@wod-sdk-beta/fe/foundation/virtualization';
 import {
   type PostSourceOverviewModel,
   type PostSourcePostFilters,

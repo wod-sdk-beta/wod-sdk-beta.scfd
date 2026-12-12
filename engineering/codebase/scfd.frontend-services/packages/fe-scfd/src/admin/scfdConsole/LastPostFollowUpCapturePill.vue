@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type PostSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
@@ -15,7 +15,7 @@ import {
   tipText,
   type TipLine,
 } from './PostSourceWords';
-import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 /** Compact last-collection age and result, with exact timing and an audit link for incomplete runs. */

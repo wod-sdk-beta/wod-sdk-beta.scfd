@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState } from '@wow-two-beta/fe/presentation/display';
-import { FilterSummary, SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
+import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type PostSourceOverviewModel,
   PostSourceOverviewState,
@@ -22,7 +22,7 @@ import { useScfdConsole } from './ScfdConsole';
 import { usePostSourcesView, type PostSourcesGalleryState } from './UsePostSourcesView';
 import { PostSourceListSummaryLabels, GalleryView } from './PostSourceWords';
 import { ReadState } from './ReadState';
-import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 import { PostSourcesFilter } from './PostSourcesFilter';
 
 /** An overflow value that scrolls. @internal */

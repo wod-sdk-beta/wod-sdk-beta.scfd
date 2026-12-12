@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { type SubjectCalendarEntryModel, type SubjectSummaryModel, SubjectType } from '../../contracts';
 
 import ChoicePicker from './ChoicePicker.vue';
@@ -28,7 +28,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';
 
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { SubjectsView } from './SubjectsView';
 
 import { PlaceKind } from './PlaceKind';

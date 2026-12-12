@@ -1,8 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef } from 'vue';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';

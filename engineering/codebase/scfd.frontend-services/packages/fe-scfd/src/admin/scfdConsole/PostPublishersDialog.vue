@@ -8,7 +8,7 @@ import {
   ModalHeader,
   ModalTitle,
   ModalSize,
-} from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/overlays';
 import { useScfdConsole } from './ScfdConsole';
 import { plural } from './PostSourceWords';
 

@@ -1,6 +1,6 @@
 /** The source page's head, on the fe sdk's `LockedHeadLayout`; `data-page-locked` keys its classes. */
 
-import type { FilterSummaryLabels } from '@wow-two-beta/fe/presentation/forms';
+import type { FilterSummaryLabels } from '@wod-sdk-beta/fe/presentation/forms';
 
 /** The drawn height of the tab row alone; the filter bars stick under it on a phone. */
 export const PostSourceTabsHeightVar = '--source-tabs-height';

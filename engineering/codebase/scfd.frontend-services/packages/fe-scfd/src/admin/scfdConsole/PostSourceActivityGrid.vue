@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, HeatmapCalendarGridFills } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, HeatmapCalendarGridFills } from '@wod-sdk-beta/fe/presentation/display';
 import type { PostSourceSummaryModel } from '../../contracts';
 import CalendarHeatmap from './CalendarHeatmap.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -14,7 +14,7 @@ import {
   type ActivityDate,
 } from './PostSourceActivityCells';
 import { OverviewWords, utcDayOf } from './PostSourceWords';
-import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PostSourceTab } from './PostSourceTab';
 import { ActivityFigureKey } from './ActivityFigureKey';

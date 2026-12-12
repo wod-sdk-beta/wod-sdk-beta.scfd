@@ -4,10 +4,10 @@ import {
   type HeatmapCalendarGridCell,
   HeatmapCalendarGridMark,
   type HeatmapCalendarGridTone,
-} from '@wow-two-beta/fe/presentation/display';
-import { AriaAttribute, Key } from '@wow-two-beta/fe/foundation/dom';
+} from '@wod-sdk-beta/fe/presentation/display';
+import { AriaAttribute, Key } from '@wod-sdk-beta/fe/foundation/dom';
 import { DaysPerWeek, MonthsPerYear, TimeFieldWidth } from './TimeUnits';
-import { Placement } from '@wow-two-beta/fe/presentation/overlays';
+import { Placement } from '@wod-sdk-beta/fe/presentation/overlays';
 
 /** The lowest activity level drawn in the strong colour. @internal */
 const StrongLevel = 3;
@@ -122,12 +122,12 @@ function markColour(tone: HeatmapCalendarGridTone | undefined, level: number): s
 
 <script setup lang="ts" generic="TCell extends HeatmapCalendarGridCell">
 import { computed, nextTick, onMounted, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
-import { TemporalCodecs } from '@wow-two-beta/fe/foundation/datetime';
-import { useLocale, useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
-import { AnchoredPositioner, Direction, Portal, useDirection } from '@wow-two-beta/fe/foundation/primitives';
-import { useEscape } from '@wow-two-beta/fe/foundation/shortcuts';
-import { useControlled } from '@wow-two-beta/fe/foundation/state';
-import { CoarseHitArea, cn, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { TemporalCodecs } from '@wod-sdk-beta/fe/foundation/datetime';
+import { useLocale, useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
+import { AnchoredPositioner, Direction, Portal, useDirection } from '@wod-sdk-beta/fe/foundation/primitives';
+import { useEscape } from '@wod-sdk-beta/fe/foundation/shortcuts';
+import { useControlled } from '@wod-sdk-beta/fe/foundation/state';
+import { CoarseHitArea, cn, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** Renders per-day activity as week columns over weekday rows, one button per day; `cells` carry every rule. */
 defineOptions({ name: 'CalendarHeatmap', inheritAttrs: false });

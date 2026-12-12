@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
 import { imageSrcOf, readMethodOf, readMethodTitleOf } from './PostSourceWords';
 import { usePostSourceImages } from './UsePostSourceImages';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** How a source is read — its website, Telegram, Instagram or a branch — as a glyph on a soft tile; `bare` drops it. */
 defineOptions({ name: 'PostSourceIcon' });

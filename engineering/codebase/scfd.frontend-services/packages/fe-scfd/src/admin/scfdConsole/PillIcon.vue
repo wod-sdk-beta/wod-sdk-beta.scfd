@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Glyphs, type GlyphName } from './PostGlyphs';
 
 /** A line glyph at the start of a pill; decorative, as the pill's text names what it shows. */

@@ -1,10 +1,10 @@
-import { TemporalCodecs } from '@wow-two-beta/fe/foundation/datetime';
+import { TemporalCodecs } from '@wod-sdk-beta/fe/foundation/datetime';
 import {
   HeatmapCalendarGridMark,
   HeatmapCalendarGridTone,
   type HeatmapCalendarGridCell,
   type HeatmapCalendarGridLevel,
-} from '@wow-two-beta/fe/presentation/display';
+} from '@wod-sdk-beta/fe/presentation/display';
 import type { PipelineStageKind, PostSourceDayActivityModel } from '../../contracts';
 import { StageOrder, WorkLabels } from './PipelineActivity';
 import { utcDayOf } from './PostSourceWords';

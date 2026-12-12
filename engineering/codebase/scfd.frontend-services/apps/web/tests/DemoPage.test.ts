@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import AppRoot from '../src/bootstrap/AppRoot.vue';
 import { createWebRouter } from '../src/bootstrap/router/Routes';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 
 /** The demo's Afisha.uz Settings. */
 const AfishaSettings = '/sources/00000000-0000-4000-8000-000000000200/settings';

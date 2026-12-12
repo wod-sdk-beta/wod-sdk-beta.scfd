@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { InertPill, Card } from '@wow-two-beta/fe/presentation/display';
-import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
+import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { dateOf } from './PostSourceWords';
 import { SelectionKind } from './SelectionKind';
-import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 

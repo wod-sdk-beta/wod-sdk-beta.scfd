@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../src/contracts';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import RunFacts from '../src/admin/scfdConsole/RunFacts.vue';

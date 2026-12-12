@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { AuthProvider } from '@wow-two-beta/fe/auth';
-import { DeviceClass, provideDeviceTargets, TailwindBreakpoints } from '@wow-two-beta/fe/foundation/device';
-import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
-import { RouteAnnouncer } from '@wow-two-beta/fe/router';
+import { AuthProvider } from '@wod-sdk-beta/fe/auth';
+import { DeviceClass, provideDeviceTargets, TailwindBreakpoints } from '@wod-sdk-beta/fe/foundation/device';
+import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
+import { RouteAnnouncer } from '@wod-sdk-beta/fe/router';
 import { provide } from 'vue';
 import { RouterView } from 'vue-router';
 import { createScfdIdentity, ScfdIdentityKey } from '../application/identity/UseScfdIdentity';

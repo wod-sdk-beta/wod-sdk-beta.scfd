@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { Icon, SeverityIconClasses, SeverityIcons } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, Heading, HeadingSize } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon, SeverityIconClasses, SeverityIcons } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type PostSourceOverviewModel, type PostSourceSummaryModel, PostSourceType } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';

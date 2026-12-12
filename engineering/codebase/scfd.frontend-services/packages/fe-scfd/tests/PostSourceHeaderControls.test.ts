@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import SlashedPlugIcon from '../src/admin/scfdConsole/SlashedPlugIcon.vue';

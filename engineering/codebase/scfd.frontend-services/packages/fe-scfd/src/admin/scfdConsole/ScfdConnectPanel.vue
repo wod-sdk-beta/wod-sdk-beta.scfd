@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { PasswordInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { PasswordInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useScfdConsole } from './ScfdConsole';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 
 /** The signed-out card: Identity sign-in, the host's message or an API key form; may offer **Retry**. */
 defineOptions({ name: 'ScfdConnectPanel' });

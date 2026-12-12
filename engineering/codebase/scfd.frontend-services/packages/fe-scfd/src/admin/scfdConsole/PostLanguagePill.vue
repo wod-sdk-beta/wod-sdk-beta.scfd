@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
-import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
 import { languageName } from './PostSourceSections';
 import { Glyph } from './PostGlyphs';

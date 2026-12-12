@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { DollarSign, Euro, House, MapPin, RussianRuble } from 'lucide-vue-next';
-import { MapLinks } from '@wow-two-beta/fe/domain/maps';
-import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
-import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
+import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
+import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ListingCardSummary } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
 import ListingOfferPill from './ListingOfferPill.vue';
@@ -17,7 +17,7 @@ import {
   placePillsOf,
 } from './ListingWords';
 import SomIcon from './SomIcon.vue';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A listing's facts on a card, each an SDK pill at `md` in the caller's `variant`. */
 defineOptions({ name: 'ListingCardFacts' });

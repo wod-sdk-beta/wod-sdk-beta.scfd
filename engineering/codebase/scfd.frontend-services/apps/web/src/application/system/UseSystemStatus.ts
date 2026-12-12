@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef } from 'vue';
-import { useRunningVersion } from '@wow-two-beta/fe/foundation/net';
+import { useRunningVersion } from '@wod-sdk-beta/fe/foundation/net';
 import type { SystemStatus } from '../../domain/system/SystemStatus';
 import { systemApi } from '../../integration/system';
 

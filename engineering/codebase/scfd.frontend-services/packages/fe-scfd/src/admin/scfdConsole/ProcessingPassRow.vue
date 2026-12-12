@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { FocusRing, Size } from '@wow-two-beta/fe/foundation/styles';
+import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed } from 'vue';
 import { type ProcessedAttemptModel, type ProcessedPassModel, CallOutcome, ExtractionStatus } from '../../contracts';
 

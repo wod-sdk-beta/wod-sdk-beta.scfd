@@ -1,7 +1,7 @@
 # CalendarHeatmap
 
 The fe sdk's `HeatmapCalendarGrid` with a card per day. Built here first, generic, to move into the SDK grid once the
-developer approves how it looks (`wow-two-ws/conventions/development/dev-cycle.md` § Cycle 1); then this file and the
+developer approves how it looks (`wod-ws/conventions/development/dev-cycle.md` § Cycle 1); then this file and the
 component go, and the console imports the SDK grid again.
 
 Source: [CalendarHeatmap.vue](CalendarHeatmap.vue). Copied from `HeatmapCalendarGrid` at `fe-v0.0.77`
@@ -41,7 +41,7 @@ chooses by click.
 ## Everything else
 
 Props, the `select` emit, the `{ el }` handle, the `HeatmapCalendarGrid.label` message key and the non-goals are the
-SDK grid's. The fills, tones, marks and levels are imported from `@wow-two-beta/fe/presentation/display`, so the
+SDK grid's. The fills, tones, marks and levels are imported from `@wod-sdk-beta/fe/presentation/display`, so the
 caller's key and this grid read the same table.
 
 ## Extraction

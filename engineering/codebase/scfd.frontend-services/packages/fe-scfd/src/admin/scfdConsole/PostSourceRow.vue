@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type PostSourceOverviewModel, PostSourceOverviewState } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
@@ -11,7 +11,7 @@ import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
 import { postSourceStateLabel, postSourceTypeLabel } from './PostSourcePresentation';
 
 import { readMethodOf } from './PostSourceWords';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 /** A source in one line of its publisher's list: icon, name, the last-collection pill, its state and trend. */

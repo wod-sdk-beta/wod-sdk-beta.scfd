@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ToggleGroup, ToggleInput, ToggleGroupVariant } from '@wow-two-beta/fe/presentation/forms';
-import { GalleryView } from '@wow-two-beta/fe-scfd/admin';
+import { ToggleGroup, ToggleInput, ToggleGroupVariant } from '@wod-sdk-beta/fe/presentation/forms';
+import { GalleryView } from '@wod-sdk-beta/fe-scfd/admin';
 import { useGalleryView } from '../../application/preferences/UseGalleryView';
 import ConsoleIcon from './ConsoleIcon.vue';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The bar's Cards | Rows switch for the galleries — Sources and a source's Posts — remembered as one choice. */
 defineOptions({ name: 'GalleryViewSwitch' });

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { PostSourceImagePolicy, PostSourceImagePreset } from '../../contracts/PostSourceImagePolicy';
 import { failureText } from './FailureText';
 import { useScfdConsole } from './ScfdConsole';
 import ToggleTileGrid from './ToggleTileGrid.vue';
-import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 
 /** Configures the sizes the media worker generates for new post photos and posters; a failed load offers **Retry**. */
 defineOptions({ name: 'PostSourceImagePolicyPanel' });

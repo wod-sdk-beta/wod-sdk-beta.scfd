@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Activity, Clock, FolderDown } from 'lucide-vue-next';
-import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
+import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import type { PostSourcePostFollowUpCaptureStatus } from '../../contracts';
 
 /** Identifies a run in flight, or a past run, which always shows the collection icon. */

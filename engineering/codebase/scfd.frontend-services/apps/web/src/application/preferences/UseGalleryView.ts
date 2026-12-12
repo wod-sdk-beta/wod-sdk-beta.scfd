@@ -1,6 +1,6 @@
 import type { Ref } from 'vue';
-import { createPersistentRef } from '@wow-two-beta/fe/foundation/storage';
-import { GalleryView } from '@wow-two-beta/fe-scfd/admin';
+import { createPersistentRef } from '@wod-sdk-beta/fe/foundation/storage';
+import { GalleryView } from '@wod-sdk-beta/fe-scfd/admin';
 
 /** The `localStorage` key the gallery view lives under, beside `scfd.theme` and `scfd.sidebar-collapsed`. */
 export const GalleryViewKey = 'scfd.gallery-view';

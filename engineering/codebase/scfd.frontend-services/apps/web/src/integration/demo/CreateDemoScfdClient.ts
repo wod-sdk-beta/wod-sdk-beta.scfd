@@ -1,4 +1,4 @@
-import { createScfdClient, type ScfdClient } from '@wow-two-beta/fe-scfd/kit';
+import { createScfdClient, type ScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
 import {
   type CatalogPostSourceHostModel,
   type CatalogPostSourceKind,
@@ -39,12 +39,12 @@ import {
   PostType,
   RunStatus,
   PostSourceReadinessType,
-} from '@wow-two-beta/fe-scfd/contracts';
+} from '@wod-sdk-beta/fe-scfd/contracts';
 import {
   PostPublisherKeyMaxLength,
   PostSourceRunLimits,
   PostSourceScopeSchemaId,
-} from '@wow-two-beta/fe-scfd/contracts';
+} from '@wod-sdk-beta/fe-scfd/contracts';
 import { demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
 

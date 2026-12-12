@@ -9,9 +9,9 @@ import {
   shallowRef,
   type InjectionKey,
 } from 'vue';
-import { NoticeTone, type FeedbackBus } from '@wow-two-beta/fe/feedback';
-import { ApiFailureFactory, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { NoticeTone, type FeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
   type CatalogPostSourceModel,
   type CursorPage,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PostSourcePanel, type PostSourceTab } from '@wow-two-beta/fe-scfd/admin';
+import { PostSourcePanel, type PostSourceTab } from '@wod-sdk-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** Composes the shared source page on one of its tabs; the Posts tab takes the remembered view, Runs its day. */

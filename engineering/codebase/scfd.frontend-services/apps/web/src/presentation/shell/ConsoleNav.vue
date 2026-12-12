@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, watchEffect } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
-import { Tooltip, Placement } from '@wow-two-beta/fe/presentation/overlays';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wod-sdk-beta/fe/presentation/nav';
+import { Tooltip, Placement } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   OtherPublisherKey,
   PostSourceIcon,
@@ -10,12 +10,12 @@ import {
   WorkLabels,
   publisherElementId,
   useScfdConsole,
-} from '@wow-two-beta/fe-scfd/admin';
-import { type PipelineStageKind, WorkType } from '@wow-two-beta/fe-scfd/contracts';
+} from '@wod-sdk-beta/fe-scfd/admin';
+import { type PipelineStageKind, WorkType } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isPostSourceRoute } from './ConsoleDestinations';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The sidebar: SCFD's flow from source to subscriber, full or as an icon rail. */
 defineOptions({ name: 'ConsoleNav' });

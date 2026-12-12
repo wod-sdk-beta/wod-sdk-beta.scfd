@@ -1,9 +1,9 @@
 import { defineComponent, h, nextTick, ref, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { useLoadMore } from '@wow-two-beta/fe/foundation/virtualization';
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { useLoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
   PostSourceOverviewModel,
@@ -39,8 +39,8 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
   useScfdConsole: () => session,
 }));
 /** The SDK's own `useLoadMore`, watched so a test can read the options a tab passes it. */
-vi.mock('@wow-two-beta/fe/foundation/virtualization', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@wow-two-beta/fe/foundation/virtualization')>();
+vi.mock('@wod-sdk-beta/fe/foundation/virtualization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@wod-sdk-beta/fe/foundation/virtualization')>();
   return { ...actual, useLoadMore: vi.fn(actual.useLoadMore) };
 });
 const loadMoreOptions = () => vi.mocked(useLoadMore).mock.calls.at(-1)![0];

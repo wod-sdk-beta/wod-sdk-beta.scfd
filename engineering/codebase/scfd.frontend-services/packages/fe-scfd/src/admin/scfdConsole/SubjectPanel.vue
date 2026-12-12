@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, EmptyState, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, EmptyState, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { type SubjectPostModel, type SubjectTimelineModel, Certainty, SubjectStatus } from '../../contracts';
 
 import BackLink from './BackLink.vue';
@@ -28,7 +28,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';
 
-import { Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { HttpStatus } from './HttpStatus';

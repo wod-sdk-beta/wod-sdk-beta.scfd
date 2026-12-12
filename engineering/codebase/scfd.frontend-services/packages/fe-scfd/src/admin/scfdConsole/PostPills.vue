@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';

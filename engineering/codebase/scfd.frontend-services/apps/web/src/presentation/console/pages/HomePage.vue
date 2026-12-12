@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HomePanel } from '@wow-two-beta/fe-scfd/admin';
+import { HomePanel } from '@wod-sdk-beta/fe-scfd/admin';
 
 /** Composes the shared home panel: how the open workspace is doing. */
 defineOptions({ name: 'HomePage' });

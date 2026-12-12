@@ -1,7 +1,7 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
-import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wow-two-beta/fe/router';
-import { PipelineTab, PostSourceTab } from '@wow-two-beta/fe-scfd/admin';
-import { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wod-sdk-beta/fe/router';
+import { PipelineTab, PostSourceTab } from '@wod-sdk-beta/fe-scfd/admin';
+import { PipelineStageKind } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleSession from '../ConsoleSession.vue';
 

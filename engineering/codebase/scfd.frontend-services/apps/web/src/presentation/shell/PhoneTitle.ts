@@ -1,4 +1,4 @@
-import { Glyph } from '@wow-two-beta/fe-scfd/admin';
+import { Glyph } from '@wod-sdk-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 import { PostSourceRoutes } from './ConsoleDestinations';
 

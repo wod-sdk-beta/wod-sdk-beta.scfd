@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   Card,
   Table,
@@ -11,7 +11,7 @@ import {
   TableRow,
   InertPill,
   InertPillVariant,
-} from '@wow-two-beta/fe/presentation/display';
+} from '@wod-sdk-beta/fe/presentation/display';
 import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
 
 import ChoicePicker from './ChoicePicker.vue';
@@ -21,7 +21,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import { agoOf, clockOf, dateTimeOf, webUrlOf } from './PostSourceWords';
 import { DiscoveryStatus } from '../../contracts';
 
-import { Padding, Radius, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { DiscoveryFilter } from './DiscoveryFilter';
 
 import { PlaceKind } from './PlaceKind';

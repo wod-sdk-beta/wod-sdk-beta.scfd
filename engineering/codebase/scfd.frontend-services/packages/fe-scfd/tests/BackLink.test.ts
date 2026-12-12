@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { ConsoleNavigation, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import BackLink from '../src/admin/scfdConsole/BackLink.vue';
 

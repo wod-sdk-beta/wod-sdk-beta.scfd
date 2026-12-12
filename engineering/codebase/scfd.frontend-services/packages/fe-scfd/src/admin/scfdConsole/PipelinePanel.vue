@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type RunModel,
   PipelinePauseReasonType,
@@ -27,7 +27,7 @@ import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
 import PostSourcePipelinesTab from './PostSourcePipelinesTab.vue';
 import { statusWords } from './PostSourceWords';
-import { CoarseHitArea, Padding, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Padding, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
 
 import { PipelineTab } from './PipelineTab';

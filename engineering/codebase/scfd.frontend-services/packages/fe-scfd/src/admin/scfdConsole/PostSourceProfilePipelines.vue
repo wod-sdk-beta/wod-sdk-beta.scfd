@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { SwitchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { SwitchInput } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   type PipelineModel,
   type PostSourceOverviewModel,
@@ -16,7 +16,7 @@ import { activeRun } from './PipelineActivity';
 import PostSourceProfileForm from './PostSourceProfileForm.vue';
 import type { PostSourceProfileSchema } from './PostSourceProfileSchema';
 import { sameSection } from './PostSourceSections';
-import { Size, Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
+import { Size, Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PipelineTab } from './PipelineTab';
 

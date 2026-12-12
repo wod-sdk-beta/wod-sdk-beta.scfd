@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Calendar, MapPin } from 'lucide-vue-next';
-import { MapLinks } from '@wow-two-beta/fe/domain/maps';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ListingCardSummary,
   type PostSourceOverviewModel,
@@ -18,7 +18,7 @@ import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import { eventLines, unsureFlags } from './ProcessedWords';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { LineKey } from './LineKey';
 import { ExtendedPlacement } from './ExtendedPlacement';

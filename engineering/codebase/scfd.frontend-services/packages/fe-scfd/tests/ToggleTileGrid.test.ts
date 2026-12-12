@@ -1,6 +1,6 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import ToggleTileGrid, { type ToggleTileOption } from '../src/admin/scfdConsole/ToggleTileGrid.vue';
 
 const wrappers: VueWrapper[] = [];

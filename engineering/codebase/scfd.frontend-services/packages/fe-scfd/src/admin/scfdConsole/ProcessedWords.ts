@@ -1,6 +1,6 @@
 import { ProcessingPassType } from '../../contracts/WireVocabularies';
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wow-two-beta/fe/domain/aiBrands';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { AiBrandNames, aiModelLabel, resolveAiBrand } from '@wod-sdk-beta/fe/domain/aiBrands';
 import {
   type ProcessedAnswerModel,
   type ProcessedEventSummary,

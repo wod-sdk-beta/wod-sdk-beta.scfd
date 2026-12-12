@@ -1,4 +1,4 @@
-# @wow-two-beta/fe-scfd
+# @wod-sdk-beta/fe-scfd
 
 The SCFD domain's UI: the contract's TypeScript mirror, a client for the service's registry, and the management
 screens a console composes.
@@ -27,19 +27,19 @@ screens a console composes.
   SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.
 
 ```bash
-pnpm add @wow-two-beta/fe-scfd @wow-two-beta/fe vue
+pnpm add @wod-sdk-beta/fe-scfd @wod-sdk-beta/fe vue
 ```
 
 ```ts
-import { createRegistryClient, createScfdClient } from '@wow-two-beta/fe-scfd/kit';
-import { RegistrationRouteConstants, type PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
-import { ScfdConsoleProvider, PostSourcePanel, PostSourcesGallery } from '@wow-two-beta/fe-scfd/admin';
+import { createRegistryClient, createScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
+import { RegistrationRouteConstants, type PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
+import { ScfdConsoleProvider, PostSourcePanel, PostSourcesGallery } from '@wod-sdk-beta/fe-scfd/admin';
 ```
 
 The panels are styled with Tailwind utilities on the fe sdk theme; add the package to the consumer's Tailwind sources:
 
 ```css
-@source '../../node_modules/@wow-two-beta/fe-scfd/dist';
+@source '../../node_modules/@wod-sdk-beta/fe-scfd/dist';
 ```
 
 | Export        | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

@@ -35,7 +35,7 @@ export type ConsoleIconName = keyof typeof Icons;
 </script>
 
 <script setup lang="ts">
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 
 /** Resolves a console glyph shared by the sidebar and bottom bar. */
 defineOptions({ name: 'ConsoleIcon' });

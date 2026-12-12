@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
-import { RunReasonType } from '@wow-two-beta/fe-scfd/contracts';
+import { RunReasonType } from '@wod-sdk-beta/fe-scfd/contracts';
 
 describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {

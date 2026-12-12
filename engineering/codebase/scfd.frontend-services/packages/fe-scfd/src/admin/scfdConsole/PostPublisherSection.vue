@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { PostSourceOverviewModel } from '../../contracts';
 import PostSourceCard from './PostSourceCard.vue';
 import PostSourceRow from './PostSourceRow.vue';

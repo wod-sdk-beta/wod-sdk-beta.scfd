@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FeedbackBus } from '@wow-two-beta/fe/feedback';
+import type { FeedbackBus } from '@wod-sdk-beta/fe/feedback';
 import type { ScfdClient } from '../../kit';
 import { createScfdConsole, provideScfdConsole, type ConsoleNavigation, type ScfdConsole } from './ScfdConsole';
 

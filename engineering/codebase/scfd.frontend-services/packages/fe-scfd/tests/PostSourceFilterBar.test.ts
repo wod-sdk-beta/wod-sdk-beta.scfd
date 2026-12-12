@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { Tag } from '@wow-two-beta/fe/presentation/display';
+import { Tag } from '@wod-sdk-beta/fe/presentation/display';
 import type { PostSourcePostFacet, PostSourcePostFilters, PostSourcePostSortType } from '../src/contracts';
 import PostSourceFilterBar from '../src/admin/scfdConsole/PostSourceFilterBar.vue';
 

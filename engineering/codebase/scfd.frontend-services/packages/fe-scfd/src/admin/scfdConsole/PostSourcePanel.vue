@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   EmptyState,
   TabsGroup,
   TabsGroupList,
   TabsGroupPanel,
   TabsGroupTab,
-} from '@wow-two-beta/fe/presentation/display';
-import { LockedHeadLayout } from '@wow-two-beta/fe/presentation/layout';
+} from '@wod-sdk-beta/fe/presentation/display';
+import { LockedHeadLayout } from '@wod-sdk-beta/fe/presentation/layout';
 import BackLink from './BackLink.vue';
 import PostSourceRunsTab from './PostSourceRunsTab.vue';
 import PostSourceHeader from './PostSourceHeader.vue';

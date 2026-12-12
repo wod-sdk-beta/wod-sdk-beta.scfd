@@ -1,5 +1,5 @@
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { differenceInMonths } from '@wow-two-beta/fe/foundation/datetime';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { differenceInMonths } from '@wod-sdk-beta/fe/foundation/datetime';
 import {
   type RunModel,
   type PostSourceAttentionModel,

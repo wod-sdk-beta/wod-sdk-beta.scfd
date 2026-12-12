@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SubscribersPanel } from '@wow-two-beta/fe-scfd/admin';
+import { SubscribersPanel } from '@wod-sdk-beta/fe-scfd/admin';
 
 /** Composes the shared subscribers panel. */
 defineOptions({ name: 'SubscribersPage' });

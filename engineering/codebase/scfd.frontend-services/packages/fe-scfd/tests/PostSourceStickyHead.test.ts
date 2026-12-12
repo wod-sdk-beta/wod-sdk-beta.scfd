@@ -1,8 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
-import { appFramePageKey, type AppFramePageContext } from '@wow-two-beta/fe/presentation/layout';
+import { appFramePageKey, type AppFramePageContext } from '@wod-sdk-beta/fe/presentation/layout';
 import type { ScfdConsole, PostSourceTab } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PostSourceOverviewModel } from '../src/contracts';
 import PostSourceRunsTab from '../src/admin/scfdConsole/PostSourceRunsTab.vue';

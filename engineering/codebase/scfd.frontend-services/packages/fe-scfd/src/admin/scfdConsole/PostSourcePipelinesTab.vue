@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { type ModelProcessingModeType, type PostSourceOverviewModel, PostSourceType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -11,7 +11,7 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import PostSourceProfilePipelines from './PostSourceProfilePipelines.vue';
 import { postSourceProfileSchema } from './PostSourceProfileSchema';
 import { ModelProcessingChoices, usePostSourceModelProcessing } from './UsePostSourceModelProcessing';
-import { Padding, Radius } from '@wow-two-beta/fe/foundation/styles';
+import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PostSourceTab } from './PostSourceTab';
 

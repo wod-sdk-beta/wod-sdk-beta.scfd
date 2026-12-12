@@ -17,8 +17,8 @@ const ColumnClass = { 1: 'grid-cols-1', 2: 'grid-cols-2' } as const;
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Spinner } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { Spinner } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** An on/off set of short labels as a grid of outlined tiles, one or two columns; emits `toggle(value, on)`. */
 defineOptions({ name: 'ToggleTileGrid' });

@@ -1,4 +1,4 @@
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import {
   type SubjectPostModel,
   type SubjectSummaryModel,

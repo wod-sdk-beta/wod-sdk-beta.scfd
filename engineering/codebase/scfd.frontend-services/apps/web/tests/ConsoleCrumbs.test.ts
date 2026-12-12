@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PostPublisherModel, PostSourceOverviewModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { PostPublisherModel, PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -13,7 +13,7 @@ type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
 /** The console's sources and publishers the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));
 
-vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
+vi.mock('@wod-sdk-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
     overviews: ref(world.overviews),
@@ -25,7 +25,7 @@ vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
   }),
 }));
 
-const { PillIcon } = await vi.importActual<typeof import('@wow-two-beta/fe-scfd/admin')>('@wow-two-beta/fe-scfd/admin');
+const { PillIcon } = await vi.importActual<typeof import('@wod-sdk-beta/fe-scfd/admin')>('@wod-sdk-beta/fe-scfd/admin');
 const wrappers: ReturnType<typeof mount>[] = [];
 
 afterEach(() => {

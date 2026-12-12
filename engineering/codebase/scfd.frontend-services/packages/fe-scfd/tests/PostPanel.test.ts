@@ -1,9 +1,9 @@
 import { computed, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole, PostDetails } from '../src/admin/scfdConsole/ScfdConsole';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import type { ListingProjection, PostModel, PostSourceProcessedPostDetailsModel } from '../src/contracts';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
 

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { AiBrandMark } from '@wow-two-beta/fe/domain/aiBrands';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { InertPill, InertPillShape, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { AiBrandMark } from '@wod-sdk-beta/fe/domain/aiBrands';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import PillIcon from './PillIcon.vue';
 import { markAttrsOf, markLabel } from './ProcessedWords';
 import { Glyph } from './PostGlyphs';
-import { Size, SurfaceBlur } from '@wow-two-beta/fe/foundation/styles';
+import { Size, SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The answering AI brand or the rule that tagged the post; with a `variant` it is a pill, else the `xl` circle. */
 defineOptions({ name: 'ProviderMark' });

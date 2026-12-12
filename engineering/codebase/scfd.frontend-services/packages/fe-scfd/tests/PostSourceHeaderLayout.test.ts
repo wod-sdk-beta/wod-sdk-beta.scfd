@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import PostSourceHeader from '../src/admin/scfdConsole/PostSourceHeader.vue';

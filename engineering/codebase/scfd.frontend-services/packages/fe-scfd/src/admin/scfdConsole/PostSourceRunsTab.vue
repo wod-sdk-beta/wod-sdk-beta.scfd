@@ -7,19 +7,19 @@ import {
   useLoadMore,
   LoadMorePhase,
   LoadMoreStateExtensions,
-} from '@wow-two-beta/fe/foundation/virtualization';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+} from '@wod-sdk-beta/fe/foundation/virtualization';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import {
   Button,
   LoadMoreButton,
   NewItemsButton,
   ButtonShape,
   ButtonVariant,
-} from '@wow-two-beta/fe/presentation/actions';
-import { Tag, TagShape, TagVariant, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
-import { FilterSummary } from '@wow-two-beta/fe/presentation/forms';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/actions';
+import { Tag, TagShape, TagVariant, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { DataRegion } from '@wod-sdk-beta/fe/presentation/feedback';
+import { FilterSummary } from '@wod-sdk-beta/fe/presentation/forms';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import ConsoleLink from './ConsoleLink.vue';
 import {
   PostSourceRunLimits,
@@ -49,7 +49,7 @@ import {
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
 
 import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './PostSourceWords';
-import { CoarseHitArea, Size, Tone, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { PostSourceTab } from './PostSourceTab';
@@ -132,7 +132,7 @@ const loader = useLoadMore<RunModel, string, PostSourceRunCounts>({
       failure,
     ),
 });
-// `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
+// `@wod-sdk-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
 async function refresh() {
   refreshing.value = true;

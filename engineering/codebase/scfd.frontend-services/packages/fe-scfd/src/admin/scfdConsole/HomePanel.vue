@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { Card, StatCard, InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { CoarseHitArea, Padding, Size } from '@wow-two-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, StatCard, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import {
   type PostSourceHealthModel,
   type PostSourceOverviewModel,

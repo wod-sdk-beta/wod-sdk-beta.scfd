@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ArrowUpRight, Unlink } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 
 /** The round glass button over a post's photo that opens the post at its source in a new tab. */
 defineOptions({ name: 'OpenOriginalButton', inheritAttrs: false });

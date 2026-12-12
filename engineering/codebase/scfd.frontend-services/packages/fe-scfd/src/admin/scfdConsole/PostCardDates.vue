@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import type { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { OfferType, PropertyType, type ListingCardSummary } from '../../contracts';
 import PostAgePill from './PostAgePill.vue';
 import { updatedAtOf } from './PostSourceWords';

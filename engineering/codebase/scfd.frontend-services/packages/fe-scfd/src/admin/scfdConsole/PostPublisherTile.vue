@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { InertPill } from '@wow-two-beta/fe/presentation/display';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import NewPostsBars from './NewPostsBars.vue';
 import PostSourceIcon from './PostSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
@@ -9,7 +9,7 @@ import { postSourceTypeLabel } from './PostSourcePresentation';
 import { publisherTypesOf, publisherCollectionState, publisherTrendOf, type GalleryPublisher } from './PostPublishers';
 import { plural } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A publisher at a glance above the sources; the whole card scrolls to its sources below. */
 defineOptions({ name: 'PostPublisherTile' });

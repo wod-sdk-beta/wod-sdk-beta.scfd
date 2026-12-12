@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { BottomNavMenu, BottomNavMenuItem } from '@wow-two-beta/fe/presentation/nav';
-import { Drawer, DrawerContent, DrawerTitle } from '@wow-two-beta/fe/presentation/overlays';
+import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/fe/presentation/nav';
+import { Drawer, DrawerContent, DrawerTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import ConsoleIcon from './ConsoleIcon.vue';
 import ConsoleNav from './ConsoleNav.vue';
 import { ConsoleSections, PhoneDestinationRoutes, destinationOf } from './ConsoleDestinations';
-import { NavbarVariant } from '@wow-two-beta/fe/presentation/layout';
-import { Side } from '@wow-two-beta/fe/foundation/styles';
+import { NavbarVariant } from '@wod-sdk-beta/fe/presentation/layout';
+import { Side } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The phone's navigation: a bottom bar and a More tab that opens a bottom sheet holding the full sidebar. */
 defineOptions({ name: 'PhoneNav' });

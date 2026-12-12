@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Padding } from '@wow-two-beta/fe/foundation/styles';
+import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 /** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
 export const PermissionWords: readonly { readonly scope: string; readonly words: string }[] = [
   { scope: 'pipelines:read', words: 'See sources, their sections and collections' },
@@ -15,7 +15,7 @@ export const PermissionWords: readonly { readonly scope: string; readonly words:
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { useScfdConsole } from './ScfdConsole';
 
 /** Who may do what: this session's permissions in words. */

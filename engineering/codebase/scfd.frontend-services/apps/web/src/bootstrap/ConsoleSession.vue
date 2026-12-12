@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import { RouterView, useRouter } from 'vue-router';
-import { createFeedbackBus } from '@wow-two-beta/fe/feedback';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { FeedbackToastHost } from '@wow-two-beta/fe/presentation/feedback';
-import { ScfdConsoleProvider, type ConsoleNavigation, type ScfdConsole } from '@wow-two-beta/fe-scfd/admin';
+import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
+import { ScfdConsoleProvider, type ConsoleNavigation, type ScfdConsole } from '@wod-sdk-beta/fe-scfd/admin';
 import { useDemoConsole } from '../application/demo/UseDemoConsole';
 import { useScfdIdentity } from '../application/identity/UseScfdIdentity';
 import { placeLocation } from '../application/navigation/ConsolePlaces';

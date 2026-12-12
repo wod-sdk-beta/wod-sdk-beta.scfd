@@ -6,7 +6,7 @@ import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
 import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 
-vi.mock('@wow-two-beta/fe-scfd/admin', async (importOriginal) => ({
+vi.mock('@wod-sdk-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
     overviews: ref([{ postSourceId: 's', name: 'Olx Tashkent', type: 'web', postPublisherId: 'g' }]),

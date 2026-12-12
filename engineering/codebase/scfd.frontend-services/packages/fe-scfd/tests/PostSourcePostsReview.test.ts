@@ -1,12 +1,12 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PostSourceOverviewModel, PostSourcePostModel, PostSourcePostPage } from '../src/contracts';
 import PostSourcePostsTab from '../src/admin/scfdConsole/PostSourcePostsTab.vue';
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { usePostSourcePostPages } from '../src/admin/scfdConsole/UsePostSourcePostPages';
 import { usePostSourcesView } from '../src/admin/scfdConsole/UsePostSourcesView';
 
@@ -529,13 +529,13 @@ describe('post list review refinements', () => {
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       const content = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
-      const blurs = card.findAll('[class*="backdrop-blur-xl"]').filter((layer) => layer.classes().includes('-top-8'));
+      const blurs = card.findAll('[class*="surface-blur-xl"]').filter((layer) => layer.classes().includes('-top-8'));
       expect(blurs).toHaveLength(1);
       const blur = blurs[0]!;
       expect(blur.element.parentElement).toBe(content);
       expect(content.classList.contains('relative')).toBe(true);
       expect(blur.classes()).toEqual(
-        expect.arrayContaining(['inset-x-0', 'bottom-0', '-top-8', 'from-black/80', 'via-black/45']),
+        expect.arrayContaining(['inset-x-0', 'bottom-0', '-top-8', 'from-shade-80', 'via-shade-45']),
       );
       for (const property of ['mask-image', '-webkit-mask-image']) {
         expect(blur.classes()).toContain(`[${property}:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]`);

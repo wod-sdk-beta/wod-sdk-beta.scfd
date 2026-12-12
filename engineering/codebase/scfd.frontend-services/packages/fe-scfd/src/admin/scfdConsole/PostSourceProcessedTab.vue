@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import {
   cursorPaging,
   useLoadMore,
   LoadMorePhase,
   LoadMoreStateExtensions,
-} from '@wow-two-beta/fe/foundation/virtualization';
+} from '@wod-sdk-beta/fe/foundation/virtualization';
 import {
   Button,
   LoadMoreButton,
   NewItemsButton,
   ButtonShape,
   ButtonVariant,
-} from '@wow-two-beta/fe/presentation/actions';
-import { DataRegion } from '@wow-two-beta/fe/presentation/feedback';
-import { Grid } from '@wow-two-beta/fe/presentation/layout';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/actions';
+import { DataRegion } from '@wod-sdk-beta/fe/presentation/feedback';
+import { Grid } from '@wod-sdk-beta/fe/presentation/layout';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type PostSourceOverviewModel,
   type PostSourcePostFilters,
@@ -36,7 +36,7 @@ import {
   postSourceNewItemsClass,
 } from './PostSourceHeadStyles';
 import { sameFilters, withoutEmptyFilters } from './UsePostSourcePostPages';
-import { Size, Tone } from '@wow-two-beta/fe/foundation/styles';
+import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** What the AI passes made of a source's posts, one card per tagged post, under the shared `PostSourceFilterBar`. */
 defineOptions({ name: 'PostSourceProcessedTab' });
@@ -102,7 +102,7 @@ const loader = useLoadMore<PostSourceProcessedPostModel, string>({
       failure,
     ),
 });
-// `@wow-two-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
+// `@wod-sdk-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
 const refreshing = ref(false);
 async function refresh() {
   refreshing.value = true;

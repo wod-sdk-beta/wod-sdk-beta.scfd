@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { trendDayOf } from './PostSourceWords';
 

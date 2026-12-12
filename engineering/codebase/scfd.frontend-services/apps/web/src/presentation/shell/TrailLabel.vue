@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { PillIcon } from '@wow-two-beta/fe-scfd/admin';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { PillIcon } from '@wod-sdk-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
 
 /** A crumb's label: its text, or its glyph first and then its text, never the glyph alone. */

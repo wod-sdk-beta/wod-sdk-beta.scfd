@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Breadcrumb } from '@wow-two-beta/fe/presentation/nav';
+import { Breadcrumb } from '@wod-sdk-beta/fe/presentation/nav';
 import type { TrailItem } from './ConsoleCrumbs';
 import TrailLabel from './TrailLabel.vue';
 

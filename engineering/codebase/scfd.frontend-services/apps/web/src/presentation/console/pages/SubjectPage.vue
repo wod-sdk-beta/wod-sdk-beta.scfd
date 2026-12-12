@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SubjectPanel } from '@wow-two-beta/fe-scfd/admin';
+import { SubjectPanel } from '@wod-sdk-beta/fe-scfd/admin';
 
 /** Composes the shared subject page for one subject, at `/subjects/{id}`. */
 defineOptions({ name: 'SubjectPage' });

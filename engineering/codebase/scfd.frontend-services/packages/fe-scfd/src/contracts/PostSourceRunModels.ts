@@ -1,4 +1,4 @@
-import type { IHasTotalCount, TokenPage } from '@wow-two-beta/fe/foundation/http';
+import type { IHasTotalCount, TokenPage } from '@wod-sdk-beta/fe/foundation/http';
 import type { RunModel } from './EngineModels';
 
 /** Mirrors `PostSourceRunQuery`: one keyset page of the runs of every pipeline of a source, newest queued first. */

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight } from 'lucide-vue-next';
-import { MapLinks } from '@wow-two-beta/fe/domain/maps';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presentation/display';
+import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import {
   type PostSourcePostModel,
   type PostSourceProcessedPostDetailsModel,

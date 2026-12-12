@@ -1,7 +1,7 @@
 import { defineComponent, h, ref, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SubjectCalendarEntryModel, SubjectSummaryModel } from '../src/contracts';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';

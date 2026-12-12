@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { afterEach, describe, expect, it } from 'vitest';
 import OpenOriginalButton from '../src/admin/scfdConsole/OpenOriginalButton.vue';
 

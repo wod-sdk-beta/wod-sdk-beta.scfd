@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wow-two-beta/fe/presentation/display';
-import { LightboxModal } from '@wow-two-beta/fe/presentation/overlays';
+import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-beta/fe/presentation/display';
+import { LightboxModal } from '@wod-sdk-beta/fe/presentation/overlays';
 import { usePostSourceImages } from './UsePostSourceImages';
 
 // A transparent pixel keeps the viewer from requesting a private path while its image resolves.

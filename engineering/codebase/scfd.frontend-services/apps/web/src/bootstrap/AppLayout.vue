@@ -37,11 +37,11 @@ const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Availa
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
-import { SectionHeadingSize } from '@wow-two-beta/fe/presentation/display';
-import { RoutePageHeader } from '@wow-two-beta/fe/router';
-import { WorkInitials, WorkLabels, publisherElementId, useScfdConsole } from '@wow-two-beta/fe-scfd/admin';
-import type { PipelineStageKind } from '@wow-two-beta/fe-scfd/contracts';
+import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
+import { SectionHeadingSize } from '@wod-sdk-beta/fe/presentation/display';
+import { RoutePageHeader } from '@wod-sdk-beta/fe/router';
+import { WorkInitials, WorkLabels, publisherElementId, useScfdConsole } from '@wod-sdk-beta/fe-scfd/admin';
+import type { PipelineStageKind } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';

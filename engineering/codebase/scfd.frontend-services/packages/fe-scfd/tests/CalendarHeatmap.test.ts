@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { TemporalCodecs } from '@wow-two-beta/fe/foundation/datetime';
-import { HeatmapCalendarGridTone, type HeatmapCalendarGridCell } from '@wow-two-beta/fe/presentation/display';
+import { TemporalCodecs } from '@wod-sdk-beta/fe/foundation/datetime';
+import { HeatmapCalendarGridTone, type HeatmapCalendarGridCell } from '@wod-sdk-beta/fe/presentation/display';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import CalendarHeatmap, {

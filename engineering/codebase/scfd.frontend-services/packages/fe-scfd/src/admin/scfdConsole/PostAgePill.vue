@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue';
 import { CalendarCheck, FilePlus, FolderDown, FolderSync } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
-import { InertPill, type InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { ageOf, agoOf, eventDatesOf } from './PostSourceWords';
 import { PostDateKind } from './PostDateKind';
 

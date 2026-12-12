@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RunModel } from '@wow-two-beta/fe-scfd/contracts';
+import type { RunModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
 
 /** Opens the demo and returns its client, Afisha.uz's source id and that source's pipelines. */

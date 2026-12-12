@@ -5,7 +5,7 @@ import {
   PipelineTab,
   PostSourceTab,
   PlaceKind,
-} from '@wow-two-beta/fe-scfd/admin';
+} from '@wod-sdk-beta/fe-scfd/admin';
 import { RouteName } from './RouteName';
 
 /** The route of each tab of a source's page. @internal */

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { EmptyState, InertPillVariant, InertPill } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingOfferPanel from './ListingOfferPanel.vue';
@@ -30,7 +30,7 @@ import {
 } from './PostSourceWords';
 import { ReadState } from './ReadState';
 
-import { Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { PostSourceTab } from './PostSourceTab';

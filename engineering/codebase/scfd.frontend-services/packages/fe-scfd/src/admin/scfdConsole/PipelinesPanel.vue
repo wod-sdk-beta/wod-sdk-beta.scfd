@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed, ref } from 'vue';
-import { Button, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
-import { FilterSummary, SearchInput, SearchInputShape } from '@wow-two-beta/fe/presentation/forms';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { CoarseHitArea, Size, FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { type RunModel, PipelineStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';

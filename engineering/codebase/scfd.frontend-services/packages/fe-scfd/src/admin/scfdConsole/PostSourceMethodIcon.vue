@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Globe, Instagram, MessagesSquare, Send, Store } from 'lucide-vue-next';
-import { Icon, type IconAdapter } from '@wow-two-beta/fe/foundation/icons';
+import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import type { ReadMethod } from './PostSourceWords';
 
 /** Identifies the source channel beside its name or type label. */

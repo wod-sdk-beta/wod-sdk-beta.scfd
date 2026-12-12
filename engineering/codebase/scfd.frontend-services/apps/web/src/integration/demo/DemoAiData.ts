@@ -26,7 +26,7 @@ import {
   ProcessedSubjectType,
   ProcessingPassType,
   SubjectRoleType,
-} from '@wow-two-beta/fe-scfd/contracts';
+} from '@wod-sdk-beta/fe-scfd/contracts';
 
 /** The demo page size when a query names none (items). @internal */
 const DefaultPageLimit = 30;

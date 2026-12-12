@@ -6,7 +6,7 @@ import {
   SelectPickerItem,
   SelectPickerTrigger,
   SelectPickerValue,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 
 /** A named choice control that emits the selected value. */
 defineOptions({ name: 'ChoicePicker' });

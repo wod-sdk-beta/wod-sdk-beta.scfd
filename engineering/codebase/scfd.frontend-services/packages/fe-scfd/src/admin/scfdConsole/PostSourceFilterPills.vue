@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { ToggleGroup, ToggleInput, ToggleGroupVariant, ToggleInputVariant } from '@wow-two-beta/fe/presentation/forms';
+import { ToggleGroup, ToggleInput, ToggleGroupVariant, ToggleInputVariant } from '@wod-sdk-beta/fe/presentation/forms';
 import PillIcon from './PillIcon.vue';
 import type { GlyphName } from './PostGlyphs';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
-import { Tone } from '@wow-two-beta/fe/foundation/styles';
+import { Tone } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A pill group for a filter bar, multi-value or single; an option no item would match stays, dimmed. */
 defineOptions({ name: 'PostSourceFilterPills' });
@@ -37,7 +37,7 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
 <template>
   <ToggleGroup
     ref="track"
-    :type="isSingle ? 'single' : 'multi'"
+    :is-multiple="!isSingle"
     :variant="ToggleGroupVariant.Pill"
     :model-value="isSingle ? (model[0] ?? null) : model"
     class="h-10 max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-input bg-field p-0.75 pointer-coarse:h-11 [--coarse-hit-gap-x:6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

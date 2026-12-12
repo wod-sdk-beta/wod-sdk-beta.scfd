@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
-import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
+import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
 import {
   CollapsibleGroup,
   CollapsibleGroupContent,
   CollapsibleGroupTrigger,
   Tag,
   TagShape,
-} from '@wow-two-beta/fe/presentation/display';
+} from '@wod-sdk-beta/fe/presentation/display';
 import {
   PillSelect,
   FilterSummary,
@@ -15,7 +15,7 @@ import {
   SearchInput,
   type FilterSummaryLabels,
   SearchInputShape,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import {
   PostSourcePostSearchMaxLength,
   type PostSourcePostFacet,
@@ -27,7 +27,7 @@ import {
 import { kindGlyphOf, sectionGlyphOf, type GlyphName, Glyph } from './PostGlyphs';
 import PostSourceFilterPills from './PostSourceFilterPills.vue';
 import { bindPostSourceFilterAddress } from './UsePostSourceFilterAddress';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query. */
 defineOptions({ name: 'PostSourceFilterBar' });

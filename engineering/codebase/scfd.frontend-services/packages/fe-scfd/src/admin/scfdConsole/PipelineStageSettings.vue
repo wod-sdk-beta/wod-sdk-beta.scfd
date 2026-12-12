@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import { Button, ButtonShape, ButtonVariant } from '@wow-two-beta/fe/presentation/actions';
+import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   Modal,
   ModalBody,
@@ -12,7 +12,7 @@ import {
   ModalTitle,
   ModalTrigger,
   ModalSize,
-} from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ScheduleModel, DiscoveryWalkType, PipelineStageKind, ScheduleModeType } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import ChoicePicker from './ChoicePicker.vue';
@@ -33,9 +33,9 @@ import {
   walkWords,
   Weekdays,
 } from './PipelineSchedule';
-import { Size } from '@wow-two-beta/fe/foundation/styles';
+import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
-import { ButtonType } from '@wow-two-beta/fe/foundation/dom';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ScheduleRepeat } from './ScheduleRepeat';
 import { IsoDateLength, MaxDayOfMonth, SecondsPerMinute } from './TimeUnits';
 

@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { createFeedbackBus, NoticeTone } from '@wow-two-beta/fe/feedback';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { InertPillVariant } from '@wow-two-beta/fe/presentation/display';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isReadonly, shallowRef, type VNodeChild } from 'vue';
 import ScfdConnectPanel from '../src/admin/scfdConsole/ScfdConnectPanel.vue';
@@ -27,7 +27,7 @@ import type {
 } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
-import { continuationSize } from '@wow-two-beta/fe/foundation/virtualization';
+import { continuationSize } from '@wod-sdk-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
 import { statusWords } from '../src/admin/scfdConsole/PostSourceWords';

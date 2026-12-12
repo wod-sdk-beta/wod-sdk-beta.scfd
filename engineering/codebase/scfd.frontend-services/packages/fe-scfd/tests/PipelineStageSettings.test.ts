@@ -1,5 +1,5 @@
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';

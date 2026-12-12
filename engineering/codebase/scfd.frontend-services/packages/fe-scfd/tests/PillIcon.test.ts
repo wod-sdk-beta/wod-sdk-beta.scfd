@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { ArrowUpRight } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { describe, expect, it } from 'vitest';
 import PillIcon from '../src/admin/scfdConsole/PillIcon.vue';
 

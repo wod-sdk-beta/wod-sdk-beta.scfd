@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FocusRing } from '@wow-two-beta/fe/foundation/styles';
+import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, useAttrs, useId } from 'vue';
 import { LoaderCircle } from 'lucide-vue-next';
 import { KnobSide } from './KnobSide';
