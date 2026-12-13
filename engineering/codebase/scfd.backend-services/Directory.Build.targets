@@ -47,8 +47,8 @@
   <Target Name="CheckEcaAggregatesReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract'"
-           Text="$(MSBuildProjectName): the ECA aggregates take no project reference but Eca.Abstractions and Platforms.Abstractions (the social media family is no reference): %(ProjectReference.Identity)." />
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName): the ECA aggregates take no project reference but Eca.Abstractions, Platforms.Abstractions and Abstractions.ToExtract (the social media family is no reference): %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions'"
            Text="$(MSBuildProjectName): the ECA aggregates take the kernel and the be data abstractions alone, not %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"

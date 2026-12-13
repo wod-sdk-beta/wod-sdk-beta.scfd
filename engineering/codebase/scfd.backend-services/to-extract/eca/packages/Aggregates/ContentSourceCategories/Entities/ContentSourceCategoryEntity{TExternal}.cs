@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Routes;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
@@ -25,7 +25,8 @@ public sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCateg
         Id = Guid.CreateVersion7();
         ContentSourceKey = source;
         External = external;
-        Route = ContentSourceCategoryRoutes.RouteOf(external);
+        Route = EnumRoutes<TExternal>.RouteOf(external)
+            ?? throw new ArgumentException($"{typeof(TExternal).Name}.{external} declares no route.", nameof(external));
     }
 
     /// <summary>Gets or sets the external member, which identifies the row within its source.</summary>

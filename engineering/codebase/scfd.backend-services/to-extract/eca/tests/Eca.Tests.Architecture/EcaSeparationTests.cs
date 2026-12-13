@@ -87,8 +87,8 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
-    public void Aggregates_ShouldReferenceTheContractTheDomainTheKernelTheDataAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntimeAlone() =>
-        OtherReferences(AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName)
+    public void Aggregates_ShouldReferenceTheContractTheDomainTheKernelItsPendingPiecesTheDataAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntimeAlone() =>
+        OtherReferences(AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName, PendingKernelName)
             .Should().BeEmpty("the ECA aggregates take no framework reference, third-party package, DI or ORM");
 
     [Fact]
