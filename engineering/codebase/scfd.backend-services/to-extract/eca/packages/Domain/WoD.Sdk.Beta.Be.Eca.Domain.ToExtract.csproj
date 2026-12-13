@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The ECA domain: the provider-free enums reading content rests on, below the contract (ContentSourceReadMethod). BCL only:
+    it references no project and no package, so the Platforms contract can take it without taking ECA's contract (one way:
+    this package never references Platforms). Bound for ECA's own repository, so it lives under to-extract/eca/ shaped as
+    that repo will be (wod-ws conventions/development/repo/structure/domain-structure.md § Layers; Directory.Build.targets
+    checks the isolation, verify-release-packages.sh the nuspec).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>Provider-free ECA enums, such as the ways a content source is read.</Description>
+  </PropertyGroup>
+</Project>

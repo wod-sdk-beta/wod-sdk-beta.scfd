@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The OMD (Organization Master Data) contracts: organizations, where they publish and the brands they carry. Bound for the wod-sdk-beta.omd repository, so it lives under to-extract/omd/ shaped as that repo will be; SCFD references it
+    as a class library until it ships as a package (wod-ws conventions/development/repo/structure/domain-structure.md
+    § To extract; Directory.Build.targets checks the isolation). It also references the pending core kernel pieces
+    (WoD.Sdk.Beta.Be.Abstractions.ToExtract, bound for the kernel package WoD.Sdk.Beta.Be.Abstractions) for the typed string key
+    (IStringKey, StringKeyJsonConverter, StringKeys), one way: the core never references OMD.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Omd</RootNamespace>
+    <Description>Contracts for OMD (Organization Master Data): organizations and brands.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Abstractions" />
+    <ProjectReference Include="..\..\..\be\packages\Abstractions\WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+</Project>

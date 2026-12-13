@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Countries.Abstractions.csproj" />
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Countries.Abstractions.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

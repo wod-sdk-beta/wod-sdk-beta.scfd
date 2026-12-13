@@ -20,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
-    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The registry-neutral ECA contract: the source category trees, and the post publisher and post source specs and bounds. It uses ECA's BCL-only Domain package for the read method, the backend kernel and Files.Abstractions for file
+    content, the Platforms contract for the platform a content source publishes on, the OMD contract for a publisher's organization key (one way: OMD never references ECA) and the pending core kernel pieces (WoD.Sdk.Beta.Be.Abstractions.ToExtract, bound for the kernel package WoD.Sdk.Beta.Be.Abstractions: the enum display names and the enum tree, map, retirement and route readers, one way, the core never references ECA). Bound for its own repository (name pending), so it lives under to-extract/eca/ shaped as that repo will be;
+    SCFD references it as a class library, never the other way (wod-ws conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>Registry-neutral contracts for post publishers, post sources and category trees.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Abstractions" />
+    <ProjectReference Include="..\Domain\WoD.Sdk.Beta.Be.Eca.Domain.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\platforms\packages\Abstractions\WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\omd\packages\Abstractions\WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\be\packages\Abstractions\WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+</Project>

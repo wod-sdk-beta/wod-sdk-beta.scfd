@@ -1,4 +1,4 @@
-# WoD.Sdk.Beta.Be.Countries.Abstractions
+# WoD.Sdk.Beta.Be.Countries.Abstractions.ToExtract
 
 The countries contracts: the states and territories ISO 3166 lists. It references nothing. It is not packed yet: it is a project library, read by SCFD, until it is extracted. Lead doc: [countries.md](../../countries.md).
 

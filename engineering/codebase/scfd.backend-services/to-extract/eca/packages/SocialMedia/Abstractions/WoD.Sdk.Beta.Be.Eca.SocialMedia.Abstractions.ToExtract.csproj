@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The social media platforms' own constants, gathered in one reference for the SCFD readers: it holds no type of its own. The
+    content source's platform, read methods and address shapes belong to ECA's contract (Eca.Abstractions, keyed by Platforms'
+    PlatformInstanceType), which does not reference this family. Each platform owns its constants and its compiled handle regex in its own project under to-extract/eca/packages/SocialMedia/{Platform}/
+    (developer, 2026-12-11), which this project references. Bound for its own repo, so it lives under to-extract/eca/packages/SocialMedia/
+    shaped as that repo will be, is named for it, references no SCFD project and is read by SCFD (wod-ws
+    conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca.SocialMedia</RootNamespace>
+    <Description>The social media platforms' own constants, gathered: hosts, address forms and handle patterns.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Facebook\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\Instagram\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\Telegram\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\Threads\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\TikTok\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\WhatsApp\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\X\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\YouTube\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+</Project>

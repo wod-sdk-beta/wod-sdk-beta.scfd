@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Platform record | the `IPlatform` record: key, name, address, type, instance, organization key | `InstagramPlatform` | to add, one per network |
 | Constants | hosts, address prefix and suffix, account name pattern | `InstagramConstants` | built for all 8 |
-| Address validation | account address rules for a source | `SocialMedia.Validation` | built for all 8 |
+| Address validation | account address rules for a source | `PlatformAddressShapes` in Platforms and ECA's `ContentSourceSpecChecks`, keyed by `PlatformInstanceType` | built for all 8 |
 | Media hosts | CDN hosts an image fetch may read | `CdnHostSuffix`, `FacebookCdnHostSuffix` | per network, later |
 | Account address parsing | name <-> address both ways | later | later |
 | Post address forms | permalink shapes, such as `/p/{code}` and `/reel/{code}` | later | later |

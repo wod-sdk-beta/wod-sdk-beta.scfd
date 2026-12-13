@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace WoD.Sdk.Beta.Be.Platforms.Models;
 
-/// <summary>Represents a platform: a product an organization runs where content is published, such as a social network, a messenger or a marketplace.</summary>
+/// <summary>Defines a platform: a product an organization runs where content is published.</summary>
 public interface IPlatform : IHasKey
 {
     /// <summary>Gets the key of the organization that runs the platform.</summary>
@@ -19,6 +19,6 @@ public interface IPlatform : IHasKey
     /// <summary>Gets the platform's kind.</summary>
     PlatformType Type { get; }
 
-    /// <summary>Gets which platform it is: a named platform, or Website for any site.</summary>
+    /// <summary>Gets the specific product the platform is.</summary>
     PlatformInstanceType InstanceType { get; }
 }

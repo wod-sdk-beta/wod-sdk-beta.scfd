@@ -20,7 +20,7 @@ public sealed record ContentPublisherEntity : IEntityWithId<Guid>, IHasKey<Organ
     public required string Description { get; set; }
 
     /// <summary>Gets or sets the publisher's logo file identifier.</summary>
-    public Guid? LogoFileId { get; set; }
+    public required Guid LogoFileId { get; set; }
 
     /// <summary>Gets or sets whether the publisher is registered in this host.</summary>
     public required bool IsRegistered { get; set; }

@@ -1,7 +1,7 @@
-# WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions
+# WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract
 
-The YouTube contracts for a post source: its address host, the exact form of a channel's address and its handle pattern with the regular expression compiled from it. It references nothing. It is not packed yet: it is a project library, read by `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions`, until it is extracted.
+The YouTube contracts for a post source: its address host, the exact form of a channel's address and its handle pattern with the regular expression compiled from it. It references nothing. It is not packed yet: it is a project library, read by `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract`, until it is extracted.
 
 | Namespace | Holds |
 |---|---|
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Constants` | `YouTubeConstants` — `Host` (`www.youtube.com`); `UrlPrefix` (`https://www.youtube.com/@`); `HandlePattern`; `HandleRegex()`, its compiled `Regex` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Constants` | `YouTubeConstants` — `Host` (`www.youtube.com`); the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |

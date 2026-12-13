@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
@@ -16,12 +17,12 @@ public sealed record ContentSourceSpec : IHasKey<ContentSourceKey>
     /// <summary>Gets the source's name.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Gets the source's type: the platform it publishes on.</summary>
-    public required PostSourceType Type { get; init; }
+    /// <summary>Gets the platform the source publishes on; <see cref="PlatformInstanceType.Other"/> is any website.</summary>
+    public required PlatformInstanceType PlatformInstanceType { get; init; }
 
     /// <summary>Gets the address the source is read from.</summary>
     public required Uri Url { get; init; }
 
     /// <summary>Gets the way the source is read.</summary>
-    public required PostSourceReadMethod ReadMethod { get; init; }
+    public required ContentSourceReadMethod ReadMethod { get; init; }
 }

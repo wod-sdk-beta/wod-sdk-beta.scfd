@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The ECA test kit: the conformance suite every content source category registry's tests inherit. It references the ECA contract
+    and the pending core test kit (WoD.Sdk.Beta.Be.Testing.ToExtract, for the append-only enum conformance) alone, never an SCFD project
+    or package (CheckEcaIsolation in Directory.Build.targets). Bound with ECA for its own repository, so it lives under to-extract/eca/
+    (wod-ws conventions/development/repo/structure/domain-structure.md § To extract).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca.Testing</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Description>ECA test kit: the conformance suite every content source category registry's tests inherit.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\be\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
+  </ItemGroup>
+
+</Project>

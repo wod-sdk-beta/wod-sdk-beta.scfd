@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The ECA aggregates: the entities the ECA's packages and stores share; their repositories and
+    validators belong here too. It references Eca.Abstractions (never the reverse), the kernel
+    WoD.Sdk.Beta.Be.Abstractions and WoD.Sdk.Beta.Be.Data.Abstractions (IEntityWithId, the audit traits): no framework
+    reference, no third-party package, no SCFD project (Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>ECA aggregates: the entities the ECA's stores share, free of any registry or SCFD store.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Data.Abstractions" />
+    <ProjectReference Include="../Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+
+</Project>

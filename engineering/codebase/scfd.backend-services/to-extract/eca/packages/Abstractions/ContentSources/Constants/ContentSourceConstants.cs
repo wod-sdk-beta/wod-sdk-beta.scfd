@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 
-/// <summary>Holds the limits of a content source declaration; the key's own rule is <see cref="Models.ContentSourceKey"/>'s.</summary>
+/// <summary>Holds the limits of a content source declaration.</summary>
 public static class ContentSourceConstants
 {
     /// <summary>Holds the longest allowed source name length.</summary>

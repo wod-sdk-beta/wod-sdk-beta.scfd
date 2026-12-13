@@ -8,8 +8,8 @@
 
 | Project | Holds | Used by |
 |---|---|---|
-| `WoD.Sdk.Beta.Be.Ore.Urls` (`packages/Urls`) | `UrlParts`: `AbsoluteOf`, `HostOf`, `Normalize` | `ContentSourceCategoryPathParser` in `WoD.Sdk.Beta.Be.Eca.Abstractions` |
+| `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` (`packages/Urls`) | `UrlParts`: `AbsoluteOf`, `HostOf`, `Normalize` | nothing yet: ECA's category routes follow one canonical format and need no URL code (developer, 2026-12-13) |
 
 - references no other layer
 - not packed: it ships as a package once its contracts settle
-- the helpers moved out of `ContentSourceCategoryPathParser`, where they were private (developer, 2026-12-12)
+- the helpers moved out of ECA's former category path parser, where they were private (developer, 2026-12-12)

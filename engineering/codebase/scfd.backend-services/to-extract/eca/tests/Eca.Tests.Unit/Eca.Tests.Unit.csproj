@@ -6,7 +6,8 @@
 
   <!--
     Unit tier of the ECA contracts, with zero I/O (no database, no network, no Docker): the publisher, source and
-    category declarations and their validators. It references the ECA packages only; the isolation guard rejects any
+    category declarations. It references the ECA packages only (the social media constants too, for the one test that
+    pins the content source address shapes to them); the isolation guard rejects any
     SCFD reference (Directory.Build.targets). The OLX source's tests are Scfd.Collection.Tests.Unit.
   -->
   <ItemGroup>
@@ -17,9 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
-    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
-    <ProjectReference Include="..\..\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
+    <ProjectReference Include="..\..\packages\SocialMedia\Abstractions\WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

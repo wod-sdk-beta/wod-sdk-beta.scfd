@@ -10,18 +10,23 @@ namespace Eca.Tests.Architecture;
 public sealed class EcaSeparationTests
 {
     private const string FamilyPrefix = "WoD.Sdk.Beta.Be.Eca.";
-    private const string ContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions";
-    private const string AggregatesName = "WoD.Sdk.Beta.Be.Eca.Aggregates";
+    private const string ContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract";
+    private const string AggregatesName = "WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract";
+    private const string DomainName = "WoD.Sdk.Beta.Be.Eca.Domain.ToExtract";
     // The Collection family is SCFD's and comes after ECA: the ECA contracts know nothing of it.
     private const string CollectionName = "WoD.Sdk.Beta.Be.Scfd.Collection";
     private const string CollectionFamilyPrefix = "WoD.Sdk.Beta.Be.Scfd.Collection.";
     private const string KernelName = "WoD.Sdk.Beta.Be.Abstractions";
     private const string FilesAbstractionsName = "WoD.Sdk.Beta.Be.Files.Abstractions";
-    private const string SocialMediaAbstractionsName = "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions";
+    // The social media family comes after ECA's contract: the contract and the aggregates know nothing of it.
+    private const string SocialMediaPrefix = "WoD.Sdk.Beta.Be.Eca.SocialMedia";
+    // Platforms (the platform instance type) comes before ECA: the contract and the aggregates take it, it takes nothing of ECA.
+    private const string PlatformsAbstractionsName = "WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract";
     private const string DataAbstractionsName = "WoD.Sdk.Beta.Be.Data.Abstractions";
-    // OMD (the organization key) and ORE (the URL helpers) come before ECA: the contract takes them, they take nothing of ECA.
-    private const string OmdAbstractionsName = "WoD.Sdk.Beta.Be.Omd.Abstractions";
-    private const string OreUrlsName = "WoD.Sdk.Beta.Be.Ore.Urls";
+    // OMD (the organization key) comes before ECA: the contract takes it, it takes nothing of ECA.
+    private const string OmdAbstractionsName = "WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract";
+    // The pieces bound for the core kernel come before ECA: the contract takes them, they take nothing of ECA.
+    private const string PendingKernelName = "WoD.Sdk.Beta.Be.Abstractions.ToExtract";
     // SCFD names: packages and adapters (WoD.Sdk.Beta.Be.Scfd*), test tiers (Scfd*.Tests.*) and hosts (SCFD.*).
     private static readonly string[] ScfdPrefixes = ["WoD.Sdk.Beta.Be.Scfd", "Scfd", "SCFD"];
     // The contracts' own test tier: Eca.Tests.*.
@@ -62,6 +67,16 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
+    public void ContractAndAggregates_ShouldReferenceNoSocialMediaAssembly()
+    {
+        var socialMedia = ContractAndAggregates()
+            .SelectMany(assembly => assembly.GetReferencedAssemblies().Select(reference => reference.Name ?? ""))
+            .Where(name => name.StartsWith(SocialMediaPrefix, StringComparison.Ordinal));
+
+        socialMedia.Should().BeEmpty("a content source names its platform by Platforms' PlatformInstanceType, so the contract and the aggregates know nothing of the social media family");
+    }
+
+    [Fact]
     public void Contract_ShouldNotUseAnyCollectionType()
     {
         var result = Types.InAssembly(FamilyAssemblies().Single(assembly => assembly.GetName().Name == ContractName))
@@ -72,13 +87,13 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
-    public void Aggregates_ShouldReferenceTheContractTheKernelTheDataAbstractionsTheSocialMediaAbstractionsTheOmdAbstractionsAndTheRuntimeAlone() =>
-        OtherReferences(AggregatesName, ContractName, KernelName, DataAbstractionsName, SocialMediaAbstractionsName, OmdAbstractionsName)
+    public void Aggregates_ShouldReferenceTheContractTheDomainTheKernelTheDataAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntimeAlone() =>
+        OtherReferences(AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName)
             .Should().BeEmpty("the ECA aggregates take no framework reference, third-party package, DI or ORM");
 
     [Fact]
-    public void Contract_ShouldReferenceOnlyTheKernelTheFilesAbstractionsTheSocialMediaAbstractionsTheOmdAbstractionsTheOreUrlsAndTheRuntime() =>
-        OtherReferences(ContractName, KernelName, FilesAbstractionsName, SocialMediaAbstractionsName, OmdAbstractionsName, OreUrlsName)
+    public void Contract_ShouldReferenceOnlyTheDomainTheKernelItsPendingPiecesTheFilesAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntime() =>
+        OtherReferences(ContractName, DomainName, KernelName, PendingKernelName, FilesAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName)
             .Should().BeEmpty("the ECA contract takes no aggregates, framework reference, third-party package, DI or options");
 
     [Fact]

@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
@@ -21,14 +22,14 @@ public sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<ContentS
     /// <summary>Gets or sets the source's name.</summary>
     public required string Name { get; set; }
 
-    /// <summary>Gets or sets the source's type: the platform it publishes on.</summary>
-    public required PostSourceType Type { get; set; }
+    /// <summary>Gets or sets the platform the source publishes on; <c>Other</c> is any website.</summary>
+    public required PlatformInstanceType PlatformInstanceType { get; set; }
 
-    /// <summary>Gets or sets the absolute address the source is read from.</summary>
-    public required string Url { get; set; }
+    /// <summary>Gets or sets the address the source is read from.</summary>
+    public required Uri Url { get; set; }
 
     /// <summary>Gets or sets the way the source is read.</summary>
-    public required PostSourceReadMethod ReadMethod { get; set; }
+    public required ContentSourceReadMethod ReadMethod { get; set; }
 
     /// <summary>Gets or sets whether the source is registered in this host.</summary>
     public required bool IsRegistered { get; set; }

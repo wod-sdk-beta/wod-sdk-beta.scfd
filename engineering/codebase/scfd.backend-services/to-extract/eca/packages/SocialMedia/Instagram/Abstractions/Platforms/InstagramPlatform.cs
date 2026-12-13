@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Platforms.Addresses.Constants;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Platforms.Models;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
@@ -18,7 +19,7 @@ public sealed record InstagramPlatform : IPlatform
     public string Name => InstagramConstants.PlatformName;
 
     /// <inheritdoc/>
-    public Uri Url => new(InstagramConstants.UrlPrefix);
+    public Uri Url => new(PlatformAddressShapes.InstagramUrlPrefix);
 
     /// <inheritdoc/>
     public PlatformType Type => PlatformType.SocialMedia;

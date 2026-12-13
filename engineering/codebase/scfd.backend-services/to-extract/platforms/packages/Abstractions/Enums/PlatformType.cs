@@ -3,7 +3,7 @@ namespace WoD.Sdk.Beta.Be.Platforms.Enums;
 /// <summary>Refers to the kind of a platform.</summary>
 public enum PlatformType
 {
-    /// <summary>Refers to a platform where people and brands publish to their followers, including video sharing and messengers with channels.</summary>
+    /// <summary>Refers to a platform where people and brands publish to their followers.</summary>
     SocialMedia,
 
     /// <summary>Refers to a platform where sellers list products and buyers check out on the platform.</summary>

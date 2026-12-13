@@ -1,14 +1,12 @@
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 
 namespace WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
-/// <summary>Identifies an organization: its key, in lowercase snake_case.</summary>
+/// <summary>Represents the key of an organization, in lowercase snake_case.</summary>
 /// <param name="Value">The key's text, such as <c>olx_uz</c>.</param>
-/// <remarks>Checks no data when created; a key read from the wire is valid only after <see cref="IsValid"/> passed its text. Reads and writes as a plain JSON string.</remarks>
-[JsonConverter(typeof(OrganizationKeyJsonConverter))]
-public readonly partial record struct OrganizationKey(string Value)
+[JsonConverter(typeof(StringKeyJsonConverter<OrganizationKey>))]
+public readonly record struct OrganizationKey(string Value) : IStringKey<OrganizationKey>
 {
     /// <summary>Holds the longest allowed key length.</summary>
     public const int MaxLength = 64;
@@ -16,12 +14,19 @@ public readonly partial record struct OrganizationKey(string Value)
     /// <summary>Holds the pattern for a key: lowercase snake_case.</summary>
     public const string Pattern = KeyConstants.SnakeCasePattern;
 
-    /// <summary>Checks whether a text is a well-formed organization key.</summary>
-    /// <param name="value">The text to check.</param>
-    /// <returns>Whether the text is not empty, is at most <see cref="MaxLength"/> characters and matches <see cref="Pattern"/>.</returns>
-    public static bool IsValid(string? value)
+    /// <inheritdoc />
+    static string IStringKey<OrganizationKey>.Pattern => Pattern;
+
+    /// <inheritdoc />
+    static int IStringKey<OrganizationKey>.MaxLength => MaxLength;
+
+    /// <inheritdoc />
+    string IStringKey<OrganizationKey>.Value => Value;
+
+    /// <inheritdoc />
+    static OrganizationKey IStringKey<OrganizationKey>.Create(string value)
     {
-        return value is { Length: > 0 and <= MaxLength } && PatternRegex().IsMatch(value);
+        return new OrganizationKey(value);
     }
 
     /// <summary>Gets the key as its text.</summary>
@@ -30,7 +35,4 @@ public readonly partial record struct OrganizationKey(string Value)
     {
         return Value;
     }
-
-    [GeneratedRegex(Pattern, RegexOptions.CultureInvariant)]
-    private static partial Regex PatternRegex();
 }

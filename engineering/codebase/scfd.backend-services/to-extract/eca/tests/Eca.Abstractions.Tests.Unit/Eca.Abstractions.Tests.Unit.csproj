@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Unit tier of the ECA Abstractions family, with zero I/O (no database, no network, no Docker): the content source category
+    declarations (the attributes, the registry, the ref model) and the validators that check them. It references the ECA
+    Abstractions and Validation packages only; the isolation guard rejects any SCFD reference (Directory.Build.targets).
+    The publisher, source and platform tests are Eca.Tests.Unit; the OLX source's tests are Scfd.Collection.Tests.Unit.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

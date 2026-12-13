@@ -1,0 +1,6 @@
+# Sample market external category members (SampleExternalCategoryType), checked by ContentSourceCategoryConformance.
+# Append-only: never edit or delete a line. A member the source drops is retired with [Retired] or [RetiredBy(successor)], never
+# removed or renamed. Append each new member at the end, one name per line.
+Stalls
+Fruit
+Vegetables
