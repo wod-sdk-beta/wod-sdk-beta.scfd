@@ -262,8 +262,8 @@ Media rules:
   through the registry broker, so no schema holds the declaration; the answer is kept for one queue scan interval, so a
   scan, the claims after it and their copies share one registry read.
 - A web source's images queue from its own host and from the declared domains, up to its declared limit of images per
-  post, else `PostMediaCopyConstants.MaxImagesPerPost`; the media branch covers an active source whose permission allows
-  a fetch (`open`, `granted`).
+  post, else `PostMediaCopyConstants.MaxImagesPerPost`; image copies follow whether a source linking the post is on (a post whose
+  every linking source is off stays queued and unclaimed); favicons follow the source's catalog on/off state.
 - A source's own host comes from its URL, lower case, without userinfo or port; a web source's favicon is read from that
   host's root. A declared domain counts only as a dotted host name, in lower case, and matches only a plain https
   authority (letters, digits, dots and hyphens), so a URL with userinfo or an explicit port never reads as a host.

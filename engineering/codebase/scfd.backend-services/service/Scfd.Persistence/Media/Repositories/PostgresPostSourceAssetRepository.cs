@@ -18,7 +18,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
     private static readonly string InstagramMediaPattern =
         $@"^https://([a-z0-9-]+\.)+({System.Text.RegularExpressions.Regex.Escape(InstagramConstants.CdnHostSuffix[1..])}|{System.Text.RegularExpressions.Regex.Escape(InstagramConstants.FacebookCdnHostSuffix[1..])})(:443)?/";
 
-    /// <summary>Holds the condition, over alias <c>s</c>, that the source's catalog entry is not turned off.</summary>
+    /// <summary>Holds the favicon gate over alias <c>s</c>: the source's catalog entry is not turned off.</summary>
     private const string SourceOn = "NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
     /// <inheritdoc />
@@ -49,7 +49,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-                WHERE s.status='active' AND {SourceOn}
+                WHERE s.status='active'
                     AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
@@ -86,9 +86,8 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 SELECT a.id,sh.host,s.platform_instance_type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
-                WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active'
-                    AND {SourceOn} AND sh.host IS NOT NULL
-                    AND (a.kind='favicon' OR EXISTS (
+                WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
+                    AND ((a.kind='favicon' AND {SourceOn}) OR (a.kind<>'favicon' AND EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                             THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
@@ -99,7 +98,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
                             AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.post_sources gs ON gs.id=gl.post_source_id
                                 WHERE gl.post_id=p.id AND gl.retired_at IS NULL
-                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.is_turned_on))))
+                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.is_turned_on)))))
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
                 ORDER BY CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id

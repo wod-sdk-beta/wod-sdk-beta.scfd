@@ -78,7 +78,8 @@ public sealed class PostSourceHostTests
         using HttpClient reader = host.GetTestClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
         (await reader.GetAsync($"/api/post-sources")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await reader.PutAsJsonAsync($"/api/post-sources/{afisha}", new { name = "Afisha" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await reader.PutAsJsonAsync($"/api/post-sources/{afisha}/reading", new { minDelayMs = 5000 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PutAsJsonAsync($"/api/post-sources/{afisha}/reading", new { minDelayMs = 5000 })).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

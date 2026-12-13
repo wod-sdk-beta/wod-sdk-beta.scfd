@@ -7,11 +7,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
-using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Tests.E2E;
 
@@ -22,7 +17,6 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
     [Theory]
     [InlineData("GET", "/api/post-sources/overview")]
     [InlineData("GET", "/api/post-publishers")]
-    [InlineData("PUT", "/api/post-sources/00000000-0000-0000-0000-000000000001")]
     [InlineData("PUT", "/api/post-sources/00000000-0000-0000-0000-000000000001/reading")]
     [InlineData("GET", "/api/post-sources/00000000-0000-0000-0000-000000000001/posts")]
     [InlineData("POST", "/api/post-sources/00000000-0000-0000-0000-000000000001/posts/query")]
@@ -45,24 +39,12 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(admin);
 
-        // No route declares a publisher: the host does, and the console reads it back and picks it.
-        string postPublisherId;
-        await using (var scope = fixture.Host.Services.CreateAsyncScope())
-        {
-            var declarations = scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
-            postPublisherId = (await declarations.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Listings" }))
-                .ValueOrThrow().Id.ToString();
-        }
-
+        // No route declares a publisher: the package declares it with its source, and the console reads it back.
+        var postPublisherId = (await DataAsync(await admin.GetAsync($"/api/post-sources/{lane.PostSourceId}"))).GetProperty("postPublisherId").GetString()!;
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
         Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "logoFileId", "isRegistered", "createdAt", "updatedAt");
-
-        var named = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz", postPublisherId }));
-
-        named.GetProperty("name").GetString().Should().Be("Afisha.uz");
-        named.GetProperty("postPublisherId").GetString().Should().Be(postPublisherId);
 
         var health = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}/reading", new { minDelayMs = 5000 }));
 
@@ -80,7 +62,8 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
             .Single(source => source.GetProperty("postSourceId").GetString() == lane.PostSourceId);
 
         Keys(overview).Should().BeEquivalentTo("postSourceId", "name", "key", "platformInstanceType", "url", "readMethod", "postPublisherId", "status", "postSourceStatus", "postCount", "processedCount", "newPostsDaily", "sections", "health");
-        overview.GetProperty("name").GetString().Should().Be("Afisha.uz");
+        overview.GetProperty("name").GetString().Should().Be(lane.Host);
+        overview.GetProperty("postPublisherId").GetString().Should().Be(postPublisherId);
         overview.GetProperty("platformInstanceType").GetString().Should().Be("other");
         overview.GetProperty("status").GetString().Should().Be("healthy");
         overview.GetProperty("newPostsDaily").EnumerateArray().Select(day => day.GetInt32()).Should().HaveCount(14).And.OnlyContain(day => day == 0);
@@ -124,10 +107,6 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         picturedPost.GetProperty("imageUrl").GetString().Should().Be(poster);
         picturedPost.GetProperty("venue").GetString().Should().Be("Union Hall");
         picturedPost.GetProperty("city").GetString().Should().Be("Tashkent");
-
-        var kept = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz" }));
-
-        kept.GetProperty("postPublisherId").GetString().Should().Be(postPublisherId, "an edit that names no publisher keeps it");
     }
 
     [Fact]
@@ -141,7 +120,6 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var client = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "pipelines:read", "pipelines:manage", "posts:read"));
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
 
-        await ExpectAsync(client.PutAsJsonAsync($"/api/post-sources/{own.PostSourceId}", new { name = "Mine" }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/post-sources/{own.PostSourceId}/reading", new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);

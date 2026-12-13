@@ -139,10 +139,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var tenantClient = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read"));
 
         using var tenants = await tenantClient.GetAsync("/api/tenants");
-        using var update = await tenantClient.PutAsync($"/api/post-sources/{Guid.NewGuid()}", new StringContent("{}", Encoding.UTF8, "application/json"));
+        using var pace = await tenantClient.PutAsync($"/api/post-sources/{Guid.NewGuid()}/reading", new StringContent("""{"minDelayMs":5000}""", Encoding.UTF8, "application/json"));
 
         tenants.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        update.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        pace.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

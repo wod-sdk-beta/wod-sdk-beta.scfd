@@ -50,7 +50,7 @@ public sealed class PlatformAddressShapesTests
     [InlineData(PlatformAddressShapes.FacebookHandlePattern, "olx.uz")]
     [InlineData(PlatformAddressShapes.WhatsAppHandlePattern, "0029VaAbCdEfGhIjKlMnOp")]
     [InlineData(PlatformAddressShapes.YouTubeHandlePattern, "olx-uz")]
-    [InlineData(PlatformAddressShapes.ThreadsHandlePattern, "olx.uz")]
+    [InlineData(PlatformAddressShapes.ThreadsHandlePattern, "olx_uz")]
     [InlineData(PlatformAddressShapes.TikTokHandlePattern, "olx.uz")]
     public void HandlePatterns_ShouldRefuseAHandleWithATrailingNewline(string pattern, string handle)
     {
