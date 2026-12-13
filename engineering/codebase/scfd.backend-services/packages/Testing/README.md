@@ -33,8 +33,8 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 - `IPostSourceDeclarer` declares publishers and sources as the host's code does; no contract member or route registers a
   source, so each implementation reaches its own declaration — the module's tests wrap its internal declarations, the
   client's tests the in-process service host's, and `FakeRegistrationBroker` implements it.
-- `DeclarePostPublisherAsync` returns the holder of a taken key, or of a name taken in any case, the key's holder first;
-  it answers `Validation` for a blank or long name, a missing or malformed key or a long description.
+- `DeclarePostPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
+  in any case, and answers `Validation` for a blank or long name, a missing or malformed key or a long description.
 - `DeclarePostSourceAsync` answers `Validation` for a missing publisher, a malformed handle, an authority outside 0–100,
   an unknown retention class or check policy or a malformed capability policy, `NotFound` for a publisher no code
   declared and `Conflict` for a taken handle.

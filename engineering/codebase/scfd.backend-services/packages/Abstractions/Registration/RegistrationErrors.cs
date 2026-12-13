@@ -31,6 +31,13 @@ public static class RegistrationErrors
     public static AppError PostSourceExists(string key) =>
         AppErrorFactory.Conflict($"The pool already has a post source with the key '{key}'.");
 
+    /// <summary>Creates the error for a publisher name another publisher's key already holds.</summary>
+    /// <param name="name">The taken name, as declared.</param>
+    /// <param name="holderKey">The key of the publisher that holds the name.</param>
+    /// <param name="key">The key that declared the name.</param>
+    public static AppError PostPublisherNameTaken(string name, string holderKey, string key) =>
+        AppErrorFactory.Conflict($"The publisher name '{name}' belongs to the publisher '{holderKey}'; the key '{key}' cannot take it.");
+
     /// <summary>Creates the error for an address another post source of the same type already reads.</summary>
     /// <param name="type">The post source's type.</param>
     /// <param name="url">The taken address, canonical.</param>

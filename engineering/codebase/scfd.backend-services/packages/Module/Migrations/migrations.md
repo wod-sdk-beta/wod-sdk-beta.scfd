@@ -313,11 +313,14 @@ pair; a change takes the next free number. Source readers add no schema.
   tests fill a logo for the publishers a forward run reaches 085 with (`MigrationTests.FillPublisherLogos`).
 - Every source's categories share one table (`086-content-source-categories`): `scfd.content_source_categories` holds a row per
   external category of a content source (`id`, `content_source_key`, `external_key`, `route`, the two times). A row's identity
-  is its route: the pair (`content_source_key`, `route`) is unique (`ux_content_source_categories_source_route`; the schema is
-  SQL-owned, so EF declares no index). `external_key` is the external enum member's name in snake_case. The internal category
+  is its external member (see `087`); the pair (`content_source_key`, `route`) is unique too (`ux_content_source_categories_source_route`; the
+  schema is SQL-owned, so EF declares no index). `external_key` is the external enum member's name in snake_case. The internal category
   is not stored; its mapping is logged for telemetry later (developer, 2026-12-13).
   A host maps the table by composing a source's categories (`AddScfdContentSourceCategories`; `Persistence/persistence.md`);
   no writer fills it yet. Its Rollback drops the table.
+- A category row is identified by its member (`087-content-source-category-member-identity`): `ux_content_source_categories_source_external` makes
+  (`content_source_key`, `external_key`) unique, and the route constraint stays, so a source can move a member's route and keep the row.
+  Its Apply adds the constraint once and stops with a unique violation if a source holds one member twice; its Rollback drops it.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

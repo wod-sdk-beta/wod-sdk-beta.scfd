@@ -12,6 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
@@ -29,7 +31,7 @@ public sealed class ModuleRegistrationStoreTests
     private const string OperatorKey = "hv_IntegrationOperatorKey0000000000";
 
     [Fact]
-    public async Task DeclarePostPublisher_ShouldReturnTheSameRow_WhenConcurrentDeclarationsShareAName()
+    public async Task DeclarePostPublisher_ShouldKeepOneRowAndRefuseTheOther_WhenConcurrentDeclarationsShareAName()
     {
         await using var host = await ModuleHost.StartAsync();
         using var firstScope = host.Services.CreateScope();
@@ -42,8 +44,43 @@ public sealed class ModuleRegistrationStoreTests
             first.DeclarePostPublisherAsync(spec),
             second.DeclarePostPublisherAsync(spec with { Key = new OrganizationKey("example_uz"), Name = "EXAMPLE", Description = "The second description." }));
 
-        Value(results[0]).Should().BeEquivalentTo(Value(results[1]));
+        results.Should().ContainSingle(result => result is Result<PostPublisherModel>.Success);
+        results.Where(result => result is Result<PostPublisherModel>.Failure).Select(result => Error(result)).Should().ContainSingle().Which.Type.Should().Be(AppErrorType.Conflict);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers WHERE lower(name) = 'example'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeclarePostPublisher_ShouldRefuseANewKeyUnderAHeldName_NamingTheNameAndTheHolder()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var declarations = host.Services.CreateScope().ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+        var spec = new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("example"), Name = "Example", Description = "The first description." };
+        Value(await declarations.DeclarePostPublisherAsync(spec));
+
+        var refused = Error(await declarations.DeclarePostPublisherAsync(spec with { Key = new OrganizationKey("example_uz"), Name = "EXAMPLE" }));
+
+        refused.Type.Should().Be(AppErrorType.Conflict);
+        refused.Message.Should().Contain("'EXAMPLE'").And.Contain("'example'").And.Contain("'example_uz'");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers")).Should().Be(1);
+        Value(await declarations.DeclarePostPublisherAsync(spec)).Key.Should().Be("example");
+    }
+
+    [Fact]
+    public async Task DeclarePostSource_ShouldRefuseAHeldKeyFromAnotherPublisher_AndNotPauseTheSource()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var declarer = Broker(host).Declarer();
+        var spec = PostSourceSpecs.Web("held.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("held.uz") };
+        var source = Value(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
+        var intruder = await declarer.PublisherKeyAsync("intruder.uz");
+
+        var refused = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
+
+        refused.Type.Should().Be(AppErrorType.Conflict);
+        refused.Message.Should().Contain("'held_uz_source'");
+        Value(await Broker(host).GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(held =>
+            held.Status == PostSourceStatus.Active && held.PostPublisherId == source.PostPublisherId);
+        Value(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec, IsPaused = true })).Status.Should().Be(PostSourceStatus.Paused);
     }
 
     [Fact]

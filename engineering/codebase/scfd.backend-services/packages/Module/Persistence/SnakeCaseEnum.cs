@@ -6,8 +6,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 /// <typeparam name="TEnum">The enum type.</typeparam>
 internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
 {
-    private static readonly Dictionary<TEnum, string> Texts = Enum.GetValues<TEnum>().ToDictionary(value => value, value => CaseMapper.ToSnakeCase(value.ToString()));
-    private static readonly Dictionary<string, TEnum> Values = Texts.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
+    private static readonly IReadOnlyDictionary<TEnum, string> Texts = EnumSnakeCaseNames<TEnum>.Names;
+    private static readonly IReadOnlyDictionary<string, TEnum> Values = EnumSnakeCaseNames<TEnum>.Members;
 
     /// <summary>Returns the stored text of a value.</summary>
     public static string ToText(TEnum value) => Texts[value];

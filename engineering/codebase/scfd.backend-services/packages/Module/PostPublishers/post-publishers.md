@@ -2,7 +2,7 @@
 
 `PostgresPostPublisherRepository` owns declaration and lookup on `scfd.post_publishers`. The registration broker
 validates the supplied spec before writing. PostgreSQL arbitrates concurrent declarations with the unique key
-and case-insensitive name indexes. A repeat returns the stored publisher, with a matching key taking precedence.
+and case-insensitive name indexes. A repeat of a held key returns the stored publisher; a new key under a name another key holds is refused with `Conflict`.
 Host sync will use the owning registry's key for updates.
 
 ## Declare: upload, then insert
@@ -11,8 +11,8 @@ A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085),
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept.
 
 1. `ModuleRegistrationBroker.DeclarePostPublisherAsync` validates the spec.
-2. `FindAsync` looks for a holder of the spec's key or name (the key's holder first). A holder is returned as stored, with
-   its logo: the first insert is the only write of the logo. A later declare with another logo neither uploads nor
+2. `FindAsync` looks for a holder of the spec's key or name (the key's holder first). The key's holder is returned as stored (a holder of the name under another key is refused with
+   `PostPublisherNameTaken`), with its logo: the first insert is the only write of the logo. A later declare with another logo neither uploads nor
    replaces it. Detecting a changed logo is a separate, queued analysis (backlog: publisher logo sync).
 3. With no holder, the broker uploads `spec.Logo` through `IFileUploadsBroker.UploadAsync` as a public file named
    `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a retried first declare gets the

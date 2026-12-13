@@ -122,6 +122,54 @@ public sealed class ContentSourceCategoryModelTests
     }
 
     [Fact]
+    public void Model_ShouldDifferPerEnum_WhenTwoHostsShareTheProcessAndTheKey()
+    {
+        var olx = ModelOf(services => services.AddScfdContentSourceCategories<OlxExternalCategoryType>(StageKey));
+        var stage = ModelOf(services => services.AddScfdContentSourceCategories<StageExternalType>(StageKey));
+
+        olx.FindEntityType(typeof(ContentSourceCategoryEntity<OlxExternalCategoryType>)).Should().NotBeNull();
+        olx.FindEntityType(typeof(ContentSourceCategoryEntity<StageExternalType>)).Should().BeNull();
+        stage.FindEntityType(typeof(ContentSourceCategoryEntity<StageExternalType>)).Should().NotBeNull();
+        stage.FindEntityType(typeof(ContentSourceCategoryEntity<OlxExternalCategoryType>)).Should().BeNull();
+    }
+
+    [Fact]
+    public void AddScfdContentSourceCategories_ShouldRefuseOneKeyWithTwoEnums_NamingTheKeyAndBoth()
+    {
+        var services = new ServiceCollection();
+        services.AddScfdContentSourceCategories<OlxExternalCategoryType>(OlxKey);
+
+        var conflicting = () => services.AddScfdContentSourceCategories<StageExternalType>(OlxKey);
+
+        conflicting.Should().Throw<InvalidOperationException>()
+            .Which.Message.Should().Contain(OlxConstants.SourceKey).And.Contain(nameof(OlxExternalCategoryType)).And.Contain(nameof(StageExternalType));
+        services.Count(descriptor => descriptor.ServiceType == typeof(IScfdModelContribution)).Should().Be(1);
+    }
+
+    [Fact]
+    public void AddScfdContentSourceCategories_ShouldRefuseOneEnumUnderTwoKeys_NamingTheEnumAndBoth()
+    {
+        var services = new ServiceCollection();
+        services.AddScfdContentSourceCategories<StageExternalType>(StageKey);
+
+        var conflicting = () => services.AddScfdContentSourceCategories<StageExternalType>(OlxKey);
+
+        conflicting.Should().Throw<InvalidOperationException>()
+            .Which.Message.Should().Contain(nameof(StageExternalType)).And.Contain(StageKey.Value).And.Contain(OlxKey.Value);
+        services.Count(descriptor => descriptor.ServiceType == typeof(IScfdModelContribution)).Should().Be(1);
+    }
+
+    [Fact]
+    public void Model_ShouldRefuseConflictingContributions_WhenTheyBypassTheRegistration()
+    {
+        var conflicting = () => ContextOf(new ContentSourceCategoryContribution<OlxExternalCategoryType>(StageKey),
+            new ContentSourceCategoryContribution<StageExternalType>(StageKey)).Model;
+
+        conflicting.Should().Throw<InvalidOperationException>()
+            .Which.Message.Should().Contain(StageKey.Value).And.Contain(nameof(OlxExternalCategoryType)).And.Contain(nameof(StageExternalType));
+    }
+
+    [Fact]
     public void ModelCacheKey_ShouldBeTheSortedSourceKeys_NotTheOrderTheyWereComposedIn()
     {
         var factory = new ScfdModelCacheKeyFactory();
@@ -134,6 +182,8 @@ public sealed class ContentSourceCategoryModelTests
         stageThenOlx.Should().Be(olxThenStage);
         factory.Create(ContextOf(olx), designTime: false).Should().NotBe(olxThenStage);
         factory.Create(ContextOf(), designTime: false).Should().NotBe(factory.Create(ContextOf(olx), designTime: false));
+        factory.Create(ContextOf(new ContentSourceCategoryContribution<StageExternalType>(OlxKey)), designTime: false)
+            .Should().NotBe(factory.Create(ContextOf(new ContentSourceCategoryContribution<OlxExternalCategoryType>(OlxKey)), designTime: false));
         factory.Create(ContextOf(olx, stage), designTime: true).Should().NotBe(olxThenStage);
     }
 

@@ -86,7 +86,7 @@ declares its own enums, with the attributes on the members.
 | Attributes | `to-extract/be/packages/Abstractions/Foundation/Enums/` | the generic attributes of `WoD.Sdk.Beta.Be.Foundation.Enums` (`to-extract/be/`): `EnumRouteAttribute(route)` on an external member, `EnumRoutePatternAttribute(pattern)` on the external enum (the format its routes follow), `ParentAttribute(parent)` on an internal member that has a parent, `MapsFromAttribute(params sources)` on an internal leaf, and on an external member `RetiredAttribute` (dropped, nothing replaces it) or `RetiredByAttribute(successor)` (retired, a member replaces it; repeatable), on an external enum marked `AppendOnlyAttribute` |
 | Lookups | `to-extract/be/packages/Abstractions/Foundation/Enums/` | the kernel's static readers, each read lazily once per enum: `EnumRoutes<TExternal>` (`RouteOf`, `TryFindDeepest`, the routes and their nesting), `EnumTree<TInternal>` (`ParentOf`, `ChildrenOf`), `EnumMap<TExternal, TInternal>` (the direct map), `EnumRetirements<TExternal>` (`IsRetired`, `SuccessorsOf`, `CurrentOf`) and `EnumRouteMap<TExternal, TInternal>` (the route-subtree coverage: `SourcesOf`, `RoutesOf`, `CurrentTargetOf`); ECA adds no lookup type |
 | Route format | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Constants/` | `ContentSourceCategoryConstants.RoutePattern` (`^/([a-z0-9_-]+/)+$`), the pattern string every external enum declares as its `[EnumRoutePattern]`; no compiled regex |
-| Declaration rules | `to-extract/eca/packages/Testing/ContentSourceCategories/` (category) and `to-extract/be/packages/Testing/` (generic) | `ContentSourceCategoryConformance<TExternal, TInternal>`, which every registration's tests inherit, and the checks it calls: the rules below |
+| Declaration rules | `to-extract/eca/packages/Testing/ContentSourceCategories/` (ECA's values) and `to-extract/be/packages/Testing/` (the rules) | `ContentSourceCategoryConformance<TExternal, TInternal>`, which every registration's tests inherit, and the checks it calls: the rules below |
 | Per registry | `sources/{Registry}/` | the enums `{Registry}ExternalCategoryType` and `{Registry}InternalCategoryType` with their attributes; no lookup class: a file calls the kernel readers of the two enums directly |
 
 - must declare a registry's categories as two enums whose members carry the data as attributes
@@ -114,41 +114,43 @@ declares its own enums, with the attributes on the members.
 - must check a registry's declarations in its own test project, never at run time (developer, 2026-12-13): enum validation runs
   only in package test projects. The registry's tests inherit `ContentSourceCategoryConformance<TExternal, TInternal>` (the
   ECA test kit `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`), one fact per rule, each failing with the rule's name and one line per offending
-  member that names the member and the attribute; OLX's is `OlxCategoryConformanceTests`. A generic rule calls a check of
-  the core test kit `WoD.Sdk.Beta.Be.Testing.ToExtract` on the registry's enums, a category rule `ContentSourceCategoryChecks`; each
-  kit pins its rules on a passing and a failing sample
+  member that names the member and the attribute; OLX's is `OlxCategoryConformanceTests`. Every rule is generic: the suite inherits
+  `EnumRouteMapConformance<TSource, TTarget>` of the core test kit `WoD.Sdk.Beta.Be.Testing.ToExtract` and supplies ECA's values (the
+  route pattern, two levels, the external/internal wording, which attributes belong to which side); each kit pins its rules on a passing and a failing sample
   ([ECA Testing README](../codebase/scfd.backend-services/to-extract/eca/packages/Testing/README.md#rules)). The rules:
-  1. every external member carries `[EnumRoute]` (`ExternalRouteDeclared`, category);
+  1. every external member carries `[EnumRoute]` (`SourceRouteDeclared`, generic `EnumRouteChecks.RoutesDeclared`);
   2. every route matches the external enum's own `[EnumRoutePattern]` (`Regex.IsMatch` with `RegexOptions.CultureInvariant`;
-     `ExternalRouteCanonical`, generic `EnumRouteChecks.RoutesMatchPattern`), which rule 14 holds to
+     `SourceRouteCanonical`, generic `EnumRouteChecks.RoutesMatchPattern`), which rule 14 holds to
      `ContentSourceCategoryConstants.RoutePattern`, a relative path with a leading and a trailing `/` and lowercase slug segments;
-     an enum that declares no pattern has none to hold its routes to, and rule 14 reports it; rules 7 and 8 read only the routes
-     in the one format (`ContentSourceCategoryConstants.RoutePattern`);
-  3. routes are unique, compared as written (`ExternalRouteUnique`, generic `EnumRouteChecks.RoutesUnique`);
+     an enum that declares no pattern has none to hold its routes to, and rule 14 reports it; rules 7 and 8 read every declared route;
+  3. routes are unique, compared as written (`SourceRouteUnique`, generic `EnumRouteChecks.RoutesUnique`);
   4. a parent is a defined member, never the member itself, and no parent chain loops, so every sub-category has exactly one
-     parent and the tree is rooted (`InternalParentValid`, generic `EnumTreeChecks.ParentsValid`);
+     parent and the tree is rooted (`TargetParentValid`, generic `EnumTreeChecks.ParentsValid`);
   5. a parent (an internal member with children) carries no `[MapsFrom]`, and every internal leaf carries one
-     naming at least one external (`MappingLeafOnly`, category);
-  6. no external is named twice, by two leaves or twice by one (`MappingExternalOnce`, generic `EnumMapChecks.SourcesMappedOnce`);
+     naming at least one external (`MappingLeafOnly`, generic `EnumMapChecks.MappedOnLeavesOnly`);
+  6. no external is named twice, by two leaves or twice by one (`MappingSourceOnce`, generic `EnumMapChecks.SourcesMappedOnce`);
   7. no mapped external nests under another mapped external (route prefix), which keeps a parent's routes free of another
-     category's ads (`MappingExternalNotNested`, category);
-  8. every external leaf (an external no other external nests under) is covered by a mapped external at or above it; with
-     6 and 7 that is exactly once, chosen over "at least one" because `EnumRouteMap.CurrentTargetOf` gives an ad one internal category. A retired
-     leaf with 1+ successors may be uncovered, its successors carry it; a leaf retired with no successor stays covered, since its
-     stored rows resolve through its own mapping (`MappingExternalLeafCovered`, category);
-  9. every external member carries a non-blank `[EnumDisplayName]` (`ExternalDisplayNameDeclared`, generic `EnumDisplayNameChecks.Declared`);
-  10. every internal member carries a non-blank `[EnumDisplayName]` (`InternalDisplayNameDeclared`, generic `EnumDisplayNameChecks.Declared`);
-  11. an internal tree has two levels, a top category and its leaves: no member's parent has a parent (`InternalDepthTwo`, category);
+     category's ads (`MappingSourceNotNested`, generic `EnumRouteMapChecks.MappedSourcesNotNested`);
+  8. collection: every live external leaf sits under exactly one live mapped external, itself or a route ancestor (with 6
+     and 7); a retired mapped external still classifies its own stored rows but collects nothing, since `EnumRouteMap.RoutesOf`
+     drops it (`MappingSourceLeafCollected`, generic `EnumRouteMapChecks.LiveSourceLeavesCollected`). Classification, checked
+     apart: every external leaf, live or retired, resolves through `EnumRouteMap.CurrentTargetOf`: its own or a route ancestor's
+     mapping, else the nearest target along its successor chains, retired successors included; external parents stay unmapped
+     (`MappingSourceLeafClassified`, generic `EnumRouteMapChecks.SourceLeavesClassified`);
+  9. every external member carries a non-blank `[EnumDisplayName]` (`SourceDisplayNameDeclared`, generic `EnumDisplayNameChecks.Declared`);
+  10. every internal member carries a non-blank `[EnumDisplayName]` (`TargetDisplayNameDeclared`, generic `EnumDisplayNameChecks.Declared`);
+  11. an internal tree has two levels, a top category and its leaves: no member's parent has a parent (`TargetDepth`, generic `EnumTreeChecks.DepthAtMost` at `ContentSourceCategoryConstants.InternalLevels`);
   12. a member carries `[Retired]` or `[RetiredBy]`, not both (`RetiredOnce`, generic `EnumRetirementChecks.RetiredOnce`, inherited
       from `AppendOnlyEnumConformance`);
   13. a successor is a defined member, never the member itself, and a successor chain never loops (`SuccessorValid`, generic
       `EnumRetirementChecks.SuccessorsValid`, inherited);
-  14. the external enum declares an `[EnumRoutePattern]` that is a regular expression (`ExternalRoutePatternDeclared`, generic
+  14. the external enum declares an `[EnumRoutePattern]` that is a regular expression (`SourceRoutePatternDeclared`, generic
       `EnumRouteChecks.PatternDeclared`), and its value equals `ContentSourceCategoryConstants.RoutePattern`, so no registration
-      loosens or narrows ECA's route format (`ExternalRoutePatternEcas`, category);
+      loosens or narrows ECA's route format (`SourceRoutePatternExpected`, generic `EnumRouteChecks.PatternIs`);
   15. no external member carries `[Parent]` or `[MapsFrom]`, and no internal member `[EnumRoute]`, `[Retired]` or `[RetiredBy]`
-      (`ExternalAttributePlaced`, `InternalAttributePlaced`, category): the kernel readers read none of them there;
-  16. no two members of either enum share a value (`MemberValueDistinct`, category): a stored row names a member.
+      (`SourceAttributePlaced`, `TargetAttributePlaced`, generic `EnumMemberChecks.AttributesAbsent`): the kernel readers read none of them there;
+  16. no two members of either enum share a value (`MemberValueDistinct`, generic `EnumMemberChecks.ValuesDistinct`); no two members of either enum share a snake_case name, the key
+      a store writes (`MemberSnakeCaseNameDistinct`, generic `EnumMemberChecks.SnakeCaseNamesDistinct`): a stored row names a member.
 - must keep a registry's own unit test for what the kernel readers give on its data, never for the readers or the rules above:
   `OlxCategoriesTests` asserts it (`EnumRouteMap.RoutesOf(RealEstateApartments)` is four routes; `CurrentTargetOf` of a child of a mapped external is
   that external's leaf) and the attributes' counts.
@@ -231,7 +233,8 @@ removes is never deleted, renamed or marked `[Obsolete]`: it is retired, so stor
   stays in the registry's own test project. The registry's tests inherit `ContentSourceCategoryConformance` (the ECA test
   kit `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`), which builds on `AppendOnlyEnumConformance<TEnum>` (the pending core test kit
   `WoD.Sdk.Beta.Be.Testing.ToExtract`): a test fails when the external enum lacks `[AppendOnly]`, when a listed member is removed or
-  renamed, and when a member is unlisted or listed twice, printing the lines to append. The file is append-only: never edit or
+  renamed, when a listed member's value changes (each line reads `Name = value`; a route is not pinned, since a moved
+  route keeps its member), and when a member is unlisted or listed twice, printing the lines to append. The file is append-only: never edit or
   delete a line, append each new member at the end.
 
 ## Internal changes
@@ -247,20 +250,28 @@ An internal tree only maps externals and keeps queries short, so it changes free
 ## The category entity
 
 - a source's categories are stored as rows of `ContentSourceCategoryEntity` (ECA Aggregates, `ContentSourceCategories/Entities/`): one row per
-  external category of one content source, identified by the route that external declares. The type is two classes
+  external category of one content source, identified by its external member within its source. The type is two classes
   (developer, 2026-12-12):
   - `ContentSourceCategoryEntity`, a non-generic abstract record, holds what every source shares: `Id`, `ContentSourceKey`, `Route` and the
     two audit times.
   - `ContentSourceCategoryEntity<TExternal>`, a sealed generic record, owns the source's external member, `External`. The closed generic type
     over a source's external enum is that source's entity (`ContentSourceCategoryEntity<OlxExternalCategoryType>` for OLX); no class is
     written per source.
-- a row's identity is its route, not a key, and the internal category is not stored: its mapping is logged for telemetry later
-  (developer, 2026-12-13). Links from run rows to category rows come later.
+- a row's identity is its source and external member (`ux_content_source_categories_source_external`, `087`): the route is the row's
+  current address and may move while the member stays, and two members of one source never share a route. The internal category is not
+  stored: its mapping is logged for telemetry later (developer, 2026-12-13). Links from run rows to category rows come later.
+- a row is built with `new ContentSourceCategoryEntity<TExternal>(source, external)`, which takes `Route` from `EnumRoutes<TExternal>`, so a
+  new row's route never disagrees with its member; a member that declares no route is refused (developer, 2026-12-14).
+- a host composes one enum per source key and one key per enum: `AddScfdContentSourceCategories` throws when a key is registered with a
+  second enum or an enum under a second key, and the context refuses the same conflict at model build (developer, 2026-12-14).
+- a typed read goes through `ScfdDbContext.CategoriesOf<TExternal>()`, which filters by the composed source's key: with one source composed
+  EF omits the discriminator filter, so an unfiltered typed query reads and cleans every source's rows (developer, 2026-12-14).
 - one table, `scfd.content_source_categories` (`086-content-source-categories`), maps the whole family: EF table-per-hierarchy, whose
   discriminator is the mapped `content_source_key` itself (no shadow property); a row reads back as the closed type of its source.
   - `route` (`text`) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
     `ux_content_source_categories_source_route`, is in the migration alone: the schema is SQL-owned and EF declares no index.
-  - `external_key` (`text`) holds `External`: the member's name in snake_case, such as `real_estate_apartments_long_term_rent`. The converter is
+  - `external_key` (`text`) holds `External`: the member's name in snake_case, such as `real_estate_apartments_long_term_rent`; the pair
+    (`content_source_key`, `external_key`) is unique, `ux_content_source_categories_source_external` (`087`). The converter is
     the module's `SnakeCaseEnum`. Every closed type shares the one column and brings its own converter; EF sees it as nullable (table per
     hierarchy), so the mapping marks it required.
 - a host composes a source in with `AddScfdContentSourceCategories<TExternal>(source)` (`WoD.Sdk.Beta.Be.Scfd.Module`), before the first read

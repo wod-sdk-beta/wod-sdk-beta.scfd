@@ -177,7 +177,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var held = sources.FindIndex(source => source.Key == spec.Key.Value);
 
             if (held >= 0)
-                return Redeclare(held, registration, type);
+                return Redeclare(held, registration, type, publisher.Id);
 
             if (sources.Any(source => source.Type == type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
                 return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
@@ -225,11 +225,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         }
     }
 
-    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PostSourceType type)
+    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PostSourceType type, Guid publisherId)
     {
         var source = sources[held];
 
-        if (source.Type != type || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri)
+        if (source.Type != type || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.PostPublisherId != publisherId)
             return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(registration.Spec.Key.Value));
 
         var status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
@@ -251,7 +251,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 ?? publishers.Find(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
 
             if (existing is not null)
-                return Ok(existing);
+                return existing.Key == spec.Key.Value
+                    ? Ok(existing)
+                    : Fail<PostPublisherModel>(RegistrationErrors.PostPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
 
             var now = Clock.GetUtcNow();
             var publisher = new PostPublisherModel

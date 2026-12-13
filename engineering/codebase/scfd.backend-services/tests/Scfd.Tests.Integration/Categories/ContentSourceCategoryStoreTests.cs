@@ -59,13 +59,13 @@ public sealed class ContentSourceCategoryStoreTests
 
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-        var olx = db.Set<ContentSourceCategoryEntity<OlxExternalCategoryType>>();
+        var olx = db.CategoriesOf<OlxExternalCategoryType>();
 
         (await olx.SingleAsync(row => row.External == OlxExternalCategoryType.RealEstateApartmentsLongTermRent)).Route
             .Should().Be(EnumRoutes<OlxExternalCategoryType>.Routes[OlxExternalCategoryType.RealEstateApartmentsLongTermRent]);
         (await olx.Where(row => wanted.Contains(row.External)).Select(row => row.External).ToListAsync()).Should().BeEquivalentTo(wanted);
         (await olx.CountAsync()).Should().Be(3, "the closed type reads its own source's rows alone");
-        (await db.Set<ContentSourceCategoryEntity<StageExternalType>>().Select(row => row.External).ToListAsync())
+        (await db.CategoriesOf<StageExternalType>().Select(row => row.External).ToListAsync())
             .Should().BeEquivalentTo([StageExternalType.Concerts, StageExternalType.Theatre]);
     }
 
@@ -100,7 +100,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         await host.SaveAsync(async db =>
         {
-            var row = await db.Set<ContentSourceCategoryEntity<StageExternalType>>().SingleAsync(item => item.External == StageExternalType.Concerts);
+            var row = await db.CategoriesOf<StageExternalType>().SingleAsync(item => item.External == StageExternalType.Concerts);
             row.Route = "/music/concerts/";
         });
 
@@ -120,7 +120,7 @@ public sealed class ContentSourceCategoryStoreTests
         var known = Enum.GetValues<OlxExternalCategoryType>();
 
         await using var scope = host.Services.CreateAsyncScope();
-        var olx = scope.ServiceProvider.GetRequiredService<ScfdDbContext>().Set<ContentSourceCategoryEntity<OlxExternalCategoryType>>();
+        var olx = scope.ServiceProvider.GetRequiredService<ScfdDbContext>().CategoriesOf<OlxExternalCategoryType>();
 
         var load = async () => await olx.ToListAsync();
         await load.Should().ThrowAsync<InvalidOperationException>().WithMessage("*removed_member*");
@@ -172,7 +172,46 @@ public sealed class ContentSourceCategoryStoreTests
     }
 
     [Fact]
-    public async Task Schema_ShouldHoldTheRouteAsTheRowsIdentity_AndNoInternalCategory()
+    public async Task TypedQuery_ShouldReadAndCleanOnlyItsOwnSource_WhenOneSourceIsComposed()
+    {
+        await using var host = await CategoryHost.StartAsync(composeStage: false);
+        await host.SaveAsync(db => db.Add(Olx(OlxExternalCategoryType.RealEstateApartmentsSale)));
+        await host.ScalarAsync<object?>(
+            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
+            + "VALUES (gen_random_uuid(), 'stage_source', 'concerts', '/concerts/', now(), now())");
+        var known = Enum.GetValues<OlxExternalCategoryType>();
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var olx = scope.ServiceProvider.GetRequiredService<ScfdDbContext>().CategoriesOf<OlxExternalCategoryType>();
+
+        (await olx.CountAsync()).Should().Be(1, "another source's row in the table is no row of this source");
+        (await olx.Where(row => !known.Contains(row.External)).ExecuteDeleteAsync()).Should().Be(0);
+        (await host.RowsAsync()).Select(row => row.ContentSourceKey).Should().BeEquivalentTo("olx_uz_website", "stage_source");
+    }
+
+    [Fact]
+    public async Task Save_ShouldRejectADuplicateMemberOfTheSameSource_ButKeepTheMemberWhenItsRouteMoves()
+    {
+        await using var host = await CategoryHost.StartAsync();
+        await host.SaveAsync(db => db.Add(Staged(StageExternalType.Concerts)));
+
+        var duplicate = async () => await host.SaveAsync(db => db.Add(Staged(StageExternalType.Concerts) with { Route = "/music/concerts/" }));
+
+        var failure = (await duplicate.Should().ThrowAsync<DbUpdateException>()).Which;
+        failure.InnerException.Should().BeOfType<PostgresException>().Which.Should().Match<PostgresException>(error =>
+            error.SqlState == PostgresErrorCodes.UniqueViolation && error.ConstraintName == "ux_content_source_categories_source_external");
+
+        await host.SaveAsync(async db => (await db.CategoriesOf<StageExternalType>().SingleAsync(row => row.External == StageExternalType.Concerts)).Route = "/music/concerts/");
+
+        (await host.ScalarAsync<string>("SELECT route FROM scfd.content_source_categories WHERE external_key = 'concerts'")).Should().Be("/music/concerts/");
+        await host.ScalarAsync<object?>(
+            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
+            + "VALUES (gen_random_uuid(), 'olx_uz_website', 'concerts', '/olx-concerts/', now(), now())");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_categories WHERE external_key = 'concerts'")).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Schema_ShouldHoldTheMemberAsTheRowsIdentity_AndNoInternalCategory()
     {
         await using var host = await CategoryHost.StartAsync();
 
@@ -181,9 +220,11 @@ public sealed class ContentSourceCategoryStoreTests
             .Should().Equal("id", "content_source_key", "external_key", "route", "created_at", "updated_at");
         (await host.ColumnAsync("SELECT indexname FROM pg_indexes WHERE schemaname = 'scfd' "
             + "AND tablename = 'content_source_categories' ORDER BY indexname"))
-            .Should().Equal("pk_content_source_categories", "ux_content_source_categories_source_route");
+            .Should().Equal("pk_content_source_categories", "ux_content_source_categories_source_external", "ux_content_source_categories_source_route");
         (await host.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'scfd' AND indexname = 'ux_content_source_categories_source_route'"))
             .Should().Contain("(content_source_key, route)");
+        (await host.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'scfd' AND indexname = 'ux_content_source_categories_source_external'"))
+            .Should().Contain("(content_source_key, external_key)");
     }
 
     [Fact]
@@ -195,23 +236,9 @@ public sealed class ContentSourceCategoryStoreTests
         scope.ServiceProvider.GetRequiredService<ScfdDbContext>().Model.FindEntityType(typeof(ContentSourceCategoryEntity)).Should().BeNull();
     }
 
-    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            ContentSourceKey = OlxKey,
-            Route = EnumRoutes<OlxExternalCategoryType>.Routes[external],
-            External = external,
-        };
+    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) => new(OlxKey, external);
 
-    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            ContentSourceKey = StageKey,
-            Route = EnumRoutes<StageExternalType>.RouteOf(external)!,
-            External = external,
-        };
+    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) => new(StageKey, external);
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     public enum StageExternalType
@@ -239,7 +266,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public FakeTimeProvider Clock { get; }
 
-        public static async Task<CategoryHost> StartAsync()
+        public static async Task<CategoryHost> StartAsync(bool composeStage = true)
         {
             var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("categories");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
@@ -247,7 +274,8 @@ public sealed class ContentSourceCategoryStoreTests
             services.AddScfd().Configure(options => options.ConnectionString = connectionString);
             services.AddFakeFiles();
             services.AddScfdContentSourceCategories<OlxExternalCategoryType>(OlxKey);
-            services.AddScfdContentSourceCategories<StageExternalType>(StageKey);
+            if (composeStage)
+                services.AddScfdContentSourceCategories<StageExternalType>(StageKey);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("test");
 

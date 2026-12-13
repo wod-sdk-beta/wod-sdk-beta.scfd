@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 
-/// <summary>Holds what every source's category row shares: the row, its source and its route.</summary>
+/// <summary>Holds what every source's category row shares: the row, its source and its current route.</summary>
 /// <remarks>Create the source's closed <see cref="ContentSourceCategoryEntity{TExternal}"/>.</remarks>
 public abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
@@ -13,7 +13,7 @@ public abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICreat
     /// <summary>Gets or sets the key of the category's source, which tells the row's closed type.</summary>
     public required ContentSourceKey ContentSourceKey { get; set; }
 
-    /// <summary>Gets or sets the external category's route, which identifies the row within its source.</summary>
+    /// <summary>Gets or sets the category's current route, which its source may move; the member keeps the row.</summary>
     public required string Route { get; set; }
 
     /// <inheritdoc />

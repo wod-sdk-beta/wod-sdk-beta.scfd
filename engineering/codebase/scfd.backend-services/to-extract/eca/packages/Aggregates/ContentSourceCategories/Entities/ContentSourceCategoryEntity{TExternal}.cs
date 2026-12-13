@@ -1,3 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Routes;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+
 namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 
 /// <summary>Represents one external category of one content source, as the source's own enum member.</summary>
@@ -6,6 +10,24 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 public sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCategoryEntity
     where TExternal : struct, Enum
 {
-    /// <summary>Gets or sets the external category, the member whose route the row holds.</summary>
+    /// <summary>Creates a row for the store to fill.</summary>
+    private ContentSourceCategoryEntity()
+    {
+    }
+
+    /// <summary>Creates the row of a source's member, holding the route its enum declares.</summary>
+    /// <param name="source">The key of the member's source.</param>
+    /// <param name="external">The source's external member.</param>
+    /// <exception cref="ArgumentException">The member declares no route.</exception>
+    [SetsRequiredMembers]
+    public ContentSourceCategoryEntity(ContentSourceKey source, TExternal external)
+    {
+        Id = Guid.CreateVersion7();
+        ContentSourceKey = source;
+        External = external;
+        Route = ContentSourceCategoryRoutes.RouteOf(external);
+    }
+
+    /// <summary>Gets or sets the external member, which identifies the row within its source.</summary>
     public required TExternal External { get; set; }
 }

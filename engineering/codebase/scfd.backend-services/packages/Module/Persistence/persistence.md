@@ -24,7 +24,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   `ContentSourceCategoryEntity` root (`ToTable`, key, `ContentSourceKey` converter, the discriminator) and applies each
   (`ContentSourceCategoryEntityConfiguration<TExternal>`: `External` to `external_key` through `ScfdValueConverters.Text`;
   no internal category is stored). `ScfdModelCacheKeyFactory` keys EF's model cache by
-  the context type and the contributions' keys, so hosts with different sources in one process do not share a model. The entity's
+  the context type and the contributions' keys and enums, so hosts with different sources or enums in one process do not share a model.
+  A key with two enums, or an enum under two keys, throws at registration and at model build (`ScfdModelContributions`);
+  `CategoriesOf<TExternal>()` reads one source's rows by its key, since EF omits the discriminator filter when one source is composed. The entity's
   doc: `engineering/development/source-categories.md` § The category entity.
 - `ScfdValueConverters.Text<TEnum>()` is the one converter from an enum to its snake_case text (`SnakeCaseEnum`); the context and the
   category configuration both use it.

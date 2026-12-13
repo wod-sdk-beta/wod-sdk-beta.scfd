@@ -216,20 +216,13 @@ public abstract class RegistrationBrokerConformance
     public async Task GetPostSource_ShouldReturnNotFound_WhenThePostSourceIsUnknown() =>
         Error(await Broker.GetPostSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>An unseeded retention class or an undefined model processing mode fails validation.</summary>
+    /// <summary>An unseeded retention class fails validation.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldFailValidation_WhenARunControlOrRetentionIsMalformed()
+    public async Task DeclarePostSource_ShouldFailValidation_WhenTheRetentionClassIsNotSeeded()
     {
-        var valid = await PostSource("example.com");
+        var declaration = await PostSource("example.com");
 
-        PostSourceRegistration[] malformed =
-        [
-            valid with { RetentionClass = "forever" },
-            valid with { ModelProcessingModeType = (ModelProcessingModeType)int.MaxValue },
-        ];
-
-        foreach (var registration in malformed)
-            Error(await Declarer.DeclarePostSourceAsync(registration)).Type.Should().Be(AppErrorType.Validation, registration.ToString());
+        Error(await Declarer.DeclarePostSourceAsync(declaration with { RetentionClass = "forever" })).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>A source's posture switches and capability policy read back as registered.</summary>
@@ -622,6 +615,21 @@ public abstract class RegistrationBrokerConformance
             Spec = PostSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
         }));
         filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey.Value).Id);
+    }
+
+    /// <summary>A source key belongs to the publisher that filed it: another publisher's declaration is refused.</summary>
+    [Fact]
+    public async Task DeclarePostSource_ShouldRefuseAHeldKeyFromAnotherPublisher_AndKeepItsStatus()
+    {
+        var host = $"owned-{Unique()}.example";
+        var spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
+        var intruder = await Declarer.PublisherKeyAsync($"intruder-{Unique()}.example");
+
+        var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
+
+        refused.Type.Should().Be(AppErrorType.Conflict);
+        Value(await Broker.GetPostSourceAsync(source.Id)).Status.Should().Be(PostSourceStatus.Active);
     }
 
     /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>

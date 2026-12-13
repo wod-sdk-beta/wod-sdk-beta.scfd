@@ -8,14 +8,14 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../PostPublishers/post-publishers.md) |
 | `IPostSourceDeclarations` (internal; adds `DeclarePostSourceAsync` to `IPostPublisherDeclarations`), the same class | the same tables, for code inside the host; each declaration names a publisher declared in code, and a breach fails the provisioner's setup naming the source key and the rule |
 
-- A source's pause and model mode are set by its declaration; declaring a held key again overwrites both (an unavailable or retired
+- A source's pause and model mode are set by its declaration; declaring a held key again overwrites both, only for the publisher that filed it (another publisher gets `PostSourceExists`; an unavailable or retired
   source keeps its state) and no route updates them. A source row no declaration owns keeps what it holds.
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
   publishers come only from code in the host (the Ocharo and marketplace provisioners) through `IPostSourceDeclarations`,
   and every declaration names a publisher declared in code; one that names none is refused. A source package's own tests check
   its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and `PostSourceRegistrationChecks`), so run
-  time keeps only the database-state rules: the publisher exists, the key and address are not held, the retention class is
-  seeded and the processing mode is defined.
+  time keeps only the database-state rules: the publisher exists, the key and address are not held and the retention class is
+  seeded; the processing mode is checked in the package tests.
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.post_sources`, `scfd.pipelines`, `scfd.schedules`
   (migration `001-baseline`) and `scfd.post_publishers` (`006-source-groups`). Reads only: the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
@@ -34,7 +34,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
   normalized and the registry stores the declared one.
 - Declaration gate: `publisher-naming` is held where the broker resolves the specification's publisher key
-  (`PublisherNotDeclared`). `ValidatePostSource` leaves the retention class to the store's retention policies: the
+  (`PublisherNotDeclared`). `PostSourceRegistrationChecks` (package tests) checks the processing mode; the retention class is left to the store's retention policies: the
   declaration path refuses an unseeded class when it writes the row.
 - Pipeline rules: `ValidatePipeline` checks the display name, `ValidateSchedules`, `ValidateStepOverrides` and
   `ValidateLimits`; a schedule's first slot is computed from `now`, the system clock when null, and a disabled row is

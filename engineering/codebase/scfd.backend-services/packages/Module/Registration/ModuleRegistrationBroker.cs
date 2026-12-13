@@ -24,6 +24,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -199,7 +200,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
             return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
         if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
-            return await RedeclarePostSourceAsync(declaration, type, cancellationToken);
+            return await RedeclarePostSourceAsync(declaration, type, publisher.Id, cancellationToken);
         if (await sources.IsAddressTakenAsync(type, spec.Url.AbsoluteUri, cancellationToken))
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
 
@@ -247,7 +248,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
         Result<IReadOnlyList<PostSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
 
-    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PostSourceType type, CancellationToken ct)
+    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PostSourceType type, Guid publisherId, CancellationToken ct)
     {
         var spec = declaration.Spec;
 
@@ -255,7 +256,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, ct);
 
-        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.Type != type || row.Url != spec.Url.AbsoluteUri)
+        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.Type != type || row.Url != spec.Url.AbsoluteUri
+            || row.PostPublisherId != publisherId)
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
 
         var status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
@@ -277,7 +279,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     {
         // A publisher that exists keeps its logo: change detection is a separate analysis, so there is no re-upload.
         if (await publishers.FindAsync(spec.Key, spec.Name, cancellationToken) is { } existing)
-            return Result<PostPublisherModel>.Ok(existing.ToModel());
+            return HeldBy(existing, spec);
 
         // Upload first and insert nothing on failure; a lost race between two logos can leave one orphan file in Files.
         var logo = spec.Logo;
@@ -294,9 +296,14 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostPublisherModel>.Fail(failure.Error);
 
         var logoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value;
-        var publisher = await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, logoFileId, cancellationToken);
-        return Result<PostPublisherModel>.Ok(publisher.ToModel());
+        return HeldBy(await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, logoFileId, cancellationToken), spec);
     }
+
+    /// <summary>Answers with the publisher that holds the key, or refuses a name another key holds.</summary>
+    private static Result<PostPublisherModel> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
+        holder.Key == spec.Key
+            ? Result<PostPublisherModel>.Ok(holder.ToModel())
+            : Result<PostPublisherModel>.Fail(RegistrationErrors.PostPublisherNameTaken(spec.Name, holder.Key.Value, spec.Key.Value));
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)

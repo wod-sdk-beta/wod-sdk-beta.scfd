@@ -26,10 +26,19 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     /// <summary>Holds the table of every source's <see cref="ContentSourceCategoryEntity"/>.</summary>
     private const string ContentSourceCategoriesTable = "content_source_categories";
 
-    private readonly IScfdModelContribution[] modelContributions = [.. contributions.OrderBy(contribution => contribution.Key, StringComparer.Ordinal)];
+    private readonly IScfdModelContribution[] modelContributions = [.. contributions
+        .OrderBy(contribution => contribution.Key, StringComparer.Ordinal).ThenBy(contribution => contribution.ExternalType.AssemblyQualifiedName, StringComparer.Ordinal)];
 
-    /// <summary>Gets the keys of the contributions the model holds, sorted and joined.</summary>
-    public string ContributionKeys => string.Join(',', modelContributions.Select(contribution => contribution.Key));
+    /// <summary>Gets the source keys and enums of the contributions the model holds, sorted and joined.</summary>
+    public string ContributionSet => string.Join(',', modelContributions.Select(contribution => $"{contribution.Key}={contribution.ExternalType.AssemblyQualifiedName}"));
+
+    /// <summary>Gets the key of the source the host composed for an external enum.</summary>
+    /// <typeparam name="TExternal">The source's external enum.</typeparam>
+    /// <exception cref="InvalidOperationException">No source is composed for the enum.</exception>
+    public ContentSourceKey SourceOf<TExternal>() where TExternal : struct, Enum =>
+        modelContributions.FirstOrDefault(contribution => contribution.ExternalType == typeof(TExternal)) is { } found
+            ? new ContentSourceKey(found.Key)
+            : throw new InvalidOperationException($"No content source is composed for the enum {typeof(TExternal).FullName}.");
 
     #region Sources
 
@@ -119,6 +128,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     {
         if (modelContributions.Length == 0)
             return;
+
+        ScfdModelContributions.EnsureConsistent(modelContributions);
 
         var category = modelBuilder.Entity<ContentSourceCategoryEntity>().ToTable(ContentSourceCategoriesTable);
         category.HasKey(row => row.Id);
