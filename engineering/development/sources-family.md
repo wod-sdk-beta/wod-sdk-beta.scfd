@@ -148,7 +148,7 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   they flag pauses the host.
 - `OlxCategoryConformanceTests` inherits `ContentSourceCategoryConformance`, whose facts check the attributes on
   the enum members, so the kernel enum readers trust them on OLX's enums; `OlxCategoriesTests` pin what the readers give on them.
-- `ContentSourceCategoryChecksTests` (ECA test kit) and the `Enum*ChecksTests` (core test kit) pin the declaration rules,
+- the `Enum*ChecksTests` (core test kit, `EnumRouteMapChecksTests` for the route-map rules) and `ContentSourceCategoryConformance` (ECA test kit) pin the declaration rules,
   a passing and a broken declaration per rule; the readers' own behavior is pinned once, in the core `Enum*Tests`.
 
 ## Release

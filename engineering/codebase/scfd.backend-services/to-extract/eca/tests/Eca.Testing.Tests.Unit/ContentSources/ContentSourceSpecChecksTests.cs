@@ -101,28 +101,10 @@ public sealed class ContentSourceSpecChecksTests
     }
 
     [Fact]
-    public void Validate_ShouldRejectANameWithOuterWhitespaceOrOverTheLimit()
-    {
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Name = "" }), nameof(ContentSourceSpec.Name));
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Name = "OLX " }), nameof(ContentSourceSpec.Name));
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Name = new string('n', ContentSourceConstants.MaxNameLength + 1) }), nameof(ContentSourceSpec.Name));
-    }
-
-    [Fact]
     public void Validate_ShouldRequireAUrlFromEverySource()
     {
         foreach (var type in Enum.GetValues<PlatformInstanceType>())
             AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { PlatformInstanceType = type, Url = null! }), nameof(ContentSourceSpec.Url));
-    }
-
-    [Fact]
-    public void Validate_ShouldRejectAUrlThatIsNotAbsoluteHttpOrHttpsOrIsOverTheLimit()
-    {
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("/events", UriKind.Relative) }), nameof(ContentSourceSpec.Url));
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("ftp://olx.uz/") }), nameof(ContentSourceSpec.Url));
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("mailto:desk@olx.uz") }), nameof(ContentSourceSpec.Url));
-        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("https://olx.uz/" + new string('p', ContentSourceConstants.MaxUrlLength)) }), nameof(ContentSourceSpec.Url));
-        ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("http://olx.uz/") }).Should().BeEmpty();
     }
 
     [Fact]
@@ -266,45 +248,6 @@ public sealed class ContentSourceSpecChecksTests
         ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("https://olx.uz/events?page=2") }).Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData("http://127.0.0.1/")]
-    [InlineData("https://10.0.0.5/")]
-    [InlineData("https://192.168.1.10:8443/events")]
-    [InlineData("http://2130706433/")]
-    [InlineData("https://[::1]/")]
-    [InlineData("https://[2001:db8::1]/")]
-    [InlineData("https://[2001:db8::1]:8443/events")]
-    public void Validate_ShouldRefuseAnIpLiteralHostFromAWebsiteAsAFailureOnTheUrl(string url)
-    {
-        var error = ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri(url) });
-
-        AssertInvalid(error, nameof(ContentSourceSpec.Url));
-        error.Single().Should().Contain("DNS host name").And.Contain("content source");
-    }
-
-    [Theory]
-    [InlineData("https://olx.uz:8443/events")]
-    [InlineData("https://1.2.3.4.nip.io/")]
-    [InlineData("https://xn--80aswg.xn--p1ai/")]
-    [InlineData("http://localhost/")]
-    public void Validate_ShouldAcceptADnsHostFromAWebsiteEvenWhenItLooksLikeAnAddress(string url)
-    {
-        ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri(url) }).Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("https://user:pw@olx.uz/")]
-    [InlineData("https://user@olx.uz/events")]
-    [InlineData("https://user:pw@olx.uz:8443/")]
-    [InlineData("https://user:pw@[2001:db8::1]/")]
-    public void Validate_ShouldRefuseUserInfoFromAWebsiteAsAFailureOnTheUrl(string url)
-    {
-        var error = ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri(url) });
-
-        AssertInvalid(error, nameof(ContentSourceSpec.Url));
-        error.Single().Should().Contain("user information").And.Contain("content source");
-    }
-
     [Fact]
     public void Validate_ShouldRefuseUserInfoFromEveryType()
     {
@@ -349,6 +292,56 @@ public sealed class ContentSourceSpecChecksTests
             AssertInvalid(
                 ContentSourceSpecChecks.SpecValid(CreateSpec(type) with { ReadMethod = (ContentSourceReadMethod)int.MaxValue }),
                 nameof(ContentSourceSpec.ReadMethod));
+    }
+
+    /// <summary>The URL checks run on the URL under the content source wording, the DNS host rule for a website only.</summary>
+    [Fact]
+    public void Validate_ShouldRunTheUrlChecksOnTheUrl_WithTheDnsHostRuleForAWebsiteOnly()
+    {
+        ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("https://-host.example/") }).Should().ContainSingle()
+            .Which.Should().StartWith("Url: ").And.Contain("content source URL").And.Contain("DNS host name");
+        ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("https://10.0.0.5/") }).Should().ContainSingle()
+            .Which.Should().Contain("DNS host name");
+        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("ftp://olx.uz/") }), nameof(ContentSourceSpec.Url));
+        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Url = new Uri("https://olx.uz/" + new string('p', ContentSourceConstants.MaxUrlLength)) }), nameof(ContentSourceSpec.Url));
+        ContentSourceSpecChecks.SpecValid(CreateSpec(PlatformInstanceType.Telegram) with { Url = new Uri("https://10.0.0.5/") }).Should().ContainSingle()
+            .Which.Should().NotContain("DNS host name");
+    }
+
+    /// <summary>The text check runs on the name, within the content source name limit.</summary>
+    [Fact]
+    public void Validate_ShouldRunTheTextCheckOnTheName_WithinItsLimit()
+    {
+        ContentSourceSpecChecks.SpecValid(CreateSpec() with { Name = "OLX " }).Should().ContainSingle()
+            .Which.Should().StartWith("Name: ").And.Contain("content source name");
+        AssertInvalid(ContentSourceSpecChecks.SpecValid(CreateSpec() with { Name = new string('n', ContentSourceConstants.MaxNameLength + 1) }), nameof(ContentSourceSpec.Name));
+    }
+
+    /// <summary>G6: two specifications that share a key fail once, on the key.</summary>
+    [Fact]
+    public void SpecsValid_ShouldReturnTheFailure_AndNotThrow_ForASpecificationWithARelativeUrl()
+    {
+        var specs = new[] { CreateSpec() with { Url = new Uri("/events", UriKind.Relative) } };
+
+        var failures = ContentSourceSpecChecks.SpecsValid(specs);
+
+        failures.Should().NotBeEmpty().And.OnlyContain(failure => failure.Contains("Url: ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SpecsValid_ShouldFail_TwoSpecificationsThatShareAKey()
+    {
+        ContentSourceSpecChecks.SpecsValid([CreateSpec(), CreateSpec() with { Url = new Uri("https://olx.uz/events") }]).Should().ContainSingle()
+            .Which.Should().StartWith("olx_uz_website: Key: ");
+    }
+
+    /// <summary>G6: two specifications that share a platform and a URL fail once, on the URL.</summary>
+    [Fact]
+    public void SpecsValid_ShouldFail_TwoSpecificationsThatShareAPlatformAndAUrl()
+    {
+        ContentSourceSpecChecks.SpecsValid([CreateSpec(), CreateSpec() with { Key = new ContentSourceKey("olx_uz_website_copy") }]).Should().ContainSingle()
+            .Which.Should().Contain("Url: ").And.Contain("olx_uz_website_copy");
+        ContentSourceSpecChecks.SpecsValid([CreateSpec(), CreateSpec(PlatformInstanceType.Telegram) with { Key = new ContentSourceKey("olx_uz_telegram") }]).Should().BeEmpty();
     }
 
     private static ContentSourceSpec CreateSpec(PlatformInstanceType type = PlatformInstanceType.Other) => new()

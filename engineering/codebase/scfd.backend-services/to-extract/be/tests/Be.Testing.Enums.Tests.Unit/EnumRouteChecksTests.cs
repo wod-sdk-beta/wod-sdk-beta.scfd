@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Testing.Enums;
 using Xunit.Sdk;
 
@@ -8,6 +9,8 @@ namespace Be.Testing.Enums.Tests.Unit;
 /// <summary>Pins <see cref="EnumRouteChecks"/> on a passing and a broken declaration.</summary>
 public sealed class EnumRouteChecksTests
 {
+    private const string RoutePatternName = "SampleRouteConstants.RoutePattern";
+
     private const string RoutePattern = "^/([a-z0-9_-]+/)+$";
 
     [Fact]
@@ -81,6 +84,46 @@ public sealed class EnumRouteChecksTests
         check.Should().Throw<XunitException>().WithMessage("RoutePatternDeclared fails 1 time(s):*UnpatternedType*");
     }
 
+    [Fact]
+    public void RoutesDeclared_ShouldFail_WhenAnExternalMemberCarriesNoRoute()
+    {
+        ShouldFailOnce(EnumRouteChecks.RoutesDeclared<UnroutedExternalType>("external category"), "Animals", "[EnumRoute(");
+    }
+
+    [Fact]
+    public void PatternIs_ShouldFail_WhenTheExternalEnumDeclaresNoRoutePattern()
+    {
+        var failures = EnumRouteChecks.PatternIs<UnpatternedExternalType>(RoutePattern, RoutePatternName, "external category");
+
+        ShouldFailOnce(failures, "UnpatternedExternalType", "[EnumRoutePattern(", "declares no route pattern");
+    }
+
+    [Fact]
+    public void PatternIs_ShouldFail_WhenTheDeclaredPatternLoosensTheExpectedFormat()
+    {
+        var failures = EnumRouteChecks.PatternIs<LoosePatternExternalType>(RoutePattern, RoutePatternName, "external category");
+
+        ShouldFailOnce(failures, "LoosePatternExternalType", "'^/.*$'", "RoutePattern");
+    }
+
+    [Fact]
+    public void PatternIs_ShouldFail_WhenTheDeclaredPatternNarrowsTheExpectedFormat_WhileTheRoutesAreHeldToTheEnumsOwn()
+    {
+        ShouldFailOnce(EnumRouteChecks.PatternIs<StrictPatternExternalType>(RoutePattern, RoutePatternName, "external category"), "StrictPatternExternalType", "'^/[a-z]+/$'");
+        ShouldFailOnce(EnumRouteChecks.RoutesMatchPattern<StrictPatternExternalType>(), "PetFood", "'/pet-food/'", "^/[a-z]+/$");
+    }
+
+    [Fact]
+    public void PatternIs_ShouldPass_TheEnumWhosePatternIsTheExpectedFormat()
+    {
+        EnumRouteChecks.PatternIs<PetExternalType>(RoutePattern, RoutePatternName, "external category").Should().BeEmpty();
+    }
+
+    private static void ShouldFailOnce(IReadOnlyList<string> failures, params string[] named)
+    {
+        failures.Should().ContainSingle().Which.Should().ContainAll(named);
+    }
+
     public enum UnpatternedType
     {
         [EnumRoute("/animals/")]
@@ -141,4 +184,99 @@ public sealed class EnumRouteChecksTests
     private sealed class SharedRouteConformance : EnumRouteConformance<SharedRouteType>;
 
     private sealed class UnpatternedConformance : EnumRouteConformance<UnpatternedType>;
+
+    [EnumRoutePattern(RoutePattern)]
+    public enum PetExternalType
+    {
+        [EnumDisplayName("Animals")]
+        [EnumRoute("/animals/")]
+        Animals = 1,
+
+        [EnumDisplayName("Dogs")]
+        [EnumRoute("/animals/dogs/")]
+        Dogs,
+
+        [EnumDisplayName("Puppies")]
+        [EnumRoute("/animals/dogs/puppies/")]
+        Puppies,
+
+        [EnumDisplayName("Cats")]
+        [EnumRoute("/animals/cats/")]
+        Cats,
+
+        [EnumDisplayName("Food")]
+        [EnumRoute("/food/")]
+        Food,
+
+        [EnumDisplayName("Toys")]
+        [EnumRoute("/toys/")]
+        Toys,
+
+        [EnumDisplayName("Gifts")]
+        [EnumRoute("/gifts/")]
+        Gifts,
+    }
+
+    [EnumRoutePattern(RoutePattern)]
+    public enum UnroutedExternalType
+    {
+        [EnumDisplayName("Animals")]
+        Animals = 1,
+
+        [EnumDisplayName("Dogs")]
+        [EnumRoute("/animals/dogs/")]
+        Dogs,
+    }
+
+    // Declares no [EnumRoutePattern]: SourceRoutePatternDeclared's to report, once.
+    public enum UnpatternedExternalType
+    {
+        [EnumDisplayName("Animals")]
+        [EnumRoute("/animals/")]
+        Animals = 1,
+    }
+
+    // Declares a pattern that loosens the expected one: its routes match it, the expected pattern does not.
+    [EnumRoutePattern("^/.*$")]
+    public enum LoosePatternExternalType
+    {
+        [EnumDisplayName("Animals")]
+        [EnumRoute("/Animals/")]
+        Animals = 1,
+    }
+
+    public enum LoosePatternInternalType
+    {
+        [EnumDisplayName("Store")]
+        Store = 1,
+
+        [EnumDisplayName("Pets")]
+        [Parent(Store)]
+        [MapsFrom(LoosePatternExternalType.Animals)]
+        Pets,
+    }
+
+    // Declares a pattern that narrows the expected one: its second route breaks it, though the expected pattern admits it.
+    [EnumRoutePattern("^/[a-z]+/$")]
+    public enum StrictPatternExternalType
+    {
+        [EnumDisplayName("Animals")]
+        [EnumRoute("/animals/")]
+        Animals = 1,
+
+        [EnumDisplayName("Pet food")]
+        [EnumRoute("/pet-food/")]
+        PetFood,
+    }
+
+    public enum StrictPatternInternalType
+    {
+        [EnumDisplayName("Store")]
+        Store = 1,
+
+        [EnumDisplayName("Pets")]
+        [Parent(Store)]
+        [MapsFrom(StrictPatternExternalType.Animals, StrictPatternExternalType.PetFood)]
+        Pets,
+    }
 }

@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Testing.Texts;
 
 namespace WoD.Sdk.Beta.Be.Eca.Testing.ContentPublishers;
 
@@ -16,7 +17,14 @@ public static class ContentPublisherSpecChecks
     {
         ArgumentNullException.ThrowIfNull(specs);
 
-        return [.. specs.SelectMany(spec => SpecValid(spec).Select(failure => $"{spec?.Key.Value}: {failure}"))];
+        ContentPublisherSpec[] all = [.. specs];
+
+        return
+        [
+            .. all.SelectMany(spec => SpecValid(spec).Select(failure => $"{spec?.Key.Value}: {failure}")),
+            .. all.OfType<ContentPublisherSpec>().GroupBy(spec => spec.Key.Value, StringComparer.Ordinal).Where(group => group.Count() > 1)
+                .Select(group => $"{group.Key}: Key: Declare publisher key {group.Key} once, not {group.Count()} times."),
+        ];
     }
 
     /// <summary>Checks one declared specification.</summary>
@@ -31,9 +39,10 @@ public static class ContentPublisherSpecChecks
         string?[] failures =
         [
             Failure(nameof(ContentPublisherSpec.Key), StringKeys.IsValid<OrganizationKey>(spec.Key.Value) ? null : "Supply the organization key in lowercase snake_case."),
-            Failure(nameof(ContentPublisherSpec.Name), TextFailure(spec.Name, "publisher name", ContentPublisherConstants.MaxNameLength)),
-            Failure(nameof(ContentPublisherSpec.Description), TextFailure(spec.Description, "publisher description", ContentPublisherConstants.MaxDescriptionLength)),
+            Failure(nameof(ContentPublisherSpec.Name), TextChecks.FailureOf(spec.Name, "publisher name", ContentPublisherConstants.MaxNameLength)),
+            Failure(nameof(ContentPublisherSpec.Description), TextChecks.FailureOf(spec.Description, "publisher description", ContentPublisherConstants.MaxDescriptionLength)),
             Failure(nameof(ContentPublisherSpec.Logo), logo is null ? "Supply the publisher logo." : null),
+            // TODO: the logo rules, and an SVG parse, belong to WoD.Sdk.Beta.Be.Files.Testing (backlog: publisher logo checks).
             Failure("Logo.Content", logo is not null && logo.Content.Length is < 1 or > ContentPublisherConstants.MaxLogoSizeBytes
                 ? $"Supply between 1 and {ContentPublisherConstants.MaxLogoSizeBytes} bytes for the publisher logo." : null),
             Failure("Logo.ContentType", logo is not null && !string.Equals(logo.ContentType, ContentPublisherConstants.LogoContentType, StringComparison.Ordinal)
@@ -45,13 +54,4 @@ public static class ContentPublisherSpecChecks
 
     private static string? Failure(string member, string? message) => message is null ? null : $"{member}: {message}";
 
-    private static string? TextFailure(string? value, string subject, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return $"Supply the {subject}.";
-        if (value.Length > maxLength)
-            return $"Supply the {subject} within {maxLength} characters.";
-
-        return value.AsSpan().Trim().Length == value.Length ? null : $"Supply the {subject} without leading or trailing whitespace.";
-    }
 }

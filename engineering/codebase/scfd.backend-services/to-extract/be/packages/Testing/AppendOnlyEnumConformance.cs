@@ -48,6 +48,16 @@ public abstract class AppendOnlyEnumConformance<TEnum>
             Assert.Fail(FailureMessage(result));
     }
 
+    /// <summary>Every member keeps the value the snapshot lists for it: a changed value fails.</summary>
+    [Fact]
+    public void Snapshot_ShouldKeepEveryMembersValue()
+    {
+        var result = AppendOnlyEnumSnapshot<TEnum>.CompareFile(SnapshotPath);
+
+        if (result.Changed.Count > 0)
+            Assert.Fail(FailureMessage(result));
+    }
+
     /// <summary>No member carries both <see cref="RetiredAttribute"/> and <see cref="RetiredByAttribute"/>.</summary>
     [Fact]
     public void Retirements_ShouldRetireAMemberOnce()

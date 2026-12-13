@@ -1,8 +1,8 @@
 # WoD.Sdk.Beta.Be.Eca.Testing.ToExtract
 
-The ECA test kit: the conformance suite every content source's category tests inherit, and the category checks it
-runs. It references the ECA contract (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`) and the pending core test kit
-(`WoD.Sdk.Beta.Be.Testing.ToExtract`) alone, never SCFD. Lead doc: [eca.md](../../eca.md).
+The ECA test kit: ECA's values for the category conformance every content source's category tests inherit, and the spec
+checks. It references the ECA contract (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`), the pending core test kit
+(`WoD.Sdk.Beta.Be.Testing.ToExtract`) and the ORE test kit (`WoD.Sdk.Beta.Be.Ore.Testing.ToExtract`) alone, never SCFD. Lead doc: [eca.md](../../eca.md).
 
 ```csharp
 public sealed class OlxCategoryConformanceTests
@@ -19,40 +19,27 @@ time. Only a declaration the kernel readers cannot read throws when a reader fir
 
 | Namespace | Holds |
 |---|---|
-| `Testing.ContentSourceCategories` | `ContentSourceCategoryConformance<TExternal, TInternal>` — inherits `AppendOnlyEnumConformance<TExternal>` and adds one fact per rule below; `ContentSourceCategoryChecks` — the category checks, static, each returning its failures |
+| `Testing.ContentSourceCategories` | `ContentSourceCategoryConformance<TExternal, TInternal>` — inherits the core test kit's `EnumRouteMapConformance<TExternal, TInternal>` and supplies ECA's values only |
 | `Testing.ContentSources` | `ContentSourceSpecChecks` — `SpecValid` (one spec) and `SpecsValid` (a set, each failure led by the spec's key), each returning its failures as `{Member}: {message}` |
 | `Testing.ContentPublishers` | `ContentPublisherSpecChecks` — `SpecValid` and `SpecsValid` over publisher specs, returning failures the same way |
 
 ## Rules
 
-A fact fails with its rule's name first, then one failure per line, each saying what to change. A generic rule calls a check of
-`WoD.Sdk.Beta.Be.Testing.ToExtract` on the registry's enums; a category rule calls `ContentSourceCategoryChecks`.
+The rules are the core test kit's (`WoD.Sdk.Beta.Be.Testing.ToExtract`, [README](../../../be/packages/Testing/README.md#rules)):
+`EnumRouteMapConformance` runs them, and ECA supplies the values they hold its registries to.
 
-| Fact | Rule | Check |
-|---|---|---|
-| `Enum_ShouldBeMarkedAppendOnly`, `Snapshot_ShouldListOnlyCurrentMembers`, `Snapshot_ShouldListEveryMemberOnce` | the external enum carries `[AppendOnly]` and its members snapshot only grows (inherited) | `AppendOnlyEnumConformance` |
-| `Retirements_ShouldRetireAMemberOnce` | `RetiredOnce`: an external carries `[Retired]` or `[RetiredBy]`, not both (inherited) | `EnumRetirementChecks.RetiredOnce` |
-| `Retirements_ShouldNameValidSuccessors` | `SuccessorValid`: a successor is a defined member, never the member itself, and no chain loops (inherited) | `EnumRetirementChecks.SuccessorsValid` |
-| `ExternalRoutes_ShouldBeDeclaredOnEveryMember` | `ExternalRouteDeclared`: every external carries `[EnumRoute]` | `ContentSourceCategoryChecks.ExternalRoutesDeclared` |
-| `ExternalRoutePattern_ShouldBeDeclared` | `ExternalRoutePatternDeclared`: the external enum declares an `[EnumRoutePattern]` that is a regular expression | `EnumRouteChecks.PatternDeclared` |
-| `ExternalRoutePattern_ShouldBeEcasFormat` | `ExternalRoutePatternEcas`: that pattern is `ContentSourceCategoryConstants.RoutePattern`, so no registration loosens ECA's format | `ContentSourceCategoryChecks.ExternalRoutePatternIsEcas` |
-| `ExternalRoutes_ShouldMatchThePattern` | `ExternalRouteCanonical`: every route matches its enum's pattern | `EnumRouteChecks.RoutesMatchPattern` |
-| `ExternalRoutes_ShouldBeUnique` | `ExternalRouteUnique`: no two externals declare one route, compared as written | `EnumRouteChecks.RoutesUnique` |
-| `ExternalDisplayNames_ShouldBeDeclared`, `InternalDisplayNames_ShouldBeDeclared` | `ExternalDisplayNameDeclared`, `InternalDisplayNameDeclared`: every member carries a non-blank `[EnumDisplayName]` | `EnumDisplayNameChecks.Declared` |
-| `InternalParents_ShouldBeValid` | `InternalParentValid`: a parent is a defined member, never the member itself, and no parent chain loops | `EnumTreeChecks.ParentsValid` |
-| `InternalTree_ShouldHaveTwoLevels` | `InternalDepthTwo`: no internal's parent has a parent; a self parent or a loop is the parent rule's | `ContentSourceCategoryChecks.InternalDepthTwo` |
-| `Mappings_ShouldNameEachExternalOnce` | `MappingExternalOnce`: a mapped external is a defined member, named once, within one list and across leaves | `EnumMapChecks.SourcesMappedOnce` |
-| `Mappings_ShouldSitOnLeavesOnly` | `MappingLeafOnly`: a parent carries no `[MapsFrom]`; every leaf carries one naming 1+ externals | `ContentSourceCategoryChecks.MappingOnLeavesOnly` |
-| `Mappings_ShouldNotNestOneMappedExternalUnderAnother` | `MappingExternalNotNested`: no mapped external nests (route prefix) under another mapped one, which keeps a parent's routes free of another category's ads | `ContentSourceCategoryChecks.MappedExternalsNotNested` |
-| `Mappings_ShouldCoverEveryExternalLeaf` | `MappingExternalLeafCovered`: every external leaf is mapped or under a mapped external; a leaf retired by a successor may be uncovered, a leaf retired with none stays covered, since its stored rows resolve through its own mapping | `ContentSourceCategoryChecks.ExternalLeavesCovered` |
-| `ExternalMembers_ShouldCarryNoInternalAttributes` | `ExternalAttributePlaced`: no external carries `[Parent]` or `[MapsFrom]` | `ContentSourceCategoryChecks.ExternalAttributesPlaced` |
-| `InternalMembers_ShouldCarryNoExternalAttributes` | `InternalAttributePlaced`: no internal carries `[EnumRoute]`, `[Retired]` or `[RetiredBy]` | `ContentSourceCategoryChecks.InternalAttributesPlaced` |
-| `Members_ShouldHaveValuesOfTheirOwn` | `MemberValueDistinct`: no two members of either enum share a value | `ContentSourceCategoryChecks.MemberValuesDistinct` |
+| Value | ECA's |
+|---|---|
+| route pattern | `ContentSourceCategoryConstants.RoutePattern`, named in the failure; a registration neither loosens nor narrows it |
+| target levels | `ContentSourceCategoryConstants.InternalLevels`: two, a top category and its leaves |
+| wording | external, internal, category: `Give external category Cats a route`, `Give internal leaf Pets a [MapsFrom] of 1+ members` |
+| external-only attributes | `[EnumRoute]`, `[Retired]`, `[RetiredBy]`: no internal member carries one |
+| internal-only attributes | `[Parent]`, `[MapsFrom]`: no external member carries one |
 
-`MappingExternalOnce`, `MappingExternalNotNested` and `MappingExternalLeafCovered` together cover every live external leaf
-exactly once, chosen over "at least one" because `EnumRouteMap.CurrentTargetOf` gives an ad one internal category; a retired leaf
-with a successor is answered through `CurrentOf` and the successor's own mapping. The nesting and coverage rules read only the
-routes in ECA's format; a route outside it is the route rules' to report.
+Collection and classification are checked apart: every live external leaf sits under exactly one live mapped external
+(`MappingSourceLeafCollected`, with `MappingSourceOnce` and `MappingSourceNotNested`), and every external leaf, live or retired,
+resolves to an internal category through `EnumRouteMap.CurrentTargetOf` (`MappingSourceLeafClassified`). External parents stay
+unmapped by design.
 
 ## Reader notes
 
@@ -60,22 +47,22 @@ routes in ECA's format; a route outside it is the route rules' to report.
 - a member the source drops is retired with `[Retired]` or `[RetiredBy(successor)]`, never removed or renamed: stored rows, old references and an internal leaf's `[MapsFrom]` still name it
 - a check never throws for a broken declaration: a kernel reader's refusal is the check's one failure
 - a pass says the attributes are whole and consistent; it does not say a route exists on the source's site
-- `Eca.Testing.Tests.Unit` runs the suite on a sample market's registry, a registry other than OLX's, and pins each category rule on a passing and a failing sample (`ContentSourceCategoryChecksTests`)
+- `Eca.Testing.Tests.Unit` runs the suite on a sample market's registry, a registry other than OLX's, and pins ECA's values (`ContentSourceCategoryConformanceTests`); each rule is pinned once, in the core test kit's tests
 
 ## Spec checks
 
-A source package's tests run `SpecsValid` over every spec it declares, so a bad spec fails there and the registry stores the declared value as it is. Each check stops a member at its first failure.
+A source package's tests run `SpecsValid` over every spec it declares, so a bad spec fails there and the registry stores the declared value as it is. Each check stops a member at its first failure. A text member runs the core test kit's `TextChecks`, the URL the ORE test kit's `UrlChecks` ([README](../../../ore/packages/Testing/README.md)); `SpecsValid` also fails a key two specs declare, and for sources a platform and URL pair two specs declare.
 
 | Publisher member | Rule |
 |---|---|
 | `Key` | an `OrganizationKey`: lowercase snake_case, at most `OrganizationKey.MaxLength` |
 | `Name`, `Description` | at most `MaxNameLength` and `MaxDescriptionLength`, no surrounding whitespace |
-| `Logo` | an SVG (`LogoContentType`) of 1 to `MaxLogoSizeBytes` bytes |
+| `Logo` | an SVG (`LogoContentType`) of 1 to `MaxLogoSizeBytes` bytes; the content is not parsed yet: the rule moves to the Files test kit (backlog) |
 
 | Source member | Rule |
 |---|---|
 | `Key` | a `ContentSourceKey`: lowercase snake_case, at most `ContentSourceKey.MaxLength`; by convention the publisher's key and `_` first (`olx_uz_website`) |
 | `ContentPublisherKey` | an `OrganizationKey`, checked as the publisher's `Key` is |
 | `Name` | at most `MaxNameLength`, no surrounding whitespace |
-| `Url` | absolute `http` or `https`, at most `MaxUrlLength`, in its exact absolute form, no fragment or user information; a website names its host by DNS name, every other platform takes exactly its `PlatformAddressShapes` address |
+| `Url` | absolute `http` or `https`, at most `MaxUrlLength`, in its exact absolute form, no fragment or user information; a website names its host by DNS name (`Uri.HostNameType` is `Dns`), every other platform takes exactly its `PlatformAddressShapes` address |
 | `ReadMethod` | one `PlatformReadMethods.Of(PlatformInstanceType)` lists for the spec's platform |

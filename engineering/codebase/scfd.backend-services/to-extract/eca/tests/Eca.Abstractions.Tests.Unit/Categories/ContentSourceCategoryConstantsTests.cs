@@ -27,6 +27,7 @@ public sealed class ContentSourceCategoryConstantsTests
     [InlineData("/rabota//voditeli/")]
     [InlineData("/rabota/?page=2")]
     [InlineData("https://www.olx.uz/rabota/")]
+    [InlineData("/phones/\n")]
     public void RoutePattern_ShouldRefuse_AnythingElse(string route)
     {
         Regex.IsMatch(route, ContentSourceCategoryConstants.RoutePattern).Should().BeFalse();

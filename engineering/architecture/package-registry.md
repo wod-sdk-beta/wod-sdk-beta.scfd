@@ -16,7 +16,8 @@
 | `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | domain (ECA, to-extract) | BCL | none | all | Eca.Abstractions, `WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract` (the read methods each platform declares, one way) |
 | `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | contract (ECA, to-extract) | `Eca.Domain`, the kernel `WoD.Sdk.Beta.Be.Abstractions` and `WoD.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection.Abstractions`, the other ECA packages, registry consumers that declare content publishers and content sources without SCFD |
 | `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | aggregates (ECA, to-extract) | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
-| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | test kit (ECA, to-extract) | Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing.ToExtract` (a project reference, not packed) | xunit (via Testing.ToExtract) | all | `Scfd.Collection.Tests.Unit` (OLX), `Eca.Testing.Tests.Unit`, every content source category registry's tests |
+| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | test kit (ECA, to-extract) | Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing.ToExtract`, `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (project references, not packed) | xunit (via Testing.ToExtract) | all | `Scfd.Collection.Tests.Unit` (OLX), `Eca.Testing.Tests.Unit`, every content source category registry's tests |
+| `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` | test kit (ORE, to-extract) | none | none | all | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`, `Ore.Testing.Tests.Unit` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | contract (Collection family) | `Eca.Abstractions`, the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection`, `Scfd.Collection.Testing`, `Scfd.Sources.Olx`, registry consumers that read one registry without SCFD |
 | `WoD.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Eca.Abstractions, Scfd.Collection.Abstractions, core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | test kit (Collection family) | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Collection.Tests.Unit`, `Scfd.Collection.Tests.Architecture`, test projects |
@@ -56,7 +57,8 @@ project or package (an MSBuild error in `Directory.Build.targets`). See `to-extr
 `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` is bound for the `wod-sdk-beta.ore` repository: it lives in `to-extract/ore/packages/Urls/` and
 holds `UrlParts` (`AbsoluteOf`, `HostOf`, `Normalize`). Nothing references it since ECA's category routes moved to one canonical
 format read by the kernel's `EnumRoutes<TEnum>` (developer, 2026-12-13); it is not packed yet and references no other project or package (`CheckOreIsolation` in
-`Directory.Build.targets`). See `to-extract/ore/ore.md`.
+`Directory.Build.targets`). Its test kit `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (`to-extract/ore/packages/Testing/`, not packed) holds the
+URL checks (`UrlChecks`) the ECA test kit runs on a content source's address. See `to-extract/ore/ore.md`.
 
 `WoD.Sdk.Beta.Be.Abstractions.ToExtract` holds the pieces bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions` (repository
 `wod-sdk-beta.be`, folder `src/Abstractions/Foundation/`): it lives in `to-extract/be/packages/Abstractions/` and holds

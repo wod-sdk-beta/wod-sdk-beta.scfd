@@ -333,4 +333,40 @@ public sealed class EnumRouteMapTests
         FluentActions.Invoking(() => EnumRouteMap<PathType, ForeignSourceType>.TargetOf(PathType.Flats))
             .Should().Throw<InvalidOperationException>().WithMessage("*ForeignSourceType.Target*[MapsFrom]*");
     }
+
+    /// <summary>G2: a member retired by a dropped member resolves through that member's own target.</summary>
+    [Fact]
+    public void CurrentTargetOf_ShouldFollowTheSuccessorChain_ThroughADroppedMappedMember()
+    {
+        EnumRouteMap<ChainType, ChainTargetType>.CurrentTargetOf(ChainType.A).Should().Be(ChainTargetType.One);
+        EnumRouteMap<ChainType, ChainTargetType>.CurrentTargetOf(ChainType.B).Should().Be(ChainTargetType.One);
+        EnumRouteMap<ChainType, ChainTargetType>.TargetOf(ChainType.A).Should().BeNull();
+    }
+
+    private enum ChainType
+    {
+        [EnumRoute("/a/")]
+        [RetiredBy(B)]
+        A,
+
+        [EnumRoute("/b/")]
+        [Retired]
+        B,
+
+        [EnumRoute("/c/")]
+        C,
+    }
+
+    private enum ChainTargetType
+    {
+        Top,
+
+        [Parent(Top)]
+        [MapsFrom(ChainType.B)]
+        One,
+
+        [Parent(Top)]
+        [MapsFrom(ChainType.C)]
+        Two,
+    }
 }

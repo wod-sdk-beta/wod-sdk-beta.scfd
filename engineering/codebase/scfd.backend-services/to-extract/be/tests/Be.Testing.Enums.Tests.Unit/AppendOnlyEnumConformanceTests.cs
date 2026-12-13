@@ -23,9 +23,22 @@ public sealed class AppendOnlyEnumConformanceTests
         check.Should().Throw<XunitException>().WithMessage("Mark UnmarkedSizeType [AppendOnly]*");
     }
 
-    // Not public, so xUnit does not run its inherited facts; the test above calls the marker fact alone.
+    [Fact]
+    public void Snapshot_ShouldKeepEveryMembersValue_ShouldFail_WhenTheSnapshotListsAChangedValue()
+    {
+        var check = new ChangedValueConformance().Snapshot_ShouldKeepEveryMembersValue;
+
+        check.Should().Throw<XunitException>().WithMessage("*Small = 9, now 1*");
+    }
+
+    // Not public, so xUnit does not run its inherited facts; the tests above call one fact each.
     private sealed class UnmarkedConformance : AppendOnlyEnumConformance<UnmarkedSizeType>
     {
         protected override string SnapshotPath => Path.Combine("Snapshots", "sample-size-members.txt");
+    }
+
+    private sealed class ChangedValueConformance : AppendOnlyEnumConformance<SampleSizeType>
+    {
+        protected override string SnapshotPath => Path.Combine("Snapshots", "changed-size-members.txt");
     }
 }

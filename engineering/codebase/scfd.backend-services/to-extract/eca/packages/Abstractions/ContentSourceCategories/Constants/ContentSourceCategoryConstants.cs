@@ -5,5 +5,8 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 public static class ContentSourceCategoryConstants
 {
     /// <summary>Holds the pattern for a route: lowercase slug segments between a leading and a trailing <c>/</c>.</summary>
-    public const string RoutePattern = "^/([a-z0-9_-]+/)+$";
+    public const string RoutePattern = "^/([a-z0-9_-]+/)+\\z";
+
+    /// <summary>Holds the most levels an internal category tree has: a top category and its leaves.</summary>
+    public const int InternalLevels = 2;
 }

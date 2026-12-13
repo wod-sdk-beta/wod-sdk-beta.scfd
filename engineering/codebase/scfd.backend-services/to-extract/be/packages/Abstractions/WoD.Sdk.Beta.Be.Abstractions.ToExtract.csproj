@@ -3,11 +3,11 @@
     The pieces bound for the core kernel package WoD.Sdk.Beta.Be.Abstractions (repository wod-sdk-beta.be, folders
     src/Abstractions/Foundation/Naming/, src/Abstractions/Foundation/Enums/ and src/Abstractions/Foundation/Identifiers/): the enum and string key
     foundations; the package README lists the types. The project
-    cannot take the exact name WoD.Sdk.Beta.Be.Abstractions, because ECA already references the kernel package of that
-    name and two assemblies would share one simple name; it is named Pending until the files move, and extraction
+    cannot take the exact name WoD.Sdk.Beta.Be.Abstractions, because the kernel package of that
+    name already exists and two assemblies would share one simple name; it is named Pending until the files move, and extraction
     renames nothing because the namespace is already the target's. It follows the kernel's rules: BCL-only, no
     ProjectReference, no PackageReference, no FrameworkReference (CheckBeIsolation in Directory.Build.targets). Bound for
-    the core repository, so it lives under to-extract/be/ shaped as that repo will be; SCFD and ECA reference it as a class
+    the core repository, so it lives under to-extract/be/ shaped as that repo will be; it is a class
     library (wod-ws conventions/development/repo/structure/domain-structure.md § To extract).
   -->
   <PropertyGroup>

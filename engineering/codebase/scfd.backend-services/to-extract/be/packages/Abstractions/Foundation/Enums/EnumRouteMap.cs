@@ -27,9 +27,9 @@ public static class EnumRouteMap<TSource, TTarget>
         return maps.Targets.TryGetValue(source, out var target) ? target : null;
     }
 
-    /// <summary>Gets the target that covers a source member now: its own, else its first current member's.</summary>
+    /// <summary>Gets the target that covers a source member now: its own, else the nearest on its successor chains.</summary>
     /// <param name="source">The source member.</param>
-    /// <returns>Its <see cref="TargetOf"/>, else its first current member's target; null when none.</returns>
+    /// <returns>Its <see cref="TargetOf"/>, else the first successor's, retired ones included; null when none.</returns>
     /// <exception cref="ArgumentException"><paramref name="source"/> is no member of the source enum.</exception>
     /// <exception cref="InvalidOperationException">A declaration a kernel reader cannot read.</exception>
     public static TTarget? CurrentTargetOf(TSource source)
@@ -141,15 +141,21 @@ public static class EnumRouteMap<TSource, TTarget>
 
     private static TTarget? CurrentOwnerOf(TSource source, Dictionary<TSource, TTarget> resolved)
     {
-        if (resolved.TryGetValue(source, out var own))
-            return own;
+        return resolved.TryGetValue(source, out var own) ? own : SuccessorOwnerOf(source, resolved, []);
+    }
 
-        if (!EnumRetirements<TSource>.IsRetired(source))
+    // Depth first along the successor chains: each successor's own target, retired or live, before its successors'.
+    private static TTarget? SuccessorOwnerOf(TSource source, Dictionary<TSource, TTarget> resolved, HashSet<TSource> visited)
+    {
+        if (!visited.Add(source))
             return null;
 
-        foreach (var current in EnumRetirements<TSource>.CurrentOf(source))
+        foreach (var successor in EnumRetirements<TSource>.SuccessorsOf(source))
         {
-            if (resolved.TryGetValue(current, out var inherited))
+            if (resolved.TryGetValue(successor, out var target))
+                return target;
+
+            if (SuccessorOwnerOf(successor, resolved, visited) is { } inherited)
                 return inherited;
         }
 

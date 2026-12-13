@@ -33,6 +33,47 @@ public static class EnumRouteChecks
         return EnumCheck.Collect(UniqueFailures<TEnum>);
     }
 
+    /// <summary>Checks that every member declares a route with <see cref="EnumRouteAttribute"/>.</summary>
+    /// <typeparam name="TEnum">The routed enum.</typeparam>
+    /// <param name="memberLabel">What a member is, for the message, such as <c>external category</c>.</param>
+    /// <returns>One failure per member that carries no route.</returns>
+    public static IReadOnlyList<string> RoutesDeclared<TEnum>(string memberLabel)
+        where TEnum : struct, Enum
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(memberLabel);
+
+        return EnumCheck.Collect(() => EnumCheck.MembersOf<TEnum>()
+            .Where(member => !EnumRoutes<TEnum>.Routes.ContainsKey(member))
+            .Select(member => $"Give {memberLabel} {member} a route: [EnumRoute(\"/section/\")]."));
+    }
+
+    /// <summary>Checks that the enum declares exactly the expected route pattern.</summary>
+    /// <typeparam name="TEnum">The routed enum.</typeparam>
+    /// <param name="expected">The pattern the enum must declare.</param>
+    /// <param name="expectedName">The constant that holds it, for the message.</param>
+    /// <param name="enumLabel">What the enum is, for the message, such as <c>external category</c>.</param>
+    /// <returns>One failure when the enum declares no pattern or another one.</returns>
+    public static IReadOnlyList<string> PatternIs<TEnum>(string expected, string expectedName, string enumLabel)
+        where TEnum : struct, Enum
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expected);
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(enumLabel);
+
+        return EnumCheck.Collect(() => ExpectedPatternFailures<TEnum>(expected, expectedName, enumLabel));
+    }
+
+    private static IEnumerable<string> ExpectedPatternFailures<TEnum>(string expected, string expectedName, string enumLabel)
+        where TEnum : struct, Enum
+    {
+        var name = typeof(TEnum).Name;
+
+        if (EnumRoutes<TEnum>.Pattern is not { } pattern)
+            yield return $"Give {enumLabel} enum {name} [EnumRoutePattern({expectedName})]: it declares no route pattern.";
+        else if (!string.Equals(pattern, expected, StringComparison.Ordinal))
+            yield return $"Give {enumLabel} enum {name} [EnumRoutePattern({expectedName})], not '{pattern}': its route format is not the enum's to change.";
+    }
+
     private static IEnumerable<string> PatternFailures<TEnum>()
         where TEnum : struct, Enum
     {

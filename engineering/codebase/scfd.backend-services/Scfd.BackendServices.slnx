@@ -113,7 +113,11 @@
     <Project Path="to-extract/omd/packages/Abstractions/WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Ore/Packages/">
+    <Project Path="to-extract/ore/packages/Testing/WoD.Sdk.Beta.Be.Ore.Testing.ToExtract.csproj" />
     <Project Path="to-extract/ore/packages/Urls/WoD.Sdk.Beta.Be.Ore.Urls.ToExtract.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/Ore/Tests/">
+    <Project Path="to-extract/ore/tests/Ore.Testing.Tests.Unit/Ore.Testing.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Platforms/Packages/">
     <Project Path="to-extract/platforms/packages/Abstractions/WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract.csproj" />

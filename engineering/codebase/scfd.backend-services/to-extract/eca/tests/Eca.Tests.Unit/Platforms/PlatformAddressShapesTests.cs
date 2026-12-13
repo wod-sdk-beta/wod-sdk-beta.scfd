@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Platforms.Addresses.Constants;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -38,6 +39,22 @@ public sealed class PlatformAddressShapesTests
     public void Describe_ShouldNameTheAddressFormAndTheHandlePattern()
     {
         PlatformAddressShapes.ByInstanceType[PlatformInstanceType.X].Describe()
-            .Should().Be("https://x.com/{handle} where the handle matches ^[a-z0-9_]{1,15}$");
+            .Should().Be("https://x.com/{handle} where the handle matches ^[a-z0-9_]{1,15}\\z");
+    }
+
+    /// <summary>G5: a handle with a trailing newline matches no handle pattern.</summary>
+    [Theory]
+    [InlineData(PlatformAddressShapes.TelegramHandlePattern, "olx_uz")]
+    [InlineData(PlatformAddressShapes.InstagramHandlePattern, "olx.uz")]
+    [InlineData(PlatformAddressShapes.XHandlePattern, "olx_uz")]
+    [InlineData(PlatformAddressShapes.FacebookHandlePattern, "olx.uz")]
+    [InlineData(PlatformAddressShapes.WhatsAppHandlePattern, "0029VaAbCdEfGhIjKlMnOp")]
+    [InlineData(PlatformAddressShapes.YouTubeHandlePattern, "olx-uz")]
+    [InlineData(PlatformAddressShapes.ThreadsHandlePattern, "olx.uz")]
+    [InlineData(PlatformAddressShapes.TikTokHandlePattern, "olx.uz")]
+    public void HandlePatterns_ShouldRefuseAHandleWithATrailingNewline(string pattern, string handle)
+    {
+        Regex.IsMatch(handle, pattern).Should().BeTrue();
+        Regex.IsMatch(handle + "\n", pattern).Should().BeFalse();
     }
 }

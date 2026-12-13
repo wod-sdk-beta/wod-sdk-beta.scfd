@@ -1,6 +1,6 @@
 # WoD.Sdk.Beta.Be.Abstractions.ToExtract
 
-The enum display names, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers and the typed string key bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Enums/` and `src/Abstractions/Foundation/Identifiers/`). It references nothing: the kernel is BCL-only. It is not packed: it is a project library, read by ECA and OMD (and so by SCFD), until the files move into the kernel; the name carries `.Pending` because ECA already references the kernel package of the exact name. Lead doc: [be.md](../../be.md).
+The enum display names, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers and the typed string key bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Enums/` and `src/Abstractions/Foundation/Identifiers/`). It references nothing: the kernel is BCL-only. It is not packed: it is a project library until the files move into the kernel; the name carries `.Pending` because the kernel package of the exact name already exists. Lead doc: [be.md](../../be.md).
 
 | Namespace | Holds |
 |---|---|
@@ -27,3 +27,18 @@ The enum display names, the append-only enum attributes, the enum retirement rea
 - a member without `[EnumRoute]` is absent from every route map; whether each must carry one, and the format a route follows, is the enum's tests' to judge (`EnumRouteChecks`): the reader neither compiles the pattern nor checks a route against it
 - `EnumRouteMap<TSource, TTarget>` (over `EnumMap`, `EnumRoutes`, `EnumTree` and `EnumRetirements`): a mapped, routed source covers its whole route subtree; `TargetOf` is the target of the source or of its nearest mapped route ancestor, else null; `CurrentTargetOf` is that `TargetOf`, else for a retired source the `TargetOf` of the first member of its `EnumRetirements.CurrentOf` that has one, else null (a live source has no other); `SourcesOf` lists the routed sources a target and its descendants map, once each, a source two targets list going to the first; `RoutesOf` lists their routes without the retired sources', distinct, in that order; a retired source keeps its own target and adds its successor's route nowhere
 - `EnumDisplayNames.Of` returns the declared name, else the member name humanized (PascalCase split into words, the first word capitalized, later words lower-cased, a run of capitals such as `PC` kept); of members sharing a value, the first declared name wins
+
+## Snake case names
+
+`SnakeCaseNames.Of` converts an identifier to snake_case, splitting at a lowercase-to-capital or letter-digit boundary, before
+the last capital of an acronym that a lowercase letter follows (`HTTPServer` reads `http_server`), and at `_`, `-` and
+whitespace; it matches core's `CaseMapper.ToSnakeCase`, so stored keys stay as written. `EnumSnakeCaseNames<TEnum>` reads each
+member's name (`Names`) and the member at each name (`Members`, which throws when two members share one: `TVStand` and
+`TvStand` both read `tv_stand`); SCFD's `SnakeCaseEnum` reads it. The test kit's `EnumMemberChecks.SnakeCaseNamesDistinct`
+catches such a pair in a package's tests.
+
+## Current target
+
+`EnumRouteMap.CurrentTargetOf` gives a member's own target (its mapping or a route ancestor's); else it walks the member's
+successor chains depth first, in declaration order, and takes the first successor's own target, a retired successor's included,
+so `A [RetiredBy(B)]` with `B [Retired]` and only `B` mapped resolves to `B`'s target.

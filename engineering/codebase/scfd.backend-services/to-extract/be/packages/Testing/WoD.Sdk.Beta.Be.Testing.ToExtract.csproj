@@ -7,8 +7,8 @@
     WoD.Sdk.Beta.Be.Testing, because SCFD's tests already reference the core test kit package of that name and two assemblies would
     share one simple name. It is the final name, and extraction renames nothing because the namespace is already the target's. It references the pending kernel pieces (WoD.Sdk.Beta.Be.Abstractions.ToExtract, for
     AppendOnlyAttribute and the retirement attributes) and xunit only, never an SCFD project or package (CheckBeTestingIsolation in
-    Directory.Build.targets). Bound for the core repository, so it lives under to-extract/be/ shaped as that repo will be; the ECA
-    test kit and the registries' tests reference it as a class library (wod-ws conventions/development/repo/structure/domain-structure.md
+    Directory.Build.targets). Bound for the core repository, so it lives under to-extract/be/ shaped as that repo will be; it is
+    a class library (wod-ws conventions/development/repo/structure/domain-structure.md
     § To extract).
   -->
   <PropertyGroup>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The ORE test kit: the URL checks a package runs on the addresses it declares. Bound for the wod-sdk-beta.ore repository, so it
+    lives under to-extract/ore/ shaped as that repo will be; it references nothing, and the ECA test kit references it as a class
+    library (wod-ws conventions/development/repo/structure/domain-structure.md § To extract; CheckOreIsolation in Directory.Build.targets).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Ore.Testing</RootNamespace>
+    <Description>ORE test kit: the URL checks a package runs on the addresses it declares.</Description>
+    <IsPackable>false</IsPackable>
+    <!-- A test-helper library, not a test suite: dotnet test skips it. -->
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+</Project>

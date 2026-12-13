@@ -1,0 +1,8 @@
+# Sample size members (SampleSizeType) with Small changed from 1 to 9, to fail Snapshot_ShouldKeepEveryMembersValue by AppendOnlyEnumConformance.
+# Append-only: never edit or delete a line. A member the domain drops is retired with [Retired] or [RetiredBy(successor)], never
+# removed or renamed. Append each new member at the end, one Name = value line per member; a member keeps its value for good.
+Regular = 0
+Small = 9
+Medium = 2
+Large = 3
+Huge = 4

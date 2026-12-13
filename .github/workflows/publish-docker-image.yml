@@ -50,7 +50,7 @@ jobs:
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
           "run": ["dotnet build Scfd.BackendServices.slnx",
                   "failed=0",
-                  "for project in tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture; do dotnet test \"$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
+                  "for project in tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture; do dotnet test \"$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
                   "exit $failed"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},

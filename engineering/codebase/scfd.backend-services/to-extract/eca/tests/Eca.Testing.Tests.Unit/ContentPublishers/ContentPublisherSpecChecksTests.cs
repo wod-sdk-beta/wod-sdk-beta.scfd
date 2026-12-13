@@ -42,6 +42,16 @@ public sealed class ContentPublisherSpecChecksTests
         AssertInvalid(ContentPublisherSpecChecks.SpecValid(spec), "Logo.Content");
     }
 
+    [Fact]
+    public void Validate_ShouldRejectANullLogo_WithoutThrowing()
+    {
+        var spec = CreateSpec() with { Logo = null! };
+
+        var failures = ContentPublisherSpecChecks.SpecValid(spec);
+
+        failures.Should().ContainSingle().Which.Should().Be(nameof(ContentPublisherSpec.Logo) + ": " + "Supply the publisher logo.");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("image/png")]
@@ -93,6 +103,13 @@ public sealed class ContentPublisherSpecChecksTests
     {
         AssertInvalid(ContentPublisherSpecChecks.SpecValid(CreateSpec() with { Name = " Publisher" }), nameof(ContentPublisherSpec.Name));
         AssertInvalid(ContentPublisherSpecChecks.SpecValid(CreateSpec() with { Description = "Example. " }), nameof(ContentPublisherSpec.Description));
+    }
+
+    /// <summary>G6: two specifications that share a key fail once, on the key.</summary>
+    [Fact]
+    public void SpecsValid_ShouldFail_TwoSpecificationsThatShareAKey()
+    {
+        ContentPublisherSpecChecks.SpecsValid([CreateSpec(), CreateSpec()]).Should().ContainSingle().Which.Should().Contain(": Key: ");
     }
 
     private static ContentPublisherSpec CreateSpec(int? logoSize = null) => new()
