@@ -1,10 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- WODDOC001: an interface implementation carries <inheritdoc />, where the build property RequireInheritdoc is true.
+       WODDOC002: each doc tag on one line, each /// line within 120 characters, in every project. -->
   <PropertyGroup>
     <IsRoslynComponent>true</IsRoslynComponent>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.CodeAnalysis">
       <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

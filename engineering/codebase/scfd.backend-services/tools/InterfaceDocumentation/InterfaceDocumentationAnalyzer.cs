@@ -6,10 +6,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Scfd.InterfaceDocumentation;
 
-/// <summary>Checks that interface implementations inherit their XML documentation.</summary>
+/// <summary>Checks that interface implementations inherit their docs, where RequireInheritdoc is true.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
 {
+    private const string GateProperty = "build_property.RequireInheritdoc";
+
     private static readonly DiagnosticDescriptor Rule = new(
         id: "WODDOC001",
         title: "Interface implementations require inherited documentation",
@@ -26,7 +28,12 @@ public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterSymbolAction(AnalyzeType, SymbolKind.NamedType);
+        context.RegisterCompilationStartAction(start =>
+        {
+            if (start.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(GateProperty, out var gate)
+                && string.Equals(gate, "true", StringComparison.OrdinalIgnoreCase))
+                start.RegisterSymbolAction(AnalyzeType, SymbolKind.NamedType);
+        });
     }
 
     private static void AnalyzeType(SymbolAnalysisContext context)

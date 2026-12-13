@@ -10,11 +10,11 @@
       delivery/  the Delivery family WoD.Sdk.Beta.Be.Scfd.Delivery.* (project names WoD.Sdk.Beta.Be.Scfd.Delivery.*),
                  the feed-delivery and querying side, after Sources and Collection — packable like packages/; it references
                  the SDK and the earlier families only (Directory.Build.targets, engineering/development/sources-family.md)
-      to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, named for that repo
-                 (WoD.Sdk.Beta.Be.Eca.* with its social media packages WoD.Sdk.Beta.Be.Eca.SocialMedia.* in
-                 to-extract/eca/packages/SocialMedia, WoD.Sdk.Beta.Be.Validation.*, WoD.Sdk.Beta.Be.Countries.*,
-                 WoD.Sdk.Beta.Be.Omd.* (OMD, Organization Master Data), WoD.Sdk.Beta.Be.Ore.*, WoD.Sdk.Beta.Be.Platforms.*, WoD.Sdk.Beta.Be.Posts.*) — packable like packages/, packed on the
-                 same line, and free of SCFD (Directory.Build.targets); SCFD references them
+      to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, each named for the package it
+                 becomes plus .ToExtract (WoD.Sdk.Beta.Be.Eca.*.ToExtract with its social media packages WoD.Sdk.Beta.Be.Eca.SocialMedia.* in
+                 to-extract/eca/packages/SocialMedia, WoD.Sdk.Beta.Be.Countries.*,
+                 WoD.Sdk.Beta.Be.Omd.* (OMD, Organization Master Data), WoD.Sdk.Beta.Be.Ore.*, WoD.Sdk.Beta.Be.Platforms.*, WoD.Sdk.Beta.Be.Posts.*, each with the .ToExtract suffix) — not packable until the repo is
+                 refined (IsPackable false below), so no id clashes with a published package, and free of SCFD (Directory.Build.targets); SCFD references them
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
     Per-project .csproj files stay minimal: they declare only references and a package description.
@@ -91,13 +91,17 @@
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/'))">wod;sdk;eca</PackageTags>
     <!-- After the eca line: the social media packages sit under to-extract/eca/ and the last matching line wins. -->
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">wod;sdk;social-media</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/validation/'))">wod;sdk;validation</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wod;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- A to-extract project never packs until the repo is refined; verify-release-packages.sh rejects a packed package that depends on one. -->
+  <PropertyGroup Condition="'$(IsToExtract)' == 'true'">
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <!-- The source readers: built into the service image, never published as packages; the same strictness as the
@@ -117,9 +121,19 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- WODDOC001 (.editorconfig): every implementation of an interface member in the contract projects, their implementers,
-       the source composition and the service layer's infrastructure and persistence carries a root-level <inheritdoc />. -->
-  <ItemGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'to-extract/eca/packages/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection.Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+  <!-- WODDOC001 (.editorconfig) runs only where RequireInheritdoc is true: every implementation of an interface member in the
+       contract projects, their implementers, the source composition and the service layer's infrastructure and persistence
+       carries a root-level <inheritdoc />. The analyzer reads the property through CompilerVisibleProperty. -->
+  <PropertyGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'to-extract/eca/packages/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection.Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+    <RequireInheritdoc>true</RequireInheritdoc>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RequireInheritdoc" />
+  </ItemGroup>
+
+  <!-- The documentation analyzers load in every project but the analyzer itself. WODDOC002 (.editorconfig) holds each doc
+       tag to one line of 120 characters everywhere; WODDOC001 stays gated by RequireInheritdoc above. -->
+  <ItemGroup Condition="'$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

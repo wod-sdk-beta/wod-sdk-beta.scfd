@@ -9,7 +9,7 @@
         the Scfd.* hosts) and no WoD.Sdk.Beta.Be.Scfd.* engine package (Scfd.Sources.Olx and Scfd.Collection[.*] are the
         family; an analyzer, ReferenceOutputAssembly=false, is no reference). The ECA packages come before it, bound for
         their own repository (WoD.Sdk.Beta.Be.Eca.*, CheckEcaIsolation below), and are no engine project;
-      - Collection.Abstractions takes the ECA contract (WoD.Sdk.Beta.Be.Eca.Abstractions) and the kernel alone, and the
+      - Collection.Abstractions takes the ECA contract (WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract) and the kernel alone, and the
         ECA packages (the family before it) take nothing of Collection;
       - a Scfd.Sources.Olx or Scfd.Collection[.*] project opens its internals to Scfd.Collection.Tests.* only.
     CollectionDependencyTests (tests/Scfd.Collection.Tests.Architecture) check the built Collection and Olx assemblies,
@@ -46,9 +46,9 @@
 
   <Target Name="CheckEcaAggregatesReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions'"
-           Text="$(MSBuildProjectName): the ECA aggregates take no project reference but Eca.Abstractions: %(ProjectReference.Identity)." />
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName): the ECA aggregates take no project reference but Eca.Abstractions and Platforms.Abstractions (the social media family is no reference): %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions'"
            Text="$(MSBuildProjectName): the ECA aggregates take the kernel and the be data abstractions alone, not %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
@@ -57,9 +57,9 @@
 
   <Target Name="CheckEcaContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Ore.Urls')"
-           Text="$(MSBuildProjectName): the ECA contract takes no project reference but the social media package, Omd.Abstractions and Ore.Urls: %(ProjectReference.Identity)." />
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !('%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Eca.Domain.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract')"
+           Text="$(MSBuildProjectName): the ECA contract takes no project reference but Eca.Domain, Platforms.Abstractions, Omd.Abstractions and Abstractions.ToExtract (the social media family is no reference): %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Files.Abstractions'"
            Text="$(MSBuildProjectName): the ECA contract allows the kernel and Files abstractions. Unexpected package %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
@@ -69,7 +69,7 @@
   <Target Name="CheckCollectionContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions'"
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'"
            Text="$(MSBuildProjectName): the Collection contract takes no project reference but Eca.Abstractions: %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions'"
            Text="$(MSBuildProjectName): the Collection contract allows the kernel alone. Unexpected package %(PackageReference.Identity)." />
@@ -83,13 +83,16 @@
     packages only - no SCFD project, no SCFD package. SCFD references it, never the other way. Register each new
     to-extract target here with its folder and its project-name prefix.
     Registered: eca (to-extract/eca/, WoD.Sdk.Beta.Be.Eca.*; its social media packages sit in
-    to-extract/eca/packages/SocialMedia/, WoD.Sdk.Beta.Be.Eca.SocialMedia.*), validation, countries, omd (to-extract/omd/),
-    platforms, posts and ore (to-extract/ore/, WoD.Sdk.Beta.Be.Ore.*).
+    to-extract/eca/packages/SocialMedia/, WoD.Sdk.Beta.Be.Eca.SocialMedia.*), countries, omd (to-extract/omd/),
+    platforms, posts, ore (to-extract/ore/, WoD.Sdk.Beta.Be.Ore.*) and be (to-extract/be/, the pieces bound for the core
+    SDK: WoD.Sdk.Beta.Be.Abstractions.ToExtract in to-extract/be/packages/Abstractions/, bound for the kernel package
+    WoD.Sdk.Beta.Be.Abstractions, CheckBeIsolation, BCL-only; WoD.Sdk.Beta.Be.Testing.ToExtract in to-extract/be/packages/Testing/,
+    bound for the test kit package WoD.Sdk.Beta.Be.Testing, CheckBeTestingIsolation).
   -->
   <Target Name="CheckSocialMediaIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions')"
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract')"
            Text="$(MSBuildProjectName): a social media package references the SDK, its own packages and Platforms only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd'))"
            Text="$(MSBuildProjectName): a social media package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
@@ -99,22 +102,27 @@
     Each social media platform is its own project (to-extract/eca/packages/SocialMedia/{Platform}/Abstractions, WoD.Sdk.Beta.Be.Eca.SocialMedia.{Platform}.*)
     and owns its constants and compiled handle regex. It references Platforms only: no other project, no package. SocialMedia.Abstractions
     references the platforms, never the other way. The social media isolation above covers them too; this is the stricter
-    rule, so it skips the two shared projects (SocialMedia.Abstractions and SocialMedia.Validation), which share the prefix.
+    rule, so it skips the shared project (SocialMedia.Abstractions), which shares the prefix.
   -->
   <Target Name="CheckSocialMediaPlatformIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/')) And $(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) And '$(MSBuildProjectName)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions' And '$(MSBuildProjectName)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions'"
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/')) And $(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) And '$(MSBuildProjectName)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract'"
            Text="$(MSBuildProjectName): a social media platform project references Platforms only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
            Text="$(MSBuildProjectName): a social media platform project references nothing, not the package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
 
+  <!--
+    An OMD package references the SDK, its own packages and the earlier layers' (Countries). It also references the pending core
+    kernel pieces (WoD.Sdk.Beta.Be.Abstractions.ToExtract, bound for the kernel package WoD.Sdk.Beta.Be.Abstractions): OrganizationKey
+    is a typed string key (IStringKey and StringKeyJsonConverter, Foundation/Identifiers). One way: the core never references OMD.
+  -->
   <Target Name="CheckOmdIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="$(DomainProjectFolder.StartsWith('to-extract/omd/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Countries.')))"
-           Text="$(MSBuildProjectName): an OMD package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Countries.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract')"
+           Text="$(MSBuildProjectName): an OMD package references the SDK, its own or earlier layers' packages and the pending core kernel pieces (Abstractions.ToExtract) only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
            Text="$(MSBuildProjectName): an OMD package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
@@ -131,8 +139,8 @@
   <Target Name="CheckPlatformsIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="$(DomainProjectFolder.StartsWith('to-extract/platforms/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Platforms.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')))"
-           Text="$(MSBuildProjectName): a platforms package references the SDK and its own or earlier layers' packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Platforms.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Eca.Domain.ToExtract')"
+           Text="$(MSBuildProjectName): a platforms package references the SDK, its own or earlier layers' packages and ECA's BCL-only Eca.Domain (one way) only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
            Text="$(MSBuildProjectName): a platforms package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
@@ -155,29 +163,55 @@
            Text="$(MSBuildProjectName): an ORE package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
 
-  <Target Name="CheckValidationIsolation"
+  <!--
+    The pieces bound for the core kernel package WoD.Sdk.Beta.Be.Abstractions (to-extract/be/packages/Abstractions/, WoD.Sdk.Beta.Be.Abstractions.ToExtract)
+    follow the kernel's rules: BCL-only, so no project reference (the documentation analyzer, ReferenceOutputAssembly=false, is no
+    reference), no package reference (the implicit ones aside) and no framework reference. The tests (to-extract/be/tests/) reference the project and are outside this check.
+  -->
+  <Target Name="CheckBeIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="$(DomainProjectFolder.StartsWith('to-extract/validation/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Validation.'))"
-           Text="$(MSBuildProjectName): a validation package references the SDK and its own packages only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd'))"
-           Text="$(MSBuildProjectName): a validation package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/be/packages/Abstractions/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
+           Text="$(MSBuildProjectName): a core kernel piece is BCL-only and references no project, not %(ProjectReference.Identity) (domain-structure.md § To extract, § Kernel)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
+           Text="$(MSBuildProjectName): a core kernel piece is BCL-only and references no package, not %(PackageReference.Identity) (domain-structure.md § To extract, § Kernel)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName): a core kernel piece carries no framework reference: %(FrameworkReference.Identity) (domain-structure.md § To extract, § Kernel)." />
   </Target>
 
   <!--
-    The ECA packages and their tests (to-extract/eca/, WoD.Sdk.Beta.Be.Eca.* and Eca.Tests.*) take the SDK, their
+    The pieces bound for the core test kit package WoD.Sdk.Beta.Be.Testing (to-extract/be/packages/Testing/, WoD.Sdk.Beta.Be.Testing.ToExtract)
+    reference the pending kernel pieces (WoD.Sdk.Beta.Be.Abstractions.ToExtract) as their one project, and only the SDK's own packages
+    (WoD.Sdk.Beta.Be*) and the test frameworks (xunit*, AwesomeAssertions, Microsoft.NET.Test.Sdk) as packages: no SCFD project or
+    package. The tests (to-extract/be/tests/) reference the project and are outside this check.
+  -->
+  <Target Name="CheckBeTestingIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/be/packages/Testing/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName): a core test kit piece references Abstractions.ToExtract as its one project, not %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')) Or !($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('xunit')) Or '%(PackageReference.Identity)' == 'AwesomeAssertions' Or '%(PackageReference.Identity)' == 'Microsoft.NET.Test.Sdk'))"
+           Text="$(MSBuildProjectName): a core test kit piece takes the SDK's packages and the test frameworks only, not %(PackageReference.Identity) (domain-structure.md § To extract)." />
+  </Target>
+
+  <!--
+    The ECA packages and their tests (to-extract/eca/, WoD.Sdk.Beta.Be.Eca.*, Eca.Tests.* and Eca.{Family}.Tests.*, such as Eca.Abstractions.Tests.Unit) take the SDK, their
     own packages, social media included (WoD.Sdk.Beta.Be.Eca.SocialMedia.*, which share the Eca. prefix), and the
-    packages they build on only: validation formats (WoD Validation.*), the OMD contract (WoD.Sdk.Beta.Be.Omd.Abstractions, for the organization key) and
-    the ORE URL helpers (WoD.Sdk.Beta.Be.Ore.Urls); OMD and ORE never reference ECA. No Scfd, ScfdAdapters or SCFD project or package,
+    packages they build on only: the OMD contract (WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract, for the organization key),
+    the Platforms contract (WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract, for the platform a content source publishes on) and
+    the pieces bound for the core SDK (WoD.Sdk.Beta.Be.Abstractions.ToExtract, for the
+    enum display names and the append-only enum attributes; WoD.Sdk.Beta.Be.Testing.ToExtract, for the append-only enum conformance the
+    ECA test kit builds on); OMD and the core pieces never reference ECA, and Platforms takes ECA's BCL-only Domain alone (WoD.Sdk.Beta.Be.Eca.Domain.ToExtract, the read methods). The contract and the aggregates take
+    Platforms but not the social media family (the narrower rules above). No Scfd, ScfdAdapters or SCFD project or package,
     and no Collection or OLX project: the Collection family and the OLX source reference the ECA packages, never the other
-    way. The contract, aggregates and validation have their own narrower rules above. The social media packages
+    way. The contract and aggregates have their own narrower rules above. The social media packages
     (to-extract/eca/packages/SocialMedia/) are left to their own rules above, since they also take Platforms.
   -->
   <Target Name="CheckEcaIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/')) And !$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Validation.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Ore.Urls')"
-           Text="$(MSBuildProjectName): an ECA package references the SDK, its own packages (social media included), the validation packages, Omd.Abstractions and Ore.Urls only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Testing.ToExtract')"
+           Text="$(MSBuildProjectName): an ECA package references the SDK, its own packages (social media included), Omd.Abstractions, Platforms.Abstractions, Abstractions.ToExtract and Testing.ToExtract only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('SCFD')))"
            Text="$(MSBuildProjectName): an ECA package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Eca.Tests.'))"

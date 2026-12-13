@@ -121,6 +121,22 @@ rejects 'the contract depends on more than its allowed contracts' 'the ECA contr
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
 rejects 'an ECA package depends on an SCFD package' 'the ECA contract on the Collection contract is rejected'
 
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Domain=$version"
+accepts 'the ECA contract on the kernel and the ECA domain is accepted'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Domain=11.0.0-beta"
+rejects "a family dependency is not at $version" 'the ECA contract on a mismatched ECA domain is rejected'
+
+setup to-extract/eca/packages/Domain WoD.Sdk.Beta.Be.Eca.Domain
+pack
+accepts 'the ECA domain on the BCL alone is accepted'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core"
+rejects 'the pure domain package must use the BCL alone' 'the ECA domain on the kernel is rejected'
+
+pack "WoD.Sdk.Beta.Be.Platforms.Abstractions=$version"
+rejects 'the pure domain package must use the BCL alone' 'the ECA domain on the Platforms contract is rejected'
+
 setup to-extract/eca/packages/Aggregates WoD.Sdk.Beta.Be.Eca.Aggregates
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
   "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
@@ -189,28 +205,6 @@ accepts 'an SCFD package on the social media package at the release version is a
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=11.0.0-beta"
 rejects "a social media dependency is not at $version" 'a mismatched social media dependency is rejected'
 
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Validation.Formats=$version"
-accepts 'an SCFD package on the validation package at the release version is accepted'
-
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Validation.Formats=11.0.0-beta"
-rejects "a validation dependency is not at $version" 'a mismatched validation dependency is rejected'
-
-setup to-extract/validation/packages/Formats WoD.Sdk.Beta.Be.Validation.Formats
-pack "FluentValidation=12.2.0"
-accepts 'the validation package on FluentValidation alone is accepted'
-
-pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Abstractions=$core"
-accepts 'a validation package on FluentValidation and the kernel is accepted'
-
-pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
-rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on an ECA package is rejected'
-
-pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
-rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on an SCFD package is rejected'
-
-pack "FluentValidation=12.2.0" "Microsoft.Extensions.Options=10.0.0"
-rejects 'a validation package depends on more than FluentValidation, the kernel and its own packages' 'a validation package on another third-party package is rejected'
-
 setup to-extract/eca/packages/SocialMedia/Validation WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation
 pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
 accepts 'the social media validation package on FluentValidation and the social media contract is accepted'
@@ -244,19 +238,15 @@ rejects "a family dependency is not at $version" 'a mismatched ECA contract depe
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'the ECA aggregates depend on more than their allowed packages' 'the ECA aggregates on an SCFD package are rejected'
 
-setup to-extract/eca/packages/Validation WoD.Sdk.Beta.Be.Eca.Validation
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" \
-  "WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation=$version" "WoD.Sdk.Beta.Be.Validation.Formats=$version"
-accepts 'the ECA validators on the kernel, the ECA contract and the social media and validation packages are accepted'
+setup to-extract/eca/packages/Testing WoD.Sdk.Beta.Be.Eca.Testing
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "xunit=2.9.2"
+accepts 'the ECA test kit on the ECA contract and xunit is accepted'
 
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
-rejects "a family dependency is not at $version" 'a mismatched ECA contract dependency on the ECA validators is rejected'
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA test kit on the Collection contract is rejected'
 
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
-rejects 'an ECA package depends on an SCFD package' 'the ECA validators on an SCFD package are rejected'
-
-pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
-rejects 'an ECA package depends on an SCFD package' 'the ECA validators on the Collection contract are rejected'
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta" "xunit=2.9.2"
+rejects "a family dependency is not at $version" 'a mismatched ECA contract dependency on the ECA test kit is rejected'
 
 setup sources/Olx WoD.Sdk.Beta.Be.Scfd.Sources.Olx
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version" \
@@ -269,3 +259,13 @@ rejects 'a Sources or Collection package depends on an SCFD engine package' 'the
 
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta" "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
 rejects "a family dependency is not at $version" 'a mismatched ECA dependency on the OLX source is rejected'
+
+setup packages/Module WoD.Sdk.Beta.Be.Scfd.Module
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract=$version"
+rejects 'depends on a project that does not pack' 'a packed package on a to-extract project is rejected'
+
+mkdir -p "$repo/engineering/codebase/scfd.backend-services/packages/Internal"
+printf '<Project><PropertyGroup><IsPackable>false</IsPackable></PropertyGroup></Project>\n' \
+  > "$repo/engineering/codebase/scfd.backend-services/packages/Internal/WoD.Sdk.Beta.Be.Scfd.Internal.csproj"
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Internal=$version"
+rejects 'depends on a project that does not pack' 'a packed package on a project with IsPackable false is rejected'

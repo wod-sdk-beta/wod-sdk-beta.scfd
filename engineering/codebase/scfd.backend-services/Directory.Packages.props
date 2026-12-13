@@ -8,10 +8,10 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- The core pin; it is also each package's nuspec floor on WoD.Sdk.Beta.Be and the kernel. -->
-    <BackendSdkVersion>11.0.14-beta</BackendSdkVersion>
-    <IdentitySdkVersion>11.0.5-beta</IdentitySdkVersion>
+    <BackendSdkVersion>11.0.23-beta</BackendSdkVersion>
+    <IdentitySdkVersion>11.0.12-beta</IdentitySdkVersion>
     <AiSdkVersion Condition="'$(AiSdkVersion)' == ''">11.0.6-beta</AiSdkVersion>
-    <FilesSdkVersion Condition="'$(FilesSdkVersion)' == ''">11.0.3-beta</FilesSdkVersion>
+    <FilesSdkVersion Condition="'$(FilesSdkVersion)' == ''">11.0.4-beta</FilesSdkVersion>
   </PropertyGroup>
 
   <!--
@@ -39,7 +39,7 @@
     <!-- Versioned for the one project that names it: a central entry every project saw would be pinned, and so listed,
          as a direct dependency of every package that reaches it transitively, the contracts included. -->
     <PackageVersion Include="WoD.Sdk.Beta.Be.Data.Abstractions" Version="$(BackendSdkVersion)"
-                    Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates'" />
+                    Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'" />
     <PackageVersion Include="WoD.Sdk.Beta.Be" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Testing" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Testing.Data" Version="$(BackendSdkVersion)" />
@@ -47,20 +47,14 @@
     <PackageVersion Include="WoD.Sdk.Beta.Be.Identity.Client" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Identity.Testing" Version="$(IdentitySdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Files.Abstractions" Version="$(FilesSdkVersion)"
-                    Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions' Or '$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions'" />
+                    Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' Or '$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract'" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Files.Client" Version="$(FilesSdkVersion)" />
+    <PackageVersion Include="WoD.Sdk.Beta.Be.Files.Testing" Version="$(FilesSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Ai.Abstractions" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Ai.Hosting" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Ai.Module" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Ai.Providers" Version="$(AiSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Ai.Testing" Version="$(AiSdkVersion)" />
-  </ItemGroup>
-
-  <!-- FluentValidation, at the version the be sdk takes: versioned for the two to-extract projects that name it, so no
-       other project pins it or lists it as a direct dependency. -->
-  <ItemGroup>
-    <PackageVersion Include="FluentValidation" Version="12.2.0"
-                    Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Validation.Formats' Or '$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation'" />
   </ItemGroup>
 
   <!-- Tests. -->

@@ -1,4 +1,33 @@
 # W2 interface documentation enforcement: every implementation of an interface member carries a root-level <inheritdoc />.
-# The analyzer runs in the projects Directory.Build.props references it from.
+# The analyzer loads in every project (Directory.Build.props); WODDOC001 runs only where RequireInheritdoc is true there.
 [*.cs]
 dotnet_diagnostic.WODDOC001.severity = error
+
+# Doc comment budget (comments-to-docs.md): each doc tag on one line of at most 120 characters, in every project; a build
+# fails on a line over it (developer, 2026-12-13). Projects without a documentation file are read as plain `///` lines.
+dotnet_diagnostic.WODDOC002.severity = error
+
+# Private field naming (developer, 2026-12-13): an instance field is _camelCase; a constant and a static readonly field stay
+# PascalCase. Rider and the IDE read these rules; the build does not enforce code style (no EnforceCodeStyleInBuild).
+dotnet_naming_symbols.private_constants.applicable_kinds = field
+dotnet_naming_symbols.private_constants.applicable_accessibilities = private
+dotnet_naming_symbols.private_constants.required_modifiers = const
+dotnet_naming_symbols.private_static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_readonly_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+dotnet_naming_rule.private_constants_pascal_case.symbols = private_constants
+dotnet_naming_rule.private_constants_pascal_case.style = pascal_case
+dotnet_naming_rule.private_constants_pascal_case.severity = warning
+dotnet_naming_rule.private_static_readonly_fields_pascal_case.symbols = private_static_readonly_fields
+dotnet_naming_rule.private_static_readonly_fields_pascal_case.style = pascal_case
+dotnet_naming_rule.private_static_readonly_fields_pascal_case.severity = warning
+dotnet_naming_rule.private_fields_underscore_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore_camel_case.style = underscore_camel_case
+dotnet_naming_rule.private_fields_underscore_camel_case.severity = warning

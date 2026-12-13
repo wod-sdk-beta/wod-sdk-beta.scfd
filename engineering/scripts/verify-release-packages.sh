@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Scfd.*, Scfd.Sources.Olx, Scfd.Collection[.*], Scfd.Delivery.* and the to-extract Eca.* (Eca.SocialMedia.* included) and Validation.*), each at the release version, MIT, README, the
+# packable-projects.sh prints (Scfd.*, Scfd.Sources.Olx, Scfd.Collection[.*], Scfd.Delivery.* and the to-extract Eca.* (Eca.SocialMedia.* included)), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources, Collection and ECA, one be line) at the same version; every
-# dependency on the be sdk at the core pin; the pure Scfd.Domain package on the BCL; Eca.Abstractions (WoD.Sdk.Beta.Be.Eca.*) on the
-# kernel, Files.Abstractions and Eca.SocialMedia.Abstractions, Eca.Aggregates on Eca.Abstractions, the kernel and the be data abstractions,
+# dependency on the be sdk at the core pin; the pure Scfd.Domain and Eca.Domain packages on the BCL; Eca.Abstractions (WoD.Sdk.Beta.Be.Eca.*) on the
+# kernel, Files.Abstractions, Eca.Domain and Eca.SocialMedia.Abstractions, Eca.Aggregates on Eca.Abstractions, the kernel and the be data abstractions,
 # Scfd.Collection.Abstractions on the kernel and Eca.Abstractions, and Scfd.Abstractions on the kernel, Scfd.Domain,
 # Eca.Abstractions, Scfd.Collection.Abstractions and the AI contract, none with a framework
 # reference; no Eca package on any SCFD package (the engine, Sources, Collection and Delivery all come after ECA); no
@@ -11,8 +11,8 @@
 # them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
 # and Scfd.Delivery.Abstractions on the kernel and Eca.Abstractions; an Eca.SocialMedia package on the kernel and
 # its own packages alone, never on an SCFD package, and its dependents at the release version -- Eca.SocialMedia.Validation
-# on FluentValidation as well; a Validation package on FluentValidation, the kernel and its own packages alone, never on
-# an SCFD package, and its dependents at the release version; test frameworks only in the Testing packages.
+# on FluentValidation as well; test frameworks only in the Testing packages; no packed package
+# on a project that does not pack (a *.ToExtract id or a csproj with IsPackable false).
 #
 #   verify-release-packages.sh <artifact-dir> <version> <commit>
 set -euo pipefail
@@ -32,6 +32,11 @@ shopt -s nullglob
 projects=()
 while IFS= read -r project; do projects+=("$project"); done \
   < <(bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/packable-projects.sh")
+# The ids of the projects that do not pack (a csproj with IsPackable false under a package folder): no packed package may depend on one.
+unpackable=()
+while IFS= read -r skipped; do unpackable+=("$(basename "$skipped" .csproj)"); done \
+  < <(grep -l '<IsPackable>false</IsPackable>' "${backend[0]}"/packages/*/*.csproj "${backend[0]}"/sources/*/WoD.Sdk.Beta.Be.Scfd.*.csproj \
+    "${backend[0]}"/delivery/*/WoD.Sdk.Beta.Be.Scfd.Delivery.*.csproj 2>/dev/null || true)
 nupkgs=("$artifacts"/*.nupkg)
 snupkgs=("$artifacts"/*.snupkg)
 [ "${#projects[@]}" -gt 0 ] || fail "no packable project found"
@@ -54,12 +59,20 @@ for project in "${projects[@]}"; do
   grep -Fxq 'README.md' <<< "$files" || fail "$id: README.md not packed"
   grep -Fxq "lib/net11.0/$assembly.dll" <<< "$files" || fail "$id: lib/net11.0/$assembly.dll not packed"
 
+  # A packed package never depends on a project that does not pack: a to-extract project (WoD.Sdk.Beta.Be.*.ToExtract, named for
+  # the package it becomes plus .ToExtract, never packed until the repo is refined) or any project whose csproj sets
+  # <IsPackable>false</IsPackable>; the dependency would resolve to nothing on the feed.
+  unpacked=$(grep -oE 'dependency id="[^"]+\.ToExtract"' <<< "$nuspec" || true)
+  for skipped in ${unpackable[@]+"${unpackable[@]}"}; do
+    if grep -Fq "dependency id=\"$skipped\"" <<< "$nuspec"; then unpacked+=" $skipped"; fi
+  done
+  [ -z "$unpacked" ] || fail "$id: depends on a project that does not pack: ${unpacked//$'\n'/ }"
+
   # Implementation and contract packages reach the SDK directly or through the ECA, SCFD, Sources or Collection family.
   sdk=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be(\.Abstractions|\.Data\.Abstractions|\.Testing[A-Za-z.]*)?" version="[^"]+"' <<< "$nuspec" || true)
   family=$(grep -oE 'dependency id="(WoD\.Sdk\.Beta\.Be\.Scfd|WoD\.Sdk\.Beta\.Be\.Eca)\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" \
     | grep -vE 'dependency id="WoD\.Sdk\.Beta\.Be\.Eca\.SocialMedia\.' || true)
   social=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be\.Eca\.SocialMedia\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
-  validation=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be\.Validation\.[A-Za-z.]+" version="[^"]+"' <<< "$nuspec" || true)
   if [[ "$id" == WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation ]]; then
     # The social media rules take FluentValidation beside the kernel and their own target's packages, never an SCFD
     # package (domain-structure.md § To extract); the contract they check stays free of FluentValidation.
@@ -74,13 +87,6 @@ for project in "${projects[@]}"; do
       | grep -vE '^dependency id="WoD\.Sdk\.Beta\.Be(\.Abstractions|\.Eca\.SocialMedia\.[A-Za-z.]+)"$' || true)
     [ -z "$others" ] || fail "$id: a social media package depends on more than the kernel and its own packages: $others"
     if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a social media package carries a framework reference"; fi
-  elif [[ "$id" == WoD.Sdk.Beta.Be.Validation.* ]]; then
-    # A to-extract package is free of the host: FluentValidation, the kernel and its own target's packages, never an
-    # SCFD package (domain-structure.md § To extract).
-    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
-      | grep -vE '^dependency id="(FluentValidation|WoD\.Sdk\.Beta\.Be(\.Abstractions|\.Validation\.[A-Za-z.]+))"$' || true)
-    [ -z "$others" ] || fail "$id: a validation package depends on more than FluentValidation, the kernel and its own packages: $others"
-    if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: a validation package carries a framework reference"; fi
   elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.Delivery.* ]]; then
     # The Delivery family comes after Sources and Collection: it depends on the SDK, those families and its own packages,
     # never on an SCFD engine package (sources-family.md). The constants-only start depends on nothing, so no dependency
@@ -88,6 +94,11 @@ for project in "${projects[@]}"; do
     engine=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec" \
       | grep -vE '^dependency id="WoD\.Sdk\.Beta\.Be\.Scfd\.(Sources\.[A-Za-z.]+|Collection(\.[A-Za-z.]+)?|Delivery\.[A-Za-z.]+)"$' || true)
     [ -z "$engine" ] || fail "$id: a Delivery package depends on an SCFD engine package: $engine"
+  elif [[ "$id" == *.Domain ]]; then
+    # A pure domain package -- Scfd.Domain, and Eca.Domain below the ECA contract -- uses the BCL alone.
+    if grep -Eq 'dependency id=|frameworkReference' <<< "$nuspec"; then
+      fail "$id: the pure domain package must use the BCL alone"
+    fi
   elif [[ "$id" == WoD.Sdk.Beta.Be.Eca.Aggregates ]]; then
     # The ECA entities implement the sdk's keyed contract: the kernel and the data abstractions, both BCL-only,
     # beside the ECA contract.
@@ -102,10 +113,6 @@ for project in "${projects[@]}"; do
     engine=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec" || true)
     [ -z "$engine" ] || fail "$id: an ECA package depends on an SCFD package: $engine"
     [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"
-  elif [[ "$id" == *.Domain ]]; then
-    if grep -Eq 'dependency id=|frameworkReference' <<< "$nuspec"; then
-      fail "$id: the pure domain package must use the BCL alone"
-    fi
   else
     [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"
   fi
@@ -115,9 +122,6 @@ for project in "${projects[@]}"; do
   fi
   if [ -n "$social" ] && grep -v "version=\"$version\"" <<< "$social" | grep -q .; then
     fail "$id: a social media dependency is not at $version"
-  fi
-  if [ -n "$validation" ] && grep -v "version=\"$version\"" <<< "$validation" | grep -q .; then
-    fail "$id: a validation dependency is not at $version"
   fi
   # The Sources and Collection families are registry-neutral: they never depend on the SCFD engine, only on Scfd.Sources.*,
   # Scfd.Collection[.*] and ECA (engineering/development/sources-family.md); Scfd.Delivery, the family after them, is an
@@ -129,7 +133,7 @@ for project in "${projects[@]}"; do
   fi
   if [[ "$id" == *.Abstractions ]]; then
     if [[ "$id" == WoD.Sdk.Beta.Be.Eca.Abstractions ]]; then
-      allowed='^dependency id="WoD\.Sdk\.Beta\.Be\.((Files\.)?Abstractions|Eca\.SocialMedia\.Abstractions)"$'
+      allowed='^dependency id="WoD\.Sdk\.Beta\.Be\.((Files\.)?Abstractions|Eca\.(Domain|SocialMedia\.Abstractions))"$'
     elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions ]]; then
       allowed='^dependency id="(WoD\.Sdk\.Beta\.Be\.Abstractions|WoD\.Sdk\.Beta\.Be\.Eca\.Abstractions)"$'
     elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions ]]; then

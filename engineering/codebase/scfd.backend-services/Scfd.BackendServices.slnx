@@ -69,60 +69,70 @@
     <Project Path="service/Scfd.RealEstate.Api/Scfd.RealEstate.Api.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/">
-    <Project Path="to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
-    <Project Path="to-extract/eca/packages/SocialMedia/Validation/WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/Facebook/">
-    <Project Path="to-extract/eca/packages/SocialMedia/Facebook/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/Facebook/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/Instagram/">
-    <Project Path="to-extract/eca/packages/SocialMedia/Instagram/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/Instagram/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/Telegram/">
-    <Project Path="to-extract/eca/packages/SocialMedia/Telegram/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/Telegram/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/Threads/">
-    <Project Path="to-extract/eca/packages/SocialMedia/Threads/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/Threads/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/TikTok/">
-    <Project Path="to-extract/eca/packages/SocialMedia/TikTok/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/TikTok/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/WhatsApp/">
-    <Project Path="to-extract/eca/packages/SocialMedia/WhatsApp/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/WhatsApp/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/X/">
-    <Project Path="to-extract/eca/packages/SocialMedia/X/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/X/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/YouTube/">
-    <Project Path="to-extract/eca/packages/SocialMedia/YouTube/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.csproj" />
+    <Project Path="to-extract/eca/packages/SocialMedia/YouTube/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract.csproj" />
   </Folder>
-  <Folder Name="/ToExtract/Validation/Packages/">
-    <Project Path="to-extract/validation/packages/Formats/WoD.Sdk.Beta.Be.Validation.Formats.csproj" />
+  <Folder Name="/ToExtract/Be/Packages/">
+    <Project Path="to-extract/be/packages/Abstractions/WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/be/packages/Testing/WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/Be/Tests/">
+    <Project Path="to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit/Be.Abstractions.Pending.Tests.Unit.csproj" />
+    <Project Path="to-extract/be/tests/Be.Testing.Enums.Tests.Unit/Be.Testing.Enums.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Countries/Packages/">
-    <Project Path="to-extract/countries/packages/Abstractions/WoD.Sdk.Beta.Be.Countries.Abstractions.csproj" />
+    <Project Path="to-extract/countries/packages/Abstractions/WoD.Sdk.Beta.Be.Countries.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Countries/Tests/">
     <Project Path="to-extract/countries/tests/Countries.Tests.Unit/Countries.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Omd/Packages/">
-    <Project Path="to-extract/omd/packages/Abstractions/WoD.Sdk.Beta.Be.Omd.Abstractions.csproj" />
+    <Project Path="to-extract/omd/packages/Abstractions/WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Ore/Packages/">
-    <Project Path="to-extract/ore/packages/Urls/WoD.Sdk.Beta.Be.Ore.Urls.csproj" />
+    <Project Path="to-extract/ore/packages/Urls/WoD.Sdk.Beta.Be.Ore.Urls.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Platforms/Packages/">
-    <Project Path="to-extract/platforms/packages/Abstractions/WoD.Sdk.Beta.Be.Platforms.Abstractions.csproj" />
+    <Project Path="to-extract/platforms/packages/Abstractions/WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/Platforms/Tests/">
+    <Project Path="to-extract/platforms/tests/Platforms.Tests.Unit/Platforms.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Posts/Packages/">
-    <Project Path="to-extract/posts/packages/Abstractions/WoD.Sdk.Beta.Be.Posts.Abstractions.csproj" />
+    <Project Path="to-extract/posts/packages/Abstractions/WoD.Sdk.Beta.Be.Posts.Abstractions.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Packages/">
-    <Project Path="to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
-    <Project Path="to-extract/eca/packages/Aggregates/WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
-    <Project Path="to-extract/eca/packages/Validation/WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
+    <Project Path="to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/eca/packages/Aggregates/WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
+    <Project Path="to-extract/eca/packages/Domain/WoD.Sdk.Beta.Be.Eca.Domain.ToExtract.csproj" />
+    <Project Path="to-extract/eca/packages/Testing/WoD.Sdk.Beta.Be.Eca.Testing.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Eca/Tests/">
+    <Project Path="to-extract/eca/tests/Eca.Abstractions.Tests.Unit/Eca.Abstractions.Tests.Unit.csproj" />
+    <Project Path="to-extract/eca/tests/Eca.Testing.Tests.Unit/Eca.Testing.Tests.Unit.csproj" />
     <Project Path="to-extract/eca/tests/Eca.Tests.Architecture/Eca.Tests.Architecture.csproj" />
     <Project Path="to-extract/eca/tests/Eca.Tests.Unit/Eca.Tests.Unit.csproj" />
   </Folder>
