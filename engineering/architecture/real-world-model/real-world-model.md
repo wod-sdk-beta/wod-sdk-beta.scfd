@@ -53,7 +53,7 @@ Source: [parties-platforms-posts.html](parties-platforms-posts.html), rendered t
 |---|---|
 | `PostPublisher` | a brand, linked to a legal entity |
 | `PostSource` | an account or a catalog section on a platform |
-| `PostSourceType` | the platform, by kind |
+| `PostSourceType` | the platform, by kind; ECA's `ContentSourceSpec` names it `PlatformInstanceType` (`Other` for a website), mapped at registration by `PostSourceTypeMapping`; the other members share their names, so stored and sent values do not change |
 | `ContentSourceCategory` | the platform's taxonomy |
 | `PostAuthor` | the author |
 
@@ -110,9 +110,9 @@ Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 - `IHasKey` on `IOrganization` (typed `OrganizationKey`), `IBrand`, `IPlatform` and the coming `ICategory`
 - the `IPlatform` members
 
-- [x] Platform records: each named network's to-extract package ships its own record, `InstagramPlatform` first; the other networks follow from `social-media.md` (developer, 2026-12-11); websites keep `PlatformInstanceType.Website` and a string key, never an enum member per site
+- [x] Platform records: each named network's to-extract package ships its own record, `InstagramPlatform` first; the other networks follow from `social-media.md` (developer, 2026-12-11); websites keep `PlatformInstanceType.Other` and a string key, never an enum member per site
 - [ ] `PostSource` shape: SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
-- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer, 2026-12-12)
+- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer, 2026-12-12); ECA's content sources already take `PlatformInstanceType` (`Website` became `Other`) and SCFD's own `PostSourceType` stays in `packages/Abstractions` until its surface rename, mapped in one place (`PostSourceTypeMapping`)
 - [x] `IBrand.OrganizationKey`: the organization behind a brand, non-null; `IPlatform.OrganizationKey`: the organization that runs it -- confirmed and built (developer, 2026-12-12)
 - [x] An organization's legal identity moved to OMD `## Later` (developer, 2026-12-11)
 - [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
@@ -126,5 +126,5 @@ Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 
 Beyond the model:
 - [ ] SCFD's own WoD rename and re-pin to `WoD.Sdk.Beta.Be` `11.0.11-beta` (lane `L5` handed it to SCFD)
-- [ ] Package registry choice (the `registry-eval` chat), then the Events and AI nuget.org policies (lane `L4`) and the first npm publishes (lane `L2`, `D6`)
+- [ ] Package registry choice (the `registry-eval` chat), then the first npm publishes (lane `L2`, `D6`)
 - [ ] Wheelhouse migration to `11.0.11-beta`, after SCFD

@@ -62,7 +62,7 @@ are offered.
 - A marketplace import for a site whose entry is turned off is refused with `source-turned-off` and writes no capture,
   post or link; turning the entry on lets the same import through.
 - A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key (one declared outside a
-  catalog entry, or one an earlier release registered over HTTP: no route registers a source any longer) stays outside the
+  catalog entry) stays outside the
   catalog and is listed and run as before.
 
 ## Every source has a publisher
@@ -94,11 +94,6 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 - **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source filed under no known publisher.
-- **Rows an earlier release registered over HTTP.** A source added at runtime before 2026-12-06, such as a user's feed or a
-  site registered through `POST api/post-sources` (the route is gone), stays under the publisher it was filed under
-  until moved: `PUT api/post-sources/{id}` with `{ "postPublisherId": "…" }` moves the source under a declared publisher
-  (operator, `ManagePostSources`); no route declares a publisher or a source. Setup never moves it, so a source of a registry
-  site filed under another publisher stays outside the Ocharo selector until moved.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
 
 ## Post source declaration and storage
@@ -118,8 +113,8 @@ A registry groups each source under its owning publisher. `ContentSourceSpec` ca
 
 The validator also checks the key's, the publisher key's and the name's shape and bounds. It refuses any address that is not
 exactly its type's shape and any read method its type does not allow; a refused address is a failure on `Url` and a refused
-pair a failure on `ReadMethod`. The social media package (`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions`) owns the type and
-read method enums, the allowed pairs (`PostSourceTypeConstants`) and each platform's host, address shape and handle pattern
+pair a failure on `ReadMethod`. The social media package (`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract`) owns the type and
+read method enums, the allowed pairs (`PostSourceTypeConstants`); each platform's host, address shape and handle pattern live in Platforms Abstractions (`PlatformAddressShape`, `PlatformAddressShapes.ByInstanceType`)
 (`TelegramConstants`, `InstagramConstants`, `XConstants`, `FacebookConstants`, `WhatsAppConstants`, `YouTubeConstants`,
 `ThreadsConstants`, `TikTokConstants`).
 
@@ -217,7 +212,7 @@ data cleanup and re-seed together in v0.4.
 
 Each registry keeps its approved artwork in a UTF-8 `.svg` file and embeds it as an assembly resource. The registry
 reads the resource once when building its declaration and supplies the bytes in `ContentPublisherSpec.Logo` as a Files
-`FileContentSpec`. `ContentPublisherSpecValidator` requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
+`FileContentSpec`. A registry's tests run `ContentPublisherSpecChecks`, which requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
 type of `image/svg+xml`. `ContentPublisherConstants` owns the size and type values.
 
 Ocharo and Marketplace bundle an SVG monogram for every publisher under their respective `PublisherLogos/` folders.
@@ -345,3 +340,9 @@ it, and every gate reads it when it acts, not when the work was queued.
   (each Instagram account and each Telegram channel is its own source).
 - A source's favicon copy still fetches while it is off: one request per host, outside the posts.
 - The catalog has no `packages/Client` broker: the console reads it over HTTP, and no product embeds it yet.
+
+## Stored source lookup
+
+- `IPostSourceCatalog` finds the stored sources of its entries by key, else by type and address
+- the marketplace catalog finds a site's source by its source key, else by host, read method and mode
+- the Ocharo catalog finds a source by key, address or shared site host

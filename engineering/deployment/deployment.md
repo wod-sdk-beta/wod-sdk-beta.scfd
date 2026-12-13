@@ -37,7 +37,7 @@ curl --fail http://127.0.0.1:8397/api/system/status
 | `SCFD_INTEGRATIONS_ENABLED` | `false` | `Scfd:Integrations:Enabled` |
 | `SCFD_OLX_PROXY_PROFILE` · `SCFD_PROXY_PROFILES_JSON` | empty | `Scfd:Integrations:{OlxProxyProfile,ProxyProfilesJson}` |
 | `SCFD_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `Scfd:Integrations:OlxProxy:*`, the inline alternative to a profile |
-| `SCFD_FILES_URL` · `SCFD_FILES_KEY` | empty | `Scfd:Assets:Files:{BaseAddress,ApiKey}` (§ Private source media) |
+| `SCFD_FILES_URL` · `SCFD_FILES_KEY` | required · empty | `Scfd:Assets:Files:{BaseAddress,ApiKey}` (§ Files service); compose refuses to start without the URL |
 | `SCFD_INSTAGRAM_{ACCESS_TOKEN,PROFESSIONAL_ACCOUNT_ID,API_VERSION}` | empty | `Scfd:Instagram:{AccessToken,ProfessionalAccountId,ApiVersion}` ([Instagram test procedure](instagram.md)) |
 
 ## Local lanes
@@ -150,7 +150,7 @@ database, API audience and operator credentials.
 
 ## Provisioning Ocharo on a target
 
-`dotnet Scfd.Api.dll ocharo setup --publisher afisha [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run]`
+`dotnet Scfd.Api.dll ocharo setup --publisher afisha [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
@@ -164,12 +164,10 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as
   a tuned interval or the old fixed 6 h capture, and adding the ones it lacks. Every profile takes that capture
   cadence, the generic routes (`generic-feed`, `generic-structured`, `generic-site`) and `telegram-preview` included.
-- `--model-processing off|manual|auto` sets that model-processing mode (`engineering/development/ai-operations.md`) on
-  every selected source: a new source is declared with it, an existing one is updated. Without the option a new source
-  is declared `off` and an existing one keeps whatever mode it has, so setup never refuses a source an operator opened
-  (a different robots posture still refuses). harvest-dev switches Afisha with
-  `ocharo setup --publisher afisha --model-processing auto`; `sources processing --list` reads the result
-  (`ai-operations.md` § Setting the mode from the host).
+- Setup takes no model option: a new source is declared `off` and an existing one keeps whatever mode it has, so setup
+  never refuses a source an operator opened (a different robots posture still refuses). The mode is the source's
+  declaration's (`engineering/development/ai-operations.md`); `sources processing --list` reads it
+  (`ai-operations.md` § Reading the mode from the host).
 - `--selector` also provisions Ocharo's one selector subscription, `ocharo-events` (schema `wod.event.v1`, context
   `catalog=ocharo-fashion`, live from now on), from the file the image ships, `ocharo-selector.json`: the type, domain,
   topic and timeframe clauses and `followRegistry: true`: the selector follows every registry publisher the instance
@@ -213,11 +211,27 @@ when setup has not run for the tenant.
 The HTTP form, `POST /api/ocharo/post-sources/setup`, takes `{ shouldEnableSchedules, shouldIncludeInstagram, postPublisherIds?, selector,
 shouldResetSelector }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
 
-## Private source media
+## Files service
 
-Set `Scfd:Assets:Files:BaseAddress` and either a dedicated Files tenant key in `Scfd:Assets:Files:ApiKey` or Files
-Identity client settings under `Scfd:Assets:Files:Identity`. The client needs `files.read` and `files.write` in the
-Files tenant used for SCFD. Use a policy allowing raster images and ICO files up to 5 MiB with no orphan expiry.
+Files is required: declaring a publisher uploads its logo there (public, SVG, at most 128 KiB, once, when the publisher
+is first declared), and it holds the private source media below. A host with no Files binding refuses to start
+and says so. Set `Scfd:Assets:Files:BaseAddress` and either a dedicated Files tenant key in
+`Scfd:Assets:Files:ApiKey` or Files Identity client settings under `Scfd:Assets:Files:Identity`. The client needs
+`files.read` and `files.write` in the Files tenant used for SCFD. Use a policy allowing raster images, ICO and SVG files
+(Files kinds `Image`, which holds raster and ICO, and `Vector`, which holds SVG) up to 5 MiB with no orphan expiry and no default lifetime: a
+logo is referenced only by its id in SCFD's table, so an orphan expiry would purge it and the logo would then not load.
+
+| Where | Keys |
+|---|---|
+| Local compose | `.env`: `SCFD_FILES_URL` (required), `SCFD_FILES_KEY` (the tenant key, when the service asks for one) |
+| Wheelhouse | `Scfd:Assets:Files:BaseAddress` (required), `Scfd:Assets:Files:ApiKey` (secret) |
+| IDE run | `appsettings.Local.json`: `Scfd:Assets:Files:BaseAddress` and `Scfd:Assets:Files:ApiKey`, or `Scfd:Assets:Files:Identity` |
+
+A database that holds publishers declared before the logo was required stops migration `085-post-publisher-logo-required`,
+which names each publisher key with no logo; reset the prototype database, or set `logo_file_id` for those rows to a
+Files id, then run `migrate` again.
+
+## Private source media
 
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
 posts; the source media worker runs only while `Scfd:Worker:Enabled` is true. Eligible images are on the source's own host or on the image domains its adapter declares
@@ -286,7 +300,7 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 
 ## Provisioning Haven on a target
 
-`dotnet Scfd.Api.dll marketplace setup --profile haven [--schedules] [--run] [--model-processing off|manual|auto] [--issue-key]` applies the
+`dotnet Scfd.Api.dll marketplace setup --profile haven [--schedules] [--run] [--issue-key]` applies the
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
@@ -300,17 +314,14 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   the verb keeps every existing row.
 - `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals.
   A run reads at most 60 ads. The 64-page budget applies to catalog pages.
-- `--model-processing off|manual|auto` sets that mode on the OLX, Joymee and BirBir collection sources, as `ocharo setup`
-  does: new sources are declared with it and existing ones are updated; without it new sources are declared `off` and existing
-  ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
-  named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). `--allow-ai` still works as the older
-  form: it opens a collected source that is `off` to `auto` and never touches a `manual` or `auto` one; it cannot be
-  combined with `--model-processing`. The HTTP form takes `isAiAllowed` and `modelProcessing` the same way.
+- Setup takes no model option, as `ocharo setup` does: the OLX, Joymee and BirBir collection sources are declared `off` and
+  existing ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
+  named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). The HTTP form takes no model option either.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
   Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
   `real-estate` (`deploy.yml` declares `:1`; `:0` is Ocharo's `event` + `style-fashion`), register the listing prompt with
-  `extract prompt --use-case listing --file …`, then run `marketplace setup --profile haven --model-processing auto`. The three
+  `extract prompt --use-case listing --file …`, with the collected sources declared `auto`. The three
   OLX searches, Joymee's and BirBir's collection skip `post-tags`: OLX's sections imply `listing` and `real-estate/apartments`,
   `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, Joymee's and BirBir's apartment sections `listing` and
   `real-estate/apartments`, which the write stores in code (tier `Rules`), and `extract-listing` queues on
@@ -351,7 +362,7 @@ Through Wheelhouse Run, the job record never holds the issued secret: the runner
 line and keeps that line for the owner to read once, within 15 minutes, beside the job. Issue the key when Haven's
 target is ready to take it.
 
-The HTTP form, `POST /api/marketplace/haven/setup` with `{ shouldEnableSchedules, shouldIssueKey, shouldRotateKey, isAiAllowed, modelProcessing }`, and
+The HTTP form, `POST /api/marketplace/haven/setup` with `{ shouldEnableSchedules, shouldIssueKey, shouldRotateKey }`, and
 `GET /api/marketplace/profiles` / `GET /api/marketplace/haven/status` take the operator key or token.
 
 Submit authorized BirBir or Domtut rentals to `POST /api/marketplace/haven/searches/{search}/listings` using the
@@ -583,8 +594,7 @@ Existing stage settings take precedence over the seed on restart. `Walk` is `Res
 ```
 
 Post Content Processing uses saved readings. Its `Processor` defaults to `saved-reading@1`, which takes no model. For rental terms,
-select `rental-terms@1`, set `Model` to a registered route and open the source to models (`marketplace setup
---model-processing auto`, or `modelProcessing` on the source update; `manual` allows Post Content Processing runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
+select `rental-terms@1`, set `Model` to a registered route and open the source to models (its declaration's mode `auto`; `manual` allows Post Content Processing runs started by hand only). Configure `Scfd:Processing:OpenAi:Models` with model IDs and
 provide `Scfd__Processing__OpenAi__ApiKey` through the environment or secret store. A model processor's results are
 stored under `{processor}:{model}`; a model without a model processor is refused.
 Stages can filter saved captures by title and publication time.
@@ -604,7 +614,7 @@ object on the last stdout line and its report on stderr; the built-in `migrate` 
 | `pipelines` | `active`, `hosts`, `show` | no | § Provisioning Haven on a target |
 | `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
 | `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
-| `sources` | `processing --mode`, `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
+| `sources` | `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
 | `subscriptions` | `selector --set`, `state`, `adopt` · `list`, `show`, `selector`, `preview`, `diff`, `explain` | yes · no | [subscription-selectors.md](../development/subscription-selectors.md) |
 | `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
 | `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |
@@ -733,7 +743,7 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 
 The worker and fetch keys below are bound from target settings and validated at boot and by `config check`; a value outside its
 range fails both. The other keys are in their sections: service access (§ Shared API access), browser sign-in (§ Browser
-sign-in), `Scfd:Sources:Audience` (§ Source profiles), `Scfd:Assets:Files` (§ Private source media), `Scfd:Integrations` and
+sign-in), `Scfd:Sources:Audience` (§ Source profiles), `Scfd:Assets:Files` (§ Files service), `Scfd:Integrations` and
 `Scfd:Instagram` (§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
 ([ai-operations.md](../development/ai-operations.md) § Spend guard) and the AI keys
 ([post-tags.md](../development/post-tags.md), [extraction.md](../development/extraction.md), [olx-ai.md](../development/olx-ai.md),

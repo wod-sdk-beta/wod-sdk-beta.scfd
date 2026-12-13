@@ -1,14 +1,14 @@
 # Sources family
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-13*
 
 `WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
 (`WoD.Sdk.Beta.Be.Scfd.*`) builds on the family one way, never back. Developer, 2026-11-29: "split now so that
 we'll have strict separation".
 
-Code: `B/to-extract/eca/packages/Abstractions` (`WoD.Sdk.Beta.Be.Eca.Abstractions`) and `B/to-extract/eca/packages/Aggregates`
-(`WoD.Sdk.Beta.Be.Eca.Aggregates`), both on the namespace root `WoD.Sdk.Beta.Be.Eca`, their tests
+Code: `B/to-extract/eca/packages/Abstractions` (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`) and `B/to-extract/eca/packages/Aggregates`
+(`WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract`), both on the namespace root `WoD.Sdk.Beta.Be.Eca`, their tests
 in `B/to-extract/eca/tests/Eca.Tests.Unit` and `B/to-extract/eca/tests/Eca.Tests.Architecture`; `B` =
 `engineering/codebase/scfd.backend-services`. The family order is Sources, Collection, Delivery: `Scfd.Collection` is its own
 family after Sources, and `Scfd.Delivery`, the feed-delivery and querying side, comes after both (below). A family references
@@ -21,9 +21,8 @@ became `Scfd.Collection.{same}`.
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Eca.Abstractions` | `to-extract/eca/packages/Abstractions` | contract | the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions` (the post source type and read method), `WoD.Sdk.Beta.Be.Omd.Abstractions` (`OrganizationKey`) and `WoD.Sdk.Beta.Be.Ore.Urls` (the URL helpers) | `ContentPublishers` (`Models/ContentPublisherSpec`, `ContentPublisherConstants`) · `ContentSources` (`Models/ContentSourceKey`, `Models/ContentSourceSpec`, `ContentSourceConstants`, family and posture vocabularies) · `ContentSourceCategories`; no collection, reader, fetching, challenge or rendering seam |
-| `WoD.Sdk.Beta.Be.Eca.Aggregates` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
-| `WoD.Sdk.Beta.Be.Eca.Validation` | `to-extract/eca/packages/Validation` | edge | Eca.Abstractions, `WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation` (a platform's own address), `WoD.Sdk.Beta.Be.Validation.Formats` (the trimmed-text and address-form rules), core `WoD.Sdk.Beta.Be`, ASP.NET shared framework | `ContentPublisherSpecValidator` exposes `IValidator<ContentPublisherSpec>` through its default SDK adapter |
+| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` (the post source type and read method), `WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract` (`OrganizationKey`) and `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` (the URL helpers) | `ContentPublishers` (`Models/ContentPublisherSpec`, `ContentPublisherConstants`) · `ContentSources` (`Models/ContentSourceKey`, `Models/ContentSourceSpec`, `ContentSourceConstants`, family and posture vocabularies) · `ContentSourceCategories`; no collection, reader, fetching, challenge or rendering seam |
+| `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
 | `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
@@ -31,8 +30,7 @@ became `Scfd.Collection.{same}`.
 - `Scfd.Module`, `Scfd.Sources.Olx` and `ScfdAdapters.Integrations` reference `Scfd.Collection`.
 - `Scfd.Module` references `Eca.Aggregates` and holds the entities' EF mapping and migrations.
   Its `PostgresPostPublisherRepository` owns publisher storage.
-- `Scfd.Module` and `Scfd.Testing` share the publisher rules from `Eca.Validation`. Registry consumers can
-  take that package when they need to validate declarations independently.
+- `Scfd.Testing` and every source package's tests run the spec checks of `Eca.Testing`.
 - `Scfd.Abstractions` references `Eca.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
   the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
   `Challenges` and `Rendering` namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the types unqualified.
@@ -49,13 +47,19 @@ and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contr
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
+| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceGetAllRequest<TExternal, TInternal>`, `SourceCollectionItem<TExternal, TInternal>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
 | `WoD.Sdk.Beta.Be.Scfd.Collection` | `sources/Collection` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, core `WoD.Sdk.Beta.Be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
 
 - Its seams (`ISourceCollectionBroker`, the readers, fetching, challenges, rendering) moved from `Eca.Abstractions` to
   `Scfd.Collection.Abstractions` (2026-12-10); the reading-delay constants moved to `ReadingPaceConstants` in `Scfd.Collection.Abstractions`, and the retention class to `RegistrationConstants`.
 - must reference only `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
+- must name a category by its enum member: a registry's request (`SourceGetAllRequest<TExternal, TInternal>`) and item
+  (`SourceCollectionItem<TExternal, TInternal>`) carry the members, never a string or a ref, and a broker resolves them
+  through `SourceCollectionBroker.CategoryRoutes<TExternal, TInternal>(request)` (an external through `EnumRetirements.CurrentOf`, so a retired one reads its live
+  successors; an internal through `EnumRouteMap.RoutesOf`). A stored or wire value becomes a member once, at its edge, by
+  `Enum.TryParse` (case-sensitive, defined members only). Developer, 2026-12-13: the enum member is the in-code reference
+  to a category; the string ref model is gone.
 
 ## Delivery family
 
@@ -91,8 +95,8 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   or SCFD project.
 - must keep `Eca.Aggregates` to `Eca.Abstractions`, the kernel and `WoD.Sdk.Beta.Be.Data.Abstractions`: no
   framework reference beyond the runtime, no third-party package, no ORM.
-- must point `Eca.Aggregates` and `Eca.Validation` at `Eca.Abstractions`. Consumers can take
-  the specification contract, opt into the validator or choose the publisher entity according to their needs.
+- must point `Eca.Aggregates` at `Eca.Abstractions`. Consumers can take
+  the specification contract or choose the publisher entity according to their needs.
 - must keep the entities' EF mapping and migrations in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
 - must give no `InternalsVisibleTo` from an `Eca.*` project to anything but `Eca.Tests.*`, nor from a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` project to anything but `Scfd.Collection.Tests.*`.
@@ -142,12 +146,10 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   it and records its result under a fresh, short lock; every other request behaves as it did.
 - `ChallengeDetectorCompositionTests`: a registry's detectors read behind the generic one, once each, and a page only
   they flag pauses the host.
-- `OlxCategoriesTests`: the validator checks the attributes on the enum members, so `OlxCategories.Current` trusts them;
-  the tests pin what the lookups give on it.
-- `ContentSourceCategoryRegistryTests` use a small OLX-shaped pair of enums: routes, the deepest route match, the host check, the
-  tree, what a parent covers and the internal leaf of an external category; then each declaration-shape error the
-  constructor throws. `ContentSourceCategoryRegistryValidatorTests` pin the eight rules, a valid registry first, then one broken
-  declaration per rule.
+- `OlxCategoryConformanceTests` inherits `ContentSourceCategoryConformance`, whose facts check the attributes on
+  the enum members, so the kernel enum readers trust them on OLX's enums; `OlxCategoriesTests` pin what the readers give on them.
+- `ContentSourceCategoryChecksTests` (ECA test kit) and the `Enum*ChecksTests` (core test kit) pin the declaration rules,
+  a passing and a broken declaration per rule; the readers' own behavior is pinned once, in the core `Enum*Tests`.
 
 ## Release
 
@@ -155,5 +157,4 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
 - `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
   the `Eca` and `Scfd.Collection` unit and architecture tiers in the package gate and, while publishing is paused (manual dispatch only), releases nothing on a change under `sources/` or `delivery/`.
-- A new `Eca.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id needs nuget.org to accept it under the existing trusted-publishing policy on its first
-  push; unverified until the first release.
+- A new `Eca.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id is created in the GitHub Packages feed by its first push with the workflow's `GITHUB_TOKEN`; no registry policy exists.

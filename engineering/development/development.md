@@ -36,9 +36,8 @@ Repository-specific development guidance:
   - The procedure: wod-ws/.claude/skills/create-library/SKILL.md.
 - Hand steps left per library, each the developer's (package publishing is paused, developer, 2026-12-11: the
   publish workflow runs only by hand, so the two arming steps below wait until extraction):
-  - NuGet trusted-publishing policy for `publish-packages.yml`, packages `WoD.Sdk.Beta.Be.Scfd.*` and
-    `WoD.Sdk.Beta.Be.Scfd.Sources.*` → unblocks
-    arming `PUBLISH_PACKAGES` and the be publish;
+  - arming `PUBLISH_PACKAGES` and the be publish: packages publish to GitHub Packages only while they are prototypes,
+    with the workflow's `GITHUB_TOKEN` and no registry policy;
   - npm first version of `@wod-sdk-beta/fe-scfd`, then `npm trust` for `publish-packages.yml` (2FA) → unblocks the
     fe job;
   - Wheelhouse product registration: import, server, sites → dev rollouts of the image;

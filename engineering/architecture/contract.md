@@ -20,7 +20,6 @@
 | `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
 | `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by key | `NotFound` |
-| `UpdatePostSourceAsync(id, PostSourceUpdate)` | `PostSourceModel` with its `name`, `postPublisherId`, optional master `isPaused` state and `modelProcessing` mode (`off` · `manual` · `auto`; the older `isAiAllowed` sets `auto` or `off`); an omitted value keeps what is stored, a blank name is refused | `NotFound` source, publisher · `Validation` blank name or name over 200, `isAiAllowed` disagreeing with `modelProcessing` · `Conflict` master-pause change on an unavailable or retired source |
 | `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
@@ -51,11 +50,11 @@
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; on a declaration or an update `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
+  `off`; on a declaration `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
   older callers that send only the switch read as `auto` or `off`.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `PostSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
-  individual pipeline states or schedule rows. The source update shares the scheduler transaction lock. Pausing is
+  individual pipeline states or schedule rows. Declaring a held source shares the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
@@ -97,7 +96,7 @@
 | `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
-| `PUT api/post-sources/{id}` · `PUT api/post-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
+| `PUT api/post-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
 | `GET api/post-sources/overview` · `GET api/post-publishers` · `GET api/post-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/post-sources/{id}/posts` · `POST api/post-sources/{id}/processed/query` · `GET api/post-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
@@ -681,7 +680,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `POST api/post-sources/{id}/processed/query` (the Posts query's body, `PostSourceProcessedQuery`),
   `GET api/post-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
-  and the registry's `GET api/post-publishers`, `PUT api/post-sources/{id}`.
+  and the registry's `GET api/post-publishers`.
   The publisher list carries `logoFileId` when the publisher has a Files logo.
   No route or broker member declares a publisher or a source: only the Module's code does, through the source provisioners,
   and every declared source names its publisher.
@@ -863,11 +862,8 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | GET | `/api/marketplace/{profile}/status` | operator `tenants:manage` | each search's pipeline with its schedules, its subscription and the active key count |
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
 
-- Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false, isAiAllowed: false, modelProcessing: null }`;
-  `modelProcessing` `off` · `manual` · `auto` sets that mode on every collected source of the profile (new sources are declared
-  with it, existing ones are updated, import-only sources stay `off`), as `ocharo setup` does, and without it a source keeps
-  its mode, a new one being declared `off`. `isAiAllowed` alone is the older form: it opens a closed collected source to `auto` and
-  never changes a `manual` or `auto` one; with `modelProcessing` it is refused unless that is `auto`. The mode decides what
+- Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false }` and no model option: a new
+  collected source is declared `off` and a repeated setup keeps the mode a source holds; import-only sources stay `off`. The mode decides what
   the AI passes do with Haven's ads (§ Listing delivery). One
   pipeline and one `wod.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
   `consumerKey.secret` is present only in the response that issued it. Haven's profile and target steps:

@@ -29,6 +29,9 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `to-extract/eca/` holds the ECA (External Content Access) packages `Abstractions`, `Aggregates` and `Validation`
   (`WoD.Sdk.Beta.Be.Eca.*`) and their tiers `Eca.Tests.Unit` and `Eca.Tests.Architecture`, shaped for the `wod-sdk-beta.eca`
   repository (lead doc `to-extract/eca/eca.md`).
+- `to-extract/be/` holds the pieces bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions`: the project
+  `Abstractions` (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`, the enum display names) and its tier `Be.Abstractions.Pending.Tests.Unit`
+  (lead doc `to-extract/be/be.md`).
 - `sources/` holds the packable OLX source `Olx` (`WoD.Sdk.Beta.Be.Scfd.Sources.Olx`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
   (`WoD.Sdk.Beta.Be.Scfd.Collection[.*]`; `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in

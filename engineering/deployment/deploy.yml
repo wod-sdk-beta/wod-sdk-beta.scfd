@@ -57,7 +57,7 @@ services:
         Scfd:ServiceAccess:Audience: { required: true }
         Scfd:ServiceAccess:ClientGrantsJson: { required: true }
         Scfd:Sources:Audience: { default: internal }
-        Scfd:Assets:Files:BaseAddress: { type: url }
+        Scfd:Assets:Files:BaseAddress: { type: url, required: true }
         Scfd:Assets:Files:ApiKey: { secret: true }
         Scfd:Integrations:Enabled: { type: boolean, default: false }
         Scfd:Integrations:OlxProxyProfile: {}

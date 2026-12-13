@@ -37,7 +37,7 @@ services:
       Scfd__Operator__ApiKey: ${SCFD_OPERATOR_KEY:?Set a local operator key in the ignored .env}
       Scfd__Worker__Enabled: ${SCFD_WORKER_ENABLED:-true}
       Scfd__Sources__Audience: ${SCFD_SOURCE_AUDIENCE:-internal}
-      Scfd__Assets__Files__BaseAddress: ${SCFD_FILES_URL:-}
+      Scfd__Assets__Files__BaseAddress: ${SCFD_FILES_URL:?Set SCFD_FILES_URL (the Files service) in the ignored .env}
       Scfd__Assets__Files__ApiKey: ${SCFD_FILES_KEY:-}
       Scfd__Integrations__Enabled: ${SCFD_INTEGRATIONS_ENABLED:-false}
       Scfd__Integrations__OlxProxyProfile: ${SCFD_OLX_PROXY_PROFILE:-}

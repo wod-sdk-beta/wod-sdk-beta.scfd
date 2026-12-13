@@ -175,9 +175,9 @@ cross-feed prioritization and small background batches. Event-date extraction an
 
 ## Hourly Ocharo collection
 
-`ocharo setup --publisher <publisher-id> --instagram-hourly --model-processing auto --selector` provisions the selected
+`ocharo setup --publisher <publisher-id> --instagram-hourly --selector` provisions the selected
 Instagram channels, assigns each an hourly capture in Asia/Tashkent, and adds the publishers to Ocharo's current
 selector. Each capture checks up to 50 recent posts. Existing lower post limits and selector filters still apply.
 
-On DevQA use `--instagram-manual --model-processing manual` for the same publishers. The pipelines support named
+On DevQA use `--instagram-manual` for the same publishers. The pipelines support named
 capture and processing runs with their schedules off. Local captures and prompt evaluations use the test Meta connection.

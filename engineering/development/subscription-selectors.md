@@ -16,7 +16,7 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
 
 - `Scfd__Processing__Ai__Enabled` and `Scfd__Processing__Tags__Enabled` are on (`post-tags.md` § Host settings).
 - The sources it follows are Model processing `auto` (`ai-operations.md`): `sources processing --list`
-  shows the mode, `ocharo setup … --model-processing auto` sets it. Ocharo's selector follows every registry publisher
+  shows the mode, which each source's package declaration sets. Ocharo's selector follows every registry publisher
   the instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
 - Extraction demand: each active selector adds an (subject type × domain include) pair beside

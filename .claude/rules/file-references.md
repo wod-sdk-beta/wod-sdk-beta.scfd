@@ -61,11 +61,11 @@
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
-| `to-extract/eca/packages/Aggregates` | the packable ECA aggregates (`WoD.Sdk.Beta.Be.Eca.Aggregates`): the content publisher entities; references Eca.Abstractions |
-| `to-extract/omd/packages/Abstractions` | the packable OMD contracts (`WoD.Sdk.Beta.Be.Omd.Abstractions`; lead doc `to-extract/omd/omd.md`): organizations, their typed `OrganizationKey` and the brands they carry |
-| `to-extract/ore/packages/Urls` | the ORE URL helpers (`WoD.Sdk.Beta.Be.Ore.Urls`, `UrlParts`; lead doc `to-extract/ore/ore.md`): not packed yet, used by ECA's category path parser |
+| `to-extract/eca/packages/Aggregates` | the not-yet-packed ECA aggregates (`WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract`): the content publisher entities; references Eca.Abstractions |
+| `to-extract/omd/packages/Abstractions` | the not-yet-packed OMD contracts (`WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract`; lead doc `to-extract/omd/omd.md`): organizations, their typed `OrganizationKey` and the brands they carry |
+| `to-extract/ore/packages/Urls` | the ORE URL helpers (`WoD.Sdk.Beta.Be.Ore.Urls.ToExtract`, `UrlParts`; lead doc `to-extract/ore/ore.md`): not packed yet, used by ECA's category path parser |
 | `to-extract/eca/packages/SocialMedia/*` | the packable social media contracts inside ECA (`WoD.Sdk.Beta.Be.Eca.SocialMedia.*`, one project per network; lead doc `to-extract/eca/packages/SocialMedia/social-media.md`) |
-| `to-extract/eca/packages/Abstractions` | the packable ECA contract (`WoD.Sdk.Beta.Be.Eca.Abstractions`), the base layer: the content publisher and content source specs, `ContentSourceKey`, the content source categories and their constants; no collection type |
+| `to-extract/eca/packages/Abstractions` | the not-yet-packed ECA contract (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`), the base layer: the content publisher and content source specs, `ContentSourceKey`, the content source categories and their constants; no collection type |
 | `sources/Collection` | the packable Scfd.Collection (`WoD.Sdk.Beta.Be.Scfd.Collection`), its own family after Sources: the fetching (robots, pacing, safety) and the collection brokers (`engineering/development/sources-family.md`) |
 | `sources/Collection.{Abstractions,Testing}` | the Collection family's contract (the readers, fetching, collection, rendering and challenge seams, the reading pace limits) and its test kit (`FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance`) |
 | `sources/Olx` | the packable OLX source (`Scfd.Sources.Olx`; `engineering/development/sources-family.md`) |

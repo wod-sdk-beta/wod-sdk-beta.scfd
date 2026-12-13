@@ -9,8 +9,8 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 
 ## Model processing per source
 
-A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the console's source settings
-or with `PUT api/post-sources/{id}` `{ "modelProcessing": "manual" }`:
+A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the source's package declaration (`PostSourceRegistration`);
+a run's own choice is the pipeline's AI mode:
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
 |---|---|---|---|
@@ -28,32 +28,28 @@ or with `PUT api/post-sources/{id}` `{ "modelProcessing": "manual" }`:
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
 - Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column then
   defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
-  `isAiAllowed` (true unless `off`); a client that sends only `isAiAllowed` sets `auto` or `off`, and `modelProcessing`
-  wins when both are sent — an update whose two switches disagree is refused. Only the mode is stored.
+  `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as `auto` or `off`, and `modelProcessing`
+  wins when both are present; no request changes a stored mode. Only the mode is stored.
 
-### Setting the mode from the host
+### Reading the mode from the host
 
-`sources processing` reads and sets the mode on the deployed host through Wheelhouse Run, with no listener and no
-operator token; it is the verb form of the `PUT` above, for any source of any tenant.
+`sources processing --list` reads the mode on the deployed host through Wheelhouse Run, with no listener and no
+operator token, for any source of any tenant. A source's mode is its declaration's.
 
 ```sh
 dotnet Scfd.Api.dll sources processing --list
-dotnet Scfd.Api.dll sources processing --source <id|family/handle> [--source …] --mode auto
-dotnet Scfd.Api.dll sources processing --publisher "Afisha Uzbekistan" --mode manual
+dotnet Scfd.Api.dll sources processing --list --source <id|family/handle> [--source …]
+dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
 ```
 
 - A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **publisher** is a post publisher's name
   (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is set
   once.
 - A `family/handle` that matches sources of several families is refused with their ids; name one by id.
-- Setting prints one line per source on stdout, `<id> <family/handle> <old> -> <new>`; a source already in the mode
-  reads `auto -> auto` and is not written. `--list` prints `<id> <family/handle> <mode>` for the sources selected, or for
-  every source with no selector, and writes nothing.
-- Every selector resolves before any write: an unknown source, an unknown or empty publisher, an ambiguous
-  `family/handle` or an unknown tenant refuses the call (exit `1`) with nothing changed; bad usage exits `2`.
-- Ocharo's own sources switch through `ocharo setup --publisher <publisher> --model-processing <mode>` instead
-  (`engineering/deployment/deployment.md` § Provisioning Ocharo on a target); a later setup without the option keeps
-  the mode.
+- `--list` prints `<id> <family/handle> <mode>` for the sources selected, or for every source with no selector, and
+  writes nothing.
+- Every selector resolves before anything prints: an unknown source, an unknown or empty publisher or an ambiguous
+  `family/handle` refuses the call (exit `1`); bad usage exits `2`.
 
 ## Shared AI on the host
 
