@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Unit tier of the pending core test kit pieces, with zero I/O beyond its own snapshot files: the members snapshot comparison and
+    the append-only enum conformance, run on a sample enum and failing on an unmarked one. It references the Testing.ToExtract project
+    only; the isolation guard rejects any SCFD reference (Directory.Build.targets).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The snapshot files AppendOnlyEnumConformance reads from the output directory. -->
+  <ItemGroup>
+    <None Update="**/Snapshots/*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

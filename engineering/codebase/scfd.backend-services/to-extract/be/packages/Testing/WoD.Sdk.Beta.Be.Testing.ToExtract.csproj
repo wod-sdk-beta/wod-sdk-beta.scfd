@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The pieces bound for the core test kit package WoD.Sdk.Beta.Be.Testing (repository wod-sdk-beta.be, folder src/Testing/Enums/):
+    the conformance every append-only enum's tests inherit (AppendOnlyEnumConformance<TEnum>), the members snapshot it compares
+    (AppendOnlyEnumSnapshot<TEnum>, AppendOnlyEnumSnapshotResult) and the snapshot file reader (SnapshotFile). The project is named
+    WoD.Sdk.Beta.Be.Testing.ToExtract, after core's Testing family (Testing.Data, Testing.Messaging); it cannot take the exact name
+    WoD.Sdk.Beta.Be.Testing, because SCFD's tests already reference the core test kit package of that name and two assemblies would
+    share one simple name. It is the final name, and extraction renames nothing because the namespace is already the target's. It references the pending kernel pieces (WoD.Sdk.Beta.Be.Abstractions.ToExtract, for
+    AppendOnlyAttribute and the retirement attributes) and xunit only, never an SCFD project or package (CheckBeTestingIsolation in
+    Directory.Build.targets). Bound for the core repository, so it lives under to-extract/be/ shaped as that repo will be; the ECA
+    test kit and the registries' tests reference it as a class library (wod-ws conventions/development/repo/structure/domain-structure.md
+    § To extract).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Testing.Enums</RootNamespace>
+    <Description>Append-only enum test kit bound for the core test kit: the conformance every append-only enum's tests inherit and the members snapshot it compares.</Description>
+    <IsPackable>false</IsPackable>
+    <!-- A test-helper library, not a test suite: it references xunit but ships no runner, so dotnet test skips it. -->
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+</Project>
