@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -10,7 +11,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -48,7 +49,7 @@ public sealed class MarketplaceProvisioner
     /// <param name="enableSchedules">Whether the capture and check cadences run.</param>
     /// <param name="keys">Whether to issue or rotate the consumer's key.</param>
     /// <param name="allowAi">The older switch that opens closed collected sources to <c>auto</c>.</param>
-    /// <param name="modelProcessing">The mode for the collected sources, or none to keep each as it is.</param>
+    /// <param name="modelProcessing">The declared mode for the collected sources, or none to keep each.</param>
     /// <param name="cancellationToken">The token that cancels setup.</param>
     /// <param name="siteKey">The one site to set up, as the catalog names an entry, or none for the profile.</param>
     /// <param name="recordCatalog">Whether setup stamps the catalog key and turns the entries on.</param>
@@ -206,13 +207,14 @@ public sealed class MarketplaceProvisioner
     {
         var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
         var source = FindPostSource(sources, site);
+        var spec = SpecOf(site);
 
         ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
 
         if (source is null)
         {
             var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
-            var publisher = publishers.FirstOrDefault(item => item.Key == site.Key)
+            _ = publishers.FirstOrDefault(item => item.Key == site.Key)
                 ?? Value(await declarations.DeclarePostPublisherAsync(new()
                 {
                     Key = new OrganizationKey(site.Key),
@@ -220,13 +222,7 @@ public sealed class MarketplaceProvisioner
                     Description = site.Description,
                     Logo = PostPublisherLogoResources.Load(site.Key),
                 }, cancellationToken));
-            source = Value(await declarations.DeclarePostSourceAsync(new()
-            {
-                Spec = SpecOf(site),
-                Permission = PermissionOf(site),
-                ModelProcessingModeType = requested ?? ModelProcessingModeType.Off,
-                RobotsPolicyType = RobotsPolicyType.Obey,
-            }, cancellationToken));
+            source = await DeclareAsync(spec, site, requested ?? ModelProcessingModeType.Off, isPaused: false, cancellationToken);
         }
 
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
@@ -240,17 +236,23 @@ public sealed class MarketplaceProvisioner
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
-        if (source.Name is not null && !setsMode)
-            return source;
-
-        return Value(await registry.UpdatePostSourceAsync(source.Id, new()
-        {
-            Name = source.Name is null ? site.Name : null,
-            ModelProcessingModeType = setsMode ? requested : null,
-        }, cancellationToken));
+        return setsMode && source.Key == spec.Key.Value
+            ? await DeclareAsync(spec, site, requested!.Value, source.Status == PostSourceStatus.Paused, cancellationToken)
+            : source;
     }
 
-    /// <summary>Finds the stored source of a site by its source key, else by host, read method and mode.</summary>
+    private async Task<PostSourceModel> DeclareAsync(ContentSourceSpec spec, MarketplaceSite site, ModelProcessingModeType mode, bool isPaused,
+        CancellationToken cancellationToken) =>
+        Value(await declarations.DeclarePostSourceAsync(new()
+        {
+            Spec = spec,
+            Permission = PermissionOf(site),
+            ModelProcessingModeType = mode,
+            IsPaused = isPaused,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+        }, cancellationToken));
+
+    /// <summary>Finds the stored source of a marketplace site.</summary>
     /// <param name="sources">The stored sources.</param>
     /// <param name="site">The marketplace site.</param>
     /// <returns>The source, or none when the site has none yet.</returns>
@@ -260,7 +262,7 @@ public sealed class MarketplaceProvisioner
         var spec = SpecOf(site);
 
         return all.FirstOrDefault(item => item.Key == spec.Key.Value)
-            ?? all.SingleOrDefault(item => item.Type == spec.Type && item.Url?.IdnHost == site.Host
+            ?? all.SingleOrDefault(item => item.Type == spec.PlatformInstanceType.ToPostSourceType() && item.Url?.IdnHost == site.Host
                 && (site.IsImportOnly ? item.Permission == PostSourcePermission.Restricted
                     : item.Permission != PostSourcePermission.Restricted && item.ReadMethod == site.ReadMethod));
     }
@@ -277,7 +279,7 @@ public sealed class MarketplaceProvisioner
         Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
         ContentPublisherKey = new OrganizationKey(site.Key),
         Name = site.Name,
-        Type = PostSourceType.Web,
+        PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri(site.IsImportOnly ? $"https://{site.Host}/import" : $"https://{site.Host}/"),
         ReadMethod = site.ReadMethod,
     };

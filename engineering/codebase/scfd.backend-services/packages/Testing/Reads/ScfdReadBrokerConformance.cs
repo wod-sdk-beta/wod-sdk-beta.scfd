@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Xunit;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Reads;
@@ -43,13 +43,12 @@ public abstract class ScfdReadBrokerConformance
         var hiddenPostSource = await RegisterPostSourceAsync("denied", PostSourcePermission.Denied);
         hiddenPostSource.PostPublisherId.Should().NotBe(source.PostPublisherId, "each site files under its own publisher");
         var publisher = (await Registry.ListPostPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.PostPublisherId);
-        (await Registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { Name = "Arts channel" })).ValueOrThrow();
 
         var directory = (await Broker.GetAllPostSources()).ValueOrThrow();
         var selected = directory.PostSources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
         selected.PostPublisherId.Should().Be(publisher.Id);
-        selected.Name.Should().Be("Arts channel");
+        selected.Name.Should().Be(source.Name);
         directory.PostPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
 
         var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.GetUtcNow());
@@ -63,7 +62,7 @@ public abstract class ScfdReadBrokerConformance
     private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
+            Spec = PostSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
             Permission = permission,
         })).ValueOrThrow();
 

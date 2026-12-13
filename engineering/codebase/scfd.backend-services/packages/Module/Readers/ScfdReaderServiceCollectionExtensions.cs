@@ -4,14 +4,14 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Registers the public readers and the generic direct-fetch adapters.</summary>
 public static class ScfdReaderServiceCollectionExtensions
 {
-    /// <summary>Registers sitemap, feed, calendar, JSON-LD event and plain-page readers in precedence order.</summary>
+    /// <summary>Registers the sitemap, feed, calendar, JSON-LD event and plain-page readers.</summary>
     /// <param name="services">The host's services; fetching is registered separately.</param>
     /// <returns>The same collection for chaining.</returns>
     public static IServiceCollection AddScfdReaders(this IServiceCollection services)
@@ -21,7 +21,7 @@ public static class ScfdReaderServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, IcsCaptureReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, JsonLdEventReader>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICaptureReader, PageCaptureReader>());
-        foreach (var readMethod in new[] { PostSourceReadMethod.Sitemap, PostSourceReadMethod.Page, PostSourceReadMethod.Feed })
+        foreach (var readMethod in new[] { ContentSourceReadMethod.Sitemap, ContentSourceReadMethod.Page, ContentSourceReadMethod.Feed })
         {
             var adapter = new GenericSourceAdapter(readMethod);
             // Generic fallbacks precede named adapters even when a hosting-startup plugin registered first.

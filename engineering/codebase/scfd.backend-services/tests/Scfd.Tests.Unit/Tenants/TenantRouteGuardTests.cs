@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Tenants;
 
@@ -83,7 +83,7 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
     {
-        Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
+        Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

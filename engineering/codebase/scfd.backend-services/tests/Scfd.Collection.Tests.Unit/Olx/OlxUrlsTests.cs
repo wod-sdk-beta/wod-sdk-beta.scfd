@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
@@ -10,7 +11,7 @@ public sealed class OlxUrlsTests
     public void Allows_ShouldAcceptEveryRouteOfTheExternalTree()
     {
         var reader = new OlxCaptureReader();
-        var routes = OlxCategories.Current.Routes.Values.ToList();
+        var routes = EnumRoutes<OlxExternalCategoryType>.Routes.Values.ToList();
 
         var refused = routes
             .Where(route => !reader.IsAllowed(new Uri(OlxConstants.WebsiteUrl, route)))

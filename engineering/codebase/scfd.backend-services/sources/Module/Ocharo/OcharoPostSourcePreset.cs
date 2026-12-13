@@ -1,4 +1,5 @@
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -12,7 +13,7 @@ public sealed record OcharoPostSourcePreset(string Key, string Name, IReadOnlyLi
     public PostSourceType Type { get; init; } = PostSourceType.Web;
 
     /// <summary>Gets the way the preset's sources are read.</summary>
-    public PostSourceReadMethod ReadMethod { get; init; } = PostSourceReadMethod.Page;
+    public ContentSourceReadMethod ReadMethod { get; init; } = ContentSourceReadMethod.Page;
 
     private static readonly IReadOnlyList<OcharoPostSourcePreset> Defaults = OcharoPostSourceRegistry.DefaultPresets();
 
@@ -21,5 +22,5 @@ public sealed record OcharoPostSourcePreset(string Key, string Name, IReadOnlyLi
 
     /// <summary>Gets the website source presets: the sites a reader serves by page or sitemap, not the feeds.</summary>
     public static IReadOnlyList<OcharoPostSourcePreset> All { get; } =
-        Defaults.Where(preset => preset.Type == PostSourceType.Web && preset.ReadMethod != PostSourceReadMethod.Feed).ToArray();
+        Defaults.Where(preset => preset.Type == PostSourceType.Web && preset.ReadMethod != ContentSourceReadMethod.Feed).ToArray();
 }

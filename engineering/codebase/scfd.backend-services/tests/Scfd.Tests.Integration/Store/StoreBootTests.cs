@@ -7,7 +7,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Store;
 
@@ -34,7 +35,7 @@ public sealed class StoreBootTests
             "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag",
             "059-publisher-snake-keys",
             "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage", "063-capture-retention",
-            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify");
+            "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories");
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
@@ -57,7 +58,7 @@ public sealed class StoreBootTests
         await using (var update = dataSource.CreateCommand($"UPDATE scfd.post_sources SET type = 'you_tube' WHERE id = '{registered.Id}'"))
             await update.ExecuteNonQueryAsync();
         var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
-        (read.Type, read.ReadMethod, read.Status).Should().Be((PostSourceType.YouTube, PostSourceReadMethod.Page, PostSourceStatus.Active));
+        (read.Type, read.ReadMethod, read.Status).Should().Be((PostSourceType.YouTube, ContentSourceReadMethod.Page, PostSourceStatus.Active));
 
         await using var command = dataSource.CreateCommand("SELECT type, status, read_method::text FROM scfd.post_sources WHERE type = $1");
         command.Parameters.Add(new NpgsqlParameter<PostSourceType> { TypedValue = PostSourceType.YouTube });
@@ -78,7 +79,7 @@ public sealed class StoreBootTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'scfd\\_migration\\_history%'"))
             .Should().Be(0, "public keeps only the migrator's history");
         (await host.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname = 'scfd' AND tablename NOT LIKE 'captures\\_%'"))
-            .Should().Be(61, "every SCFD table sits in the scfd schema beside a consumer's own");
+            .Should().Be(62, "every SCFD table sits in the scfd schema beside a consumer's own");
     }
 
     [Fact]
@@ -114,8 +115,8 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered)
-                               VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true) RETURNING id),
+            WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
+                               VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true, gen_random_uuid()) RETURNING id),
                  source AS (INSERT INTO scfd.post_sources (id, state_since, created_at, post_publisher_id,
                      permission, robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type, is_declared, key, name, type, url, read_method)
                             VALUES (gen_random_uuid(), now(), now(), (SELECT id FROM publisher),

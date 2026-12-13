@@ -1,10 +1,10 @@
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>The registered sets with nothing left out, for tests of a source the instance does not register.</summary>
+/// <summary>The registered sets with nothing left out.</summary>
 internal static class EverySource
 {
     /// <summary>Gets every Ocharo publisher and every channel type.</summary>

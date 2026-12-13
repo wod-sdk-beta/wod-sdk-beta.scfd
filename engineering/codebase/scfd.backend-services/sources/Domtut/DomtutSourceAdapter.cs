@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
@@ -22,7 +22,8 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
             { Key = "new-developments", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
-    public string Key => "domtut-uz";    /// <inheritdoc />
+    public string Key => "domtut-uz";
+    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
         return source.Type == PostSourceType.Web && source.Url is { } url && DomtutUrls.IsHost(url.IdnHost);

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -56,12 +57,16 @@ public sealed class ServiceAccessTests
                 ["Scfd:ServiceAccess:Audience"] = Audience,
                 ["Scfd:ServiceAccess:ClientGrantsJson"] = JsonSerializer.Serialize(grants),
             }),
-            ConfigureServicesHook = services => services.PostConfigure<JwtBearerOptions>("HarvestService", options =>
+            ConfigureServicesHook = services =>
             {
-                var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
-                configuration.SigningKeys.Add(key);
-                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
-            }),
+                services.AddFakeFiles();
+                services.PostConfigure<JwtBearerOptions>("HarvestService", options =>
+                {
+                    var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
+                    configuration.SigningKeys.Add(key);
+                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+                });
+            },
         };
 
         using var apiClient = api.CreateClient();

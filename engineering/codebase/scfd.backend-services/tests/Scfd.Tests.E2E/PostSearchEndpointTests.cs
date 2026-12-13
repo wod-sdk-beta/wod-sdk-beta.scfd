@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
 using System.Net.Http.Json;
@@ -28,7 +29,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
@@ -95,6 +96,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 })),
             ConfigureServicesHook = registrations =>
             {
+                registrations.AddFakeFiles();
                 registrations.AddSingleton<IAiModelCaller>(ranker);
             },
         };
@@ -189,6 +191,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         using var reader = realEstate.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", key);
@@ -305,6 +308,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         using var reader = realEstate.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", key);
@@ -451,14 +455,13 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var first = await RegisterAsync(services);
-        var registry = services.GetRequiredService<IRegistrationBroker>();
-        var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
-        var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         var publisher = (await services.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new ContentPublisherSpec
             { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("arts_publisher"), Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
-        (await registry.UpdatePostSourceAsync(first.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
-        (await registry.UpdatePostSourceAsync(second.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
+        var publisherKey = new OrganizationKey(publisher.Key);
+        var first = await RegisterAsync(services, publisherKey);
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var second = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50, publisherKey);
+        var third = await DeclarePostSourceAsync(registry, first.TenantId, authority: 50);
         await SaveAsync(services, first, "Art Bazaar", "Meet the woodcarvers from Kokand.");
         await SaveAsync(services, second, "Art Bazaar program", "Prints made by learners in the city museum.");
         await SaveAsync(services, third, "Textile art in Samarkand", "Visit the bazaar to see silk demonstrations.");
@@ -616,8 +619,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var services = scope.ServiceProvider;
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Watercolor workshop", "Learn to paint landscapes.");
-        (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
-            new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
+        (await PostSourceRunControls.SetAsync(services, work.PostSourceId, mode: ModelProcessingModeType.Off)).ValueOrThrow();
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var request = Request(work, "watercolor") with { PostSourceFilter = new() { IncludePostSourceIds = [work.PostSourceId] } };
 
@@ -656,8 +658,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests.Should().HaveCount(3);
         caller.Requests[^1].User.Should().StartWith("Question:");
 
-        (await services.GetRequiredService<IRegistrationBroker>().UpdatePostSourceAsync(work.PostSourceId,
-            new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
+        (await PostSourceRunControls.SetAsync(services, work.PostSourceId, mode: ModelProcessingModeType.Off)).ValueOrThrow();
         var insufficient = (await DataAsync(await SearchAsync(admin, request))).GetProperty("answer");
 
         insufficient.GetProperty("claims").GetArrayLength().Should().Be(0);
@@ -912,20 +913,20 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         }
     }
 
-    private static async Task<SearchPostSource> RegisterAsync(IServiceProvider services)
+    private static async Task<SearchPostSource> RegisterAsync(IServiceProvider services, OrganizationKey? publisherKey = null)
     {
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var slug = $"search-{Guid.NewGuid():N}";
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = "Search fixture" })).ValueOrThrow();
-        return await DeclarePostSourceAsync(registry, tenant.Id, authority: 50);
+        return await DeclarePostSourceAsync(registry, tenant.Id, authority: 50, publisherKey);
     }
 
-    private static async Task<SearchPostSource> DeclarePostSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority)
+    private static async Task<SearchPostSource> DeclarePostSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority, OrganizationKey? publisherKey = null)
     {
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
+            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(host) },
         })).ValueOrThrow();
 
         return new(tenantId, source.Id, $"https://{host}/events/post");

@@ -8,6 +8,7 @@
   -->
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" />
   </ItemGroup>
 
   <ItemGroup>

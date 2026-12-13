@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Posts;
 
@@ -30,18 +31,19 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal Guid PostSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
 
-    internal static async Task<PostHost> StartAsync()
+    internal static async Task<PostHost> StartAsync(string? publisher = null)
     {
         var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("posts");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        registration.AddFakeFiles();
         registration.AddScfdPosts().AddScfdDelivery();
         var provider = registration.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new PostHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.PostSourceId = await host.PostSourceAsync("mstar.uz");
+        host.PostSourceId = await host.PostSourceAsync("mstar.uz", publisher);
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             PostSourceId = host.PostSourceId,
@@ -51,10 +53,10 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         return host;
     }
 
-    internal async Task<Guid> PostSourceAsync(string handle) =>
+    internal async Task<Guid> PostSourceAsync(string handle, string? publisher = null) =>
         Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

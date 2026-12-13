@@ -7,7 +7,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.Unit.Extraction;
 

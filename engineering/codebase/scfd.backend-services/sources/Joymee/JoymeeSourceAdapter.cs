@@ -1,16 +1,16 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Declares Joymee's public Tashkent apartment rental search.</summary>
 public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public host serving the JSON catalog and listings.</summary>
+    /// <summary>Holds the public host serving the JSON catalog and listings.</summary>
     public const string Host = "api.joymee.uz";
-    /// <summary>The current Tashkent apartment rental catalog, sorted by newest.</summary>
+    /// <summary>Holds the current Tashkent apartment rental catalog, sorted by newest.</summary>
     public const string RentCatalog = "https://api.joymee.uz/api/v1/announcement/?deal_type=2&property_type=1&region=59&ordering=newest&page=1&perPagePlain=5";
     internal const string Path = "/api/v1/announcement/";
 

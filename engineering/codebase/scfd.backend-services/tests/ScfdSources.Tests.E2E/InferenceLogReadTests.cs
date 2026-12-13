@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
@@ -28,7 +29,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -223,7 +224,7 @@ public sealed class InferenceLogReadTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
         })).ValueOrThrow();
         var capture = new Capture
         {
@@ -304,6 +305,7 @@ public sealed class InferenceLogReadTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         return builder;
     }
 

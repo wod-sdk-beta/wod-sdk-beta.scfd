@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -9,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Catalog;
 
@@ -23,6 +24,7 @@ public sealed class PostSourceCatalogSectionsTests
         var adapter = new SectionAdapter();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);
+        services.AddFakeFiles();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("catalog-sections");
         await using var scope = provider.CreateAsyncScope();

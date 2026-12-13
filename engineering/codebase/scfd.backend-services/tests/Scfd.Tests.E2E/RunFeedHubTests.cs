@@ -99,7 +99,7 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         wrongScope.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    /// <summary>Builds a client that negotiates and then upgrades to WebSockets over the in-process host, sending <paramref name="key"/> in the key header.</summary>
+    /// <summary>Builds a WebSocket client over the in-process host, sending <paramref name="key"/>.</summary>
     /// <param name="key">The key sent in the <c>X-Api-Key</c> header, or none.</param>
     /// <param name="urlKey">A key put in the URL query instead, to show the host does not read it.</param>
     private HubConnection Connect(string? key, string? urlKey = null)

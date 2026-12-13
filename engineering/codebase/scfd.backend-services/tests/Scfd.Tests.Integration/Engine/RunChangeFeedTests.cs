@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Checks the run change feed over PostgreSQL: the trigger's notifications, commit and rollback, and a lost listener.</summary>
+/// <summary>Checks the run change feed over PostgreSQL: notifications, commit and rollback, and a lost listener.</summary>
 public sealed class RunChangeFeedTests
 {
     private static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
@@ -158,7 +158,7 @@ public sealed class RunChangeFeedTests
         await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Holds a migrated store with a pipeline, the feed listening on it and a subscriber collecting what it yields.</summary>
+    /// <summary>Holds a migrated store, a pipeline, the feed listening on it and a subscriber collecting its changes.</summary>
     private sealed class Lane : IAsyncDisposable
     {
         private readonly PostgresRunChangeFeed feed;

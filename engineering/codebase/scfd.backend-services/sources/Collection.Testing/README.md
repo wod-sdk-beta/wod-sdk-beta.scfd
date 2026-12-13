@@ -18,7 +18,10 @@ public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 - `FakeBrowserRenderer` answers each registered URL with its rendered HTML, or every render with one failure.
 - `SourceCollectionBrokerConformance` checks the key, the request validation, a catalog page, an ad, and the mapping of
   `Gone`, `RobotsDisallowed`, `RateLimited` and `HttpError` to the kernel's error types and to a typed `SourceFailure`
-  with its group.
+  with its group. A category request of another registry's enums, or one beside a URL, must fail validation.
+- `RetiredCategoryRequest` and `RetiredCategorySuccessorPage`: a registry that retired a category with a live successor
+  names a request for it and the successor's first page; the read must land on that page, not the retired route. Both
+  default to null, and the case then checks nothing.
 - `ItemUrl` is the URL of the ad the fixtures answer: a gone ad named by that URL must fail `NotFound`, outcome `Gone`.
 
 ## Reader notes

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,7 @@ public sealed class PostSourceCatalogImportTests
         string connectionString = await PostSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();

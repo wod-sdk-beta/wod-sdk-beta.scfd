@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -33,6 +34,7 @@ public sealed class OcharoPipelineTests
         string connectionString = await PostSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
@@ -101,6 +103,7 @@ public sealed class OcharoPipelineTests
         string connectionString = await PostSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();

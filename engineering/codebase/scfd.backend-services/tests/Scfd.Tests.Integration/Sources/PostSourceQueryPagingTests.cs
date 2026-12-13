@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -18,7 +18,7 @@ public sealed class PostSourceQueryPagingTests
     private const string Handle = "events.example";
     private static readonly DateTimeOffset DayOne = new(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
 
-    /// <summary>The SQL twin of the passes' content hash: SHA-256 of title, unit separator, text.</summary>
+    /// <summary>Holds the SQL twin of the passes' content hash: SHA-256 of title, unit separator, text.</summary>
     private const string Hash = "sha256(convert_to(COALESCE(p.base->>'title','') || chr(31) || COALESCE(p.base->>'text',''),'UTF8'))";
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class PostSourceQueryPagingTests
     {
         var source = PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
         PostSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {

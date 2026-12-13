@@ -24,7 +24,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Tests.E2E.Contract;
 

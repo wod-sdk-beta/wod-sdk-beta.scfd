@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -162,6 +163,7 @@ public sealed class PostSourceCatalogTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();

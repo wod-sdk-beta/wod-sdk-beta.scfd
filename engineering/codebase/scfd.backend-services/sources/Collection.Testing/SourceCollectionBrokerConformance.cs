@@ -1,8 +1,7 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
@@ -26,6 +25,13 @@ public abstract class SourceCollectionBrokerConformance
     /// <summary>Gets the URL of the ad the fixtures answer.</summary>
     protected abstract Uri ItemUrl { get; }
 
+    /// <summary>Gets a catalog request for a retired external category that has a live successor.</summary>
+    /// <remarks>Null when no category was retired with a successor; the case then checks nothing.</remarks>
+    protected virtual SourceGetAllRequest? RetiredCategoryRequest => null;
+
+    /// <summary>Gets the first catalog page of the successor's route, which the fixtures answer with at least one ad.</summary>
+    protected virtual Uri? RetiredCategorySuccessorPage => null;
+
     /// <summary>Makes every later read of the broker answer one outcome.</summary>
     /// <param name="outcome">The outcome to answer: gone, robots-disallowed, rate-limited or an HTTP error.</param>
     /// <param name="retryAfter">The host's wait, for a rate limit.</param>
@@ -35,7 +41,7 @@ public abstract class SourceCollectionBrokerConformance
     [Fact]
     public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
     {
-        ContentSourceKey.IsValid(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
+        StringKeys.IsValid<ContentSourceKey>(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
         Enum.IsDefined(Broker.ModeType).Should().BeTrue();
     }
 
@@ -62,9 +68,9 @@ public abstract class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenBothCategoryAndUrlAreSet()
     {
-        var request = new SourceGetAllRequest
+        var request = new SourceGetAllRequest<ForeignCategoryType, ForeignCategoryType>
         {
-            Category = new ContentSourceCategoryRefModel(new ContentSourceKey(Broker.SourceKey), ContentSourceCategoryLayerType.External, "Any"), Url = new Uri("https://example.invalid/"),
+            ExternalCategory = ForeignCategoryType.RealEstate, Url = new Uri("https://example.invalid/"),
         };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
@@ -74,9 +80,22 @@ public abstract class SourceCollectionBrokerConformance
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheCategoryBelongsToAnotherRegistry()
     {
-        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey("another-registry"), ContentSourceCategoryLayerType.Internal, "RealEstate") };
+        var request = new SourceGetAllRequest<ForeignCategoryType, ForeignCategoryType> { InternalCategory = ForeignCategoryType.RealEstate };
 
         Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
+    }
+
+    /// <summary>A retired category reads its live successor's route, not its own dead one.</summary>
+    [Fact]
+    public async Task GetAll_ShouldReadTheSuccessorsRoute_WhenTheCategoryIsRetired()
+    {
+        if (RetiredCategoryRequest is not { } request || RetiredCategorySuccessorPage is not { } successor)
+            return;
+
+        var page = Value(await Broker.GetAllAsync(request));
+
+        page.RequestUrl.Should().Be(successor);
+        page.Items.Should().NotBeEmpty();
     }
 
     /// <summary>A cursor the broker did not give out fails validation.</summary>
@@ -144,6 +163,13 @@ public abstract class SourceCollectionBrokerConformance
 
         error.Type.Should().Be(AppErrorType.NotFound);
         SourceCollectionErrors.Outcome(error).Should().Be(FetchOutcomeType.Gone);
+    }
+
+    /// <summary>Refers to a category of a registry no broker under test reads.</summary>
+    private enum ForeignCategoryType
+    {
+        /// <summary>A category any registry might name.</summary>
+        RealEstate,
     }
 
     /// <summary>Reads a success.</summary>

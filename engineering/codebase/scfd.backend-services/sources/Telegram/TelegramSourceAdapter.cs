@@ -5,12 +5,12 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Declares the bounded read of one public Telegram channel's web preview, one source per channel.</summary>
-/// <remarks>Every channel source shares one host key, so the engine paces all of them through one lane.</remarks>
+/// <remarks>Every channel source shares one host key, so all of them queue through one lane.</remarks>
 public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourcePipelineValidator, IPostSourceRunLimitsResolver
 {
     /// <summary>The stable private reader key.</summary>

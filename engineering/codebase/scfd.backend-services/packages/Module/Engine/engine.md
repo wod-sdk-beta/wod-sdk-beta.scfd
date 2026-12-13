@@ -21,6 +21,15 @@ calls the adapter's brokers.
 - Adapters register in code (`AddScfdBroker<T>()`); named-source brokers come from `sources/`, registered by
   `Scfd.Api`.
 
+## Adapter selection
+
+- the engine, the run reads and every other caller that needs a source's adapter take the last registered `ISourceAdapter`
+  whose `CanServe` is true for the source (`LastOrDefault`); no specificity is computed, so registration order is the rule
+- `AddScfdReaders` inserts the three generic adapters at the head of the registrations, so a named adapter that serves the
+  same source always wins over a generic one; between two named adapters the later registration shadows the earlier
+- a source no adapter serves plans no steps, so no run is available for it
+- `SourceAdapterConformance` fails an adapter that a later registered one shadows for any of its samples
+
 ## Execution
 
 - `AddScfdEngine` registers `IRunBroker` and `ScfdEngine`; `AddScfdWorker` explicitly starts the polling worker.
@@ -165,8 +174,8 @@ calls the adapter's brokers.
 - `PostgresRunChangeFeed` holds one `LISTEN` connection per process, taken from the keyed data source, and waits on it. After a quiet
   `PingInterval` (30 s) it checks the connection. When the connection fails it waits `ReconnectDelay` (2 s, on the host's `TimeProvider`),
   listens again and emits one `RunChange.Resync` to every subscriber, since notifications sent in the gap are lost. `AddScfdRunChangeFeed()` registers it and starts it with the
-  host; only a host that serves the hub calls it.
-- Hosting's `ScfdHub` (`/hubs/scfd`) and `RunChangeBroadcaster` send the feed to every connected console. A run's first change in a 500 ms
+  host; only a host that serves the hub calls it. A write before the listener first holds its `LISTEN` is not seen; the listener's ready task completes once it does.
+- Hosting's `ScfdHub` (`/hubs/scfd`) and `RunChangeBroadcaster` send the feed to every connected console, since any caller allowed to connect may read every run over REST. A run's first change in a 500 ms
   window goes out at once as `RunChanged`; its later changes in that window coalesce to the latest, which goes out when the window closes
   and counts as that run's first send of the next window. A resync (the listener reconnected, a subscriber overflowed, or the broadcaster
   restarted) clears what was gathered and goes out first as `RunsResync`, once per window. The window and the restart wait run on the host's

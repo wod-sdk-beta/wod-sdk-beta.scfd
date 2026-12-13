@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Registration;
@@ -35,6 +36,7 @@ public sealed class RunClientFixture : IAsyncLifetime
                 ["Scfd:Worker:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         var server = host.Server;
         var services = new ServiceCollection().AddLogging();

@@ -7,11 +7,11 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
-/// <summary>The registry's pure rules; store-backed rules are conformance's.</summary>
+/// <summary>The registry's pure rules.</summary>
 public sealed class RegistrationRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
@@ -397,66 +397,12 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void ValidateCapabilityPolicy_ShouldFail_WhenACapIsNegativeOrALaneMalformed()
-    {
-        RegistrationRules.ValidateCapabilityPolicy(new CapabilityPolicy { MonthUsd = -1 }).Should().NotBeNull();
-        RegistrationRules.ValidateCapabilityPolicy(new CapabilityPolicy { Defaults = new StepCapabilityPolicy { MaxUsdPerMonth = -1 } })
-            .Should().NotBeNull();
-        RegistrationRules.ValidateCapabilityPolicy(new CapabilityPolicy
-        {
-            Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "Lane One" } },
-        }).Should().NotBeNull();
-        RegistrationRules.ValidateCapabilityPolicy(new CapabilityPolicy
-        {
-            Defaults = new StepCapabilityPolicy { MaxUsdPerMonth = 10 },
-            Steps = new Dictionary<string, StepCapabilityPolicy> { ["contact"] = new() { Lane = "contact", MaxUsdPerMonth = 3 } },
-            MonthUsd = 30,
-        }).Should().BeNull();
-    }
-
-    [Fact]
     public void PublisherNotDeclared_ShouldNameThePostSourceTheRuleAndTheKey()
     {
         var error = RegistrationRules.PublisherNotDeclared("anons_telegram", "anons");
 
         error.Type.Should().Be(AppErrorType.NotFound);
         error.Message.Should().Contain("post source 'anons_telegram'").And.Contain("'publisher-naming'").And.Contain("the key 'anons'");
-    }
-
-    [Fact]
-    public void ValidateDeclaredPostSource_ShouldSayPostSource_WhenTheRobotsPolicyIsNotObey()
-    {
-        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { RobotsPolicyType = RobotsPolicyType.Ignore });
-
-        error!.Message.Should().Contain("The post source 'olx_uz_source'").And.Contain("A declared post source reads inside robots.txt");
-    }
-
-    [Fact]
-    public void ValidateDeclaredPostSource_ShouldNameTheSourceAndTheRobotsIgnoreRule_WhenTheDeclarationIgnoresRobots()
-    {
-        var error = RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource() with { RobotsPolicyType = RobotsPolicyType.Ignore });
-
-        error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'robots-ignore'");
-    }
-
-    [Fact]
-    public void ValidateDeclaredPostSource_ShouldNameTheSourceAndTheCapabilityPolicyRule_WhenThePolicyIsMalformed()
-    {
-        var declaration = DeclaredPostSource() with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } };
-
-        var error = RegistrationRules.ValidateDeclaredPostSource(declaration);
-
-        error!.Type.Should().Be(AppErrorType.Validation);
-        error.Message.Should().Contain("'olx_uz_source'").And.Contain("'capability-policy'").And.Contain("monthly cap");
-    }
-
-    [Fact]
-    public void ValidateDeclaredPostSource_ShouldPass_WhenThePublisherIsNamedRobotsAreObeyedAndThePolicyIsWellFormed()
-    {
-        RegistrationRules.ValidateDeclaredPostSource(DeclaredPostSource()).Should().BeNull();
-        RegistrationRules.ValidateDeclaredPostSource(
-            DeclaredPostSource() with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30 } }).Should().BeNull();
     }
 
     [Fact]
@@ -473,9 +419,4 @@ public sealed class RegistrationRulesTests
     {
         PipelineRules.InitialState(permission).Should().Be(expected);
     }
-
-    private static PostSourceRegistration DeclaredPostSource() => new()
-    {
-        Spec = PostSourceSpecs.Web("olx.uz", PostSourceReadMethod.Sitemap),
-    };
 }

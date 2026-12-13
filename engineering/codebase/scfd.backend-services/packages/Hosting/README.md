@@ -26,6 +26,9 @@ over generic defaults.
   serves.
 - The connection string is `DB_CONNECTION`, which wins over `DatabaseSettings:ConnectionString`.
 - A deployed host verifies the migration levels and the store at startup; a local run migrates the store.
+- Declaring a publisher uploads its logo to Files, so `Configure` binds the Files client (`WoD.Sdk.Beta.Be.Files.Client`)
+  from `Scfd:Assets:Files` (`BaseAddress`, and `ApiKey` or `Identity`). A host with no Files binding is refused at startup;
+  a test host calls `AddFakeFiles()` from `WoD.Sdk.Beta.Be.Files.Testing`.
 
 ## Access policies
 

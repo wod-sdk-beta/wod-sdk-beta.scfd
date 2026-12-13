@@ -4,8 +4,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
@@ -53,21 +51,6 @@ public sealed class MarketplacePostPublisherRuleTests
                 publishers[source.PostPublisherId].Key.Should().Be(site.Key);
             }
         }
-    }
-
-    [Fact]
-    public async Task Setup_never_replaces_the_publisher_a_source_has()
-    {
-        var registry = new FakeRegistrationBroker();
-        var provisioner = Provisioner(registry);
-        Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-        var olx = Value(await registry.ListPostSourcesAsync()).Single(source => source.Url?.IdnHost == MarketplaceSite.Olx.Host);
-
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("operators_own_publisher"), Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
-        Value(await registry.UpdatePostSourceAsync(olx.Id, new() { PostPublisherId = operatorPublisher.Id }));
-        Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
-
-        Value(await registry.GetPostSourceAsync(olx.Id)).PostPublisherId.Should().Be(operatorPublisher.Id, "setup never overwrites a publisher");
     }
 
     /// <summary>Lists the searches whose site declares no usable publisher, as <c>profile/search (site)</c>.</summary>

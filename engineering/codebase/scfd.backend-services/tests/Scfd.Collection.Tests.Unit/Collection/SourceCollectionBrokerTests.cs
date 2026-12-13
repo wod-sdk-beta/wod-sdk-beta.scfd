@@ -2,9 +2,6 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -24,7 +21,7 @@ public sealed class SourceCollectionBrokerTests
         pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}\nnext https://www.test.uz/a?page=2")
             .Page(new Uri("https://www.test.uz/a?page=2"), $"item {TestRegistry.Ad("2")}\nnext https://www.test.uz/a?page=2")
             .Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("3")}");
-        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey(TestRegistry.Key), ContentSourceCategoryLayerType.Internal, "two-routes") };
+        SourceGetAllRequest request = new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing };
         var seen = new List<string>();
 
         for (int page = 0; page < 5; page++)
@@ -66,9 +63,66 @@ public sealed class SourceCollectionBrokerTests
     [Fact]
     public async Task GetAll_ShouldFailValidation_WhenTheRegistryHasNoCategoryTree()
     {
-        var request = new SourceGetAllRequest { Category = new ContentSourceCategoryRefModel(new ContentSourceKey(TestRegistry.Key), ContentSourceCategoryLayerType.External, "flats") };
+        var broker = new UrlOnlyBroker(new StaticPageCollector(pages));
 
-        Error(await Broker.GetAllAsync(request)).Type.Should().Be(AppErrorType.Validation);
+        var error = Error(await broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = TestExternalCategoryType.Flats }));
+
+        error.Type.Should().Be(AppErrorType.Validation);
+        pages.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(TestExternalCategoryType.Flats, "https://www.test.uz/a/")]
+    [InlineData(TestExternalCategoryType.Rooms, "https://www.test.uz/b/")]
+    [InlineData(TestExternalCategoryType.Studios, "https://www.test.uz/b/")]
+    public async Task GetAll_ShouldReadTheRoutesOfTheLiveMembersAnExternalCategoryStandsFor(TestExternalCategoryType category, string route)
+    {
+        pages.Page(new Uri(route), $"item {TestRegistry.Ad("1")}");
+
+        var page = Value(await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = category }));
+
+        page.RequestUrl.AbsoluteUri.Should().Be(route);
+        page.IsComplete.Should().BeTrue();
+        pages.Requests.Select(sent => sent.Uri.AbsoluteUri).Should().Equal(route);
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldReadEveryLiveRouteAnInternalCategoryCovers_AndSkipItsRetiredOnes()
+    {
+        pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}").Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("2")}");
+
+        var first = Value(await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing }));
+        var second = Value(await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing, Cursor = first.Next }));
+
+        first.RequestUrl.Should().Be(TestRegistry.RouteA);
+        second.RequestUrl.Should().Be(TestRegistry.RouteB);
+        second.Next.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldReadNothing_WhenTheExternalCategoryIsRetiredWithNoLiveSuccessor()
+    {
+        var error = Error(await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = TestExternalCategoryType.Lofts }));
+        var inner = Error(await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Lofts }));
+
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.Message.Should().Be($"{TestRegistry.Key} has no catalog route for this request.");
+        inner.Message.Should().Be(error.Message, "an internal category whose routes are all retired reads nothing the same way");
+        pages.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData((TestExternalCategoryType)99, null, "test_registry has no external category 99.")]
+    [InlineData(null, (TestInternalCategoryType)99, "test_registry has no internal category 99.")]
+    [InlineData(TestExternalCategoryType.Flats, TestInternalCategoryType.Housing, "A catalog read takes one category: ExternalCategory or InternalCategory, not both.")]
+    public async Task GetAll_ShouldFailValidation_WhenTheMembersNameNoSingleCategory(
+        TestExternalCategoryType? external, TestInternalCategoryType? inner, string message)
+    {
+        var error = Error(await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = external, InternalCategory = inner }));
+
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.Message.Should().Be(message);
+        pages.Requests.Should().BeEmpty();
     }
 
     [Fact]
@@ -109,7 +163,7 @@ public sealed class SourceCollectionBrokerTests
         var item = Value(await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = TestRegistry.Ad("7") }));
 
         item.Capture.ExternalKey.Should().Be("7");
-        item.ExternalCategory.Should().BeNull();
+        item.Should().BeOfType<SourceCollectionItem>("a registry without categories places the ad in none");
         item.ResourceUsage.Requests.Should().Be(1);
         pages.Requests.Should().ContainSingle().Which.HtmlPrefixPolicy.Should().BeNull();
     }
@@ -179,6 +233,15 @@ public sealed class SourceCollectionBrokerTests
     {
         SourceCollectionErrors.Failure(Error(await Broker.GetAllAsync(new SourceGetAllRequest()))).Should().BeNull();
         SourceCollectionErrors.Failure(Error(await Broker.GetByIdAsync(new SourceGetByIdRequest()))).Should().BeNull();
+    }
+
+    private sealed class UrlOnlyBroker(StaticPageCollector collector) : StaticSourceCollectionBroker(collector)
+    {
+        public override string SourceKey => TestRegistry.Key;
+
+        protected override IReadOnlyList<ICaptureReader> Readers { get; } = [new LineReader()];
+
+        protected override IReadOnlyCollection<string> Hosts => TestRegistry.Hosts;
     }
 
     private sealed class AnsweringFetcher(FetchResponse response) : IPageFetcher

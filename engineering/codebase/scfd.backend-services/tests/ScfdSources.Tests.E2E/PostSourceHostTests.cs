@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -12,7 +14,8 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
 
 namespace ScfdSources.Tests.E2E;
@@ -40,6 +43,7 @@ public sealed class PostSourceHostTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         await using var host = builder.Build();
         await host.ConfigureAsync();
@@ -51,7 +55,7 @@ public sealed class PostSourceHostTests
         var declarer = new HostSourceDeclarer(host.Services);
         var registration = new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.afisha.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("afisha.uz") },
+            Spec = PostSourceSpecs.Web("www.afisha.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("afisha.uz") },
             RobotsPolicyType = RobotsPolicyType.Obey,
         };
         string afisha = (await declarer.DeclarePostSourceAsync(registration)).ValueOrThrow().Id.ToString();
@@ -62,7 +66,7 @@ public sealed class PostSourceHostTests
             .Should().BeFalse();
 
         string listing = (await declarer.DeclarePostSourceAsync(
-            registration with { Spec = (PostSourceSpecs.Web("olx.uz") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo"), ContentPublisherKey = registration.Spec.ContentPublisherKey }) })).ValueOrThrow().Id.ToString();
+            registration with { Spec = (PostSourceSpecs.Web("olx.uz") with { PlatformInstanceType = PlatformInstanceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo"), ContentPublisherKey = registration.Spec.ContentPublisherKey }) })).ValueOrThrow().Id.ToString();
 
         (await Data(await client.GetAsync($"/api/post-sources/{listing}/capabilities"))).GetProperty("configuration")
             .GetProperty("readinessType").GetString().Should().Be("unavailable");
@@ -94,7 +98,11 @@ public sealed class PostSourceHostTests
                 ["Scfd:Instagram:AccessToken"] = "synthetic-provider-token-must-stay-private",
             }),
        
-            ConfigureServicesHook = services => services.AddEveryRegisteredSource(),
+            ConfigureServicesHook = services =>
+            {
+                services.AddFakeFiles();
+                services.AddEveryRegisteredSource();
+            },
         };
         using HttpClient anonymous = host.CreateClient();
         (await anonymous.GetAsync("/api/system/status")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -168,6 +176,7 @@ public sealed class PostSourceHostTests
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         using HttpClient client = host.CreateClient();
         using HttpResponseMessage page = await client.GetAsync("/");

@@ -36,7 +36,7 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
 
         var keys = request.ShouldRotateKey ? MarketplaceKeyActionType.Rotate : request.ShouldIssueKey ? MarketplaceKeyActionType.Issue : MarketplaceKeyActionType.None;
 
-        return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, request.IsAiAllowed, request.ModelProcessingModeType, cancellationToken)).ToAppResult();
+        return (await provisioner.EnsureAsync(found, request.ShouldEnableSchedules, keys, cancellationToken: cancellationToken)).ToAppResult();
     }
 
     /// <inheritdoc />

@@ -1,14 +1,14 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Caex;
 
 /// <summary>Collects the explicitly dated events in the public CAEx calendar.</summary>
 public sealed class CaexSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The stable private reader key.</summary>
+    /// <summary>Holds the adapter's stable key.</summary>
     public const string AdapterKey = "caex-uz";
 
     internal const string Host = "caexuzbekistan.com";

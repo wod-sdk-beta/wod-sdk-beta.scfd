@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -38,6 +39,7 @@ public sealed class ModuleHost : IAsyncDisposable
             options.ConnectionString = connectionString;
             options.OperatorApiKey = operatorKey;
         });
+        services.AddFakeFiles();
         services.AddScfdApiKeys();
         return new ModuleHost(services.BuildServiceProvider(validateScopes: true), connectionString, clock);
     }

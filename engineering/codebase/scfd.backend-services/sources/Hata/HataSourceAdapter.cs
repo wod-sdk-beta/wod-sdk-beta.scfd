@@ -1,19 +1,19 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares HATA's public Tashkent long-term apartment rental search.</summary>
 public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public HATA listing host.</summary>
+    /// <summary>Holds the public HATA listing host.</summary>
     public const string Host = "hata.uz";
 
     internal const string CatalogPath = "/listings/rent/flats/tashkent";
 
-    /// <summary>The first page of HATA's Tashkent apartment rental catalog.</summary>
+    /// <summary>Holds the first page of HATA's Tashkent apartment rental catalog.</summary>
     public const string RentCatalog = "https://" + Host + CatalogPath;
 
     /// <inheritdoc />

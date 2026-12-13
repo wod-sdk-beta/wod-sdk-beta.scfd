@@ -1,4 +1,5 @@
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -21,7 +22,7 @@ public sealed record PostSourceOverviewModel
     public required Uri Url { get; init; }
 
     /// <summary>Gets the way the source is read.</summary>
-    public required PostSourceReadMethod ReadMethod { get; init; }
+    public required ContentSourceReadMethod ReadMethod { get; init; }
 
     /// <summary>Gets the catalog entry the source was set up for; null for a source registered by hand.</summary>
     public string? CatalogKey { get; init; }

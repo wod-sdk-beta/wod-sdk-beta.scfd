@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -37,7 +37,7 @@ public sealed class PostSourceControlTests
         other = EngineHost.Data(await runs.SetPausedAsync(other.Id, true));
         var queued = EngineHost.Data(await runs.StartAsync(pipeline.Id));
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = true })).Status.Should().Be(PostSourceStatus.Paused);
+        EngineHost.Data(await PostSourceRunControls.SetAsync(host.Services, pipeline.PostSourceId, isPaused: true)).Status.Should().Be(PostSourceStatus.Paused);
         (await engine.QueueDueAsync()).Should().Be(0);
         (await host.ProcessAsync()).Should().BeFalse();
 
@@ -48,7 +48,7 @@ public sealed class PostSourceControlTests
         EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new() { IsPaused = false })).Status.Should().Be(PostSourceStatus.Active);
+        EngineHost.Data(await PostSourceRunControls.SetAsync(host.Services, pipeline.PostSourceId, isPaused: false)).Status.Should().Be(PostSourceStatus.Active);
         EngineHost.Data(await runs.StartAsync(pipeline.Id)).Id.Should().Be(queued.Id);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
         (await engine.QueueDueAsync()).Should().Be(1);
@@ -61,7 +61,7 @@ public sealed class PostSourceControlTests
         var registry = host.Registry;
         var source = EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Web("stage.example.test", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("stage.example.test") },
+            Spec = PostSourceSpecs.Web("stage.example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("stage.example.test") },
         })).Id;
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
@@ -90,7 +90,7 @@ public sealed class PostSourceControlTests
         after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostPreviewCapture);
         after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
+        EngineHost.Data(await PostSourceRunControls.SetAsync(host.Services, source, isPaused: true));
         var paused = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         paused.Status.Should().Be(PostSourceCollectionStatus.Idle);
@@ -101,18 +101,19 @@ public sealed class PostSourceControlTests
     [Theory]
     [InlineData("unavailable")]
     [InlineData("retired")]
-    public async Task MasterPause_ShouldNotOverridePostSourceAvailability(string state)
+    public async Task Redeclaration_ShouldNotOverridePostSourceAvailability(string state)
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).PostSourceId;
+        var declaration = new PostSourceRegistration
+        {
+            Spec = PostSourceSpecs.Web("state.example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("state.example.test") },
+        };
+        var source = EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(declaration)).Id;
         await host.ExecuteAsync("UPDATE scfd.post_sources SET status=@state::scfd.post_source_status WHERE id=@id", ("state", state), ("id", source));
 
-        var result = await registry.UpdatePostSourceAsync(source, new() { IsPaused = false });
-
-        result.Should().BeOfType<Result<PostSourceModel>.Failure>().Subject.Error.Type.Should().Be(AppErrorType.Conflict);
+        EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(declaration with { IsPaused = true })).Id.Should().Be(source);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_sources WHERE id=@id", ("id", source))).Should().Be(state);
     }
 }

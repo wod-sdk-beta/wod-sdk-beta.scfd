@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Collections.Concurrent;
@@ -30,7 +31,6 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoD.Sdk.Beta.Be.Integrations.Instagram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Instagram;
 
@@ -464,6 +464,7 @@ public sealed class InstagramPipelineTests
             var services = new ServiceCollection().AddLogging(builder => builder.AddProvider(logs))
                 .AddSingleton<TimeProvider>(clock);
             services.AddScfd().Configure(options => options.ConnectionString = database);
+            services.AddFakeFiles();
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             services.AddScfdEngine();

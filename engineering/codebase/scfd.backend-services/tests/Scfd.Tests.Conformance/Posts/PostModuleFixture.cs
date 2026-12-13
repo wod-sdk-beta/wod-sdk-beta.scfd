@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -17,6 +18,7 @@ public sealed class PostModuleFixture : IAsyncLifetime
         var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdReads();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");

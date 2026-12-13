@@ -3,11 +3,12 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using Npgsql.NameTranslation;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
-/// <summary>Maps the native enum types (054) on the data source and on EF, with one label translation.</summary>
+/// <summary>Maps the native enum types on the data source and on EF.</summary>
 internal static class ScfdEnumMappings
 {
     private const string Permission = "post_source_permission";
@@ -25,7 +26,7 @@ internal static class ScfdEnumMappings
         var builder = new NpgsqlDataSourceBuilder(connectionString);
         builder.MapEnum<PostSourcePermission>(Qualified(Permission), Labels);
         builder.MapEnum<PostSourceType>(Qualified(TypeName), Labels);
-        builder.MapEnum<PostSourceReadMethod>(Qualified(ReadMethodName), Labels);
+        builder.MapEnum<ContentSourceReadMethod>(Qualified(ReadMethodName), Labels);
         builder.MapEnum<RobotsPolicyType>(Qualified(RobotsPolicyTypeName), Labels);
         builder.MapEnum<PostSourceStatus>(Qualified(PostSourceStatusName), Labels);
         return builder.Build();
@@ -37,7 +38,7 @@ internal static class ScfdEnumMappings
     {
         npgsql.MapEnum<PostSourcePermission>(Permission, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<PostSourceType>(TypeName, ScfdDbContext.Schema, Labels);
-        npgsql.MapEnum<PostSourceReadMethod>(ReadMethodName, ScfdDbContext.Schema, Labels);
+        npgsql.MapEnum<ContentSourceReadMethod>(ReadMethodName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<RobotsPolicyType>(RobotsPolicyTypeName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<PostSourceStatus>(PostSourceStatusName, ScfdDbContext.Schema, Labels);
     }

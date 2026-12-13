@@ -18,8 +18,6 @@ public sealed class StageTuningTests
     private const string Host = "mstar.uz";
     private const string CatalogType = "application/x-fixture-catalog";
 
-    // ── Catalog walks ───────────────────────────────────────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task FullWalk_ShouldRestartAtTheEntryPage_ReadToTheLastPage_AndKeepKnownAdsCaptured()
     {
@@ -162,8 +160,6 @@ public sealed class StageTuningTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='pending'")).Should().Be(1);
     }
 
-    // ── Budgets ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task PostFollowUpCapture_ShouldCaptureItsWholeBatchOf100_UnderAPipelineRequestBudgetOf70()
     {
@@ -181,8 +177,6 @@ public sealed class StageTuningTests
         run.Status.Should().Be(RunStatus.Completed);
         run.Requests.Should().Be(100);
     }
-
-    // ── Empty and fast Post FollowUp Capture slots ────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ScheduledPostFollowUpCaptureSlot_ShouldInsertNoRunWhenNothingIsDue_AndStillAdvanceItsNextDueTime()
@@ -238,8 +232,6 @@ public sealed class StageTuningTests
         (slots[1] - slots[0]).Should().Be(TimeSpan.FromSeconds(15));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(2);
     }
-
-    // ── Claims ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ParallelRun_ShouldClaimThreeItemsOnOneHostLane_WhileADefaultRunBesideItClaimsItsOne()
@@ -324,8 +316,6 @@ public sealed class StageTuningTests
         (await Plans(plain.PipelineId, "post_follow_up_capture")).Should().HaveCount(2).And.OnlyContain(plan => plan.Requirements.Pace == null);
         (await Plans(plain.PipelineId, "post_preview_capture")).Should().OnlyContain(plan => plan.Requirements.Pace == null);
     }
-
-    // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private static Task<EngineHost> StartAsync() => EngineHost.StartAsync(services =>
         services.Insert(0, ServiceDescriptor.Singleton<ICaptureReader>(new CatalogReader())));

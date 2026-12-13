@@ -14,11 +14,11 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
 
-/// <summary>Reads the console's Sources area over the test kit's fakes, by the same rules as the module.</summary>
+/// <summary>Integrates an in-memory stand-in for the post source overview, over the test kit's fakes.</summary>
 /// <param name="registry">The registry fake that holds the sources, publishers and pipelines.</param>
 /// <param name="runs">The run fake that holds the runs and reading paces.</param>
 /// <param name="posts">The post fake that holds the links and revisions.</param>
@@ -339,11 +339,11 @@ public sealed class FakePostSourceOverviewBroker(
         if (pipeline.Status != PipelineStatus.Active || !PostSourceCollectionSelection.CanRead(source))
             return false;
 
-        var generic = source.Type == PostSourceType.Web && source.ReadMethod is PostSourceReadMethod.Sitemap or PostSourceReadMethod.Page or PostSourceReadMethod.Feed;
+        var generic = source.Type == PostSourceType.Web && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed;
         return stage switch
         {
             WorkType.PostFollowUpCapture => generic,
-            WorkType.PostPreviewCapture => source.Type == PostSourceType.Web && source.ReadMethod == PostSourceReadMethod.Sitemap && pipeline.Scope.Parameters.Count == 0
+            WorkType.PostPreviewCapture => source.Type == PostSourceType.Web && source.ReadMethod == ContentSourceReadMethod.Sitemap && pipeline.Scope.Parameters.Count == 0
                 && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
                     || string.Equals(pipeline.Scope.Url, $"https://{source.Url.IdnHost}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
             WorkType.PostContentProcessing => true,

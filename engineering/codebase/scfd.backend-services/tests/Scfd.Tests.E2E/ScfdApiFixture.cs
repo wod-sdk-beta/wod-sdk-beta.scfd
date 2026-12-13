@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net.Http.Headers;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
@@ -63,6 +64,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
             : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),
         ConfigureServicesHook = collection =>
         {
+            collection.AddFakeFiles();
             collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
             collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
             services?.Invoke(collection);
@@ -88,6 +90,6 @@ public sealed class ScfdApiFixture : IAsyncLifetime
 [CollectionDefinition(Name)]
 public sealed class ScfdApiCollection : ICollectionFixture<ScfdApiFixture>
 {
-    /// <summary>The collection name every E2E class joins.</summary>
+    /// <summary>Holds the name of the shared E2E collection.</summary>
     public const string Name = "harvest-api";
 }

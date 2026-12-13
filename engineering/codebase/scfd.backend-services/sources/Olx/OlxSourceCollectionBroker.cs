@@ -1,8 +1,7 @@
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Enums;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -41,7 +40,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     protected override TimeSpan? MinDelay => TimeSpan.FromSeconds(2);
 
     /// <inheritdoc />
-    /// <remarks>Read a category made with <c>ToRef()</c>, or a saved catalog URL; a region slug is optional.</remarks>
+    /// <remarks>Read a category member or a saved catalog URL; a region slug is optional.</remarks>
     public Task<Result<SourceCollectionPage>> GetAllAsync(OlxGetAllRequest request, CancellationToken cancellationToken = default) =>
         base.GetAllAsync(request, cancellationToken);
 
@@ -57,15 +56,18 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
                 : Result<IReadOnlyList<Uri>>.Ok([url]);
         }
 
-        var category = request.Category!; // the base passes exactly one of Category or Url
-        if (RoutesOf(category) is not { } routes)
-            return Invalid($"OLX has no {category.LayerType.ToString().ToLowerInvariant()} category {category.Key}.");
+        // An external member reads its live routes (CurrentOf); an internal one every live route it covers (RoutesFor).
+        var resolved = CategoryRoutes<OlxExternalCategoryType, OlxInternalCategoryType>(request);
+        if (resolved is Result<IReadOnlyList<string>>.Failure failure)
+            return Result<IReadOnlyList<Uri>>.Fail(failure.Error);
         if (request.Query is not null)
             return Invalid("A free-text query is not supported yet.");
         if (request.Region is { } region && !RegionSlug().IsMatch(region))
             return Invalid($"The region '{region}' is not an OLX region slug.");
 
         string area = request.Region is null ? string.Empty : request.Region + "/";
+
+        var routes = ((Result<IReadOnlyList<string>>.Success)resolved).Value;
 
         return Result<IReadOnlyList<Uri>>.Ok(routes.Select(route => new Uri(Origin + route + area + NewestFirst)).ToArray());
     }
@@ -76,39 +78,16 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
     /// <inheritdoc />
     protected override SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage)
     {
-        var item = base.Describe(capture, resourceUsage);
+        var category = OlxCaptureReader.CategoryOf(capture);
+        var inner = category is { } external
+            ? EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.CurrentTargetOf(external)
+            : null;
 
-        return OlxCaptureReader.CategoryOf(capture) is { } category
-            ? item with
-            {
-                ExternalCategory = category.ToRef(),
-                InternalCategory = OlxCategories.Current.InternalOf(category)?.ToRef(),
-            }
-            : item;
+        return new SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>(capture, category, inner, resourceUsage);
     }
 
     private static Result<IReadOnlyList<Uri>> Invalid(string message) =>
         Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest(message));
-
-    /// <summary>Gets the routes of a category ref: its own, or its subtree's for an internal one.</summary>
-    /// <returns>The routes; null when the key is not the name of a member of the layer's enum.</returns>
-    private static IReadOnlyList<string>? RoutesOf(ContentSourceCategoryRefModel category)
-    {
-        var categories = OlxCategories.Current;
-
-        return category.LayerType switch
-        {
-            ContentSourceCategoryLayerType.External when Member<OlxExternalCategoryType>(category.Key) is { } external => [categories.RouteOf(external)],
-            ContentSourceCategoryLayerType.Internal when Member<OlxInternalCategoryType>(category.Key) is { } inner => categories.RoutesFor(inner),
-            _ => null,
-        };
-    }
-
-    /// <summary>Reads a member of an enum by its exact name; a number, a list or another case names none.</summary>
-    private static T? Member<T>(string key) where T : struct, Enum =>
-        Enum.TryParse(key, ignoreCase: false, out T member) && string.Equals(Enum.GetName(member), key, StringComparison.Ordinal)
-            ? member
-            : null;
 
     [GeneratedRegex(@"^[a-z0-9]+([-_][a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex RegionSlug();

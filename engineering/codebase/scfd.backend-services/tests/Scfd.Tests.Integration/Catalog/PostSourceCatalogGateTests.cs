@@ -151,13 +151,13 @@ public sealed class PostSourceCatalogGateTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var source = await PostSourceOfAsync(scope, registration.PipelineId);
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { ModelProcessingModeType = ModelProcessingModeType.Manual }));
+        EngineHost.Data(await PostSourceRunControls.SetAsync(scope.ServiceProvider, source, mode: ModelProcessingModeType.Manual));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true));
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
-        EngineHost.Data(await registry.UpdatePostSourceAsync(source, new() { IsPaused = true }));
+        EngineHost.Data(await PostSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
         await host.ExecuteAsync("UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
         var broker = scope.ServiceProvider.GetRequiredService<PostSourceCatalogBroker>();

@@ -7,6 +7,7 @@
     <PackageReference Include="WoD.Sdk.Beta.Be" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Auth" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Client" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Client" />
     <ProjectReference Include="..\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
   </ItemGroup>
   <ItemGroup>

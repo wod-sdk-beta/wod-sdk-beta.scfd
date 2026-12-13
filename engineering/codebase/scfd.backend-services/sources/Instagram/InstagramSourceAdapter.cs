@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -66,10 +66,11 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
             PageSize = InstagramCollectionLimits.RequestSize, MaxPages = InstagramCollectionLimits.MaximumPages,
         } : limits;
 
-    /// <summary>The stable private adapter key.</summary>
+    /// <summary>Holds the adapter's stable key.</summary>
     public const string AdapterKey = "instagram-business-discovery";
     /// <inheritdoc />
-    public string Key => AdapterKey;    /// <inheritdoc />
+    public string Key => AdapterKey;
+    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram
         && (InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) || InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out _));
     /// <inheritdoc />

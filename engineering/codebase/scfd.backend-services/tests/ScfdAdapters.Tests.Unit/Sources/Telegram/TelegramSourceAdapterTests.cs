@@ -7,7 +7,8 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Telegram;
@@ -130,7 +131,7 @@ public sealed class TelegramSourceAdapterTests
     private static PostSourceModel PostSource(PostSourceType type, string url) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = type, Url = new Uri(url), ReadMethod = PostSourceReadMethod.Page,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = type, Url = new Uri(url), ReadMethod = ContentSourceReadMethod.Page,
         Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,

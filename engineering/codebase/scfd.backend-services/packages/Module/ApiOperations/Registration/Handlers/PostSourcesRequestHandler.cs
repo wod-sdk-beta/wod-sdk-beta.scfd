@@ -7,7 +7,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -16,20 +15,11 @@ using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class PostSourcesRequestHandler(IRegistrationBroker broker, PostSourceCapabilitiesResolver capabilities)
-    : ICommandHandler<UpdatePostSourceCommand, AppResult<PostSourceModel>>,
-        IQueryHandler<ListPostPublishersQuery, AppResult<IReadOnlyList<PostPublisherModel>>>,
+    : IQueryHandler<ListPostPublishersQuery, AppResult<IReadOnlyList<PostPublisherModel>>>,
         IQueryHandler<GetPostSourceQuery, AppResult<PostSourceModel>>,
         IQueryHandler<GetPostSourceCapabilitiesQuery, AppResult<PostSourceCapabilitiesModel>>,
         IQueryHandler<ListPostSourcesQuery, AppResult<IReadOnlyList<PostSourceModel>>>
 {
-    /// <inheritdoc />
-    public async ValueTask<AppResult<PostSourceModel>> HandleAsync(UpdatePostSourceCommand message, CancellationToken ct)
-    {
-        var (postSourceId, update) = message;
-
-        return (await broker.UpdatePostSourceAsync(postSourceId, update, ct)).ToAppResult();
-    }
-
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<PostPublisherModel>>> HandleAsync(ListPostPublishersQuery message, CancellationToken ct)
     {

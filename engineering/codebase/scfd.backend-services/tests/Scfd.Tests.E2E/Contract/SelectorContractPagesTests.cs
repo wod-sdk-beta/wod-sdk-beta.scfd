@@ -21,7 +21,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.E2E.Contract;
@@ -65,7 +65,7 @@ public sealed class SelectorContractPagesTests
         string postPublisherId = postPublisher.Id.ToString();
         string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(PostSourceHost, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = new OrganizationKey(postPublisher.Key) },
+            Spec = PostSourceSpecs.Web(PostSourceHost, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = new OrganizationKey(postPublisher.Key) },
         })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's schema and catalog over the publisher's fashion events.

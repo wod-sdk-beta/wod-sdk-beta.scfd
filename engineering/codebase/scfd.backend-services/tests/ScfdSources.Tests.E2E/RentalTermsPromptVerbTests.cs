@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -230,6 +231,7 @@ public sealed class RentalTermsPromptVerbTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         return builder.Build();
     }
 

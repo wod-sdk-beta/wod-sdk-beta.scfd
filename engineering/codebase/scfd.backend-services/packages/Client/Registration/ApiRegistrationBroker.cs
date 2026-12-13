@@ -54,10 +54,6 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<IReadOnlyList<PostSourceModel>>(HttpMethod.Get, RegistrationRouteConstants.PostSources, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default) =>
-        SendAsync<PostSourceModel>(HttpMethod.Put, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", update, cancellationToken);
-
-    /// <inheritdoc />
     public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<PostPublisherModel>>(HttpMethod.Get, PostSourceRouteConstants.PostPublishers, null, cancellationToken);
 

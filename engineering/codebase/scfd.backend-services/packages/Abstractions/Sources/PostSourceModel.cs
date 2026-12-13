@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -19,7 +20,7 @@ public sealed record PostSourceModel : IHasId<Guid>
     public required Uri Url { get; init; }
 
     /// <summary>Gets the way the source is read.</summary>
-    public required PostSourceReadMethod ReadMethod { get; init; }
+    public required ContentSourceReadMethod ReadMethod { get; init; }
 
     /// <summary>Gets the source's name.</summary>
     public required string Name { get; init; }

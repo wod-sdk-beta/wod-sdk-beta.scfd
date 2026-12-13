@@ -1,3 +1,5 @@
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -213,17 +215,15 @@ public sealed class SelectorDeliveryTests
     [Fact]
     public async Task Write_ShouldJudgePostSourcesPerLink_AndLetExcludeWin()
     {
-        await using var host = await PostHost.StartAsync();
-        var second = await host.PostSourceAsync("second.uz");
+        await using var host = await PostHost.StartAsync(publisher: "publishers");
+        var second = await host.PostSourceAsync("second.uz", "publishers");
         var third = await host.PostSourceAsync("third.uz");
-        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("publishers"), Name = "Publishers", Description = "Publishers the test declares." }));
-        foreach (var source in new[] { host.PostSourceId, second })
-            PostHost.Value(await host.Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { PostPublisherId = publisher.Id }));
+        var publisherId = await host.Registry.Declarer().PublisherIdAsync("publishers");
         var selector = Fashion with
         {
             PostSources = new SelectorPostSources
             {
-                Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id }],
+                Include = [new SelectorPostSourceRef { PostPublisherId = publisherId }],
                 Exclude = [new SelectorPostSourceRef { PostSourceId = second }],
             },
         };
@@ -428,16 +428,15 @@ public sealed class SelectorDeliveryTests
     [Fact]
     public async Task Pull_ShouldRenderMatchAndPayloadContext_ForSelectorEvents()
     {
-        await using var host = await PostHost.StartAsync();
-        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." }));
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
+        await using var host = await PostHost.StartAsync(publisher: "afisha");
+        var publisherId = await host.Registry.Declarer().PublisherIdAsync("afisha");
         var selector = Fashion with
         {
             PostSources = new SelectorPostSources
             {
                 Include =
                 [
-                    new SelectorPostSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorPostSourceRef { PostPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
                     new SelectorPostSourceRef { PostSourceId = host.PostSourceId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
                     new SelectorPostSourceRef { PipelineId = host.PipelineId, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],
@@ -556,6 +555,7 @@ public sealed class SelectorDeliveryTests
         foreach (var hook in hooks)
             services.AddSingleton(hook);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery();
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new HookScope(provider, provider.CreateAsyncScope());

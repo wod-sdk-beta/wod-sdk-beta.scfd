@@ -31,7 +31,7 @@ public static class ScfdHubServiceExtensions
     }
 
     /// <summary>Maps <see cref="ScfdHub"/> at <see cref="HubPath"/> behind the access every API caller passes.</summary>
-    /// <remarks>A key travels in the <c>X-Api-Key</c> header and a console in its session cookie; a key in the URL query is not read.</remarks>
+    /// <remarks>Send the key in the <c>X-Api-Key</c> header; a key in the URL query is not read.</remarks>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <returns>The hub's endpoint convention builder.</returns>
     public static HubEndpointConventionBuilder MapScfdRunHub(this IEndpointRouteBuilder endpoints)

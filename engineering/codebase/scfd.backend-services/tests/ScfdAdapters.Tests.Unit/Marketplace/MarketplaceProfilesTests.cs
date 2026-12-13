@@ -1,16 +1,16 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
 
@@ -31,18 +31,16 @@ public sealed class MarketplaceProfilesTests
             && site.Description.Length <= ContentPublisherConstants.MaxDescriptionLength);
     }
 
-    /// <summary>A marketplace source key, its publisher key plus <c>_website</c>, passes the validator.</summary>
+    /// <summary>A marketplace source key, its publisher key plus <c>_website</c>, passes the content source checks.</summary>
     [Fact]
     public void Sites_ShouldYieldWebsiteSourceKeysTheValidatorAccepts()
     {
-        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
-
         foreach (MarketplaceSite site in MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct())
         {
             var spec = MarketplaceProvisioner.SpecOf(site);
 
-            validator.Validate(spec).Should().BeNull($"site '{site.Key}' yields a valid source specification");
-            spec.Type.Should().Be(PostSourceType.Web, $"site '{site.Key}' is a web source");
+            ContentSourceSpecChecks.SpecValid(spec).Should().BeEmpty($"site '{site.Key}' yields a valid source specification");
+            spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Other, $"site '{site.Key}' is a web source");
             spec.ReadMethod.Should().Be(site.ReadMethod, $"site '{site.Key}' reads the way its profile says");
             spec.Url.AbsolutePath.Should().Be(site.IsImportOnly ? "/import" : "/", $"site '{site.Key}' keeps an import source apart from a collection source of its host");
             spec.Url.IdnHost.Should().Be(site.Host, $"site '{site.Key}' keeps its host");

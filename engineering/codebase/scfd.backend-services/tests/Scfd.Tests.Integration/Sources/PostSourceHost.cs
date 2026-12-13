@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ namespace Scfd.Tests.Integration.Sources;
 internal sealed class PostSourceHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock) : IAsyncDisposable
 {
     internal FakeTimeProvider Clock { get; } = clock;
+    internal IServiceProvider Services => services;
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     internal IPostPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -39,6 +41,7 @@ internal sealed class PostSourceHost(ServiceProvider services, AsyncServiceScope
         var clock = new FakeTimeProvider(start);
         var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        registration.AddFakeFiles();
         registration.AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
         registration.AddScfdEngine();
         var provider = registration.BuildServiceProvider(validateScopes: true);

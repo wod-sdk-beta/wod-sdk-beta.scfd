@@ -26,12 +26,12 @@ A capture's photos are `*.olxcdn.com` URLs; the reader itself fetches no image.
 
 Its categories are declared in C# as two enums whose members carry their data as attributes: `OlxExternalCategoryType` names
 OLX.uz's 917 categories by our English path (`RealEstateApartmentsSale`), its summaries holding OLX's Russian labels and
-each member's `[ContentSourceCategoryRoute]` its route (`/nedvizhimost/kvartiry/prodazha/`), the only place OLX's own codes sit; and
-`OlxInternalCategoryType` the 89 internal ones (a deal is a child: `RealEstateApartmentsRental`), each member's
-`[ContentSourceCategoryParent]` its parent and each leaf's `[ContentSourceCategoryExternals]` the external members it covers, each with its whole
-route subtree; a parent gets everything its descendants map. `OlxCategories.Current` gives the lookups. An OLX change is a
+each member's `[EnumRoute]` its canonical route (`/nedvizhimost/kvartiry/prodazha/`), the only place OLX's own codes sit, and the enum's own `[EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]` the format every route follows; and
+`OlxInternalCategoryType` the 83 internal ones, in two levels (a top category and its leaves; the deal is part of the leaf: `RealEstateApartmentsRental`; `Giveaways` and `Barter` are childless tops that carry their externals themselves), each member's
+`[EnumDisplayName]` its English name, `[Parent]` its parent and each leaf's `[MapsFrom]` the external members it covers, each with its whole
+route subtree; a parent gets everything its descendants map. The kernel enum readers give the lookups. An OLX change is a
 hand edit of the enums, matched by route (`engineering/research/olx-category-registry.md` records the 2026-11-29 read that
-seeded them); `OlxCategoriesTests` runs `ContentSourceCategoryRegistryValidator` over them and fails on a broken declaration.
+seeded them); `OlxCategoryConformanceTests` inherits the ECA test kit's `ContentSourceCategoryConformance`, which fails on a broken declaration.
 
 ## Fields an ad always carries
 

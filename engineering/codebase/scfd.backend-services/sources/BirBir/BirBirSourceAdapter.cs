@@ -1,17 +1,17 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
-/// <summary>Declares BirBir rental collection and the listing schema shared with the existing import source.</summary>
+/// <summary>Declares BirBir's rental collection and its listing schema.</summary>
 public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The marketplace host.</summary>
+    /// <summary>Holds the marketplace host.</summary>
     public const string Host = "birbir.uz";
 
-    /// <summary>The query-free Tashkent apartment rental category.</summary>
+    /// <summary>Holds the query-free Tashkent apartment rental category.</summary>
     public const string RentalCatalog = "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry";
 
     /// <inheritdoc />

@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Testing" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" />
   </ItemGroup>
 
   <ItemGroup>

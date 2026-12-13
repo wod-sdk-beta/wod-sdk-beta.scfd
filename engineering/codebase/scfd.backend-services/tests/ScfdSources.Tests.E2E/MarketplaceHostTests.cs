@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -288,6 +289,7 @@ public sealed class MarketplaceHostTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         builder.Services.RemoveAll<IPageFetcher>();
         builder.Services.AddSingleton<IPageFetcher>(fetcher);

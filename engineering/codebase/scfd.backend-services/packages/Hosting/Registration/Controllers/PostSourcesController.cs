@@ -8,33 +8,16 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Web.Contracts;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes sources over HTTP: the operator names them and sets a publisher; no route registers one.</summary>
+/// <summary>Reads sources over HTTP; source packages declare them and set their run controls.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.PostSources)]
 public sealed class PostSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Sets a source's display name, publisher, master pause or model access (operator only).</summary>
-    /// <param name="postSourceId">The source's identifier.</param>
-    /// <param name="update">The name, publisher, pause or <c>isAiAllowed</c> to set.</param>
-    /// <param name="ct">The token that cancels the request.</param>
-    [HttpPut("{postSourceId:guid}")]
-    [Authorize(Policy = AccessPolicies.ManagePostSources)]
-    [ProducesResponseType<ApiResponse<PostSourceModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Update(Guid postSourceId, [FromBody] PostSourceUpdate update, CancellationToken ct)
-    {
-        var result = await sender.SendAsync(new UpdatePostSourceCommand(postSourceId, update), ct);
-
-        return result.Match<IActionResult>(
-            success => Ok(ApiResponse<PostSourceModel>.Ok(success.Data)),
-            failure => this.ToProblem(failure.Error));
-    }
-
     /// <summary>Reads a source in a container the caller may see.</summary>
     /// <param name="postSourceId">The source's identifier.</param>
     /// <param name="ct">The token that cancels the request.</param>

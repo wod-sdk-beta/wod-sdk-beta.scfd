@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Queues due schedule rows into runs, each row under its own savepoint, and turns a failing pipeline off.</summary>
+/// <summary>Queues due schedule rows into runs and turns a failing pipeline off.</summary>
 internal sealed class RunScheduler(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IRegistrationBroker registry,

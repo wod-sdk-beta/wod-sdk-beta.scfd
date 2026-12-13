@@ -95,9 +95,8 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 - Registry: a whole-site pipeline reads back with its rows; an address is refused, never rewritten, and stores nothing.
 - Registry: a post source files under the publisher its specification's key names, whatever its handle; the key alone
   resolves it, so a key no declared publisher holds is refused and the refusal names it, and none is derived from a handle.
-- Registry: an update that omits a source's name or publisher keeps them; a blank name is refused and the stored name stays.
-- Registry: `isAiAllowed` reads true unless the processing mode is off; the older switch maps to auto or off; an update
-  whose two switches disagree is refused.
+- Registry: a declaration sets a source's pause and model mode; declaring a held key again overwrites both and keeps the source.
+- Registry: `isAiAllowed` reads true unless the processing mode is off; the older switch maps to auto or off.
 - Runs: a store gives each seeded run its own schedule slot; at most one run per pipeline and kind is queued, running or
   paused.
 - Runs: queue times shared within or across pipelines follow the run id, so a token's round trip neither skips nor
@@ -172,3 +171,15 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 ```bash
 dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease
 ```
+
+## Step conformance notes
+
+- the engine picks the last registered adapter that serves a source, so a later adapter that also serves one of this adapter's samples shadows it; the suite fails that
+- the engine runs the last broker registered for an adapter's key and step key (`WorkExecutor`); with none the run is unavailable, with several the earlier ones are shadowed
+- the engine starts a Post Preview Capture run from an Enumerate step and runs a Post Follow-Up Capture through a non-optional Detail step, so a plan the adapter offers must name them
+- the descriptor's source address and host key must give a request origin before a run starts (`PostSourceAddress.Resolve`); the suite reports why one does not
+- the engine freezes one description and later readers describe the source again, so two `Describe` calls must agree on each step's key, role, optionality, lane and requirements, the source address, the host key and the plans
+- the host resolves a processor by its key and takes the last one registered (`CaptureProcessors.Resolve`) while the console lists the first (`PublicLabels`), so a repeated key silently shadows a processor
+- a stage setting holds a processor key of at most 100 characters, so a longer key can never be selected
+- the suites call no processor, so they check neither a processor's `CanServe` nor its configuration validation, and touch no network and no store
+- a subclass that must skip a case overrides it with `[Fact(Skip = "reason")]`

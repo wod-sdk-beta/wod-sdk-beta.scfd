@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Text;
 using System.Text.Json;
@@ -24,7 +25,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Tagging;
 
@@ -61,6 +62,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         var caller = new ScriptedAiModelCaller(clock);
         var collection = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         collection.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        collection.AddFakeFiles();
         collection.AddScfdPosts().AddScfdDelivery();
         if (ai)
         {
@@ -97,7 +99,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal async Task<Guid> PostSourceAsync(string handle) =>
         PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     internal async Task RegisterPromptAsync()

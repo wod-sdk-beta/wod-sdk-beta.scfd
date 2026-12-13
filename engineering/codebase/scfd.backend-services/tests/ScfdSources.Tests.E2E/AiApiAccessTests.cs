@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -98,6 +99,7 @@ public sealed class AiApiAccessTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
         services?.Invoke(builder.Services);
         var host = builder.Build();

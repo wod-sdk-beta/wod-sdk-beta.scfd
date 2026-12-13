@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
@@ -83,6 +84,7 @@ public sealed class DeploymentVerbsTests
             ["Scfd:Worker:Enabled"] = "false",
         });
         builder.Configure();
+        builder.Services.AddFakeFiles();
         await using var app = builder.Build();
         Func<Task> boot = () => app.ConfigureAsync();
         await boot.Should().ThrowAsync<InvalidOperationException>();
@@ -102,6 +104,7 @@ public sealed class DeploymentVerbsTests
             {
                 builder.Configuration.AddInMemoryCollection(settings);
                 builder.Configure();
+                builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("A deployment verb must never configure or start the HTTP host."),
             null, output, error, CancellationToken.None);

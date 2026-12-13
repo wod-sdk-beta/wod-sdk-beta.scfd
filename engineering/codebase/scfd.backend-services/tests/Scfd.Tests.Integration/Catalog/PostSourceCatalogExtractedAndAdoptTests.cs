@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
@@ -117,6 +118,7 @@ public sealed class PostSourceCatalogExtractedAndAdoptTests
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdSubscriptionOperations();
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new OperationsScope(provider, provider.CreateAsyncScope());

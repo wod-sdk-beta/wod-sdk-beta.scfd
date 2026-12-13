@@ -1,23 +1,23 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Declares Realt24's public Tashkent apartment rent and sale catalogs.</summary>
 public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public Realt24 host.</summary>
+    /// <summary>Holds the public Realt24 host.</summary>
     public const string Host = "realt24.uz";
 
     internal const string RentPath = "/toshkent/ijaraga-olmoq/kvartiralar/";
     internal const string SalePath = "/toshkent/sotib-olmoq/kvartiralar/";
 
-    /// <summary>The first page of the Tashkent apartment rent catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment rent catalog.</summary>
     public const string RentCatalog = "https://" + Host + RentPath;
 
-    /// <summary>The first page of the Tashkent apartment sale catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment sale catalog.</summary>
     public const string SaleCatalog = "https://" + Host + SalePath;
 
     /// <inheritdoc />

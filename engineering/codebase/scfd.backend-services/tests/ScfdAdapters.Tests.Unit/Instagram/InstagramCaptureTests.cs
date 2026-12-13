@@ -5,7 +5,6 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;

@@ -1,182 +1,201 @@
 using System.Text.Json.Serialization;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Attributes;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-/// <summary>Names one internal category of OLX.uz; each member's summary is its English label.</summary>
-/// <remarks>A deal is a child category, such as <c>RealEstateApartmentsRental</c>.</remarks>
+/// <summary>Refers to an internal category of OLX.uz, which products query by.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<OlxInternalCategoryType>))]
 public enum OlxInternalCategoryType
 {
-    /// <summary>Real estate</summary>
+    /// <summary>Refers to property offered for rent, sale, exchange or daily rent.</summary>
+    [EnumDisplayName("Real estate")]
     RealEstate,
 
-    /// <summary>Transport</summary>
+    /// <summary>Refers to vehicles, their parts and accessories.</summary>
+    [EnumDisplayName("Transport")]
     Transport,
 
-    /// <summary>Electronics</summary>
+    /// <summary>Refers to phones, computers, audio and video equipment and appliances.</summary>
+    [EnumDisplayName("Electronics")]
     Electronics,
 
-    /// <summary>Home and garden</summary>
+    /// <summary>Refers to furniture, interior, building supplies, tools, garden and household goods.</summary>
+    [EnumDisplayName("Home and garden")]
     HomeGarden,
 
-    /// <summary>Fashion and beauty</summary>
+    /// <summary>Refers to clothing, accessories, beauty goods and gifts for adults.</summary>
+    [EnumDisplayName("Fashion and beauty")]
     Fashion,
 
-    /// <summary>Kids</summary>
+    /// <summary>Refers to goods for children, from clothing and toys to strollers and school supplies.</summary>
+    [EnumDisplayName("Kids")]
     Kids,
 
-    /// <summary>Animals</summary>
+    /// <summary>Refers to pets, farm animals and goods for them.</summary>
+    [EnumDisplayName("Animals")]
     Animals,
 
-    /// <summary>Hobbies and sport</summary>
+    /// <summary>Refers to sport and leisure goods, collectibles, instruments, books and tickets.</summary>
+    [EnumDisplayName("Hobbies and sport")]
     HobbiesSport,
 
-    /// <summary>Services</summary>
+    /// <summary>Refers to services offered by people and companies.</summary>
+    [EnumDisplayName("Services")]
     Services,
 
-    /// <summary>Business and industry</summary>
+    /// <summary>Refers to equipment, businesses and raw materials for trade and industry.</summary>
+    [EnumDisplayName("Business and industry")]
     Business,
 
-    /// <summary>Jobs</summary>
+    /// <summary>Refers to work offered by employers.</summary>
+    [EnumDisplayName("Jobs")]
     Jobs,
 
-    /// <summary>Giveaways and barter</summary>
-    Other,
+    /// <summary>Refers to items given away for free.</summary>
+    [EnumDisplayName("Giveaways")]
+    [MapsFrom(OlxExternalCategoryType.FreeGiveaway)]
+    Giveaways,
 
-    /// <summary>Apartments</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    RealEstateApartments,
+    /// <summary>Refers to items offered in exchange for other items.</summary>
+    [EnumDisplayName("Barter")]
+    [MapsFrom(OlxExternalCategoryType.Exchange)]
+    Barter,
 
-    /// <summary>Apartments: rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsLongTermRent)]
+    /// <summary>Refers to apartments offered for long-term rent.</summary>
+    [EnumDisplayName("Apartments for rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateApartmentsLongTermRent)]
     RealEstateApartmentsRental,
 
-    /// <summary>Apartments: sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsSale)]
+    /// <summary>Refers to apartments offered for sale.</summary>
+    [EnumDisplayName("Apartments for sale")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateApartmentsSale)]
     RealEstateApartmentsSale,
 
-    /// <summary>Apartments: exchange</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateApartmentsExchange)]
+    /// <summary>Refers to apartments offered in exchange for other property.</summary>
+    [EnumDisplayName("Apartment exchange")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateApartmentsExchange)]
     RealEstateApartmentsExchange,
 
-    /// <summary>Apartments: daily rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateApartments)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateDailyRentApartments)]
+    /// <summary>Refers to apartments offered for rent by the day.</summary>
+    [EnumDisplayName("Apartments for daily rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateDailyRentApartments)]
     RealEstateApartmentsDailyRental,
 
-    /// <summary>Houses and dachas</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    RealEstateHouses,
-
-    /// <summary>Houses and dachas: rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesLongTermRent)]
+    /// <summary>Refers to houses and dachas offered for long-term rent.</summary>
+    [EnumDisplayName("Houses and dachas for rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateHousesLongTermRent)]
     RealEstateHousesRental,
 
-    /// <summary>Houses and dachas: sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesSale)]
+    /// <summary>Refers to houses and dachas offered for sale.</summary>
+    [EnumDisplayName("Houses and dachas for sale")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateHousesSale)]
     RealEstateHousesSale,
 
-    /// <summary>Houses and dachas: exchange</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateHousesExchange)]
+    /// <summary>Refers to houses and dachas offered in exchange for other property.</summary>
+    [EnumDisplayName("House and dacha exchange")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateHousesExchange)]
     RealEstateHousesExchange,
 
-    /// <summary>Houses and dachas: daily rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateHouses)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateDailyRentHousesDachas)]
+    /// <summary>Refers to houses and dachas offered for rent by the day.</summary>
+    [EnumDisplayName("Houses and dachas for daily rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateDailyRentHousesDachas)]
     RealEstateHousesDailyRental,
 
-    /// <summary>Land</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    RealEstateLand,
-
-    /// <summary>Land: rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateLand)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateLandRent)]
+    /// <summary>Refers to land plots offered for rent.</summary>
+    [EnumDisplayName("Land for rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateLandRent)]
     RealEstateLandRental,
 
-    /// <summary>Land: sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateLand)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateLandSale)]
+    /// <summary>Refers to land plots offered for sale.</summary>
+    [EnumDisplayName("Land for sale")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateLandSale)]
     RealEstateLandSale,
 
-    /// <summary>Commercial premises</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    RealEstateCommercial,
-
-    /// <summary>Commercial premises: rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateCommercial)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateCommercialPremisesRent)]
+    /// <summary>Refers to premises for business use offered for rent.</summary>
+    [EnumDisplayName("Commercial premises for rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateCommercialPremisesRent)]
     RealEstateCommercialRental,
 
-    /// <summary>Commercial premises: sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateCommercial)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateCommercialPremisesSale)]
+    /// <summary>Refers to premises for business use offered for sale.</summary>
+    [EnumDisplayName("Commercial premises for sale")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateCommercialPremisesSale)]
     RealEstateCommercialSale,
 
-    /// <summary>Garages and parking</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    RealEstateGaragesParking,
-
-    /// <summary>Garages and parking: rental</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateGaragesParking)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateGaragesParkingRent)]
+    /// <summary>Refers to garages and parking places offered for rent.</summary>
+    [EnumDisplayName("Garages and parking for rent")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateGaragesParkingRent)]
     RealEstateGaragesParkingRental,
 
-    /// <summary>Garages and parking: sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstateGaragesParking)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.RealEstateGaragesParkingSale)]
+    /// <summary>Refers to garages and parking places offered for sale.</summary>
+    [EnumDisplayName("Garages and parking for sale")]
+    [Parent(RealEstate)]
+    [MapsFrom(OlxExternalCategoryType.RealEstateGaragesParkingSale)]
     RealEstateGaragesParkingSale,
 
-    /// <summary>Hostels, hotels and resorts</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.RealEstate)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to places in hostels, hotels and resorts booked by the day.</summary>
+    [EnumDisplayName("Hostels, hotels and resorts")]
+    [Parent(RealEstate)]
+    [MapsFrom(
         OlxExternalCategoryType.RealEstateDailyRentHostels,
         OlxExternalCategoryType.RealEstateDailyRentHotels,
         OlxExternalCategoryType.RealEstateDailyRentSanatoriumsResorts)]
     RealEstateAccommodation,
 
-    /// <summary>Cars</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.TransportCars)]
+    /// <summary>Refers to passenger cars.</summary>
+    [EnumDisplayName("Cars")]
+    [Parent(Transport)]
+    [MapsFrom(OlxExternalCategoryType.TransportCars)]
     TransportCars,
 
-    /// <summary>Motorcycles and scooters</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.TransportMoto)]
+    /// <summary>Refers to motorcycles, scooters and mopeds.</summary>
+    [EnumDisplayName("Motorcycles and scooters")]
+    [Parent(Transport)]
+    [MapsFrom(OlxExternalCategoryType.TransportMoto)]
     TransportMotorcycles,
 
-    /// <summary>Trucks, buses and trailers</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to vehicles that carry cargo or passengers for work, with their trailers.</summary>
+    [EnumDisplayName("Trucks, buses and trailers")]
+    [Parent(Transport)]
+    [MapsFrom(
         OlxExternalCategoryType.TransportBuses,
         OlxExternalCategoryType.TransportCargoVehicles,
         OlxExternalCategoryType.TransportTrailers)]
     TransportCommercialVehicles,
 
-    /// <summary>Special and farm machinery</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to construction, special-purpose and agricultural machinery.</summary>
+    [EnumDisplayName("Special and farm machinery")]
+    [Parent(Transport)]
+    [MapsFrom(
         OlxExternalCategoryType.TransportSpecialMachinery,
         OlxExternalCategoryType.TransportFarmMachinery)]
     TransportSpecialMachinery,
 
-    /// <summary>Boats and other vehicles</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to water transport and other vehicles that fit no other transport category.</summary>
+    [EnumDisplayName("Boats and other vehicles")]
+    [Parent(Transport)]
+    [MapsFrom(
         OlxExternalCategoryType.TransportOtherTransport,
         OlxExternalCategoryType.TransportWaterTransport)]
     TransportOtherVehicles,
 
-    /// <summary>Parts, tyres and accessories</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Transport)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to spare parts, tyres, wheels and accessories for vehicles.</summary>
+    [EnumDisplayName("Parts, tyres and accessories")]
+    [Parent(Transport)]
+    [MapsFrom(
         OlxExternalCategoryType.TransportCarPartsAndAccessories,
         OlxExternalCategoryType.TransportTiresRimsWheels,
         OlxExternalCategoryType.TransportMotoPartsAndAccessories,
@@ -184,137 +203,160 @@ public enum OlxInternalCategoryType
         OlxExternalCategoryType.TransportOtherParts)]
     TransportPartsAccessories,
 
-    /// <summary>Phones</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsPhones)]
+    /// <summary>Refers to mobile phones and phone accessories.</summary>
+    [EnumDisplayName("Phones")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsPhones)]
     ElectronicsPhones,
 
-    /// <summary>Computers</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsComputers)]
+    /// <summary>Refers to computers, laptops and computer peripherals.</summary>
+    [EnumDisplayName("Computers")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsComputers)]
     ElectronicsComputers,
 
-    /// <summary>Cameras and optics</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsPhotoVideo)]
+    /// <summary>Refers to cameras, lenses and other photo and video equipment.</summary>
+    [EnumDisplayName("Cameras and optics")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsPhotoVideo)]
     ElectronicsPhotoVideo,
 
-    /// <summary>TV, video and audio</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsTvVideo, OlxExternalCategoryType.ElectronicsAudio)]
+    /// <summary>Refers to televisions, video players and audio equipment.</summary>
+    [EnumDisplayName("TV, video and audio")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsTvVideo, OlxExternalCategoryType.ElectronicsAudio)]
     ElectronicsTvAudio,
 
-    /// <summary>Smart devices</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsSmartDevices)]
+    /// <summary>Refers to smart gadgets such as smart watches and smart-home devices.</summary>
+    [EnumDisplayName("Smart devices")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsSmartDevices)]
     ElectronicsSmartDevices,
 
-    /// <summary>Games and consoles</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.ElectronicsGamesAndConsoles)]
+    /// <summary>Refers to game consoles and video games.</summary>
+    [EnumDisplayName("Games and consoles")]
+    [Parent(Electronics)]
+    [MapsFrom(OlxExternalCategoryType.ElectronicsGamesAndConsoles)]
     ElectronicsGamesConsoles,
 
-    /// <summary>Home appliances</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to small, kitchen and climate appliances and personal-care devices.</summary>
+    [EnumDisplayName("Home appliances")]
+    [Parent(Electronics)]
+    [MapsFrom(
         OlxExternalCategoryType.ElectronicsHomeAppliancesSmall,
         OlxExternalCategoryType.ElectronicsKitchenAppliances,
         OlxExternalCategoryType.ElectronicsClimateAppliances,
         OlxExternalCategoryType.ElectronicsPersonalCare)]
     ElectronicsHomeAppliances,
 
-    /// <summary>Other electronics</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Electronics)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to electronics accessories, components and devices that fit no other electronics category.</summary>
+    [EnumDisplayName("Other electronics")]
+    [Parent(Electronics)]
+    [MapsFrom(
         OlxExternalCategoryType.ElectronicsAccessoriesAndComponents,
         OlxExternalCategoryType.ElectronicsOtherElectronics)]
     ElectronicsOther,
 
-    /// <summary>Furniture</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenFurniture)]
+    /// <summary>Refers to furniture for the home.</summary>
+    [EnumDisplayName("Furniture")]
+    [Parent(HomeGarden)]
+    [MapsFrom(OlxExternalCategoryType.HomeAndGardenFurniture)]
     HomeGardenFurniture,
 
-    /// <summary>Interior and decor</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenInteriorItems)]
+    /// <summary>Refers to decorative items and interior details for the home.</summary>
+    [EnumDisplayName("Interior and decor")]
+    [Parent(HomeGarden)]
+    [MapsFrom(OlxExternalCategoryType.HomeAndGardenInteriorItems)]
     HomeGardenInterior,
 
-    /// <summary>Building and repair supplies</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenBuildingRepairSupplies)]
+    /// <summary>Refers to materials and supplies for building and repair.</summary>
+    [EnumDisplayName("Building and repair supplies")]
+    [Parent(HomeGarden)]
+    [MapsFrom(OlxExternalCategoryType.HomeAndGardenBuildingRepairSupplies)]
     HomeGardenBuildingRepair,
 
-    /// <summary>Tools</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenTools)]
+    /// <summary>Refers to hand and power tools.</summary>
+    [EnumDisplayName("Tools")]
+    [Parent(HomeGarden)]
+    [MapsFrom(OlxExternalCategoryType.HomeAndGardenTools)]
     HomeGardenTools,
 
-    /// <summary>Garden, plants and pools</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to garden equipment, garden plants, houseplants and pool equipment.</summary>
+    [EnumDisplayName("Garden, plants and pools")]
+    [Parent(HomeGarden)]
+    [MapsFrom(
         OlxExternalCategoryType.HomeAndGardenGarden,
         OlxExternalCategoryType.HomeAndGardenHouseplants,
         OlxExternalCategoryType.HomeAndGardenGardenTools,
         OlxExternalCategoryType.HomeAndGardenPools)]
     HomeGardenGardenPlants,
 
-    /// <summary>Household goods</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to tableware, kitchenware, household chemicals and stationery.</summary>
+    [EnumDisplayName("Household goods")]
+    [Parent(HomeGarden)]
+    [MapsFrom(
         OlxExternalCategoryType.HomeAndGardenTablewareKitchenware,
         OlxExternalCategoryType.HomeAndGardenHouseholdGoodsChemicals,
         OlxExternalCategoryType.HomeAndGardenStationeryConsumables,
         OlxExternalCategoryType.HomeAndGardenOtherHomeGoods)]
     HomeGardenHousehold,
 
-    /// <summary>Food and drinks</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HomeGarden)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HomeAndGardenFoodDrinks)]
+    /// <summary>Refers to food and drinks offered by sellers.</summary>
+    [EnumDisplayName("Food and drinks")]
+    [Parent(HomeGarden)]
+    [MapsFrom(OlxExternalCategoryType.HomeAndGardenFoodDrinks)]
     HomeGardenFoodDrinks,
 
-    /// <summary>Clothing and footwear</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to clothing, shoes and other fashion goods for adults.</summary>
+    [EnumDisplayName("Clothing and footwear")]
+    [Parent(Fashion)]
+    [MapsFrom(
         OlxExternalCategoryType.FashionAndStyleClothingFootwear,
         OlxExternalCategoryType.FashionAndStyleFashionMisc)]
     FashionClothingFootwear,
 
-    /// <summary>Accessories, jewellery and watches</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to fashion accessories, jewellery and wristwatches.</summary>
+    [EnumDisplayName("Accessories, jewellery and watches")]
+    [Parent(Fashion)]
+    [MapsFrom(
         OlxExternalCategoryType.FashionAndStyleWristwatches,
         OlxExternalCategoryType.FashionAndStyleAccessories)]
     FashionAccessoriesWatches,
 
-    /// <summary>Wedding</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleForWeddings)]
+    /// <summary>Refers to dresses, suits and accessories for weddings.</summary>
+    [EnumDisplayName("Wedding")]
+    [Parent(Fashion)]
+    [MapsFrom(OlxExternalCategoryType.FashionAndStyleForWeddings)]
     FashionWedding,
 
-    /// <summary>Beauty and health goods</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleBeautyHealth)]
+    /// <summary>Refers to cosmetics, perfume and personal health goods.</summary>
+    [EnumDisplayName("Beauty and health goods")]
+    [Parent(Fashion)]
+    [MapsFrom(OlxExternalCategoryType.FashionAndStyleBeautyHealth)]
     FashionBeautyHealth,
 
-    /// <summary>Gifts</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Fashion)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.FashionAndStyleGifts)]
+    /// <summary>Refers to goods offered as gifts.</summary>
+    [EnumDisplayName("Gifts")]
+    [Parent(Fashion)]
+    [MapsFrom(OlxExternalCategoryType.FashionAndStyleGifts)]
     FashionGifts,
 
-    /// <summary>Kids' clothing and shoes</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldKidsClothing, OlxExternalCategoryType.KidsWorldKidsShoes)]
+    /// <summary>Refers to clothing and shoes for children.</summary>
+    [EnumDisplayName("Kids' clothing and shoes")]
+    [Parent(Kids)]
+    [MapsFrom(OlxExternalCategoryType.KidsWorldKidsClothing, OlxExternalCategoryType.KidsWorldKidsShoes)]
     KidsClothingFootwear,
 
-    /// <summary>Toys</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldToys)]
+    /// <summary>Refers to toys and games for children.</summary>
+    [EnumDisplayName("Toys")]
+    [Parent(Kids)]
+    [MapsFrom(OlxExternalCategoryType.KidsWorldToys)]
     KidsToys,
 
-    /// <summary>Strollers, car seats, furniture and feeding</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to strollers, car seats, children's furniture, transport and feeding goods.</summary>
+    [EnumDisplayName("Strollers, car seats, furniture and feeding")]
+    [Parent(Kids)]
+    [MapsFrom(
         OlxExternalCategoryType.KidsWorldStrollers,
         OlxExternalCategoryType.KidsWorldCarSeats,
         OlxExternalCategoryType.KidsWorldKidsFurniture,
@@ -323,14 +365,16 @@ public enum OlxInternalCategoryType
         OlxExternalCategoryType.KidsWorldOtherKidsGoods)]
     KidsBabyGear,
 
-    /// <summary>School supplies</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Kids)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.KidsWorldSchoolSupplies)]
+    /// <summary>Refers to supplies for school.</summary>
+    [EnumDisplayName("School supplies")]
+    [Parent(Kids)]
+    [MapsFrom(OlxExternalCategoryType.KidsWorldSchoolSupplies)]
     KidsSchoolSupplies,
 
-    /// <summary>Pets</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to dogs, cats, birds, fish, rodents and other pets, with breeding offers and giveaways.</summary>
+    [EnumDisplayName("Pets")]
+    [Parent(Animals)]
+    [MapsFrom(
         OlxExternalCategoryType.AnimalsDogs,
         OlxExternalCategoryType.AnimalsCats,
         OlxExternalCategoryType.AnimalsAquaristics,
@@ -341,148 +385,162 @@ public enum OlxInternalCategoryType
         OlxExternalCategoryType.AnimalsFreeAnimals)]
     AnimalsPets,
 
-    /// <summary>Farm animals</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsFarmAnimals)]
+    /// <summary>Refers to livestock and poultry kept on farms.</summary>
+    [EnumDisplayName("Farm animals")]
+    [Parent(Animals)]
+    [MapsFrom(OlxExternalCategoryType.AnimalsFarmAnimals)]
     AnimalsFarmAnimals,
 
-    /// <summary>Pet supplies</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsPetSupplies)]
+    /// <summary>Refers to food, accessories and care goods for pets.</summary>
+    [EnumDisplayName("Pet supplies")]
+    [Parent(Animals)]
+    [MapsFrom(OlxExternalCategoryType.AnimalsPetSupplies)]
     AnimalsPetSupplies,
 
-    /// <summary>Lost and found</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Animals)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.AnimalsLostAndFound)]
+    /// <summary>Refers to notices about lost and found animals.</summary>
+    [EnumDisplayName("Lost and found")]
+    [Parent(Animals)]
+    [MapsFrom(OlxExternalCategoryType.AnimalsLostAndFound)]
     AnimalsLostAndFound,
 
-    /// <summary>Sport and leisure</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportSportLeisure)]
+    /// <summary>Refers to sports equipment and leisure goods.</summary>
+    [EnumDisplayName("Sport and leisure")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(OlxExternalCategoryType.HobbiesLeisureSportSportLeisure)]
     HobbiesSportSportLeisure,
 
-    /// <summary>Musical instruments</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportMusicalInstruments)]
+    /// <summary>Refers to musical instruments.</summary>
+    [EnumDisplayName("Musical instruments")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(OlxExternalCategoryType.HobbiesLeisureSportMusicalInstruments)]
     HobbiesSportMusicalInstruments,
 
-    /// <summary>Antiques and collections</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportAntiquesCollections)]
+    /// <summary>Refers to antiques and collectible items.</summary>
+    [EnumDisplayName("Antiques and collections")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(OlxExternalCategoryType.HobbiesLeisureSportAntiquesCollections)]
     HobbiesSportCollectibles,
 
-    /// <summary>Books and media</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to books, magazines, discs, vinyl records and cassettes.</summary>
+    [EnumDisplayName("Books and media")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(
         OlxExternalCategoryType.HobbiesLeisureSportBooksMagazines,
         OlxExternalCategoryType.HobbiesLeisureSportCdDvdVinylCassettes)]
     HobbiesSportBooksMedia,
 
-    /// <summary>Tickets</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportTickets)]
+    /// <summary>Refers to tickets to events.</summary>
+    [EnumDisplayName("Tickets")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(OlxExternalCategoryType.HobbiesLeisureSportTickets)]
     HobbiesSportTickets,
 
-    /// <summary>Other hobby goods</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.HobbiesSport)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.HobbiesLeisureSportOther)]
+    /// <summary>Refers to hobby goods that fit no other hobby category.</summary>
+    [EnumDisplayName("Other hobby goods")]
+    [Parent(HobbiesSport)]
+    [MapsFrom(OlxExternalCategoryType.HobbiesLeisureSportOther)]
     HobbiesSportOther,
 
-    /// <summary>Car and motorbike services</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesAutoMotoServices)]
+    /// <summary>Refers to repair and other services for cars and motorbikes.</summary>
+    [EnumDisplayName("Car and motorbike services")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesAutoMotoServices)]
     ServicesAuto,
 
-    /// <summary>Beauty and health services</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesBeautyHealth)]
+    /// <summary>Refers to beauty, health and wellness services.</summary>
+    [EnumDisplayName("Beauty and health services")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesBeautyHealth)]
     ServicesBeautyHealth,
 
-    /// <summary>Home, repair and cleaning services</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to cleaning, household, appliance repair and construction services.</summary>
+    [EnumDisplayName("Home, repair and cleaning services")]
+    [Parent(Services)]
+    [MapsFrom(
         OlxExternalCategoryType.BusinessAndServicesCleaningWasteDisinfection,
         OlxExternalCategoryType.BusinessAndServicesHouseholdServices,
         OlxExternalCategoryType.BusinessAndServicesApplianceRepair,
         OlxExternalCategoryType.BusinessAndServicesConstructionRepairFinishing)]
     ServicesHome,
 
-    /// <summary>Nannies, caregivers and pet care</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to nanny, caregiver and pet care services.</summary>
+    [EnumDisplayName("Nannies, caregivers and pet care")]
+    [Parent(Services)]
+    [MapsFrom(
         OlxExternalCategoryType.BusinessAndServicesNannyCaregiverServices,
         OlxExternalCategoryType.BusinessAndServicesPetServices)]
     ServicesCare,
 
-    /// <summary>Transport, moving and vehicle hire</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesTransportVehicleRental)]
+    /// <summary>Refers to services that carry goods or people and hire out vehicles.</summary>
+    [EnumDisplayName("Transport, moving and vehicle hire")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesTransportVehicleRental)]
     ServicesTransport,
 
-    /// <summary>Goods hire</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesGoodsRental)]
+    /// <summary>Refers to services that hire out goods and equipment.</summary>
+    [EnumDisplayName("Goods hire")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesGoodsRental)]
     ServicesRental,
 
-    /// <summary>Business, finance, legal and translation</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to marketing, accounting, financial, translation and legal services.</summary>
+    [EnumDisplayName("Business, finance, legal and translation")]
+    [Parent(Services)]
+    [MapsFrom(
         OlxExternalCategoryType.BusinessAndServicesBusinessServicesMarketing,
         OlxExternalCategoryType.BusinessAndServicesAccountingFinancialServices,
         OlxExternalCategoryType.BusinessAndServicesTranslationTypingServices,
         OlxExternalCategoryType.BusinessAndServicesLegalServices)]
     ServicesBusiness,
 
-    /// <summary>Courses, tutoring and sport classes</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEducationCoursesTutoringSport)]
+    /// <summary>Refers to teaching services such as courses, tutoring and sport classes.</summary>
+    [EnumDisplayName("Courses, tutoring and sport classes")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesEducationCoursesTutoringSport)]
     ServicesEducation,
 
-    /// <summary>Event organisation, photo and video</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEventsPhotoVideo)]
+    /// <summary>Refers to event organisation, photography and video services.</summary>
+    [EnumDisplayName("Event organisation, photo and video")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesEventsPhotoVideo)]
     ServicesEventsPhoto,
 
-    /// <summary>Tourism and visas</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesTourism)]
+    /// <summary>Refers to travel, tourism and visa services.</summary>
+    [EnumDisplayName("Tourism and visas")]
+    [Parent(Services)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesTourism)]
     ServicesTourism,
 
-    /// <summary>Other services</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Services)]
-    [ContentSourceCategoryExternals(
+    /// <summary>Refers to food delivery, sports complexes and other services that fit no other service category.</summary>
+    [EnumDisplayName("Other services")]
+    [Parent(Services)]
+    [MapsFrom(
         OlxExternalCategoryType.BusinessAndServicesFoodDelivery,
         OlxExternalCategoryType.BusinessAndServicesSportsComplexes,
         OlxExternalCategoryType.BusinessAndServicesOtherServices)]
     ServicesOther,
 
-    /// <summary>Equipment</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesEquipmentForSale)]
+    /// <summary>Refers to equipment for business and industry offered for sale.</summary>
+    [EnumDisplayName("Equipment")]
+    [Parent(Business)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesEquipmentForSale)]
     BusinessEquipment,
 
-    /// <summary>Businesses for sale</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesBusinessForSale)]
-    BusinessBusinessForSale,
+    /// <summary>Refers to running businesses offered for sale.</summary>
+    [EnumDisplayName("Businesses for sale")]
+    [Parent(Business)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesBusinessForSale)]
+    BusinessCompaniesSale,
 
-    /// <summary>Raw materials</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Business)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.BusinessAndServicesRawMaterials)]
+    /// <summary>Refers to raw materials offered for trade.</summary>
+    [EnumDisplayName("Raw materials")]
+    [Parent(Business)]
+    [MapsFrom(OlxExternalCategoryType.BusinessAndServicesRawMaterials)]
     BusinessRawMaterials,
 
-    /// <summary>Vacancies</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Jobs)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.Jobs)]
+    /// <summary>Refers to job vacancies offered by employers.</summary>
+    [EnumDisplayName("Vacancies")]
+    [Parent(Jobs)]
+    [MapsFrom(OlxExternalCategoryType.Jobs)]
     JobsVacancies,
-
-    /// <summary>Giveaways</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Other)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.FreeGiveaway)]
-    OtherGiveaways,
-
-    /// <summary>Barter</summary>
-    [ContentSourceCategoryParent(OlxInternalCategoryType.Other)]
-    [ContentSourceCategoryExternals(OlxExternalCategoryType.Exchange)]
-    OtherBarter,
 }

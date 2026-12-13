@@ -18,13 +18,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
     <ProjectReference Include="..\..\sources\Collection.Abstractions\WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
     <ProjectReference Include="..\..\sources\Collection.Testing\WoD.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />
     <ProjectReference Include="..\..\sources\Olx\WoD.Sdk.Beta.Be.Scfd.Sources.Olx.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Testing\WoD.Sdk.Beta.Be.Eca.Testing.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,6 +39,11 @@
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
+  </ItemGroup>
+
+  <!-- The snapshot files ContentSourceCategoryConformance reads from the output directory. -->
+  <ItemGroup>
+    <None Update="**/Snapshots/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

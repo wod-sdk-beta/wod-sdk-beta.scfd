@@ -8,7 +8,7 @@ picks an implementation:
 
 The capability seams (fetching, challenge detection, rendering) and reader output (`Capture`, `ICaptureReader`) come from
 the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the source category trees from
-`WoD.Sdk.Beta.Be.Eca.Abstractions`; this package depends on both.
+`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`; this package depends on both.
 
 | Namespace | Holds |
 |---|---|

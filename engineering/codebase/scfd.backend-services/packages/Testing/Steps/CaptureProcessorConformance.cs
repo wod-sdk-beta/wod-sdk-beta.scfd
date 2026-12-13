@@ -5,12 +5,7 @@ using Xunit;
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Steps;
 
 /// <summary>Specifies what the engine assumes of the registered set of <see cref="ICaptureProcessor"/>s.</summary>
-/// <remarks>
-/// Each case mirrors a rule the engine enforces at run time (<c>CaptureProcessors</c> and <c>RegistrationRules</c>): a stage names a
-/// processor by its key and the host looks it up by that key. One case guards against a repeated key silently shadowing a processor.
-/// The suite calls no processor, so it does not check a processor's <c>CanServe</c> or its configuration validation, and it touches
-/// no network and no store. A subclass that must skip a case overrides it with <c>[Fact(Skip = "reason")]</c>.
-/// </remarks>
+/// <remarks>Override a case with <c>[Fact(Skip = "reason")]</c> to skip it.</remarks>
 public abstract class CaptureProcessorConformance
 {
     /// <summary>Holds the longest processor key a stage setting accepts.</summary>
@@ -29,15 +24,12 @@ public abstract class CaptureProcessorConformance
         Processors.Select(processor => processor.Key).Should().Contain(ICaptureProcessor.DefaultKey,
             "a stage that names no processor resolves the default key");
 
-    /// <summary>
-    /// A key names one processor. The host resolves a processor by its key and takes the last one registered
-    /// (<c>CaptureProcessors.Resolve</c>) while the console lists the first (<c>PublicLabels</c>), so a repeated key silently shadows a processor.
-    /// </summary>
+    /// <summary>A key names one processor, so a repeated key cannot shadow another.</summary>
     [Fact]
     public virtual void Key_ShouldBeUniqueAcrossTheRegisteredSet_SoNoProcessorIsSilentlyShadowed() =>
         Processors.Select(processor => processor.Key).Should().OnlyHaveUniqueItems("the host resolves a processor by its key");
 
-    /// <summary>A stage setting holds a processor key of at most 100 characters, so a longer key can never be selected.</summary>
+    /// <summary>A stage setting holds a processor key of at most 100 characters.</summary>
     [Fact]
     public virtual void Key_ShouldFitTheStageSetting() =>
         Processors.Select(processor => processor.Key).Should().OnlyContain(key => !string.IsNullOrEmpty(key) && key.Length <= MaxKeyLength,

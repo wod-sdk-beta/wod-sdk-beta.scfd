@@ -30,7 +30,7 @@
     <ProjectReference Include="..\Uybor\WoD.Sdk.Beta.Be.ScfdAdapters.Uybor.csproj" />
     <ProjectReference Include="..\Joymee\WoD.Sdk.Beta.Be.ScfdAdapters.Joymee.csproj" />
     <ProjectReference Include="../../packages/Module/WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />

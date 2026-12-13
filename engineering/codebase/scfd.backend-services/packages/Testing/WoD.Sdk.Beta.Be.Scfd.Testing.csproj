@@ -14,8 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
-    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Testing\WoD.Sdk.Beta.Be.Eca.Testing.ToExtract.csproj" />
   </ItemGroup>
 
   <!-- These tiers seed publishers in the fake, which the contract does not let a consumer declare. -->

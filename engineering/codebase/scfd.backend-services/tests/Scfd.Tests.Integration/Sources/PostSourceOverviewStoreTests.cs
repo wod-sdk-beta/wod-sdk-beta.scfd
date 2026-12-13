@@ -13,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace Scfd.Tests.Integration.Sources;
@@ -28,9 +28,8 @@ public sealed class PostSourceOverviewStoreTests
     public async Task ListOverview_ShouldDescribeEveryField_WhenThePostSourceHasCollected()
     {
         await using var host = await PostSourceHost.StartAsync(DayOne);
-        var source = await RegisterAsync(host);
-        var publisher = PostSourceHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." }));
-        PostSourceHost.Value(await host.Registry.UpdatePostSourceAsync(source, new PostSourceUpdate { Name = "Afisha.uz", PostPublisherId = publisher.Id }));
+        var source = await RegisterAsync(host, name: "Afisha.uz", publisher: "afisha");
+        var publisherId = await host.Registry.Declarer().PublisherIdAsync("afisha");
         var fashion = await FashionAsync(host, source);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var theatre = PostSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -70,7 +69,7 @@ public sealed class PostSourceOverviewStoreTests
         var overview = PostSourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
         overview.Should().Match<PostSourceOverviewModel>(value => value.PostSourceId == source && value.Name == "Afisha.uz" && value.Type == PostSourceType.Web
-            && value.Url.IdnHost == Handle && value.PostPublisherId == publisher.Id && value.Status == PostSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
+            && value.Url.IdnHost == Handle && value.PostPublisherId == publisherId && value.Status == PostSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new PostSourcePostFollowUpCaptureModel
         {
             RunId = capture, PipelineId = fashion.Id, At = DayOne.AddMinutes(5), Status = RunStatus.Partial, ReasonType = RunReasonType.PageLimit, NewPosts = 4, Found = 23,
@@ -414,10 +413,10 @@ public sealed class PostSourceOverviewStoreTests
     private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(PostSourceHost host, Guid post) =>
         PostSourceHost.Value(await host.Overview.ListPostRevisionsAsync(post));
 
-    private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle) =>
+    private static async Task<Guid> RegisterAsync(PostSourceHost host, string handle = Handle, string? name = null, string? publisher = null) =>
         PostSourceHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).Id;
 
     private static async Task CheckableAsync(PostSourceHost host, Guid source) =>

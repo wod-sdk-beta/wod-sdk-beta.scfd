@@ -52,3 +52,7 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 - Direct HTTP obeys host policy and reports refusals. No external transport, challenge solver or model provider is bound; the post-tags and extraction passes reference the AI contract only.
 - `AddScfdApiKeys()` — answers core's `ApiKey` scheme from the key table and the operator key, for a host that serves
   SCFD's HTTP API.
+
+## Reader precedence
+
+- the sitemap, feed, calendar, JSON-LD event and plain-page readers register in precedence order: the first reader that can read a page reads it

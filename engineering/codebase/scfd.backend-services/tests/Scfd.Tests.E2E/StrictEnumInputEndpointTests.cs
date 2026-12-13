@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +13,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
@@ -91,6 +92,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         using var reader = realEstate.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", key.GetProperty("secret").GetString());
@@ -137,7 +139,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         var host = "strict-" + Unique() + ".example";
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync(host) },
+            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync(host) },
         })).ValueOrThrow();
 
         return source.Id.ToString();

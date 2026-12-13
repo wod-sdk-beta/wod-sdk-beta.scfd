@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Files.Client;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -30,6 +31,9 @@ public static partial class HostConfiguration
 
     /// <summary>Holds the configuration key of the operator API key, set from a host file or the vault.</summary>
     public const string OperatorApiKeySetting = "Scfd:Operator:ApiKey";
+
+    /// <summary>Holds the configuration section of the Files service.</summary>
+    public const string FilesSettingsSection = "Scfd:Assets:Files";
 
     /// <summary>Hosts the Form 1 module on PostgreSQL, with its migration set and self-test.</summary>
     private static WebApplicationBuilder AddScfdModule(this WebApplicationBuilder builder)
@@ -65,6 +69,13 @@ public static partial class HostConfiguration
             options.ConnectionString = ResolveConnectionString(configuration);
             options.OperatorApiKey = configuration[OperatorApiKeySetting];
         });
+
+        // Declaring a publisher uploads its logo, so a Files service binds the client; a host with none is refused at boot.
+        var files = builder.Configuration.GetSection(FilesSettingsSection);
+
+        if (!string.IsNullOrWhiteSpace(files["BaseAddress"]))
+            builder.Services.AddFilesClient(options => files.Bind(options))
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 
         return builder;
     }

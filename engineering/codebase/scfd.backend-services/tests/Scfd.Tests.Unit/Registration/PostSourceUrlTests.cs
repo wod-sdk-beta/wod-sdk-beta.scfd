@@ -1,20 +1,19 @@
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Registration;
 
 /// <summary>A source address is validated strictly and never rewritten: only a type's exact form passes.</summary>
 public sealed class PostSourceUrlTests
 {
-    private readonly IValidator<ContentSourceSpec> validator =
-        new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
-
     [Theory]
     [InlineData(PostSourceType.Web, "https://mstar.uz/")]
     [InlineData(PostSourceType.Web, "http://olx.uz/")]
@@ -33,7 +32,7 @@ public sealed class PostSourceUrlTests
     [InlineData(PostSourceType.Instagram, "https://www.instagram.com/teplostore_2022/")]
     public void Validate_ShouldAccept_WhenTheAddressIsInTheExactFormOfItsType(PostSourceType type, string url)
     {
-        validator.Validate(Spec(type, new Uri(url))).Should().BeNull();
+        ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))).Should().BeEmpty();
     }
 
     [Fact]
@@ -41,8 +40,8 @@ public sealed class PostSourceUrlTests
     {
         foreach (var type in new[] { PostSourceType.Web, PostSourceType.Telegram, PostSourceType.Instagram })
         {
-            AssertRefused(validator.Validate(Spec(type, null!)));
-            AssertRefused(validator.Validate(Spec(type, new Uri("/events", UriKind.Relative))));
+            AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, null!)));
+            AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri("/events", UriKind.Relative))));
         }
     }
 
@@ -53,7 +52,7 @@ public sealed class PostSourceUrlTests
     [InlineData(PostSourceType.Instagram, "ftp://www.instagram.com/mstar.uz/")]
     public void Validate_ShouldRefuse_WhenTheAddressIsNotAbsoluteHttpOrHttps(PostSourceType type, string url)
     {
-        AssertRefused(validator.Validate(Spec(type, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
 
     [Theory]
@@ -63,7 +62,7 @@ public sealed class PostSourceUrlTests
     [InlineData(PostSourceType.Instagram, "https://www.instagram.com/mstar.uz/#top")]
     public void Validate_ShouldRefuse_WhenTheAddressHasAFragment(PostSourceType type, string url)
     {
-        AssertRefused(validator.Validate(Spec(type, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
 
     [Theory]
@@ -80,7 +79,7 @@ public sealed class PostSourceUrlTests
     [InlineData(PostSourceType.Instagram, "https://www.instagram.com/mstar uz/")]
     public void Validate_ShouldRefuse_WhenTheAddressIsNotItsOwnAbsoluteForm(PostSourceType type, string url)
     {
-        AssertRefused(validator.Validate(Spec(type, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
 
     [Fact]
@@ -89,8 +88,8 @@ public sealed class PostSourceUrlTests
         const string root = "https://mstar.uz/";
         var atLimit = new Uri(root.PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
 
-        validator.Validate(Spec(PostSourceType.Web, atLimit)).Should().BeNull();
-        AssertRefused(validator.Validate(Spec(PostSourceType.Web, new Uri(atLimit.AbsoluteUri + "p"))));
+        ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, atLimit)).Should().BeEmpty();
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, new Uri(atLimit.AbsoluteUri + "p"))));
     }
 
     [Theory]
@@ -110,7 +109,7 @@ public sealed class PostSourceUrlTests
     [InlineData("https://user@t.me/afisha_uz")]
     public void Validate_ShouldRefuse_WhenATelegramAddressIsNotExactlyAChannelOfTheHost(string url)
     {
-        AssertRefused(validator.Validate(Spec(PostSourceType.Telegram, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Telegram, new Uri(url))));
     }
 
     [Theory]
@@ -126,24 +125,24 @@ public sealed class PostSourceUrlTests
     [InlineData("http://www.instagram.com/mstar.uz/")]
     public void Validate_ShouldRefuse_WhenAnInstagramAddressIsNotExactlyAnAccountOfTheHost(string url)
     {
-        AssertRefused(validator.Validate(Spec(PostSourceType.Instagram, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Instagram, new Uri(url))));
     }
 
     [Fact]
     public void Validate_ShouldTakeATelegramOrInstagramAddressOnlyFromItsOwnType()
     {
-        AssertRefused(validator.Validate(Spec(PostSourceType.Telegram, new Uri("https://www.instagram.com/mstar.uz/"))));
-        AssertRefused(validator.Validate(Spec(PostSourceType.Instagram, new Uri("https://t.me/afisha_uz"))));
-        validator.Validate(Spec(PostSourceType.Web, new Uri("https://t.me/afisha_uz"))).Should().BeNull();
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Telegram, new Uri("https://www.instagram.com/mstar.uz/"))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Instagram, new Uri("https://t.me/afisha_uz"))));
+        ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, new Uri("https://t.me/afisha_uz"))).Should().BeEmpty();
     }
 
     [Fact]
     public void Web_ShouldBuildASpecificationAtTheHost_WhenGivenAHostAndAReadMethod()
     {
-        var spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap);
+        var spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap);
 
-        spec.Type.Should().Be(PostSourceType.Web);
-        spec.ReadMethod.Should().Be(PostSourceReadMethod.Sitemap);
+        spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Other);
+        spec.ReadMethod.Should().Be(ContentSourceReadMethod.Sitemap);
         spec.Url.AbsoluteUri.Should().Be("https://mstar.uz/");
         spec.Name.Should().Be("mstar.uz");
         spec.Key.Should().Be(new ContentSourceKey("mstar_uz_source"));
@@ -155,9 +154,9 @@ public sealed class PostSourceUrlTests
     {
         var spec = PostSourceSpecs.Telegram("afisha_uz");
 
-        spec.Type.Should().Be(PostSourceType.Telegram);
+        spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Telegram);
         spec.Url.AbsoluteUri.Should().Be("https://t.me/afisha_uz");
-        spec.ReadMethod.Should().Be(PostSourceReadMethod.Page);
+        spec.ReadMethod.Should().Be(ContentSourceReadMethod.Page);
     }
 
     [Fact]
@@ -165,18 +164,18 @@ public sealed class PostSourceUrlTests
     {
         var spec = PostSourceSpecs.Instagram("mstar.uz");
 
-        spec.Type.Should().Be(PostSourceType.Instagram);
+        spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Instagram);
         spec.Url.AbsoluteUri.Should().Be("https://www.instagram.com/mstar.uz/");
-        spec.ReadMethod.Should().Be(PostSourceReadMethod.Api);
+        spec.ReadMethod.Should().Be(ContentSourceReadMethod.Api);
     }
 
     [Fact]
     public void Builders_ShouldProduceSpecificationsTheValidatorAccepts()
     {
-        validator.Validate(PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap)).Should().BeNull();
-        validator.Validate(PostSourceSpecs.Telegram("afisha_uz")).Should().BeNull();
-        validator.Validate(PostSourceSpecs.Telegram("@afisha_uz")).Should().BeNull();
-        validator.Validate(PostSourceSpecs.Instagram("mstar.uz")).Should().BeNull();
+        ContentSourceSpecChecks.SpecValid(PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap)).Should().BeEmpty();
+        ContentSourceSpecChecks.SpecValid(PostSourceSpecs.Telegram("afisha_uz")).Should().BeEmpty();
+        ContentSourceSpecChecks.SpecValid(PostSourceSpecs.Telegram("@afisha_uz")).Should().BeEmpty();
+        ContentSourceSpecChecks.SpecValid(PostSourceSpecs.Instagram("mstar.uz")).Should().BeEmpty();
     }
 
     [Theory]
@@ -190,10 +189,10 @@ public sealed class PostSourceUrlTests
     {
         var spec = PostSourceSpecs.Platform(type, handle);
 
-        spec.Type.Should().Be(type);
+        spec.PlatformInstanceType.Should().Be(type.ToPlatformInstanceType());
         spec.Url.AbsoluteUri.Should().Be(url);
-        spec.ReadMethod.Should().Be(PostSourceReadMethod.Page);
-        validator.Validate(spec).Should().BeNull();
+        spec.ReadMethod.Should().Be(ContentSourceReadMethod.Page);
+        ContentSourceSpecChecks.SpecValid(spec).Should().BeEmpty();
     }
 
     [Theory]
@@ -212,14 +211,13 @@ public sealed class PostSourceUrlTests
         Key = new ContentSourceKey("mstar_uz_source"),
         ContentPublisherKey = new OrganizationKey("mstar_uz"),
         Name = "Mstar",
-        Type = type,
+        PlatformInstanceType = type.ToPlatformInstanceType(),
         Url = url,
-        ReadMethod = type == PostSourceType.Instagram ? PostSourceReadMethod.Api : PostSourceReadMethod.Page,
+        ReadMethod = type == PostSourceType.Instagram ? ContentSourceReadMethod.Api : ContentSourceReadMethod.Page,
     };
 
-    private static void AssertRefused(ValidationError? error)
+    private static void AssertRefused(IReadOnlyList<string> failures)
     {
-        error.Should().NotBeNull();
-        error!.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(ContentSourceSpec.Url));
+        failures.Should().ContainSingle().Which.Should().StartWith(nameof(ContentSourceSpec.Url) + ": ");
     }
 }

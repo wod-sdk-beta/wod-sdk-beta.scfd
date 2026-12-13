@@ -1,6 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Api.Configurations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -37,7 +38,9 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
             ["Logging:LogLevel:Default"] = "Warning",
         });
         builder.WebHost.UseTestServer();
-        _host = builder.Configure().Build();
+        builder.Configure();
+        builder.Services.AddFakeFiles();
+        _host = builder.Build();
         await _host.ConfigureAsync();
         await _host.StartAsync();
     }

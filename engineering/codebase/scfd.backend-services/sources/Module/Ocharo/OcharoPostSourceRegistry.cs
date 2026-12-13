@@ -8,26 +8,27 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents Ocharo's reviewed source registry.</summary>
 public sealed partial record OcharoPostSourceRegistry
 {
-    // A generic-* key names the generic adapter of one read method; a named adapter serving a host wins over it.
+    // A generic-* key names the generic adapter of one read method.
     private static readonly CollectionProfile[] Profiles =
     [
-        new("afisha-uz", "Afisha", PostSourceType.Web, PostSourceReadMethod.Page, "web-direct"),
-        new("anons-uz", "ANONS", PostSourceType.Web, PostSourceReadMethod.Page, "web-direct", MaxPages: 25),
-        new("craftfair-uz", "Craftfair / Hunarmand", PostSourceType.Web, PostSourceReadMethod.Page, "web-direct"),
-        new("uzexpocentre-uz", "Uzexpocentre", PostSourceType.Web, PostSourceReadMethod.Page, "none"),
-        new(CaexSourceAdapter.AdapterKey, "CAEx", PostSourceType.Web, PostSourceReadMethod.Page, "none"),
-        new("generic-feed", "Generic feed", PostSourceType.Web, PostSourceReadMethod.Feed, "none"),
-        new("generic-page", "Generic page", PostSourceType.Web, PostSourceReadMethod.Page, "web-direct"),
-        new("generic-site", "Generic site", PostSourceType.Web, PostSourceReadMethod.Sitemap, "web-direct"),
-        new(InstagramSourceAdapter.AdapterKey, "Instagram", PostSourceType.Instagram, PostSourceReadMethod.Api, "none"),
-        new(TelegramSourceAdapter.AdapterKey, "Telegram", PostSourceType.Telegram, PostSourceReadMethod.Page, "none", MaxPages: TelegramSourceAdapter.MaxPagesPerRun),
+        new("afisha-uz", "Afisha", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
+        new("anons-uz", "ANONS", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct", MaxPages: 25),
+        new("craftfair-uz", "Craftfair / Hunarmand", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
+        new("uzexpocentre-uz", "Uzexpocentre", PostSourceType.Web, ContentSourceReadMethod.Page, "none"),
+        new(CaexSourceAdapter.AdapterKey, "CAEx", PostSourceType.Web, ContentSourceReadMethod.Page, "none"),
+        new("generic-feed", "Generic feed", PostSourceType.Web, ContentSourceReadMethod.Feed, "none"),
+        new("generic-page", "Generic page", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
+        new("generic-site", "Generic site", PostSourceType.Web, ContentSourceReadMethod.Sitemap, "web-direct"),
+        new(InstagramSourceAdapter.AdapterKey, "Instagram", PostSourceType.Instagram, ContentSourceReadMethod.Api, "none"),
+        new(TelegramSourceAdapter.AdapterKey, "Telegram", PostSourceType.Telegram, ContentSourceReadMethod.Page, "none", MaxPages: TelegramSourceAdapter.MaxPagesPerRun),
     ];
 
     /// <summary>Gets the registry format version.</summary>
@@ -66,7 +67,7 @@ public sealed partial record OcharoPostSourceRegistry
         }
     }
 
-    /// <summary>Returns the registered subset of <see cref="Routes"/>, the view the catalog and setup read.</summary>
+    /// <summary>Returns the registered subset of <see cref="Routes"/>.</summary>
     /// <param name="includeInstagram">Whether Instagram channels are listed before filtering.</param>
     /// <param name="postPublisherIds">The publishers to select, or none for every publisher's default channels.</param>
     /// <param name="registered">The registered set, or none for the instance's.</param>
@@ -166,7 +167,7 @@ public sealed partial record OcharoPostSourceRegistry
                     return false;
 
                 // A feed is its own address, declared as the registry states it, so a site and its feed on one host stay two sources.
-                url = profile.ReadMethod == PostSourceReadMethod.Feed ? address : new Uri($"https://{address.IdnHost}/");
+                url = profile.ReadMethod == ContentSourceReadMethod.Feed ? address : new Uri($"https://{address.IdnHost}/");
                 return true;
         }
     }
@@ -185,7 +186,7 @@ public sealed partial record OcharoPostSourceRegistry
 
     /// <summary>Represents a publisher's collection settings.</summary>
     /// <remarks>The page budget covers listing and detail pages together.</remarks>
-    internal sealed record CollectionProfile(string Key, string Name, PostSourceType Type, PostSourceReadMethod ReadMethod, string CheckPolicy,
+    internal sealed record CollectionProfile(string Key, string Name, PostSourceType Type, ContentSourceReadMethod ReadMethod, string CheckPolicy,
         int MaxPages = 5)
     {
         /// <summary>Gets the profile's capture cadence.</summary>

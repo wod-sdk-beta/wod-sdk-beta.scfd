@@ -1,12 +1,10 @@
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Models;
-
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 /// <summary>Represents a source catalog read request.</summary>
 public record SourceGetAllRequest
 {
-    /// <summary>Gets the registry's external or internal category.</summary>
-    public ContentSourceCategoryRefModel? Category { get; init; }
+    /// <summary>Gets whether the request names a category; false for a registry without categories.</summary>
+    public virtual bool HasCategory => false;
 
     /// <summary>Gets the URL of a catalog view.</summary>
     public Uri? Url { get; init; }

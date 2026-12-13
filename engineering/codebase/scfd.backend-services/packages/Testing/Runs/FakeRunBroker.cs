@@ -7,7 +7,8 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
@@ -54,7 +55,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             if (sameSlot is not null)
                 return Result<RunModel>.Ok(sameSlot);
 
-            bool available = source.Type == PostSourceType.Web && source.ReadMethod is PostSourceReadMethod.Sitemap or PostSourceReadMethod.Page or PostSourceReadMethod.Feed
+            bool available = source.Type == PostSourceType.Web && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed
                 && kind is WorkType.Capture or WorkType.PostPreviewCapture or WorkType.Refresh or WorkType.Sweep or WorkType.Check or WorkType.Link;
             bool empty = kind is WorkType.Check or WorkType.Refresh;
             var run = new RunModel

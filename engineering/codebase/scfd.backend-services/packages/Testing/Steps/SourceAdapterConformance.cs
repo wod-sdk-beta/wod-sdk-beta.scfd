@@ -7,12 +7,8 @@ using Xunit;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Steps;
 
-/// <summary>Specifies what the engine assumes of one <see cref="ISourceAdapter"/> and the <see cref="IStepBroker"/>s serving its steps.</summary>
-/// <remarks>
-/// Each case mirrors a rule the engine enforces at run time (<c>RunPlanner</c>, <c>WorkExecutor</c>, <c>PostSourceAddress</c>) or guards
-/// against one registration silently shadowing another (one broker per declared step). The suite touches no network and no store.
-/// A subclass that must skip a case overrides it with <c>[Fact(Skip = "reason")]</c>.
-/// </remarks>
+/// <summary>Specifies what the engine assumes of one <see cref="ISourceAdapter"/> and its step brokers.</summary>
+/// <remarks>Override a case with <c>[Fact(Skip = "reason")]</c> to skip it.</remarks>
 public abstract class SourceAdapterConformance
 {
     private static readonly Regex StepKeyPattern = new(StepConstants.KeyPattern, RegexOptions.CultureInvariant);
@@ -26,7 +22,7 @@ public abstract class SourceAdapterConformance
     /// <summary>Gets one or more registered sources the adapter serves.</summary>
     protected abstract IReadOnlyList<PostSourceModel> Samples { get; }
 
-    /// <summary>Gets every adapter the host registers, in registration order; the adapter under test alone unless overridden.</summary>
+    /// <summary>Gets every adapter the host registers; the adapter under test alone unless overridden.</summary>
     protected virtual IReadOnlyList<ISourceAdapter> RegisteredAdapters => [Adapter];
 
     /// <summary>The suite holds at least one sample, so no case passes by looping over nothing.</summary>
@@ -41,7 +37,7 @@ public abstract class SourceAdapterConformance
             Adapter.CanServe(sample).Should().BeTrue($"'{sample.Url}' is a sample the adapter '{Adapter.Key}' serves");
     }
 
-    /// <summary>The engine picks the last registered adapter that serves a source, so a later one must not shadow this adapter.</summary>
+    /// <summary>No later registered adapter shadows this adapter.</summary>
     [Fact]
     public virtual void CanServe_ShouldMakeTheAdapterTheOneTheEngineSelects_ForEachSample()
     {
@@ -89,7 +85,7 @@ public abstract class SourceAdapterConformance
         }
     }
 
-    /// <summary>A Post Preview Capture plan the adapter offers names an Enumerate step, as the engine starts that run from one.</summary>
+    /// <summary>A Post Preview Capture plan the adapter offers names an Enumerate step.</summary>
     [Fact]
     public virtual void Describe_ShouldGiveAPostPreviewCapturePlanAnEnumerateStep()
     {
@@ -103,7 +99,7 @@ public abstract class SourceAdapterConformance
         }
     }
 
-    /// <summary>A Post Follow-Up Capture plan the adapter offers has a non-optional Detail step, as the engine runs that work through one.</summary>
+    /// <summary>A Post Follow-Up Capture plan the adapter offers has a non-optional Detail step.</summary>
     [Fact]
     public virtual void Describe_ShouldGiveAPostFollowUpCapturePlanARequiredDetailStep()
     {
@@ -117,7 +113,7 @@ public abstract class SourceAdapterConformance
         }
     }
 
-    /// <summary>The descriptor's source address and host key give a request origin, as <c>PostSourceAddress</c> requires before a run starts.</summary>
+    /// <summary>The descriptor's source address and host key give a request origin.</summary>
     [Fact]
     public virtual void Describe_ShouldDeclareAValidSourceAddress_ForEachSample()
     {
@@ -126,10 +122,7 @@ public abstract class SourceAdapterConformance
                 $"the engine refuses a run of '{sample.Url}' whose adapter address is invalid");
     }
 
-    /// <summary>
-    /// Each declared step has exactly one broker for the adapter's key and the step's key. None leaves the run unavailable;
-    /// several silently shadow each other, because the engine runs the last one registered (<c>WorkExecutor</c>).
-    /// </summary>
+    /// <summary>Each declared step has exactly one broker for the adapter's key and the step's key.</summary>
     [Fact]
     public virtual void Brokers_ShouldServeEachDeclaredStepExactlyOnce_SoNoneIsSilentlyShadowed()
     {
@@ -144,10 +137,7 @@ public abstract class SourceAdapterConformance
         }
     }
 
-    /// <summary>
-    /// The engine freezes one description and later readers describe the source again, so two calls agree on every field the engine
-    /// re-reads: each step's key, role, optionality, lane and requirements, the source address, the host key and the plans.
-    /// </summary>
+    /// <summary>Two descriptions of the source agree on every field the engine re-reads.</summary>
     [Fact]
     public virtual void Describe_ShouldAnswerTheSameDeclaration_OnEachCall()
     {
@@ -169,7 +159,7 @@ public abstract class SourceAdapterConformance
     /// <summary>Describes each sample once.</summary>
     private List<AdapterDescriptor> Describe() => [.. Samples.Select(Adapter.Describe)];
 
-    /// <summary>Mirrors <c>PostSourceAddress.Resolve</c>: names why the descriptor's address gives no request origin, or null when it does.</summary>
+    /// <summary>Names why the descriptor's address gives no request origin, or null when it does.</summary>
     private static string? AddressError(PostSourceModel source, AdapterDescriptor descriptor)
     {
         Uri? origin = null;

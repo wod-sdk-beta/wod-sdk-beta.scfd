@@ -185,7 +185,7 @@ public sealed class OcharoPostSourcesTests
     }
 
     [Fact]
-    public async Task Setup_names_each_source_and_files_it_under_its_publisher_keeping_an_operators_choice()
+    public async Task Setup_names_each_source_and_files_it_under_its_publisher()
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
@@ -199,10 +199,9 @@ public sealed class OcharoPostSourcesTests
         source.PostPublisherId.Should().Be(publishers[0].Id);
         source.Name.Should().Be("Afisha");
 
-        Value(await registry.UpdatePostSourceAsync(source.Id, new() { Name = "Afisha site" }));
         Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
 
-        Value(await registry.GetPostSourceAsync(source.Id)).Name.Should().Be("Afisha site");
+        Value(await registry.GetPostSourceAsync(source.Id)).Name.Should().Be("Afisha");
         Value(await registry.ListPostPublishersAsync()).Should().ContainSingle();
     }
 

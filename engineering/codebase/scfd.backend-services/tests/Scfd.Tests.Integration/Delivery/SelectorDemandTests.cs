@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
@@ -19,7 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Delivery;
 
@@ -272,6 +273,7 @@ public sealed class SelectorDemandTests
         await using var host = await PostHost.StartAsync();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdSelectorDemand();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await using var scope = provider.CreateAsyncScope();
@@ -306,7 +308,7 @@ public sealed class SelectorDemandTests
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
         var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{slug}.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
+            Spec = PostSourceSpecs.Web($"{slug}.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");
@@ -341,6 +343,7 @@ public sealed class SelectorDemandTests
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdSelectorDemand();
         services.Configure<PostExtractionOptions>(options => options.Wanted = [.. wanted]);
         return new DemandScope(services.BuildServiceProvider(validateScopes: true));

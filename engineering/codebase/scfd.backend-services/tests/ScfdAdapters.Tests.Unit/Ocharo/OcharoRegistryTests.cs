@@ -1,13 +1,13 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
+using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -15,7 +15,8 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -32,12 +33,10 @@ public sealed class OcharoRegistryTests
             && publisher.Description.Length <= ContentPublisherConstants.MaxDescriptionLength);
     }
 
-    /// <summary>A channel's source key, its publisher's key plus its own id, passes the source validator.</summary>
+    /// <summary>A channel's source key, its publisher's key plus its own id, passes the content source checks.</summary>
     [Fact]
-    public void Every_channel_yields_a_source_key_the_validator_accepts()
+    public void Every_channel_yields_a_source_key_the_checks_accept()
     {
-        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
-
         foreach (var publisher in OcharoPostSourceRegistry.Current.PostPublishers)
         {
             foreach (var channel in publisher.Channels)
@@ -47,29 +46,27 @@ public sealed class OcharoRegistryTests
                     Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
                     ContentPublisherKey = new OrganizationKey(publisher.Id),
                     Name = "example.test",
-                    Type = PostSourceType.Web,
+                    PlatformInstanceType = PlatformInstanceType.Other,
                     Url = new Uri("https://example.test/"),
-                    ReadMethod = PostSourceReadMethod.Page,
+                    ReadMethod = ContentSourceReadMethod.Page,
                 };
 
-                validator.Validate(spec).Should().BeNull($"channel '{channel.Id}' of '{publisher.Id}' yields a valid source key");
+                ContentSourceSpecChecks.SpecValid(spec).Should().BeEmpty($"channel '{channel.Id}' of '{publisher.Id}' yields a valid source key");
             }
         }
     }
 
     /// <summary>Each source address is in the exact form of its type, so setup rewrites nothing.</summary>
     [Fact]
-    public void Every_route_declares_a_source_address_the_validator_accepts_exactly_as_the_registry_states_it()
+    public void Every_route_declares_a_source_address_the_checks_accept_exactly_as_the_registry_states_it()
     {
-        IValidator<ContentSourceSpec> validator = new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
-
         foreach (var route in OcharoPostSourceRegistry.Current.Routes(includeInstagram: true))
         {
             var channel = $"{route.PostPublisher.Id}/{route.Channel.Id}";
             var spec = OcharoPostSourceProvisioner.SpecOf(route);
 
             spec.Should().NotBeNull(channel);
-            validator.Validate(spec!).Should().BeNull($"channel '{channel}' declares {spec!.Url}");
+            ContentSourceSpecChecks.SpecValid(spec!).Should().BeEmpty($"channel '{channel}' declares {spec!.Url}");
             spec.Url.OriginalString.Should().Be(spec.Url.AbsoluteUri, channel);
 
             switch (route.Profile.Type)
@@ -82,7 +79,7 @@ public sealed class OcharoRegistryTests
                     route.Channel.PipelineUrl.Should().Be(spec.Url.AbsoluteUri, channel);
                     break;
                 default:
-                    if (route.Profile.ReadMethod == PostSourceReadMethod.Feed)
+                    if (route.Profile.ReadMethod == ContentSourceReadMethod.Feed)
                         spec.Url.OriginalString.Should().Be(route.Channel.PipelineUrl, channel);
                     break;
             }
@@ -125,10 +122,10 @@ public sealed class OcharoRegistryTests
     }
 
     [Theory]
-    [InlineData("generic-feed", PostSourceReadMethod.Feed, "none", "https://news.example.test/feed.xml")]
-    [InlineData("generic-page", PostSourceReadMethod.Page, "web-direct", "https://events.example.test/calendar")]
-    [InlineData("generic-site", PostSourceReadMethod.Sitemap, "web-direct", "https://venue.example.test/")]
-    public void A_generic_route_is_listed_with_its_read_method_and_the_cron_capture_cadence(string key, PostSourceReadMethod readMethod,
+    [InlineData("generic-feed", ContentSourceReadMethod.Feed, "none", "https://news.example.test/feed.xml")]
+    [InlineData("generic-page", ContentSourceReadMethod.Page, "web-direct", "https://events.example.test/calendar")]
+    [InlineData("generic-site", ContentSourceReadMethod.Sitemap, "web-direct", "https://venue.example.test/")]
+    public void A_generic_route_is_listed_with_its_read_method_and_the_cron_capture_cadence(string key, ContentSourceReadMethod readMethod,
         string checkPolicy, string url)
     {
         var registry = Registry(Channel("news", key, url));
@@ -188,7 +185,7 @@ public sealed class OcharoRegistryTests
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
         // The engine takes the last adapter that serves the source, so a named adapter wins over a generic one.
-        ISourceAdapter Serving(PostSourceReadMethod readMethod, string host) => adapters.Last(adapter => adapter.CanServe(PostSource(readMethod, host)));
+        ISourceAdapter Serving(ContentSourceReadMethod readMethod, string host) => adapters.Last(adapter => adapter.CanServe(PostSource(readMethod, host)));
 
         var registry = Registry(
             Channel("feed", "generic-feed", "https://news.example.test/feed.xml"),
@@ -200,7 +197,7 @@ public sealed class OcharoRegistryTests
         routes.Should().HaveCount(3);
         foreach (var route in routes)
             Serving(route.Profile.ReadMethod, new Uri(route.Channel.PipelineUrl).IdnHost).Key.Should().Be(route.Profile.Key);
-        Serving(PostSourceReadMethod.Page, "afisha.uz").Key.Should().Be("afisha-uz");
+        Serving(ContentSourceReadMethod.Page, "afisha.uz").Key.Should().Be("afisha-uz");
     }
 
     [Theory]
@@ -322,7 +319,7 @@ public sealed class OcharoRegistryTests
         schedule.IsEnabled.Should().BeFalse();
     }
 
-    /// <summary>Wave 1 rows of <c>engineering/research/ocharo-source-registry.md</c>: channel, route, seed.</summary>
+    /// <summary>Holds the Wave 1 rows of <c>engineering/research/ocharo-source-registry.md</c>: channel, route, seed.</summary>
     private static readonly (string Channel, string Route, string Seed)[] Wave1 =
     [
         ("caex/baraka-retail-fair", "generic-feed", "https://caex-barakafriday.com/feed/"),
@@ -352,7 +349,7 @@ public sealed class OcharoRegistryTests
         ("emkp/primary", "generic-site", "https://www.emkp.org/sitemap.xml"),
     ];
 
-    /// <summary>The rank of the last publisher Waves 1 and 2 know; Wave 5's publishers rank above it.</summary>
+    /// <summary>Holds the rank of the last publisher Waves 1 and 2 know; Wave 5's publishers rank above it.</summary>
     private const int LastEarlierRank = 100;
 
     /// <summary>The generic routes of Wave 1's publishers, ranked 1 to 100; Wave 5's are read apart below.</summary>
@@ -373,7 +370,7 @@ public sealed class OcharoRegistryTests
         foreach (var route in routes)
             route.Profile.ReadMethod.Should().Be(route.Profile.Key switch
             {
-                "generic-feed" => PostSourceReadMethod.Feed, "generic-page" => PostSourceReadMethod.Page, _ => PostSourceReadMethod.Sitemap,
+                "generic-feed" => ContentSourceReadMethod.Feed, "generic-page" => ContentSourceReadMethod.Page, _ => ContentSourceReadMethod.Sitemap,
             });
     }
 
@@ -398,10 +395,10 @@ public sealed class OcharoRegistryTests
             string where = $"{route.PostPublisher.Id}/{channel.Id}";
             switch (route.Profile.ReadMethod)
             {
-                case PostSourceReadMethod.Feed:
+                case ContentSourceReadMethod.Feed:
                     channel.Seed.Should().NotBeNull(where + " seeds at its feed, not at the page that links it");
                     break;
-                case PostSourceReadMethod.Page:
+                case ContentSourceReadMethod.Page:
                     channel.Seed.Should().BeNull(where + " seeds at its page");
                     break;
                 default:
@@ -459,7 +456,7 @@ public sealed class OcharoRegistryTests
         }
     }
 
-    /// <summary>Wave 2: owned channels the 2026-11-21 probes routed to the Telegram reader, with usernames.</summary>
+    /// <summary>Holds Wave 2: owned channels the 2026-11-21 probes routed to the Telegram reader, with usernames.</summary>
     private static readonly (string Channel, string Username)[] Wave2 =
     [
         ("uz_tourism/committee-telegram", "uzbektourismofficial"),
@@ -474,7 +471,7 @@ public sealed class OcharoRegistryTests
         ("glamour_avenue/official-telegram", "glamour_avenue"),
     ];
 
-    /// <summary>The probes' other four Telegram routes: channels not owned, which stay out of reader mode.</summary>
+    /// <summary>Holds the probes' other four Telegram routes: channels not owned, which stay out of reader mode.</summary>
     private static readonly string[] Wave2Related =
     [
         "fergana_region/regional-tourism-updates", "khorezm_region/regional-tourism-updates",
@@ -588,7 +585,7 @@ public sealed class OcharoRegistryTests
             .Should().HaveCount(10).And.OnlyContain(channel => channel.Pipeline != null);
     }
 
-    /// <summary>Wave 5: the publishers the 2026-11-21 SR02 screen kept, in its order, with route and seed.</summary>
+    /// <summary>Holds Wave 5: the publishers the 2026-11-21 SR02 screen kept, in its order, with route and seed.</summary>
     private static readonly (string PostPublisher, string Route, string Seed)[] Wave5 =
     [
         ("podium_uz", "generic-site", "https://podium.uz/sitemap.xml"),
@@ -671,9 +668,9 @@ public sealed class OcharoRegistryTests
             var source = sources.Single(item => item.Id == route.PostSourceId);
             (source.Type, source.ReadMethod, source.Type == PostSourceType.Telegram ? source.Url.AbsolutePath.Trim('/') : source.Url.IdnHost).Should().Be(route.PostSourceKey switch
             {
-                "generic-feed" => (PostSourceType.Web, PostSourceReadMethod.Feed, new Uri(route.Seed).IdnHost),
-                "generic-site" => (PostSourceType.Web, PostSourceReadMethod.Sitemap, new Uri(route.Seed).IdnHost),
-                _ => (PostSourceType.Telegram, PostSourceReadMethod.Page, new Uri(route.Seed).AbsolutePath[3..]),
+                "generic-feed" => (PostSourceType.Web, ContentSourceReadMethod.Feed, new Uri(route.Seed).IdnHost),
+                "generic-site" => (PostSourceType.Web, ContentSourceReadMethod.Sitemap, new Uri(route.Seed).IdnHost),
+                _ => (PostSourceType.Telegram, ContentSourceReadMethod.Page, new Uri(route.Seed).AbsolutePath[3..]),
             }, route.PostPublisherId);
 
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
@@ -719,7 +716,7 @@ public sealed class OcharoRegistryTests
         ],
     };
 
-    private static PostSourceModel PostSource(PostSourceReadMethod readMethod, string host) => new()
+    private static PostSourceModel PostSource(ContentSourceReadMethod readMethod, string host) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri($"https://{host}/"), ReadMethod = readMethod,

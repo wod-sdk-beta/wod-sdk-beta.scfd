@@ -5,18 +5,18 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
-/// <summary>The filter set both source tabs share: any-of per key, AND across keys, facets, orders, cursor.</summary>
+/// <summary>The post filter set: any-of per key, AND across keys, facets, orders, cursor.</summary>
 public sealed class PostSourcePostQuerySelectionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
 
     private static readonly PostSourceModel PostSource = new()
     {
-        Key = "test_source", Name = "Test source", ReadMethod = PostSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
+        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Permission = default,
         IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,

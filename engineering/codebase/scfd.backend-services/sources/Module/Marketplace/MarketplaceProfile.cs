@@ -1,14 +1,14 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Represents a product's marketplace intake profile.</summary>
 public sealed record MarketplaceProfile
 {
-    /// <summary>Gets the profile's stable key, as the verb and route name it.</summary>
+    /// <summary>Gets the profile's stable key.</summary>
     public required string Key { get; init; }
 
     /// <summary>Gets the slug of the tenant that owns the subscriptions.</summary>
@@ -36,7 +36,6 @@ public sealed record MarketplaceProfile
     public string TimeZone { get; init; } = "Asia/Tashkent";
 
     /// <summary>Gets the budget of one run of a search's pipeline.</summary>
-    /// <remarks><c>MaxItems</c> bounds a run; <c>MaxPages</c> is the items plus a few search pages.</remarks>
     public PipelineLimits Limits { get; init; } = new()
     {
         MaxPages = 64, MaxItems = 60, MaxRequests = 70, MaxBytes = 160_000_000, MaxDuration = TimeSpan.FromMinutes(20), MaxProbes = 100,
@@ -62,10 +61,9 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 public sealed record MarketplaceSite(string Key, string Host, string Name, string PostPublisher, string Description,
     string CheckPolicy = "web-direct",
     bool IsImportOnly = false,
-    PostSourceReadMethod ReadMethod = PostSourceReadMethod.Page)
+    ContentSourceReadMethod ReadMethod = ContentSourceReadMethod.Page)
 {
     /// <summary>Gets the suffix of the site's source key, <c>{site key}_{suffix}</c>.</summary>
-    /// <remarks>An import-only and a collected source on one host each take their own suffix.</remarks>
     public string SourceKeySuffix { get; init; } = "website";
 
     /// <summary>Gets OLX Uzbekistan, shown in the console as OLX.</summary>
@@ -74,7 +72,7 @@ public sealed record MarketplaceSite(string Key, string Host, string Name, strin
     /// <summary>Gets Joymee's public listing API.</summary>
     public static MarketplaceSite Joymee { get; } = new("joymee_uz", "api.joymee.uz", "Joymee", "Joymee",
         "Joymee, a marketplace whose public listing API the source reads.", "none",
-        ReadMethod: PostSourceReadMethod.Api);
+        ReadMethod: ContentSourceReadMethod.Api);
     /// <summary>Gets Realting's public Tashkent sale and long-term rental catalogs.</summary>
     public static MarketplaceSite Realting { get; } = new("realting_uz", "realting.uz", "Realting", "Realting",
         "Realting, a real estate site with public Tashkent sale and long-term rental catalogs.", "none");
@@ -96,7 +94,7 @@ public sealed record MarketplaceSite(string Key, string Host, string Name, strin
     /// <summary>Gets Uybor's public Tashkent apartment rent and sale listing API.</summary>
     public static MarketplaceSite Uybor { get; } = new("uybor_uz", "api.uybor.uz", "Uybor", "Uybor",
         "Uybor, a real estate site whose public Tashkent apartment rent and sale listing API the source reads.", "none",
-        ReadMethod: PostSourceReadMethod.Api);
+        ReadMethod: ContentSourceReadMethod.Api);
     /// <summary>Gets the restricted BirBir import source.</summary>
     public static MarketplaceSite BirBir { get; } = new("birbir_uz", BirBirSourceAdapter.Host, "BirBir", "BirBir",
         "BirBir, a classifieds marketplace whose listings arrive by restricted import and by direct collection.", "none", IsImportOnly: true);

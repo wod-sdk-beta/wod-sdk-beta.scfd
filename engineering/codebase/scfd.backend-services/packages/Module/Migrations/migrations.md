@@ -305,6 +305,19 @@ pair; a change takes the next free number. Source readers add no schema.
   `trg_runs_notify_changed` on `scfd.runs`. The trigger only calls `pg_notify('scfd_run_changed', …)` with the run's id, pipeline id,
   post source id and status, which the module's run change feed listens for (`Engine/engine.md` § Run feed); it changes no data.
   Its Rollback drops the trigger and the function.
+- A publisher always has its logo (`085-post-publisher-logo-required`): `scfd.post_publishers.logo_file_id` is NOT NULL. The declare
+  step uploads the spec's logo to Files before it inserts a new publisher (`PostPublishers/post-publishers.md`), so no publisher
+  declared from then on lacks one. Its Apply first stops with an exception that names the key of every publisher whose
+  `logo_file_id` is NULL, and changes nothing; a publisher that stood before the declare step wrote a logo has none, so
+  set its logo (or remove the publisher) and apply again. Its Rollback drops NOT NULL and keeps the logos. The migration
+  tests fill a logo for the publishers a forward run reaches 085 with (`MigrationTests.FillPublisherLogos`).
+- Every source's categories share one table (`086-content-source-categories`): `scfd.content_source_categories` holds a row per
+  external category of a content source (`id`, `content_source_key`, `external_key`, `route`, the two times). A row's identity
+  is its route: the pair (`content_source_key`, `route`) is unique (`ux_content_source_categories_source_route`; the schema is
+  SQL-owned, so EF declares no index). `external_key` is the external enum member's name in snake_case. The internal category
+  is not stored; its mapping is logged for telemetry later (developer, 2026-12-13).
+  A host maps the table by composing a source's categories (`AddScfdContentSourceCategories`; `Persistence/persistence.md`);
+  no writer fills it yet. Its Rollback drops the table.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

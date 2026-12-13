@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
@@ -10,7 +11,6 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Instagram;
 
@@ -26,6 +26,7 @@ public sealed class InstagramRegistrationTests
         var services = new ServiceCollection().AddLogging();
         string database = await PostSourcePostgres.NewDatabaseAsync();
         services.AddScfd().Configure(options => options.ConnectionString = database);
+        services.AddFakeFiles();
         services.AddScfdInstagram();
         services.AddSingleton<IInstagramMediaBroker>(providerCalls);
         await using var provider = services.BuildServiceProvider(validateScopes: true);

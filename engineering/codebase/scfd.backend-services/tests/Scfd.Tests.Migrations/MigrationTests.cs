@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -27,7 +28,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
             "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys",
             "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage",
-            "063-capture-retention", "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
+            "063-capture-retention", "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -48,7 +49,7 @@ public sealed class MigrationTests : IAsyncLifetime
         "scfd.processing_results", "scfd.step_attempts", "scfd.taxonomy_nodes", "scfd.post_tags", "scfd.post_work",
         "scfd.post_extractions", "scfd.subjects", "scfd.subject_occurrences", "scfd.subject_relations",
         "scfd.subject_keep_apart", "scfd.subject_flags", "scfd.subject_events", "scfd.processing_runs", "scfd.subscription_selectors", "scfd.catalog_sources", "scfd.source_image_policy",
-        "scfd.stage_kind_rewrites", "scfd.subject_type_rewrites", "scfd.predicate_key_rewrites", "scfd.stored_name_rewrites", "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites", "scfd.publisher_description_fills",
+        "scfd.stage_kind_rewrites", "scfd.subject_type_rewrites", "scfd.predicate_key_rewrites", "scfd.stored_name_rewrites", "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites", "scfd.publisher_description_fills", "scfd.content_source_categories",
     ];
 
     /// <summary>The last ordinal applied before the lint ran in this tier.</summary>
@@ -65,9 +66,12 @@ public sealed class MigrationTests : IAsyncLifetime
         connectionString = (await PostgresServer.SharedAsync()).NewDatabase("migrations");
         var collection = new ServiceCollection().AddLogging();
         collection.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        collection.AddFakeFiles();
         collection.Configure<MigrationOptions>(ScfdModuleConstants.MigrationSetName, options => options.AllowRollback = true);
         services = collection.BuildServiceProvider();
         await services.GetRequiredKeyedService<IMigrationDialect>(ScfdModuleConstants.MigrationSetName).EnsureDatabaseExistsAsync(connectionString);
+        // A forward run from an older shape reaches 085 with publishers that have no logo; give each one, as the app's declare does.
+        await ExecuteAsync(FillPublisherLogos);
     }
 
     public async Task DisposeAsync()
@@ -434,9 +438,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(filed)).Should().Be(snake, "059 rewrites what 055 keyed");
         const string required = "table_name = 'scfd.post_sources' AND column_name = 'post_publisher_id' AND is_nullable = 'NO'";
         (await ColumnCountAsync(required)).Should().Be(1);
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal("084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal("086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape");
         await ExecuteAsync(MigrationSql("055-post-source-publisher-required", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories");
         (await ScalarAsync<string>(filed)).Should().Be(snake, "a rerun files nothing again");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal(Migrations.Skip(54).Reverse());
@@ -509,9 +513,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await FluentActions.Awaiting(() => ExecuteAsync(UnstatedAtHead("unstated.uz"))).Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         // 056 names the columns as they stood, so its rerun waits for the schema 080 renames them in
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal("084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal("086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names");
         await ExecuteAsync(MigrationSql("056-drop-post-source-defaults", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal(Migrations.Skip(55).Reverse());
         (await ScalarAsync<string>(defaulted)).Should().Be(all);
@@ -1199,7 +1203,19 @@ public sealed class MigrationTests : IAsyncLifetime
         SELECT public.test_attach_describe();
         """;
 
-    private const string FixturePublisher = "INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered) VALUES('00000000-0000-7000-8000-00000000beef','fixture','Fixture','A publisher.',now(),now(),true) ON CONFLICT DO NOTHING;";
+    /// <summary>Gives each publisher with no logo a Files id whenever a table changes, so 085 finds no NULL.</summary>
+    internal const string FillPublisherLogos = """
+        CREATE OR REPLACE FUNCTION public.test_fill_publisher_logos() RETURNS void LANGUAGE plpgsql AS $$ BEGIN
+            IF to_regclass('scfd.post_publishers') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'scfd' AND table_name = 'post_publishers' AND column_name = 'logo_file_id') THEN
+                UPDATE scfd.post_publishers SET logo_file_id = gen_random_uuid() WHERE logo_file_id IS NULL;
+            END IF;
+        END $$;
+        CREATE OR REPLACE FUNCTION public.test_fill_publisher_logos_event() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM public.test_fill_publisher_logos(); END $$;
+        DROP EVENT TRIGGER IF EXISTS test_fill_publisher_logos;
+        CREATE EVENT TRIGGER test_fill_publisher_logos ON ddl_command_end WHEN TAG IN ('CREATE TABLE', 'ALTER TABLE') EXECUTE FUNCTION public.test_fill_publisher_logos_event();
+        """;
+
+    private const string FixturePublisher = "INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES('00000000-0000-7000-8000-00000000beef','fixture','Fixture','A publisher.',now(),now(),true,gen_random_uuid()) ON CONFLICT DO NOTHING;";
 
     /// <summary>Reads an embedded migration file, to run it outside the history.</summary>
     private static string MigrationSql(string migration, string file)
@@ -1217,16 +1233,16 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pool = Guid.NewGuid(), other = Guid.NewGuid(), group = Guid.NewGuid(), source = Guid.NewGuid();
         await ExecuteAsync($"""
             INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{other}','other','Other',now());
-            INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered) VALUES('{group}','afisha','Afisha','A publisher.',now(),now(),true);
+            INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES('{group}','afisha','Afisha','A publisher.',now(),now(),true,gen_random_uuid());
             INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,name,permission,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,type,url,read_method)
             VALUES('{source}',now(),now(),'{group}','Afisha.uz','open','obey','standard',jsonb_build_object(),'active','off',true,'seed_www_afisha_uz','web','https://www.afisha.uz/','page');
             """);
 
         (await ScalarAsync<string>($"SELECT name FROM scfd.post_sources WHERE id='{source}'")).Should().Be("Afisha.uz");
 
-        await FailsAsync($"INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered) VALUES(gen_random_uuid(),'afisha_2','AFISHA','A publisher.',now(),now(),true)",
+        await FailsAsync($"INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES(gen_random_uuid(),'afisha_2','AFISHA','A publisher.',now(),now(),true,gen_random_uuid())",
             "ux_post_publishers_name");
-        await FailsAsync($"INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered) VALUES(gen_random_uuid(),'afisha','Another','A publisher.',now(),now(),true)",
+        await FailsAsync($"INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES(gen_random_uuid(),'afisha','Another','A publisher.',now(),now(),true,gen_random_uuid())",
             "ux_post_publishers_key");
         await FailsAsync($"UPDATE scfd.post_sources SET name='' WHERE id='{source}'", "ck_post_sources_display_name");
 
@@ -1309,8 +1325,8 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         (await ColumnCountAsync(column)).Should().Be(0);
         await ExecuteAsync("""
-            INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered)
-            SELECT gen_random_uuid(),lower(replace(name,' ','_')),name,'A publisher.',now(),now(),true FROM unnest(ARRAY['Afisha Uzbekistan','Uzexpocentre']) AS name
+            INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
+            SELECT gen_random_uuid(),lower(replace(name,' ','_')),name,'A publisher.',now(),now(),true,gen_random_uuid() FROM unnest(ARRAY['Afisha Uzbekistan','Uzexpocentre']) AS name
             """);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 45, CancellationToken.None)).Should().Equal(Migrations.Skip(45).Reverse());
@@ -1363,12 +1379,12 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>(foreignKey)).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.check_policies")).Should().Be(2, "the table stays for the re-check contract");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal("084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal("086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy");
 
         (await ColumnCountAsync(column + " AND is_nullable = 'YES'")).Should().Be(1);
         (await ScalarAsync<long>(foreignKey)).Should().Be(1);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories");
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 

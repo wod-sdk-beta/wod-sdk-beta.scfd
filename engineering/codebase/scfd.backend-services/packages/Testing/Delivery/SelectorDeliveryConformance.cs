@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,13 +17,12 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Xunit;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
 /// <summary>Specifies selector subscriptions shared by the in-process module, HTTP form and consumer fakes.</summary>
-/// <remarks>Taxonomy existence is the module's alone to check, so no case here refuses an unknown domain key.</remarks>
 public abstract class SelectorDeliveryConformance
 {
     private const string Beauty = "style-fashion/beauty";
@@ -168,11 +168,11 @@ public abstract class SelectorDeliveryConformance
     public async Task Selector_ShouldLetPostSourceExcludeWin_AndRenderRefContext()
     {
         var context = await ContextAsync();
-        var second = await PostSourceAsync(context, "second");
-        var third = await PostSourceAsync(context, "third");
         // The first source's site publisher takes the second too, so one publisher ref names both.
         var publisherId = Value(await Registry.GetPostSourceAsync(context.PostSource)).PostPublisherId;
-        Value(await Registry.UpdatePostSourceAsync(second, new PostSourceUpdate { PostPublisherId = publisherId }));
+        var publisherKey = Value(await Registry.ListPostPublishersAsync()).Single(publisher => publisher.Id == publisherId).Key;
+        var second = await PostSourceAsync(context, "second", new OrganizationKey(publisherKey));
+        var third = await PostSourceAsync(context, "third");
         var selector = Fashion with
         {
             PostSources = new SelectorPostSources
@@ -422,7 +422,7 @@ public abstract class SelectorDeliveryConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
+            Spec = PostSourceSpecs.Web(unique + ".example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -435,11 +435,11 @@ public abstract class SelectorDeliveryConformance
         return new Context(unique, tenant.Id, source.Id, pipeline.Id);
     }
 
-    private async Task<Guid> PostSourceAsync(Context context, string name)
+    private async Task<Guid> PostSourceAsync(Context context, string name, OrganizationKey? publisherKey = null)
     {
         var id = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
+            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).Id;
         ownPostSources.Add(id);
 

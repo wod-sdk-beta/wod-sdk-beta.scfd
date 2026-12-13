@@ -15,7 +15,7 @@
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Abstractions" />
     <ProjectReference Include="../Domain/WoD.Sdk.Beta.Be.Scfd.Domain.csproj" />
-    <ProjectReference Include="../../to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.csproj" />
+    <ProjectReference Include="../../to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="../../sources/Collection.Abstractions/WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
     <ProjectReference Include="../../delivery/Abstractions/WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions.csproj" />
   </ItemGroup>

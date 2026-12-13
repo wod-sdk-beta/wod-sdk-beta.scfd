@@ -11,8 +11,8 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Listens on <c>scfd_run_changed</c> over one dedicated connection and fans each notification out to its subscribers.</summary>
-/// <remarks>Described in <c>engineering/codebase/scfd.backend-services/packages/Module/Engine/engine.md</c> § Run feed.</remarks>
+/// <summary>Listens for run changes on one dedicated connection and fans them out to subscribers.</summary>
+/// <remarks>Described in <c>packages/Module/Engine/engine.md</c> § Run feed.</remarks>
 internal sealed class PostgresRunChangeFeed(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptions<ScfdRunChangeFeedOptions> options,
@@ -25,10 +25,10 @@ internal sealed class PostgresRunChangeFeed(
     private readonly ConcurrentDictionary<Subscriber, byte> subscribers = new();
     private readonly TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Gets a task that completes once the listener first holds its <c>LISTEN</c>; a write before it is not seen.</summary>
+    /// <summary>Gets a task that completes once the listener holds its <c>LISTEN</c>.</summary>
     internal Task Listening => listening.Task;
 
-    /// <summary>Gets how many subscribers hold a buffer now: from each subscribe until its enumeration ends or its token is cancelled.</summary>
+    /// <summary>Gets the number of subscribers that hold a buffer.</summary>
     internal int SubscriberCount => subscribers.Count;
 
     /// <inheritdoc />
@@ -149,7 +149,7 @@ internal sealed class PostgresRunChangeFeed(
         }
     }
 
-    /// <summary>Holds one subscriber's bounded buffer and whether it has dropped a change since the reader last looked.</summary>
+    /// <summary>Holds one subscriber's bounded buffer and whether it dropped a change.</summary>
     private sealed class Subscriber
     {
         // The writer holds this across its write and the drop callback, so a reader that takes a change also sees its drop.

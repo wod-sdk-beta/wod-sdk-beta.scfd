@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Skipping;
@@ -60,6 +61,7 @@ public sealed class ServiceFixture : IAsyncLifetime
                     [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
+                ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
             };
             var testServer = host.Server;
             services.AddScfdClient(options =>

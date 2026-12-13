@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -18,7 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -87,7 +88,7 @@ public sealed class OcharoSetupVerbTests
         original.Exit.Should().Be(0, original.Error);
 
         var hourly = await Run(host.Services,
-            ["setup", "--publisher", "afisha", "--publisher", "art_time", "--instagram-hourly", "--model-processing", "auto", "--selector"]);
+            ["setup", "--publisher", "afisha", "--publisher", "art_time", "--instagram-hourly", "--selector"]);
 
         hourly.Exit.Should().Be(0, hourly.Error);
         using var json = JsonDocument.Parse(hourly.Output.TrimEnd().Split('\n')[^1]);
@@ -103,23 +104,19 @@ public sealed class OcharoSetupVerbTests
         pipeline.Limits.MaxItems.Should().Be(50);
         pipeline.Schedules.Should().ContainSingle().Which.Should().Match<ScheduleModel>(schedule =>
             schedule.Type == WorkType.Capture && schedule.IsEnabled && schedule.Cron == "3 * * * *" && schedule.TimeZone == "Asia/Tashkent");
-        Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessingModeType
-            .Should().Be(ModelProcessingModeType.Auto);
 
         var manual = await Run(host.Services,
-            ["setup", "--publisher", "art_time", "--instagram-manual", "--model-processing", "manual"]);
+            ["setup", "--publisher", "art_time", "--instagram-manual"]);
 
         manual.Exit.Should().Be(0, manual.Error);
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
             .Should().OnlyContain(schedule => !schedule.IsEnabled);
-        Assert.IsType<Result<PostSourceModel>.Success>(await registry.GetPostSourceAsync(pipeline.PostSourceId)).Value.ModelProcessingModeType
-            .Should().Be(ModelProcessingModeType.Manual);
 
         var postSourceRows = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(
             await registry.ListPostSourcesAsync()).Value;
 
-        postSourceRows.Where(source => source.Type != PostSourceType.Instagram)
-            .Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
+        postSourceRows.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off,
+            "setup takes no model option, so each source keeps the declared mode");
     }
 
     [Fact]
@@ -258,50 +255,20 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_with_model_processing_sets_new_and_existing_sources_and_without_it_keeps_their_mode()
-    {
-        await using var host = await StartAsync();
-
-        var created = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "manual"]);
-        var modesAfterCreate = await ModesAsync(host);
-        var opened = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "AUTO"]);
-        var modesAfterOpen = await ModesAsync(host);
-        var kept = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
-        var modesAfterKeep = await ModesAsync(host);
-        var closed = await Run(host.Services, ["setup", "--publisher", "afisha", "--model-processing", "off"]);
-        var modesAfterClose = await ModesAsync(host);
-
-        created.Exit.Should().Be(0, created.Error);
-        modesAfterCreate.Should().NotBeEmpty().And.OnlyContain(mode => mode == ModelProcessingModeType.Manual);
-        opened.Exit.Should().Be(0, opened.Error);
-        modesAfterOpen.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto);
-        kept.Exit.Should().Be(0, kept.Error);
-        modesAfterKeep.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto, "no option leaves an opened source as it is");
-        closed.Exit.Should().Be(0, closed.Error);
-        modesAfterClose.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
-    }
-
-    [Fact]
-    public async Task Setup_without_the_option_registers_closed_and_accepts_a_source_an_operator_opened()
+    public async Task Setup_registers_sources_closed_and_a_repeat_keeps_them_closed()
     {
         await using var host = await StartAsync();
 
         (await Run(host.Services, ["setup", "--publisher", "afisha"])).Exit.Should().Be(0);
         (await ModesAsync(host)).Should().NotBeEmpty().And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        using (var scope = host.Services.CreateScope())
-        {
-            var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            foreach (var source in await PostSourcesAsync(registry))
-                Assert.IsType<Result<PostSourceModel>.Success>(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessingModeType = ModelProcessingModeType.Auto }));
-        }
 
         var again = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
 
-        again.Exit.Should().Be(0, "a differing mode is no longer a conflict: " + again.Error);
-        (await ModesAsync(host)).Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto);
+        again.Exit.Should().Be(0, again.Error);
+        (await ModesAsync(host)).Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
     }
 
-    /// <summary>The publishers <c>ocharo-selector.json</c> lists; the default setup lacks CAEx's calendar.</summary>
+    /// <summary>Holds the publishers <c>ocharo-selector.json</c> lists; the default setup lacks CAEx's calendar.</summary>
     private static readonly string[] SelectorPublishers = ["afisha", "anons", "caex", "uzexpocentre"];
 
     [Fact]
@@ -470,9 +437,6 @@ public sealed class OcharoSetupVerbTests
     [InlineData("ocharo")]
     [InlineData("ocharo setup --publisher")]
     [InlineData("ocharo setup --force")]
-    [InlineData("ocharo setup --model-processing")]
-    [InlineData("ocharo setup --model-processing loud")]
-    [InlineData("ocharo setup --model-processing auto --model-processing off")]
     [InlineData("ocharo setup --selector-reset")]
     public async Task Setup_answers_its_usage_without_serving(string commandLine)
     {
@@ -487,6 +451,7 @@ public sealed class OcharoSetupVerbTests
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -516,6 +481,7 @@ public sealed class OcharoSetupVerbTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         var host = builder.Build();
         await host.ConfigureAsync();

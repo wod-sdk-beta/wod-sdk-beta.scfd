@@ -1,27 +1,27 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Declares Uybor's public Tashkent apartment rent and sale catalogs, read from its listing API.</summary>
 public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public host serving the JSON catalog.</summary>
+    /// <summary>Holds the public host serving the JSON catalog.</summary>
     public const string Host = "api.uybor.uz";
 
-    /// <summary>The public site whose ad pages the captures link to.</summary>
+    /// <summary>Holds the public site that serves the ad pages.</summary>
     public const string PublicHost = "uybor.uz";
 
     internal const string Path = "/api/v1/listings";
     internal const int PageSize = 20;
 
-    /// <summary>The first page of the Tashkent apartment rent catalog, newest first.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment rent catalog, newest first.</summary>
     public const string RentCatalog =
         "https://" + Host + Path + "?operationType__eq=rent&category__eq=7&region__eq=13&limit=20&page=1";
 
-    /// <summary>The first page of the Tashkent apartment sale catalog, newest first.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment sale catalog, newest first.</summary>
     public const string SaleCatalog =
         "https://" + Host + Path + "?operationType__eq=sale&category__eq=7&region__eq=13&limit=20&page=1";
 
@@ -70,13 +70,13 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     }
 
     /// <inheritdoc />
-    /// <remarks>The catalog page is both enumeration and capture, because its items carry the photos.</remarks>
     public AdapterDescriptor Describe(PostSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()
         {
             Steps = [new() { Key = "enumerate", RoleType = StepRoleType.Enumerate, Requires = requirements }],
+            // The catalog page enumerates and captures: its items carry the photos.
             Plans = new Dictionary<WorkType, IReadOnlyList<string>>
             {
                 [WorkType.Capture] = ["enumerate"],

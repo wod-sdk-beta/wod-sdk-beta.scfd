@@ -1,23 +1,23 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>Declares Etagi Tashkent's public apartment sale and rent catalogs.</summary>
 public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public Etagi Tashkent host.</summary>
+    /// <summary>Holds the public Etagi Tashkent host.</summary>
     public const string Host = "tashkent.etagi.com";
 
     internal const string SalePath = "/realty/";
     internal const string RentPath = "/realty_rent/";
 
-    /// <summary>The first page of the Tashkent apartment sale catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment sale catalog.</summary>
     public const string SaleCatalog = "https://" + Host + SalePath;
 
-    /// <summary>The first page of the Tashkent apartment rent catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment rent catalog.</summary>
     public const string RentCatalog = "https://" + Host + RentPath;
 
     /// <inheritdoc />

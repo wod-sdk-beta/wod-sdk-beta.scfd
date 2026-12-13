@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
@@ -22,7 +23,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Telegram;
 
@@ -152,6 +152,7 @@ public sealed class TelegramPipelineTests
             string connectionString = await PostSourcePostgres.NewDatabaseAsync();
             var services = new ServiceCollection().AddLogging();
             services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+            services.AddFakeFiles();
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             services.AddScfdEngine();

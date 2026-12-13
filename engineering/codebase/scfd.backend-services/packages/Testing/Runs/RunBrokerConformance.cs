@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Xunit;
@@ -411,7 +411,7 @@ public abstract class RunBrokerConformance
         string host = unique + ".example";
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
+            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));
 

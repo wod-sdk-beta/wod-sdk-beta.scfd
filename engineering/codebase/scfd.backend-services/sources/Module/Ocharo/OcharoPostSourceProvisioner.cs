@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -12,7 +13,8 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -48,6 +50,15 @@ public sealed class OcharoPostSourceProvisioner
     public const string DefaultTenantSlug = "ocharo";
 
     private const string GenericSiteKey = "generic-site";
+
+    private async Task<PostSourceModel> DeclareAsync(ContentSourceSpec spec, ModelProcessingModeType mode, bool isPaused, CancellationToken cancellationToken) =>
+        Value(await declarations.DeclarePostSourceAsync(new()
+        {
+            Spec = spec,
+            ModelProcessingModeType = mode,
+            IsPaused = isPaused,
+            RobotsPolicyType = RobotsPolicyType.Obey,
+        }, cancellationToken));
 
     /// <summary>Creates missing registry rows and filtered subscriptions; cadences start off unless asked.</summary>
     /// <remarks>Repeat calls reuse identities; call setup through one operator host at a time.</remarks>
@@ -118,7 +129,7 @@ public sealed class OcharoPostSourceProvisioner
 
                 var spec = SpecOf(publisher, channel, profile, address);
                 PostSourceModel? source = FindPostSource(sources, spec);
-                if (source is null || source.Name is null)
+                if (source is null)
                 {
                     publishers ??= Value(await registry.ListPostPublishersAsync(cancellationToken)).ToList();
                     if (!publishers.Exists(item => item.Key == publisher.Id))
@@ -129,15 +140,8 @@ public sealed class OcharoPostSourceProvisioner
                             Description = publisher.Description,
                             Logo = PostPublisherLogoResources.Load(publisher.Id),
                         }, cancellationToken)));
-                }
-                if (source is null)
-                {
-                    source = Value(await declarations.DeclarePostSourceAsync(new()
-                    {
-                        Spec = spec,
-                        ModelProcessingModeType = modelProcessing ?? ModelProcessingModeType.Off,
-                        RobotsPolicyType = RobotsPolicyType.Obey,
-                    }, cancellationToken));
+
+                    source = await DeclareAsync(spec, modelProcessing ?? ModelProcessingModeType.Off, isPaused: false, cancellationToken);
                     sources.Add(source);
                     // The registry may have declared the adapter's passive sections with the source.
                     pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
@@ -146,20 +150,11 @@ public sealed class OcharoPostSourceProvisioner
                 if (source.RobotsPolicyType != RobotsPolicyType.Obey)
                     return Conflict("An existing post source has a different robots posture. Review it before applying this registry.");
 
-                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
+                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode && source.Key == spec.Key.Value)
                 {
                     int modeIndex = sources.IndexOf(source);
-                    source = Value(await registry.UpdatePostSourceAsync(source.Id, new() { ModelProcessingModeType = mode }, cancellationToken));
+                    source = await DeclareAsync(spec, mode, source.Status == PostSourceStatus.Paused, cancellationToken);
                     sources[modeIndex] = source;
-                }
-                if (source.Name is null)
-                {
-                    int index = sources.IndexOf(source);
-                    source = Value(await registry.UpdatePostSourceAsync(source.Id, new()
-                    {
-                        Name = spec.Name,
-                    }, cancellationToken));
-                    sources[index] = source;
                 }
 
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == seed);
@@ -355,7 +350,7 @@ public sealed class OcharoPostSourceProvisioner
         {
             PostSourceType.Telegram => "@" + account,
             PostSourceType.Instagram => account,
-            _ => profile.ReadMethod != PostSourceReadMethod.Feed && host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host,
+            _ => profile.ReadMethod != ContentSourceReadMethod.Feed && host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host,
         };
     }
 
@@ -370,7 +365,7 @@ public sealed class OcharoPostSourceProvisioner
         Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
         ContentPublisherKey = new OrganizationKey(publisher.Id),
         Name = channel.DisplayName ?? DisplayName(profile, address),
-        Type = profile.Type,
+        PlatformInstanceType = profile.Type.ToPlatformInstanceType(),
         Url = address,
         ReadMethod = profile.ReadMethod,
     };
@@ -382,14 +377,14 @@ public sealed class OcharoPostSourceProvisioner
         OcharoPostSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
             ? SpecOf(route.PostPublisher, route.Channel, route.Profile, address) : null;
 
-    /// <summary>Finds the stored source of a specification by key, address or shared site host.</summary>
+    /// <summary>Finds the stored source of a specification.</summary>
     /// <param name="sources">The stored sources.</param>
     /// <param name="spec">The specification.</param>
     /// <returns>The source, or none when the registry has not declared it yet.</returns>
     internal static PostSourceModel? FindPostSource(IReadOnlyCollection<PostSourceModel> sources, ContentSourceSpec spec) =>
         sources.FirstOrDefault(item => item.Key == spec.Key.Value)
-        ?? sources.FirstOrDefault(item => item.Type == spec.Type && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
-        ?? (spec.Type == PostSourceType.Web
+        ?? sources.FirstOrDefault(item => item.Type == spec.PlatformInstanceType.ToPostSourceType() && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
+        ?? (spec.PlatformInstanceType == PlatformInstanceType.Other
             ? sources.FirstOrDefault(item => item.Type == PostSourceType.Web && item.ReadMethod == spec.ReadMethod
                 && item.Permission != PostSourcePermission.Restricted && item.Url?.IdnHost == spec.Url.IdnHost)
             : null);

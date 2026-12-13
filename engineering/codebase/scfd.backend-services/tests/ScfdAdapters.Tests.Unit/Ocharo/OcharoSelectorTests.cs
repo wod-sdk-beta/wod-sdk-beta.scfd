@@ -18,22 +18,22 @@ public sealed class OcharoSelectorTests
 {
     private static readonly Guid Container = Guid.Parse("00000000-0000-7000-8000-000000000001");
 
-    /// <summary>Container publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
+    /// <summary>Holds the container publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
     private static readonly IReadOnlyDictionary<string, PostPublisherModel> PostPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
         .Select((id, index) => (Id: id, PostPublisher: new PostPublisherModel
         {
             Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), Key = id,
             Name = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id).Name,
-            Description = "A test publisher.", IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch,
+            Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch,
         }))
         .ToDictionary(row => row.Id, row => row.PostPublisher);
 
-    /// <summary>The shipped file with its publishers listed, not followed: the form most tests judge.</summary>
+    /// <summary>Holds the shipped file with its publishers listed, not followed: the form most tests judge.</summary>
     private static readonly OcharoSelector Explicit = OcharoSelector.Current with { FollowRegistry = false };
 
     private static readonly SubscriptionSelector Resolved = Explicit.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
-    /// <summary>The shipped file as it ships, following the registry, over the same five publishers.</summary>
+    /// <summary>Holds the shipped file as it ships, following the registry, over the same five publishers.</summary>
     private static readonly SubscriptionSelector Followed = OcharoSelector.Current.Resolve([.. PostPublishers.Values]).ValueOrThrow();
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -159,7 +159,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        var stranger = new PostPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
 
         foreach (IReadOnlyList<PostPublisherModel> container in new IReadOnlyList<PostPublisherModel>[] { [], [stranger] })
         {
@@ -367,7 +367,7 @@ public sealed class OcharoSelectorTests
     private static PostPublisherModel GroupOf(string id)
     {
         var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == id);
-        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        return new PostPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
     }
 
     private static SelectorPostFacts Post(string publisher, PostType kind, IReadOnlyList<PostTag> tags)

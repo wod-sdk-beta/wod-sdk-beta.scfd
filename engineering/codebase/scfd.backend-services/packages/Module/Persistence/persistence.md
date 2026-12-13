@@ -9,6 +9,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
 | `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
+| `ContentSourceCategoryEntity` and its closed generics (`Eca.Aggregates`), one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
@@ -18,6 +19,15 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   `ContentPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
   (`ContentPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.
+- Source categories are composed in, not fixed: a host calls `AddScfdContentSourceCategories<TExternal>(source)` (`AddScfdListingPostSources` does it
+  for OLX), which registers an `IScfdModelContribution`; `ScfdDbContext` takes them all and, when there is one (with none nothing is mapped: an abstract root with no derived type cannot be materialized), maps the abstract
+  `ContentSourceCategoryEntity` root (`ToTable`, key, `ContentSourceKey` converter, the discriminator) and applies each
+  (`ContentSourceCategoryEntityConfiguration<TExternal>`: `External` to `external_key` through `ScfdValueConverters.Text`;
+  no internal category is stored). `ScfdModelCacheKeyFactory` keys EF's model cache by
+  the context type and the contributions' keys, so hosts with different sources in one process do not share a model. The entity's
+  doc: `engineering/development/source-categories.md` § The category entity.
+- `ScfdValueConverters.Text<TEnum>()` is the one converter from an enum to its snake_case text (`SnakeCaseEnum`); the context and the
+  category configuration both use it.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.
 - A raw-SQL read shape that is not a table row (a join, a count, a computed column) lives in a `ReadProjections/`
@@ -39,6 +49,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   text naming neither, comma-separated names included, and null text read as no value.
 - `ScfdDbContext` maps the registry tables, and each lane maps the tables it owns as it lands; `StoreJson` keeps a jsonb column
   reading as its API model does.
+- `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check.
 
 Pointers: the schema and its rules, `../Migrations/migrations.md`; the broker that writes the registry tables,
 `../Registration/registration.md`.

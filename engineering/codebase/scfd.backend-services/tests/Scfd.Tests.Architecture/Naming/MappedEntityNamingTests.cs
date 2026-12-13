@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Testing.Data.Architecture;
 
@@ -12,5 +13,12 @@ public sealed class MappedEntityNamingTests : MappedEntityNamingTestBase
             new DbContextOptionsBuilder<ScfdDbContext>()
                 .UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Timeout=1", ScfdEnumMappings.MapOnContext)
                 .UseSnakeCaseNamingConvention()
-                .Options);
+                .Options,
+            [new ContentSourceCategoryContribution<ShapeExternalType>(new ContentSourceKey("shape_source"))]);
+
+    /// <summary>Stands for a source's external enum: the model needs one source to map the category entity.</summary>
+    public enum ShapeExternalType
+    {
+        Shapes = 1,
+    }
 }

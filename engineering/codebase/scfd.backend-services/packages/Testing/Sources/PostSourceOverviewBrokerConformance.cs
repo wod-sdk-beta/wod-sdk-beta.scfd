@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -19,12 +20,11 @@ using Xunit;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
 
 /// <summary>Specifies the console's Sources reads shared by the module, the HTTP form and the consumer fakes.</summary>
-/// <remarks>No worker runs: a started run stays queued until a case cancels it; captures are saved directly.</remarks>
 public abstract class PostSourceOverviewBrokerConformance
 {
     /// <summary>Gets the registry that creates each case's isolated tenant and sources.</summary>
@@ -97,10 +97,9 @@ public abstract class PostSourceOverviewBrokerConformance
     public async Task ListOverview_ShouldListEveryPostSourceOnce_WhenNothingCollects()
     {
         var context = await ContextAsync();
-        var second = await PostSourceAsync("b-" + Unique() + ".example");
         var publisherId = context.PostSource.PostPublisherId;
-        second.PostPublisherId.Should().NotBe(publisherId, "each site files under its own publisher");
-        Value(await Registry.UpdatePostSourceAsync(second.Id, new PostSourceUpdate { Name = " A Second ", PostPublisherId = publisherId }));
+        var publisherKey = Value(await Registry.ListPostPublishersAsync()).Single(publisher => publisher.Id == publisherId).Key;
+        var second = await PostSourceAsync("b-" + Unique() + ".example", new OrganizationKey(publisherKey), "A Second");
 
         var overviews = Own(await Overview.ListOverviewAsync());
 
@@ -751,7 +750,7 @@ public abstract class PostSourceOverviewBrokerConformance
         after.Sections.Single().LastRun.Should().Match<PostSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
-        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = true }));
+        await SetPausedAsync(context.PostSource, true);
         var paused = Single(await Overview.ListOverviewAsync());
 
         paused.PostSourceStatus.Should().Be(PostSourceStatus.Paused);
@@ -759,7 +758,7 @@ public abstract class PostSourceOverviewBrokerConformance
         paused.NextPostFollowUpCaptureAt.Should().BeNull();
         paused.Sections.Single().Should().Match<PostSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureType == null);
 
-        Value(await Registry.UpdatePostSourceAsync(context.PostSource.Id, new PostSourceUpdate { IsPaused = false }));
+        await SetPausedAsync(context.PostSource, false);
 
         Single(await Overview.ListOverviewAsync()).Sections.Single().IsCollecting.Should().BeTrue();
     }
@@ -994,14 +993,29 @@ public abstract class PostSourceOverviewBrokerConformance
 
     private readonly List<Guid> ownPostSources = [];
 
-    private async Task<PostSourceModel> PostSourceAsync(string handle)
+    private async Task<PostSourceModel> PostSourceAsync(string handle, OrganizationKey? publisherKey = null, string? name = null)
     {
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with
+            {
+                ContentPublisherKey = publisherKey ?? await Declarer.PublisherKeyAsync(handle),
+                Name = name ?? handle,
+            },
         }));
         ownPostSources.Add(source.Id);
         return source;
+    }
+
+    private async Task SetPausedAsync(PostSourceModel source, bool isPaused)
+    {
+        var handle = source.Url.IdnHost;
+
+        Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        {
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
+            IsPaused = isPaused,
+        }));
     }
 
     /// <summary>The overviews of this case's own sources: the shared pool holds the other cases' sources too.</summary>

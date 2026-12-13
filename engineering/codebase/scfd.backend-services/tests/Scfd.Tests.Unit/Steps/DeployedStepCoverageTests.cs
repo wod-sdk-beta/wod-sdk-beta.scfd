@@ -8,7 +8,7 @@ namespace Scfd.Tests.Unit.Steps;
 /// <summary>Fails when the deployed host registers an adapter or a processor no conformance case covers.</summary>
 public sealed class DeployedStepCoverageTests(DeployedHost host) : IClassFixture<DeployedHost>
 {
-    /// <summary>Every registered adapter has a case; a new adapter in the host's composition needs one before it ships.</summary>
+    /// <summary>Every registered adapter has a case.</summary>
     [Fact]
     public void EveryRegisteredAdapter_ShouldHaveAConformanceCase()
     {
@@ -22,7 +22,7 @@ public sealed class DeployedStepCoverageTests(DeployedHost host) : IClassFixture
             "each adapter the host registers needs a [CoversAdapter] case in DeployedSourceAdapterConformanceTests.cs");
     }
 
-    /// <summary>Every registered processor is in the set the processor suite runs over, and the lookup returns it by its own key.</summary>
+    /// <summary>Every registered processor is in the processor suite's set and found by its own key.</summary>
     [Fact]
     public void EveryRegisteredProcessor_ShouldBeInTheSuiteSetAndResolveByItsOwnKey()
     {

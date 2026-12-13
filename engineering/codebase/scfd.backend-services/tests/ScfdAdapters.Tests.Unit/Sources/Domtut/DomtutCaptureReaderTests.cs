@@ -10,11 +10,10 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Domtut;
 
-/// <summary>Pins the ported Domtut behaviors over trimmed live pages; guards identity, routes, availability.</summary>
+/// <summary>Pins the Domtut capture reader over trimmed live pages: identity, routes and availability.</summary>
 public sealed class DomtutCaptureReaderTests
 {
     private const string Detail = "https://domtut.uz/nedvizhimost/zhiloj-kompleks-assalom-sohil";

@@ -14,7 +14,7 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Writes a claim's result under the run and item fences, backs a refusing lane off and finishes the run.</summary>
+/// <summary>Writes a claim's result under the run and item fences and finishes the run.</summary>
 internal sealed class WorkCompletion(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IPostBroker posts,

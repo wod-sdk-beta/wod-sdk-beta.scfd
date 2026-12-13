@@ -11,7 +11,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Readers;
 
@@ -339,7 +340,7 @@ public sealed class GenericStepBrokerTests
         var broker = scope.ServiceProvider.GetServices<IStepBroker>()
             .Single(step => step.AdapterKey == "generic-feed" && step.StepKey == "detail");
 
-        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(PostSourceReadMethod.Feed));
+        var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(ContentSourceReadMethod.Feed));
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.IsEnumerationComplete.Should().BeFalse();
@@ -444,7 +445,7 @@ public sealed class GenericStepBrokerTests
         }
     }
 
-    private sealed class Context(PostSourceReadMethod readMethod = PostSourceReadMethod.Page) : IStepContext
+    private sealed class Context(ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page) : IStepContext
     {
         public List<StepSignal> Signals { get; } = [];
         public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];

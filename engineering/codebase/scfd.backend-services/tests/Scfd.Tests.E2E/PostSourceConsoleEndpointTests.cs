@@ -57,7 +57,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var listed = (await DataAsync(await admin.GetAsync($"/api/post-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(postPublisherId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "isRegistered", "createdAt", "updatedAt");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == postPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "logoFileId", "isRegistered", "createdAt", "updatedAt");
 
         var named = await DataAsync(await admin.PutAsJsonAsync($"/api/post-sources/{lane.PostSourceId}", new { name = "Afisha.uz", postPublisherId }));
 

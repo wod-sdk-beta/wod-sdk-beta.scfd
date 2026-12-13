@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -69,21 +69,6 @@ public sealed class OcharoPostPublisherRuleTests
         sources.Should().NotBeEmpty();
         sources.Where(source => !publishers.Contains(source.PostPublisherId)).Select(Describe)
             .Should().BeEmpty("every source setup creates must be in a publisher; these are not");
-    }
-
-    [Fact]
-    public async Task Setup_never_replaces_the_publisher_a_source_has()
-    {
-        var registry = new FakeRegistrationBroker();
-        var provisioner = Provisioner(registry);
-        var setup = Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
-        Guid postSourceId = setup.PostSources[0].PostSourceId;
-
-        var operatorPublisher = Value(await registry.DeclarePostPublisherAsync(new() { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("operators_own_publisher"), Name = "Operator's own publisher", Description = "A publisher the operator declared." }));
-        Value(await registry.UpdatePostSourceAsync(postSourceId, new() { PostPublisherId = operatorPublisher.Id }));
-        Value(await provisioner.EnsureAsync(postPublisherIds: ["afisha"]));
-
-        Value(await registry.GetPostSourceAsync(postSourceId)).PostPublisherId.Should().Be(operatorPublisher.Id, "setup never overwrites a publisher");
     }
 
     [Fact]

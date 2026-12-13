@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
@@ -30,6 +30,14 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
     /// <summary>Gets the source by its key.</summary>
     public Task<PostSourceEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken) =>
         db.PostSources.AsNoTracking().SingleOrDefaultAsync(source => source.Key == key, cancellationToken);
+
+    /// <summary>Gets the source by its key, locked for the transaction's update.</summary>
+    public async Task<PostSourceEntity?> GetByKeyForUpdateAsync(string key, CancellationToken cancellationToken)
+    {
+        var id = await db.PostSources.AsNoTracking().Where(source => source.Key == key).Select(source => (Guid?)source.Id).SingleOrDefaultAsync(cancellationToken);
+
+        return id is { } found ? await GetByIdForUpdateAsync(found, cancellationToken) : null;
+    }
 
     /// <summary>Determines whether a source holds the key.</summary>
     public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) =>

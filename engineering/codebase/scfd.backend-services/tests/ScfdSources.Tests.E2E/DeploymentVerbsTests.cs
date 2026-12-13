@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using AwesomeAssertions;
 using Scfd.Api.Configurations;
 using Microsoft.Extensions.Configuration;
@@ -65,6 +66,7 @@ public sealed class DeploymentVerbsTests
             {
                 builder.Configuration.AddInMemoryCollection(settings);
                 builder.Configure();
+                builder.Services.AddFakeFiles();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),

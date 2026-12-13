@@ -13,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -490,7 +490,7 @@ public sealed class ScfdEngineTests
     public async Task EditingAFilter_ShouldPreserveQueuedScopeAndUseNewScopeForTheNextRun()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(readMethod: PostSourceReadMethod.Page,
+        var registration = await host.RegisterAsync(readMethod: ContentSourceReadMethod.Page,
             pipelineScope: new() { Url = "https://mstar.uz/old?city=1" });
         host.Fetcher.Set("https://mstar.uz/old?city=1", Event("mstar.uz", 1));
         host.Fetcher.Set("https://mstar.uz/new?city=2", Event("mstar.uz", 2));
@@ -561,7 +561,7 @@ public sealed class ScfdEngineTests
     public async Task Capture_ShouldApplyScopeParametersToTheActualFetchTarget()
     {
         await using var host = await EngineHost.StartAsync();
-        var registration = await host.RegisterAsync(readMethod: PostSourceReadMethod.Page, pipelineScope: new()
+        var registration = await host.RegisterAsync(readMethod: ContentSourceReadMethod.Page, pipelineScope: new()
         {
             Url = "https://mstar.uz/event?lang=ru", Parameters = new Dictionary<string, string> { ["lang"] = "uz", ["city"] = "Toshkent markaz" },
         });

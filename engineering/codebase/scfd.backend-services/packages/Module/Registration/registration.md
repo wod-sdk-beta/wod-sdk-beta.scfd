@@ -6,20 +6,23 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 | Implements (Abstractions) | Over |
 |---|---|
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../PostPublishers/post-publishers.md) |
-| `IPostSourceDeclarations` (internal; adds `DeclarePostSourceAsync` to `IPostPublisherDeclarations`), the same class | the same tables, for code inside the host; each declaration passes the gates of `RegistrationRules.ValidateDeclaredPostSource` (`robots-ignore`: Obey required, `capability-policy`: shape check, `publisher-naming`: `Validation` or `NotFound`), and a breach fails the provisioner's setup naming the source key and the rule |
+| `IPostSourceDeclarations` (internal; adds `DeclarePostSourceAsync` to `IPostPublisherDeclarations`), the same class | the same tables, for code inside the host; each declaration names a publisher declared in code, and a breach fails the provisioner's setup naming the source key and the rule |
 
+- A source's pause and model mode are set by its declaration; declaring a held key again overwrites both (an unavailable or retired
+  source keeps its state) and no route updates them. A source row no declaration owns keeps what it holds.
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
   publishers come only from code in the host (the Ocharo and marketplace provisioners) through `IPostSourceDeclarations`,
-  and every declaration names a publisher declared in code; one that names none is refused. `UpdatePostSourceAsync` and
-  `PUT api/post-sources/{id}` change an existing source.
+  and every declaration names a publisher declared in code; one that names none is refused. A source package's own tests check
+  its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and `PostSourceRegistrationChecks`), so run
+  time keeps only the database-state rules: the publisher exists, the key and address are not held, the retention class is
+  seeded and the processing mode is defined.
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.post_sources`, `scfd.pipelines`, `scfd.schedules`
   (migration `001-baseline`) and `scfd.post_publishers` (`006-source-groups`). Reads only: the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
-  cadence edit cannot race a frozen run; a source update takes it only when the update carries a pause value or a
-  model-processing mode (`ModuleRegistrationBroker.UpdatePostSourceAsync`), so a pause cannot race a new run.
+  cadence edit cannot race a frozen run; declaring a held source takes it too, so a pause cannot race a new run.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `PostSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources.
@@ -29,14 +32,10 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   conformance form.
 
 - `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
-  normalized, the source validator refuses any address not in its exact form and the registry stores the declared one.
-- Declaration gates (`ValidateDeclaredPostSource`): the removed registration handler refused only callers that were not
-  operators; a declaration has no caller, so each gate keeps its declaration half -- `robots-ignore` reads inside
-  `robots.txt` with no operator to waive it, `capability-policy` carries only a policy that passes
-  `ValidateCapabilityPolicy`, `publisher-naming` is held where the broker resolves the specification's publisher key
-  (`PublisherNotDeclared`); the tenant-bound refusal has nothing left to check, a declaration carries no tenant and no
-  route takes one. `ValidatePostSource` leaves the retention class to the store's retention policies: the declaration
-  path refuses an unseeded class when it writes the row.
+  normalized and the registry stores the declared one.
+- Declaration gate: `publisher-naming` is held where the broker resolves the specification's publisher key
+  (`PublisherNotDeclared`). `ValidatePostSource` leaves the retention class to the store's retention policies: the
+  declaration path refuses an unseeded class when it writes the row.
 - Pipeline rules: `ValidatePipeline` checks the display name, `ValidateSchedules`, `ValidateStepOverrides` and
   `ValidateLimits`; a schedule's first slot is computed from `now`, the system clock when null, and a disabled row is
   checked as if enabled. `ValidateSchedules` checks schedulable kinds, one row per kind, the spec each mode needs, a

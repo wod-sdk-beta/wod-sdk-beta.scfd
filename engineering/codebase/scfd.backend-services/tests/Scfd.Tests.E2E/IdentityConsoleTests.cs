@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using System.Net;
 using System.Security.Claims;
@@ -58,6 +59,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.PostConfigure<OpenIdConnectOptions>(BffAuthenticationSchemeConstants.OpenIdConnect, options =>
         {
             options.Configuration = new OpenIdConnectConfiguration

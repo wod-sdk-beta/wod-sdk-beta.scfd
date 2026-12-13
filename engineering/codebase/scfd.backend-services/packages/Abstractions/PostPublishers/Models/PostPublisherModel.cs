@@ -16,7 +16,7 @@ public sealed record PostPublisherModel
     public required string Description { get; init; }
 
     /// <summary>Gets the publisher's logo file identifier.</summary>
-    public Guid? LogoFileId { get; init; }
+    public required Guid LogoFileId { get; init; }
 
     /// <summary>Gets whether the publisher is registered in this host.</summary>
     public required bool IsRegistered { get; init; }

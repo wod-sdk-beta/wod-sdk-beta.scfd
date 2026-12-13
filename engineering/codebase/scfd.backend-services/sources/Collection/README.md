@@ -18,7 +18,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
   validators. A host that runs several workers or must survive restarts plugs its own `IFetchHostRepository`.
 - Both page collectors fail a read whose capture misses a field its source always has (`ICaptureReader.MissingFields`);
   a caller that parses on its own gets the same check from `ReadWithRequiredFieldsAsync`.
-- References `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` (its seams), `WoD.Sdk.Beta.Be.Eca.Abstractions` and core; never an SCFD package.
+- References `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` (its seams), `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` and core; never an SCFD package.
 
 ## Fetching
 
@@ -122,8 +122,15 @@ services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://exa
 - By default a registry reads a catalog by URL and an ad by URL. A registry overrides `RoutesFor` for a category tree,
   `UrlForId` for ad ids, `Describe` for categories, and `ExternalKeyForUrl` when its reader tells a missing ad by its
   id. `Hosts`: every URL a request names or a page lists must be on one.
-- `RoutesFor` gets a checked request (exactly one of `Category` or `Url`, a category of this registry, a URL on its
-  host); by default it returns the request's `Url` alone and a `Category` fails validation. `UrlForId` gets exactly
+- `RoutesFor` gets a checked request (exactly one of a category or `Url`, a URL on its host); by default it returns the
+  request's `Url` alone and a category fails validation. A registry with categories takes
+  `SourceGetAllRequest<TExternal, TInternal>`, whose `ExternalCategory` or `InternalCategory` is the enum member itself,
+  and resolves it through `CategoryRoutes<TExternal, TInternal>(request)`, over the kernel enum readers of those enums: an external member reads the routes of the live members it
+  stands for now (`EnumRetirements.CurrentOf`: itself, or a retired one's live successors), an internal member every live route it covers
+  (`EnumRouteMap.RoutesOf`). A request of another registry's enums, both members, or a value its enum does not define fails
+  validation; a retired member with no live successor resolves to no route, which `GetAllAsync` reports as it reports
+  every request with no catalog route. `Describe` returns `SourceCollectionItem<TExternal, TInternal>` to place an ad in
+  the registry's members. `UrlForId` gets exactly
   one of `Id` or `Url`; by default it returns the `Url` and an `Id` fails validation.
 - `ExternalKeyForUrl` gives the registry's ad id in an ad's URL; `GetByIdAsync` asks only for a request by URL, a
   request by id is keyed by that id, and an ad whose URL holds none is keyed by the URL. A reader that checks

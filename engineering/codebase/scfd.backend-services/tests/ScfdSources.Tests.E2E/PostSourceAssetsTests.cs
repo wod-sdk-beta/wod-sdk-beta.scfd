@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Domain.Media.Models;
 using Scfd.Infrastructure.Media.Services;
 using Scfd.Application.Media.Repositories;
@@ -32,7 +33,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -66,6 +67,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
+        fixture.Files.LogoUploads.Should().ContainSingle().Which.Visibility.Should().Be(FileVisibility.Public, "a publisher's logo is shown to anyone");
         fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.ShouldCacheResponse && request.Cookies == null && request.RobotsPolicyType == RobotsPolicyType.Ignore);
         foreach (var request in fixture.Fetcher.Requests)
         {
@@ -348,7 +350,7 @@ public sealed partial class PostSourceAssetsTests
     public void Web_destination_allows_the_source_host_and_the_declared_domain_family_only(string url, bool allowed)
     {
         new PostSourceAssetDestination("www.olx.uz", isInstagram: false, ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
-        // Undeclared sources keep today's rule: their own host and nothing else.
+        // Undeclared sources allow their own host and nothing else.
         new PostSourceAssetDestination("www.olx.uz", isInstagram: false).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
         // Declared domains never widen the Instagram branch, which still allows Meta's media CDNs only.
         new PostSourceAssetDestination("www.olx.uz", isInstagram: true, ["olxcdn.com"]).IsAllowed(new Uri(url))
@@ -534,6 +536,7 @@ public sealed partial class PostSourceAssetsTests
             });
             builder.WebHost.UseTestServer();
             builder.Configure();
+            builder.Services.AddFakeFiles();
             // Drive the actual durable worker one item at a time, without timers or any outbound HTTP.
             foreach (var service in builder.Services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType == typeof(PostSourceAssetWorker)).ToArray()) builder.Services.Remove(service);
@@ -582,7 +585,7 @@ public sealed partial class PostSourceAssetsTests
             var spec = family.ToLowerInvariant() switch
             {
                 "instagram" => PostSourceSpecs.Instagram(handle),
-                "site" => PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap),
+                "site" => PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap),
                 _ => PostSourceSpecs.Web(handle),
             };
 
@@ -682,7 +685,10 @@ public sealed partial class PostSourceAssetsTests
 
     private sealed class FixtureFiles : IFileUploadsBroker, IFileStoreBroker
     {
+        /// <summary>Gets the uploads of source asset copies; a publisher's logo goes to <see cref="LogoUploads"/>.</summary>
         public List<UploadSpec> Uploads { get; } = [];
+        /// <summary>Gets the uploads a publisher declare made for its logo.</summary>
+        public List<UploadSpec> LogoUploads { get; } = [];
         public List<string> RequestedPresets { get; } = [];
         public bool IsDeclining { get; set; }
         private readonly Dictionary<FileId, byte[]> content = [];
@@ -695,7 +701,7 @@ public sealed partial class PostSourceAssetsTests
             await stream.CopyToAsync(bytes, cancellationToken);
             var id = new FileId(Guid.NewGuid());
             content[id] = bytes.ToArray();
-            Uploads.Add(spec);
+            (spec.IdempotencyKey?.StartsWith("scfd:post-publisher-logo:", StringComparison.Ordinal) == true ? LogoUploads : Uploads).Add(spec);
             return Result<FileModel>.Ok(new FileModel
             {
                 Id = id, TenantId = "fixture", Name = spec.Name, ContentType = spec.ContentType!, Kind = FileKind.Image,

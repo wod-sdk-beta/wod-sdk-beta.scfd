@@ -1,4 +1,5 @@
 using System.Globalization;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -33,10 +34,8 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     public async Task<Result<SourceCollectionPage>> GetAllAsync(SourceGetAllRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if ((request.Category is null) == (request.Url is null))
-            return Invalid<SourceCollectionPage>("A catalog read takes exactly one of Category or Url.");
-        if (request.Category is { } category && !string.Equals(category.Source.Value, SourceKey, StringComparison.Ordinal))
-            return Invalid<SourceCollectionPage>($"The category {category} belongs to another registry than {SourceKey}.");
+        if (request.HasCategory == (request.Url is not null))
+            return Invalid<SourceCollectionPage>("A catalog read takes exactly one of a category or Url.");
         if (request.Url is { } url && !IsOnHost(url))
             return Invalid<SourceCollectionPage>($"The URL is not on a {SourceKey} host.");
         var resolved = RoutesFor(request);
@@ -104,14 +103,49 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     }
 
     /// <summary>Gets the catalog routes a request walks, in order; by default the request's URL alone.</summary>
-    /// <param name="request">The checked request: a category of this registry or a URL on its host.</param>
+    /// <param name="request">The checked request: exactly one of a category or a URL on the registry's host.</param>
     /// <returns>The routes on the registry's host; a validation failure for a request it cannot serve.</returns>
+    /// <remarks>A categorized request resolves through <see cref="CategoryRoutes{TExternal, TInternal}"/>.</remarks>
     protected virtual Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.Url is { } url
             ? Result<IReadOnlyList<Uri>>.Ok([url])
             : Result<IReadOnlyList<Uri>>.Fail(SourceCollectionErrors.InvalidRequest($"{SourceKey} reads a catalog by URL only; it has no category tree."));
+    }
+
+    /// <summary>Gets the routes of the category a request names, as the source's registry declares them.</summary>
+    /// <typeparam name="TExternal">The source's external enum.</typeparam>
+    /// <typeparam name="TInternal">The source's internal enum.</typeparam>
+    /// <param name="request">The checked request, which names a category.</param>
+    /// <returns>The live routes of the member; a validation failure for a request this source cannot serve.</returns>
+    /// <remarks>Described in <c>engineering/development/source-categories.md</c> § Requests by category.</remarks>
+    protected Result<IReadOnlyList<string>> CategoryRoutes<TExternal, TInternal>(SourceGetAllRequest request)
+        where TExternal : struct, Enum
+        where TInternal : struct, Enum
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request is not SourceGetAllRequest<TExternal, TInternal> typed)
+            return Invalid<IReadOnlyList<string>>($"The request names a category of another registry than {SourceKey}.");
+
+        switch (typed)
+        {
+            case { ExternalCategory: { }, InternalCategory: { } }:
+                return Invalid<IReadOnlyList<string>>("A catalog read takes one category: ExternalCategory or InternalCategory, not both.");
+            case { ExternalCategory: { } external } when Enum.IsDefined(external):
+                return Result<IReadOnlyList<string>>.Ok(EnumRetirements<TExternal>.CurrentOf(external)
+                    .Select(EnumRoutes<TExternal>.RouteOf)
+                    .OfType<string>()
+                    .ToArray());
+            case { ExternalCategory: { } external }:
+                return Invalid<IReadOnlyList<string>>($"{SourceKey} has no external category {external}.");
+            case { InternalCategory: { } inner } when Enum.IsDefined(inner):
+                return Result<IReadOnlyList<string>>.Ok(EnumRouteMap<TExternal, TInternal>.RoutesOf(inner));
+            case { InternalCategory: { } inner }:
+                return Invalid<IReadOnlyList<string>>($"{SourceKey} has no internal category {inner}.");
+            default:
+                return Invalid<IReadOnlyList<string>>("The request names no category.");
+        }
     }
 
     /// <summary>Gets the URL of an ad; by default the request's <see cref="SourceGetByIdRequest.Url"/>.</summary>
@@ -148,7 +182,7 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     /// <param name="capture">The ad's capture.</param>
     /// <param name="resourceUsage">What the read spent.</param>
     /// <returns>The item a <see cref="GetByIdAsync"/> call returns.</returns>
-    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, null, null, resourceUsage);
+    protected virtual SourceCollectionItem Describe(Capture capture, FetchResourceUsage resourceUsage) => new(capture, resourceUsage);
 
     /// <summary>Reads one page in the broker's mode.</summary>
     private protected abstract Task<CollectedPage> CollectAsync(PageCollectionRequest request, CancellationToken cancellationToken);

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -161,6 +162,7 @@ public sealed class ProcessingBudgetTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
         var host = builder.Build();
         await host.ConfigureAsync();
@@ -187,6 +189,7 @@ public sealed class ProcessingBudgetTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         return builder.Build();
     }
 
@@ -233,6 +236,7 @@ public sealed class ProcessingBudgetTests
             {
                 builder.Configuration.AddInMemoryCollection(settings);
                 builder.Configure();
+                builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
             null, output, error, CancellationToken.None);

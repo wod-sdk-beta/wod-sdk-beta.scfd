@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Api.Configurations;
@@ -5,19 +6,20 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Unit.Steps;
 
-/// <summary>Builds the deployed host's service registrations once, with no database, network or hosted service started.</summary>
+/// <summary>Builds the deployed host's service registrations once, with nothing started.</summary>
 public sealed class DeployedHost : IDisposable
 {
     private readonly ServiceProvider root;
     private readonly IServiceScope scope;
 
-    /// <summary>Builds the registrations <c>Scfd.Api</c> composes at startup and resolves its step seams from one scope.</summary>
+    /// <summary>Builds the registrations <c>Scfd.Api</c> composes at startup and resolves its step seams.</summary>
     public DeployedHost()
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         // The module's options need a connection string to resolve; resolving a broker opens no connection.
         builder.Configuration["DatabaseSettings:ConnectionString"] = "Host=localhost;Database=scfd_conformance;Username=conformance;Password=unused";
         builder.Configure();
+        builder.Services.AddFakeFiles();
         Registrations = [.. builder.Services];
         root = builder.Services.BuildServiceProvider();
         scope = root.CreateScope();

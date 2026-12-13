@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -26,6 +27,9 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace ScfdSources.Tests.E2E;
@@ -178,7 +182,11 @@ public sealed class ListingRouteTests
     public async Task An_afisha_post_still_queues_its_tagging_call()
     {
         await using var stack = await StartAsync();
-        var run = await RunOcharoAsync(stack, ["setup", "--publisher", "afisha", "--model-processing", "auto", "--run"]);
+        await using (var declare = stack.Host.Services.CreateAsyncScope())
+            (await declare.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>()
+                .EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow();
+
+        var run = await RunOcharoAsync(stack, ["setup", "--publisher", "afisha", "--run"]);
         var channel = run.GetProperty("subscriptions").EnumerateArray().First();
         Guid pipelineId = channel.GetProperty("pipelineId").GetGuid();
         Guid runId = run.GetProperty("runs").EnumerateArray().First(item => item.GetProperty("pipelineId").GetGuid() == pipelineId).GetProperty("runId").GetGuid();
@@ -219,6 +227,7 @@ public sealed class ListingRouteTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(caller);
         var host = builder.Build();
         await host.ConfigureAsync();
@@ -232,12 +241,16 @@ public sealed class ListingRouteTests
         return new Stack(host, caller, database);
     }
 
-    /// <summary>Applies Haven's profile with a model-processing mode and one capture run per search.</summary>
+    /// <summary>Declares Haven's sources with a mode, then applies its profile with one capture run per search.</summary>
     private static async Task<Haven> SetupHavenAsync(Stack stack, string mode)
     {
+        await using (var declare = stack.Host.Services.CreateAsyncScope())
+            (await declare.ServiceProvider.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Find("haven")!,
+                modelProcessing: Enum.Parse<ModelProcessingModeType>(mode, ignoreCase: true))).ValueOrThrow();
+
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exit = await MarketplaceSetupVerb.RunAsync(stack.Host.Services, ["setup", "--profile", "haven", "--model-processing", mode, "--run"],
+        int exit = await MarketplaceSetupVerb.RunAsync(stack.Host.Services, ["setup", "--profile", "haven", "--run"],
             output, error, CancellationToken.None);
 
         exit.Should().Be(0, error.ToString());

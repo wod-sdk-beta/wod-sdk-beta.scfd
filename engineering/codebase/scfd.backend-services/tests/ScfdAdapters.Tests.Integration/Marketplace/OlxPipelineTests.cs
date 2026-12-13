@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using Npgsql;
@@ -27,7 +28,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
@@ -43,6 +44,7 @@ public sealed class OlxPipelineTests
         var fetcher = new FixtureFetcher(clock);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
@@ -55,7 +57,7 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = PostSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -137,6 +139,7 @@ public sealed class OlxPipelineTests
         };
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
@@ -149,7 +152,7 @@ public sealed class OlxPipelineTests
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
         Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = PostSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration

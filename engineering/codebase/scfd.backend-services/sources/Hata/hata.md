@@ -4,4 +4,4 @@ The HATA adapter reads [long-term apartment rentals in Tashkent](https://hata.uz
 
 The reader uses the listing's structured facts, full displayed description, characteristics and image URLs. It verifies the rental category and city before saving a detail page. HATA's displayed update date stays out of the post publication timestamp. The detail reader leaves account roles unknown when the publisher provides no role evidence.
 
-The marketplace provisioner declares the source with its site's code-declared publisher, because every source names one ([source catalog](../../../../development/source-catalog.md)). No API call creates a source; `PUT api/post-sources/{id}` with `postPublisherId` files it under another declared publisher.
+The marketplace provisioner declares the source with its site's code-declared publisher, because every source names one ([source catalog](../../../../development/source-catalog.md)). No API call creates or moves a source.

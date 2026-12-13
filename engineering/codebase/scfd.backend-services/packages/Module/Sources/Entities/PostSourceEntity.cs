@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
@@ -20,7 +21,7 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
     public required string Url { get; set; }
 
     /// <summary>Gets or sets the way the source is read.</summary>
-    public required PostSourceReadMethod ReadMethod { get; set; }
+    public required ContentSourceReadMethod ReadMethod { get; set; }
 
     /// <summary>Gets or sets the source's name.</summary>
     public required string Name { get; set; }

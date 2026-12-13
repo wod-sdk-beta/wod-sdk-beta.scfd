@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -1316,6 +1317,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
             verbs => verbs.AddHostVerb(PipelinesVerb.Name, (services, verb, ct) =>
@@ -1463,6 +1465,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         var host = builder.Build();
         await host.ConfigureAsync();
 

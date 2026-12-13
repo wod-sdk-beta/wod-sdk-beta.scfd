@@ -2,7 +2,6 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -96,6 +95,6 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
         var spec = OcharoPostSourceProvisioner.SpecOf(route)
             ?? throw new InvalidOperationException($"The channel {route.PostPublisher.Id}/{route.Channel.Id} has no source address.");
 
-        return new CatalogHost(spec.Type, spec.Url);
+        return new CatalogHost(spec.PlatformInstanceType.ToPostSourceType(), spec.Url);
     }
 }

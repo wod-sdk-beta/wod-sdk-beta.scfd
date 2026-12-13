@@ -1,3 +1,5 @@
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -190,15 +192,14 @@ public sealed class SubscriptionOperationsTests
     [Fact]
     public async Task Explain_ShouldNameTheVerdictClausesContextAndHeldState()
     {
-        await using var host = await PostHost.StartAsync();
+        await using var host = await PostHost.StartAsync(publisher: "afisha");
         await using var scope = Open(host);
-        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." }));
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(host.PostSourceId, new PostSourceUpdate { PostPublisherId = publisher.Id }));
+        var publisherId = await host.Registry.Declarer().PublisherIdAsync("afisha");
         var selector = Fashion with
         {
             PostSources = new SelectorPostSources
             {
-                Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorPostSourceRef { PostPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
         var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, selector)));
@@ -450,6 +451,7 @@ public sealed class SubscriptionOperationsTests
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock).AddSingleton<IDeliveryPostFilter>(new FashionFilter());
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdSubscriptionOperations();
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new OperationsScope(provider, provider.CreateAsyncScope());

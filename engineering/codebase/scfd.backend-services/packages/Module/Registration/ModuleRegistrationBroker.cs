@@ -1,10 +1,12 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
@@ -15,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -29,7 +32,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
     PostgresPostPublisherRepository publishers, PostgresPostSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
-    IEnumerable<ISourceAdapter> adapters, IValidator<ContentPublisherSpec> publisherValidator, IValidator<ContentSourceSpec> sourceValidator)
+    IEnumerable<ISourceAdapter> adapters, IFileUploadsBroker uploads)
     : IRegistrationBroker, IPostSourceDeclarations
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -190,42 +193,32 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default)
     {
-        if (sourceValidator.Validate(declaration.Spec) is { } validationError)
-            return Result<PostSourceModel>.Fail(validationError);
-
         var spec = declaration.Spec;
-        var (name, nameError) = RegistrationRules.NormalizeName(spec.Name, ContentSourceConstants.MaxNameLength);
+        var type = spec.PlatformInstanceType.ToPostSourceType();
 
-        if (nameError is not null)
-            return Result<PostSourceModel>.Fail(nameError);
-
-        if (RegistrationRules.ValidateDeclaredPostSource(declaration) is { } gateError)
-            return Result<PostSourceModel>.Fail(gateError);
-        if (RegistrationRules.ValidatePostSource(declaration) is { } postSourceError)
-            return Result<PostSourceModel>.Fail(postSourceError);
         if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
             return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
         if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
-        if (await sources.IsAddressTakenAsync(spec.Type, spec.Url.AbsoluteUri, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
+            return await RedeclarePostSourceAsync(declaration, type, cancellationToken);
+        if (await sources.IsAddressTakenAsync(type, spec.Url.AbsoluteUri, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
 
         var now = Now();
         var row = new PostSourceEntity
         {
             Id = Guid.CreateVersion7(now),
             Key = spec.Key.Value,
-            Type = spec.Type,
+            Type = type,
             Url = spec.Url.AbsoluteUri,
             ReadMethod = spec.ReadMethod,
-            Name = name!,
+            Name = spec.Name,
             PostPublisherId = publisher.Id,
             Permission = declaration.Permission,
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
             RetentionClass = declaration.RetentionClass,
             CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
-            Status = PostSourceStatus.Active,
+            Status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active,
             StateSince = now,
             IsDeclared = true,
             CreatedAt = now,
@@ -234,7 +227,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await sections.StageAsync(row.ToModel(), cancellationToken);
 
         return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == PostSourceAddressConstraint
-            ? RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri)
+            ? RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri)
             : RegistrationErrors.PostSourceExists(spec.Key.Value), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }
@@ -254,69 +247,54 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
         Result<IReadOnlyList<PostSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
 
-    /// <inheritdoc />
-    public async Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
+    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PostSourceType type, CancellationToken ct)
     {
-        var (mode, hasModeConflict) = update.ResolveModelProcessing();
-
-        if (hasModeConflict)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
-        if (mode is { } requested && !Enum.IsDefined(requested))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.Invalid("Model processing is off, manual or auto."));
-
-        string? displayName = null;
-        if (update.Name is not null)
-        {
-            var (name, nameError) = RegistrationRules.NormalizeName(update.Name, ContentSourceConstants.MaxNameLength);
-
-            if (nameError is not null)
-                return Result<PostSourceModel>.Fail(nameError);
-
-            displayName = name;
-        }
+        var spec = declaration.Spec;
 
         // Queue creation and source pauses share this transaction lock, so a successful pause cannot race a new run.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (update.IsPaused is not null || mode is not null)
-            await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
-        var row = await sources.GetByIdForUpdateAsync(postSourceId, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, ct);
 
-        if (row is null)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.Type != type || row.Url != spec.Url.AbsoluteUri)
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
 
-        if (update.IsPaused is not null && row.Status is not (PostSourceStatus.Active or PostSourceStatus.Paused))
-            return Result<PostSourceModel>.Fail(AppErrorFactory.Conflict("The post source cannot change its master pause while unavailable or retired."));
+        var status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
 
-        if (update.PostPublisherId is { } postPublisherId)
+        if (row.Status is PostSourceStatus.Active or PostSourceStatus.Paused && row.Status != status)
         {
-            if (!await publishers.ExistsAsync(postPublisherId, cancellationToken))
-                return Result<PostSourceModel>.Fail(RegistrationErrors.PostPublisherNotFound(postPublisherId));
-
-            row.PostPublisherId = postPublisherId;
-        }
-
-        if (displayName is not null)
-            row.Name = displayName;
-        if (update.IsPaused is { } isPaused && row.Status != (isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active))
-        {
-            row.Status = isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
+            row.Status = status;
             row.StateSince = Now();
         }
-        if (mode is { } processing)
-            row.ModelProcessingModeType = processing;
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        row.ModelProcessingModeType = declaration.ModelProcessingModeType;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
-        return Result<PostSourceModel>.Ok(await sources.GetModelAsync(row, cancellationToken));
+        return Result<PostSourceModel>.Ok(await sources.GetModelAsync(row, ct));
     }
 
     /// <inheritdoc />
     public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        if (publisherValidator.Validate(spec) is { } error)
-            return Result<PostPublisherModel>.Fail(error);
+        // A publisher that exists keeps its logo: change detection is a separate analysis, so there is no re-upload.
+        if (await publishers.FindAsync(spec.Key, spec.Name, cancellationToken) is { } existing)
+            return Result<PostPublisherModel>.Ok(existing.ToModel());
 
-        var publisher = await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, cancellationToken);
+        // Upload first and insert nothing on failure; a lost race between two logos can leave one orphan file in Files.
+        var logo = spec.Logo;
+        using var content = new MemoryStream(logo.Content.ToArray());
+        var uploaded = await uploads.UploadAsync(content, new UploadSpec
+        {
+            Name = $"{spec.Key.Value}.svg",
+            ContentType = logo.ContentType,
+            Visibility = FileVisibility.Public,
+            IdempotencyKey = $"scfd:post-publisher-logo:{spec.Key.Value}:{Convert.ToHexStringLower(SHA256.HashData(logo.Content.Span))}",
+        }, cancellationToken);
+
+        if (uploaded is Result<FileModel>.Failure failure)
+            return Result<PostPublisherModel>.Fail(failure.Error);
+
+        var logoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value;
+        var publisher = await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, logoFileId, cancellationToken);
         return Result<PostPublisherModel>.Ok(publisher.ToModel());
     }
 

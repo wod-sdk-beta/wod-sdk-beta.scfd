@@ -38,7 +38,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     {
         string? model = input.Model;
         string reason = input.PostSource.IsAiAllowed ? "The configured model route is unavailable."
-            : "Model processing is disabled for this source; marketplace setup --allow-ai opens it.";
+            : "Model processing is disabled for this source; its declared model mode opens it.";
         var chat = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(input.PostSource.IsAiAllowed && !string.IsNullOrWhiteSpace(model)
                 ? services.GetKeyedService<IChatClient>(model) : null),

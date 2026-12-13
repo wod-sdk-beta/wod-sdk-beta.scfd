@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Net;
@@ -21,7 +22,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -139,6 +140,7 @@ public sealed class ProcessingRoutesTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
         var host = builder.Build();
         await host.ConfigureAsync();
@@ -181,11 +183,12 @@ public sealed class ProcessingRoutesTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var declaration = new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
             ModelProcessingModeType = ModelProcessingModeType.Manual,
-        })).ValueOrThrow();
+        };
+        var source = (await registry.Declarer().DeclarePostSourceAsync(declaration)).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
         var capture = new Capture
         {
@@ -200,7 +203,7 @@ public sealed class ProcessingRoutesTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
+        (await registry.Declarer().DeclarePostSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
 
         return saved.Post.Id;
     }

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -9,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -30,8 +31,8 @@ public sealed class DeclaredPostSourceGateTests
         var sources = Value(await registry.ListPostSourcesAsync());
 
         declarations.Declared
-            .Select(declaration => declaration.Spec.Type).Distinct()
-            .Should().Contain([PostSourceType.Web, PostSourceType.Telegram, PostSourceType.Instagram]);
+            .Select(declaration => declaration.Spec.PlatformInstanceType).Distinct()
+            .Should().Contain([PlatformInstanceType.Other, PlatformInstanceType.Telegram, PlatformInstanceType.Instagram]);
         declarations.Declared.Should().HaveCount(sources.Count, "every source the registry set up came through the gates");
         PassTheGates(declarations.Declared);
     }
@@ -51,7 +52,7 @@ public sealed class DeclaredPostSourceGateTests
         {
             var declaration = declarations.Declared.Should().ContainSingle(item => item.Spec.Url.AbsolutePath.Trim('/') == handle).Subject;
 
-            declaration.Spec.Type.Should().Be(PostSourceType.Instagram);
+            declaration.Spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Instagram);
             declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
             declaration.Spec.ContentPublisherKey.Value.Should().Be(publisher.Key);
@@ -69,14 +70,14 @@ public sealed class DeclaredPostSourceGateTests
 
         Value(await NewOcharo(withoutInstagram, withoutDeclarations).EnsureAsync());
 
-        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => declaration.Spec.Type == PostSourceType.Instagram);
+        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => declaration.Spec.PlatformInstanceType == PlatformInstanceType.Instagram);
 
         var withInstagram = new FakeRegistrationBroker();
         var declarations = new FakePostSourceDeclarations(withInstagram);
 
         Value(await NewOcharo(withInstagram, declarations).EnsureAsync(includeInstagram: true));
 
-        declarations.Declared.Where(declaration => declaration.Spec.Type == PostSourceType.Instagram).Select(declaration => declaration.Spec.Url.AbsolutePath.Trim('/'))
+        declarations.Declared.Where(declaration => declaration.Spec.PlatformInstanceType == PlatformInstanceType.Instagram).Select(declaration => declaration.Spec.Url.AbsolutePath.Trim('/'))
             .Should().Contain(["teplofest", "teplostore_2022"], "Teplo Fest and Teplo Store are in the default Instagram set")
             .And.NotContain("teplomarket_", "Teplo Market is selected by its publisher alone");
         PassTheGates(declarations.Declared);
@@ -104,8 +105,6 @@ public sealed class DeclaredPostSourceGateTests
 
     [Theory]
     [InlineData("publisher-naming")]
-    [InlineData("robots-ignore")]
-    [InlineData("capability-policy")]
     public async Task Ocharo_setup_fails_naming_the_source_and_the_rule_when_a_declaration_breaks_a_gate(string rule)
     {
         var registry = new FakeRegistrationBroker();
@@ -124,8 +123,6 @@ public sealed class DeclaredPostSourceGateTests
 
     [Theory]
     [InlineData("publisher-naming")]
-    [InlineData("robots-ignore")]
-    [InlineData("capability-policy")]
     public async Task Marketplace_setup_fails_naming_the_source_and_the_rule_when_a_declaration_breaks_a_gate(string rule)
     {
         var registry = new FakeRegistrationBroker();
@@ -146,17 +143,12 @@ public sealed class DeclaredPostSourceGateTests
     private static PostSourceRegistration Break(string rule, PostSourceRegistration declaration) => rule switch
     {
         "publisher-naming" => declaration with { Spec = declaration.Spec with { ContentPublisherKey = new OrganizationKey("undeclared_publisher") } },
-        "robots-ignore" => declaration with { RobotsPolicyType = RobotsPolicyType.Ignore },
-        "capability-policy" => declaration with { CapabilityPolicy = new CapabilityPolicy { MonthUsd = -1 } },
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Not a declaration rule."),
     };
 
     private static void PassTheGates(IReadOnlyList<PostSourceRegistration> declared)
     {
-        foreach (PostSourceRegistration declaration in declared)
-        {
-            RegistrationRules.ValidateDeclaredPostSource(declaration).Should().BeNull(declaration.Spec.Key.Value);
-        }
+        PostSourceRegistrationChecks.DeclarationsValid(declared).Should().BeEmpty();
     }
 
     private static string[] OcharoPublisherIds(OcharoPostSourceRegistry data) =>

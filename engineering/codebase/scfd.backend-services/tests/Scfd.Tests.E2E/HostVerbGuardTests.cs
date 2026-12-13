@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -131,6 +132,7 @@ public sealed class HostVerbGuardTests
                     ["Logging:LogLevel:Default"] = "Warning",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
             },
             _ => throw new ServedException(),
             output, error, CancellationToken.None);

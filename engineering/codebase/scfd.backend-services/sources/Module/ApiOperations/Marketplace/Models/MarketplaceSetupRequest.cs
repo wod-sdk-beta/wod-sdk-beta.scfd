@@ -1,5 +1,3 @@
-using WoD.Sdk.Beta.Be.Scfd.Sources;
-
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Models;
 
 /// <summary>Represents a marketplace setup request.</summary>
@@ -13,10 +11,4 @@ public sealed record MarketplaceSetupRequest
 
     /// <summary>Gets whether to request rotation of the consumer key.</summary>
     public bool ShouldRotateKey { get; init; }
-
-    /// <summary>Gets the legacy opt-in flag for automatic model processing.</summary>
-    public bool IsAiAllowed { get; init; }
-
-    /// <summary>Gets the requested model-processing mode for the profile's collected sources.</summary>
-    public ModelProcessingModeType? ModelProcessingModeType { get; init; }
 }

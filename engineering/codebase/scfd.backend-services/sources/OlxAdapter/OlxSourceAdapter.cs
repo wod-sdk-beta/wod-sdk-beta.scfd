@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
@@ -12,25 +12,25 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
 {
     private const string NewestFirst = "?search%5Border%5D=created_at%3Adesc";
 
-    /// <summary>The published Tashkent long-term apartment catalog.</summary>
+    /// <summary>Holds the published Tashkent long-term apartment catalog.</summary>
     public const string ApartmentRentCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent long-term house catalog.</summary>
+    /// <summary>Holds the published Tashkent long-term house catalog.</summary>
     public const string HouseRentCatalog = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent daily rental catalog.</summary>
+    /// <summary>Holds the published Tashkent daily rental catalog.</summary>
     public const string DailyRentCatalog = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent apartment sale catalog.</summary>
+    /// <summary>Holds the published Tashkent apartment sale catalog.</summary>
     public const string ApartmentSaleCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent house sale catalog.</summary>
+    /// <summary>Holds the published Tashkent house sale catalog.</summary>
     public const string HouseSaleCatalog = "https://www.olx.uz/nedvizhimost/doma/prodazha/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent commercial rental catalog.</summary>
+    /// <summary>Holds the published Tashkent commercial rental catalog.</summary>
     public const string CommercialRentCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/arenda/tashkent/" + NewestFirst;
 
-    /// <summary>The published Tashkent commercial sale catalog.</summary>
+    /// <summary>Holds the published Tashkent commercial sale catalog.</summary>
     public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/" + NewestFirst;
 
     /// <inheritdoc />
@@ -62,7 +62,8 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IPostSourceConfig
         };
 
     /// <inheritdoc />
-    public string Key => OlxConstants.SourceKey;    /// <inheritdoc />
+    public string Key => OlxConstants.SourceKey;
+    /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
         return source.Type == PostSourceType.Web && source.Url is { } url && OlxUrls.IsHost(url.IdnHost);

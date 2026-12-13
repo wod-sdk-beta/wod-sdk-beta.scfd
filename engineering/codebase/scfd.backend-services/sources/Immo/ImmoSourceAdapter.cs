@@ -1,23 +1,23 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Declares Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
 public sealed class ImmoSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public Immo host.</summary>
+    /// <summary>Holds the public Immo host.</summary>
     public const string Host = "immo.uz";
 
     internal const string ApartmentPath = "/tashkent/kupit-kvartiru";
     internal const string ComplexPath = "/tashkent/novostroyki";
 
-    /// <summary>The first page of the Tashkent apartment sale catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent apartment sale catalog.</summary>
     public const string ApartmentCatalog = "https://" + Host + ApartmentPath;
 
-    /// <summary>The first page of the Tashkent new-build complex catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent new-build complex catalog.</summary>
     public const string ComplexCatalog = "https://" + Host + ComplexPath;
 
     /// <inheritdoc />

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.PostPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
@@ -28,7 +28,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module;
 public static class ScfdModuleServiceCollectionExtensions
 {
     /// <summary>Registers the module's store, migration set and readiness check.</summary>
-    /// <remarks>Everything it registers is keyed, so it sits beside a host's own database; migrate first.</remarks>
+    /// <remarks>Migrate the store before the first read.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The options builder through which the host sets the connection string, read on first use.</returns>
     public static OptionsBuilder<ScfdModuleOptions> AddScfd(this IServiceCollection services)
@@ -36,7 +36,6 @@ public static class ScfdModuleServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddFluentValidatorsFromAssemblies(typeof(ContentSourceSpecValidator).Assembly);
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.
@@ -45,6 +44,8 @@ public static class ScfdModuleServiceCollectionExtensions
         services.AddDbContext<ScfdDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), ScfdEnumMappings.MapOnContext)
             .UseSnakeCaseNamingConvention()
+            // EF caches a model per context type; a host that composes sources gets a model of its own sources.
+            .ReplaceService<IModelCacheKeyFactory, ScfdModelCacheKeyFactory>()
             // Added to this context alone: the sdk's registration would attach it to every context of the host.
             .AddInterceptors(new AuditInterceptor(provider.GetRequiredService<TimeProvider>())));
         services.AddDatabaseBespokeMigrationSet(ScfdModuleConstants.MigrationSetName, typeof(ScfdModuleAssembly).Assembly, migrations =>
@@ -71,7 +72,7 @@ public static class ScfdModuleServiceCollectionExtensions
         return services.AddOptions<ScfdModuleOptions>();
     }
 
-    /// <summary>Answers core's API key scheme (<see cref="ApiKeyConstants.Marker"/>) from the module's keys.</summary>
+    /// <summary>Answers core's API key scheme (<see cref="ApiKeyConstants.Marker"/>) with the module's keys.</summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddScfdApiKeys(this IServiceCollection services)

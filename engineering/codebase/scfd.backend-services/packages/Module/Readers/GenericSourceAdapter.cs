@@ -1,7 +1,8 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
@@ -10,21 +11,21 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
 {
     /// <summary>Creates an adapter for web sources read as a page, a site through its sitemap, or a feed.</summary>
     /// <param name="readMethod">The read method this adapter serves.</param>
-    public GenericSourceAdapter(PostSourceReadMethod readMethod)
+    public GenericSourceAdapter(ContentSourceReadMethod readMethod)
     {
-        ReadMethod = readMethod is PostSourceReadMethod.Page or PostSourceReadMethod.Sitemap or PostSourceReadMethod.Feed
+        ReadMethod = readMethod is ContentSourceReadMethod.Page or ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Feed
             ? readMethod
             : throw new ArgumentOutOfRangeException(nameof(readMethod));
     }
 
     /// <summary>Gets the read method the adapter serves.</summary>
-    public PostSourceReadMethod ReadMethod { get; }
+    public ContentSourceReadMethod ReadMethod { get; }
 
     /// <inheritdoc />
     public string Key => ReadMethod switch
     {
-        PostSourceReadMethod.Sitemap => "generic-site",
-        PostSourceReadMethod.Feed => "generic-feed",
+        ContentSourceReadMethod.Sitemap => "generic-site",
+        ContentSourceReadMethod.Feed => "generic-feed",
         _ => "generic-page",
     };
 
@@ -34,7 +35,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
         && source.Permission != PostSourcePermission.Restricted;
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => ReadMethod == PostSourceReadMethod.Sitemap
+    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap
         ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
             { Key = "sitemap", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }]
         : [];
@@ -50,7 +51,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
         ],
         Plans = new Dictionary<WorkType, IReadOnlyList<string>>
         {
-            [WorkType.Capture] = ReadMethod == PostSourceReadMethod.Sitemap ? ["enumerate", "detail"] : ["detail"],
+            [WorkType.Capture] = ReadMethod == ContentSourceReadMethod.Sitemap ? ["enumerate", "detail"] : ["detail"],
             [WorkType.PostPreviewCapture] = ["enumerate"],
             [WorkType.Refresh] = ["detail"],
             [WorkType.Sweep] = ["enumerate", "detail", "check"],

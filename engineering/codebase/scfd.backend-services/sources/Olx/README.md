@@ -16,7 +16,7 @@ public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
     public Task<Result<SourceCollectionPage>> ReadAsync(string? cursor, CancellationToken cancellationToken) =>
         olx.GetAllAsync(new OlxGetAllRequest
         {
-            Category = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(), Region = "tashkent", Cursor = cursor,
+            ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = "tashkent", Cursor = cursor,
         }, cancellationToken);
 
     public Task<Result<SourceCollectionItem>> ReadAdAsync(Uri url, CancellationToken cancellationToken) =>
@@ -25,8 +25,9 @@ public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
 ```
 
 - A catalog is read by an external category (OLX.uz's own, `OlxExternalCategoryType`) or an internal one
-  (`OlxInternalCategoryType`, which walks the routes of every OLX category it covers), newest first, with an optional region
-  slug, or by a saved URL, which carries its own filters. `Query` is refused. A deal is an internal category, such as
+  (`OlxInternalCategoryType`, which walks the routes of every OLX category it covers), set as the enum member itself, newest
+  first, with an optional region slug, or by a saved URL, which carries its own filters. A retired external reads the routes
+  of its live successors (`CurrentOf`); one with no live successor reads nothing and fails as a request with no catalog route. `Query` is refused. A deal is an internal category, such as
   `RealEstateApartmentsRental`.
 - An ad is read by URL only: an OLX ad id alone names no page, so a request by id fails validation. A gone ad fails
   `NotFound`.
@@ -45,11 +46,10 @@ var reader = new OlxCaptureReader();
 // document: a FetchedDocument of a public OLX catalog or ad page the caller fetched
 Result<CaptureReadResult> read = await reader.ReadAsync(document);
 
-ContentSourceCategoryRegistry<OlxExternalCategoryType, OlxInternalCategoryType> categories = OlxCategories.Current;
-
-ContentSourceCategoryRefModel sale = OlxExternalCategoryType.RealEstateApartmentsSale.ToRef(); // key: RealEstateApartmentsSale
-IReadOnlyList<string> routes = categories.RoutesFor(OlxInternalCategoryType.RealEstateApartments); // 4 OLX routes
-OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.RealEstateApartmentsLongTermRentRooms); // RealEstateApartmentsRental
+// the kernel enum readers of WoD.Sdk.Beta.Be.Foundation.Enums
+IReadOnlyList<OlxExternalCategoryType> now = EnumRetirements<OlxExternalCategoryType>.CurrentOf(OlxExternalCategoryType.RealEstateApartmentsSale); // itself while live
+IReadOnlyList<string> routes = EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.RoutesOf(OlxInternalCategoryType.RealEstate); // the 17 OLX routes of its leaves
+OlxInternalCategoryType? leaf = EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.CurrentTargetOf(OlxExternalCategoryType.RealEstateApartmentsLongTermRentRooms); // RealEstateApartmentsRental
 ```
 
 - `OlxCaptureReader` reads a catalog page into ad and next-page URLs and an ad page into a `Capture`, reads whether an
@@ -57,10 +57,10 @@ OlxInternalCategoryType? leaf = categories.InternalOf(OlxExternalCategoryType.Re
 - `OlxUrls.IsHost` answers whether a host is OLX Uzbekistan's.
 - `OlxSourceFields` names the native field schema `olx.ad.v1` and gives its JSON Schema.
 - `OlxExternalCategoryType` is an enum with one member per category of OLX.uz's own tree (917), each carrying its route as
-  `[ContentSourceCategoryRoute]`, and `OlxInternalCategoryType` one per internal category (89), carrying its parent as
-  `[ContentSourceCategoryParent]` and, on a leaf, the OLX categories it covers as `[ContentSourceCategoryExternals]`; `OlxCategories.Current` holds
-  the lookups, and `ToRef()` makes the `ContentSourceCategoryRefModel` of a member (source `olx_uz_website`, the layer and the
-  member's name as key). A test runs the declaration validator over them.
+  `[EnumRoute]` in the canonical format (`ContentSourceCategoryConstants.RoutePattern`), and `OlxInternalCategoryType` one per internal category (83, in two levels: a top category and its leaves, the deal part of the leaf; `Giveaways` and `Barter` are childless tops that carry their externals themselves), carrying its English name as
+  `[EnumDisplayName]`, its parent as `[Parent]` and, on a leaf, the OLX categories it covers as `[MapsFrom]`; the kernel enum readers (`EnumRoutes`, `EnumTree`, `EnumMap`, `EnumRetirements`,
+  `EnumRouteMap`) give the lookups. A member is the reference to a category: `OlxGetAllRequest` and the ad's
+  `SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>` carry members. A test runs the declaration validator over them.
 
 ```bash
 dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease

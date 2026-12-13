@@ -5,34 +5,28 @@ using System.Text.Json;
 using System.Globalization;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Tenants.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Validators;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
-/// <summary>Integrates an in-memory stand-in for SCFD's registry; it passes the conformance suite.</summary>
+/// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
-/// <param name="publisherValidator">The validator of a declared publisher; the publisher rules when omitted.</param>
-/// <param name="sourceValidator">The validator of a declared source; the source rules when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IValidator<ContentPublisherSpec>? publisherValidator = null,
-    IValidator<ContentSourceSpec>? sourceValidator = null) : IRegistrationBroker, IPostSourceDeclarer
+public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IPostSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    /// <summary>Holds the retention classes the module's store seeds; the fake has no table for them.</summary>
+    /// <summary>Holds the retention classes the fake accepts; it has no table for them.</summary>
     private static readonly HashSet<string> SeededRetentionClasses = ["standard", "youtube", "meta", "x", "telegram", "intake"];
 
     private readonly Lock gate = new();
@@ -41,12 +35,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
     private readonly List<PostSourceModel> sources = [];
     private readonly List<PostPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
-
-    private readonly IValidator<ContentPublisherSpec> publisherRules =
-        publisherValidator ?? new FluentValidationAdapter<ContentPublisherSpec>([new ContentPublisherSpecValidator()]);
-
-    private readonly IValidator<ContentSourceSpec> sourceRules =
-        sourceValidator ?? new FluentValidationAdapter<ContentSourceSpec>([new ContentSourceSpecValidator()]);
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -176,47 +164,40 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
     /// <inheritdoc />
     public Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
     {
-        if (sourceRules.Validate(registration.Spec) is { } validationError)
-            return Fail<PostSourceModel>(validationError);
-
         var spec = registration.Spec;
-        var name = spec.Name.Trim();
-        if (name is { Length: 0 or > ContentSourceConstants.MaxNameLength })
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The name must be 1–{ContentSourceConstants.MaxNameLength} characters."));
-        if (registration.RobotsPolicyType != RobotsPolicyType.Obey)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("A declared post source reads inside robots.txt: its robots policy is obey."));
         if (!SeededRetentionClasses.Contains(registration.RetentionClass))
             return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
-        if (!Enum.IsDefined(registration.ModelProcessingModeType)
-            || (registration.CapabilityPolicy is { } policy && !IsValid(policy)))
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The post source is malformed."));
 
         lock (gate)
         {
             if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
                 return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.ContentPublisherKey.Value));
 
-            if (sources.Any(source => source.Key == spec.Key.Value))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(spec.Key.Value));
-            if (sources.Any(source => source.Type == spec.Type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(spec.Type, spec.Url.AbsoluteUri));
+            var type = spec.PlatformInstanceType.ToPostSourceType();
+            var held = sources.FindIndex(source => source.Key == spec.Key.Value);
+
+            if (held >= 0)
+                return Redeclare(held, registration, type);
+
+            if (sources.Any(source => source.Type == type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key.Value,
-                Type = spec.Type,
+                Type = type,
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
-                Name = name,
+                Name = spec.Name,
                 PostPublisherId = publisher.Id,
                 Permission = registration.Permission,
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
-                Status = PostSourceStatus.Active,
+                Status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active,
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
@@ -244,56 +225,26 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
         }
     }
 
-    /// <inheritdoc />
-    public Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default)
+    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PostSourceType type)
     {
-        var (mode, hasModeConflict) = update.ResolveModelProcessing();
+        var source = sources[held];
 
-        if (hasModeConflict || mode is { } requested && !Enum.IsDefined(requested))
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("Set modelProcessing, or isAiAllowed that agrees with it."));
+        if (source.Type != type || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri)
+            return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(registration.Spec.Key.Value));
 
-        // A source always has a name: a blank or oversized one is refused.
-        var displayName = update.Name is null ? null : Name(update.Name, RegistrationConstants.MaxNameLength);
+        var status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
 
-        if (update.Name is not null && displayName is null)
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid("The name is malformed."));
+        if (source.Status is PostSourceStatus.Active or PostSourceStatus.Paused && source.Status != status)
+            source = source with { Status = status, StateSinceUtc = Clock.GetUtcNow() };
+        source = source with { ModelProcessingModeType = registration.ModelProcessingModeType };
+        sources[held] = source;
 
-        lock (gate)
-        {
-            var index = sources.FindIndex(source => source.Id == postSourceId);
-
-            if (index < 0)
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceNotFound(postSourceId));
-
-            var source = sources[index];
-
-            if (update.IsPaused is not null && source.Status is not (PostSourceStatus.Active or PostSourceStatus.Paused))
-                return Fail<PostSourceModel>(AppErrorFactory.Conflict("The post source cannot change its master pause while unavailable or retired."));
-
-            if (update.PostPublisherId is { } postPublisherId)
-            {
-                if (publishers.FirstOrDefault(publisher => publisher.Id == postPublisherId) is not { } publisher)
-                    return Fail<PostSourceModel>(RegistrationErrors.PostPublisherNotFound(postPublisherId));
-                source = source with { PostPublisherId = postPublisherId };
-            }
-
-            if (displayName is not null)
-                source = source with { Name = displayName };
-            if (update.IsPaused is { } isPaused && source.Status != (isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active))
-                source = source with { Status = isPaused ? PostSourceStatus.Paused : PostSourceStatus.Active, StateSinceUtc = Clock.GetUtcNow() };
-            if (mode is { } processing)
-                source = source with { ModelProcessingModeType = processing };
-            sources[index] = source;
-            return Ok(source);
-        }
+        return Ok(source);
     }
 
     /// <inheritdoc />
     public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
-        if (publisherRules.Validate(spec) is { } error)
-            return Fail<PostPublisherModel>(error);
-
         lock (gate)
         {
             var existing = publishers.Find(publisher => publisher.Key == spec.Key.Value)
@@ -309,6 +260,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
                 Key = spec.Key.Value,
                 Name = spec.Name,
                 Description = spec.Description,
+                LogoFileId = Guid.CreateVersion7(now),
                 IsRegistered = true,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -563,11 +515,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null, IV
 
     private static bool IsValid(IReadOnlyDictionary<string, StepOverride> steps) =>
         steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));
-
-    private static bool IsValid(CapabilityPolicy policy) =>
-        (policy.Defaults is null || IsStep(policy.Defaults.Lane, policy.Defaults.MaxUsdPerMonth))
-        && policy.Steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth))
-        && policy.MonthUsd is not < 0;
 
     private static bool IsValid(PipelineLimits limits) =>
         limits.PageSize is null or (>= 1 and <= 1000)

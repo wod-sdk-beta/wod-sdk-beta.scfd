@@ -7,8 +7,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Registers the run change feed, which only a host that pushes run changes needs.</summary>
 public static class RunChangeFeedServiceCollectionExtensions
 {
-    /// <summary>Registers <see cref="IRunChangeFeed"/> and its listener, started with the host over the module's keyed data source.</summary>
-    /// <param name="services">The service collection to configure; <c>AddScfd</c> registers the data source.</param>
+    /// <summary>Registers <see cref="IRunChangeFeed"/> and its listener.</summary>
+    /// <remarks>Call after <c>AddScfd</c>, which registers the data source.</remarks>
+    /// <param name="services">The service collection to register into.</param>
     /// <returns>The options builder of the feed's defaults.</returns>
     public static OptionsBuilder<ScfdRunChangeFeedOptions> AddScfdRunChangeFeed(this IServiceCollection services)
     {

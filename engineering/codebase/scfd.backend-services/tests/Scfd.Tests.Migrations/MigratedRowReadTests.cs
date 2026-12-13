@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Text;
 using System.Text.Json;
@@ -42,7 +43,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace Scfd.Tests.Migrations;
@@ -51,15 +52,18 @@ namespace Scfd.Tests.Migrations;
 public sealed class MigratedRowReadTests : IAsyncLifetime
 {
     private const int Before = 66;
-    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
-    private static readonly string[] Reverted = ["084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
+    private static readonly string[] Renames = ["067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
+    private static readonly string[] Reverted = ["086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names", "069-predicate-and-update-keys", "068-subject-type-values", "067-flag-and-update-names"];
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
     private string connectionString = null!;
     private ServiceProvider? services;
 
-    public async Task InitializeAsync() => connectionString = (await PostgresServer.SharedAsync()).NewDatabase("migrated_reads");
+    public async Task InitializeAsync()
+    {
+        connectionString = (await PostgresServer.SharedAsync()).NewDatabase("migrated_reads");
+    }
 
     public async Task DisposeAsync()
     {
@@ -93,7 +97,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -264,8 +268,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameWhat070To072Name_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedNames()
     {
-        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
-        string[] reverted = ["084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
+        string[] applied = ["070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
+        string[] reverted = ["086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names", "073-drop-link-reading-ai", "072-saved-reading-listing-names", "071-post-update-and-result-names", "070-stored-predicate-and-update-names"];
         var provider = await StartAsync(collection =>
         {
             collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
@@ -286,7 +290,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -428,8 +432,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameTheReaderKeys074Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
     {
-        string[] applied = ["074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
-        string[] reverted = ["084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names"];
+        string[] applied = ["074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
+        string[] reverted = ["086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys", "074-reader-evidence-names"];
         var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
@@ -439,11 +443,11 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var other = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("other.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("other.uz") },
+            Spec = PostSourceSpecs.Web("other.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("other.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -518,8 +522,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldRenameTheOpenGraphKeys075Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedKeys()
     {
-        string[] applied = ["075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
-        string[] reverted = ["084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys"];
+        string[] applied = ["075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
+        string[] reverted = ["086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required", "075-opengraph-reader-keys"];
         string[] newKeys = ["isReviewRequired", "wasEdited"];
         string[] oldKeys = ["priceNegotiable", "timeConflict", "requiresReview", "edited"];
         var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
@@ -532,7 +536,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -654,7 +658,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldFillTheDeclaredDescriptions076Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedPublishers()
     {
-        string[] applied = ["076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify"];
+        string[] applied = ["076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories"];
         var provider = await StartAsync(collection => collection.AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
@@ -691,13 +695,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         // The column takes no NULL and no blank value now, and the old check is replaced, not joined by a second one.
         var missing = await FluentActions.Awaiting(() => ExecuteAsync("""
-            INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered)
-            VALUES (gen_random_uuid(), 'no_description', 'No description', NULL, now(), now(), true)
+            INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
+            VALUES (gen_random_uuid(), 'no_description', 'No description', NULL, now(), now(), true, gen_random_uuid())
             """)).Should().ThrowAsync<PostgresException>();
         missing.Which.SqlState.Should().Be("23502");
         await FluentActions.Awaiting(() => ExecuteAsync("""
-            INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered)
-            VALUES (gen_random_uuid(), 'blank_description', 'Blank description', '  ', now(), now(), true)
+            INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
+            VALUES (gen_random_uuid(), 'blank_description', 'Blank description', '  ', now(), now(), true, gen_random_uuid())
             """)).Should().ThrowAsync<PostgresException>().Where(failure => failure.ConstraintName == "ck_post_publishers_description");
         (await ScalarAsync("SELECT count(*)::text FROM pg_constraint WHERE conrelid = 'scfd.post_publishers'::regclass AND conname LIKE 'ck_post_publishers_description%'"))
             .Should().Be("1");
@@ -730,18 +734,46 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var provider = await StartAsync(collection => collection.AddScfdPostSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
 
-        (await runner.RollbackAsync(targetOrdinal: 75, CancellationToken.None)).ValueOrThrow().Should().Equal("084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required");
+        (await runner.RollbackAsync(targetOrdinal: 75, CancellationToken.None)).ValueOrThrow().Should().Equal("086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names", "079-source-asset-uuid-v7", "078-publisher-registration-flag", "077-post-publisher-logo", "076-publisher-description-required");
         await ExecuteAsync("""
             INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_declared) VALUES
                 (gen_random_uuid(), 'teplo', 'Teplo Store', NULL, now(), now(), true),
                 (gen_random_uuid(), 'undeclared_publisher', 'Undeclared publisher', NULL, now(), now(), true)
             """);
 
-        var failure = await FluentActions.Awaiting(() => runner.ApplyPendingAsync("test", CancellationToken.None)).Should().ThrowAsync<PostgresException>();
-        failure.Which.Message.Should().Contain("undeclared_publisher").And.NotContain("teplo");
+        var failure = (await runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeOfType<Result<IReadOnlyList<string>>.Failure>().Subject;
+        failure.Error.Message.Should().Contain("undeclared_publisher").And.NotContain("teplo");
         (await ScalarAsync("SELECT string_agg(key || ':' || coalesce(description, 'null'), ',' ORDER BY key) FROM scfd.post_publishers"))
             .Should().Be("teplo:null,undeclared_publisher:null", "the migration changes nothing when it stops");
         (await ScalarAsync("SELECT (to_regclass('scfd.publisher_description_fills') IS NULL)::text")).Should().Be("true");
+    }
+
+    /// <summary>A publisher with no logo stops 085, naming its key; once each has one the column is required.</summary>
+    [Fact]
+    public async Task ApplyPending_ShouldStopNamingThePublishersWithoutALogo_BeforeRequiringOne()
+    {
+        const string nullable = "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'scfd' AND table_name = 'post_publishers' AND column_name = 'logo_file_id'";
+        // No logo-filling trigger here: it would give 'no_logo' a logo and the guard would have nothing to stop.
+        var provider = await StartAsync(collection => collection.AddScfdPostSources(), fillLogos: false);
+        var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
+
+        (await ScalarAsync("SELECT count(*)::text FROM pg_event_trigger")).Should().Be("0", "the guard test's database has no logo-filling trigger");
+        (await ScalarAsync(nullable)).Should().Be("NO");
+        (await runner.RollbackAsync(targetOrdinal: 84, CancellationToken.None)).ValueOrThrow().Should().Equal("086-content-source-categories", "085-post-publisher-logo-required");
+        (await ScalarAsync(nullable)).Should().Be("YES", "the rollback allows no logo again");
+        await ExecuteAsync("""
+            INSERT INTO scfd.post_publishers (id, key, name, description, logo_file_id, created_at, updated_at, is_registered) VALUES
+                (gen_random_uuid(), 'with_logo', 'With logo', 'A publisher.', gen_random_uuid(), now(), now(), true),
+                (gen_random_uuid(), 'no_logo', 'No logo', 'A publisher.', NULL, now(), now(), true)
+            """);
+
+        var failure = (await runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeOfType<Result<IReadOnlyList<string>>.Failure>().Subject;
+        failure.Error.Message.Should().Contain("no_logo").And.NotContain("with_logo");
+        (await ScalarAsync(nullable)).Should().Be("YES", "the migration changes nothing when it stops");
+
+        await ExecuteAsync("UPDATE scfd.post_publishers SET logo_file_id = gen_random_uuid() WHERE logo_file_id IS NULL");
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal("085-post-publisher-logo-required", "086-content-source-categories");
+        (await ScalarAsync(nullable)).Should().Be("NO");
     }
 
     [Fact]
@@ -850,14 +882,18 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     }
 
     /// <summary>Composes the module over this test's database and migrates it to the latest migration.</summary>
-    private async Task<ServiceProvider> StartAsync(Action<IServiceCollection> compose)
+    private async Task<ServiceProvider> StartAsync(Action<IServiceCollection> compose, bool fillLogos = true)
     {
         var collection = new ServiceCollection().AddLogging();
         collection.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        collection.AddFakeFiles();
         collection.Configure<MigrationOptions>(ScfdModuleConstants.MigrationSetName, options => options.AllowRollback = true);
         compose(collection);
         services = collection.BuildServiceProvider();
         await services.MigrateScfdOnStartupAsync("test");
+        // A forward run from an older shape reaches 085 with publishers that have no logo; give each one, as the app's declare does.
+        if (fillLogos)
+            await ExecuteAsync(MigrationTests.FillPublisherLogos);
 
         return services;
     }

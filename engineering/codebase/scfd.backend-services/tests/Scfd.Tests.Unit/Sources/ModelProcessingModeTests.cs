@@ -4,7 +4,8 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
@@ -43,7 +44,7 @@ public sealed class ModelProcessingModeTests
 
     private static PostSourceModel Manual() => new()
     {
-        Key = "test_source", Name = "Test source", ReadMethod = PostSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
+        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.Empty, Permission = PostSourcePermission.Open,
         ModelProcessingModeType = ModelProcessingModeType.Manual, RobotsPolicyType = RobotsPolicyType.Obey,
@@ -55,23 +56,11 @@ public sealed class ModelProcessingModeTests
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
         new PostSourceRegistration {
-            Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
+            Spec = PostSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
         new PostSourceRegistration {
-            Spec = PostSourceSpecs.Web("a", PostSourceReadMethod.Sitemap),
+            Spec = PostSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
             IsAiAllowed = false,
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
-
-    [Theory]
-    [InlineData(null, null, null, false)]
-    [InlineData(null, true, ModelProcessingModeType.Auto, false)]
-    [InlineData(null, false, ModelProcessingModeType.Off, false)]
-    [InlineData(ModelProcessingModeType.Manual, null, ModelProcessingModeType.Manual, false)]
-    [InlineData(ModelProcessingModeType.Manual, true, ModelProcessingModeType.Manual, false)]
-    [InlineData(ModelProcessingModeType.Manual, false, ModelProcessingModeType.Manual, true)]
-    [InlineData(ModelProcessingModeType.Off, true, ModelProcessingModeType.Off, true)]
-    public void Update_ShouldResolveTheMode_AndFlagSwitchesThatDisagree(ModelProcessingModeType? mode, bool? isAiAllowed, ModelProcessingModeType? expected,
-        bool conflict) =>
-        new PostSourceUpdate { ModelProcessingModeType = mode, IsAiAllowed = isAiAllowed }.ResolveModelProcessing().Should().Be((expected, conflict));
 }

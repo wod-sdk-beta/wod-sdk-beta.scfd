@@ -4,7 +4,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Sources;
 
@@ -15,7 +16,7 @@ public sealed class PostSourceAddressTests
         Name = "Test source",
         PostPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Key = "teplofest_instagram", Type = PostSourceType.Instagram, Url = new Uri("https://www.instagram.com/teplofest/"),
-        ReadMethod = PostSourceReadMethod.Api,
+        ReadMethod = ContentSourceReadMethod.Api,
         Permission = default,
         IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
@@ -71,7 +72,7 @@ public sealed class PostSourceAddressTests
     {
         var source = Publisher with
         {
-            Key = "example_test_website", Type = PostSourceType.Web, Url = new Uri("https://example.test/"), ReadMethod = PostSourceReadMethod.Sitemap,
+            Key = "example_test_website", Type = PostSourceType.Web, Url = new Uri("https://example.test/"), ReadMethod = ContentSourceReadMethod.Sitemap,
         };
         PostSourceAddress.Resolve(source, null)!.HostKey.Should().Be("example.test");
         RunPlanner.IsInScope("http://example.test/path", source, new()).Should().BeTrue();

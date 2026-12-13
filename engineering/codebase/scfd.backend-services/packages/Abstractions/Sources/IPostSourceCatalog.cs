@@ -1,5 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -19,7 +19,7 @@ public interface IPostSourceCatalog
     /// <returns>The entry's sources after the call; a failure carries the reason and records nothing.</returns>
     Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default);
 
-    /// <summary>Finds the stored sources of this catalog's entries, by key, else by type and address.</summary>
+    /// <summary>Finds the stored sources of this catalog's entries.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One link per source and entry; a source no entry names is left out.</returns>
     Task<IReadOnlyList<CatalogPostSourceLink>> FindPostSourcesAsync(CancellationToken cancellationToken = default);

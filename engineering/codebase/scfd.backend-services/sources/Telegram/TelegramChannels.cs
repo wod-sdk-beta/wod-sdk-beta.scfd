@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants;
+using WoD.Sdk.Beta.Be.Platforms.Addresses.Constants;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Names a public Telegram channel as the registry, the preview page and the permalinks spell it.</summary>
-/// <remarks>Every channel shares the host <see cref="TelegramConstants.Host"/>, so all queue behind one lane.</remarks>
 public static partial class TelegramChannels
 {
     /// <summary>Returns the public preview page of a channel's newest messages.</summary>
@@ -81,7 +81,7 @@ public static partial class TelegramChannels
         return Uri.TryCreate(seed, UriKind.Absolute, out Uri? uri) && TryReadPreview(uri, out username, out long? before) && before is null;
     }
 
-    [GeneratedRegex("^[a-z][a-z0-9_]{3,31}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(PlatformAddressShapes.TelegramHandlePattern, RegexOptions.CultureInvariant)]
     private static partial Regex Username();
 
     [GeneratedRegex("^/(?:s/)?(?<name>[A-Za-z][A-Za-z0-9_]{3,31})/?$", RegexOptions.CultureInvariant)]

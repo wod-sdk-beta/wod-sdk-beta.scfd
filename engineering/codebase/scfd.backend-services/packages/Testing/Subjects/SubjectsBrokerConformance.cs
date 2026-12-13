@@ -11,14 +11,13 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Xunit;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
 /// <summary>Specifies the subject reads shared by the in-process module, the HTTP form and the fake.</summary>
-/// <remarks>Each case makes its own sources and seeds two subjects through <see cref="SeedAsync"/>.</remarks>
 public abstract class SubjectsBrokerConformance
 {
     private readonly string run = Guid.NewGuid().ToString("N")[..8];
@@ -274,7 +273,7 @@ public abstract class SubjectsBrokerConformance
     private async Task<PostSourceModel> PostSourceAsync(string handle) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
+            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         }));
 
     private async Task<Guid> PostAsync(PostSourceModel source, string key, string title, string? postedAt)

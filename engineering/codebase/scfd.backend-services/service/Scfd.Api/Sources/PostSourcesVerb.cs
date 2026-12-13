@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Api.Sources;
 
-/// <summary>Answers <c>sources processing</c> and <c>sources catalog</c> on the deployed host.</summary>
+/// <summary>Answers <c>sources processing --list</c> and <c>sources catalog</c> on the deployed host.</summary>
 /// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Sources/sources.md</c>.</remarks>
 public static class PostSourcesVerb
 {
@@ -17,8 +17,7 @@ public static class PostSourcesVerb
     public const string Name = "sources";
 
     private const string Usage = """
-        Usage: sources processing (--source <id|key>... | --publisher <name>...) --mode <off|manual|auto>
-               sources processing --list [--source <id|key>...] [--publisher <name>...]
+        Usage: sources processing --list [--source <id|key>...] [--publisher <name>...]
                sources catalog [--state <new|on|off>]
                sources catalog (on|off) <key>
         """;
@@ -64,27 +63,8 @@ public static class PostSourcesVerb
             if (selected.Count == 0)
                 throw new Refusal("No source is selected.");
 
-            if (request.IsList)
-            {
-                foreach (var entry in selected)
-                    await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(entry.PostSource.ModelProcessingModeType)}");
-
-                return 0;
-            }
-
-            var mode = request.ModeType!.Value;
-            int changed = 0;
             foreach (var entry in selected)
-            {
-                var old = entry.PostSource.ModelProcessingModeType;
-                if (old != mode)
-                {
-                    Value(await registry.UpdatePostSourceAsync(entry.PostSource.Id, new() { ModelProcessingModeType = mode }, ct));
-                    changed++;
-                }
-                await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(old)} -> {Format(mode)}");
-            }
-            await error.WriteLineAsync($"{changed} of {selected.Count} source(s) changed to {Format(mode)}");
+                await output.WriteLineAsync($"{entry.PostSource.Id:D} {entry.Label} {Format(entry.PostSource.ModelProcessingModeType)}");
 
             return 0;
         }
@@ -153,24 +133,6 @@ public static class PostSourcesVerb
         return 0;
     }
 
-    /// <summary>Reads a mode as the verbs spell it: <c>off</c>, <c>manual</c> or <c>auto</c>, in any case.</summary>
-    /// <param name="value">The argument.</param>
-    /// <param name="mode">The mode when the argument names one.</param>
-    /// <returns>Whether the argument names a mode.</returns>
-    internal static bool TryParseMode(string? value, out ModelProcessingModeType mode)
-    {
-        foreach (var candidate in Enum.GetValues<ModelProcessingModeType>())
-        {
-            if (string.Equals(Format(candidate), value, StringComparison.OrdinalIgnoreCase))
-            {
-                mode = candidate;
-                return true;
-            }
-        }
-        mode = default;
-        return false;
-    }
-
     private static string Format(ModelProcessingModeType mode) => mode.ToString().ToLowerInvariant();
 
     private static string Label(PostSourceModel source) =>
@@ -222,7 +184,7 @@ public static class PostSourcesVerb
     {
         request = new();
 
-        if (arguments is not ["processing", ..])
+        if (arguments is not ["processing", "--list", ..])
             return false;
 
         for (var index = 1; index < arguments.Count; index++)
@@ -242,18 +204,12 @@ public static class PostSourcesVerb
                     request.PostPublishers.Add(next);
                     index++;
                     break;
-                case "--mode" when next is not null && request.ModeType is null && TryParseMode(next, out var mode):
-                    request.ModeType = mode;
-                    index++;
-                    break;
                 default:
                     return false;
             }
         }
 
-        return request.IsList
-            ? request.ModeType is null
-            : request.ModeType is not null && (request.PostSources.Count > 0 || request.PostPublishers.Count > 0);
+        return request.IsList;
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
@@ -268,7 +224,6 @@ public static class PostSourcesVerb
         internal bool IsList { get; set; }
         internal List<string> PostSources { get; } = [];
         internal List<string> PostPublishers { get; } = [];
-        internal ModelProcessingModeType? ModeType { get; set; }
     }
 
     private sealed record Entry(PostSourceModel PostSource, string Label, string? PublisherName);

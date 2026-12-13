@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
@@ -26,7 +27,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -420,6 +421,7 @@ public sealed class SubscriptionsVerbTests
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
             verbs => verbs.AddHostVerb(SubscriptionsVerb.Name, (services, verb, ct) =>
@@ -491,6 +493,7 @@ public sealed class SubscriptionsVerbTests
             });
             builder.WebHost.UseTestServer();
             builder.Configure();
+            builder.Services.AddFakeFiles();
             var host = builder.Build();
             await host.ConfigureAsync();
 
@@ -499,13 +502,12 @@ public sealed class SubscriptionsVerbTests
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
             var publisher = (await scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
 
-            async Task<PostSourceModel> PostSourceAsync(string handle) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+            async Task<PostSourceModel> PostSourceAsync(string handle, OrganizationKey? publisherKey = null) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(handle) },
+                Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(handle) },
             })).ValueOrThrow();
 
-            var source = await PostSourceAsync("afisha.example");
-            (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { PostPublisherId = publisher.Id })).ValueOrThrow();
+            var source = await PostSourceAsync("afisha.example", new OrganizationKey(publisher.Key));
             var second = await PostSourceAsync("second.example");
             var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();
 
@@ -539,7 +541,7 @@ public sealed class SubscriptionsVerbTests
             })).ValueOrThrow();
         }
 
-        /// <summary>Subscribes the per-pipeline channel Ocharo has today, behind the rules filter.</summary>
+        /// <summary>Subscribes Ocharo's per-pipeline channel behind the rules filter.</summary>
         internal async Task<SubscriptionModel> ChannelAsync()
         {
             await using var scope = Host.Services.CreateAsyncScope();

@@ -17,8 +17,8 @@ public static class OcharoSetupVerb
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "ocharo";
 
-    private const string Usage = "Usage: ocharo setup [--publisher <id>]... [--tenant <slug>] [--instagram] [--schedules] [--model-processing <off|manual|auto>] [--selector [--selector-reset]] [--run] [--refresh]\n"
-        + "       ocharo setup --publisher <id> [--publisher <id>]... --instagram-hourly|--instagram-manual [--model-processing <off|manual|auto>] [--selector] [--run]\n"
+    private const string Usage = "Usage: ocharo setup [--publisher <id>]... [--tenant <slug>] [--instagram] [--schedules] [--selector [--selector-reset]] [--run] [--refresh]\n"
+        + "       ocharo setup --publisher <id> [--publisher <id>]... --instagram-hourly|--instagram-manual [--selector] [--run]\n"
         + "       ocharo status [--publisher <id>]... [--tenant <slug>]";
 
     /// <summary>Runs the verb over the host's services.</summary>
@@ -33,7 +33,7 @@ public static class OcharoSetupVerb
     {
         if (arguments is ["status", ..])
             return await StatusAsync(services, arguments, output, error, ct);
-        if (!TryParse(arguments, out var publishers, out var tenant, out var schedules, out var includeInstagram, out var kinds, out var modelProcessing,
+        if (!TryParse(arguments, out var publishers, out var tenant, out var schedules, out var includeInstagram, out var kinds,
                 out var selector, out var selectorReset, out var instagramHourly))
         {
             await error.WriteLineAsync(Usage);
@@ -56,8 +56,8 @@ public static class OcharoSetupVerb
             return 1;
         }
 
-        var setup = await provisioner.EnsureAsync(schedules, ct, includeInstagram, publishers.Count == 0 ? null : publishers, tenant, modelProcessing,
-            selector, selectorReset, instagramHourly: instagramHourly);
+        var setup = await provisioner.EnsureAsync(schedules, ct, includeInstagram, publishers.Count == 0 ? null : publishers, tenant, selector: selector,
+            selectorReset: selectorReset, instagramHourly: instagramHourly);
 
         if (setup is not Result<OcharoSetup>.Success { Value: var value })
         {
@@ -208,7 +208,7 @@ public static class OcharoSetupVerb
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out List<string> publishers, out string tenant, out bool schedules,
-        out bool includeInstagram, out List<WorkType> kinds, out ModelProcessingModeType? modelProcessing, out bool selector, out bool selectorReset,
+        out bool includeInstagram, out List<WorkType> kinds, out bool selector, out bool selectorReset,
         out bool? instagramHourly)
     {
         publishers = [];
@@ -216,7 +216,6 @@ public static class OcharoSetupVerb
         schedules = false;
         includeInstagram = false;
         kinds = [];
-        modelProcessing = null;
         selector = false;
         selectorReset = false;
         instagramHourly = null;
@@ -236,11 +235,6 @@ public static class OcharoSetupVerb
                     break;
                 case "--schedules":
                     schedules = true;
-                    break;
-                case "--model-processing" when modelProcessing is null && index + 1 < arguments.Count
-                    && PostSourcesVerb.TryParseMode(arguments[index + 1], out var mode):
-                    modelProcessing = mode;
-                    index++;
                     break;
                 case "--instagram":
                     includeInstagram = true;

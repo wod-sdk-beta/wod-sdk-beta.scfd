@@ -1,7 +1,7 @@
 # WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions
 
 The registry-neutral Collection contract used by registry libraries, readers, the collection edge and SCFD: the seams a
-registry read runs through and the captures it returns. It references `WoD.Sdk.Beta.Be.Eca.Abstractions` and
+registry read runs through and the captures it returns. It references `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` and
 `WoD.Sdk.Beta.Be.Abstractions`; the Sources contract knows nothing of it.
 
 | Namespace | Holds |
@@ -21,7 +21,13 @@ registry read runs through and the captures it returns. It references `WoD.Sdk.B
 - a broker never saves: it returns what it read, and the caller stores it.
 - every read obeys the registry's `robots.txt` and pace; a challenge, block or rate limit is a failure, never solved.
 - `GetAllAsync`: supply a category of the registry or a URL on its host; leave deals empty to read every deal the category
-  offers; for another page, pass the previous response's cursor with the same request.
+  offers; for another page, pass the previous response's cursor with the same request. A registry with categories takes
+  `SourceGetAllRequest<TExternal, TInternal>`, and a category is its enum member (`ExternalCategory` or
+  `InternalCategory`), never a string or a ref: a value read from the wire becomes a member at that edge
+  (`Enum.TryParse`, case-sensitive, defined members only).
+- `GetByIdAsync` of a registry with categories returns `SourceCollectionItem<TExternal, TInternal>`, whose
+  `ExternalCategory` and `InternalCategory` are the members the ad falls in; a registry without them returns the plain
+  `SourceCollectionItem`.
 - `GetByIdAsync`: supply an ad id the registry supports or a URL on its host.
 - `SourceCollectionModeType`: `Static` is a direct, paced fetch; `BrowserRendered` a browser render behind the same host
   gate, read by the same reader; neither solves a challenge or keeps a session.
@@ -36,7 +42,7 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
 | `Challenge`, `WaitingRoom`, `Blocked`, `RateLimited`, `LoginRequired` | `ExternalUnavailable`; only these keep the host's wait | the outcome |
 | `RenderRequired`, `CapabilityUnavailable` | `ExternalUnavailable` | `render_required` |
 | every other outcome | `ExternalUnavailable` | the outcome |
-| a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry, a deal the category does not have | `Validation`, no `SourceFailure` | `invalid_request` |
+| a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry's enums, a value its enum does not define, a category with no live route, a deal the category does not have | `Validation`, no `SourceFailure` | `invalid_request` |
 
 ## Fetching
 

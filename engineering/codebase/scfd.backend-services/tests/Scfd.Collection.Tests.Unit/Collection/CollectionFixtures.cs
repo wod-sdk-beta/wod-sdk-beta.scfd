@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Scfd.Collection.Tests.Unit.Fetching;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
@@ -47,18 +48,50 @@ internal sealed class LineReader : ICaptureReader
     };
 }
 
+/// <summary>The test registry's own categories: two live ones, one retired by a successor and one dropped.</summary>
+public enum TestExternalCategoryType
+{
+    [EnumRoute("/a/")]
+    Flats,
+
+    [EnumRoute("/b/")]
+    Rooms,
+
+    [EnumRoute("/studios/")]
+    [RetiredBy(TestExternalCategoryType.Rooms)]
+    Studios,
+
+    [EnumRoute("/lofts/")]
+    [Retired]
+    Lofts,
+}
+
+/// <summary>The test registry's internal categories.</summary>
+public enum TestInternalCategoryType
+{
+    [MapsFrom(TestExternalCategoryType.Flats, TestExternalCategoryType.Rooms, TestExternalCategoryType.Studios)]
+    Housing,
+
+    [MapsFrom(TestExternalCategoryType.Lofts)]
+    Lofts,
+}
+
+internal sealed record TestCategoryRequest : SourceGetAllRequest<TestExternalCategoryType, TestInternalCategoryType>;
+
 internal static class TestRegistry
 {
     internal const string Key = "test_registry";
+    internal const string Origin = "https://www.test.uz";
     internal static readonly Uri Catalog = new("https://www.test.uz/catalog");
-    internal static readonly Uri RouteA = new("https://www.test.uz/a");
-    internal static readonly Uri RouteB = new("https://www.test.uz/b");
+    internal static readonly Uri RouteA = new("https://www.test.uz/a/");
+    internal static readonly Uri RouteB = new("https://www.test.uz/b/");
     internal static readonly IReadOnlyCollection<string> Hosts = ["www.test.uz", "test.uz"];
 
     internal static Uri Ad(string id) => new($"https://www.test.uz/ad/{id}");
 
-    internal static Result<IReadOnlyList<Uri>>? Routes(SourceGetAllRequest request) =>
-        request.Category is { Key: "two-routes" } ? Result<IReadOnlyList<Uri>>.Ok([RouteA, RouteB]) : null;
+    internal static Result<IReadOnlyList<Uri>> Routes(Result<IReadOnlyList<string>> resolved) => resolved is Result<IReadOnlyList<string>>.Failure failure
+        ? Result<IReadOnlyList<Uri>>.Fail(failure.Error)
+        : Result<IReadOnlyList<Uri>>.Ok(((Result<IReadOnlyList<string>>.Success)resolved).Value.Select(route => new Uri(Origin + route)).ToArray());
 
     internal static Result<Uri>? Url(SourceGetByIdRequest request) => request.Id is { } id ? Result<Uri>.Ok(Ad(id)) : null;
 }
@@ -71,7 +104,8 @@ internal sealed class TestStaticBroker(StaticPageCollector collector) : StaticSo
 
     protected override IReadOnlyCollection<string> Hosts => TestRegistry.Hosts;
 
-    protected override Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request) => TestRegistry.Routes(request) ?? base.RoutesFor(request);
+    protected override Result<IReadOnlyList<Uri>> RoutesFor(SourceGetAllRequest request) =>
+        request.HasCategory ? TestRegistry.Routes(CategoryRoutes<TestExternalCategoryType, TestInternalCategoryType>(request)) : base.RoutesFor(request);
 
     protected override Result<Uri> UrlForId(SourceGetByIdRequest request) => TestRegistry.Url(request) ?? base.UrlForId(request);
 }

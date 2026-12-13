@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -14,7 +15,7 @@ using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-/// <summary>Ports ListingShelf's OLX extraction into pure reading and source-aware availability evidence.</summary>
+/// <summary>Reads OLX.uz captures: the listing's fields and its source-aware availability evidence.</summary>
 public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy, IChallengeDetector
 {
     private const string ParserVersion = "olx-html@2";
@@ -336,16 +337,17 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     {
         string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments is ["oz" or "ru", ..]) segments = segments[1..];
+        if (segments.Length == 0) return null;
 
-        // The path itself, then each parent: OLX often appends the city or region as one more segment.
-        return OlxCategories.Current.TryFindExternal("/" + string.Join('/', segments), out var category) ? category : null;
+        // The canonical route, then each parent: OLX often appends the city or region as one more segment.
+        return EnumRoutes<OlxExternalCategoryType>.TryFindDeepest("/" + string.Join('/', segments) + "/", out var category) ? category : null;
     }
 
     /// <summary>Counts the route segments of the deepest category a path names; 0 for a path that names none.</summary>
     private static int DepthOf(string path)
     {
         return CategoryOf(path) is { } category
-            ? OlxCategories.Current.RouteOf(category).Split('/', StringSplitOptions.RemoveEmptyEntries).Length
+            ? EnumRoutes<OlxExternalCategoryType>.Routes[category].Split('/', StringSplitOptions.RemoveEmptyEntries).Length
             : 0;
     }
 

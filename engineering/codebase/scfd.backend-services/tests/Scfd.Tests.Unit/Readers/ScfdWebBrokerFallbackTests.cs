@@ -11,7 +11,8 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Unit.Readers;
 
@@ -145,7 +146,7 @@ public sealed class ScfdWebBrokerFallbackTests
         {
         Name = "Test source",
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Key = "test_source", Type = PostSourceType.Web, Url = new Uri("https://named.example/"), ReadMethod = PostSourceReadMethod.Page,
+            Id = Guid.NewGuid(), Key = "test_source", Type = PostSourceType.Web, Url = new Uri("https://named.example/"), ReadMethod = ContentSourceReadMethod.Page,
             Permission = default,
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,

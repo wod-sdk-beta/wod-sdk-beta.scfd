@@ -3,7 +3,6 @@ using Scfd.Infrastructure.Media.Settings;
 using Scfd.Infrastructure.Media.BackgroundServices;
 using Scfd.Persistence.Media.Repositories;
 using Scfd.Application.Media.Repositories;
-using WoD.Sdk.Beta.Be.Files.Client;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
@@ -59,7 +58,7 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Enables the private source asset worker when a Files service is configured.</summary>
-    /// <remarks>The worker's configured delays and deadline must be positive.</remarks>
+    /// <remarks>The worker's delays and deadline must be positive.</remarks>
     private static WebApplicationBuilder AddPostSourceAssets(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostgresPostSourceImagePolicyRepository>();
@@ -68,8 +67,6 @@ public static partial class HostConfiguration
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
             return builder;
 
-        builder.Services.AddFilesClient(options => configuration.Bind(options))
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         builder.Services.AddSingleton<PostSourceMediaRules>();
         builder.Services.AddValidatedOptions<PostSourceAssetWorkerOptions>(null, rules => rules
             .ValidateSetting(nameof(PostSourceAssetWorkerOptions.ScanInterval), "range", options => options.ScanInterval > TimeSpan.Zero, "must be greater than zero")

@@ -6,11 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
 namespace Scfd.Collection.Tests.Architecture;
 
-/// <summary>
-/// Enforces the Collection dependency rules of <c>engineering/development/sources-family.md</c>: the Collection family and the
-/// OLX source take the ECA packages, the kernel and core, never an SCFD engine package, and open their internals to
-/// the Collection tests only.
-/// </summary>
+/// <summary>Enforces the Collection dependency rules of <c>engineering/development/sources-family.md</c>.</summary>
 public sealed class CollectionDependencyTests
 {
     // The ECA packages (to-extract/eca), the family before Collection.
@@ -19,7 +15,7 @@ public sealed class CollectionDependencyTests
     private const string CollectionName = "WoD.Sdk.Beta.Be.Scfd.Collection";
     private const string CollectionFamilyPrefix = "WoD.Sdk.Beta.Be.Scfd.Collection.";
     private const string CollectionTestsPrefix = "Scfd.Collection.Tests.";
-    private const string EcaContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions";
+    private const string EcaContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract";
     private const string KernelAbstractionsName = "WoD.Sdk.Beta.Be.Abstractions";
     private const string CorePrefix = "WoD.Sdk.Beta.Be.";
     private const string KernelName = "WoD.Sdk.Beta.Be";

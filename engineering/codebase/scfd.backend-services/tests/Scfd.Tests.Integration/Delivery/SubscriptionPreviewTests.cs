@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,7 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Delivery;
 
@@ -148,9 +149,8 @@ public sealed class SubscriptionPreviewTests
     public async Task Preview_ShouldBreakCountsDownByPostSource()
     {
         await using var host = await PreviewHost.StartAsync();
-        var publisher = PostHost.Value(await host.Publishers.DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("publisher_a"), Name = "Publisher A", Description = "The first test publisher." }));
-        var postSourceA = await host.PostSourceAsync("a.example");
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceA, new PostSourceUpdate { Name = "Source A", PostPublisherId = publisher.Id }));
+        var postSourceA = await host.PostSourceAsync("a.example", name: "Source A", publisher: "publisher_a");
+        var publisherId = await host.Registry.Declarer().PublisherIdAsync("publisher_a");
         var postSourceB = await host.PostSourceAsync("b.example");
         var sitePublisherId = PostHost.Value(await host.Registry.GetPostSourceAsync(postSourceB)).PostPublisherId;
         await host.SeedAsync(postSourceA, "a-fashion", "A fashion fair", PostType.Event, TagsFor("event", "style-fashion/high-fashion"));
@@ -162,12 +162,12 @@ public sealed class SubscriptionPreviewTests
         var all = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion())));
 
         all.PostSources.Should().Equal(
-            new PreviewPostSourceCount { PostSourceId = postSourceA, Name = "Source A", PostPublisherId = publisher.Id, Considered = 2, Matched = 1, Pending = 1 },
+            new PreviewPostSourceCount { PostSourceId = postSourceA, Name = "Source A", PostPublisherId = publisherId, Considered = 2, Matched = 1, Pending = 1 },
             new PreviewPostSourceCount { PostSourceId = postSourceB, Name = "b.example", PostPublisherId = sitePublisherId, Considered = 1, Matched = 1 });
 
         var publisherOnly = PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion() with
         {
-            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisher.Id }] },
+            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostPublisherId = publisherId }] },
         })));
 
         publisherOnly.Considered.Should().Be(3);
@@ -301,6 +301,7 @@ public sealed class SubscriptionPreviewTests
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
             var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
             registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+            registration.AddFakeFiles();
             registration.AddScfdPosts().AddScfdSubscriptionPreview();
             var provider = registration.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("test");
@@ -319,10 +320,10 @@ public sealed class SubscriptionPreviewTests
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
             new() { TenantId = TenantId, Selector = selector };
 
-        internal async Task<Guid> PostSourceAsync(string handle) =>
+        internal async Task<Guid> PostSourceAsync(string handle, string? name = null, string? publisher = null) =>
             PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
+                Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
             })).Id;
 
         /// <summary>Saves a capture with Layer 1 tags; one <paramref name="origin"/> is one post.</summary>

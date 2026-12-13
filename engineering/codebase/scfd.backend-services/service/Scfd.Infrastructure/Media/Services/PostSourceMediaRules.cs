@@ -4,11 +4,10 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace Scfd.Infrastructure.Media.Services;
 
-/// <summary>Resolves the image hosts each active web source's adapter declares, for the scan and the worker.</summary>
+/// <summary>Resolves the image hosts each active web source's adapter declares.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
 {
@@ -72,7 +71,7 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
     private static string? Domain(string value) => value.Trim().Trim('.').ToLowerInvariant() is { } domain
         && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
 
-    /// <summary>The sources the media branch covers: active ones whose permission allows a fetch.</summary>
+    /// <summary>Tells whether a source is active and its permission allows a fetch.</summary>
     private static bool IsCopyable(PostSourceModel source) => source.Status == PostSourceStatus.Active
         && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
 }

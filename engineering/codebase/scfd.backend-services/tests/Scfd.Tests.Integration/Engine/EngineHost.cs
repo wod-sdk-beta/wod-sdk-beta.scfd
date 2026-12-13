@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Collections.Concurrent;
 using System.Net;
@@ -22,7 +23,8 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -71,6 +73,7 @@ internal sealed class EngineHost : IAsyncDisposable
             .AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFetchClientFactory, NoNetworkClients>()
             .AddSingleton<IChallengeDetector, NoChallenges>();
         services.AddScfd().Configure(options => options.ConnectionString = connection);
+        services.AddFakeFiles();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine().Configure(options => options.LeaseDuration = TimeSpan.FromSeconds(30));
         configure?.Invoke(services);
@@ -78,7 +81,7 @@ internal sealed class EngineHost : IAsyncDisposable
     }
 
     internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
-        string host = "mstar.uz", PostSourceReadMethod readMethod = PostSourceReadMethod.Sitemap, IReadOnlyList<ScheduleDeclaration>? schedules = null,
+        string host = "mstar.uz", ContentSourceReadMethod readMethod = ContentSourceReadMethod.Sitemap, IReadOnlyList<ScheduleDeclaration>? schedules = null,
         PipelineScope? pipelineScope = null, PipelineLimits? limits = null)
     {
         using var scope = Services.CreateScope();

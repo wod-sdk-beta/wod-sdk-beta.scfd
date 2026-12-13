@@ -1,3678 +1,4598 @@
 using System.Text.Json.Serialization;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Attributes;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 
-/// <summary>Names one category of OLX.uz's own tree; each member's summary is OLX's Russian label.</summary>
-/// <remarks>A member is named by its English path, never renamed once published, and stored and sent by name.</remarks>
+/// <summary>Refers to a category of OLX.uz's own tree; a member's summary holds OLX's Russian label.</summary>
+[AppendOnly]
+[EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
 [JsonConverter(typeof(JsonStringEnumConverter<OlxExternalCategoryType>))]
 public enum OlxExternalCategoryType
 {
-    /// <summary>Электроника</summary>
-    [ContentSourceCategoryRoute("/elektronika/")]
+    /// <summary>Refers to OLX's «Электроника» category.</summary>
+    [EnumDisplayName("Electronics")]
+    [EnumRoute("/elektronika/")]
     Electronics,
 
-    /// <summary>Телефоны</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/")]
+    /// <summary>Refers to OLX's «Телефоны» category.</summary>
+    [EnumDisplayName("Phones")]
+    [EnumRoute("/elektronika/telefony/")]
     ElectronicsPhones,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/aksessuary/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/elektronika/telefony/aksessuary/")]
     ElectronicsPhonesAccessories,
 
-    /// <summary>Мобильные телефоны</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/mobilnye-telefony/")]
+    /// <summary>Refers to OLX's «Мобильные телефоны» category.</summary>
+    [EnumDisplayName("Mobile phones")]
+    [EnumRoute("/elektronika/telefony/mobilnye-telefony/")]
     ElectronicsPhonesMobilePhones,
 
-    /// <summary>Сим-карты / тарифы / номера</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/sim-karty-tarify-nomera/")]
+    /// <summary>Refers to OLX's «Сим-карты / тарифы / номера» category.</summary>
+    [EnumDisplayName("SIM cards, tariffs and numbers")]
+    [EnumRoute("/elektronika/telefony/sim-karty-tarify-nomera/")]
     ElectronicsPhonesSimCardsTariffsNumbers,
 
-    /// <summary>Стационарные телефоны</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/statsionarnye-telefony/")]
+    /// <summary>Refers to OLX's «Стационарные телефоны» category.</summary>
+    [EnumDisplayName("Landline phones")]
+    [EnumRoute("/elektronika/telefony/statsionarnye-telefony/")]
     ElectronicsPhonesLandlinePhones,
 
-    /// <summary>Рации</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/walkie_talkies/")]
+    /// <summary>Refers to OLX's «Рации» category.</summary>
+    [EnumDisplayName("Walkie-talkies")]
+    [EnumRoute("/elektronika/telefony/walkie_talkies/")]
     ElectronicsPhonesWalkieTalkies,
 
-    /// <summary>Прочие телефоны</summary>
-    [ContentSourceCategoryRoute("/elektronika/telefony/prochie-telefony/")]
+    /// <summary>Refers to OLX's «Прочие телефоны» category.</summary>
+    [EnumDisplayName("Other phones")]
+    [EnumRoute("/elektronika/telefony/prochie-telefony/")]
     ElectronicsPhonesOtherPhones,
 
-    /// <summary>Компьютеры</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/")]
+    /// <summary>Refers to OLX's «Компьютеры» category.</summary>
+    [EnumDisplayName("Computers")]
+    [EnumRoute("/elektronika/kompyutery/")]
     ElectronicsComputers,
 
-    /// <summary>Настольные</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/nastolnye/")]
+    /// <summary>Refers to OLX's «Настольные» category.</summary>
+    [EnumDisplayName("Desktops")]
+    [EnumRoute("/elektronika/kompyutery/nastolnye/")]
     ElectronicsComputersDesktops,
 
-    /// <summary>Системный блок</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/nastolnye/desktop_pc/")]
+    /// <summary>Refers to OLX's «Системный блок» category.</summary>
+    [EnumDisplayName("PC towers")]
+    [EnumRoute("/elektronika/kompyutery/nastolnye/desktop_pc/")]
     ElectronicsComputersDesktopsPcTowers,
 
-    /// <summary>Моноблок</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/nastolnye/all_in_one_pc/")]
+    /// <summary>Refers to OLX's «Моноблок» category.</summary>
+    [EnumDisplayName("All-in-one PC")]
+    [EnumRoute("/elektronika/kompyutery/nastolnye/all_in_one_pc/")]
     ElectronicsComputersDesktopsAllInOnePc,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/nastolnye/others_pc/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/kompyutery/nastolnye/others_pc/")]
     ElectronicsComputersDesktopsOther,
 
-    /// <summary>Ноутбуки</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/noutbuki/")]
+    /// <summary>Refers to OLX's «Ноутбуки» category.</summary>
+    [EnumDisplayName("Laptops")]
+    [EnumRoute("/elektronika/kompyutery/noutbuki/")]
     ElectronicsComputersLaptops,
 
-    /// <summary>Планшетные компьютеры</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/planshetnye-kompyutery/")]
+    /// <summary>Refers to OLX's «Планшетные компьютеры» category.</summary>
+    [EnumDisplayName("Tablet computers")]
+    [EnumRoute("/elektronika/kompyutery/planshetnye-kompyutery/")]
     ElectronicsComputersTablets,
 
-    /// <summary>Серверы</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/servery/")]
+    /// <summary>Refers to OLX's «Серверы» category.</summary>
+    [EnumDisplayName("Servers")]
+    [EnumRoute("/elektronika/kompyutery/servery/")]
     ElectronicsComputersServers,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/aksessuary/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/elektronika/kompyutery/aksessuary/")]
     ElectronicsComputersAccessories,
 
-    /// <summary>Комплектующие</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/komplektuyuschie/")]
+    /// <summary>Refers to OLX's «Комплектующие» category.</summary>
+    [EnumDisplayName("Components")]
+    [EnumRoute("/elektronika/kompyutery/komplektuyuschie/")]
     ElectronicsComputersComponents,
 
-    /// <summary>Периферийные устройства</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/periferiynye-ustroystva/")]
+    /// <summary>Refers to OLX's «Периферийные устройства» category.</summary>
+    [EnumDisplayName("Peripherals")]
+    [EnumRoute("/elektronika/kompyutery/periferiynye-ustroystva/")]
     ElectronicsComputersPeripherals,
 
-    /// <summary>Мониторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/monitory/")]
+    /// <summary>Refers to OLX's «Мониторы» category.</summary>
+    [EnumDisplayName("Monitors")]
+    [EnumRoute("/elektronika/kompyutery/monitory/")]
     ElectronicsComputersMonitors,
 
-    /// <summary>Внешние накопители</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/vneshnie-nakopiteli/")]
+    /// <summary>Refers to OLX's «Внешние накопители» category.</summary>
+    [EnumDisplayName("External storage")]
+    [EnumRoute("/elektronika/kompyutery/vneshnie-nakopiteli/")]
     ElectronicsComputersExternalStorage,
 
-    /// <summary>Расходные материалы</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/rashodnye-materialy/")]
+    /// <summary>Refers to OLX's «Расходные материалы» category.</summary>
+    [EnumDisplayName("Consumables")]
+    [EnumRoute("/elektronika/kompyutery/rashodnye-materialy/")]
     ElectronicsComputersConsumables,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/kompyutery/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/kompyutery/drugoe/")]
     ElectronicsComputersOther,
 
-    /// <summary>Фото / видео</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/")]
+    /// <summary>Refers to OLX's «Фото / видео» category.</summary>
+    [EnumDisplayName("Photo and video")]
+    [EnumRoute("/elektronika/foto-video/")]
     ElectronicsPhotoVideo,
 
-    /// <summary>Пленочные фотоаппараты</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/plenochnye-fotoapparaty/")]
+    /// <summary>Refers to OLX's «Пленочные фотоаппараты» category.</summary>
+    [EnumDisplayName("Film cameras")]
+    [EnumRoute("/elektronika/foto-video/plenochnye-fotoapparaty/")]
     ElectronicsPhotoVideoFilmCameras,
 
-    /// <summary>Цифровые фотоаппараты</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/tsifrovye-fotoapparaty/")]
+    /// <summary>Refers to OLX's «Цифровые фотоаппараты» category.</summary>
+    [EnumDisplayName("Digital cameras")]
+    [EnumRoute("/elektronika/foto-video/tsifrovye-fotoapparaty/")]
     ElectronicsPhotoVideoDigitalCameras,
 
-    /// <summary>Видеокамеры</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/videokamery/")]
+    /// <summary>Refers to OLX's «Видеокамеры» category.</summary>
+    [EnumDisplayName("Video cameras")]
+    [EnumRoute("/elektronika/foto-video/videokamery/")]
     ElectronicsPhotoVideoCamcorders,
 
-    /// <summary>Объективы</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/obektivy/")]
+    /// <summary>Refers to OLX's «Объективы» category.</summary>
+    [EnumDisplayName("Lenses")]
+    [EnumRoute("/elektronika/foto-video/obektivy/")]
     ElectronicsPhotoVideoLenses,
 
-    /// <summary>Штативы / моноподы</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/shtativy-monopody/")]
+    /// <summary>Refers to OLX's «Штативы / моноподы» category.</summary>
+    [EnumDisplayName("Tripods and monopods")]
+    [EnumRoute("/elektronika/foto-video/shtativy-monopody/")]
     ElectronicsPhotoVideoTripodsMonopods,
 
-    /// <summary>Фотовспышки</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/fotovspyshki/")]
+    /// <summary>Refers to OLX's «Фотовспышки» category.</summary>
+    [EnumDisplayName("Camera flashes")]
+    [EnumRoute("/elektronika/foto-video/fotovspyshki/")]
     ElectronicsPhotoVideoCameraFlashes,
 
-    /// <summary>Аксессуары для фото / видеокамер</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/aksessuary-dlya-foto-videokamer/")]
+    /// <summary>Refers to OLX's «Аксессуары для фото / видеокамер» category.</summary>
+    [EnumDisplayName("Photo and video camera accessories")]
+    [EnumRoute("/elektronika/foto-video/aksessuary-dlya-foto-videokamer/")]
     ElectronicsPhotoVideoPhotoVideoCameraAccessories,
 
-    /// <summary>Телескопы / бинокли</summary>
-    [ContentSourceCategoryRoute("/elektronika/foto-video/teleskopy-binokli/")]
+    /// <summary>Refers to OLX's «Телескопы / бинокли» category.</summary>
+    [EnumDisplayName("Telescopes and binoculars")]
+    [EnumRoute("/elektronika/foto-video/teleskopy-binokli/")]
     ElectronicsPhotoVideoTelescopesBinoculars,
 
-    /// <summary>Тв / видеотехника</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/")]
+    /// <summary>Refers to OLX's «Тв / видеотехника» category.</summary>
+    [EnumDisplayName("TV and video equipment")]
+    [EnumRoute("/elektronika/tv-videotehnika/")]
     ElectronicsTvVideo,
 
-    /// <summary>Медиа проигрыватели</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/dvd-pleery/")]
+    /// <summary>Refers to OLX's «Медиа проигрыватели» category.</summary>
+    [EnumDisplayName("Media players")]
+    [EnumRoute("/elektronika/tv-videotehnika/dvd-pleery/")]
     ElectronicsTvVideoMediaPlayers,
 
-    /// <summary>Телевизоры</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/televizory/")]
+    /// <summary>Refers to OLX's «Телевизоры» category.</summary>
+    [EnumDisplayName("Televisions")]
+    [EnumRoute("/elektronika/tv-videotehnika/televizory/")]
     ElectronicsTvVideoTvs,
 
-    /// <summary>Аксессуары для ТВ/Видеотехники</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/")]
+    /// <summary>Refers to OLX's «Аксессуары для ТВ/Видеотехники» category.</summary>
+    [EnumDisplayName("TV and video equipment accessories")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/")]
     ElectronicsTvVideoTvVideoAccessories,
 
-    /// <summary>Кронштейны</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/mounts/")]
+    /// <summary>Refers to OLX's «Кронштейны» category.</summary>
+    [EnumDisplayName("Brackets")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/mounts/")]
     ElectronicsTvVideoTvVideoAccessoriesBrackets,
 
-    /// <summary>Кабели</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/cables/")]
+    /// <summary>Refers to OLX's «Кабели» category.</summary>
+    [EnumDisplayName("Cables")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/cables/")]
     ElectronicsTvVideoTvVideoAccessoriesCables,
 
-    /// <summary>Smart TV боксы</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/smart_tv_boxes/")]
+    /// <summary>Refers to OLX's «Smart TV боксы» category.</summary>
+    [EnumDisplayName("Smart TV boxes")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/smart_tv_boxes/")]
     ElectronicsTvVideoTvVideoAccessoriesSmartTvBoxes,
 
-    /// <summary>Пульты</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/remote_controls/")]
+    /// <summary>Refers to OLX's «Пульты» category.</summary>
+    [EnumDisplayName("Remote controls")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/remote_controls/")]
     ElectronicsTvVideoTvVideoAccessoriesRemoteControls,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/others_tv_accessories/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/tv-videotehnika/aksessuary-dlya-tv-videotehniki/others_tv_accessories/")]
     ElectronicsTvVideoTvVideoAccessoriesOther,
 
-    /// <summary>Спутниковое тв</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/sputnikovoe-tv/")]
+    /// <summary>Refers to OLX's «Спутниковое тв» category.</summary>
+    [EnumDisplayName("Satellite TV")]
+    [EnumRoute("/elektronika/tv-videotehnika/sputnikovoe-tv/")]
     ElectronicsTvVideoSatelliteTv,
 
-    /// <summary>Проекторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/projectors/")]
+    /// <summary>Refers to OLX's «Проекторы» category.</summary>
+    [EnumDisplayName("Projectors")]
+    [EnumRoute("/elektronika/tv-videotehnika/projectors/")]
     ElectronicsTvVideoProjectors,
 
-    /// <summary>Прочая тв / видеотехника</summary>
-    [ContentSourceCategoryRoute("/elektronika/tv-videotehnika/prochaya-tv-videotehnika/")]
+    /// <summary>Refers to OLX's «Прочая тв / видеотехника» category.</summary>
+    [EnumDisplayName("Other TV and video equipment")]
+    [EnumRoute("/elektronika/tv-videotehnika/prochaya-tv-videotehnika/")]
     ElectronicsTvVideoOtherTvVideo,
 
-    /// <summary>Аудиотехника</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/")]
+    /// <summary>Refers to OLX's «Аудиотехника» category.</summary>
+    [EnumDisplayName("Audio equipment")]
+    [EnumRoute("/elektronika/audiotehnika/")]
     ElectronicsAudio,
 
-    /// <summary>Mp3 плееры</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/mp3-pleery/")]
+    /// <summary>Refers to OLX's «Mp3 плееры» category.</summary>
+    [EnumDisplayName("MP3 players")]
+    [EnumRoute("/elektronika/audiotehnika/mp3-pleery/")]
     ElectronicsAudioMp3Players,
 
-    /// <summary>Магнитолы</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/magnitoly/")]
+    /// <summary>Refers to OLX's «Магнитолы» category.</summary>
+    [EnumDisplayName("Car stereos")]
+    [EnumRoute("/elektronika/audiotehnika/magnitoly/")]
     ElectronicsAudioCarStereos,
 
-    /// <summary>Музыкальные центры</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/muzykalnye-tsentry/")]
+    /// <summary>Refers to OLX's «Музыкальные центры» category.</summary>
+    [EnumDisplayName("Music centers")]
+    [EnumRoute("/elektronika/audiotehnika/muzykalnye-tsentry/")]
     ElectronicsAudioMusicCenters,
 
-    /// <summary>Акустические системы</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/akusticheskie-sistemy/")]
+    /// <summary>Refers to OLX's «Акустические системы» category.</summary>
+    [EnumDisplayName("Speaker systems")]
+    [EnumRoute("/elektronika/audiotehnika/akusticheskie-sistemy/")]
     ElectronicsAudioSpeakerSystems,
 
-    /// <summary>Наушники</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/naushniki/")]
+    /// <summary>Refers to OLX's «Наушники» category.</summary>
+    [EnumDisplayName("Headphones")]
+    [EnumRoute("/elektronika/audiotehnika/naushniki/")]
     ElectronicsAudioHeadphones,
 
-    /// <summary>Радиоприемники</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/radiopriemniki/")]
+    /// <summary>Refers to OLX's «Радиоприемники» category.</summary>
+    [EnumDisplayName("Radios")]
+    [EnumRoute("/elektronika/audiotehnika/radiopriemniki/")]
     ElectronicsAudioRadios,
 
-    /// <summary>Портативная акустика</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/portativnaya-akustika/")]
+    /// <summary>Refers to OLX's «Портативная акустика» category.</summary>
+    [EnumDisplayName("Portable speakers")]
+    [EnumRoute("/elektronika/audiotehnika/portativnaya-akustika/")]
     ElectronicsAudioPortableSpeakers,
 
-    /// <summary>Усилители / ресиверы</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/usiliteli-resivery/")]
+    /// <summary>Refers to OLX's «Усилители / ресиверы» category.</summary>
+    [EnumDisplayName("Amplifiers and receivers")]
+    [EnumRoute("/elektronika/audiotehnika/usiliteli-resivery/")]
     ElectronicsAudioAmplifiersReceivers,
 
-    /// <summary>Cd / md / виниловые проигрыватели</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/cd-md-vinilovye-proigryvateli/")]
+    /// <summary>Refers to OLX's «Cd / md / виниловые проигрыватели» category.</summary>
+    [EnumDisplayName("CD, MD and vinyl players")]
+    [EnumRoute("/elektronika/audiotehnika/cd-md-vinilovye-proigryvateli/")]
     ElectronicsAudioCdMdVinylPlayers,
 
-    /// <summary>Прочая аудиотехника</summary>
-    [ContentSourceCategoryRoute("/elektronika/audiotehnika/prochaya-audiotehnika/")]
+    /// <summary>Refers to OLX's «Прочая аудиотехника» category.</summary>
+    [EnumDisplayName("Other audio equipment")]
+    [EnumRoute("/elektronika/audiotehnika/prochaya-audiotehnika/")]
     ElectronicsAudioOtherAudio,
 
-    /// <summary>Умные устройства</summary>
-    [ContentSourceCategoryRoute("/elektronika/smart_devices/")]
+    /// <summary>Refers to OLX's «Умные устройства» category.</summary>
+    [EnumDisplayName("Smart devices")]
+    [EnumRoute("/elektronika/smart_devices/")]
     ElectronicsSmartDevices,
 
-    /// <summary>Смарт часы</summary>
-    [ContentSourceCategoryRoute("/elektronika/smart_devices/smart_watches/")]
+    /// <summary>Refers to OLX's «Смарт часы» category.</summary>
+    [EnumDisplayName("Smartwatches")]
+    [EnumRoute("/elektronika/smart_devices/smart_watches/")]
     ElectronicsSmartDevicesSmartwatches,
 
-    /// <summary>Фитнес-браслеты</summary>
-    [ContentSourceCategoryRoute("/elektronika/smart_devices/fitness_trackers/")]
+    /// <summary>Refers to OLX's «Фитнес-браслеты» category.</summary>
+    [EnumDisplayName("Fitness bands")]
+    [EnumRoute("/elektronika/smart_devices/fitness_trackers/")]
     ElectronicsSmartDevicesFitnessBands,
 
-    /// <summary>Умный дом</summary>
-    [ContentSourceCategoryRoute("/elektronika/smart_devices/smart_home/")]
+    /// <summary>Refers to OLX's «Умный дом» category.</summary>
+    [EnumDisplayName("Smart home")]
+    [EnumRoute("/elektronika/smart_devices/smart_home/")]
     ElectronicsSmartDevicesSmartHome,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/smart_devices/other_smartcategory/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/smart_devices/other_smartcategory/")]
     ElectronicsSmartDevicesOther,
 
-    /// <summary>Игры и игровые приставки</summary>
-    [ContentSourceCategoryRoute("/elektronika/igry-i-igrovye-pristavki/")]
+    /// <summary>Refers to OLX's «Игры и игровые приставки» category.</summary>
+    [EnumDisplayName("Games and game consoles")]
+    [EnumRoute("/elektronika/igry-i-igrovye-pristavki/")]
     ElectronicsGamesAndConsoles,
 
-    /// <summary>Игры для приставок</summary>
-    [ContentSourceCategoryRoute("/elektronika/igry-i-igrovye-pristavki/igry-dlya-pristavok/")]
+    /// <summary>Refers to OLX's «Игры для приставок» category.</summary>
+    [EnumDisplayName("Console games")]
+    [EnumRoute("/elektronika/igry-i-igrovye-pristavki/igry-dlya-pristavok/")]
     ElectronicsGamesAndConsolesConsoleGames,
 
-    /// <summary>Приставки</summary>
-    [ContentSourceCategoryRoute("/elektronika/igry-i-igrovye-pristavki/pristavki/")]
+    /// <summary>Refers to OLX's «Приставки» category.</summary>
+    [EnumDisplayName("Consoles")]
+    [EnumRoute("/elektronika/igry-i-igrovye-pristavki/pristavki/")]
     ElectronicsGamesAndConsolesConsoles,
 
-    /// <summary>Игры для PC</summary>
-    [ContentSourceCategoryRoute("/elektronika/igry-i-igrovye-pristavki/igry-dlya-pc/")]
+    /// <summary>Refers to OLX's «Игры для PC» category.</summary>
+    [EnumDisplayName("PC games")]
+    [EnumRoute("/elektronika/igry-i-igrovye-pristavki/igry-dlya-pc/")]
     ElectronicsGamesAndConsolesPcGames,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/elektronika/igry-i-igrovye-pristavki/aksessuary/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/elektronika/igry-i-igrovye-pristavki/aksessuary/")]
     ElectronicsGamesAndConsolesAccessories,
 
-    /// <summary>Техника для дома</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/")]
+    /// <summary>Refers to OLX's «Техника для дома» category.</summary>
+    [EnumDisplayName("Home appliances")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/")]
     ElectronicsHomeAppliancesSmall,
 
-    /// <summary>Пылесосы</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/pylesosy/")]
+    /// <summary>Refers to OLX's «Пылесосы» category.</summary>
+    [EnumDisplayName("Vacuum cleaners")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/pylesosy/")]
     ElectronicsHomeAppliancesSmallVacuumCleaners,
 
-    /// <summary>Утюги</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/utyugi/")]
+    /// <summary>Refers to OLX's «Утюги» category.</summary>
+    [EnumDisplayName("Irons")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/utyugi/")]
     ElectronicsHomeAppliancesSmallIrons,
 
-    /// <summary>Стиральные машины</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/stiralnye-mashiny/")]
+    /// <summary>Refers to OLX's «Стиральные машины» category.</summary>
+    [EnumDisplayName("Washing machines")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/stiralnye-mashiny/")]
     ElectronicsHomeAppliancesSmallWashingMachines,
 
-    /// <summary>Швейные машины и оверлоки</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/shveynye-mashiny-i-overloki/")]
+    /// <summary>Refers to OLX's «Швейные машины и оверлоки» category.</summary>
+    [EnumDisplayName("Sewing machines and overlockers")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/shveynye-mashiny-i-overloki/")]
     ElectronicsHomeAppliancesSmallSewingMachinesOverlockers,
 
-    /// <summary>Вязальные машины</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/vyazalnye-mashiny/")]
+    /// <summary>Refers to OLX's «Вязальные машины» category.</summary>
+    [EnumDisplayName("Knitting machines")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/vyazalnye-mashiny/")]
     ElectronicsHomeAppliancesSmallKnittingMachines,
 
-    /// <summary>Фильтры для воды</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/")]
+    /// <summary>Refers to OLX's «Фильтры для воды» category.</summary>
+    [EnumDisplayName("Water filters")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/")]
     ElectronicsHomeAppliancesSmallWaterFilters,
 
-    /// <summary>Кулеры для воды</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/water_coolers/")]
+    /// <summary>Refers to OLX's «Кулеры для воды» category.</summary>
+    [EnumDisplayName("Water coolers")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/water_coolers/")]
     ElectronicsHomeAppliancesSmallWaterFiltersWaterCoolers,
 
-    /// <summary>Фильтры для воды</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/water_filters_filters/")]
+    /// <summary>Refers to OLX's «Фильтры для воды» category.</summary>
+    [EnumDisplayName("Water filters")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/water_filters_filters/")]
     ElectronicsHomeAppliancesSmallWaterFiltersWaterFilters,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/others_water_filters/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/filtry-dlya-vody/others_water_filters/")]
     ElectronicsHomeAppliancesSmallWaterFiltersOther,
 
-    /// <summary>Стабилизаторы напряжения</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/voltage_stabilizers/")]
+    /// <summary>Refers to OLX's «Стабилизаторы напряжения» category.</summary>
+    [EnumDisplayName("Voltage stabilizers")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/voltage_stabilizers/")]
     ElectronicsHomeAppliancesSmallVoltageStabilizers,
 
-    /// <summary>Прочая техника для дома</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-doma/prochaya-tehnika-dlya-doma/")]
+    /// <summary>Refers to OLX's «Прочая техника для дома» category.</summary>
+    [EnumDisplayName("Other home appliances")]
+    [EnumRoute("/elektronika/tehnika-dlya-doma/prochaya-tehnika-dlya-doma/")]
     ElectronicsHomeAppliancesSmallOtherHomeAppliances,
 
-    /// <summary>Техника для кухни</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/")]
+    /// <summary>Refers to OLX's «Техника для кухни» category.</summary>
+    [EnumDisplayName("Kitchen appliances")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/")]
     ElectronicsKitchenAppliances,
 
-    /// <summary>Микроволновые печи</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/mikrovolnovye-pechi/")]
+    /// <summary>Refers to OLX's «Микроволновые печи» category.</summary>
+    [EnumDisplayName("Microwave ovens")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/mikrovolnovye-pechi/")]
     ElectronicsKitchenAppliancesMicrowaves,
 
-    /// <summary>Холодильники</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/holodilniki/")]
+    /// <summary>Refers to OLX's «Холодильники» category.</summary>
+    [EnumDisplayName("Refrigerators")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/holodilniki/")]
     ElectronicsKitchenAppliancesFridges,
 
-    /// <summary>Плиты / печи</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/plity-pechi/")]
+    /// <summary>Refers to OLX's «Плиты / печи» category.</summary>
+    [EnumDisplayName("Stoves and ovens")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/plity-pechi/")]
     ElectronicsKitchenAppliancesCookersOvens,
 
-    /// <summary>Электрочайники</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/elektrochayniki/")]
+    /// <summary>Refers to OLX's «Электрочайники» category.</summary>
+    [EnumDisplayName("Electric kettles")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/elektrochayniki/")]
     ElectronicsKitchenAppliancesElectricKettles,
 
-    /// <summary>Кофеварки / кофемолки</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/kofevarki-kofemolki/")]
+    /// <summary>Refers to OLX's «Кофеварки / кофемолки» category.</summary>
+    [EnumDisplayName("Coffee makers and grinders")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/kofevarki-kofemolki/")]
     ElectronicsKitchenAppliancesCoffeeMakersGrinders,
 
-    /// <summary>Кухонные комбайны и измельчители</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/kuhonnye-kombayny-i-izmelchiteli/")]
+    /// <summary>Refers to OLX's «Кухонные комбайны и измельчители» category.</summary>
+    [EnumDisplayName("Food processors and choppers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/kuhonnye-kombayny-i-izmelchiteli/")]
     ElectronicsKitchenAppliancesFoodProcessorsChoppers,
 
-    /// <summary>Пароварки, мультиварки</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/parovarki/")]
+    /// <summary>Refers to OLX's «Пароварки, мультиварки» category.</summary>
+    [EnumDisplayName("Steamers and multicookers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/parovarki/")]
     ElectronicsKitchenAppliancesSteamersMulticookers,
 
-    /// <summary>Хлебопечки</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/hlebopechki/")]
+    /// <summary>Refers to OLX's «Хлебопечки» category.</summary>
+    [EnumDisplayName("Bread makers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/hlebopechki/")]
     ElectronicsKitchenAppliancesBreadMakers,
 
-    /// <summary>Посудомоечные машины</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/posudomoechnye-mashiny/")]
+    /// <summary>Refers to OLX's «Посудомоечные машины» category.</summary>
+    [EnumDisplayName("Dishwashers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/posudomoechnye-mashiny/")]
     ElectronicsKitchenAppliancesDishwashers,
 
-    /// <summary>Вытяжки</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/vytyazhki/")]
+    /// <summary>Refers to OLX's «Вытяжки» category.</summary>
+    [EnumDisplayName("Range hoods")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/vytyazhki/")]
     ElectronicsKitchenAppliancesRangeHoods,
 
-    /// <summary>Тостеры, вафельницы, бутербродницы</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/toasters_waffle_makers_sandwich_makers/")]
+    /// <summary>Refers to OLX's «Тостеры, вафельницы, бутербродницы» category.</summary>
+    [EnumDisplayName("Toasters, waffle makers and sandwich makers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/toasters_waffle_makers_sandwich_makers/")]
     ElectronicsKitchenAppliancesToastersWaffleSandwichMakers,
 
-    /// <summary>Аэрогрили, электрогрили</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/air_fryers_electric_grills/")]
+    /// <summary>Refers to OLX's «Аэрогрили, электрогрили» category.</summary>
+    [EnumDisplayName("Air fryers and electric grills")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/air_fryers_electric_grills/")]
     ElectronicsKitchenAppliancesAirFryersElectricGrills,
 
-    /// <summary>Фритюрницы</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/deep_fryers/")]
+    /// <summary>Refers to OLX's «Фритюрницы» category.</summary>
+    [EnumDisplayName("Deep fryers")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/deep_fryers/")]
     ElectronicsKitchenAppliancesDeepFryers,
 
-    /// <summary>Прочая техника для кухни</summary>
-    [ContentSourceCategoryRoute("/elektronika/tehnika-dlya-kuhni/prochaya-tehnika-dlya-kuhni/")]
+    /// <summary>Refers to OLX's «Прочая техника для кухни» category.</summary>
+    [EnumDisplayName("Other kitchen appliances")]
+    [EnumRoute("/elektronika/tehnika-dlya-kuhni/prochaya-tehnika-dlya-kuhni/")]
     ElectronicsKitchenAppliancesOtherKitchenAppliances,
 
-    /// <summary>Климатическое оборудование</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/")]
+    /// <summary>Refers to OLX's «Климатическое оборудование» category.</summary>
+    [EnumDisplayName("Climate control equipment")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/")]
     ElectronicsClimateAppliances,
 
-    /// <summary>Вентиляторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/fans/")]
+    /// <summary>Refers to OLX's «Вентиляторы» category.</summary>
+    [EnumDisplayName("Fans")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/fans/")]
     ElectronicsClimateAppliancesFans,
 
-    /// <summary>Кондиционеры</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/air_conditioners/")]
+    /// <summary>Refers to OLX's «Кондиционеры» category.</summary>
+    [EnumDisplayName("Air conditioners")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/air_conditioners/")]
     ElectronicsClimateAppliancesAirConditioners,
 
-    /// <summary>Обогреватели</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/heaters/")]
+    /// <summary>Refers to OLX's «Обогреватели» category.</summary>
+    [EnumDisplayName("Heaters")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/heaters/")]
     ElectronicsClimateAppliancesHeaters,
 
-    /// <summary>Очистители воздуха и озонаторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/air_purifiers_and_ozonators/")]
+    /// <summary>Refers to OLX's «Очистители воздуха и озонаторы» category.</summary>
+    [EnumDisplayName("Air purifiers and ozonizers")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/air_purifiers_and_ozonators/")]
     ElectronicsClimateAppliancesAirPurifiersOzonizers,
 
-    /// <summary>Увлажнители воздуха</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/air_humidifiers/")]
+    /// <summary>Refers to OLX's «Увлажнители воздуха» category.</summary>
+    [EnumDisplayName("Humidifiers")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/air_humidifiers/")]
     ElectronicsClimateAppliancesHumidifiers,
 
-    /// <summary>Термометры и гигрометры</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/thermometers_and_hygrometers/")]
+    /// <summary>Refers to OLX's «Термометры и гигрометры» category.</summary>
+    [EnumDisplayName("Thermometers and hygrometers")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/thermometers_and_hygrometers/")]
     ElectronicsClimateAppliancesThermometersHygrometers,
 
-    /// <summary>Запчасти и аксессуары</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/spare_parts_and_accessories/")]
+    /// <summary>Refers to OLX's «Запчасти и аксессуары» category.</summary>
+    [EnumDisplayName("Parts and accessories")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/spare_parts_and_accessories/")]
     ElectronicsClimateAppliancesPartsAndAccessories,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/elektronika/klimaticheskoe-oborudovanie/others_climate_electronics/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/elektronika/klimaticheskoe-oborudovanie/others_climate_electronics/")]
     ElectronicsClimateAppliancesOther,
 
-    /// <summary>Индивидуальный уход</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/")]
+    /// <summary>Refers to OLX's «Индивидуальный уход» category.</summary>
+    [EnumDisplayName("Personal care")]
+    [EnumRoute("/elektronika/individualnyy-uhod/")]
     ElectronicsPersonalCare,
 
-    /// <summary>Бритвы, эпиляторы, машинки для стрижки</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/britvy-epilyatory-mashinki-dlya-strizhki/")]
+    /// <summary>Refers to OLX's «Бритвы, эпиляторы, машинки для стрижки» category.</summary>
+    [EnumDisplayName("Shavers, epilators and hair clippers")]
+    [EnumRoute("/elektronika/individualnyy-uhod/britvy-epilyatory-mashinki-dlya-strizhki/")]
     ElectronicsPersonalCareShaversEpilatorsClippers,
 
-    /// <summary>Фены, укладка волос</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/feny-ukladka-volos/")]
+    /// <summary>Refers to OLX's «Фены, укладка волос» category.</summary>
+    [EnumDisplayName("Hair dryers and hair styling")]
+    [EnumRoute("/elektronika/individualnyy-uhod/feny-ukladka-volos/")]
     ElectronicsPersonalCareHairDryersStyling,
 
-    /// <summary>Весы</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/vesy/")]
+    /// <summary>Refers to OLX's «Весы» category.</summary>
+    [EnumDisplayName("Scales")]
+    [EnumRoute("/elektronika/individualnyy-uhod/vesy/")]
     ElectronicsPersonalCareScales,
 
-    /// <summary>Массажёры</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/massagers/")]
+    /// <summary>Refers to OLX's «Массажёры» category.</summary>
+    [EnumDisplayName("Massagers")]
+    [EnumRoute("/elektronika/individualnyy-uhod/massagers/")]
     ElectronicsPersonalCareMassagers,
 
-    /// <summary>Тонометры</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/blood_pressure_monitors/")]
+    /// <summary>Refers to OLX's «Тонометры» category.</summary>
+    [EnumDisplayName("Blood pressure monitors")]
+    [EnumRoute("/elektronika/individualnyy-uhod/blood_pressure_monitors/")]
     ElectronicsPersonalCareBloodPressureMonitors,
 
-    /// <summary>Кислородные аппараты, концентраторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/oxygen_concentrators/")]
+    /// <summary>Refers to OLX's «Кислородные аппараты, концентраторы» category.</summary>
+    [EnumDisplayName("Oxygen machines and concentrators")]
+    [EnumRoute("/elektronika/individualnyy-uhod/oxygen_concentrators/")]
     ElectronicsPersonalCareOxygenConcentrators,
 
-    /// <summary>Ингаляторы</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/nebulizers/")]
+    /// <summary>Refers to OLX's «Ингаляторы» category.</summary>
+    [EnumDisplayName("Inhalers")]
+    [EnumRoute("/elektronika/individualnyy-uhod/nebulizers/")]
     ElectronicsPersonalCareInhalers,
 
-    /// <summary>Прочая техника для индивидуального ухода</summary>
-    [ContentSourceCategoryRoute("/elektronika/individualnyy-uhod/prochaya-tehnika-dlya-individualnogo-uhoda/")]
+    /// <summary>Refers to OLX's «Прочая техника для индивидуального ухода» category.</summary>
+    [EnumDisplayName("Other personal care appliances")]
+    [EnumRoute("/elektronika/individualnyy-uhod/prochaya-tehnika-dlya-individualnogo-uhoda/")]
     ElectronicsPersonalCareOtherPersonalCareAppliances,
 
-    /// <summary>Аксессуары и комплектующие</summary>
-    [ContentSourceCategoryRoute("/elektronika/aksessuary-i-komplektuyuschie/")]
+    /// <summary>Refers to OLX's «Аксессуары и комплектующие» category.</summary>
+    [EnumDisplayName("Accessories and components")]
+    [EnumRoute("/elektronika/aksessuary-i-komplektuyuschie/")]
     ElectronicsAccessoriesAndComponents,
 
-    /// <summary>Прочая электроника</summary>
-    [ContentSourceCategoryRoute("/elektronika/prochaja-electronika/")]
+    /// <summary>Refers to OLX's «Прочая электроника» category.</summary>
+    [EnumDisplayName("Other electronics")]
+    [EnumRoute("/elektronika/prochaja-electronika/")]
     ElectronicsOtherElectronics,
 
-    /// <summary>Недвижимость</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/")]
+    /// <summary>Refers to OLX's «Недвижимость» category.</summary>
+    [EnumDisplayName("Real estate")]
+    [EnumRoute("/nedvizhimost/")]
     RealEstate,
 
-    /// <summary>Посуточная аренда</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/")]
+    /// <summary>Refers to OLX's «Посуточная аренда» category.</summary>
+    [EnumDisplayName("Daily rent")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/")]
     RealEstateDailyRent,
 
-    /// <summary>Хостелы</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/hostel/")]
+    /// <summary>Refers to OLX's «Хостелы» category.</summary>
+    [EnumDisplayName("Hostels")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/hostel/")]
     RealEstateDailyRentHostels,
 
-    /// <summary>Гостиницы / Отели</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/oteli/")]
+    /// <summary>Refers to OLX's «Гостиницы / Отели» category.</summary>
+    [EnumDisplayName("Hotels")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/oteli/")]
     RealEstateDailyRentHotels,
 
-    /// <summary>Квартиры</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/kvartira/")]
+    /// <summary>Refers to OLX's «Квартиры» category.</summary>
+    [EnumDisplayName("Apartments")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/kvartira/")]
     RealEstateDailyRentApartments,
 
-    /// <summary>Дома / Дачи</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/dachi/")]
+    /// <summary>Refers to OLX's «Дома / Дачи» category.</summary>
+    [EnumDisplayName("Houses and dachas")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/dachi/")]
     RealEstateDailyRentHousesDachas,
 
-    /// <summary>Санатории / Дома отдыха</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/posutochno_pochasovo/sanatorii/")]
+    /// <summary>Refers to OLX's «Санатории / Дома отдыха» category.</summary>
+    [EnumDisplayName("Sanatoriums and holiday resorts")]
+    [EnumRoute("/nedvizhimost/posutochno_pochasovo/sanatorii/")]
     RealEstateDailyRentSanatoriumsResorts,
 
-    /// <summary>Квартиры</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/")]
+    /// <summary>Refers to OLX's «Квартиры» category.</summary>
+    [EnumDisplayName("Apartments")]
+    [EnumRoute("/nedvizhimost/kvartiry/")]
     RealEstateApartments,
 
-    /// <summary>Аренда долгосрочная</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/")]
+    /// <summary>Refers to OLX's «Аренда долгосрочная» category.</summary>
+    [EnumDisplayName("Long-term rent")]
+    [EnumRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/")]
     RealEstateApartmentsLongTermRent,
 
-    /// <summary>Квартиры</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/")]
+    /// <summary>Refers to OLX's «Квартиры» category.</summary>
+    [EnumDisplayName("Apartments")]
+    [EnumRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/kvartiry_arenda/")]
     RealEstateApartmentsLongTermRentApartments,
 
-    /// <summary>Комнаты</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/")]
+    /// <summary>Refers to OLX's «Комнаты» category.</summary>
+    [EnumDisplayName("Rooms")]
+    [EnumRoute("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/")]
     RealEstateApartmentsLongTermRentRooms,
 
-    /// <summary>Продажа</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/prodazha/")]
+    /// <summary>Refers to OLX's «Продажа» category.</summary>
+    [EnumDisplayName("Sale")]
+    [EnumRoute("/nedvizhimost/kvartiry/prodazha/")]
     RealEstateApartmentsSale,
 
-    /// <summary>Обмен</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kvartiry/obmen/")]
+    /// <summary>Refers to OLX's «Обмен» category.</summary>
+    [EnumDisplayName("Exchange")]
+    [EnumRoute("/nedvizhimost/kvartiry/obmen/")]
     RealEstateApartmentsExchange,
 
-    /// <summary>Дома</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/doma/")]
+    /// <summary>Refers to OLX's «Дома» category.</summary>
+    [EnumDisplayName("Houses")]
+    [EnumRoute("/nedvizhimost/doma/")]
     RealEstateHouses,
 
-    /// <summary>Аренда долгосрочная</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/doma/arenda-dolgosrochnaya/")]
+    /// <summary>Refers to OLX's «Аренда долгосрочная» category.</summary>
+    [EnumDisplayName("Long-term rent")]
+    [EnumRoute("/nedvizhimost/doma/arenda-dolgosrochnaya/")]
     RealEstateHousesLongTermRent,
 
-    /// <summary>Продажа</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/doma/prodazha/")]
+    /// <summary>Refers to OLX's «Продажа» category.</summary>
+    [EnumDisplayName("Sale")]
+    [EnumRoute("/nedvizhimost/doma/prodazha/")]
     RealEstateHousesSale,
 
-    /// <summary>Обмен</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/doma/obmen/")]
+    /// <summary>Refers to OLX's «Обмен» category.</summary>
+    [EnumDisplayName("Exchange")]
+    [EnumRoute("/nedvizhimost/doma/obmen/")]
     RealEstateHousesExchange,
 
-    /// <summary>Земля</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/zemlja/")]
+    /// <summary>Refers to OLX's «Земля» category.</summary>
+    [EnumDisplayName("Land")]
+    [EnumRoute("/nedvizhimost/zemlja/")]
     RealEstateLand,
 
-    /// <summary>Аренда</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/zemlja/arenda/")]
+    /// <summary>Refers to OLX's «Аренда» category.</summary>
+    [EnumDisplayName("Rent")]
+    [EnumRoute("/nedvizhimost/zemlja/arenda/")]
     RealEstateLandRent,
 
-    /// <summary>Продажа</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/zemlja/prodazha/")]
+    /// <summary>Refers to OLX's «Продажа» category.</summary>
+    [EnumDisplayName("Sale")]
+    [EnumRoute("/nedvizhimost/zemlja/prodazha/")]
     RealEstateLandSale,
 
-    /// <summary>Гаражи / стоянки</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/garazhi-stoyanki/")]
+    /// <summary>Refers to OLX's «Гаражи / стоянки» category.</summary>
+    [EnumDisplayName("Garages and parking")]
+    [EnumRoute("/nedvizhimost/garazhi-stoyanki/")]
     RealEstateGaragesParking,
 
-    /// <summary>Аренда</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/garazhi-stoyanki/arenda/")]
+    /// <summary>Refers to OLX's «Аренда» category.</summary>
+    [EnumDisplayName("Rent")]
+    [EnumRoute("/nedvizhimost/garazhi-stoyanki/arenda/")]
     RealEstateGaragesParkingRent,
 
-    /// <summary>Продажа</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/garazhi-stoyanki/prodazha/")]
+    /// <summary>Refers to OLX's «Продажа» category.</summary>
+    [EnumDisplayName("Sale")]
+    [EnumRoute("/nedvizhimost/garazhi-stoyanki/prodazha/")]
     RealEstateGaragesParkingSale,
 
-    /// <summary>Коммерческие помещения</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kommercheskie-pomeshcheniya/")]
+    /// <summary>Refers to OLX's «Коммерческие помещения» category.</summary>
+    [EnumDisplayName("Commercial premises")]
+    [EnumRoute("/nedvizhimost/kommercheskie-pomeshcheniya/")]
     RealEstateCommercialPremises,
 
-    /// <summary>Аренда</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kommercheskie-pomeshcheniya/arenda/")]
+    /// <summary>Refers to OLX's «Аренда» category.</summary>
+    [EnumDisplayName("Rent")]
+    [EnumRoute("/nedvizhimost/kommercheskie-pomeshcheniya/arenda/")]
     RealEstateCommercialPremisesRent,
 
-    /// <summary>Продажа</summary>
-    [ContentSourceCategoryRoute("/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/")]
+    /// <summary>Refers to OLX's «Продажа» category.</summary>
+    [EnumDisplayName("Sale")]
+    [EnumRoute("/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/")]
     RealEstateCommercialPremisesSale,
 
-    /// <summary>Транспорт</summary>
-    [ContentSourceCategoryRoute("/transport/")]
+    /// <summary>Refers to OLX's «Транспорт» category.</summary>
+    [EnumDisplayName("Transport")]
+    [EnumRoute("/transport/")]
     Transport,
 
-    /// <summary>Легковые автомобили</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/")]
+    /// <summary>Refers to OLX's «Легковые автомобили» category.</summary>
+    [EnumDisplayName("Cars")]
+    [EnumRoute("/transport/legkovye-avtomobili/")]
     TransportCars,
 
-    /// <summary>Chevrolet</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/chevrolet/")]
+    /// <summary>Refers to OLX's «Chevrolet» category.</summary>
+    [EnumDisplayName("Chevrolet")]
+    [EnumRoute("/transport/legkovye-avtomobili/chevrolet/")]
     TransportCarsChevrolet,
 
-    /// <summary>Daewoo</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/daewoo/")]
+    /// <summary>Refers to OLX's «Daewoo» category.</summary>
+    [EnumDisplayName("Daewoo")]
+    [EnumRoute("/transport/legkovye-avtomobili/daewoo/")]
     TransportCarsDaewoo,
 
-    /// <summary>BYD</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/byd/")]
+    /// <summary>Refers to OLX's «BYD» category.</summary>
+    [EnumDisplayName("BYD")]
+    [EnumRoute("/transport/legkovye-avtomobili/byd/")]
     TransportCarsByd,
 
-    /// <summary>Kia</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/kia/")]
+    /// <summary>Refers to OLX's «Kia» category.</summary>
+    [EnumDisplayName("Kia")]
+    [EnumRoute("/transport/legkovye-avtomobili/kia/")]
     TransportCarsKia,
 
-    /// <summary>Hyundai</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/hyundai/")]
+    /// <summary>Refers to OLX's «Hyundai» category.</summary>
+    [EnumDisplayName("Hyundai")]
+    [EnumRoute("/transport/legkovye-avtomobili/hyundai/")]
     TransportCarsHyundai,
 
-    /// <summary>Mercedes</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/mercedes/")]
+    /// <summary>Refers to OLX's «Mercedes» category.</summary>
+    [EnumDisplayName("Mercedes-Benz")]
+    [EnumRoute("/transport/legkovye-avtomobili/mercedes/")]
     TransportCarsMercedes,
 
-    /// <summary>BMW</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/bmw/")]
+    /// <summary>Refers to OLX's «BMW» category.</summary>
+    [EnumDisplayName("BMW")]
+    [EnumRoute("/transport/legkovye-avtomobili/bmw/")]
     TransportCarsBmw,
 
-    /// <summary>Aito</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/aito/")]
+    /// <summary>Refers to OLX's «Aito» category.</summary>
+    [EnumDisplayName("Aito")]
+    [EnumRoute("/transport/legkovye-avtomobili/aito/")]
     TransportCarsAito,
 
-    /// <summary>Audi</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/audi/")]
+    /// <summary>Refers to OLX's «Audi» category.</summary>
+    [EnumDisplayName("Audi")]
+    [EnumRoute("/transport/legkovye-avtomobili/audi/")]
     TransportCarsAudi,
 
-    /// <summary>Avatr</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/avatr/")]
+    /// <summary>Refers to OLX's «Avatr» category.</summary>
+    [EnumDisplayName("Avatr")]
+    [EnumRoute("/transport/legkovye-avtomobili/avatr/")]
     TransportCarsAvatr,
 
-    /// <summary>Baic</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/baic/")]
+    /// <summary>Refers to OLX's «Baic» category.</summary>
+    [EnumDisplayName("BAIC")]
+    [EnumRoute("/transport/legkovye-avtomobili/baic/")]
     TransportCarsBaic,
 
-    /// <summary>Baw</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/baw/")]
+    /// <summary>Refers to OLX's «Baw» category.</summary>
+    [EnumDisplayName("BAW")]
+    [EnumRoute("/transport/legkovye-avtomobili/baw/")]
     TransportCarsBaw,
 
-    /// <summary>Beijing</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/beijing/")]
+    /// <summary>Refers to OLX's «Beijing» category.</summary>
+    [EnumDisplayName("Beijing")]
+    [EnumRoute("/transport/legkovye-avtomobili/beijing/")]
     TransportCarsBeijing,
 
-    /// <summary>Bestune</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/bestune/")]
+    /// <summary>Refers to OLX's «Bestune» category.</summary>
+    [EnumDisplayName("Bestune")]
+    [EnumRoute("/transport/legkovye-avtomobili/bestune/")]
     TransportCarsBestune,
 
-    /// <summary>Buick</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/buick/")]
+    /// <summary>Refers to OLX's «Buick» category.</summary>
+    [EnumDisplayName("Buick")]
+    [EnumRoute("/transport/legkovye-avtomobili/buick/")]
     TransportCarsBuick,
 
-    /// <summary>Cadillac</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/cadillac/")]
+    /// <summary>Refers to OLX's «Cadillac» category.</summary>
+    [EnumDisplayName("Cadillac")]
+    [EnumRoute("/transport/legkovye-avtomobili/cadillac/")]
     TransportCarsCadillac,
 
-    /// <summary>Changan</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/changan/")]
+    /// <summary>Refers to OLX's «Changan» category.</summary>
+    [EnumDisplayName("Changan")]
+    [EnumRoute("/transport/legkovye-avtomobili/changan/")]
     TransportCarsChangan,
 
-    /// <summary>Chery</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/cherry/")]
+    /// <summary>Refers to OLX's «Chery» category.</summary>
+    [EnumDisplayName("Chery")]
+    [EnumRoute("/transport/legkovye-avtomobili/cherry/")]
     TransportCarsChery,
 
-    /// <summary>Citroen</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/citroen/")]
+    /// <summary>Refers to OLX's «Citroen» category.</summary>
+    [EnumDisplayName("Citroën")]
+    [EnumRoute("/transport/legkovye-avtomobili/citroen/")]
     TransportCarsCitroen,
 
-    /// <summary>Deepal</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/deepal/")]
+    /// <summary>Refers to OLX's «Deepal» category.</summary>
+    [EnumDisplayName("Deepal")]
+    [EnumRoute("/transport/legkovye-avtomobili/deepal/")]
     TransportCarsDeepal,
 
-    /// <summary>Denza</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/denza/")]
+    /// <summary>Refers to OLX's «Denza» category.</summary>
+    [EnumDisplayName("Denza")]
+    [EnumRoute("/transport/legkovye-avtomobili/denza/")]
     TransportCarsDenza,
 
-    /// <summary>Dongfeng</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/donfeng/")]
+    /// <summary>Refers to OLX's «Dongfeng» category.</summary>
+    [EnumDisplayName("Dongfeng")]
+    [EnumRoute("/transport/legkovye-avtomobili/donfeng/")]
     TransportCarsDongfeng,
 
-    /// <summary>Enovate</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/enovate/")]
+    /// <summary>Refers to OLX's «Enovate» category.</summary>
+    [EnumDisplayName("Enovate")]
+    [EnumRoute("/transport/legkovye-avtomobili/enovate/")]
     TransportCarsEnovate,
 
-    /// <summary>Faw</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/faw/")]
+    /// <summary>Refers to OLX's «Faw» category.</summary>
+    [EnumDisplayName("FAW")]
+    [EnumRoute("/transport/legkovye-avtomobili/faw/")]
     TransportCarsFaw,
 
-    /// <summary>Fiat</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/fiat/")]
+    /// <summary>Refers to OLX's «Fiat» category.</summary>
+    [EnumDisplayName("Fiat")]
+    [EnumRoute("/transport/legkovye-avtomobili/fiat/")]
     TransportCarsFiat,
 
-    /// <summary>Foton</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/foton/")]
+    /// <summary>Refers to OLX's «Foton» category.</summary>
+    [EnumDisplayName("Foton")]
+    [EnumRoute("/transport/legkovye-avtomobili/foton/")]
     TransportCarsFoton,
 
-    /// <summary>Ford</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/ford/")]
+    /// <summary>Refers to OLX's «Ford» category.</summary>
+    [EnumDisplayName("Ford")]
+    [EnumRoute("/transport/legkovye-avtomobili/ford/")]
     TransportCarsFord,
 
-    /// <summary>GAC</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/gac/")]
+    /// <summary>Refers to OLX's «GAC» category.</summary>
+    [EnumDisplayName("GAC")]
+    [EnumRoute("/transport/legkovye-avtomobili/gac/")]
     TransportCarsGac,
 
-    /// <summary>Geely</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/geely/")]
+    /// <summary>Refers to OLX's «Geely» category.</summary>
+    [EnumDisplayName("Geely")]
+    [EnumRoute("/transport/legkovye-avtomobili/geely/")]
     TransportCarsGeely,
 
-    /// <summary>Genesis</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/genesis/")]
+    /// <summary>Refers to OLX's «Genesis» category.</summary>
+    [EnumDisplayName("Genesis")]
+    [EnumRoute("/transport/legkovye-avtomobili/genesis/")]
     TransportCarsGenesis,
 
-    /// <summary>Great Wall</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/great_wall/")]
+    /// <summary>Refers to OLX's «Great Wall» category.</summary>
+    [EnumDisplayName("Great Wall")]
+    [EnumRoute("/transport/legkovye-avtomobili/great_wall/")]
     TransportCarsGreatWall,
 
-    /// <summary>Haval</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/haval/")]
+    /// <summary>Refers to OLX's «Haval» category.</summary>
+    [EnumDisplayName("Haval")]
+    [EnumRoute("/transport/legkovye-avtomobili/haval/")]
     TransportCarsHaval,
 
-    /// <summary>Honda</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/honda/")]
+    /// <summary>Refers to OLX's «Honda» category.</summary>
+    [EnumDisplayName("Honda")]
+    [EnumRoute("/transport/legkovye-avtomobili/honda/")]
     TransportCarsHonda,
 
-    /// <summary>Hongqi</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/hongqi/")]
+    /// <summary>Refers to OLX's «Hongqi» category.</summary>
+    [EnumDisplayName("Hongqi")]
+    [EnumRoute("/transport/legkovye-avtomobili/hongqi/")]
     TransportCarsHongqi,
 
-    /// <summary>Huawei</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/huawei/")]
+    /// <summary>Refers to OLX's «Huawei» category.</summary>
+    [EnumDisplayName("Huawei")]
+    [EnumRoute("/transport/legkovye-avtomobili/huawei/")]
     TransportCarsHuawei,
 
-    /// <summary>Infiniti</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/infiniti/")]
+    /// <summary>Refers to OLX's «Infiniti» category.</summary>
+    [EnumDisplayName("Infiniti")]
+    [EnumRoute("/transport/legkovye-avtomobili/infiniti/")]
     TransportCarsInfiniti,
 
-    /// <summary>Isuzu</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/isuzu/")]
+    /// <summary>Refers to OLX's «Isuzu» category.</summary>
+    [EnumDisplayName("Isuzu")]
+    [EnumRoute("/transport/legkovye-avtomobili/isuzu/")]
     TransportCarsIsuzu,
 
-    /// <summary>JAC</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/jac/")]
+    /// <summary>Refers to OLX's «JAC» category.</summary>
+    [EnumDisplayName("JAC")]
+    [EnumRoute("/transport/legkovye-avtomobili/jac/")]
     TransportCarsJac,
 
-    /// <summary>Jeep</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/jeep/")]
+    /// <summary>Refers to OLX's «Jeep» category.</summary>
+    [EnumDisplayName("Jeep")]
+    [EnumRoute("/transport/legkovye-avtomobili/jeep/")]
     TransportCarsJeep,
 
-    /// <summary>Jetour</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/jetour/")]
+    /// <summary>Refers to OLX's «Jetour» category.</summary>
+    [EnumDisplayName("Jetour")]
+    [EnumRoute("/transport/legkovye-avtomobili/jetour/")]
     TransportCarsJetour,
 
-    /// <summary>Kaiyi</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/kaiyi/")]
+    /// <summary>Refers to OLX's «Kaiyi» category.</summary>
+    [EnumDisplayName("Kaiyi")]
+    [EnumRoute("/transport/legkovye-avtomobili/kaiyi/")]
     TransportCarsKaiyi,
 
-    /// <summary>KGM</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/kgm/")]
+    /// <summary>Refers to OLX's «KGM» category.</summary>
+    [EnumDisplayName("KGM")]
+    [EnumRoute("/transport/legkovye-avtomobili/kgm/")]
     TransportCarsKgm,
 
-    /// <summary>Land Rover</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/land_rover/")]
+    /// <summary>Refers to OLX's «Land Rover» category.</summary>
+    [EnumDisplayName("Land Rover")]
+    [EnumRoute("/transport/legkovye-avtomobili/land_rover/")]
     TransportCarsLandRover,
 
-    /// <summary>Leapmotor</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/leapmotor/")]
+    /// <summary>Refers to OLX's «Leapmotor» category.</summary>
+    [EnumDisplayName("Leapmotor")]
+    [EnumRoute("/transport/legkovye-avtomobili/leapmotor/")]
     TransportCarsLeapmotor,
 
-    /// <summary>Lexus</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/lexus/")]
+    /// <summary>Refers to OLX's «Lexus» category.</summary>
+    [EnumDisplayName("Lexus")]
+    [EnumRoute("/transport/legkovye-avtomobili/lexus/")]
     TransportCarsLexus,
 
-    /// <summary>Li</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/li/")]
+    /// <summary>Refers to OLX's «Li» category.</summary>
+    [EnumDisplayName("Li Auto")]
+    [EnumRoute("/transport/legkovye-avtomobili/li/")]
     TransportCarsLiAuto,
 
-    /// <summary>Lincoln</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/lincoln/")]
+    /// <summary>Refers to OLX's «Lincoln» category.</summary>
+    [EnumDisplayName("Lincoln")]
+    [EnumRoute("/transport/legkovye-avtomobili/lincoln/")]
     TransportCarsLincoln,
 
-    /// <summary>Lynk</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/lynk/")]
+    /// <summary>Refers to OLX's «Lynk» category.</summary>
+    [EnumDisplayName("Lynk & Co")]
+    [EnumRoute("/transport/legkovye-avtomobili/lynk/")]
     TransportCarsLynkCo,
 
-    /// <summary>Mazda</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/mazda/")]
+    /// <summary>Refers to OLX's «Mazda» category.</summary>
+    [EnumDisplayName("Mazda")]
+    [EnumRoute("/transport/legkovye-avtomobili/mazda/")]
     TransportCarsMazda,
 
-    /// <summary>MG</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/mg/")]
+    /// <summary>Refers to OLX's «MG» category.</summary>
+    [EnumDisplayName("MG")]
+    [EnumRoute("/transport/legkovye-avtomobili/mg/")]
     TransportCarsMg,
 
-    /// <summary>Mitsubishi</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/mitsubishi/")]
+    /// <summary>Refers to OLX's «Mitsubishi» category.</summary>
+    [EnumDisplayName("Mitsubishi")]
+    [EnumRoute("/transport/legkovye-avtomobili/mitsubishi/")]
     TransportCarsMitsubishi,
 
-    /// <summary>Neta</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/neta/")]
+    /// <summary>Refers to OLX's «Neta» category.</summary>
+    [EnumDisplayName("Neta")]
+    [EnumRoute("/transport/legkovye-avtomobili/neta/")]
     TransportCarsNeta,
 
-    /// <summary>Nio</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/nio/")]
+    /// <summary>Refers to OLX's «Nio» category.</summary>
+    [EnumDisplayName("NIO")]
+    [EnumRoute("/transport/legkovye-avtomobili/nio/")]
     TransportCarsNio,
 
-    /// <summary>Nissan</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/nissan/")]
+    /// <summary>Refers to OLX's «Nissan» category.</summary>
+    [EnumDisplayName("Nissan")]
+    [EnumRoute("/transport/legkovye-avtomobili/nissan/")]
     TransportCarsNissan,
 
-    /// <summary>Opel</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/opel/")]
+    /// <summary>Refers to OLX's «Opel» category.</summary>
+    [EnumDisplayName("Opel")]
+    [EnumRoute("/transport/legkovye-avtomobili/opel/")]
     TransportCarsOpel,
 
-    /// <summary>ORA</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/ora/")]
+    /// <summary>Refers to OLX's «ORA» category.</summary>
+    [EnumDisplayName("ORA")]
+    [EnumRoute("/transport/legkovye-avtomobili/ora/")]
     TransportCarsOra,
 
-    /// <summary>Rang rover</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/rang_rover/")]
+    /// <summary>Refers to OLX's «Rang rover» category.</summary>
+    [EnumDisplayName("Range Rover")]
+    [EnumRoute("/transport/legkovye-avtomobili/rang_rover/")]
     TransportCarsRangeRover,
 
-    /// <summary>Renault</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/renault/")]
+    /// <summary>Refers to OLX's «Renault» category.</summary>
+    [EnumDisplayName("Renault")]
+    [EnumRoute("/transport/legkovye-avtomobili/renault/")]
     TransportCarsRenault,
 
-    /// <summary>Rox Stone</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/rox_stone/")]
+    /// <summary>Refers to OLX's «Rox Stone» category.</summary>
+    [EnumDisplayName("Rox Stone")]
+    [EnumRoute("/transport/legkovye-avtomobili/rox_stone/")]
     TransportCarsRoxStone,
 
-    /// <summary>Peugeot</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/peugeot/")]
+    /// <summary>Refers to OLX's «Peugeot» category.</summary>
+    [EnumDisplayName("Peugeot")]
+    [EnumRoute("/transport/legkovye-avtomobili/peugeot/")]
     TransportCarsPeugeot,
 
-    /// <summary>Soueast</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/soueast/")]
+    /// <summary>Refers to OLX's «Soueast» category.</summary>
+    [EnumDisplayName("Soueast")]
+    [EnumRoute("/transport/legkovye-avtomobili/soueast/")]
     TransportCarsSoueast,
 
-    /// <summary>Suzuki</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/suzuki/")]
+    /// <summary>Refers to OLX's «Suzuki» category.</summary>
+    [EnumDisplayName("Suzuki")]
+    [EnumRoute("/transport/legkovye-avtomobili/suzuki/")]
     TransportCarsSuzuki,
 
-    /// <summary>SWM</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/swm/")]
+    /// <summary>Refers to OLX's «SWM» category.</summary>
+    [EnumDisplayName("SWM")]
+    [EnumRoute("/transport/legkovye-avtomobili/swm/")]
     TransportCarsSwm,
 
-    /// <summary>Porsche</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/porsche/")]
+    /// <summary>Refers to OLX's «Porsche» category.</summary>
+    [EnumDisplayName("Porsche")]
+    [EnumRoute("/transport/legkovye-avtomobili/porsche/")]
     TransportCarsPorsche,
 
-    /// <summary>Skoda</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/skoda/")]
+    /// <summary>Refers to OLX's «Skoda» category.</summary>
+    [EnumDisplayName("Škoda")]
+    [EnumRoute("/transport/legkovye-avtomobili/skoda/")]
     TransportCarsSkoda,
 
-    /// <summary>Tesla</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/tesla/")]
+    /// <summary>Refers to OLX's «Tesla» category.</summary>
+    [EnumDisplayName("Tesla")]
+    [EnumRoute("/transport/legkovye-avtomobili/tesla/")]
     TransportCarsTesla,
 
-    /// <summary>Volvo</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/volvo/")]
+    /// <summary>Refers to OLX's «Volvo» category.</summary>
+    [EnumDisplayName("Volvo")]
+    [EnumRoute("/transport/legkovye-avtomobili/volvo/")]
     TransportCarsVolvo,
 
-    /// <summary>Voyah</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/voyah/")]
+    /// <summary>Refers to OLX's «Voyah» category.</summary>
+    [EnumDisplayName("Voyah")]
+    [EnumRoute("/transport/legkovye-avtomobili/voyah/")]
     TransportCarsVoyah,
 
-    /// <summary>Weltmeister</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/weltmeister/")]
+    /// <summary>Refers to OLX's «Weltmeister» category.</summary>
+    [EnumDisplayName("Weltmeister")]
+    [EnumRoute("/transport/legkovye-avtomobili/weltmeister/")]
     TransportCarsWeltmeister,
 
-    /// <summary>Wuling</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/wuling/")]
+    /// <summary>Refers to OLX's «Wuling» category.</summary>
+    [EnumDisplayName("Wuling")]
+    [EnumRoute("/transport/legkovye-avtomobili/wuling/")]
     TransportCarsWuling,
 
-    /// <summary>Xiaomi</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/xiaomi/")]
+    /// <summary>Refers to OLX's «Xiaomi» category.</summary>
+    [EnumDisplayName("Xiaomi")]
+    [EnumRoute("/transport/legkovye-avtomobili/xiaomi/")]
     TransportCarsXiaomi,
 
-    /// <summary>Toyota</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/toyota/")]
+    /// <summary>Refers to OLX's «Toyota» category.</summary>
+    [EnumDisplayName("Toyota")]
+    [EnumRoute("/transport/legkovye-avtomobili/toyota/")]
     TransportCarsToyota,
 
-    /// <summary>Volkswagen</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/volkswagen/")]
+    /// <summary>Refers to OLX's «Volkswagen» category.</summary>
+    [EnumDisplayName("Volkswagen")]
+    [EnumRoute("/transport/legkovye-avtomobili/volkswagen/")]
     TransportCarsVolkswagen,
 
-    /// <summary>Zeekr</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/zeekr/")]
+    /// <summary>Refers to OLX's «Zeekr» category.</summary>
+    [EnumDisplayName("Zeekr")]
+    [EnumRoute("/transport/legkovye-avtomobili/zeekr/")]
     TransportCarsZeekr,
 
-    /// <summary>Xpeng</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/xpeng/")]
+    /// <summary>Refers to OLX's «Xpeng» category.</summary>
+    [EnumDisplayName("XPeng")]
+    [EnumRoute("/transport/legkovye-avtomobili/xpeng/")]
     TransportCarsXpeng,
 
-    /// <summary>ВАЗ</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/vaz/")]
+    /// <summary>Refers to OLX's «ВАЗ» category.</summary>
+    [EnumDisplayName("VAZ")]
+    [EnumRoute("/transport/legkovye-avtomobili/vaz/")]
     TransportCarsVaz,
 
-    /// <summary>ГАЗ</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/gaz/")]
+    /// <summary>Refers to OLX's «ГАЗ» category.</summary>
+    [EnumDisplayName("GAZ")]
+    [EnumRoute("/transport/legkovye-avtomobili/gaz/")]
     TransportCarsGaz,
 
-    /// <summary>ЗАЗ</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/zaz/")]
+    /// <summary>Refers to OLX's «ЗАЗ» category.</summary>
+    [EnumDisplayName("ZAZ")]
+    [EnumRoute("/transport/legkovye-avtomobili/zaz/")]
     TransportCarsZaz,
 
-    /// <summary>ИЖ</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/izh/")]
+    /// <summary>Refers to OLX's «ИЖ» category.</summary>
+    [EnumDisplayName("IZH")]
+    [EnumRoute("/transport/legkovye-avtomobili/izh/")]
     TransportCarsIzh,
 
-    /// <summary>Москвич</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/moskvich/")]
+    /// <summary>Refers to OLX's «Москвич» category.</summary>
+    [EnumDisplayName("Moskvich")]
+    [EnumRoute("/transport/legkovye-avtomobili/moskvich/")]
     TransportCarsMoskvich,
 
-    /// <summary>УАЗ</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/uaz/")]
+    /// <summary>Refers to OLX's «УАЗ» category.</summary>
+    [EnumDisplayName("UAZ")]
+    [EnumRoute("/transport/legkovye-avtomobili/uaz/")]
     TransportCarsUaz,
 
-    /// <summary>Другие</summary>
-    [ContentSourceCategoryRoute("/transport/legkovye-avtomobili/drugie/")]
+    /// <summary>Refers to OLX's «Другие» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/transport/legkovye-avtomobili/drugie/")]
     TransportCarsOther,
 
-    /// <summary>Автозапчасти и аксессуары</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/")]
+    /// <summary>Refers to OLX's «Автозапчасти и аксессуары» category.</summary>
+    [EnumDisplayName("Car parts and accessories")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/")]
     TransportCarPartsAndAccessories,
 
-    /// <summary>Автозапчасти</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/avtozapchasti/")]
+    /// <summary>Refers to OLX's «Автозапчасти» category.</summary>
+    [EnumDisplayName("Car parts")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/avtozapchasti/")]
     TransportCarPartsAndAccessoriesCarParts,
 
-    /// <summary>Аксессуары для авто</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/aksessuary-dlya-avto/")]
+    /// <summary>Refers to OLX's «Аксессуары для авто» category.</summary>
+    [EnumDisplayName("Car accessories")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/aksessuary-dlya-avto/")]
     TransportCarPartsAndAccessoriesCarAccessories,
 
-    /// <summary>Автозвук</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/avtozvuk/")]
+    /// <summary>Refers to OLX's «Автозвук» category.</summary>
+    [EnumDisplayName("Car audio")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/avtozvuk/")]
     TransportCarPartsAndAccessoriesCarAudio,
 
-    /// <summary>Транспорт на запчасти</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/transport-na-zapchasti/")]
+    /// <summary>Refers to OLX's «Транспорт на запчасти» category.</summary>
+    [EnumDisplayName("Vehicles for parts")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/transport-na-zapchasti/")]
     TransportCarPartsAndAccessoriesVehiclesForParts,
 
-    /// <summary>GPS-навигаторы / авторегистраторы</summary>
-    [ContentSourceCategoryRoute("/transport/avtozapchasti-i-aksessuary/gps-navigatory-avtoregistratory/")]
+    /// <summary>Refers to OLX's «GPS-навигаторы / авторегистраторы» category.</summary>
+    [EnumDisplayName("GPS navigators and dash cams")]
+    [EnumRoute("/transport/avtozapchasti-i-aksessuary/gps-navigatory-avtoregistratory/")]
     TransportCarPartsAndAccessoriesGpsNavigatorsDashcams,
 
-    /// <summary>Шины, диски и колёса</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/")]
+    /// <summary>Refers to OLX's «Шины, диски и колёса» category.</summary>
+    [EnumDisplayName("Tires, rims and wheels")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/")]
     TransportTiresRimsWheels,
 
-    /// <summary>Автошины</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/avtoshiny/")]
+    /// <summary>Refers to OLX's «Автошины» category.</summary>
+    [EnumDisplayName("Car tires")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/avtoshiny/")]
     TransportTiresRimsWheelsCarTires,
 
-    /// <summary>Мотошины</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/motoshiny/")]
+    /// <summary>Refers to OLX's «Мотошины» category.</summary>
+    [EnumDisplayName("Motorcycle tires")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/motoshiny/")]
     TransportTiresRimsWheelsMotoTires,
 
-    /// <summary>Диски</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/diski/")]
+    /// <summary>Refers to OLX's «Диски» category.</summary>
+    [EnumDisplayName("Rims")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/diski/")]
     TransportTiresRimsWheelsDiscs,
 
-    /// <summary>Колеса в сборе</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/kolesa-v-sbore/")]
+    /// <summary>Refers to OLX's «Колеса в сборе» category.</summary>
+    [EnumDisplayName("Assembled wheels")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/kolesa-v-sbore/")]
     TransportTiresRimsWheelsWheelsAssembled,
 
-    /// <summary>Колпаки</summary>
-    [ContentSourceCategoryRoute("/transport/shiny-diski-i-kolesa/kolpaki/")]
+    /// <summary>Refers to OLX's «Колпаки» category.</summary>
+    [EnumDisplayName("Hubcaps")]
+    [EnumRoute("/transport/shiny-diski-i-kolesa/kolpaki/")]
     TransportTiresRimsWheelsHubcaps,
 
-    /// <summary>Мото</summary>
-    [ContentSourceCategoryRoute("/transport/moto/")]
+    /// <summary>Refers to OLX's «Мото» category.</summary>
+    [EnumDisplayName("Moto")]
+    [EnumRoute("/transport/moto/")]
     TransportMoto,
 
-    /// <summary>Мопеды / скутеры</summary>
-    [ContentSourceCategoryRoute("/transport/moto/mopedy-skutery/")]
+    /// <summary>Refers to OLX's «Мопеды / скутеры» category.</summary>
+    [EnumDisplayName("Mopeds and scooters")]
+    [EnumRoute("/transport/moto/mopedy-skutery/")]
     TransportMotoMopedsScooters,
 
-    /// <summary>Квадроциклы</summary>
-    [ContentSourceCategoryRoute("/transport/moto/kvadrotsikly/")]
+    /// <summary>Refers to OLX's «Квадроциклы» category.</summary>
+    [EnumDisplayName("ATVs")]
+    [EnumRoute("/transport/moto/kvadrotsikly/")]
     TransportMotoAtvs,
 
-    /// <summary>Мотоциклы</summary>
-    [ContentSourceCategoryRoute("/transport/moto/mototsikly/")]
+    /// <summary>Refers to OLX's «Мотоциклы» category.</summary>
+    [EnumDisplayName("Motorcycles")]
+    [EnumRoute("/transport/moto/mototsikly/")]
     TransportMotoMotorcycles,
 
-    /// <summary>Мото - прочее</summary>
-    [ContentSourceCategoryRoute("/transport/moto/moto-prochee/")]
+    /// <summary>Refers to OLX's «Мото - прочее» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/transport/moto/moto-prochee/")]
     TransportMotoMotoOther,
 
-    /// <summary>Мотозапчасти и аксессуары</summary>
-    [ContentSourceCategoryRoute("/transport/motozapchasti-i-aksessuary/")]
+    /// <summary>Refers to OLX's «Мотозапчасти и аксессуары» category.</summary>
+    [EnumDisplayName("Moto parts and accessories")]
+    [EnumRoute("/transport/motozapchasti-i-aksessuary/")]
     TransportMotoPartsAndAccessories,
 
-    /// <summary>Мотозапчасти</summary>
-    [ContentSourceCategoryRoute("/transport/motozapchasti-i-aksessuary/motozapchasti/")]
+    /// <summary>Refers to OLX's «Мотозапчасти» category.</summary>
+    [EnumDisplayName("Moto parts")]
+    [EnumRoute("/transport/motozapchasti-i-aksessuary/motozapchasti/")]
     TransportMotoPartsAndAccessoriesMotoParts,
 
-    /// <summary>Мотоэкипировка</summary>
-    [ContentSourceCategoryRoute("/transport/motozapchasti-i-aksessuary/motoekipirovka/")]
+    /// <summary>Refers to OLX's «Мотоэкипировка» category.</summary>
+    [EnumDisplayName("Moto gear")]
+    [EnumRoute("/transport/motozapchasti-i-aksessuary/motoekipirovka/")]
     TransportMotoPartsAndAccessoriesMotoGear,
 
-    /// <summary>Мото аксессуары</summary>
-    [ContentSourceCategoryRoute("/transport/motozapchasti-i-aksessuary/moto-aksessuary/")]
+    /// <summary>Refers to OLX's «Мото аксессуары» category.</summary>
+    [EnumDisplayName("Moto accessories")]
+    [EnumRoute("/transport/motozapchasti-i-aksessuary/moto-aksessuary/")]
     TransportMotoPartsAndAccessoriesMotoAccessories,
 
-    /// <summary>Другой транспорт</summary>
-    [ContentSourceCategoryRoute("/transport/drugoy-transport/")]
+    /// <summary>Refers to OLX's «Другой транспорт» category.</summary>
+    [EnumDisplayName("Other transport")]
+    [EnumRoute("/transport/drugoy-transport/")]
     TransportOtherTransport,
 
-    /// <summary>Автобусы</summary>
-    [ContentSourceCategoryRoute("/transport/avtobusy/")]
+    /// <summary>Refers to OLX's «Автобусы» category.</summary>
+    [EnumDisplayName("Buses")]
+    [EnumRoute("/transport/avtobusy/")]
     TransportBuses,
 
-    /// <summary>Грузовые автомобили</summary>
-    [ContentSourceCategoryRoute("/transport/gruzovye-avtomobili/")]
+    /// <summary>Refers to OLX's «Грузовые автомобили» category.</summary>
+    [EnumDisplayName("Cargo vehicles")]
+    [EnumRoute("/transport/gruzovye-avtomobili/")]
     TransportCargoVehicles,
 
-    /// <summary>Прицепы</summary>
-    [ContentSourceCategoryRoute("/transport/pritsepy/")]
+    /// <summary>Refers to OLX's «Прицепы» category.</summary>
+    [EnumDisplayName("Trailers")]
+    [EnumRoute("/transport/pritsepy/")]
     TransportTrailers,
 
-    /// <summary>Спецтехника</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/")]
+    /// <summary>Refers to OLX's «Спецтехника» category.</summary>
+    [EnumDisplayName("Heavy equipment")]
+    [EnumRoute("/transport/spetstehnika/")]
     TransportSpecialMachinery,
 
-    /// <summary>Грузовики</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/commercial/")]
+    /// <summary>Refers to OLX's «Грузовики» category.</summary>
+    [EnumDisplayName("Trucks")]
+    [EnumRoute("/transport/spetstehnika/commercial/")]
     TransportSpecialMachineryTrucks,
 
-    /// <summary>Автокран</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/avtocrane/")]
+    /// <summary>Refers to OLX's «Автокран» category.</summary>
+    [EnumDisplayName("Truck cranes")]
+    [EnumRoute("/transport/spetstehnika/avtocrane/")]
     TransportSpecialMachineryTruckCranes,
 
-    /// <summary>Погрузчик</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/loaders/")]
+    /// <summary>Refers to OLX's «Погрузчик» category.</summary>
+    [EnumDisplayName("Loaders")]
+    [EnumRoute("/transport/spetstehnika/loaders/")]
     TransportSpecialMachineryLoaders,
 
-    /// <summary>Экскаваторы</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/excavators/")]
+    /// <summary>Refers to OLX's «Экскаваторы» category.</summary>
+    [EnumDisplayName("Excavators")]
+    [EnumRoute("/transport/spetstehnika/excavators/")]
     TransportSpecialMachineryExcavators,
 
-    /// <summary>Бетономешалки</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/concrete_mixer/")]
+    /// <summary>Refers to OLX's «Бетономешалки» category.</summary>
+    [EnumDisplayName("Concrete mixers")]
+    [EnumRoute("/transport/spetstehnika/concrete_mixer/")]
     TransportSpecialMachineryConcreteMixers,
 
-    /// <summary>Грейдеры</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/graders/")]
+    /// <summary>Refers to OLX's «Грейдеры» category.</summary>
+    [EnumDisplayName("Graders")]
+    [EnumRoute("/transport/spetstehnika/graders/")]
     TransportSpecialMachineryGraders,
 
-    /// <summary>Тягачи</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/hauler/")]
+    /// <summary>Refers to OLX's «Тягачи» category.</summary>
+    [EnumDisplayName("Tractor units")]
+    [EnumRoute("/transport/spetstehnika/hauler/")]
     TransportSpecialMachineryTractorUnits,
 
-    /// <summary>Другие</summary>
-    [ContentSourceCategoryRoute("/transport/spetstehnika/vehicle_others/")]
+    /// <summary>Refers to OLX's «Другие» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/transport/spetstehnika/vehicle_others/")]
     TransportSpecialMachineryOther,
 
-    /// <summary>Сельхозтехника</summary>
-    [ContentSourceCategoryRoute("/transport/selhoztehnika/")]
+    /// <summary>Refers to OLX's «Сельхозтехника» category.</summary>
+    [EnumDisplayName("Agricultural machinery")]
+    [EnumRoute("/transport/selhoztehnika/")]
     TransportFarmMachinery,
 
-    /// <summary>Запчасти для спец / с.х. техники</summary>
-    [ContentSourceCategoryRoute("/transport/zapchasti-dlya-spets-sh-tehniki/")]
+    /// <summary>Refers to OLX's «Запчасти для спец / с.х. техники» category.</summary>
+    [EnumDisplayName("Parts for heavy and agricultural machinery")]
+    [EnumRoute("/transport/zapchasti-dlya-spets-sh-tehniki/")]
     TransportSpecialFarmMachineryParts,
 
-    /// <summary>Водный транспорт</summary>
-    [ContentSourceCategoryRoute("/transport/vodnyy-transport/")]
+    /// <summary>Refers to OLX's «Водный транспорт» category.</summary>
+    [EnumDisplayName("Boats and watercraft")]
+    [EnumRoute("/transport/vodnyy-transport/")]
     TransportWaterTransport,
 
-    /// <summary>Прочие запчасти</summary>
-    [ContentSourceCategoryRoute("/transport/prochie-zapchasti/")]
+    /// <summary>Refers to OLX's «Прочие запчасти» category.</summary>
+    [EnumDisplayName("Other parts")]
+    [EnumRoute("/transport/prochie-zapchasti/")]
     TransportOtherParts,
 
-    /// <summary>Дом и сад</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/")]
+    /// <summary>Refers to OLX's «Дом и сад» category.</summary>
+    [EnumDisplayName("Home and garden")]
+    [EnumRoute("/dom-i-sad/")]
     HomeAndGarden,
 
-    /// <summary>Мебель</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/")]
+    /// <summary>Refers to OLX's «Мебель» category.</summary>
+    [EnumDisplayName("Furniture")]
+    [EnumRoute("/dom-i-sad/mebel/")]
     HomeAndGardenFurniture,
 
-    /// <summary>Мебель для гостиной</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/mebel-dlya-gostinoy/")]
+    /// <summary>Refers to OLX's «Мебель для гостиной» category.</summary>
+    [EnumDisplayName("Living room furniture")]
+    [EnumRoute("/dom-i-sad/mebel/mebel-dlya-gostinoy/")]
     HomeAndGardenFurnitureLivingRoomFurniture,
 
-    /// <summary>Мебель для спальни</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/mebel-dlya-spalni/")]
+    /// <summary>Refers to OLX's «Мебель для спальни» category.</summary>
+    [EnumDisplayName("Bedroom furniture")]
+    [EnumRoute("/dom-i-sad/mebel/mebel-dlya-spalni/")]
     HomeAndGardenFurnitureBedroomFurniture,
 
-    /// <summary>Мебель для прихожей</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/mebel-dlya-prihozhey/")]
+    /// <summary>Refers to OLX's «Мебель для прихожей» category.</summary>
+    [EnumDisplayName("Hallway furniture")]
+    [EnumRoute("/dom-i-sad/mebel/mebel-dlya-prihozhey/")]
     HomeAndGardenFurnitureHallwayFurniture,
 
-    /// <summary>Кухонная мебель</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/kuhonnaya-mebel/")]
+    /// <summary>Refers to OLX's «Кухонная мебель» category.</summary>
+    [EnumDisplayName("Kitchen furniture")]
+    [EnumRoute("/dom-i-sad/mebel/kuhonnaya-mebel/")]
     HomeAndGardenFurnitureKitchenFurniture,
 
-    /// <summary>Мебель для ванной комнаты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/mebel-dlya-vannoy-komnaty/")]
+    /// <summary>Refers to OLX's «Мебель для ванной комнаты» category.</summary>
+    [EnumDisplayName("Bathroom furniture")]
+    [EnumRoute("/dom-i-sad/mebel/mebel-dlya-vannoy-komnaty/")]
     HomeAndGardenFurnitureBathroomFurniture,
 
-    /// <summary>Офисная мебель</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/ofisnaya-mebel/")]
+    /// <summary>Refers to OLX's «Офисная мебель» category.</summary>
+    [EnumDisplayName("Office furniture")]
+    [EnumRoute("/dom-i-sad/mebel/ofisnaya-mebel/")]
     HomeAndGardenFurnitureOfficeFurniture,
 
-    /// <summary>Мебель на заказ</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/mebel-na-zakaz/")]
+    /// <summary>Refers to OLX's «Мебель на заказ» category.</summary>
+    [EnumDisplayName("Custom furniture")]
+    [EnumRoute("/dom-i-sad/mebel/mebel-na-zakaz/")]
     HomeAndGardenFurnitureCustomFurniture,
 
-    /// <summary>Садовая мебель</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/sadovaya-mebel/")]
+    /// <summary>Refers to OLX's «Садовая мебель» category.</summary>
+    [EnumDisplayName("Garden furniture")]
+    [EnumRoute("/dom-i-sad/mebel/sadovaya-mebel/")]
     HomeAndGardenFurnitureGardenFurniture,
 
-    /// <summary>Специализированная мебель</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/mebel/spetsializirovannaya-mebel/")]
+    /// <summary>Refers to OLX's «Специализированная мебель» category.</summary>
+    [EnumDisplayName("Specialized furniture")]
+    [EnumRoute("/dom-i-sad/mebel/spetsializirovannaya-mebel/")]
     HomeAndGardenFurnitureSpecializedFurniture,
 
-    /// <summary>Сад / огород</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/")]
+    /// <summary>Refers to OLX's «Сад / огород» category.</summary>
+    [EnumDisplayName("Garden and vegetable garden")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/")]
     HomeAndGardenGarden,
 
-    /// <summary>Газон</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/lawn/")]
+    /// <summary>Refers to OLX's «Газон» category.</summary>
+    [EnumDisplayName("Lawn")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/lawn/")]
     HomeAndGardenGardenLawn,
 
-    /// <summary>Семена и саженцы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/seeds_and_seedlings/")]
+    /// <summary>Refers to OLX's «Семена и саженцы» category.</summary>
+    [EnumDisplayName("Seeds and seedlings")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/seeds_and_seedlings/")]
     HomeAndGardenGardenSeedsSeedlings,
 
-    /// <summary>Микроклимат</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/microclimate/")]
+    /// <summary>Refers to OLX's «Микроклимат» category.</summary>
+    [EnumDisplayName("Microclimate")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/microclimate/")]
     HomeAndGardenGardenMicroclimate,
 
-    /// <summary>Горшки и кашпо</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/pots_and_planters/")]
+    /// <summary>Refers to OLX's «Горшки и кашпо» category.</summary>
+    [EnumDisplayName("Pots and planters")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/pots_and_planters/")]
     HomeAndGardenGardenPotsPlanters,
 
-    /// <summary>Удобрения</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/fertilizers/")]
+    /// <summary>Refers to OLX's «Удобрения» category.</summary>
+    [EnumDisplayName("Fertilizers")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/fertilizers/")]
     HomeAndGardenGardenFertilizers,
 
-    /// <summary>Грунты и субстраты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/soils_and_substrates/")]
+    /// <summary>Refers to OLX's «Грунты и субстраты» category.</summary>
+    [EnumDisplayName("Soils and substrates")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/soils_and_substrates/")]
     HomeAndGardenGardenSoilsSubstrates,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sad-ogorod/garden_others/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/sad-ogorod/garden_others/")]
     HomeAndGardenGardenOther,
 
-    /// <summary>Предметы интерьера</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/")]
+    /// <summary>Refers to OLX's «Предметы интерьера» category.</summary>
+    [EnumDisplayName("Interior items")]
+    [EnumRoute("/dom-i-sad/predmety-interera/")]
     HomeAndGardenInteriorItems,
 
-    /// <summary>Светильники</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/")]
+    /// <summary>Refers to OLX's «Светильники» category.</summary>
+    [EnumDisplayName("Light fixtures")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/")]
     HomeAndGardenInteriorItemsLightFixtures,
 
-    /// <summary>Потолочные и настенные</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/ceiling_and_wall_lights/")]
+    /// <summary>Refers to OLX's «Потолочные и настенные» category.</summary>
+    [EnumDisplayName("Ceiling and wall lights")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/ceiling_and_wall_lights/")]
     HomeAndGardenInteriorItemsLightFixturesCeilingAndWallLamps,
 
-    /// <summary>Светодиодные</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/led_lights/")]
+    /// <summary>Refers to OLX's «Светодиодные» category.</summary>
+    [EnumDisplayName("LED lights")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/led_lights/")]
     HomeAndGardenInteriorItemsLightFixturesLed,
 
-    /// <summary>Настольные и напольные</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/table_and_floor_lamps/")]
+    /// <summary>Refers to OLX's «Настольные и напольные» category.</summary>
+    [EnumDisplayName("Table and floor lamps")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/table_and_floor_lamps/")]
     HomeAndGardenInteriorItemsLightFixturesTableAndFloorLamps,
 
-    /// <summary>Гирлянды</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/string_lights/")]
+    /// <summary>Refers to OLX's «Гирлянды» category.</summary>
+    [EnumDisplayName("String lights")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/string_lights/")]
     HomeAndGardenInteriorItemsLightFixturesGarlands,
 
-    /// <summary>Уличные</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/outdoor_lights/")]
+    /// <summary>Refers to OLX's «Уличные» category.</summary>
+    [EnumDisplayName("Outdoor lights")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/outdoor_lights/")]
     HomeAndGardenInteriorItemsLightFixturesOutdoorLights,
 
-    /// <summary>Комплектующие</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/lighting_components/")]
+    /// <summary>Refers to OLX's «Комплектующие» category.</summary>
+    [EnumDisplayName("Components")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/lighting_components/")]
     HomeAndGardenInteriorItemsLightFixturesComponents,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/svetilniki/lighting_others/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/predmety-interera/svetilniki/lighting_others/")]
     HomeAndGardenInteriorItemsLightFixturesOther,
 
-    /// <summary>Текстиль</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/tekstil/")]
+    /// <summary>Refers to OLX's «Текстиль» category.</summary>
+    [EnumDisplayName("Textiles")]
+    [EnumRoute("/dom-i-sad/predmety-interera/tekstil/")]
     HomeAndGardenInteriorItemsTextiles,
 
-    /// <summary>Декор окон</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/dekor-okon/")]
+    /// <summary>Refers to OLX's «Декор окон» category.</summary>
+    [EnumDisplayName("Window decor")]
+    [EnumRoute("/dom-i-sad/predmety-interera/dekor-okon/")]
     HomeAndGardenInteriorItemsWindowDecor,
 
-    /// <summary>Шторы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/dekor-okon/curtains/")]
+    /// <summary>Refers to OLX's «Шторы» category.</summary>
+    [EnumDisplayName("Curtains")]
+    [EnumRoute("/dom-i-sad/predmety-interera/dekor-okon/curtains/")]
     HomeAndGardenInteriorItemsWindowDecorCurtains,
 
-    /// <summary>Жалюзи</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/dekor-okon/blinds/")]
+    /// <summary>Refers to OLX's «Жалюзи» category.</summary>
+    [EnumDisplayName("Blinds")]
+    [EnumRoute("/dom-i-sad/predmety-interera/dekor-okon/blinds/")]
     HomeAndGardenInteriorItemsWindowDecorBlinds,
 
-    /// <summary>Карнизы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/dekor-okon/rods/")]
+    /// <summary>Refers to OLX's «Карнизы» category.</summary>
+    [EnumDisplayName("Curtain rods")]
+    [EnumRoute("/dom-i-sad/predmety-interera/dekor-okon/rods/")]
     HomeAndGardenInteriorItemsWindowDecorCurtainRods,
 
-    /// <summary>Ковры</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/rugs/")]
+    /// <summary>Refers to OLX's «Ковры» category.</summary>
+    [EnumDisplayName("Carpets")]
+    [EnumRoute("/dom-i-sad/predmety-interera/rugs/")]
     HomeAndGardenInteriorItemsCarpets,
 
-    /// <summary>Картины, постеры и рамки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/paintings_posters_and_frames/")]
+    /// <summary>Refers to OLX's «Картины, постеры и рамки» category.</summary>
+    [EnumDisplayName("Paintings, posters and frames")]
+    [EnumRoute("/dom-i-sad/predmety-interera/paintings_posters_and_frames/")]
     HomeAndGardenInteriorItemsPaintingsPostersFrames,
 
-    /// <summary>Вазы и искусственные цветы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/vases_and_artificial_flowers/")]
+    /// <summary>Refers to OLX's «Вазы и искусственные цветы» category.</summary>
+    [EnumDisplayName("Vases and artificial flowers")]
+    [EnumRoute("/dom-i-sad/predmety-interera/vases_and_artificial_flowers/")]
     HomeAndGardenInteriorItemsVasesArtificialFlowers,
 
-    /// <summary>Ароматы для дома и свечи</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/home_fragrances_and_candles/")]
+    /// <summary>Refers to OLX's «Ароматы для дома и свечи» category.</summary>
+    [EnumDisplayName("Home fragrances and candles")]
+    [EnumRoute("/dom-i-sad/predmety-interera/home_fragrances_and_candles/")]
     HomeAndGardenInteriorItemsHomeFragrancesCandles,
 
-    /// <summary>Предметы для хранения</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/storage_items/")]
+    /// <summary>Refers to OLX's «Предметы для хранения» category.</summary>
+    [EnumDisplayName("Storage items")]
+    [EnumRoute("/dom-i-sad/predmety-interera/storage_items/")]
     HomeAndGardenInteriorItemsStorageItems,
 
-    /// <summary>Праздничный декор</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/holiday_decor/")]
+    /// <summary>Refers to OLX's «Праздничный декор» category.</summary>
+    [EnumDisplayName("Holiday decor")]
+    [EnumRoute("/dom-i-sad/predmety-interera/holiday_decor/")]
     HomeAndGardenInteriorItemsHolidayDecor,
 
-    /// <summary>Иные предметы интерьера</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/predmety-interera/inye-predmety-interera/")]
+    /// <summary>Refers to OLX's «Иные предметы интерьера» category.</summary>
+    [EnumDisplayName("Other interior items")]
+    [EnumRoute("/dom-i-sad/predmety-interera/inye-predmety-interera/")]
     HomeAndGardenInteriorItemsOtherInteriorItems,
 
-    /// <summary>Товары для строительства/ремонта</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/")]
+    /// <summary>Refers to OLX's «Товары для строительства/ремонта» category.</summary>
+    [EnumDisplayName("Construction and repair supplies")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/")]
     HomeAndGardenBuildingRepairSupplies,
 
-    /// <summary>Сантехника</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/")]
+    /// <summary>Refers to OLX's «Сантехника» category.</summary>
+    [EnumDisplayName("Plumbing")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/")]
     HomeAndGardenBuildingRepairSuppliesPlumbing,
 
-    /// <summary>Канализация и водопровод</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/sewerage_and_plumbing/")]
+    /// <summary>Refers to OLX's «Канализация и водопровод» category.</summary>
+    [EnumDisplayName("Sewerage and water supply")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/sewerage_and_plumbing/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingSewageWaterSupply,
 
-    /// <summary>Насосное оборудование</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/pumping_equipment/")]
+    /// <summary>Refers to OLX's «Насосное оборудование» category.</summary>
+    [EnumDisplayName("Pumping equipment")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/pumping_equipment/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingPumpingEquipment,
 
-    /// <summary>Раковины и мойки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/sinks_and_basin/")]
+    /// <summary>Refers to OLX's «Раковины и мойки» category.</summary>
+    [EnumDisplayName("Sinks and washbasins")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/sinks_and_basin/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingSinks,
 
-    /// <summary>Водонагреватели</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/water_heaters/")]
+    /// <summary>Refers to OLX's «Водонагреватели» category.</summary>
+    [EnumDisplayName("Water heaters")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/water_heaters/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingWaterHeaters,
 
-    /// <summary>Смесители</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/faucets/")]
+    /// <summary>Refers to OLX's «Смесители» category.</summary>
+    [EnumDisplayName("Faucets")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/faucets/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingFaucets,
 
-    /// <summary>Унитазы, биде, писсуары</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/toilets_bidets_urinals/")]
+    /// <summary>Refers to OLX's «Унитазы, биде, писсуары» category.</summary>
+    [EnumDisplayName("Toilets, bidets and urinals")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/toilets_bidets_urinals/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingToiletsBidetsUrinals,
 
-    /// <summary>Ванны</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/bathtubs/")]
+    /// <summary>Refers to OLX's «Ванны» category.</summary>
+    [EnumDisplayName("Bathtubs")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/bathtubs/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingBathtubs,
 
-    /// <summary>Душевое оборудование</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/shower_equipment/")]
+    /// <summary>Refers to OLX's «Душевое оборудование» category.</summary>
+    [EnumDisplayName("Shower equipment")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/shower_equipment/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingShowerEquipment,
 
-    /// <summary>Магистральные фильтры для воды</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/main_water_filters/")]
+    /// <summary>Refers to OLX's «Магистральные фильтры для воды» category.</summary>
+    [EnumDisplayName("Mainline water filters")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/main_water_filters/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingWaterMainFilters,
 
-    /// <summary>Полотенцесушители</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/towel_warmers/")]
+    /// <summary>Refers to OLX's «Полотенцесушители» category.</summary>
+    [EnumDisplayName("Heated towel rails")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/towel_warmers/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingTowelWarmers,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/others_santexnika/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/santehnika/others_santexnika/")]
     HomeAndGardenBuildingRepairSuppliesPlumbingOther,
 
-    /// <summary>Вентиляция</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/")]
+    /// <summary>Refers to OLX's «Вентиляция» category.</summary>
+    [EnumDisplayName("Ventilation")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/")]
     HomeAndGardenBuildingRepairSuppliesVentilation,
 
-    /// <summary>Вытяжные вентиляторы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/exhaust_fans/")]
+    /// <summary>Refers to OLX's «Вытяжные вентиляторы» category.</summary>
+    [EnumDisplayName("Exhaust fans")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/exhaust_fans/")]
     HomeAndGardenBuildingRepairSuppliesVentilationExhaustFans,
 
-    /// <summary>Воздуховоды</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/air_ducts/")]
+    /// <summary>Refers to OLX's «Воздуховоды» category.</summary>
+    [EnumDisplayName("Air ducts")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/air_ducts/")]
     HomeAndGardenBuildingRepairSuppliesVentilationAirDucts,
 
-    /// <summary>Комплектующие для вентиляции</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/ventilation_accessories/")]
+    /// <summary>Refers to OLX's «Комплектующие для вентиляции» category.</summary>
+    [EnumDisplayName("Ventilation components")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/ventilation_accessories/")]
     HomeAndGardenBuildingRepairSuppliesVentilationVentilationComponents,
 
-    /// <summary>Вентиляционные решетки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/ventilation_grilles/")]
+    /// <summary>Refers to OLX's «Вентиляционные решетки» category.</summary>
+    [EnumDisplayName("Ventilation grilles")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/ventilation_grilles/")]
     HomeAndGardenBuildingRepairSuppliesVentilationVentilationGrilles,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/others_ventilation/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/ventilyatsiya/others_ventilation/")]
     HomeAndGardenBuildingRepairSuppliesVentilationOther,
 
-    /// <summary>Отопление</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/")]
+    /// <summary>Refers to OLX's «Отопление» category.</summary>
+    [EnumDisplayName("Heating")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/")]
     HomeAndGardenBuildingRepairSuppliesHeating,
 
-    /// <summary>Печи и камины</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/stoves_and_fireplaces/")]
+    /// <summary>Refers to OLX's «Печи и камины» category.</summary>
+    [EnumDisplayName("Stoves and fireplaces")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/stoves_and_fireplaces/")]
     HomeAndGardenBuildingRepairSuppliesHeatingStovesFireplaces,
 
-    /// <summary>Радиаторы отопления</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_radiators/")]
+    /// <summary>Refers to OLX's «Радиаторы отопления» category.</summary>
+    [EnumDisplayName("Heating radiators")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_radiators/")]
     HomeAndGardenBuildingRepairSuppliesHeatingHeatingRadiators,
 
-    /// <summary>Котлы отопления</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_boilers/")]
+    /// <summary>Refers to OLX's «Котлы отопления» category.</summary>
+    [EnumDisplayName("Heating boilers")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_boilers/")]
     HomeAndGardenBuildingRepairSuppliesHeatingHeatingBoilers,
 
-    /// <summary>Автоматика для систем отопления</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_system_automation/")]
+    /// <summary>Refers to OLX's «Автоматика для систем отопления» category.</summary>
+    [EnumDisplayName("Automation for heating systems")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/heating_system_automation/")]
     HomeAndGardenBuildingRepairSuppliesHeatingHeatingAutomation,
 
-    /// <summary>Теплый пол</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/underfloor_heating/")]
+    /// <summary>Refers to OLX's «Теплый пол» category.</summary>
+    [EnumDisplayName("Underfloor heating")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/underfloor_heating/")]
     HomeAndGardenBuildingRepairSuppliesHeatingUnderfloorHeating,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/others_heating/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otoplenie/others_heating/")]
     HomeAndGardenBuildingRepairSuppliesHeatingOther,
 
-    /// <summary>Электрика</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/")]
+    /// <summary>Refers to OLX's «Электрика» category.</summary>
+    [EnumDisplayName("Electrical")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/")]
     HomeAndGardenBuildingRepairSuppliesElectrical,
 
-    /// <summary>Кабели и комплектующие</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/cables_and_accessories/")]
+    /// <summary>Refers to OLX's «Кабели и комплектующие» category.</summary>
+    [EnumDisplayName("Cables and components")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/cables_and_accessories/")]
     HomeAndGardenBuildingRepairSuppliesElectricalCablesAndComponents,
 
-    /// <summary>Защита электросети</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/power_network_protection/")]
+    /// <summary>Refers to OLX's «Защита электросети» category.</summary>
+    [EnumDisplayName("Electrical protection")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/power_network_protection/")]
     HomeAndGardenBuildingRepairSuppliesElectricalSurgeProtection,
 
-    /// <summary>Коммутация и управление</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/switching_and_control/")]
+    /// <summary>Refers to OLX's «Коммутация и управление» category.</summary>
+    [EnumDisplayName("Switching and control")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/switching_and_control/")]
     HomeAndGardenBuildingRepairSuppliesElectricalSwitchingAndControl,
 
-    /// <summary>Розетки и выключатели</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/sockets_and_switches/")]
+    /// <summary>Refers to OLX's «Розетки и выключатели» category.</summary>
+    [EnumDisplayName("Sockets and switches")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/sockets_and_switches/")]
     HomeAndGardenBuildingRepairSuppliesElectricalSocketsSwitches,
 
-    /// <summary>Щиты распределительные</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/distribution_boards/")]
+    /// <summary>Refers to OLX's «Щиты распределительные» category.</summary>
+    [EnumDisplayName("Distribution boards")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/distribution_boards/")]
     HomeAndGardenBuildingRepairSuppliesElectricalDistributionBoards,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/others_electrics/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elektrika/others_electrics/")]
     HomeAndGardenBuildingRepairSuppliesElectricalOther,
 
-    /// <summary>Пиломатериалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/")]
+    /// <summary>Refers to OLX's «Пиломатериалы» category.</summary>
+    [EnumDisplayName("Lumber")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/")]
     HomeAndGardenBuildingRepairSuppliesLumber,
 
-    /// <summary>Древесные плиты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/wood_boards/")]
+    /// <summary>Refers to OLX's «Древесные плиты» category.</summary>
+    [EnumDisplayName("Wood panels")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/wood_boards/")]
     HomeAndGardenBuildingRepairSuppliesLumberWoodPanels,
 
-    /// <summary>Доски</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/planks/")]
+    /// <summary>Refers to OLX's «Доски» category.</summary>
+    [EnumDisplayName("Boards")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/planks/")]
     HomeAndGardenBuildingRepairSuppliesLumberBoards,
 
-    /// <summary>Вагонка</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/wall_panels/")]
+    /// <summary>Refers to OLX's «Вагонка» category.</summary>
+    [EnumDisplayName("Wood paneling")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/wall_panels/")]
     HomeAndGardenBuildingRepairSuppliesLumberWoodPaneling,
 
-    /// <summary>Брус, рейки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/timber_and_slats/")]
+    /// <summary>Refers to OLX's «Брус, рейки» category.</summary>
+    [EnumDisplayName("Beams and battens")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/timber_and_slats/")]
     HomeAndGardenBuildingRepairSuppliesLumberBeamsBattens,
 
-    /// <summary>Бревна</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/logs/")]
+    /// <summary>Refers to OLX's «Бревна» category.</summary>
+    [EnumDisplayName("Logs")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/logs/")]
     HomeAndGardenBuildingRepairSuppliesLumberLogs,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/others_lumber/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/pilomaterialy/others_lumber/")]
     HomeAndGardenBuildingRepairSuppliesLumberOther,
 
-    /// <summary>Отделочные и облицовочные материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/")]
+    /// <summary>Refers to OLX's «Отделочные и облицовочные материалы» category.</summary>
+    [EnumDisplayName("Finishing and cladding materials")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterials,
 
-    /// <summary>Напольные покрытия</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/floor_coverings/")]
+    /// <summary>Refers to OLX's «Напольные покрытия» category.</summary>
+    [EnumDisplayName("Flooring")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/floor_coverings/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsFlooring,
 
-    /// <summary>Фасадные материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/facade_materials/")]
+    /// <summary>Refers to OLX's «Фасадные материалы» category.</summary>
+    [EnumDisplayName("Facade materials")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/facade_materials/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsFacadeMaterials,
 
-    /// <summary>Декоративные элементы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/decorative_elements/")]
+    /// <summary>Refers to OLX's «Декоративные элементы» category.</summary>
+    [EnumDisplayName("Decorative elements")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/decorative_elements/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsDecorativeElements,
 
-    /// <summary>Гипсокартон</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/drywall/")]
+    /// <summary>Refers to OLX's «Гипсокартон» category.</summary>
+    [EnumDisplayName("Drywall")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/drywall/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsDrywall,
 
-    /// <summary>Плитка</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/tiles/")]
+    /// <summary>Refers to OLX's «Плитка» category.</summary>
+    [EnumDisplayName("Tiles")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/tiles/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsTiles,
 
-    /// <summary>Обои</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/wallpaper/")]
+    /// <summary>Refers to OLX's «Обои» category.</summary>
+    [EnumDisplayName("Wallpaper")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/wallpaper/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsWallpaper,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/others_finishing/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/otdelochnye-i-oblitsovochnye-materialy/others_finishing/")]
     HomeAndGardenBuildingRepairSuppliesFinishingCladdingMaterialsOther,
 
-    /// <summary>Окна / двери / стеклo / зеркала</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/")]
+    /// <summary>Refers to OLX's «Окна / двери / стеклo / зеркала» category.</summary>
+    [EnumDisplayName("Windows, doors, glass and mirrors")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrors,
 
-    /// <summary>Окна и комплектующие</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/windows_and_accessories/")]
+    /// <summary>Refers to OLX's «Окна и комплектующие» category.</summary>
+    [EnumDisplayName("Windows and fittings")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/windows_and_accessories/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrorsWindowsAndFittings,
 
-    /// <summary>Двери и комплектующие</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/doors_and_accessories/")]
+    /// <summary>Refers to OLX's «Двери и комплектующие» category.</summary>
+    [EnumDisplayName("Doors and fittings")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/doors_and_accessories/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrorsDoorsAndFittings,
 
-    /// <summary>Стекла</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/glass/")]
+    /// <summary>Refers to OLX's «Стекла» category.</summary>
+    [EnumDisplayName("Glass")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/glass/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrorsGlass,
 
-    /// <summary>Зеркала</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/mirrors/")]
+    /// <summary>Refers to OLX's «Зеркала» category.</summary>
+    [EnumDisplayName("Mirrors")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/mirrors/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrorsMirrors,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/others_windows_doors_etc/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/okna-steklo-zerkala/others_windows_doors_etc/")]
     HomeAndGardenBuildingRepairSuppliesWindowsDoorsGlassMirrorsOther,
 
-    /// <summary>Лакокрасочные материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/")]
+    /// <summary>Refers to OLX's «Лакокрасочные материалы» category.</summary>
+    [EnumDisplayName("Paints and coatings")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatings,
 
-    /// <summary>Растворители, очистители</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/solvents_and_cleaners/")]
+    /// <summary>Refers to OLX's «Растворители, очистители» category.</summary>
+    [EnumDisplayName("Solvents and cleaners")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/solvents_and_cleaners/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsSolventsCleaners,
 
-    /// <summary>Краски</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/paints/")]
+    /// <summary>Refers to OLX's «Краски» category.</summary>
+    [EnumDisplayName("Paints")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/paints/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsPaints,
 
-    /// <summary>Масла, лаки, пропитки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/oils_varnishes_and_treatments/")]
+    /// <summary>Refers to OLX's «Масла, лаки, пропитки» category.</summary>
+    [EnumDisplayName("Oils, varnishes and wood treatments")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/oils_varnishes_and_treatments/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsOilsVarnishesImpregnations,
 
-    /// <summary>Эмали</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/enamels/")]
+    /// <summary>Refers to OLX's «Эмали» category.</summary>
+    [EnumDisplayName("Enamels")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/enamels/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsEnamels,
 
-    /// <summary>Грунтовки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/primers/")]
+    /// <summary>Refers to OLX's «Грунтовки» category.</summary>
+    [EnumDisplayName("Primers")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/primers/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsPrimers,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/others_lakokrasochniye/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/lakokrasochnye-materialy/others_lakokrasochniye/")]
     HomeAndGardenBuildingRepairSuppliesPaintsCoatingsOther,
 
-    /// <summary>Металлопрокат / арматура</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/")]
+    /// <summary>Refers to OLX's «Металлопрокат / арматура» category.</summary>
+    [EnumDisplayName("Rolled metal and rebar")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebar,
 
-    /// <summary>Арматура</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/fittings/")]
+    /// <summary>Refers to OLX's «Арматура» category.</summary>
+    [EnumDisplayName("Rebar")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/fittings/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarRebar,
 
-    /// <summary>Металлопрокат</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/rolled_metal/")]
+    /// <summary>Refers to OLX's «Металлопрокат» category.</summary>
+    [EnumDisplayName("Rolled metal")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/rolled_metal/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarRolledMetal,
 
-    /// <summary>Трубы металлические</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/metal_pipes/")]
+    /// <summary>Refers to OLX's «Трубы металлические» category.</summary>
+    [EnumDisplayName("Metal pipes")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/metal_pipes/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarMetalPipes,
 
-    /// <summary>Проволока и сетка</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/wire_and_mesh/")]
+    /// <summary>Refers to OLX's «Проволока и сетка» category.</summary>
+    [EnumDisplayName("Wire and mesh")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/wire_and_mesh/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarWireAndMesh,
 
-    /// <summary>Фермы, каркасы, заготовки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/trusses_frames_and_blanks/")]
+    /// <summary>Refers to OLX's «Фермы, каркасы, заготовки» category.</summary>
+    [EnumDisplayName("Trusses, frames and blanks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/trusses_frames_and_blanks/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarTrussesFramesBlanks,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/others_metalloprokat/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/metalloprokat-armatura/others_metalloprokat/")]
     HomeAndGardenBuildingRepairSuppliesRolledMetalRebarOther,
 
-    /// <summary>Элементы крепежа</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/")]
+    /// <summary>Refers to OLX's «Элементы крепежа» category.</summary>
+    [EnumDisplayName("Fasteners")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/")]
     HomeAndGardenBuildingRepairSuppliesFasteners,
 
-    /// <summary>Болты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/bolts/")]
+    /// <summary>Refers to OLX's «Болты» category.</summary>
+    [EnumDisplayName("Bolts")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/bolts/")]
     HomeAndGardenBuildingRepairSuppliesFastenersBolts,
 
-    /// <summary>Замки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/locks/")]
+    /// <summary>Refers to OLX's «Замки» category.</summary>
+    [EnumDisplayName("Locks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/locks/")]
     HomeAndGardenBuildingRepairSuppliesFastenersLocks,
 
-    /// <summary>Фиксаторы для арматуры</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/rebar_clips/")]
+    /// <summary>Refers to OLX's «Фиксаторы для арматуры» category.</summary>
+    [EnumDisplayName("Rebar spacers")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/rebar_clips/")]
     HomeAndGardenBuildingRepairSuppliesFastenersRebarFixings,
 
-    /// <summary>Зажимы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/clamps/")]
+    /// <summary>Refers to OLX's «Зажимы» category.</summary>
+    [EnumDisplayName("Clamps")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/clamps/")]
     HomeAndGardenBuildingRepairSuppliesFastenersClamps,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/others_krepezh/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/elementy-krepezha/others_krepezh/")]
     HomeAndGardenBuildingRepairSuppliesFastenersOther,
 
-    /// <summary>Кирпич / бетон / пеноблоки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/")]
+    /// <summary>Refers to OLX's «Кирпич / бетон / пеноблоки» category.</summary>
+    [EnumDisplayName("Bricks, concrete and foam blocks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocks,
 
-    /// <summary>Кирпич</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/bricks/")]
+    /// <summary>Refers to OLX's «Кирпич» category.</summary>
+    [EnumDisplayName("Bricks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/bricks/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksBricks,
 
-    /// <summary>Цемент и сухие смеси</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/cement_and_dry_mix/")]
+    /// <summary>Refers to OLX's «Цемент и сухие смеси» category.</summary>
+    [EnumDisplayName("Cement and dry mixes")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/cement_and_dry_mix/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksCementDryMixes,
 
-    /// <summary>Бетон и бетонные изделия</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/concrete_and_concrete_products/")]
+    /// <summary>Refers to OLX's «Бетон и бетонные изделия» category.</summary>
+    [EnumDisplayName("Concrete and concrete products")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/concrete_and_concrete_products/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksConcreteProducts,
 
-    /// <summary>Пеноблоки и газоблоки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/foam_and_aerated_blocks/")]
+    /// <summary>Refers to OLX's «Пеноблоки и газоблоки» category.</summary>
+    [EnumDisplayName("Foam and aerated concrete blocks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/foam_and_aerated_blocks/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksFoamGasBlocks,
 
-    /// <summary>Шлакоблоки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/cinder_blocks/")]
+    /// <summary>Refers to OLX's «Шлакоблоки» category.</summary>
+    [EnumDisplayName("Cinder blocks")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/cinder_blocks/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksCinderBlocks,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/others_cement_bricks_etc/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/kirpich-beton-penobloki/others_cement_bricks_etc/")]
     HomeAndGardenBuildingRepairSuppliesBricksConcreteFoamBlocksOther,
 
-    /// <summary>Сетки и армирующие материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/meshes_and_reinforcing_materials/")]
+    /// <summary>Refers to OLX's «Сетки и армирующие материалы» category.</summary>
+    [EnumDisplayName("Meshes and reinforcement materials")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/meshes_and_reinforcing_materials/")]
     HomeAndGardenBuildingRepairSuppliesMeshesReinforcement,
 
-    /// <summary>Пластики / поликарбонат / листовые материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/plastics_polycarbonate_and_sheet_materials/")]
+    /// <summary>Refers to OLX's «Пластики / поликарбонат / листовые материалы» category.</summary>
+    [EnumDisplayName("Plastics, polycarbonate and sheet materials")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/plastics_polycarbonate_and_sheet_materials/")]
     HomeAndGardenBuildingRepairSuppliesPlasticsPolycarbonateSheets,
 
-    /// <summary>Прочие стройматериалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/prochie-stroymaterialy/")]
+    /// <summary>Refers to OLX's «Прочие стройматериалы» category.</summary>
+    [EnumDisplayName("Other building materials")]
+    [EnumRoute("/dom-i-sad/tovari-dlya-stroitelstva-remonta/prochie-stroymaterialy/")]
     HomeAndGardenBuildingRepairSuppliesOtherBuildingMaterials,
 
-    /// <summary>Инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/")]
+    /// <summary>Refers to OLX's «Инструменты» category.</summary>
+    [EnumDisplayName("Tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/")]
     HomeAndGardenTools,
 
-    /// <summary>Ручной инструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/")]
+    /// <summary>Refers to OLX's «Ручной инструмент» category.</summary>
+    [EnumDisplayName("Hand tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/")]
     HomeAndGardenToolsHandTools,
 
-    /// <summary>Домкраты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/jacks/")]
+    /// <summary>Refers to OLX's «Домкраты» category.</summary>
+    [EnumDisplayName("Jacks")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/jacks/")]
     HomeAndGardenToolsHandToolsJacks,
 
-    /// <summary>Малярные инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/painting_tools/")]
+    /// <summary>Refers to OLX's «Малярные инструменты» category.</summary>
+    [EnumDisplayName("Painting tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/painting_tools/")]
     HomeAndGardenToolsHandToolsPaintingTools,
 
-    /// <summary>Наборы инструментов</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/tool_sets/")]
+    /// <summary>Refers to OLX's «Наборы инструментов» category.</summary>
+    [EnumDisplayName("Tool sets")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/tool_sets/")]
     HomeAndGardenToolsHandToolsToolSets,
 
-    /// <summary>Столярно-слесарные инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/carpentry_and_locksmith_tools/")]
+    /// <summary>Refers to OLX's «Столярно-слесарные инструменты» category.</summary>
+    [EnumDisplayName("Carpentry and metalworking tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/carpentry_and_locksmith_tools/")]
     HomeAndGardenToolsHandToolsCarpentryMetalworkTools,
 
-    /// <summary>Ударно-рычажные инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/impact_and_lever_tools/")]
+    /// <summary>Refers to OLX's «Ударно-рычажные инструменты» category.</summary>
+    [EnumDisplayName("Striking and lever tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/impact_and_lever_tools/")]
     HomeAndGardenToolsHandToolsStrikingLeverTools,
 
-    /// <summary>Режущие инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/cutting_tools/")]
+    /// <summary>Refers to OLX's «Режущие инструменты» category.</summary>
+    [EnumDisplayName("Cutting tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/cutting_tools/")]
     HomeAndGardenToolsHandToolsCuttingTools,
 
-    /// <summary>Шарнирно-губцевый инструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/pliers_and_joint_tools/")]
+    /// <summary>Refers to OLX's «Шарнирно-губцевый инструмент» category.</summary>
+    [EnumDisplayName("Pliers and hinged-jaw tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/pliers_and_joint_tools/")]
     HomeAndGardenToolsHandToolsPliersTools,
 
-    /// <summary>Электромонтажные инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/electrical_installation_tools/")]
+    /// <summary>Refers to OLX's «Электромонтажные инструменты» category.</summary>
+    [EnumDisplayName("Electrical installation tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/electrical_installation_tools/")]
     HomeAndGardenToolsHandToolsElectricalTools,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/others_ruchnoy_tool/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/instrumenty/ruchnoy-instrument/others_ruchnoy_tool/")]
     HomeAndGardenToolsHandToolsOther,
 
-    /// <summary>Бензоинструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/benzoinstrument/")]
+    /// <summary>Refers to OLX's «Бензоинструмент» category.</summary>
+    [EnumDisplayName("Gasoline-powered tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/benzoinstrument/")]
     HomeAndGardenToolsPetrolTools,
 
-    /// <summary>Электроинструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/")]
+    /// <summary>Refers to OLX's «Электроинструмент» category.</summary>
+    [EnumDisplayName("Power tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/")]
     HomeAndGardenToolsPowerTools,
 
-    /// <summary>Гайковёрты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/impact_wrenches/")]
+    /// <summary>Refers to OLX's «Гайковёрты» category.</summary>
+    [EnumDisplayName("Impact wrenches")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/impact_wrenches/")]
     HomeAndGardenToolsPowerToolsImpactWrenches,
 
-    /// <summary>Дрели и шуруповёрты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/drills_and_screwdrivers/")]
+    /// <summary>Refers to OLX's «Дрели и шуруповёрты» category.</summary>
+    [EnumDisplayName("Drills and screwdrivers")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/drills_and_screwdrivers/")]
     HomeAndGardenToolsPowerToolsDrillsScrewdrivers,
 
-    /// <summary>Болгарки (УШМ)</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/angle_grinders/")]
+    /// <summary>Refers to OLX's «Болгарки (УШМ)» category.</summary>
+    [EnumDisplayName("Angle grinders")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/angle_grinders/")]
     HomeAndGardenToolsPowerToolsAngleGrinders,
 
-    /// <summary>Перфораторы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/rotary_hammers/")]
+    /// <summary>Refers to OLX's «Перфораторы» category.</summary>
+    [EnumDisplayName("Rotary hammers")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/rotary_hammers/")]
     HomeAndGardenToolsPowerToolsRotaryHammers,
 
-    /// <summary>Пилы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/saws/")]
+    /// <summary>Refers to OLX's «Пилы» category.</summary>
+    [EnumDisplayName("Saws")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/saws/")]
     HomeAndGardenToolsPowerToolsSaws,
 
-    /// <summary>Отбойные молотки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/jackhammers/")]
+    /// <summary>Refers to OLX's «Отбойные молотки» category.</summary>
+    [EnumDisplayName("Jackhammers")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/jackhammers/")]
     HomeAndGardenToolsPowerToolsJackhammers,
 
-    /// <summary>Плиткорезы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/tile_cutters/")]
+    /// <summary>Refers to OLX's «Плиткорезы» category.</summary>
+    [EnumDisplayName("Tile cutters")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/tile_cutters/")]
     HomeAndGardenToolsPowerToolsTileCutters,
 
-    /// <summary>Строительные пылесосы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/construction_vacuum_cleaners/")]
+    /// <summary>Refers to OLX's «Строительные пылесосы» category.</summary>
+    [EnumDisplayName("Construction vacuum cleaners")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/construction_vacuum_cleaners/")]
     HomeAndGardenToolsPowerToolsConstructionVacuums,
 
-    /// <summary>Строительные миксеры</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/construction_mixers/")]
+    /// <summary>Refers to OLX's «Строительные миксеры» category.</summary>
+    [EnumDisplayName("Construction mixers")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/construction_mixers/")]
     HomeAndGardenToolsPowerToolsConstructionMixers,
 
-    /// <summary>Строительные фены</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/heat_guns/")]
+    /// <summary>Refers to OLX's «Строительные фены» category.</summary>
+    [EnumDisplayName("Heat guns")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/heat_guns/")]
     HomeAndGardenToolsPowerToolsHeatGuns,
 
-    /// <summary>Фрезеры</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/routers/")]
+    /// <summary>Refers to OLX's «Фрезеры» category.</summary>
+    [EnumDisplayName("Routers")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/routers/")]
     HomeAndGardenToolsPowerToolsRoutersMilling,
 
-    /// <summary>Запчасти и комплектующие</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/spare_parts_and_accessories_electro/")]
+    /// <summary>Refers to OLX's «Запчасти и комплектующие» category.</summary>
+    [EnumDisplayName("Parts and components")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/spare_parts_and_accessories_electro/")]
     HomeAndGardenToolsPowerToolsPartsAndComponents,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/elektroinstrument/others_electrotools/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/instrumenty/elektroinstrument/others_electrotools/")]
     HomeAndGardenToolsPowerToolsOther,
 
-    /// <summary>Пневмоинструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/pnevmoinstrument/")]
+    /// <summary>Refers to OLX's «Пневмоинструмент» category.</summary>
+    [EnumDisplayName("Pneumatic tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/pnevmoinstrument/")]
     HomeAndGardenToolsPneumaticTools,
 
-    /// <summary>Измерительные инструменты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/measuring_tools/")]
+    /// <summary>Refers to OLX's «Измерительные инструменты» category.</summary>
+    [EnumDisplayName("Measuring tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/measuring_tools/")]
     HomeAndGardenToolsMeasuringTools,
 
-    /// <summary>Сварочное оборудование</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/welding_equipment/")]
+    /// <summary>Refers to OLX's «Сварочное оборудование» category.</summary>
+    [EnumDisplayName("Welding equipment")]
+    [EnumRoute("/dom-i-sad/instrumenty/welding_equipment/")]
     HomeAndGardenToolsWeldingEquipment,
 
-    /// <summary>Прочий инструмент</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/instrumenty/prochiy-instrument/")]
+    /// <summary>Refers to OLX's «Прочий инструмент» category.</summary>
+    [EnumDisplayName("Other tools")]
+    [EnumRoute("/dom-i-sad/instrumenty/prochiy-instrument/")]
     HomeAndGardenToolsOtherTools,
 
-    /// <summary>Комнатные растения</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/")]
+    /// <summary>Refers to OLX's «Комнатные растения» category.</summary>
+    [EnumDisplayName("Houseplants")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/")]
     HomeAndGardenHouseplants,
 
-    /// <summary>Пальмы и фикусы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/palms_and_ficus/")]
+    /// <summary>Refers to OLX's «Пальмы и фикусы» category.</summary>
+    [EnumDisplayName("Palms and ficuses")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/palms_and_ficus/")]
     HomeAndGardenHouseplantsPalmsFicuses,
 
-    /// <summary>Кактусы и суккуленты</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/cacti_and_succulents/")]
+    /// <summary>Refers to OLX's «Кактусы и суккуленты» category.</summary>
+    [EnumDisplayName("Cacti and succulents")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/cacti_and_succulents/")]
     HomeAndGardenHouseplantsCactiSucculents,
 
-    /// <summary>Монстеры</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/monsteras/")]
+    /// <summary>Refers to OLX's «Монстеры» category.</summary>
+    [EnumDisplayName("Monsteras")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/monsteras/")]
     HomeAndGardenHouseplantsMonsteras,
 
-    /// <summary>Орхидеи</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/orchids/")]
+    /// <summary>Refers to OLX's «Орхидеи» category.</summary>
+    [EnumDisplayName("Orchids")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/orchids/")]
     HomeAndGardenHouseplantsOrchids,
 
-    /// <summary>Денежное дерево</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/money_tree/")]
+    /// <summary>Refers to OLX's «Денежное дерево» category.</summary>
+    [EnumDisplayName("Money tree")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/money_tree/")]
     HomeAndGardenHouseplantsMoneyTree,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/komnatnye-rasteniya/others_komnatnye_rasteniya/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/komnatnye-rasteniya/others_komnatnye_rasteniya/")]
     HomeAndGardenHouseplantsOther,
 
-    /// <summary>Посуда / кухонная утварь</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/")]
+    /// <summary>Refers to OLX's «Посуда / кухонная утварь» category.</summary>
+    [EnumDisplayName("Dishes and kitchen utensils")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/")]
     HomeAndGardenTablewareKitchenware,
 
-    /// <summary>Кухонная посуда</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/kitchen_cookware/")]
+    /// <summary>Refers to OLX's «Кухонная посуда» category.</summary>
+    [EnumDisplayName("Cookware")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/kitchen_cookware/")]
     HomeAndGardenTablewareKitchenwareCookware,
 
-    /// <summary>Столовая посуда</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/dining_tableware/")]
+    /// <summary>Refers to OLX's «Столовая посуда» category.</summary>
+    [EnumDisplayName("Tableware")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/dining_tableware/")]
     HomeAndGardenTablewareKitchenwareTableware,
 
-    /// <summary>Кухонные аксессуары</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/kitchen_accessories/")]
+    /// <summary>Refers to OLX's «Кухонные аксессуары» category.</summary>
+    [EnumDisplayName("Kitchen accessories")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/kitchen_accessories/")]
     HomeAndGardenTablewareKitchenwareKitchenAccessories,
 
-    /// <summary>Одноразовая посуда</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/disposable_tableware/")]
+    /// <summary>Refers to OLX's «Одноразовая посуда» category.</summary>
+    [EnumDisplayName("Disposable tableware")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/disposable_tableware/")]
     HomeAndGardenTablewareKitchenwareDisposableTableware,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/posuda-kuhonnaya-utvar/others_posuda_utvar/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/posuda-kuhonnaya-utvar/others_posuda_utvar/")]
     HomeAndGardenTablewareKitchenwareOther,
 
-    /// <summary>Садовый инвентарь</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/")]
+    /// <summary>Refers to OLX's «Садовый инвентарь» category.</summary>
+    [EnumDisplayName("Garden tools")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/")]
     HomeAndGardenGardenTools,
 
-    /// <summary>Садовые зонты и тенты от солнца</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/garden_umbrellas_and_sun_canopies/")]
+    /// <summary>Refers to OLX's «Садовые зонты и тенты от солнца» category.</summary>
+    [EnumDisplayName("Garden umbrellas and sun awnings")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/garden_umbrellas_and_sun_canopies/")]
     HomeAndGardenGardenToolsGardenUmbrellasAwnings,
 
-    /// <summary>Стремянки и лестницы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/step_ladders_and_ladders/")]
+    /// <summary>Refers to OLX's «Стремянки и лестницы» category.</summary>
+    [EnumDisplayName("Stepladders and ladders")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/step_ladders_and_ladders/")]
     HomeAndGardenGardenToolsStepladdersLadders,
 
-    /// <summary>Газонокосилки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/lawn_mowers/")]
+    /// <summary>Refers to OLX's «Газонокосилки» category.</summary>
+    [EnumDisplayName("Lawn mowers")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/lawn_mowers/")]
     HomeAndGardenGardenToolsLawnMowers,
 
-    /// <summary>Шланги для полива</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/watering_hoses/")]
+    /// <summary>Refers to OLX's «Шланги для полива» category.</summary>
+    [EnumDisplayName("Watering hoses")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/watering_hoses/")]
     HomeAndGardenGardenToolsGardenHoses,
 
-    /// <summary>Насосы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/pumps/")]
+    /// <summary>Refers to OLX's «Насосы» category.</summary>
+    [EnumDisplayName("Pumps")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/pumps/")]
     HomeAndGardenGardenToolsPumps,
 
-    /// <summary>Опрыскиватели</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/sprayers/")]
+    /// <summary>Refers to OLX's «Опрыскиватели» category.</summary>
+    [EnumDisplayName("Sprayers")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/sprayers/")]
     HomeAndGardenGardenToolsSprayers,
 
-    /// <summary>Мангалы и грили</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/barbecues_and_grills/")]
+    /// <summary>Refers to OLX's «Мангалы и грили» category.</summary>
+    [EnumDisplayName("Barbecues and grills")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/barbecues_and_grills/")]
     HomeAndGardenGardenToolsGrillsBarbecues,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/sadovyy-inventar/others_garden_inventory/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/sadovyy-inventar/others_garden_inventory/")]
     HomeAndGardenGardenToolsOther,
 
-    /// <summary>Хозяйственный инвентарь / бытовая химия</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/")]
+    /// <summary>Refers to OLX's «Хозяйственный инвентарь / бытовая химия» category.</summary>
+    [EnumDisplayName("Household goods and chemicals")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/")]
     HomeAndGardenHouseholdGoodsChemicals,
 
-    /// <summary>Для уборки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/cleaning_supplies/")]
+    /// <summary>Refers to OLX's «Для уборки» category.</summary>
+    [EnumDisplayName("For cleaning")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/cleaning_supplies/")]
     HomeAndGardenHouseholdGoodsChemicalsCleaningSupplies,
 
-    /// <summary>Для стирки и сушки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/laundry_and_drying/")]
+    /// <summary>Refers to OLX's «Для стирки и сушки» category.</summary>
+    [EnumDisplayName("For washing and drying")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/laundry_and_drying/")]
     HomeAndGardenHouseholdGoodsChemicalsLaundryDrying,
 
-    /// <summary>Для бассейнов</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/for_pools/")]
+    /// <summary>Refers to OLX's «Для бассейнов» category.</summary>
+    [EnumDisplayName("For pools")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/for_pools/")]
     HomeAndGardenHouseholdGoodsChemicalsForPools,
 
-    /// <summary>Контейнеры и ёмкости</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/containers_and_storage/")]
+    /// <summary>Refers to OLX's «Контейнеры и ёмкости» category.</summary>
+    [EnumDisplayName("Containers and tanks")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/containers_and_storage/")]
     HomeAndGardenHouseholdGoodsChemicalsContainersTanks,
 
-    /// <summary>Освежители и дезинфекция</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/air_fresheners_and_disinfectants/")]
+    /// <summary>Refers to OLX's «Освежители и дезинфекция» category.</summary>
+    [EnumDisplayName("Air fresheners and disinfection")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/air_fresheners_and_disinfectants/")]
     HomeAndGardenHouseholdGoodsChemicalsAirFreshenersDisinfection,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/hozyaystvennyy-inventar/others_xoz_inventory/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/hozyaystvennyy-inventar/others_xoz_inventory/")]
     HomeAndGardenHouseholdGoodsChemicalsOther,
 
-    /// <summary>Канцтовары / расходные материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/")]
+    /// <summary>Refers to OLX's «Канцтовары / расходные материалы» category.</summary>
+    [EnumDisplayName("Stationery and consumables")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/")]
     HomeAndGardenStationeryConsumables,
 
-    /// <summary>Письменные принадлежности</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/writing_supplies/")]
+    /// <summary>Refers to OLX's «Письменные принадлежности» category.</summary>
+    [EnumDisplayName("Writing supplies")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/writing_supplies/")]
     HomeAndGardenStationeryConsumablesWritingSupplies,
 
-    /// <summary>Бумажная продукция</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/paper_products/")]
+    /// <summary>Refers to OLX's «Бумажная продукция» category.</summary>
+    [EnumDisplayName("Paper products")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/paper_products/")]
     HomeAndGardenStationeryConsumablesPaperProducts,
 
-    /// <summary>Офисные принадлежности</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/office_supplies/")]
+    /// <summary>Refers to OLX's «Офисные принадлежности» category.</summary>
+    [EnumDisplayName("Office supplies")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/office_supplies/")]
     HomeAndGardenStationeryConsumablesOfficeSupplies,
 
-    /// <summary>Расходные материалы</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/consumables/")]
+    /// <summary>Refers to OLX's «Расходные материалы» category.</summary>
+    [EnumDisplayName("Consumables")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/consumables/")]
     HomeAndGardenStationeryConsumablesConsumables,
 
-    /// <summary>Творчество и хобби</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/arts_and_crafts/")]
+    /// <summary>Refers to OLX's «Творчество и хобби» category.</summary>
+    [EnumDisplayName("Crafts and hobbies")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/arts_and_crafts/")]
     HomeAndGardenStationeryConsumablesArtsAndHobbies,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/kantstovary-rashodnye-materialy/others_stationery/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/kantstovary-rashodnye-materialy/others_stationery/")]
     HomeAndGardenStationeryConsumablesOther,
 
-    /// <summary>Продукты питания / Напитки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/")]
+    /// <summary>Refers to OLX's «Продукты питания / Напитки» category.</summary>
+    [EnumDisplayName("Food and drinks")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/")]
     HomeAndGardenFoodDrinks,
 
-    /// <summary>Чай, кофе, какао</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/tea_coffee_cocoa/")]
+    /// <summary>Refers to OLX's «Чай, кофе, какао» category.</summary>
+    [EnumDisplayName("Tea, coffee and cocoa")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/tea_coffee_cocoa/")]
     HomeAndGardenFoodDrinksTeaCoffeeCocoa,
 
-    /// <summary>Напитки</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/beverages/")]
+    /// <summary>Refers to OLX's «Напитки» category.</summary>
+    [EnumDisplayName("Drinks")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/beverages/")]
     HomeAndGardenFoodDrinksDrinks,
 
-    /// <summary>Кондитерские изделия</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/confectionery/")]
+    /// <summary>Refers to OLX's «Кондитерские изделия» category.</summary>
+    [EnumDisplayName("Confectionery")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/confectionery/")]
     HomeAndGardenFoodDrinksConfectionery,
 
-    /// <summary>Мёд</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/honey/")]
+    /// <summary>Refers to OLX's «Мёд» category.</summary>
+    [EnumDisplayName("Honey")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/honey/")]
     HomeAndGardenFoodDrinksHoney,
 
-    /// <summary>Бакалея</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/groceries/")]
+    /// <summary>Refers to OLX's «Бакалея» category.</summary>
+    [EnumDisplayName("Pantry staples")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/groceries/")]
     HomeAndGardenFoodDrinksGroceries,
 
-    /// <summary>Овощи и зелень</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/vegetables_and_greens/")]
+    /// <summary>Refers to OLX's «Овощи и зелень» category.</summary>
+    [EnumDisplayName("Vegetables and fresh herbs")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/vegetables_and_greens/")]
     HomeAndGardenFoodDrinksVegetablesGreens,
 
-    /// <summary>Молочные продукты, сыры, яйца</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/dairy_cheese_and_eggs/")]
+    /// <summary>Refers to OLX's «Молочные продукты, сыры, яйца» category.</summary>
+    [EnumDisplayName("Dairy, cheese and eggs")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/dairy_cheese_and_eggs/")]
     HomeAndGardenFoodDrinksDairyCheeseEggs,
 
-    /// <summary>Фрукты и ягоды</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/fruits_and_berries/")]
+    /// <summary>Refers to OLX's «Фрукты и ягоды» category.</summary>
+    [EnumDisplayName("Fruits and berries")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/fruits_and_berries/")]
     HomeAndGardenFoodDrinksFruitsBerries,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/produkty-pitaniya-napitki/others_food_drinks/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/dom-i-sad/produkty-pitaniya-napitki/others_food_drinks/")]
     HomeAndGardenFoodDrinksOther,
 
-    /// <summary>Бассейны</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/pools/")]
+    /// <summary>Refers to OLX's «Бассейны» category.</summary>
+    [EnumDisplayName("Pools")]
+    [EnumRoute("/dom-i-sad/pools/")]
     HomeAndGardenPools,
 
-    /// <summary>Прочие товары для дома</summary>
-    [ContentSourceCategoryRoute("/dom-i-sad/prochie-tovary-dlya-doma/")]
+    /// <summary>Refers to OLX's «Прочие товары для дома» category.</summary>
+    [EnumDisplayName("Other home goods")]
+    [EnumRoute("/dom-i-sad/prochie-tovary-dlya-doma/")]
     HomeAndGardenOtherHomeGoods,
 
-    /// <summary>Бизнес и услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/")]
+    /// <summary>Refers to OLX's «Бизнес и услуги» category.</summary>
+    [EnumDisplayName("Business and services")]
+    [EnumRoute("/uslugi/")]
     BusinessAndServices,
 
-    /// <summary>Авто / мото услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/")]
+    /// <summary>Refers to OLX's «Авто / мото услуги» category.</summary>
+    [EnumDisplayName("Auto and moto services")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/")]
     BusinessAndServicesAutoMotoServices,
 
-    /// <summary>Ремонт авто</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/remont-avto/")]
+    /// <summary>Refers to OLX's «Ремонт авто» category.</summary>
+    [EnumDisplayName("Car repair")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/remont-avto/")]
     BusinessAndServicesAutoMotoServicesCarRepair,
 
-    /// <summary>Услуги автоэлектрика</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/avtoelektrik/")]
+    /// <summary>Refers to OLX's «Услуги автоэлектрика» category.</summary>
+    [EnumDisplayName("Auto electrician services")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/avtoelektrik/")]
     BusinessAndServicesAutoMotoServicesAutoElectricianServices,
 
-    /// <summary>Кузовной ремонт / малярные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/kuzovnoy-remont-malyarka/")]
+    /// <summary>Refers to OLX's «Кузовной ремонт / малярные работы» category.</summary>
+    [EnumDisplayName("Bodywork and painting")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/kuzovnoy-remont-malyarka/")]
     BusinessAndServicesAutoMotoServicesBodyworkPainting,
 
-    /// <summary>Автомойки / химчистки / детейлинг</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/avtomoyki-himchistki/")]
+    /// <summary>Refers to OLX's «Автомойки / химчистки / детейлинг» category.</summary>
+    [EnumDisplayName("Car washes, interior cleaning and detailing")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/avtomoyki-himchistki/")]
     BusinessAndServicesAutoMotoServicesCarWashDetailing,
 
-    /// <summary>Ремонт мото / вело / электротранспорта</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/remont-moto-velo-elektrotransporta/")]
+    /// <summary>Refers to OLX's «Ремонт мото / вело / электротранспорта» category.</summary>
+    [EnumDisplayName("Moto, bicycle and electric vehicle repair")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/remont-moto-velo-elektrotransporta/")]
     BusinessAndServicesAutoMotoServicesMotoBikeEvRepair,
 
-    /// <summary>Другие авто / мото услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/avto-moto-uslugi/drugoe/")]
+    /// <summary>Refers to OLX's «Другие авто / мото услуги» category.</summary>
+    [EnumDisplayName("Other auto and moto services")]
+    [EnumRoute("/uslugi/avto-moto-uslugi/drugoe/")]
     BusinessAndServicesAutoMotoServicesOtherAutoMotoServices,
 
-    /// <summary>Красота / здоровье</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/")]
+    /// <summary>Refers to OLX's «Красота / здоровье» category.</summary>
+    [EnumDisplayName("Beauty and health")]
+    [EnumRoute("/uslugi/krasota-zdorove/")]
     BusinessAndServicesBeautyHealth,
 
-    /// <summary>Ногтевой сервис</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/nogtevoy-servis/")]
+    /// <summary>Refers to OLX's «Ногтевой сервис» category.</summary>
+    [EnumDisplayName("Nail services")]
+    [EnumRoute("/uslugi/krasota-zdorove/nogtevoy-servis/")]
     BusinessAndServicesBeautyHealthNailServices,
 
-    /// <summary>Уход за бровями и ресницами</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/uhod-brovi-resnitsy/")]
+    /// <summary>Refers to OLX's «Уход за бровями и ресницами» category.</summary>
+    [EnumDisplayName("Eyebrow and eyelash care")]
+    [EnumRoute("/uslugi/krasota-zdorove/uhod-brovi-resnitsy/")]
     BusinessAndServicesBeautyHealthBrowLashCare,
 
-    /// <summary>Эпиляция / депиляция</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/epilyatsiya-depilyatsiya/")]
+    /// <summary>Refers to OLX's «Эпиляция / депиляция» category.</summary>
+    [EnumDisplayName("Epilation and depilation")]
+    [EnumRoute("/uslugi/krasota-zdorove/epilyatsiya-depilyatsiya/")]
     BusinessAndServicesBeautyHealthHairRemoval,
 
-    /// <summary>Парикмахерские услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/parikmaher/")]
+    /// <summary>Refers to OLX's «Парикмахерские услуги» category.</summary>
+    [EnumDisplayName("Hairdressing services")]
+    [EnumRoute("/uslugi/krasota-zdorove/parikmaher/")]
     BusinessAndServicesBeautyHealthHairdressingServices,
 
-    /// <summary>Сауны / бани / SPA</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/sauny-bani-spa/")]
+    /// <summary>Refers to OLX's «Сауны / бани / SPA» category.</summary>
+    [EnumDisplayName("Saunas, bathhouses and spa")]
+    [EnumRoute("/uslugi/krasota-zdorove/sauny-bani-spa/")]
     BusinessAndServicesBeautyHealthSaunasBathsSpa,
 
-    /// <summary>Услуги психолога</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/psiholog/")]
+    /// <summary>Refers to OLX's «Услуги психолога» category.</summary>
+    [EnumDisplayName("Psychologist services")]
+    [EnumRoute("/uslugi/krasota-zdorove/psiholog/")]
     BusinessAndServicesBeautyHealthPsychologistServices,
 
-    /// <summary>Медицинские услуги / косметология</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/meditsina-kosmetologiya/")]
+    /// <summary>Refers to OLX's «Медицинские услуги / косметология» category.</summary>
+    [EnumDisplayName("Medical services and cosmetology")]
+    [EnumRoute("/uslugi/krasota-zdorove/meditsina-kosmetologiya/")]
     BusinessAndServicesBeautyHealthMedicalCosmetologyServices,
 
-    /// <summary>Тату / пирсинг</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/tatu-pirsing/")]
+    /// <summary>Refers to OLX's «Тату / пирсинг» category.</summary>
+    [EnumDisplayName("Tattoo and piercing")]
+    [EnumRoute("/uslugi/krasota-zdorove/tatu-pirsing/")]
     BusinessAndServicesBeautyHealthTattooPiercing,
 
-    /// <summary>Услуги стилиста / визажиста</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/stilist-vizazhist/")]
+    /// <summary>Refers to OLX's «Услуги стилиста / визажиста» category.</summary>
+    [EnumDisplayName("Stylist and makeup artist services")]
+    [EnumRoute("/uslugi/krasota-zdorove/stilist-vizazhist/")]
     BusinessAndServicesBeautyHealthStylistMakeupServices,
 
-    /// <summary>Другие бьюти-услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/krasota-zdorove/drugoe/")]
+    /// <summary>Refers to OLX's «Другие бьюти-услуги» category.</summary>
+    [EnumDisplayName("Other beauty services")]
+    [EnumRoute("/uslugi/krasota-zdorove/drugoe/")]
     BusinessAndServicesBeautyHealthOtherBeautyServices,
 
-    /// <summary>Уборка / вывоз мусора / дезинфекция</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/")]
+    /// <summary>Refers to OLX's «Уборка / вывоз мусора / дезинфекция» category.</summary>
+    [EnumDisplayName("Cleaning, waste removal and disinfection")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/")]
     BusinessAndServicesCleaningWasteDisinfection,
 
-    /// <summary>Уборка / клининг</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/uborka-klining/")]
+    /// <summary>Refers to OLX's «Уборка / клининг» category.</summary>
+    [EnumDisplayName("Cleaning")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/uborka-klining/")]
     BusinessAndServicesCleaningWasteDisinfectionCleaning,
 
-    /// <summary>Химчистка / стирка</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/himchistka-stirka/")]
+    /// <summary>Refers to OLX's «Химчистка / стирка» category.</summary>
+    [EnumDisplayName("Dry cleaning and laundry")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/himchistka-stirka/")]
     BusinessAndServicesCleaningWasteDisinfectionDryCleaningLaundry,
 
-    /// <summary>Вывоз мусора / услуги ассенизатора</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/vyvoz-musora-assenizator/")]
+    /// <summary>Refers to OLX's «Вывоз мусора / услуги ассенизатора» category.</summary>
+    [EnumDisplayName("Waste removal and sewage services")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/vyvoz-musora-assenizator/")]
     BusinessAndServicesCleaningWasteDisinfectionWasteRemovalSewageServices,
 
-    /// <summary>Дезинфекция / дезинсекция</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/dezinfektsiya-dezinsektsiya/")]
+    /// <summary>Refers to OLX's «Дезинфекция / дезинсекция» category.</summary>
+    [EnumDisplayName("Disinfection and pest control")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/dezinfektsiya-dezinsektsiya/")]
     BusinessAndServicesCleaningWasteDisinfectionDisinfectionPestControl,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/uslugi/uborka-vyvoz-musora/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/uslugi/uborka-vyvoz-musora/drugoe/")]
     BusinessAndServicesCleaningWasteDisinfectionOther,
 
-    /// <summary>Бытовые услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/")]
+    /// <summary>Refers to OLX's «Бытовые услуги» category.</summary>
+    [EnumDisplayName("Household services")]
+    [EnumRoute("/uslugi/bytovye-uslugi/")]
     BusinessAndServicesHouseholdServices,
 
-    /// <summary>Реставрация / разборка / сборка мебели</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/restavratsiya-razborka-sborka-mebeli/")]
+    /// <summary>Refers to OLX's «Реставрация / разборка / сборка мебели» category.</summary>
+    [EnumDisplayName("Furniture restoration, disassembly and assembly")]
+    [EnumRoute("/uslugi/bytovye-uslugi/restavratsiya-razborka-sborka-mebeli/")]
     BusinessAndServicesHouseholdServicesFurnitureRestorationAssembly,
 
-    /// <summary>Изготовление ключей / вскрытие замков</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/izgotovlenie-klyuchey-vskrytie-zamkov/")]
+    /// <summary>Refers to OLX's «Изготовление ключей / вскрытие замков» category.</summary>
+    [EnumDisplayName("Key cutting and lock opening")]
+    [EnumRoute("/uslugi/bytovye-uslugi/izgotovlenie-klyuchey-vskrytie-zamkov/")]
     BusinessAndServicesHouseholdServicesKeyCuttingLockOpening,
 
-    /// <summary>Пошив / ремонт одежды / обуви</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/poshiv-remont-odezhdy-obuvi/")]
+    /// <summary>Refers to OLX's «Пошив / ремонт одежды / обуви» category.</summary>
+    [EnumDisplayName("Tailoring and repair of clothing and shoes")]
+    [EnumRoute("/uslugi/bytovye-uslugi/poshiv-remont-odezhdy-obuvi/")]
     BusinessAndServicesHouseholdServicesTailoringClothingShoeRepair,
 
-    /// <summary>Ремонт часов</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/remont-chasov/")]
+    /// <summary>Refers to OLX's «Ремонт часов» category.</summary>
+    [EnumDisplayName("Watch repair")]
+    [EnumRoute("/uslugi/bytovye-uslugi/remont-chasov/")]
     BusinessAndServicesHouseholdServicesWatchRepair,
 
-    /// <summary>Мастер на час</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/master-na-chas/")]
+    /// <summary>Refers to OLX's «Мастер на час» category.</summary>
+    [EnumDisplayName("Handyman")]
+    [EnumRoute("/uslugi/bytovye-uslugi/master-na-chas/")]
     BusinessAndServicesHouseholdServicesHandyman,
 
-    /// <summary>Другие бытовые услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/bytovye-uslugi/drugoe/")]
+    /// <summary>Refers to OLX's «Другие бытовые услуги» category.</summary>
+    [EnumDisplayName("Other household services")]
+    [EnumRoute("/uslugi/bytovye-uslugi/drugoe/")]
     BusinessAndServicesHouseholdServicesOtherHouseholdServices,
 
-    /// <summary>Услуги нянь / сиделок</summary>
-    [ContentSourceCategoryRoute("/uslugi/nyani-sidelki/")]
+    /// <summary>Refers to OLX's «Услуги нянь / сиделок» category.</summary>
+    [EnumDisplayName("Nanny and caregiver services")]
+    [EnumRoute("/uslugi/nyani-sidelki/")]
     BusinessAndServicesNannyCaregiverServices,
 
-    /// <summary>Продажа оборудования</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/")]
+    /// <summary>Refers to OLX's «Продажа оборудования» category.</summary>
+    [EnumDisplayName("Equipment for sale")]
+    [EnumRoute("/uslugi/oborudovanie/")]
     BusinessAndServicesEquipmentForSale,
 
-    /// <summary>Медицинское оборудование</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/medical_equipment/")]
+    /// <summary>Refers to OLX's «Медицинское оборудование» category.</summary>
+    [EnumDisplayName("Medical equipment")]
+    [EnumRoute("/uslugi/oborudovanie/medical_equipment/")]
     BusinessAndServicesEquipmentForSaleMedicalEquipment,
 
-    /// <summary>Ультразвуковое оборудование</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/medical_equipment/ultrasound_equipment/")]
+    /// <summary>Refers to OLX's «Ультразвуковое оборудование» category.</summary>
+    [EnumDisplayName("Ultrasound equipment")]
+    [EnumRoute("/uslugi/oborudovanie/medical_equipment/ultrasound_equipment/")]
     BusinessAndServicesEquipmentForSaleMedicalEquipmentUltrasoundEquipment,
 
-    /// <summary>Электрофорез</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/medical_equipment/electrophoresis/")]
+    /// <summary>Refers to OLX's «Электрофорез» category.</summary>
+    [EnumDisplayName("Electrophoresis")]
+    [EnumRoute("/uslugi/oborudovanie/medical_equipment/electrophoresis/")]
     BusinessAndServicesEquipmentForSaleMedicalEquipmentElectrophoresis,
 
-    /// <summary>Медицинские кровати</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/medical_equipment/medical_beds/")]
+    /// <summary>Refers to OLX's «Медицинские кровати» category.</summary>
+    [EnumDisplayName("Medical beds")]
+    [EnumRoute("/uslugi/oborudovanie/medical_equipment/medical_beds/")]
     BusinessAndServicesEquipmentForSaleMedicalEquipmentMedicalBeds,
 
-    /// <summary>Другое медицинское оборудование</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/medical_equipment/drugoe/")]
+    /// <summary>Refers to OLX's «Другое медицинское оборудование» category.</summary>
+    [EnumDisplayName("Other medical equipment")]
+    [EnumRoute("/uslugi/oborudovanie/medical_equipment/drugoe/")]
     BusinessAndServicesEquipmentForSaleMedicalEquipmentOtherMedicalEquipment,
 
-    /// <summary>Станки</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/stanki/")]
+    /// <summary>Refers to OLX's «Станки» category.</summary>
+    [EnumDisplayName("Machine tools")]
+    [EnumRoute("/uslugi/oborudovanie/stanki/")]
     BusinessAndServicesEquipmentForSaleMachineTools,
 
-    /// <summary>Генераторы и трансформаторы</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/generatory-transformatory/")]
+    /// <summary>Refers to OLX's «Генераторы и трансформаторы» category.</summary>
+    [EnumDisplayName("Generators and transformers")]
+    [EnumRoute("/uslugi/oborudovanie/generatory-transformatory/")]
     BusinessAndServicesEquipmentForSaleGeneratorsTransformers,
 
-    /// <summary>Компрессоры</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/kompressory/")]
+    /// <summary>Refers to OLX's «Компрессоры» category.</summary>
+    [EnumDisplayName("Compressors")]
+    [EnumRoute("/uslugi/oborudovanie/kompressory/")]
     BusinessAndServicesEquipmentForSaleCompressors,
 
-    /// <summary>Стеллажи и витрины</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/stellazhi-vitriny/")]
+    /// <summary>Refers to OLX's «Стеллажи и витрины» category.</summary>
+    [EnumDisplayName("Shelving and display cases")]
+    [EnumRoute("/uslugi/oborudovanie/stellazhi-vitriny/")]
     BusinessAndServicesEquipmentForSaleShelvingDisplays,
 
-    /// <summary>Пищевое оборудование</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/pishchevoe-oborudovanie/")]
+    /// <summary>Refers to OLX's «Пищевое оборудование» category.</summary>
+    [EnumDisplayName("Food equipment")]
+    [EnumRoute("/uslugi/oborudovanie/pishchevoe-oborudovanie/")]
     BusinessAndServicesEquipmentForSaleFoodEquipment,
 
-    /// <summary>Дробилки, измельчители</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/drobilki-izmelchiteli/")]
+    /// <summary>Refers to OLX's «Дробилки, измельчители» category.</summary>
+    [EnumDisplayName("Crushers and shredders")]
+    [EnumRoute("/uslugi/oborudovanie/drobilki-izmelchiteli/")]
     BusinessAndServicesEquipmentForSaleShreddersChippers,
 
-    /// <summary>Другое оборудование</summary>
-    [ContentSourceCategoryRoute("/uslugi/oborudovanie/drugoe/")]
+    /// <summary>Refers to OLX's «Другое оборудование» category.</summary>
+    [EnumDisplayName("Other equipment")]
+    [EnumRoute("/uslugi/oborudovanie/drugoe/")]
     BusinessAndServicesEquipmentForSaleOtherEquipment,
 
-    /// <summary>Продажа бизнеса</summary>
-    [ContentSourceCategoryRoute("/uslugi/prodazha-biznesa/")]
+    /// <summary>Refers to OLX's «Продажа бизнеса» category.</summary>
+    [EnumDisplayName("Businesses for sale")]
+    [EnumRoute("/uslugi/prodazha-biznesa/")]
     BusinessAndServicesBusinessForSale,
 
-    /// <summary>Сырьё / материалы</summary>
-    [ContentSourceCategoryRoute("/uslugi/syre-materialy/")]
+    /// <summary>Refers to OLX's «Сырьё / материалы» category.</summary>
+    [EnumDisplayName("Raw materials")]
+    [EnumRoute("/uslugi/syre-materialy/")]
     BusinessAndServicesRawMaterials,
 
-    /// <summary>Обслуживание / ремонт техники</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/")]
+    /// <summary>Refers to OLX's «Обслуживание / ремонт техники» category.</summary>
+    [EnumDisplayName("Appliance servicing and repair")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/")]
     BusinessAndServicesApplianceRepair,
 
-    /// <summary>Ремонт и установка спутникового ТВ</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/remont-i-ustanovka-sputnikovogo-tv/")]
+    /// <summary>Refers to OLX's «Ремонт и установка спутникового ТВ» category.</summary>
+    [EnumDisplayName("Satellite TV repair and installation")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/remont-i-ustanovka-sputnikovogo-tv/")]
     BusinessAndServicesApplianceRepairSatelliteTvRepairInstall,
 
-    /// <summary>Бытовая техника</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/bytovaya-tehnika/")]
+    /// <summary>Refers to OLX's «Бытовая техника» category.</summary>
+    [EnumDisplayName("Home appliances")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/bytovaya-tehnika/")]
     BusinessAndServicesApplianceRepairHomeAppliances,
 
-    /// <summary>Мобильные телефоны / планшеты</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/mobilnye-ustroystva-telefoniya/")]
+    /// <summary>Refers to OLX's «Мобильные телефоны / планшеты» category.</summary>
+    [EnumDisplayName("Mobile phones and tablets")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/mobilnye-ustroystva-telefoniya/")]
     BusinessAndServicesApplianceRepairMobilePhonesTablets,
 
-    /// <summary>Ноутбуки / компьютерная техника</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/kompyuternaya-tehnika-igrovye-pristavki/")]
+    /// <summary>Refers to OLX's «Ноутбуки / компьютерная техника» category.</summary>
+    [EnumDisplayName("Laptops and computer equipment")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/kompyuternaya-tehnika-igrovye-pristavki/")]
     BusinessAndServicesApplianceRepairLaptopsComputers,
 
-    /// <summary>Фото / видео / аудио техника</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/foto-video-audio-tehnika/")]
+    /// <summary>Refers to OLX's «Фото / видео / аудио техника» category.</summary>
+    [EnumDisplayName("Photo, video and audio equipment")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/foto-video-audio-tehnika/")]
     BusinessAndServicesApplianceRepairPhotoVideoAudioEquipment,
 
-    /// <summary>Климатическая техника</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/klimaticheskaya-tehnika/")]
+    /// <summary>Refers to OLX's «Климатическая техника» category.</summary>
+    [EnumDisplayName("Climate control equipment")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/klimaticheskaya-tehnika/")]
     BusinessAndServicesApplianceRepairClimateEquipment,
 
-    /// <summary>Ремонт другой техники</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/postavka-remont-obsluzhivanie-oborudovaniya/")]
+    /// <summary>Refers to OLX's «Ремонт другой техники» category.</summary>
+    [EnumDisplayName("Repair of other equipment")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/postavka-remont-obsluzhivanie-oborudovaniya/")]
     BusinessAndServicesApplianceRepairOtherEquipmentRepair,
 
-    /// <summary>Игровые приставки</summary>
-    [ContentSourceCategoryRoute("/uslugi/obsluzhivanie-remont-tehniki/igrovye-pristavki/")]
+    /// <summary>Refers to OLX's «Игровые приставки» category.</summary>
+    [EnumDisplayName("Game consoles")]
+    [EnumRoute("/uslugi/obsluzhivanie-remont-tehniki/igrovye-pristavki/")]
     BusinessAndServicesApplianceRepairGameConsoles,
 
-    /// <summary>Перевозки / аренда транспорта</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/")]
+    /// <summary>Refers to OLX's «Перевозки / аренда транспорта» category.</summary>
+    [EnumDisplayName("Transportation and vehicle rental")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/")]
     BusinessAndServicesTransportVehicleRental,
 
-    /// <summary>Прокат авто</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/prokat-avto/")]
+    /// <summary>Refers to OLX's «Прокат авто» category.</summary>
+    [EnumDisplayName("Car rental")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/prokat-avto/")]
     BusinessAndServicesTransportVehicleRentalCarRental,
 
-    /// <summary>Прокат спецтехники</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/prokat-spetstehniki/")]
+    /// <summary>Refers to OLX's «Прокат спецтехники» category.</summary>
+    [EnumDisplayName("Heavy equipment rental")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/prokat-spetstehniki/")]
     BusinessAndServicesTransportVehicleRentalSpecialMachineryRental,
 
-    /// <summary>Грузоперевозки</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/gruzoperevozki/")]
+    /// <summary>Refers to OLX's «Грузоперевозки» category.</summary>
+    [EnumDisplayName("Freight transportation")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/gruzoperevozki/")]
     BusinessAndServicesTransportVehicleRentalFreightTransport,
 
-    /// <summary>Пассажирские перевозки</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/passazhirskie-perevozki/")]
+    /// <summary>Refers to OLX's «Пассажирские перевозки» category.</summary>
+    [EnumDisplayName("Passenger transportation")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/passazhirskie-perevozki/")]
     BusinessAndServicesTransportVehicleRentalPassengerTransport,
 
-    /// <summary>Услуги эвакуатора</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/evakuator/")]
+    /// <summary>Refers to OLX's «Услуги эвакуатора» category.</summary>
+    [EnumDisplayName("Tow truck services")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/evakuator/")]
     BusinessAndServicesTransportVehicleRentalTowTruckServices,
 
-    /// <summary>Услуги грузчиков</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/gruzchiki/")]
+    /// <summary>Refers to OLX's «Услуги грузчиков» category.</summary>
+    [EnumDisplayName("Mover services")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/gruzchiki/")]
     BusinessAndServicesTransportVehicleRentalMoversServices,
 
-    /// <summary>Такси / трансфер</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/taksi-transfer/")]
+    /// <summary>Refers to OLX's «Такси / трансфер» category.</summary>
+    [EnumDisplayName("Taxi and transfer")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/taksi-transfer/")]
     BusinessAndServicesTransportVehicleRentalTaxiTransfer,
 
-    /// <summary>Трезвый водитель / перегон</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/trezviy-voditel-peregon/")]
+    /// <summary>Refers to OLX's «Трезвый водитель / перегон» category.</summary>
+    [EnumDisplayName("Designated driver and vehicle delivery")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/trezviy-voditel-peregon/")]
     BusinessAndServicesTransportVehicleRentalSoberDriverCarDelivery,
 
-    /// <summary>Другие транспортные услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/perevozki-arenda-transporta/drugoe/")]
+    /// <summary>Refers to OLX's «Другие транспортные услуги» category.</summary>
+    [EnumDisplayName("Other transport services")]
+    [EnumRoute("/uslugi/perevozki-arenda-transporta/drugoe/")]
     BusinessAndServicesTransportVehicleRentalOtherTransportServices,
 
-    /// <summary>Прокат товаров</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/")]
+    /// <summary>Refers to OLX's «Прокат товаров» category.</summary>
+    [EnumDisplayName("Goods rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/")]
     BusinessAndServicesGoodsRental,
 
-    /// <summary>Прокат инструментов и оборудования</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/instrument-oborudovaniye/")]
+    /// <summary>Refers to OLX's «Прокат инструментов и оборудования» category.</summary>
+    [EnumDisplayName("Tool and equipment rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/instrument-oborudovaniye/")]
     BusinessAndServicesGoodsRentalToolEquipmentRental,
 
-    /// <summary>Прокат одежды</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/odezhda/")]
+    /// <summary>Refers to OLX's «Прокат одежды» category.</summary>
+    [EnumDisplayName("Clothing rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/odezhda/")]
     BusinessAndServicesGoodsRentalClothingRental,
 
-    /// <summary>Прокат электроники</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/elektronika/")]
+    /// <summary>Refers to OLX's «Прокат электроники» category.</summary>
+    [EnumDisplayName("Electronics rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/elektronika/")]
     BusinessAndServicesGoodsRentalElectronicsRental,
 
-    /// <summary>Прокат товаров для мероприятий</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/tovary-dlya-meropriyatiy/")]
+    /// <summary>Refers to OLX's «Прокат товаров для мероприятий» category.</summary>
+    [EnumDisplayName("Event goods rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/tovary-dlya-meropriyatiy/")]
     BusinessAndServicesGoodsRentalEventGoodsRental,
 
-    /// <summary>Прокат прочих товаров</summary>
-    [ContentSourceCategoryRoute("/uslugi/prokat-tovarov/drugoe/")]
+    /// <summary>Refers to OLX's «Прокат прочих товаров» category.</summary>
+    [EnumDisplayName("Other goods rental")]
+    [EnumRoute("/uslugi/prokat-tovarov/drugoe/")]
     BusinessAndServicesGoodsRentalOtherGoodsRental,
 
-    /// <summary>Строительство / ремонт / отделка</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/")]
+    /// <summary>Refers to OLX's «Строительство / ремонт / отделка» category.</summary>
+    [EnumDisplayName("Construction, repair and finishing")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/")]
     BusinessAndServicesConstructionRepairFinishing,
 
-    /// <summary>Cтроительные услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/")]
+    /// <summary>Refers to OLX's «Cтроительные услуги» category.</summary>
+    [EnumDisplayName("Construction services")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServices,
 
-    /// <summary>Строительство под ключ</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/pod-klyuch/")]
+    /// <summary>Refers to OLX's «Строительство под ключ» category.</summary>
+    [EnumDisplayName("Turnkey construction")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/pod-klyuch/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesTurnkeyConstruction,
 
-    /// <summary>Стяжка пола</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/styazhka-pola/")]
+    /// <summary>Refers to OLX's «Стяжка пола» category.</summary>
+    [EnumDisplayName("Floor screed")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/styazhka-pola/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesFloorScreed,
 
-    /// <summary>Сварочные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/svarochnye-raboty/")]
+    /// <summary>Refers to OLX's «Сварочные работы» category.</summary>
+    [EnumDisplayName("Welding work")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/svarochnye-raboty/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesWeldingWorks,
 
-    /// <summary>Земляные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/zemlyanye-raboty/")]
+    /// <summary>Refers to OLX's «Земляные работы» category.</summary>
+    [EnumDisplayName("Earthworks")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/zemlyanye-raboty/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesEarthworks,
 
-    /// <summary>Кровельные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/krovelnye-raboty/")]
+    /// <summary>Refers to OLX's «Кровельные работы» category.</summary>
+    [EnumDisplayName("Roofing work")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/krovelnye-raboty/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesRoofing,
 
-    /// <summary>Алмазное бурение / резка</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/almaznoe-burenie-rezka/")]
+    /// <summary>Refers to OLX's «Алмазное бурение / резка» category.</summary>
+    [EnumDisplayName("Diamond drilling and cutting")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/almaznoe-burenie-rezka/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesDiamondDrillingCutting,
 
-    /// <summary>Фундаментные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/fundamentnye-raboty/")]
+    /// <summary>Refers to OLX's «Фундаментные работы» category.</summary>
+    [EnumDisplayName("Foundation work")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/fundamentnye-raboty/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesFoundationWorks,
 
-    /// <summary>Асфальтирование</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/asfaltirovanie/")]
+    /// <summary>Refers to OLX's «Асфальтирование» category.</summary>
+    [EnumDisplayName("Asphalting")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/asfaltirovanie/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesAsphalting,
 
-    /// <summary>Кладочные работы</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/kladochnye-raboty/")]
+    /// <summary>Refers to OLX's «Кладочные работы» category.</summary>
+    [EnumDisplayName("Masonry work")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/kladochnye-raboty/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesMasonry,
 
-    /// <summary>Другие строительные услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/drugoe_1/")]
+    /// <summary>Refers to OLX's «Другие строительные услуги» category.</summary>
+    [EnumDisplayName("Other construction services")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/stroitelnye-uslugi/drugoe_1/")]
     BusinessAndServicesConstructionRepairFinishingConstructionServicesOtherConstructionServices,
 
-    /// <summary>Архитектура / дизайн</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/dizayn-arhitektura/")]
+    /// <summary>Refers to OLX's «Архитектура / дизайн» category.</summary>
+    [EnumDisplayName("Architecture and design")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/dizayn-arhitektura/")]
     BusinessAndServicesConstructionRepairFinishingArchitectureDesign,
 
-    /// <summary>Отделка / ремонт</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/otdelka-remont/")]
+    /// <summary>Refers to OLX's «Отделка / ремонт» category.</summary>
+    [EnumDisplayName("Finishing and renovation")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/otdelka-remont/")]
     BusinessAndServicesConstructionRepairFinishingFinishingRenovation,
 
-    /// <summary>Изготовление / монтаж окон, дверей, балконов</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/okna-dveri-balkony/")]
+    /// <summary>Refers to OLX's «Изготовление / монтаж окон, дверей, балконов» category.</summary>
+    [EnumDisplayName("Manufacture and installation of windows, doors and balconies")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/okna-dveri-balkony/")]
     BusinessAndServicesConstructionRepairFinishingWindowsDoorsBalconiesInstall,
 
-    /// <summary>Сантехника / коммуникации / отопление</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/santehnika-kommunikatsii/")]
+    /// <summary>Refers to OLX's «Сантехника / коммуникации / отопление» category.</summary>
+    [EnumDisplayName("Plumbing, utilities and heating")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/santehnika-kommunikatsii/")]
     BusinessAndServicesConstructionRepairFinishingPlumbingUtilitiesHeating,
 
-    /// <summary>Вентиляция / кондиционирование</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/ventilyatsiya-konditsionirovanie/")]
+    /// <summary>Refers to OLX's «Вентиляция / кондиционирование» category.</summary>
+    [EnumDisplayName("Ventilation and air conditioning")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/ventilyatsiya-konditsionirovanie/")]
     BusinessAndServicesConstructionRepairFinishingVentilationAirConditioning,
 
-    /// <summary>Электрика / электромонтаж</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/elektrika/")]
+    /// <summary>Refers to OLX's «Электрика / электромонтаж» category.</summary>
+    [EnumDisplayName("Electrical work and installation")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/elektrika/")]
     BusinessAndServicesConstructionRepairFinishingElectricalInstallation,
 
-    /// <summary>Готовые конструкции</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/gotovye-konstruktsii/")]
+    /// <summary>Refers to OLX's «Готовые конструкции» category.</summary>
+    [EnumDisplayName("Ready-made structures")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/gotovye-konstruktsii/")]
     BusinessAndServicesConstructionRepairFinishingReadyStructures,
 
-    /// <summary>Другие услуги строительства и ремонта</summary>
-    [ContentSourceCategoryRoute("/uslugi/stroitelstvo-otdelka-remont/drugoe/")]
+    /// <summary>Refers to OLX's «Другие услуги строительства и ремонта» category.</summary>
+    [EnumDisplayName("Other construction and repair services")]
+    [EnumRoute("/uslugi/stroitelstvo-otdelka-remont/drugoe/")]
     BusinessAndServicesConstructionRepairFinishingOtherConstructionRepairServices,
 
-    /// <summary>Деловые услуги / маркетинг</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/")]
+    /// <summary>Refers to OLX's «Деловые услуги / маркетинг» category.</summary>
+    [EnumDisplayName("Business services and marketing")]
+    [EnumRoute("/uslugi/delovye-uslugi/")]
     BusinessAndServicesBusinessServicesMarketing,
 
-    /// <summary>Создание сайтов / автоматизация</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/sozdanie-saytov-avtomatizatsiya/")]
+    /// <summary>Refers to OLX's «Создание сайтов / автоматизация» category.</summary>
+    [EnumDisplayName("Website creation and automation")]
+    [EnumRoute("/uslugi/delovye-uslugi/sozdanie-saytov-avtomatizatsiya/")]
     BusinessAndServicesBusinessServicesMarketingWebsitesAutomation,
 
-    /// <summary>Полиграфия / дизайн / печать</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/poligrafiya-dizayn-pechat/")]
+    /// <summary>Refers to OLX's «Полиграфия / дизайн / печать» category.</summary>
+    [EnumDisplayName("Print production, design and printing")]
+    [EnumRoute("/uslugi/delovye-uslugi/poligrafiya-dizayn-pechat/")]
     BusinessAndServicesBusinessServicesMarketingPrintingDesign,
 
-    /// <summary>Наружная реклама / вывески</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/naruzhnaya-reklama-vyveski/")]
+    /// <summary>Refers to OLX's «Наружная реклама / вывески» category.</summary>
+    [EnumDisplayName("Outdoor advertising and signs")]
+    [EnumRoute("/uslugi/delovye-uslugi/naruzhnaya-reklama-vyveski/")]
     BusinessAndServicesBusinessServicesMarketingOutdoorAdvertisingSigns,
 
-    /// <summary>Маркетинговые услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/marketing/")]
+    /// <summary>Refers to OLX's «Маркетинговые услуги» category.</summary>
+    [EnumDisplayName("Marketing services")]
+    [EnumRoute("/uslugi/delovye-uslugi/marketing/")]
     BusinessAndServicesBusinessServicesMarketingMarketingServices,
 
-    /// <summary>Другие деловые услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/delovye-uslugi/drugoe/")]
+    /// <summary>Refers to OLX's «Другие деловые услуги» category.</summary>
+    [EnumDisplayName("Other business services")]
+    [EnumRoute("/uslugi/delovye-uslugi/drugoe/")]
     BusinessAndServicesBusinessServicesMarketingOtherBusinessServices,
 
-    /// <summary>Образование / курсы / репетиторство / спорт</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/")]
+    /// <summary>Refers to OLX's «Образование / курсы / репетиторство / спорт» category.</summary>
+    [EnumDisplayName("Education, courses, tutoring and sports")]
+    [EnumRoute("/uslugi/obrazovanie/")]
     BusinessAndServicesEducationCoursesTutoringSport,
 
-    /// <summary>Языковые курсы</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/yazykovye-kursy/")]
+    /// <summary>Refers to OLX's «Языковые курсы» category.</summary>
+    [EnumDisplayName("Language courses")]
+    [EnumRoute("/uslugi/obrazovanie/yazykovye-kursy/")]
     BusinessAndServicesEducationCoursesTutoringSportLanguageCourses,
 
-    /// <summary>Репетиторы</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/repetitory/")]
+    /// <summary>Refers to OLX's «Репетиторы» category.</summary>
+    [EnumDisplayName("Tutors")]
+    [EnumRoute("/uslugi/obrazovanie/repetitory/")]
     BusinessAndServicesEducationCoursesTutoringSportTutors,
 
-    /// <summary>IT курсы</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/it-kursy/")]
+    /// <summary>Refers to OLX's «IT курсы» category.</summary>
+    [EnumDisplayName("IT courses")]
+    [EnumRoute("/uslugi/obrazovanie/it-kursy/")]
     BusinessAndServicesEducationCoursesTutoringSportItCourses,
 
-    /// <summary>Уроки музыки</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/uroki-muzyki/")]
+    /// <summary>Refers to OLX's «Уроки музыки» category.</summary>
+    [EnumDisplayName("Music lessons")]
+    [EnumRoute("/uslugi/obrazovanie/uroki-muzyki/")]
     BusinessAndServicesEducationCoursesTutoringSportMusicLessons,
 
-    /// <summary>Спортивные секции / танцы</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/sportivnye-sektsii-tantsy/")]
+    /// <summary>Refers to OLX's «Спортивные секции / танцы» category.</summary>
+    [EnumDisplayName("Sports clubs and dance")]
+    [EnumRoute("/uslugi/obrazovanie/sportivnye-sektsii-tantsy/")]
     BusinessAndServicesEducationCoursesTutoringSportSportsClassesDance,
 
-    /// <summary>Автошколы / автоинструкторы</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/avtoshkoly-avtoinstruktory/")]
+    /// <summary>Refers to OLX's «Автошколы / автоинструкторы» category.</summary>
+    [EnumDisplayName("Driving schools and instructors")]
+    [EnumRoute("/uslugi/obrazovanie/avtoshkoly-avtoinstruktory/")]
     BusinessAndServicesEducationCoursesTutoringSportDrivingSchoolsInstructors,
 
-    /// <summary>Другие услуги образования</summary>
-    [ContentSourceCategoryRoute("/uslugi/obrazovanie/drugoe/")]
+    /// <summary>Refers to OLX's «Другие услуги образования» category.</summary>
+    [EnumDisplayName("Other education services")]
+    [EnumRoute("/uslugi/obrazovanie/drugoe/")]
     BusinessAndServicesEducationCoursesTutoringSportOtherEducationServices,
 
-    /// <summary>Бухгалтерские / финансовые услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/finansovye-uslugi/")]
+    /// <summary>Refers to OLX's «Бухгалтерские / финансовые услуги» category.</summary>
+    [EnumDisplayName("Accounting and financial services")]
+    [EnumRoute("/uslugi/finansovye-uslugi/")]
     BusinessAndServicesAccountingFinancialServices,
 
-    /// <summary>Услуги для животных</summary>
-    [ContentSourceCategoryRoute("/uslugi/uslugi-dlya-zhivotnyh/")]
+    /// <summary>Refers to OLX's «Услуги для животных» category.</summary>
+    [EnumDisplayName("Pet services")]
+    [EnumRoute("/uslugi/uslugi-dlya-zhivotnyh/")]
     BusinessAndServicesPetServices,
 
-    /// <summary>Услуги перевода / набор текста</summary>
-    [ContentSourceCategoryRoute("/uslugi/uslugi-perevodchikov-nabor-teksta/")]
+    /// <summary>Refers to OLX's «Услуги перевода / набор текста» category.</summary>
+    [EnumDisplayName("Translation and typing services")]
+    [EnumRoute("/uslugi/uslugi-perevodchikov-nabor-teksta/")]
     BusinessAndServicesTranslationTypingServices,
 
-    /// <summary>Организация мероприятий / фото / видео</summary>
-    [ContentSourceCategoryRoute("/uslugi/razvlechenie-foto-video/")]
+    /// <summary>Refers to OLX's «Организация мероприятий / фото / видео» category.</summary>
+    [EnumDisplayName("Event organization, photo and video")]
+    [EnumRoute("/uslugi/razvlechenie-foto-video/")]
     BusinessAndServicesEventsPhotoVideo,
 
-    /// <summary>Организация мероприятий</summary>
-    [ContentSourceCategoryRoute("/uslugi/razvlechenie-foto-video/organizatsiya-meropriyatiy/")]
+    /// <summary>Refers to OLX's «Организация мероприятий» category.</summary>
+    [EnumDisplayName("Event organization")]
+    [EnumRoute("/uslugi/razvlechenie-foto-video/organizatsiya-meropriyatiy/")]
     BusinessAndServicesEventsPhotoVideoEventOrganization,
 
-    /// <summary>Фото / видео услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/razvlechenie-foto-video/foto-video/")]
+    /// <summary>Refers to OLX's «Фото / видео услуги» category.</summary>
+    [EnumDisplayName("Photo and video services")]
+    [EnumRoute("/uslugi/razvlechenie-foto-video/foto-video/")]
     BusinessAndServicesEventsPhotoVideoPhotoVideoServices,
 
-    /// <summary>Кулинарные услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/razvlechenie-foto-video/kulinarnye-uslugi/")]
+    /// <summary>Refers to OLX's «Кулинарные услуги» category.</summary>
+    [EnumDisplayName("Culinary services")]
+    [EnumRoute("/uslugi/razvlechenie-foto-video/kulinarnye-uslugi/")]
     BusinessAndServicesEventsPhotoVideoCookingServices,
 
-    /// <summary>Другие услуги для мероприятий</summary>
-    [ContentSourceCategoryRoute("/uslugi/razvlechenie-foto-video/drugoe/")]
+    /// <summary>Refers to OLX's «Другие услуги для мероприятий» category.</summary>
+    [EnumDisplayName("Other event services")]
+    [EnumRoute("/uslugi/razvlechenie-foto-video/drugoe/")]
     BusinessAndServicesEventsPhotoVideoOtherEventServices,
 
-    /// <summary>Туризм</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/")]
+    /// <summary>Refers to OLX's «Туризм» category.</summary>
+    [EnumDisplayName("Tourism")]
+    [EnumRoute("/uslugi/turizm/")]
     BusinessAndServicesTourism,
 
-    /// <summary>Горящий туры / Тур пакет</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/goryashchiy-tury-pakety/")]
+    /// <summary>Refers to OLX's «Горящий туры / Тур пакет» category.</summary>
+    [EnumDisplayName("Last-minute tours and tour packages")]
+    [EnumRoute("/uslugi/turizm/goryashchiy-tury-pakety/")]
     BusinessAndServicesTourismLastMinuteToursPackages,
 
-    /// <summary>Внутренний туризм</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/vnutrenniy-turizm/")]
+    /// <summary>Refers to OLX's «Внутренний туризм» category.</summary>
+    [EnumDisplayName("Domestic tourism")]
+    [EnumRoute("/uslugi/turizm/vnutrenniy-turizm/")]
     BusinessAndServicesTourismDomesticTourism,
 
-    /// <summary>Оформление виз / иммиграция</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/vizy-immigratsiya/")]
+    /// <summary>Refers to OLX's «Оформление виз / иммиграция» category.</summary>
+    [EnumDisplayName("Visa processing and immigration")]
+    [EnumRoute("/uslugi/turizm/vizy-immigratsiya/")]
     BusinessAndServicesTourismVisaImmigrationServices,
 
-    /// <summary>Гиды / экскурсоводы</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/gidy-ekskursovody/")]
+    /// <summary>Refers to OLX's «Гиды / экскурсоводы» category.</summary>
+    [EnumDisplayName("Guides and tour guides")]
+    [EnumRoute("/uslugi/turizm/gidy-ekskursovody/")]
     BusinessAndServicesTourismTourGuides,
 
-    /// <summary>Паломничество</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/palomnichestvo/")]
+    /// <summary>Refers to OLX's «Паломничество» category.</summary>
+    [EnumDisplayName("Pilgrimage")]
+    [EnumRoute("/uslugi/turizm/palomnichestvo/")]
     BusinessAndServicesTourismPilgrimage,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/uslugi/turizm/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/uslugi/turizm/drugoe/")]
     BusinessAndServicesTourismOther,
 
-    /// <summary>Юридические услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/yuridicheskie-uslugi/")]
+    /// <summary>Refers to OLX's «Юридические услуги» category.</summary>
+    [EnumDisplayName("Legal services")]
+    [EnumRoute("/uslugi/yuridicheskie-uslugi/")]
     BusinessAndServicesLegalServices,
 
-    /// <summary>Доставка еды</summary>
-    [ContentSourceCategoryRoute("/uslugi/dostavka-edy/")]
+    /// <summary>Refers to OLX's «Доставка еды» category.</summary>
+    [EnumDisplayName("Food delivery")]
+    [EnumRoute("/uslugi/dostavka-edy/")]
     BusinessAndServicesFoodDelivery,
 
-    /// <summary>Спортивные комплексы</summary>
-    [ContentSourceCategoryRoute("/uslugi/sportivnye-kompleksy/")]
+    /// <summary>Refers to OLX's «Спортивные комплексы» category.</summary>
+    [EnumDisplayName("Sports complexes")]
+    [EnumRoute("/uslugi/sportivnye-kompleksy/")]
     BusinessAndServicesSportsComplexes,
 
-    /// <summary>Прочие услуги</summary>
-    [ContentSourceCategoryRoute("/uslugi/prochie-usligi/")]
+    /// <summary>Refers to OLX's «Прочие услуги» category.</summary>
+    [EnumDisplayName("Other services")]
+    [EnumRoute("/uslugi/prochie-usligi/")]
     BusinessAndServicesOtherServices,
 
-    /// <summary>Детский мир</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/")]
+    /// <summary>Refers to OLX's «Детский мир» category.</summary>
+    [EnumDisplayName("Children's world")]
+    [EnumRoute("/detskiy-mir/")]
     KidsWorld,
 
-    /// <summary>Детская одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/")]
+    /// <summary>Refers to OLX's «Детская одежда» category.</summary>
+    [EnumDisplayName("Children's clothing")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/")]
     KidsWorldKidsClothing,
 
-    /// <summary>Одежда для мальчиков</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/")]
+    /// <summary>Refers to OLX's «Одежда для мальчиков» category.</summary>
+    [EnumDisplayName("Boys' clothing")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/")]
     KidsWorldKidsClothingBoysClothing,
 
-    /// <summary>Верхняя одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/outerwear/")]
+    /// <summary>Refers to OLX's «Верхняя одежда» category.</summary>
+    [EnumDisplayName("Outerwear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/outerwear/")]
     KidsWorldKidsClothingBoysClothingOuterwear,
 
-    /// <summary>Брюки и шорты</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/trousers_and_shorts/")]
+    /// <summary>Refers to OLX's «Брюки и шорты» category.</summary>
+    [EnumDisplayName("Trousers and shorts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/trousers_and_shorts/")]
     KidsWorldKidsClothingBoysClothingTrousersAndShorts,
 
-    /// <summary>Комбинезоны</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/jumpsuit/")]
+    /// <summary>Refers to OLX's «Комбинезоны» category.</summary>
+    [EnumDisplayName("Jumpsuits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/jumpsuit/")]
     KidsWorldKidsClothingBoysClothingJumpsuits,
 
-    /// <summary>Свитеры и толстовки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/sweaters_and_hoodies/")]
+    /// <summary>Refers to OLX's «Свитеры и толстовки» category.</summary>
+    [EnumDisplayName("Sweaters and sweatshirts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/sweaters_and_hoodies/")]
     KidsWorldKidsClothingBoysClothingSweatersHoodies,
 
-    /// <summary>Футболки и майки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/t-shirts/")]
+    /// <summary>Refers to OLX's «Футболки и майки» category.</summary>
+    [EnumDisplayName("T-shirts and tank tops")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/t-shirts/")]
     KidsWorldKidsClothingBoysClothingTShirtsTankTops,
 
-    /// <summary>Рубашки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/shirts/")]
+    /// <summary>Refers to OLX's «Рубашки» category.</summary>
+    [EnumDisplayName("Shirts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/shirts/")]
     KidsWorldKidsClothingBoysClothingShirts,
 
-    /// <summary>Пиджаки и костюмы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/jackets_and_suits/")]
+    /// <summary>Refers to OLX's «Пиджаки и костюмы» category.</summary>
+    [EnumDisplayName("Blazers and suits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/jackets_and_suits/")]
     KidsWorldKidsClothingBoysClothingBlazersSuits,
 
-    /// <summary>Белье и домашняя одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/linen_and_home_clothes/")]
+    /// <summary>Refers to OLX's «Белье и домашняя одежда» category.</summary>
+    [EnumDisplayName("Underwear and loungewear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/linen_and_home_clothes/")]
     KidsWorldKidsClothingBoysClothingUnderwearLoungewear,
 
-    /// <summary>Пляжная одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/beachwear/")]
+    /// <summary>Refers to OLX's «Пляжная одежда» category.</summary>
+    [EnumDisplayName("Beachwear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/beachwear/")]
     KidsWorldKidsClothingBoysClothingBeachwear,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/accessories/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/accessories/")]
     KidsWorldKidsClothingBoysClothingAccessories,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/other/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-malchikov/other/")]
     KidsWorldKidsClothingBoysClothingOther,
 
-    /// <summary>Одежда для девочек</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/")]
+    /// <summary>Refers to OLX's «Одежда для девочек» category.</summary>
+    [EnumDisplayName("Girls' clothing")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/")]
     KidsWorldKidsClothingGirlsClothing,
 
-    /// <summary>Верхняя одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/outerwear_kids_girls/")]
+    /// <summary>Refers to OLX's «Верхняя одежда» category.</summary>
+    [EnumDisplayName("Outerwear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/outerwear_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingOuterwear,
 
-    /// <summary>Платья и юбки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/dresses_and_trousers_kids_girls/")]
+    /// <summary>Refers to OLX's «Платья и юбки» category.</summary>
+    [EnumDisplayName("Dresses and skirts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/dresses_and_trousers_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingDressesSkirts,
 
-    /// <summary>Брюки и шорты</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/trousers_and_shortskids_girls/")]
+    /// <summary>Refers to OLX's «Брюки и шорты» category.</summary>
+    [EnumDisplayName("Trousers and shorts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/trousers_and_shortskids_girls/")]
     KidsWorldKidsClothingGirlsClothingTrousersAndShorts,
 
-    /// <summary>Комбинезоны</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/jumpsuit_kids_girls/")]
+    /// <summary>Refers to OLX's «Комбинезоны» category.</summary>
+    [EnumDisplayName("Jumpsuits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/jumpsuit_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingJumpsuits,
 
-    /// <summary>Свитеры и толстовки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/sweaters_and_hoodies_kids_girls/")]
+    /// <summary>Refers to OLX's «Свитеры и толстовки» category.</summary>
+    [EnumDisplayName("Sweaters and sweatshirts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/sweaters_and_hoodies_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingSweatersHoodies,
 
-    /// <summary>Футболки и топы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/t-shirts_kids_girls/")]
+    /// <summary>Refers to OLX's «Футболки и топы» category.</summary>
+    [EnumDisplayName("T-shirts and tops")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/t-shirts_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingTShirtsTops,
 
-    /// <summary>Блузки и рубашки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/blouses_and_shirts_kids_girls/")]
+    /// <summary>Refers to OLX's «Блузки и рубашки» category.</summary>
+    [EnumDisplayName("Blouses and shirts")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/blouses_and_shirts_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingBlousesShirts,
 
-    /// <summary>Пиджаки и костюмы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/jackets_and_suits_kids_girls/")]
+    /// <summary>Refers to OLX's «Пиджаки и костюмы» category.</summary>
+    [EnumDisplayName("Blazers and suits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/jackets_and_suits_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingBlazersSuits,
 
-    /// <summary>Бельё и домашняя одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/underwear_and_home_clothes_kids_girls/")]
+    /// <summary>Refers to OLX's «Бельё и домашняя одежда» category.</summary>
+    [EnumDisplayName("Underwear and loungewear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/underwear_and_home_clothes_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingUnderwearAndLoungewear,
 
-    /// <summary>Пляжная одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/beachwear_kids_girls/")]
+    /// <summary>Refers to OLX's «Пляжная одежда» category.</summary>
+    [EnumDisplayName("Beachwear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/beachwear_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingBeachwear,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/accessories_kids_girls/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/accessories_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingAccessories,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/other_kids_girls/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-devochek/other_kids_girls/")]
     KidsWorldKidsClothingGirlsClothingOther,
 
-    /// <summary>Одежда для новорожденных</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/")]
+    /// <summary>Refers to OLX's «Одежда для новорожденных» category.</summary>
+    [EnumDisplayName("Newborn clothing")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/")]
     KidsWorldKidsClothingNewbornClothing,
 
-    /// <summary>Комбинезоны</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/jumpsuit_kids_newborns/")]
+    /// <summary>Refers to OLX's «Комбинезоны» category.</summary>
+    [EnumDisplayName("Jumpsuits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/jumpsuit_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingJumpsuits,
 
-    /// <summary>Комплекты</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/sets_kids_newborns/")]
+    /// <summary>Refers to OLX's «Комплекты» category.</summary>
+    [EnumDisplayName("Sets")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/sets_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingSets,
 
-    /// <summary>Слипы и боди</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/slips_and_bodysuits/")]
+    /// <summary>Refers to OLX's «Слипы и боди» category.</summary>
+    [EnumDisplayName("Sleepsuits and bodysuits")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/slips_and_bodysuits/")]
     KidsWorldKidsClothingNewbornClothingSleepsuitsBodysuits,
 
-    /// <summary>Верхняя одежда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/outerwear_kids_newborns/")]
+    /// <summary>Refers to OLX's «Верхняя одежда» category.</summary>
+    [EnumDisplayName("Outerwear")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/outerwear_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingOuterwear,
 
-    /// <summary>Конверт на выписку</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/envelope_kids_newborns/")]
+    /// <summary>Refers to OLX's «Конверт на выписку» category.</summary>
+    [EnumDisplayName("Hospital discharge swaddles")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/envelope_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingNewbornSwaddleEnvelopes,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/accessories_kids_newborns/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/accessories_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingAccessories,
 
-    /// <summary>Сапоги</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/boots_kids_newborns/")]
+    /// <summary>Refers to OLX's «Сапоги» category.</summary>
+    [EnumDisplayName("Boots")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/boots_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingHighBoots,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/other_kids_newborns/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-odezhda/odezhda-dlya-novorozhdennyh/other_kids_newborns/")]
     KidsWorldKidsClothingNewbornClothingOther,
 
-    /// <summary>Детская обувь</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/")]
+    /// <summary>Refers to OLX's «Детская обувь» category.</summary>
+    [EnumDisplayName("Children's shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/")]
     KidsWorldKidsShoes,
 
-    /// <summary>Обувь для девочек</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/")]
+    /// <summary>Refers to OLX's «Обувь для девочек» category.</summary>
+    [EnumDisplayName("Girls' shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/")]
     KidsWorldKidsShoesGirlsShoes,
 
-    /// <summary>Кроссовки и кеды</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sneakers_kids_girls/")]
+    /// <summary>Refers to OLX's «Кроссовки и кеды» category.</summary>
+    [EnumDisplayName("Sneakers and canvas shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sneakers_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesSneakers,
 
-    /// <summary>Сапоги и ботинки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/boots_kids_girls/")]
+    /// <summary>Refers to OLX's «Сапоги и ботинки» category.</summary>
+    [EnumDisplayName("Boots and ankle boots")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/boots_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesBootsAndAnkleBoots,
 
-    /// <summary>Туфли и босоножки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/shoes_kids_girls/")]
+    /// <summary>Refers to OLX's «Туфли и босоножки» category.</summary>
+    [EnumDisplayName("Shoes and sandals")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/shoes_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesShoesAndSandals,
 
-    /// <summary>Сандалии и сланцы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sandals_kids_girls/")]
+    /// <summary>Refers to OLX's «Сандалии и сланцы» category.</summary>
+    [EnumDisplayName("Sandals and flip-flops")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sandals_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesSandalsFlipFlops,
 
-    /// <summary>Спортивная обувь</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sport_shoes_kids_girls/")]
+    /// <summary>Refers to OLX's «Спортивная обувь» category.</summary>
+    [EnumDisplayName("Sports shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/sport_shoes_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesSportsShoes,
 
-    /// <summary>Домашняя обувь</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/home_shoes_kids_girls/")]
+    /// <summary>Refers to OLX's «Домашняя обувь» category.</summary>
+    [EnumDisplayName("House shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/home_shoes_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesHomeFootwear,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/other_shoes_kids_girls/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-devochek/other_shoes_kids_girls/")]
     KidsWorldKidsShoesGirlsShoesOther,
 
-    /// <summary>Обувь для мальчиков</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/")]
+    /// <summary>Refers to OLX's «Обувь для мальчиков» category.</summary>
+    [EnumDisplayName("Boys' shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/")]
     KidsWorldKidsShoesBoysShoes,
 
-    /// <summary>Сапоги</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/boots_kids_boys/")]
+    /// <summary>Refers to OLX's «Сапоги» category.</summary>
+    [EnumDisplayName("Boots")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/boots_kids_boys/")]
     KidsWorldKidsShoesBoysShoesHighBoots,
 
-    /// <summary>Ботинки и туфли</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/shoes_kids_boys/")]
+    /// <summary>Refers to OLX's «Ботинки и туфли» category.</summary>
+    [EnumDisplayName("Ankle boots and shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/shoes_kids_boys/")]
     KidsWorldKidsShoesBoysShoesShoesAndBoots,
 
-    /// <summary>Кроссовки и кеды</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sneakers_kids_boys/")]
+    /// <summary>Refers to OLX's «Кроссовки и кеды» category.</summary>
+    [EnumDisplayName("Sneakers and canvas shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sneakers_kids_boys/")]
     KidsWorldKidsShoesBoysShoesSneakers,
 
-    /// <summary>Сандалии и сланцы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sandals_kids_boys/")]
+    /// <summary>Refers to OLX's «Сандалии и сланцы» category.</summary>
+    [EnumDisplayName("Sandals and flip-flops")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sandals_kids_boys/")]
     KidsWorldKidsShoesBoysShoesSandalsFlipFlops,
 
-    /// <summary>Спортивная обувь</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sport_shoes_kids_boys/")]
+    /// <summary>Refers to OLX's «Спортивная обувь» category.</summary>
+    [EnumDisplayName("Sports shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/sport_shoes_kids_boys/")]
     KidsWorldKidsShoesBoysShoesSportsShoes,
 
-    /// <summary>Домашняя обувь</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/home_shoes_kids_boys/")]
+    /// <summary>Refers to OLX's «Домашняя обувь» category.</summary>
+    [EnumDisplayName("House shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/home_shoes_kids_boys/")]
     KidsWorldKidsShoesBoysShoesHomeFootwear,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/other_shoes_kids_boys/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malchikov/other_shoes_kids_boys/")]
     KidsWorldKidsShoesBoysShoesOther,
 
-    /// <summary>Обувь для малышей</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/")]
+    /// <summary>Refers to OLX's «Обувь для малышей» category.</summary>
+    [EnumDisplayName("Baby shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/")]
     KidsWorldKidsShoesBabyShoes,
 
-    /// <summary>Сапоги</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/boots_kids_baby/")]
+    /// <summary>Refers to OLX's «Сапоги» category.</summary>
+    [EnumDisplayName("Boots")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/boots_kids_baby/")]
     KidsWorldKidsShoesBabyShoesHighBoots,
 
-    /// <summary>Ботинки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/shoes_kids_baby/")]
+    /// <summary>Refers to OLX's «Ботинки» category.</summary>
+    [EnumDisplayName("Ankle boots")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/shoes_kids_baby/")]
     KidsWorldKidsShoesBabyShoesBoots,
 
-    /// <summary>Сандалии и сланцы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/sandals_kids_baby/")]
+    /// <summary>Refers to OLX's «Сандалии и сланцы» category.</summary>
+    [EnumDisplayName("Sandals and flip-flops")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/sandals_kids_baby/")]
     KidsWorldKidsShoesBabyShoesSandalsFlipFlops,
 
-    /// <summary>Кроссовки и кеды для малышей</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/sneakers_kids_baby_shoes/")]
+    /// <summary>Refers to OLX's «Кроссовки и кеды для малышей» category.</summary>
+    [EnumDisplayName("Baby sneakers and canvas shoes")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/sneakers_kids_baby_shoes/")]
     KidsWorldKidsShoesBabyShoesBabySneakers,
 
-    /// <summary>Пинетки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/pinets_kids_baby/")]
+    /// <summary>Refers to OLX's «Пинетки» category.</summary>
+    [EnumDisplayName("Booties")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/pinets_kids_baby/")]
     KidsWorldKidsShoesBabyShoesBabyBooties,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/others_kids_baby_shoes/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-obuv/obuv-dlya-malyshey/others_kids_baby_shoes/")]
     KidsWorldKidsShoesBabyShoesOther,
 
-    /// <summary>Детские коляски</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/")]
+    /// <summary>Refers to OLX's «Детские коляски» category.</summary>
+    [EnumDisplayName("Children's strollers")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/")]
     KidsWorldStrollers,
 
-    /// <summary>Обычные коляски</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/simple_strollers/")]
+    /// <summary>Refers to OLX's «Обычные коляски» category.</summary>
+    [EnumDisplayName("Regular strollers")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/simple_strollers/")]
     KidsWorldStrollersRegularStrollers,
 
-    /// <summary>Коляски-трансформеры</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/transformer_strollers/")]
+    /// <summary>Refers to OLX's «Коляски-трансформеры» category.</summary>
+    [EnumDisplayName("Convertible strollers")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/transformer_strollers/")]
     KidsWorldStrollersConvertibleStrollers,
 
-    /// <summary>Коляски-люльки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/basinnet_strollers/")]
+    /// <summary>Refers to OLX's «Коляски-люльки» category.</summary>
+    [EnumDisplayName("Pram strollers")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/basinnet_strollers/")]
     KidsWorldStrollersPramStrollers,
 
-    /// <summary>Коляски для двойни</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/twin_strollers/")]
+    /// <summary>Refers to OLX's «Коляски для двойни» category.</summary>
+    [EnumDisplayName("Twin strollers")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/twin_strollers/")]
     KidsWorldStrollersTwinStrollers,
 
-    /// <summary>Аксессуары и комплектующие</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-kolyaski/accessories_strollers/")]
+    /// <summary>Refers to OLX's «Аксессуары и комплектующие» category.</summary>
+    [EnumDisplayName("Accessories and components")]
+    [EnumRoute("/detskiy-mir/detskie-kolyaski/accessories_strollers/")]
     KidsWorldStrollersAccessoriesAndComponents,
 
-    /// <summary>Детские автокресла</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskie-avtokresla/")]
+    /// <summary>Refers to OLX's «Детские автокресла» category.</summary>
+    [EnumDisplayName("Children's car seats")]
+    [EnumRoute("/detskiy-mir/detskie-avtokresla/")]
     KidsWorldCarSeats,
 
-    /// <summary>Детская мебель</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/")]
+    /// <summary>Refers to OLX's «Детская мебель» category.</summary>
+    [EnumDisplayName("Children's furniture")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/")]
     KidsWorldKidsFurniture,
 
-    /// <summary>Манежи для детей</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/manej_kids_furniture/")]
+    /// <summary>Refers to OLX's «Манежи для детей» category.</summary>
+    [EnumDisplayName("Playpens")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/manej_kids_furniture/")]
     KidsWorldKidsFurniturePlaypens,
 
-    /// <summary>Детские кровати и колыбели</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/cradles_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские кровати и колыбели» category.</summary>
+    [EnumDisplayName("Children's beds and cradles")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/cradles_kids_furniture/")]
     KidsWorldKidsFurnitureCribsCradles,
 
-    /// <summary>Детские столы и стулья</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/seats_chairs_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские столы и стулья» category.</summary>
+    [EnumDisplayName("Children's tables and chairs")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/seats_chairs_kids_furniture/")]
     KidsWorldKidsFurnitureKidsTablesChairs,
 
-    /// <summary>Детские гарнитуры</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/headsets_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские гарнитуры» category.</summary>
+    [EnumDisplayName("Children's room sets")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/headsets_kids_furniture/")]
     KidsWorldKidsFurnitureKidsHeadsets,
 
-    /// <summary>Комплекты детской мебели</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/complect_kids_furniture/")]
+    /// <summary>Refers to OLX's «Комплекты детской мебели» category.</summary>
+    [EnumDisplayName("Children's furniture sets")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/complect_kids_furniture/")]
     KidsWorldKidsFurnitureKidsFurnitureSets,
 
-    /// <summary>Детские матрасы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/mattress_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские матрасы» category.</summary>
+    [EnumDisplayName("Children's mattresses")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/mattress_kids_furniture/")]
     KidsWorldKidsFurnitureKidsMattresses,
 
-    /// <summary>Детские шезлонги</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/lounge_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские шезлонги» category.</summary>
+    [EnumDisplayName("Baby bouncers")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/lounge_kids_furniture/")]
     KidsWorldKidsFurnitureBabyBouncers,
 
-    /// <summary>Детские шкафы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/closets_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские шкафы» category.</summary>
+    [EnumDisplayName("Children's wardrobes")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/closets_kids_furniture/")]
     KidsWorldKidsFurnitureKidsWardrobes,
 
-    /// <summary>Детские кресла</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/seats_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские кресла» category.</summary>
+    [EnumDisplayName("Children's armchairs")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/seats_kids_furniture/")]
     KidsWorldKidsFurnitureKidsChairs,
 
-    /// <summary>Детские комоды</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/dressers_kids_furniture/")]
+    /// <summary>Refers to OLX's «Детские комоды» category.</summary>
+    [EnumDisplayName("Children's dressers")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/dressers_kids_furniture/")]
     KidsWorldKidsFurnitureKidsDressers,
 
-    /// <summary>Бортики на кровать</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/bumpers_kids_furniture/")]
+    /// <summary>Refers to OLX's «Бортики на кровать» category.</summary>
+    [EnumDisplayName("Crib bumpers")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/bumpers_kids_furniture/")]
     KidsWorldKidsFurnitureCribBumpers,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskaya-mebel/others_kids_furniture/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskaya-mebel/others_kids_furniture/")]
     KidsWorldKidsFurnitureOther,
 
-    /// <summary>Игрушки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/")]
+    /// <summary>Refers to OLX's «Игрушки» category.</summary>
+    [EnumDisplayName("Toys")]
+    [EnumRoute("/detskiy-mir/igrushki/")]
     KidsWorldToys,
 
-    /// <summary>Конструкторы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/constructors_toys/")]
+    /// <summary>Refers to OLX's «Конструкторы» category.</summary>
+    [EnumDisplayName("Building sets")]
+    [EnumRoute("/detskiy-mir/igrushki/constructors_toys/")]
     KidsWorldToysConstructionToys,
 
-    /// <summary>Куклы и аксессуары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/barbie_accessories_toys/")]
+    /// <summary>Refers to OLX's «Куклы и аксессуары» category.</summary>
+    [EnumDisplayName("Dolls and accessories")]
+    [EnumRoute("/detskiy-mir/igrushki/barbie_accessories_toys/")]
     KidsWorldToysDollsAccessories,
 
-    /// <summary>Погремушки и прорезыватели</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/rattles_toys/")]
+    /// <summary>Refers to OLX's «Погремушки и прорезыватели» category.</summary>
+    [EnumDisplayName("Rattles and teethers")]
+    [EnumRoute("/detskiy-mir/igrushki/rattles_toys/")]
     KidsWorldToysRattlesTeethers,
 
-    /// <summary>Мягкие игрушки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/soft_toys/")]
+    /// <summary>Refers to OLX's «Мягкие игрушки» category.</summary>
+    [EnumDisplayName("Plush toys")]
+    [EnumRoute("/detskiy-mir/igrushki/soft_toys/")]
     KidsWorldToysPlushToys,
 
-    /// <summary>Машинки и техника</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/cars_toys/")]
+    /// <summary>Refers to OLX's «Машинки и техника» category.</summary>
+    [EnumDisplayName("Toy cars and vehicles")]
+    [EnumRoute("/detskiy-mir/igrushki/cars_toys/")]
     KidsWorldToysToyCarsVehicles,
 
-    /// <summary>Товары для творчества</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/creator_toys/")]
+    /// <summary>Refers to OLX's «Товары для творчества» category.</summary>
+    [EnumDisplayName("Craft supplies")]
+    [EnumRoute("/detskiy-mir/igrushki/creator_toys/")]
     KidsWorldToysCraftSupplies,
 
-    /// <summary>Игрушечное оружие</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/weapons_toys/")]
+    /// <summary>Refers to OLX's «Игрушечное оружие» category.</summary>
+    [EnumDisplayName("Toy weapons")]
+    [EnumRoute("/detskiy-mir/igrushki/weapons_toys/")]
     KidsWorldToysToyWeapons,
 
-    /// <summary>Игрушки для малышей (развивающие)</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/developing_toys/")]
+    /// <summary>Refers to OLX's «Игрушки для малышей (развивающие)» category.</summary>
+    [EnumDisplayName("Toys for toddlers (educational)")]
+    [EnumRoute("/detskiy-mir/igrushki/developing_toys/")]
     KidsWorldToysBabyToysEducational,
 
-    /// <summary>Пазлы и головоломки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/puzzles_toys/")]
+    /// <summary>Refers to OLX's «Пазлы и головоломки» category.</summary>
+    [EnumDisplayName("Puzzles and brain teasers")]
+    [EnumRoute("/detskiy-mir/igrushki/puzzles_toys/")]
     KidsWorldToysPuzzles,
 
-    /// <summary>Настольные игры</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/table_toys/")]
+    /// <summary>Refers to OLX's «Настольные игры» category.</summary>
+    [EnumDisplayName("Board games")]
+    [EnumRoute("/detskiy-mir/igrushki/table_toys/")]
     KidsWorldToysBoardGames,
 
-    /// <summary>Игровые фигурки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/figures_toys/")]
+    /// <summary>Refers to OLX's «Игровые фигурки» category.</summary>
+    [EnumDisplayName("Toy figurines")]
+    [EnumRoute("/detskiy-mir/igrushki/figures_toys/")]
     KidsWorldToysActionFigures,
 
-    /// <summary>Роботы и трансформеры</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/robots_toys/")]
+    /// <summary>Refers to OLX's «Роботы и трансформеры» category.</summary>
+    [EnumDisplayName("Robots and transformers")]
+    [EnumRoute("/detskiy-mir/igrushki/robots_toys/")]
     KidsWorldToysRobotsTransformers,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/igrushki/others_toys/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/igrushki/others_toys/")]
     KidsWorldToysOther,
 
-    /// <summary>Детский транспорт</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/")]
+    /// <summary>Refers to OLX's «Детский транспорт» category.</summary>
+    [EnumDisplayName("Children's transport")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/")]
     KidsWorldKidsTransport,
 
-    /// <summary>Детские самокаты</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/scooters_children/")]
+    /// <summary>Refers to OLX's «Детские самокаты» category.</summary>
+    [EnumDisplayName("Children's scooters")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/scooters_children/")]
     KidsWorldKidsTransportKidsScooters,
 
-    /// <summary>Детские велосипеды и беговелы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/bicycles_children/")]
+    /// <summary>Refers to OLX's «Детские велосипеды и беговелы» category.</summary>
+    [EnumDisplayName("Children's bicycles and balance bikes")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/bicycles_children/")]
     KidsWorldKidsTransportKidsBikesBalanceBikes,
 
-    /// <summary>Детские электромобили</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/electro_children/")]
+    /// <summary>Refers to OLX's «Детские электромобили» category.</summary>
+    [EnumDisplayName("Children's electric cars")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/electro_children/")]
     KidsWorldKidsTransportKidsElectricCars,
 
-    /// <summary>Детские ролики</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/rollers_children/")]
+    /// <summary>Refers to OLX's «Детские ролики» category.</summary>
+    [EnumDisplayName("Children's roller skates")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/rollers_children/")]
     KidsWorldKidsTransportKidsRollerSkates,
 
-    /// <summary>Детские ходунки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/walkers_children/")]
+    /// <summary>Refers to OLX's «Детские ходунки» category.</summary>
+    [EnumDisplayName("Baby walkers")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/walkers_children/")]
     KidsWorldKidsTransportBabyWalkers,
 
-    /// <summary>Запчасти и аксессуары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/parts_children/")]
+    /// <summary>Refers to OLX's «Запчасти и аксессуары» category.</summary>
+    [EnumDisplayName("Parts and accessories")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/parts_children/")]
     KidsWorldKidsTransportPartsAndAccessories,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/detskiy-transport/others_children_transport/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/detskiy-transport/others_children_transport/")]
     KidsWorldKidsTransportOther,
 
-    /// <summary>Кормление</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/")]
+    /// <summary>Refers to OLX's «Кормление» category.</summary>
+    [EnumDisplayName("Feeding")]
+    [EnumRoute("/detskiy-mir/kormlenie/")]
     KidsWorldFeeding,
 
-    /// <summary>Детское питание</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/baby_food/")]
+    /// <summary>Refers to OLX's «Детское питание» category.</summary>
+    [EnumDisplayName("Baby food")]
+    [EnumRoute("/detskiy-mir/kormlenie/baby_food/")]
     KidsWorldFeedingBabyFood,
 
-    /// <summary>Детские витамины</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/kids_vitamins/")]
+    /// <summary>Refers to OLX's «Детские витамины» category.</summary>
+    [EnumDisplayName("Children's vitamins")]
+    [EnumRoute("/detskiy-mir/kormlenie/kids_vitamins/")]
     KidsWorldFeedingKidsVitamins,
 
-    /// <summary>Молокоотсосы</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/breast_pumps/")]
+    /// <summary>Refers to OLX's «Молокоотсосы» category.</summary>
+    [EnumDisplayName("Breast pumps")]
+    [EnumRoute("/detskiy-mir/kormlenie/breast_pumps/")]
     KidsWorldFeedingBreastPumps,
 
-    /// <summary>Детские бутылочки и соски</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/baby_bottles_and_nipples/")]
+    /// <summary>Refers to OLX's «Детские бутылочки и соски» category.</summary>
+    [EnumDisplayName("Baby bottles and pacifiers")]
+    [EnumRoute("/detskiy-mir/kormlenie/baby_bottles_and_nipples/")]
     KidsWorldFeedingBabyBottlesPacifiers,
 
-    /// <summary>Подогреватель для бутылочек и стерилизатор</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/bottle_warmer_sterilizer/")]
+    /// <summary>Refers to OLX's «Подогреватель для бутылочек и стерилизатор» category.</summary>
+    [EnumDisplayName("Bottle warmer and sterilizer")]
+    [EnumRoute("/detskiy-mir/kormlenie/bottle_warmer_sterilizer/")]
     KidsWorldFeedingBottleWarmersSterilizers,
 
-    /// <summary>Детская посуда</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/kids_tableware/")]
+    /// <summary>Refers to OLX's «Детская посуда» category.</summary>
+    [EnumDisplayName("Children's tableware")]
+    [EnumRoute("/detskiy-mir/kormlenie/kids_tableware/")]
     KidsWorldFeedingKidsTableware,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/kormlenie/others_children_feeding/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/kormlenie/others_children_feeding/")]
     KidsWorldFeedingOther,
 
-    /// <summary>Товары для школьников</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/")]
+    /// <summary>Refers to OLX's «Товары для школьников» category.</summary>
+    [EnumDisplayName("School supplies")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/")]
     KidsWorldSchoolSupplies,
 
-    /// <summary>Школьные рюкзаки</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_backpacks/")]
+    /// <summary>Refers to OLX's «Школьные рюкзаки» category.</summary>
+    [EnumDisplayName("School backpacks")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_backpacks/")]
     KidsWorldSchoolSuppliesSchoolBackpacks,
 
-    /// <summary>Школьная канцелярия</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_stationery/")]
+    /// <summary>Refers to OLX's «Школьная канцелярия» category.</summary>
+    [EnumDisplayName("School stationery")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_stationery/")]
     KidsWorldSchoolSuppliesSchoolStationery,
 
-    /// <summary>Товары для рисования</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/drawing_supplies/")]
+    /// <summary>Refers to OLX's «Товары для рисования» category.</summary>
+    [EnumDisplayName("Drawing supplies")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/drawing_supplies/")]
     KidsWorldSchoolSuppliesDrawingSupplies,
 
-    /// <summary>Школьные учебники и учебные пособия</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_textbooks_and_study_guides/")]
+    /// <summary>Refers to OLX's «Школьные учебники и учебные пособия» category.</summary>
+    [EnumDisplayName("School textbooks and study aids")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/school_textbooks_and_study_guides/")]
     KidsWorldSchoolSuppliesSchoolTextbooks,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/tovary-dlya-shkolnikov/others_goods_for_school/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/detskiy-mir/tovary-dlya-shkolnikov/others_goods_for_school/")]
     KidsWorldSchoolSuppliesOther,
 
-    /// <summary>Прочие детские товары</summary>
-    [ContentSourceCategoryRoute("/detskiy-mir/prochie-detskie-tovary/")]
+    /// <summary>Refers to OLX's «Прочие детские товары» category.</summary>
+    [EnumDisplayName("Other children's goods")]
+    [EnumRoute("/detskiy-mir/prochie-detskie-tovary/")]
     KidsWorldOtherKidsGoods,
 
-    /// <summary>Животные</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/")]
+    /// <summary>Refers to OLX's «Животные» category.</summary>
+    [EnumDisplayName("Animals")]
+    [EnumRoute("/zhivotnye/")]
     Animals,
 
-    /// <summary>Собаки</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/sobaki/")]
+    /// <summary>Refers to OLX's «Собаки» category.</summary>
+    [EnumDisplayName("Dogs")]
+    [EnumRoute("/zhivotnye/sobaki/")]
     AnimalsDogs,
 
-    /// <summary>Кошки</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/koshki/")]
+    /// <summary>Refers to OLX's «Кошки» category.</summary>
+    [EnumDisplayName("Cats")]
+    [EnumRoute("/zhivotnye/koshki/")]
     AnimalsCats,
 
-    /// <summary>Аквариумистика</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/akvariumnye-rybki/")]
+    /// <summary>Refers to OLX's «Аквариумистика» category.</summary>
+    [EnumDisplayName("Aquariums and fish")]
+    [EnumRoute("/zhivotnye/akvariumnye-rybki/")]
     AnimalsAquaristics,
 
-    /// <summary>Птицы</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/ptitsy/")]
+    /// <summary>Refers to OLX's «Птицы» category.</summary>
+    [EnumDisplayName("Birds")]
+    [EnumRoute("/zhivotnye/ptitsy/")]
     AnimalsBirds,
 
-    /// <summary>Грызуны</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/gryzuny/")]
+    /// <summary>Refers to OLX's «Грызуны» category.</summary>
+    [EnumDisplayName("Rodents")]
+    [EnumRoute("/zhivotnye/gryzuny/")]
     AnimalsRodents,
 
-    /// <summary>Сельхоз животные</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/selskohozyaystvennye-zhivotnye/")]
+    /// <summary>Refers to OLX's «Сельхоз животные» category.</summary>
+    [EnumDisplayName("Farm animals")]
+    [EnumRoute("/zhivotnye/selskohozyaystvennye-zhivotnye/")]
     AnimalsFarmAnimals,
 
-    /// <summary>Зоотовары</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/")]
+    /// <summary>Refers to OLX's «Зоотовары» category.</summary>
+    [EnumDisplayName("Pet supplies")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/")]
     AnimalsPetSupplies,
 
-    /// <summary>Корм для животных</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_food/")]
+    /// <summary>Refers to OLX's «Корм для животных» category.</summary>
+    [EnumDisplayName("Pet food")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_food/")]
     AnimalsPetSuppliesPetFood,
 
-    /// <summary>Переноски для животных</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_carriers/")]
+    /// <summary>Refers to OLX's «Переноски для животных» category.</summary>
+    [EnumDisplayName("Pet carriers")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_carriers/")]
     AnimalsPetSuppliesPetCarriers,
 
-    /// <summary>Домик для животных</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_house/")]
+    /// <summary>Refers to OLX's «Домик для животных» category.</summary>
+    [EnumDisplayName("Pet houses")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_house/")]
     AnimalsPetSuppliesPetHouses,
 
-    /// <summary>Одежда для животных</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_clothing/")]
+    /// <summary>Refers to OLX's «Одежда для животных» category.</summary>
+    [EnumDisplayName("Pet clothing")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_clothing/")]
     AnimalsPetSuppliesPetClothing,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_others/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/zhivotnye/tovary-dlya-zhivotnyh/pet_others/")]
     AnimalsPetSuppliesOther,
 
-    /// <summary>Вязка</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/vyazka/")]
+    /// <summary>Refers to OLX's «Вязка» category.</summary>
+    [EnumDisplayName("Breeding and stud services")]
+    [EnumRoute("/zhivotnye/vyazka/")]
     AnimalsBreeding,
 
-    /// <summary>Бюро находок</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/byuro-nahodok/")]
+    /// <summary>Refers to OLX's «Бюро находок» category.</summary>
+    [EnumDisplayName("Lost and found")]
+    [EnumRoute("/zhivotnye/byuro-nahodok/")]
     AnimalsLostAndFound,
 
-    /// <summary>Другие животные</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/drugie-zhivotnye/")]
+    /// <summary>Refers to OLX's «Другие животные» category.</summary>
+    [EnumDisplayName("Other animals")]
+    [EnumRoute("/zhivotnye/drugie-zhivotnye/")]
     AnimalsOtherAnimals,
 
-    /// <summary>Животные даром</summary>
-    [ContentSourceCategoryRoute("/zhivotnye/zhivotnye-darom/")]
+    /// <summary>Refers to OLX's «Животные даром» category.</summary>
+    [EnumDisplayName("Free animals")]
+    [EnumRoute("/zhivotnye/zhivotnye-darom/")]
     AnimalsFreeAnimals,
 
-    /// <summary>Работа</summary>
-    [ContentSourceCategoryRoute("/rabota/")]
+    /// <summary>Refers to OLX's «Работа» category.</summary>
+    [EnumDisplayName("Jobs")]
+    [EnumRoute("/rabota/")]
     Jobs,
 
-    /// <summary>Розничная торговля / Продажи</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/")]
+    /// <summary>Refers to OLX's «Розничная торговля / Продажи» category.</summary>
+    [EnumDisplayName("Retail and sales")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/")]
     JobsRetailSales,
 
-    /// <summary>Оператор / менеджер по продажам</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/operator-menedzher-prodazh/")]
+    /// <summary>Refers to OLX's «Оператор / менеджер по продажам» category.</summary>
+    [EnumDisplayName("Sales operator and manager")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/operator-menedzher-prodazh/")]
     JobsRetailSalesSalesOperatorManager,
 
-    /// <summary>Продавец-консультант</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/prodavec-konsultant/")]
+    /// <summary>Refers to OLX's «Продавец-консультант» category.</summary>
+    [EnumDisplayName("Sales consultant")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/prodavec-konsultant/")]
     JobsRetailSalesSalesConsultant,
 
-    /// <summary>Кассир</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/kassir/")]
+    /// <summary>Refers to OLX's «Кассир» category.</summary>
+    [EnumDisplayName("Cashier")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/kassir/")]
     JobsRetailSalesCashier,
 
-    /// <summary>Торговый представитель</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/torgoviy-predstavitel/")]
+    /// <summary>Refers to OLX's «Торговый представитель» category.</summary>
+    [EnumDisplayName("Sales representative")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/torgoviy-predstavitel/")]
     JobsRetailSalesSalesRepresentative,
 
-    /// <summary>Менеджер магазина / супервайзер</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/menedzher-supervayzer/")]
+    /// <summary>Refers to OLX's «Менеджер магазина / супервайзер» category.</summary>
+    [EnumDisplayName("Store manager and supervisor")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/menedzher-supervayzer/")]
     JobsRetailSalesStoreManagerSupervisor,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/roznichnaya-torgovlya-prodazhi/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/roznichnaya-torgovlya-prodazhi/drugoe/")]
     JobsRetailSalesOther,
 
-    /// <summary>Транспорт / логистика / склад</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/")]
+    /// <summary>Refers to OLX's «Транспорт / логистика / склад» category.</summary>
+    [EnumDisplayName("Transport, logistics and warehouse")]
+    [EnumRoute("/rabota/transport-logistika/")]
     JobsTransportLogisticsWarehouse,
 
-    /// <summary>Водитель</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/voditel/")]
+    /// <summary>Refers to OLX's «Водитель» category.</summary>
+    [EnumDisplayName("Driver")]
+    [EnumRoute("/rabota/transport-logistika/voditel/")]
     JobsTransportLogisticsWarehouseDriver,
 
-    /// <summary>Курьер</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/kurer/")]
+    /// <summary>Refers to OLX's «Курьер» category.</summary>
+    [EnumDisplayName("Courier")]
+    [EnumRoute("/rabota/transport-logistika/kurer/")]
     JobsTransportLogisticsWarehouseCourier,
 
-    /// <summary>Таксист</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/taksist/")]
+    /// <summary>Refers to OLX's «Таксист» category.</summary>
+    [EnumDisplayName("Taxi driver")]
+    [EnumRoute("/rabota/transport-logistika/taksist/")]
     JobsTransportLogisticsWarehouseTaxiDriver,
 
-    /// <summary>Экспедитор</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/ekspeditor/")]
+    /// <summary>Refers to OLX's «Экспедитор» category.</summary>
+    [EnumDisplayName("Freight forwarder")]
+    [EnumRoute("/rabota/transport-logistika/ekspeditor/")]
     JobsTransportLogisticsWarehouseFreightForwarder,
 
-    /// <summary>Диспетчер / логист</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/dispetcher/")]
+    /// <summary>Refers to OLX's «Диспетчер / логист» category.</summary>
+    [EnumDisplayName("Dispatcher and logistician")]
+    [EnumRoute("/rabota/transport-logistika/dispetcher/")]
     JobsTransportLogisticsWarehouseDispatcherLogistician,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/transport-logistika/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/transport-logistika/drugoe/")]
     JobsTransportLogisticsWarehouseOther,
 
-    /// <summary>Строительство</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/")]
+    /// <summary>Refers to OLX's «Строительство» category.</summary>
+    [EnumDisplayName("Construction")]
+    [EnumRoute("/rabota/stroitelstvo/")]
     JobsConstruction,
 
-    /// <summary>Сантехник</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/santekhnik/")]
+    /// <summary>Refers to OLX's «Сантехник» category.</summary>
+    [EnumDisplayName("Plumber")]
+    [EnumRoute("/rabota/stroitelstvo/santekhnik/")]
     JobsConstructionPlumber,
 
-    /// <summary>Маляр-штукатур</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/malyar-shtukatur/")]
+    /// <summary>Refers to OLX's «Маляр-штукатур» category.</summary>
+    [EnumDisplayName("Painter-plasterer")]
+    [EnumRoute("/rabota/stroitelstvo/malyar-shtukatur/")]
     JobsConstructionPainterPlasterer,
 
-    /// <summary>Электрик</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/elektrik/")]
+    /// <summary>Refers to OLX's «Электрик» category.</summary>
+    [EnumDisplayName("Electrician")]
+    [EnumRoute("/rabota/stroitelstvo/elektrik/")]
     JobsConstructionElectrician,
 
-    /// <summary>Сварщик</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/svarshchik/")]
+    /// <summary>Refers to OLX's «Сварщик» category.</summary>
+    [EnumDisplayName("Welder")]
+    [EnumRoute("/rabota/stroitelstvo/svarshchik/")]
     JobsConstructionWelder,
 
-    /// <summary>Разнорабочий / подсобник</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/raznorabochiy-podsobnik/")]
+    /// <summary>Refers to OLX's «Разнорабочий / подсобник» category.</summary>
+    [EnumDisplayName("Laborer and helper")]
+    [EnumRoute("/rabota/stroitelstvo/raznorabochiy-podsobnik/")]
     JobsConstructionLaborerHelper,
 
-    /// <summary>Инженер</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/inzhener/")]
+    /// <summary>Refers to OLX's «Инженер» category.</summary>
+    [EnumDisplayName("Engineer")]
+    [EnumRoute("/rabota/stroitelstvo/inzhener/")]
     JobsConstructionEngineer,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/stroitelstvo/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/stroitelstvo/drugoe/")]
     JobsConstructionOther,
 
-    /// <summary>Бары / рестораны</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/")]
+    /// <summary>Refers to OLX's «Бары / рестораны» category.</summary>
+    [EnumDisplayName("Bars and restaurants")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/")]
     JobsBarsRestaurants,
 
-    /// <summary>Шеф-повар / повар</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/povar/")]
+    /// <summary>Refers to OLX's «Шеф-повар / повар» category.</summary>
+    [EnumDisplayName("Head chef and cook")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/povar/")]
     JobsBarsRestaurantsChefCook,
 
-    /// <summary>Официант</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/oficiant/")]
+    /// <summary>Refers to OLX's «Официант» category.</summary>
+    [EnumDisplayName("Waiter")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/oficiant/")]
     JobsBarsRestaurantsWaiter,
 
-    /// <summary>Бармен / бариста</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/barmen-barista/")]
+    /// <summary>Refers to OLX's «Бармен / бариста» category.</summary>
+    [EnumDisplayName("Bartender and barista")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/barmen-barista/")]
     JobsBarsRestaurantsBartenderBarista,
 
-    /// <summary>Шашлычник / мангальщик / фаст фуд</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/shashlychnik-mangalshchik-fast-fud/")]
+    /// <summary>Refers to OLX's «Шашлычник / мангальщик / фаст фуд» category.</summary>
+    [EnumDisplayName("Kebab cook, grill cook and fast food")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/shashlychnik-mangalshchik-fast-fud/")]
     JobsBarsRestaurantsGrillCookFastFood,
 
-    /// <summary>Уборщица / посудомойщица</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/uborshchica/")]
+    /// <summary>Refers to OLX's «Уборщица / посудомойщица» category.</summary>
+    [EnumDisplayName("Cleaner and dishwasher")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/uborshchica/")]
     JobsBarsRestaurantsCleanerDishwasher,
 
-    /// <summary>Пекарь / кондитер</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/pekar-konditer/")]
+    /// <summary>Refers to OLX's «Пекарь / кондитер» category.</summary>
+    [EnumDisplayName("Baker and pastry chef")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/pekar-konditer/")]
     JobsBarsRestaurantsBakerPastryChef,
 
-    /// <summary>Администратор / менеджер</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/administrator-restorana/")]
+    /// <summary>Refers to OLX's «Администратор / менеджер» category.</summary>
+    [EnumDisplayName("Administrator and manager")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/administrator-restorana/")]
     JobsBarsRestaurantsAdministratorManager,
 
-    /// <summary>Кассир</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/kassir/")]
+    /// <summary>Refers to OLX's «Кассир» category.</summary>
+    [EnumDisplayName("Cashier")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/kassir/")]
     JobsBarsRestaurantsCashier,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/bary-restorany-razvlecheniya/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/bary-restorany-razvlecheniya/drugoe/")]
     JobsBarsRestaurantsOther,
 
-    /// <summary>Юриспруденция / бухгалтерия / финансы</summary>
-    [ContentSourceCategoryRoute("/rabota/yurisprudentsiya-i-buhgalteriya/")]
+    /// <summary>Refers to OLX's «Юриспруденция / бухгалтерия / финансы» category.</summary>
+    [EnumDisplayName("Law, accounting and finance")]
+    [EnumRoute("/rabota/yurisprudentsiya-i-buhgalteriya/")]
     JobsLawAccountingFinance,
 
-    /// <summary>Охрана / безопасность</summary>
-    [ContentSourceCategoryRoute("/rabota/ohrana-bezopasnost/")]
+    /// <summary>Refers to OLX's «Охрана / безопасность» category.</summary>
+    [EnumDisplayName("Security")]
+    [EnumRoute("/rabota/ohrana-bezopasnost/")]
     JobsSecurity,
 
-    /// <summary>Домашний персонал</summary>
-    [ContentSourceCategoryRoute("/rabota/domashniy-personal/")]
+    /// <summary>Refers to OLX's «Домашний персонал» category.</summary>
+    [EnumDisplayName("Domestic staff")]
+    [EnumRoute("/rabota/domashniy-personal/")]
     JobsDomesticStaff,
 
-    /// <summary>Няня / сиделка</summary>
-    [ContentSourceCategoryRoute("/rabota/domashniy-personal/nyanya/")]
+    /// <summary>Refers to OLX's «Няня / сиделка» category.</summary>
+    [EnumDisplayName("Nanny and caregiver")]
+    [EnumRoute("/rabota/domashniy-personal/nyanya/")]
     JobsDomesticStaffNannyCaregiver,
 
-    /// <summary>Домработница</summary>
-    [ContentSourceCategoryRoute("/rabota/domashniy-personal/domrabotnica/")]
+    /// <summary>Refers to OLX's «Домработница» category.</summary>
+    [EnumDisplayName("Housekeeper")]
+    [EnumRoute("/rabota/domashniy-personal/domrabotnica/")]
     JobsDomesticStaffHousekeeper,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/domashniy-personal/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/domashniy-personal/drugoe/")]
     JobsDomesticStaffOther,
 
-    /// <summary>Красота / фитнес / спорт</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/")]
+    /// <summary>Refers to OLX's «Красота / фитнес / спорт» category.</summary>
+    [EnumDisplayName("Beauty, fitness and sports")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/")]
     JobsBeautyFitnessSport,
 
-    /// <summary>Мастер маникюра и педикюра</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/master-manikyura-pedikyura/")]
+    /// <summary>Refers to OLX's «Мастер маникюра и педикюра» category.</summary>
+    [EnumDisplayName("Manicure and pedicure technician")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/master-manikyura-pedikyura/")]
     JobsBeautyFitnessSportManicurePedicureMaster,
 
-    /// <summary>Парикмахер</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/parikmakher/")]
+    /// <summary>Refers to OLX's «Парикмахер» category.</summary>
+    [EnumDisplayName("Hairdresser")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/parikmakher/")]
     JobsBeautyFitnessSportHairdresser,
 
-    /// <summary>Лешмейкер / бровист</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/leshmeyker-brovist/")]
+    /// <summary>Refers to OLX's «Лешмейкер / бровист» category.</summary>
+    [EnumDisplayName("Lash maker and brow artist")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/leshmeyker-brovist/")]
     JobsBeautyFitnessSportLashBrowArtist,
 
-    /// <summary>Стилист</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/stilist/")]
+    /// <summary>Refers to OLX's «Стилист» category.</summary>
+    [EnumDisplayName("Stylist")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/stilist/")]
     JobsBeautyFitnessSportStylist,
 
-    /// <summary>Администратор</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/administrator/")]
+    /// <summary>Refers to OLX's «Администратор» category.</summary>
+    [EnumDisplayName("Administrator")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/administrator/")]
     JobsBeautyFitnessSportAdministrator,
 
-    /// <summary>Косметолог</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/kosmetolog/")]
+    /// <summary>Refers to OLX's «Косметолог» category.</summary>
+    [EnumDisplayName("Cosmetologist")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/kosmetolog/")]
     JobsBeautyFitnessSportCosmetologist,
 
-    /// <summary>Тренер / массажист</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/trener-massazhist/")]
+    /// <summary>Refers to OLX's «Тренер / массажист» category.</summary>
+    [EnumDisplayName("Trainer and masseur")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/trener-massazhist/")]
     JobsBeautyFitnessSportTrainerMasseur,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/krasota-fitnes-sport/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/krasota-fitnes-sport/drugoe/")]
     JobsBeautyFitnessSportOther,
 
-    /// <summary>Туризм / гостиницы / развлечения</summary>
-    [ContentSourceCategoryRoute("/rabota/turizm-otdyh-razvlecheniya/")]
+    /// <summary>Refers to OLX's «Туризм / гостиницы / развлечения» category.</summary>
+    [EnumDisplayName("Tourism, hotels and entertainment")]
+    [EnumRoute("/rabota/turizm-otdyh-razvlecheniya/")]
     JobsTourismHotelsEntertainment,
 
-    /// <summary>Горничная</summary>
-    [ContentSourceCategoryRoute("/rabota/turizm-otdyh-razvlecheniya/gornichnaya/")]
+    /// <summary>Refers to OLX's «Горничная» category.</summary>
+    [EnumDisplayName("Housemaid")]
+    [EnumRoute("/rabota/turizm-otdyh-razvlecheniya/gornichnaya/")]
     JobsTourismHotelsEntertainmentHousemaid,
 
-    /// <summary>Туроператор / менеджер по туризму</summary>
-    [ContentSourceCategoryRoute("/rabota/turizm-otdyh-razvlecheniya/turoperator/")]
+    /// <summary>Refers to OLX's «Туроператор / менеджер по туризму» category.</summary>
+    [EnumDisplayName("Tour operator and tourism manager")]
+    [EnumRoute("/rabota/turizm-otdyh-razvlecheniya/turoperator/")]
     JobsTourismHotelsEntertainmentTourOperatorManager,
 
-    /// <summary>Администратор</summary>
-    [ContentSourceCategoryRoute("/rabota/turizm-otdyh-razvlecheniya/administrator/")]
+    /// <summary>Refers to OLX's «Администратор» category.</summary>
+    [EnumDisplayName("Administrator")]
+    [EnumRoute("/rabota/turizm-otdyh-razvlecheniya/administrator/")]
     JobsTourismHotelsEntertainmentAdministrator,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/turizm-otdyh-razvlecheniya/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/turizm-otdyh-razvlecheniya/drugoe/")]
     JobsTourismHotelsEntertainmentOther,
 
-    /// <summary>Образование</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/")]
+    /// <summary>Refers to OLX's «Образование» category.</summary>
+    [EnumDisplayName("Education")]
+    [EnumRoute("/rabota/obrazovanie/")]
     JobsEducation,
 
-    /// <summary>Преподаватель / учитель / педагог</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/prepodavatel-uchitel-pedagog/")]
+    /// <summary>Refers to OLX's «Преподаватель / учитель / педагог» category.</summary>
+    [EnumDisplayName("Lecturer, teacher and educator")]
+    [EnumRoute("/rabota/obrazovanie/prepodavatel-uchitel-pedagog/")]
     JobsEducationTeacher,
 
-    /// <summary>Воспитатель детского сада</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/vospitatel-detskogo-sada/")]
+    /// <summary>Refers to OLX's «Воспитатель детского сада» category.</summary>
+    [EnumDisplayName("Kindergarten teacher")]
+    [EnumRoute("/rabota/obrazovanie/vospitatel-detskogo-sada/")]
     JobsEducationKindergartenTeacher,
 
-    /// <summary>Репетитор</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/repetitor/")]
+    /// <summary>Refers to OLX's «Репетитор» category.</summary>
+    [EnumDisplayName("Tutor")]
+    [EnumRoute("/rabota/obrazovanie/repetitor/")]
     JobsEducationTutor,
 
-    /// <summary>Администратор</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/administrator/")]
+    /// <summary>Refers to OLX's «Администратор» category.</summary>
+    [EnumDisplayName("Administrator")]
+    [EnumRoute("/rabota/obrazovanie/administrator/")]
     JobsEducationAdministrator,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/obrazovanie/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/obrazovanie/drugoe/")]
     JobsEducationOther,
 
-    /// <summary>Культура / искусство</summary>
-    [ContentSourceCategoryRoute("/rabota/kultura-iskusstvo/")]
+    /// <summary>Refers to OLX's «Культура / искусство» category.</summary>
+    [EnumDisplayName("Culture and art")]
+    [EnumRoute("/rabota/kultura-iskusstvo/")]
     JobsCultureArt,
 
-    /// <summary>Медицина / фармация</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/")]
+    /// <summary>Refers to OLX's «Медицина / фармация» category.</summary>
+    [EnumDisplayName("Medicine and pharmacy")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/")]
     JobsMedicinePharmacy,
 
-    /// <summary>Медсестра / медбрат</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/medsestra-medbrat/")]
+    /// <summary>Refers to OLX's «Медсестра / медбрат» category.</summary>
+    [EnumDisplayName("Nurse")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/medsestra-medbrat/")]
     JobsMedicinePharmacyNurse,
 
-    /// <summary>Фармацевт</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/farmacevt/")]
+    /// <summary>Refers to OLX's «Фармацевт» category.</summary>
+    [EnumDisplayName("Pharmacist")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/farmacevt/")]
     JobsMedicinePharmacyPharmacist,
 
-    /// <summary>Врач</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/vrach/")]
+    /// <summary>Refers to OLX's «Врач» category.</summary>
+    [EnumDisplayName("Doctor")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/vrach/")]
     JobsMedicinePharmacyDoctor,
 
-    /// <summary>Стоматолог</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/stomatolog/")]
+    /// <summary>Refers to OLX's «Стоматолог» category.</summary>
+    [EnumDisplayName("Dentist")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/stomatolog/")]
     JobsMedicinePharmacyDentist,
 
-    /// <summary>Санитарка</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/sanitarka/")]
+    /// <summary>Refers to OLX's «Санитарка» category.</summary>
+    [EnumDisplayName("Orderly")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/sanitarka/")]
     JobsMedicinePharmacyOrderly,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/meditsina-farmatsiya/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/meditsina-farmatsiya/drugoe/")]
     JobsMedicinePharmacyOther,
 
-    /// <summary>ИТ / телеком / компьютеры</summary>
-    [ContentSourceCategoryRoute("/rabota/it-telekom-kompyutery/")]
+    /// <summary>Refers to OLX's «ИТ / телеком / компьютеры» category.</summary>
+    [EnumDisplayName("IT, telecom and computers")]
+    [EnumRoute("/rabota/it-telekom-kompyutery/")]
     JobsItTelecomComputers,
 
-    /// <summary>Оператор колл центра</summary>
-    [ContentSourceCategoryRoute("/rabota/it-telekom-kompyutery/operator/")]
+    /// <summary>Refers to OLX's «Оператор колл центра» category.</summary>
+    [EnumDisplayName("Call center operator")]
+    [EnumRoute("/rabota/it-telekom-kompyutery/operator/")]
     JobsItTelecomComputersCallCenterOperator,
 
-    /// <summary>Программист / разработчик</summary>
-    [ContentSourceCategoryRoute("/rabota/it-telekom-kompyutery/programmist-razrabotchik/")]
+    /// <summary>Refers to OLX's «Программист / разработчик» category.</summary>
+    [EnumDisplayName("Programmer and developer")]
+    [EnumRoute("/rabota/it-telekom-kompyutery/programmist-razrabotchik/")]
     JobsItTelecomComputersProgrammerDeveloper,
 
-    /// <summary>Дизайнер</summary>
-    [ContentSourceCategoryRoute("/rabota/it-telekom-kompyutery/dizayner/")]
+    /// <summary>Refers to OLX's «Дизайнер» category.</summary>
+    [EnumDisplayName("Designer")]
+    [EnumRoute("/rabota/it-telekom-kompyutery/dizayner/")]
     JobsItTelecomComputersDesigner,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/it-telekom-kompyutery/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/it-telekom-kompyutery/drugoe/")]
     JobsItTelecomComputersOther,
 
-    /// <summary>Недвижимость</summary>
-    [ContentSourceCategoryRoute("/rabota/nedvizhimost/")]
+    /// <summary>Refers to OLX's «Недвижимость» category.</summary>
+    [EnumDisplayName("Real estate")]
+    [EnumRoute("/rabota/nedvizhimost/")]
     JobsRealEstate,
 
-    /// <summary>Маркетинг / реклама / дизайн</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/")]
+    /// <summary>Refers to OLX's «Маркетинг / реклама / дизайн» category.</summary>
+    [EnumDisplayName("Marketing, advertising and design")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/")]
     JobsMarketingAdvertisingDesign,
 
-    /// <summary>SMM / контент-менеджер / таргетолог</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/smm-targetolog-kontent/")]
+    /// <summary>Refers to OLX's «SMM / контент-менеджер / таргетолог» category.</summary>
+    [EnumDisplayName("SMM, content manager and paid ads specialist")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/smm-targetolog-kontent/")]
     JobsMarketingAdvertisingDesignSmmContentManagerTargeting,
 
-    /// <summary>Дизайнер / видеомонтажер</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/dizayner-videomontazher/")]
+    /// <summary>Refers to OLX's «Дизайнер / видеомонтажер» category.</summary>
+    [EnumDisplayName("Designer and video editor")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/dizayner-videomontazher/")]
     JobsMarketingAdvertisingDesignDesignerVideoEditor,
 
-    /// <summary>Мобилограф</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/mobilograf/")]
+    /// <summary>Refers to OLX's «Мобилограф» category.</summary>
+    [EnumDisplayName("Smartphone videographer")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/mobilograf/")]
     JobsMarketingAdvertisingDesignMobileVideographer,
 
-    /// <summary>Маркетолог</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/marketolog/")]
+    /// <summary>Refers to OLX's «Маркетолог» category.</summary>
+    [EnumDisplayName("Marketer")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/marketolog/")]
     JobsMarketingAdvertisingDesignMarketer,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/marketing-reklama-dizayn/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/marketing-reklama-dizayn/drugoe/")]
     JobsMarketingAdvertisingDesignOther,
 
-    /// <summary>Производство / энергетика</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/")]
+    /// <summary>Refers to OLX's «Производство / энергетика» category.</summary>
+    [EnumDisplayName("Manufacturing and energy")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/")]
     JobsManufacturingEnergy,
 
-    /// <summary>Энергетик</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/energetik/")]
+    /// <summary>Refers to OLX's «Энергетик» category.</summary>
+    [EnumDisplayName("Power engineer")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/energetik/")]
     JobsManufacturingEnergyPowerEngineer,
 
-    /// <summary>Токарь</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/tokar/")]
+    /// <summary>Refers to OLX's «Токарь» category.</summary>
+    [EnumDisplayName("Lathe operator")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/tokar/")]
     JobsManufacturingEnergyTurner,
 
-    /// <summary>Мастер по мебели / дереву</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/master-mebeli/")]
+    /// <summary>Refers to OLX's «Мастер по мебели / дереву» category.</summary>
+    [EnumDisplayName("Furniture and woodwork craftsman")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/master-mebeli/")]
     JobsManufacturingEnergyFurnitureWoodworkMaster,
 
-    /// <summary>Швея / портной / закройщик</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/shveya-portnoy/")]
+    /// <summary>Refers to OLX's «Швея / портной / закройщик» category.</summary>
+    [EnumDisplayName("Seamstress, tailor and cutter")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/shveya-portnoy/")]
     JobsManufacturingEnergySeamstressTailorCutter,
 
-    /// <summary>Разнорабочий</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/raznorabochiy/")]
+    /// <summary>Refers to OLX's «Разнорабочий» category.</summary>
+    [EnumDisplayName("Laborer")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/raznorabochiy/")]
     JobsManufacturingEnergyLaborer,
 
-    /// <summary>Конструктор / технолог</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/konstruktor-tekhnolog/")]
+    /// <summary>Refers to OLX's «Конструктор / технолог» category.</summary>
+    [EnumDisplayName("Design engineer and technologist")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/konstruktor-tekhnolog/")]
     JobsManufacturingEnergyDesignerTechnologist,
 
-    /// <summary>Маляр</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/malyar/")]
+    /// <summary>Refers to OLX's «Маляр» category.</summary>
+    [EnumDisplayName("Painter")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/malyar/")]
     JobsManufacturingEnergyPainter,
 
-    /// <summary>Слесарь</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/slesar/")]
+    /// <summary>Refers to OLX's «Слесарь» category.</summary>
+    [EnumDisplayName("Fitter")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/slesar/")]
     JobsManufacturingEnergyLocksmith,
 
-    /// <summary>Сборщик</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/sborshchik/")]
+    /// <summary>Refers to OLX's «Сборщик» category.</summary>
+    [EnumDisplayName("Assembler")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/sborshchik/")]
     JobsManufacturingEnergyAssembler,
 
-    /// <summary>Механик</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/mekhanik/")]
+    /// <summary>Refers to OLX's «Механик» category.</summary>
+    [EnumDisplayName("Mechanic")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/mekhanik/")]
     JobsManufacturingEnergyMechanic,
 
-    /// <summary>Сварщик</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/svarshchik/")]
+    /// <summary>Refers to OLX's «Сварщик» category.</summary>
+    [EnumDisplayName("Welder")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/svarshchik/")]
     JobsManufacturingEnergyWelder,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/rabota/proizvodstvo-energetika/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/rabota/proizvodstvo-energetika/drugoe/")]
     JobsManufacturingEnergyOther,
 
-    /// <summary>Менеджмент / Управление персоналом / HR / офис</summary>
-    [ContentSourceCategoryRoute("/rabota/cekretariat-aho/")]
+    /// <summary>Refers to OLX's «Менеджмент / Управление персоналом / HR / офис» category.</summary>
+    [EnumDisplayName("Management, personnel management, HR and office")]
+    [EnumRoute("/rabota/cekretariat-aho/")]
     JobsManagementHrOffice,
 
-    /// <summary>Автосервис</summary>
-    [ContentSourceCategoryRoute("/rabota/avtoservis/")]
+    /// <summary>Refers to OLX's «Автосервис» category.</summary>
+    [EnumDisplayName("Auto repair and service")]
+    [EnumRoute("/rabota/avtoservis/")]
     JobsCarService,
 
-    /// <summary>Сервис / быт / клининг</summary>
-    [ContentSourceCategoryRoute("/rabota/servis-i-byt/")]
+    /// <summary>Refers to OLX's «Сервис / быт / клининг» category.</summary>
+    [EnumDisplayName("Service, household and cleaning")]
+    [EnumRoute("/rabota/servis-i-byt/")]
     JobsServiceHouseholdCleaning,
 
-    /// <summary>Другие сферы занятий</summary>
-    [ContentSourceCategoryRoute("/rabota/drugie-sfery-zanyatiy/")]
+    /// <summary>Refers to OLX's «Другие сферы занятий» category.</summary>
+    [EnumDisplayName("Other fields of work")]
+    [EnumRoute("/rabota/drugie-sfery-zanyatiy/")]
     JobsOtherFields,
 
-    /// <summary>Частичная занятость</summary>
-    [ContentSourceCategoryRoute("/rabota/chastichnaya-zanyatost/")]
+    /// <summary>Refers to OLX's «Частичная занятость» category.</summary>
+    [EnumDisplayName("Part-time work")]
+    [EnumRoute("/rabota/chastichnaya-zanyatost/")]
     JobsPartTimeWork,
 
-    /// <summary>Мода и стиль</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/")]
+    /// <summary>Refers to OLX's «Мода и стиль» category.</summary>
+    [EnumDisplayName("Fashion and style")]
+    [EnumRoute("/moda-i-stil/")]
     FashionAndStyle,
 
-    /// <summary>Одежда/обувь</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/")]
+    /// <summary>Refers to OLX's «Одежда/обувь» category.</summary>
+    [EnumDisplayName("Clothing and footwear")]
+    [EnumRoute("/moda-i-stil/odezhda/")]
     FashionAndStyleClothingFootwear,
 
-    /// <summary>Женская одежда</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/")]
+    /// <summary>Refers to OLX's «Женская одежда» category.</summary>
+    [EnumDisplayName("Women's clothing")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/")]
     FashionAndStyleClothingFootwearWomensClothing,
 
-    /// <summary>Платья</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_dresses/")]
+    /// <summary>Refers to OLX's «Платья» category.</summary>
+    [EnumDisplayName("Dresses")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_dresses/")]
     FashionAndStyleClothingFootwearWomensClothingDresses,
 
-    /// <summary>Боди</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_bodysuits/")]
+    /// <summary>Refers to OLX's «Боди» category.</summary>
+    [EnumDisplayName("Bodysuits")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_bodysuits/")]
     FashionAndStyleClothingFootwearWomensClothingBodysuits,
 
-    /// <summary>Майки и футболки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_tops_and_tshirts/")]
+    /// <summary>Refers to OLX's «Майки и футболки» category.</summary>
+    [EnumDisplayName("Tank tops and T-shirts")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_tops_and_tshirts/")]
     FashionAndStyleClothingFootwearWomensClothingTankTopsTShirts,
 
-    /// <summary>Блузы и рубашки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_blouses_and_shirts/")]
+    /// <summary>Refers to OLX's «Блузы и рубашки» category.</summary>
+    [EnumDisplayName("Blouses and shirts")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_blouses_and_shirts/")]
     FashionAndStyleClothingFootwearWomensClothingBlousesAndShirts,
 
-    /// <summary>Свитеры, кардиганы, худи</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_sweaters_cardigans_and_hoodies/")]
+    /// <summary>Refers to OLX's «Свитеры, кардиганы, худи» category.</summary>
+    [EnumDisplayName("Sweaters, cardigans and hoodies")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_sweaters_cardigans_and_hoodies/")]
     FashionAndStyleClothingFootwearWomensClothingSweatersCardigansHoodies,
 
-    /// <summary>Юбки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_skirts/")]
+    /// <summary>Refers to OLX's «Юбки» category.</summary>
+    [EnumDisplayName("Skirts")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_skirts/")]
     FashionAndStyleClothingFootwearWomensClothingSkirts,
 
-    /// <summary>Верхняя одежда</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_outerwear/")]
+    /// <summary>Refers to OLX's «Верхняя одежда» category.</summary>
+    [EnumDisplayName("Outerwear")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_outerwear/")]
     FashionAndStyleClothingFootwearWomensClothingOuterwear,
 
-    /// <summary>Шорты</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_shorts/")]
+    /// <summary>Refers to OLX's «Шорты» category.</summary>
+    [EnumDisplayName("Shorts")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_shorts/")]
     FashionAndStyleClothingFootwearWomensClothingShorts,
 
-    /// <summary>Джинсы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_jeans/")]
+    /// <summary>Refers to OLX's «Джинсы» category.</summary>
+    [EnumDisplayName("Jeans")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_jeans/")]
     FashionAndStyleClothingFootwearWomensClothingJeans,
 
-    /// <summary>Брюки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_pants/")]
+    /// <summary>Refers to OLX's «Брюки» category.</summary>
+    [EnumDisplayName("Trousers")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_pants/")]
     FashionAndStyleClothingFootwearWomensClothingTrousers,
 
-    /// <summary>Комбинезоны</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_jumpsuits/")]
+    /// <summary>Refers to OLX's «Комбинезоны» category.</summary>
+    [EnumDisplayName("Jumpsuits")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_jumpsuits/")]
     FashionAndStyleClothingFootwearWomensClothingJumpsuits,
 
-    /// <summary>Костюмы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_suits/")]
+    /// <summary>Refers to OLX's «Костюмы» category.</summary>
+    [EnumDisplayName("Suits")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_suits/")]
     FashionAndStyleClothingFootwearWomensClothingSuits,
 
-    /// <summary>Пиджаки и жакеты</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_blazers_and_jackets/")]
+    /// <summary>Refers to OLX's «Пиджаки и жакеты» category.</summary>
+    [EnumDisplayName("Blazers and jackets")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_blazers_and_jackets/")]
     FashionAndStyleClothingFootwearWomensClothingBlazersJackets,
 
-    /// <summary>Одежда для дома</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_loungewear/")]
+    /// <summary>Refers to OLX's «Одежда для дома» category.</summary>
+    [EnumDisplayName("Loungewear")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_loungewear/")]
     FashionAndStyleClothingFootwearWomensClothingHomeClothing,
 
-    /// <summary>Спортивная одежда</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_sportswear/")]
+    /// <summary>Refers to OLX's «Спортивная одежда» category.</summary>
+    [EnumDisplayName("Sportswear")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_sportswear/")]
     FashionAndStyleClothingFootwearWomensClothingSportswear,
 
-    /// <summary>Женская национальная одежда</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_traditional_clothing/")]
+    /// <summary>Refers to OLX's «Женская национальная одежда» category.</summary>
+    [EnumDisplayName("Women's traditional clothing")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_traditional_clothing/")]
     FashionAndStyleClothingFootwearWomensClothingWomensNationalClothing,
 
-    /// <summary>Мусульманская одежда для женщин</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_muslim_clothing/")]
+    /// <summary>Refers to OLX's «Мусульманская одежда для женщин» category.</summary>
+    [EnumDisplayName("Muslim clothing for women")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_muslim_clothing/")]
     FashionAndStyleClothingFootwearWomensClothingWomensMuslimClothing,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_other/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-odezhda/women_other/")]
     FashionAndStyleClothingFootwearWomensClothingOther,
 
-    /// <summary>Женское белье, купальники</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/")]
+    /// <summary>Refers to OLX's «Женское белье, купальники» category.</summary>
+    [EnumDisplayName("Women's lingerie and swimwear")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwear,
 
-    /// <summary>Пляжные платья и туники</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_beach_dresses_and_tunics/")]
+    /// <summary>Refers to OLX's «Пляжные платья и туники» category.</summary>
+    [EnumDisplayName("Beach dresses and tunics")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_beach_dresses_and_tunics/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearBeachDressesTunics,
 
-    /// <summary>Пляжные парео и накидки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_pareos_and_cover_ups/")]
+    /// <summary>Refers to OLX's «Пляжные парео и накидки» category.</summary>
+    [EnumDisplayName("Beach sarongs and cover-ups")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_pareos_and_cover_ups/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearBeachSarongsCoverups,
 
-    /// <summary>Купальники</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_swimwear/")]
+    /// <summary>Refers to OLX's «Купальники» category.</summary>
+    [EnumDisplayName("Swimsuits")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_swimwear/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearSwimsuits,
 
-    /// <summary>Трусы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_panties/")]
+    /// <summary>Refers to OLX's «Трусы» category.</summary>
+    [EnumDisplayName("Panties")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_panties/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearUnderpants,
 
-    /// <summary>Бюстгальтеры</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_bras/")]
+    /// <summary>Refers to OLX's «Бюстгальтеры» category.</summary>
+    [EnumDisplayName("Bras")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_bras/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearBras,
 
-    /// <summary>Комплекты нижнего белья</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_lingerie_sets/")]
+    /// <summary>Refers to OLX's «Комплекты нижнего белья» category.</summary>
+    [EnumDisplayName("Underwear sets")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_lingerie_sets/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearLingerieSets,
 
-    /// <summary>Корректирующее белье</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_shapewear/")]
+    /// <summary>Refers to OLX's «Корректирующее белье» category.</summary>
+    [EnumDisplayName("Shapewear")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_shapewear/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearShapewear,
 
-    /// <summary>Корректирующие корсеты</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_shaping_corsets/")]
+    /// <summary>Refers to OLX's «Корректирующие корсеты» category.</summary>
+    [EnumDisplayName("Corrective corsets")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_shaping_corsets/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearCorrectiveCorsets,
 
-    /// <summary>Корсеты</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_corsets/")]
+    /// <summary>Refers to OLX's «Корсеты» category.</summary>
+    [EnumDisplayName("Corsets")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_corsets/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearCorsets,
 
-    /// <summary>Носки / колготки / чулки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_socks_tights_and_stockings/")]
+    /// <summary>Refers to OLX's «Носки / колготки / чулки» category.</summary>
+    [EnumDisplayName("Socks, tights and stockings")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_socks_tights_and_stockings/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearSocksTightsStockings,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_other_underwear/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskoe-bele-kupalniki/women_other_underwear/")]
     FashionAndStyleClothingFootwearWomensLingerieSwimwearOther,
 
-    /// <summary>Женская обувь</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/zhenskaya-obuv/")]
+    /// <summary>Refers to OLX's «Женская обувь» category.</summary>
+    [EnumDisplayName("Women's shoes")]
+    [EnumRoute("/moda-i-stil/odezhda/zhenskaya-obuv/")]
     FashionAndStyleClothingFootwearWomensShoes,
 
-    /// <summary>Одежда для беременных</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/odezhda-dlya-beremennyh/")]
+    /// <summary>Refers to OLX's «Одежда для беременных» category.</summary>
+    [EnumDisplayName("Maternity clothing")]
+    [EnumRoute("/moda-i-stil/odezhda/odezhda-dlya-beremennyh/")]
     FashionAndStyleClothingFootwearMaternityClothing,
 
-    /// <summary>Мужская одежда</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/muzhskaya-odezhda/")]
+    /// <summary>Refers to OLX's «Мужская одежда» category.</summary>
+    [EnumDisplayName("Men's clothing")]
+    [EnumRoute("/moda-i-stil/odezhda/muzhskaya-odezhda/")]
     FashionAndStyleClothingFootwearMensClothing,
 
-    /// <summary>Мужское белье</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/muzhskoe-bele/")]
+    /// <summary>Refers to OLX's «Мужское белье» category.</summary>
+    [EnumDisplayName("Men's underwear")]
+    [EnumRoute("/moda-i-stil/odezhda/muzhskoe-bele/")]
     FashionAndStyleClothingFootwearMensUnderwear,
 
-    /// <summary>Мужская обувь</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/muzhskaya-obuv/")]
+    /// <summary>Refers to OLX's «Мужская обувь» category.</summary>
+    [EnumDisplayName("Men's shoes")]
+    [EnumRoute("/moda-i-stil/odezhda/muzhskaya-obuv/")]
     FashionAndStyleClothingFootwearMensShoes,
 
-    /// <summary>Головные уборы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/odezhda/golovnye-ubory/")]
+    /// <summary>Refers to OLX's «Головные уборы» category.</summary>
+    [EnumDisplayName("Headwear")]
+    [EnumRoute("/moda-i-stil/odezhda/golovnye-ubory/")]
     FashionAndStyleClothingFootwearHeadwear,
 
-    /// <summary>Для свадьбы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/dlya-svadby/")]
+    /// <summary>Refers to OLX's «Для свадьбы» category.</summary>
+    [EnumDisplayName("For weddings")]
+    [EnumRoute("/moda-i-stil/dlya-svadby/")]
     FashionAndStyleForWeddings,
 
-    /// <summary>Свадебные аксессуары</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/dlya-svadby/svadebnye-aksessuary/")]
+    /// <summary>Refers to OLX's «Свадебные аксессуары» category.</summary>
+    [EnumDisplayName("Wedding accessories")]
+    [EnumRoute("/moda-i-stil/dlya-svadby/svadebnye-aksessuary/")]
     FashionAndStyleForWeddingsWeddingAccessories,
 
-    /// <summary>Свадебные платья</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/dlya-svadby/svadebnye-platya/")]
+    /// <summary>Refers to OLX's «Свадебные платья» category.</summary>
+    [EnumDisplayName("Wedding dresses")]
+    [EnumRoute("/moda-i-stil/dlya-svadby/svadebnye-platya/")]
     FashionAndStyleForWeddingsWeddingDresses,
 
-    /// <summary>Мода разное</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/moda-raznoe/")]
+    /// <summary>Refers to OLX's «Мода разное» category.</summary>
+    [EnumDisplayName("Miscellaneous fashion")]
+    [EnumRoute("/moda-i-stil/moda-raznoe/")]
     FashionAndStyleFashionMisc,
 
-    /// <summary>Наручные часы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/naruchnye-chasy/")]
+    /// <summary>Refers to OLX's «Наручные часы» category.</summary>
+    [EnumDisplayName("Wristwatches")]
+    [EnumRoute("/moda-i-stil/naruchnye-chasy/")]
     FashionAndStyleWristwatches,
 
-    /// <summary>Аксессуары</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/aksessuary/")]
+    /// <summary>Refers to OLX's «Аксессуары» category.</summary>
+    [EnumDisplayName("Accessories")]
+    [EnumRoute("/moda-i-stil/aksessuary/")]
     FashionAndStyleAccessories,
 
-    /// <summary>Ювелирные изделия</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/aksessuary/yuvelirnye-izdeliya/")]
+    /// <summary>Refers to OLX's «Ювелирные изделия» category.</summary>
+    [EnumDisplayName("Jewelry")]
+    [EnumRoute("/moda-i-stil/aksessuary/yuvelirnye-izdeliya/")]
     FashionAndStyleAccessoriesJewelry,
 
-    /// <summary>Сумки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/aksessuary/sumki/")]
+    /// <summary>Refers to OLX's «Сумки» category.</summary>
+    [EnumDisplayName("Bags")]
+    [EnumRoute("/moda-i-stil/aksessuary/sumki/")]
     FashionAndStyleAccessoriesBags,
 
-    /// <summary>Бижутерия</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/aksessuary/bizhuteriya/")]
+    /// <summary>Refers to OLX's «Бижутерия» category.</summary>
+    [EnumDisplayName("Costume jewelry")]
+    [EnumRoute("/moda-i-stil/aksessuary/bizhuteriya/")]
     FashionAndStyleAccessoriesCostumeJewelry,
 
-    /// <summary>Другие аксессуары</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/aksessuary/drugie-aksessuary/")]
+    /// <summary>Refers to OLX's «Другие аксессуары» category.</summary>
+    [EnumDisplayName("Other accessories")]
+    [EnumRoute("/moda-i-stil/aksessuary/drugie-aksessuary/")]
     FashionAndStyleAccessoriesOtherAccessories,
 
-    /// <summary>Подарки</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/podarki/")]
+    /// <summary>Refers to OLX's «Подарки» category.</summary>
+    [EnumDisplayName("Gifts")]
+    [EnumRoute("/moda-i-stil/podarki/")]
     FashionAndStyleGifts,
 
-    /// <summary>Красота / здоровье</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/")]
+    /// <summary>Refers to OLX's «Красота / здоровье» category.</summary>
+    [EnumDisplayName("Beauty and health")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/")]
     FashionAndStyleBeautyHealth,
 
-    /// <summary>Косметика</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/kosmetika/")]
+    /// <summary>Refers to OLX's «Косметика» category.</summary>
+    [EnumDisplayName("Cosmetics")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/kosmetika/")]
     FashionAndStyleBeautyHealthCosmetics,
 
-    /// <summary>Парфюмерия</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/parfyumeriya/")]
+    /// <summary>Refers to OLX's «Парфюмерия» category.</summary>
+    [EnumDisplayName("Perfumery")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/parfyumeriya/")]
     FashionAndStyleBeautyHealthPerfume,
 
-    /// <summary>БАДы</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/dietary_supplements/")]
+    /// <summary>Refers to OLX's «БАДы» category.</summary>
+    [EnumDisplayName("Dietary supplements")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/dietary_supplements/")]
     FashionAndStyleBeautyHealthDietarySupplements,
 
-    /// <summary>Средства по уходу</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/sredstva-po-uhodu/")]
+    /// <summary>Refers to OLX's «Средства по уходу» category.</summary>
+    [EnumDisplayName("Care products")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/sredstva-po-uhodu/")]
     FashionAndStyleBeautyHealthCareProducts,
 
-    /// <summary>Товары для инвалидов</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/tovary-dlya-invalidov/")]
+    /// <summary>Refers to OLX's «Товары для инвалидов» category.</summary>
+    [EnumDisplayName("Goods for people with disabilities")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/tovary-dlya-invalidov/")]
     FashionAndStyleBeautyHealthDisabilityAids,
 
-    /// <summary>Прочие товары для красоты и здоровья</summary>
-    [ContentSourceCategoryRoute("/moda-i-stil/krasota-zdorove/prochie-tovary-dlya-krasoty-i-zdorovya/")]
+    /// <summary>Refers to OLX's «Прочие товары для красоты и здоровья» category.</summary>
+    [EnumDisplayName("Other beauty and health goods")]
+    [EnumRoute("/moda-i-stil/krasota-zdorove/prochie-tovary-dlya-krasoty-i-zdorovya/")]
     FashionAndStyleBeautyHealthOtherBeautyHealthGoods,
 
-    /// <summary>Хобби, отдых и спорт</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/")]
+    /// <summary>Refers to OLX's «Хобби, отдых и спорт» category.</summary>
+    [EnumDisplayName("Hobbies, leisure and sports")]
+    [EnumRoute("/hobbi-otdyh-i-sport/")]
     HobbiesLeisureSport,
 
-    /// <summary>Антиквариат / коллекции</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/")]
+    /// <summary>Refers to OLX's «Антиквариат / коллекции» category.</summary>
+    [EnumDisplayName("Antiques and collections")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/")]
     HobbiesLeisureSportAntiquesCollections,
 
-    /// <summary>Антикварная мебель</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/antikvarnaya-mebel/")]
+    /// <summary>Refers to OLX's «Антикварная мебель» category.</summary>
+    [EnumDisplayName("Antique furniture")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/antikvarnaya-mebel/")]
     HobbiesLeisureSportAntiquesCollectionsAntiqueFurniture,
 
-    /// <summary>Букинистика</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/bukinistika/")]
+    /// <summary>Refers to OLX's «Букинистика» category.</summary>
+    [EnumDisplayName("Secondhand books")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/bukinistika/")]
     HobbiesLeisureSportAntiquesCollectionsSecondHandBooks,
 
-    /// <summary>Живопись</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/zhivopis/")]
+    /// <summary>Refers to OLX's «Живопись» category.</summary>
+    [EnumDisplayName("Paintings")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/zhivopis/")]
     HobbiesLeisureSportAntiquesCollectionsPaintings,
 
-    /// <summary>Предметы искусства</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/predmety-iskusstva/")]
+    /// <summary>Refers to OLX's «Предметы искусства» category.</summary>
+    [EnumDisplayName("Art objects")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/predmety-iskusstva/")]
     HobbiesLeisureSportAntiquesCollectionsArtObjects,
 
-    /// <summary>Коллекционирование</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/kollektsionirovanie/")]
+    /// <summary>Refers to OLX's «Коллекционирование» category.</summary>
+    [EnumDisplayName("Collectibles")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/kollektsionirovanie/")]
     HobbiesLeisureSportAntiquesCollectionsCollecting,
 
-    /// <summary>Поделки / рукоделие</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/podelki-rukodelie/")]
+    /// <summary>Refers to OLX's «Поделки / рукоделие» category.</summary>
+    [EnumDisplayName("Crafts and handiwork")]
+    [EnumRoute("/hobbi-otdyh-i-sport/antikvariat-kollektsii/podelki-rukodelie/")]
     HobbiesLeisureSportAntiquesCollectionsCraftsHandiwork,
 
-    /// <summary>Музыкальные инструменты</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/")]
+    /// <summary>Refers to OLX's «Музыкальные инструменты» category.</summary>
+    [EnumDisplayName("Musical instruments")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/")]
     HobbiesLeisureSportMusicalInstruments,
 
-    /// <summary>Прочее</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/prochee/")]
+    /// <summary>Refers to OLX's «Прочее» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/prochee/")]
     HobbiesLeisureSportMusicalInstrumentsMisc,
 
-    /// <summary>Гитары</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/gitary/")]
+    /// <summary>Refers to OLX's «Гитары» category.</summary>
+    [EnumDisplayName("Guitars")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/gitary/")]
     HobbiesLeisureSportMusicalInstrumentsGuitars,
 
-    /// <summary>Пианино / фортепиано / рояли</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/pianino-fortepiano-royali/")]
+    /// <summary>Refers to OLX's «Пианино / фортепиано / рояли» category.</summary>
+    [EnumDisplayName("Upright and grand pianos")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/pianino-fortepiano-royali/")]
     HobbiesLeisureSportMusicalInstrumentsPianos,
 
-    /// <summary>Скрипки</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/skripki/")]
+    /// <summary>Refers to OLX's «Скрипки» category.</summary>
+    [EnumDisplayName("Violins")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/skripki/")]
     HobbiesLeisureSportMusicalInstrumentsViolins,
 
-    /// <summary>Духовые инструменты</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/duhovye-instrumenty/")]
+    /// <summary>Refers to OLX's «Духовые инструменты» category.</summary>
+    [EnumDisplayName("Wind instruments")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/duhovye-instrumenty/")]
     HobbiesLeisureSportMusicalInstrumentsWindInstruments,
 
-    /// <summary>Комбоусилители</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/kombousiliteli/")]
+    /// <summary>Refers to OLX's «Комбоусилители» category.</summary>
+    [EnumDisplayName("Combo amplifiers")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/kombousiliteli/")]
     HobbiesLeisureSportMusicalInstrumentsComboAmplifiers,
 
-    /// <summary>Синтезаторы</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/sintezatory/")]
+    /// <summary>Refers to OLX's «Синтезаторы» category.</summary>
+    [EnumDisplayName("Synthesizers")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/sintezatory/")]
     HobbiesLeisureSportMusicalInstrumentsSynthesizers,
 
-    /// <summary>Ударные инструменты</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/udarnye-instrumenty/")]
+    /// <summary>Refers to OLX's «Ударные инструменты» category.</summary>
+    [EnumDisplayName("Percussion instruments")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/udarnye-instrumenty/")]
     HobbiesLeisureSportMusicalInstrumentsPercussionInstruments,
 
-    /// <summary>Студийное оборудование</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/studiynoe-oborudovanie/")]
+    /// <summary>Refers to OLX's «Студийное оборудование» category.</summary>
+    [EnumDisplayName("Studio equipment")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/studiynoe-oborudovanie/")]
     HobbiesLeisureSportMusicalInstrumentsStudioEquipment,
 
-    /// <summary>Аксессуары для музыкальных инструментов</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/aksessuary-dlya-muzykalnyh-instrumentov/")]
+    /// <summary>Refers to OLX's «Аксессуары для музыкальных инструментов» category.</summary>
+    [EnumDisplayName("Musical instrument accessories")]
+    [EnumRoute("/hobbi-otdyh-i-sport/muzykalnye-instrumenty/aksessuary-dlya-muzykalnyh-instrumentov/")]
     HobbiesLeisureSportMusicalInstrumentsMusicalInstrumentAccessories,
 
-    /// <summary>Спорт / отдых</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/")]
+    /// <summary>Refers to OLX's «Спорт / отдых» category.</summary>
+    [EnumDisplayName("Sports and leisure")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/")]
     HobbiesLeisureSportSportLeisure,
 
-    /// <summary>Вело</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/velo/")]
+    /// <summary>Refers to OLX's «Вело» category.</summary>
+    [EnumDisplayName("Cycling")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/velo/")]
     HobbiesLeisureSportSportLeisureBicycles,
 
-    /// <summary>Лыжи / сноуборды</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/lyzhi-snoubordy/")]
+    /// <summary>Refers to OLX's «Лыжи / сноуборды» category.</summary>
+    [EnumDisplayName("Skis and snowboards")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/lyzhi-snoubordy/")]
     HobbiesLeisureSportSportLeisureSkisSnowboards,
 
-    /// <summary>Коньки</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/konki/")]
+    /// <summary>Refers to OLX's «Коньки» category.</summary>
+    [EnumDisplayName("Ice skates")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/konki/")]
     HobbiesLeisureSportSportLeisureIceSkates,
 
-    /// <summary>Роликовые коньки</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/rolikovye-konki/")]
+    /// <summary>Refers to OLX's «Роликовые коньки» category.</summary>
+    [EnumDisplayName("Roller skates")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/rolikovye-konki/")]
     HobbiesLeisureSportSportLeisureRollerSkates,
 
-    /// <summary>Атлетика / фитнес</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/atletika-fitnes/")]
+    /// <summary>Refers to OLX's «Атлетика / фитнес» category.</summary>
+    [EnumDisplayName("Gym and fitness")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/atletika-fitnes/")]
     HobbiesLeisureSportSportLeisureAthleticsFitness,
 
-    /// <summary>Радиоуправляемые модели</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/radioupravlyaemye-modeli/")]
+    /// <summary>Refers to OLX's «Радиоуправляемые модели» category.</summary>
+    [EnumDisplayName("Radio-controlled models")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/radioupravlyaemye-modeli/")]
     HobbiesLeisureSportSportLeisureRcModels,
 
-    /// <summary>Спортивное питание</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/sportivnoe-pitanie/")]
+    /// <summary>Refers to OLX's «Спортивное питание» category.</summary>
+    [EnumDisplayName("Sports nutrition")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/sportivnoe-pitanie/")]
     HobbiesLeisureSportSportLeisureSportsNutrition,
 
-    /// <summary>Товары для туризма</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/tovari-dlya-turizma/")]
+    /// <summary>Refers to OLX's «Товары для туризма» category.</summary>
+    [EnumDisplayName("Hiking and camping gear")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/tovari-dlya-turizma/")]
     HobbiesLeisureSportSportLeisureCampingGear,
 
-    /// <summary>Охота / рыбалка</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/ohota-rybalka/")]
+    /// <summary>Refers to OLX's «Охота / рыбалка» category.</summary>
+    [EnumDisplayName("Hunting and fishing")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/ohota-rybalka/")]
     HobbiesLeisureSportSportLeisureHuntingFishing,
 
-    /// <summary>Игры с ракеткой</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/igry-s-raketkoy/")]
+    /// <summary>Refers to OLX's «Игры с ракеткой» category.</summary>
+    [EnumDisplayName("Racket sports")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/igry-s-raketkoy/")]
     HobbiesLeisureSportSportLeisureRacketSports,
 
-    /// <summary>Водные виды спорта</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/vodnye-vidy-sporta/")]
+    /// <summary>Refers to OLX's «Водные виды спорта» category.</summary>
+    [EnumDisplayName("Water sports")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/vodnye-vidy-sporta/")]
     HobbiesLeisureSportSportLeisureWaterSports,
 
-    /// <summary>Футбол</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/futbol/")]
+    /// <summary>Refers to OLX's «Футбол» category.</summary>
+    [EnumDisplayName("Football")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/futbol/")]
     HobbiesLeisureSportSportLeisureFootball,
 
-    /// <summary>Единоборства / бокс</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/edinoborstva-boks/")]
+    /// <summary>Refers to OLX's «Единоборства / бокс» category.</summary>
+    [EnumDisplayName("Martial arts and boxing")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/edinoborstva-boks/")]
     HobbiesLeisureSportSportLeisureMartialArtsBoxing,
 
-    /// <summary>Настольные игры</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/nastolnye-igry/")]
+    /// <summary>Refers to OLX's «Настольные игры» category.</summary>
+    [EnumDisplayName("Board games")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/nastolnye-igry/")]
     HobbiesLeisureSportSportLeisureBoardGames,
 
-    /// <summary>Прочие виды спорта</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/sport-otdyh/prochie-vidy-sporta/")]
+    /// <summary>Refers to OLX's «Прочие виды спорта» category.</summary>
+    [EnumDisplayName("Other sports")]
+    [EnumRoute("/hobbi-otdyh-i-sport/sport-otdyh/prochie-vidy-sporta/")]
     HobbiesLeisureSportSportLeisureOtherSports,
 
-    /// <summary>Книги / журналы</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/knigi-zhurnaly/")]
+    /// <summary>Refers to OLX's «Книги / журналы» category.</summary>
+    [EnumDisplayName("Books and magazines")]
+    [EnumRoute("/hobbi-otdyh-i-sport/knigi-zhurnaly/")]
     HobbiesLeisureSportBooksMagazines,
 
-    /// <summary>CD / DVD / пластинки / кассеты</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/cd-dvd-plastinki/")]
+    /// <summary>Refers to OLX's «CD / DVD / пластинки / кассеты» category.</summary>
+    [EnumDisplayName("CDs, DVDs, vinyl records and cassettes")]
+    [EnumRoute("/hobbi-otdyh-i-sport/cd-dvd-plastinki/")]
     HobbiesLeisureSportCdDvdVinylCassettes,
 
-    /// <summary>Билеты</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/bilety/")]
+    /// <summary>Refers to OLX's «Билеты» category.</summary>
+    [EnumDisplayName("Tickets")]
+    [EnumRoute("/hobbi-otdyh-i-sport/bilety/")]
     HobbiesLeisureSportTickets,
 
-    /// <summary>Другое</summary>
-    [ContentSourceCategoryRoute("/hobbi-otdyh-i-sport/drugoe/")]
+    /// <summary>Refers to OLX's «Другое» category.</summary>
+    [EnumDisplayName("Other")]
+    [EnumRoute("/hobbi-otdyh-i-sport/drugoe/")]
     HobbiesLeisureSportOther,
 
-    /// <summary>Отдам даром</summary>
-    [ContentSourceCategoryRoute("/otdam-darom/")]
+    /// <summary>Refers to OLX's «Отдам даром» category.</summary>
+    [EnumDisplayName("Free giveaway")]
+    [EnumRoute("/otdam-darom/")]
     FreeGiveaway,
 
-    /// <summary>Обмен</summary>
-    [ContentSourceCategoryRoute("/obmen-barter/")]
+    /// <summary>Refers to OLX's «Обмен» category.</summary>
+    [EnumDisplayName("Exchange")]
+    [EnumRoute("/obmen-barter/")]
     Exchange,
 }

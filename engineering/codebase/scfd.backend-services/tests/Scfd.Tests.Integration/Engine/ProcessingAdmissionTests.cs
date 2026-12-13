@@ -31,7 +31,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { IsAiAllowed = isAiAllowed })).ValueOrThrow();
+        var source = (await PostSourceRunControls.SetAsync(services, pipeline.PostSourceId, isAiAllowed: isAiAllowed)).ValueOrThrow();
         var stages = services.GetRequiredService<PipelineStages>();
 
         ScheduleDeclaration Settings(bool? disabled, int batch) => new()
@@ -62,7 +62,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.UpdatePostSourceAsync(pipeline.PostSourceId, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow();
+        var source = (await PostSourceRunControls.SetAsync(services, pipeline.PostSourceId, isAiAllowed: true)).ValueOrThrow();
         var schedule = new ScheduleDeclaration
         {
             Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
@@ -108,19 +108,19 @@ public sealed class ProcessingAdmissionTests
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
+        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = true })).ValueOrThrow().IsAiAllowed.Should().BeTrue();
+        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 
         var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
         queued.Status.Should().Be(RunStatus.Queued);
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { IsAiAllowed = false })).ValueOrThrow().IsAiAllowed.Should().BeFalse();
+        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().BeEmpty();
@@ -151,7 +151,7 @@ public sealed class ProcessingAdmissionTests
 
         (await engine.QueueDueAsync()).Should().Be(1, "a scheduled run queued while the source was automatic");
 
-        source = (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
+        source = (await PostSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
 
         source.IsAiAllowed.Should().BeTrue();
         (await host.DrainAsync()).Should().Be(1);
@@ -169,7 +169,7 @@ public sealed class ProcessingAdmissionTests
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((capture.CaptureId!.Value, (int?)1));
 
-        (await registry.UpdatePostSourceAsync(source.Id, new PostSourceUpdate { ModelProcessingModeType = ModelProcessingModeType.Off })).ValueOrThrow();
+        (await PostSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Off)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).Should().BeOfType<Result<RunModel>.Failure>()
             .Which.Error.Message.Should().Contain("disabled for this source");

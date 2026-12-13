@@ -20,11 +20,11 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
-/// <summary>Registers the sources the deployed host leaves out, for host tests that exercise one of them.</summary>
+/// <summary>Registers the sources the deployed host leaves out.</summary>
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(

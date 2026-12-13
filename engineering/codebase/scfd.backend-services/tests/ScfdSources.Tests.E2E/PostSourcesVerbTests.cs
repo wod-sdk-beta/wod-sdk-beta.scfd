@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Meta;
 
@@ -41,64 +43,53 @@ public sealed partial class PostSourcesVerbTests
     }
 
     [Fact]
-    public async Task Setting_a_publisher_by_name_prints_old_to_new_per_source_and_leaves_the_others()
+    public async Task Listing_a_publisher_by_name_prints_each_declared_mode_and_leaves_the_others_out()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
+        await Declare(host.Services, "afisha", ModelProcessingModeType.Auto);
         var afisha = (await OcharoPostSources(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
 
-        var first = await Run(host.Services, "processing", "--publisher", AfishaPublisher.ToUpperInvariant(), "--mode", "auto");
-        var again = await Run(host.Services, "processing", "--publisher", AfishaPublisher, "--mode", "auto");
+        var run = await Run(host.Services, "processing", "--list", "--publisher", AfishaPublisher.ToUpperInvariant());
 
-        first.Exit.Should().Be(0, first.Error);
-        Lines(first.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} off -> auto");
-        again.Exit.Should().Be(0, again.Error);
-        Lines(again.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} auto -> auto");
-        again.Error.Should().Contain("0 of 1 source(s) changed");
-
+        run.Exit.Should().Be(0, run.Error);
+        Lines(run.Output).Should().Equal($"{afisha.Id:D} {afisha.Key} auto");
         var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessingModeType);
 
         modes[afisha.Id].Should().Be(ModelProcessingModeType.Auto);
         modes.Where(item => item.Key != afisha.Id).Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
-        (await Run(host.Services, "processing", "--list")).Output.Should().Contain($"{afisha.Id:D} {afisha.Key} auto");
     }
 
     [Fact]
-    public async Task Setting_by_id_and_by_family_handle_sets_each_source_once()
+    public async Task Listing_by_id_and_by_family_handle_names_each_source_once()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
+        await Declare(host.Services, "afisha", ModelProcessingModeType.Manual);
         var sources = await OcharoPostSources(host.Services);
         var afisha = sources.Single(source => source.Url.IdnHost == "www.afisha.uz");
         var other = sources.First(source => source.Id != afisha.Id);
 
-        var run = await Run(host.Services, "processing", "--source", afisha.Key!.ToUpperInvariant(), "--source", other.Id.ToString("D"),
-            "--publisher", AfishaPublisher, "--mode", "manual");
+        var run = await Run(host.Services, "processing", "--list", "--source", afisha.Key!.ToUpperInvariant(), "--source", other.Id.ToString("D"),
+            "--publisher", AfishaPublisher);
 
         run.Exit.Should().Be(0, run.Error);
-        Lines(run.Output).Should().HaveCount(2).And.OnlyContain(line => line.EndsWith(" off -> manual"));
-
-        var modes = (await OcharoPostSources(host.Services)).ToDictionary(source => source.Id, source => source.ModelProcessingModeType);
-
-        modes[afisha.Id].Should().Be(ModelProcessingModeType.Manual);
-        modes[other.Id].Should().Be(ModelProcessingModeType.Manual);
-        modes.Where(item => item.Key != afisha.Id && item.Key != other.Id).Should().OnlyContain(item => item.Value == ModelProcessingModeType.Off);
+        Lines(run.Output).Should().BeEquivalentTo($"{afisha.Id:D} {afisha.Key} manual", $"{other.Id:D} {other.Key ?? other.Id.ToString("D")} off");
     }
 
     [Theory]
     [InlineData("--source", "nothing/here")]
     [InlineData("--publisher", "No such publisher")]
-    public async Task A_selector_that_matches_nothing_refuses_the_whole_call_and_changes_nothing(string option, string value)
+    public async Task A_selector_that_matches_nothing_refuses_the_whole_list(string option, string value)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
 
-        var run = await Run(host.Services, "processing", "--source", "page/www.afisha.uz", option, value, "--mode", "auto");
+        var run = await Run(host.Services, "processing", "--list", "--source", "page/www.afisha.uz", option, value);
 
         run.Exit.Should().Be(1);
         run.Error.Should().Contain("sources processing:");
         run.Output.Should().BeEmpty();
-        (await OcharoPostSources(host.Services)).Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
     }
 
     [Fact]
@@ -114,6 +105,7 @@ public sealed partial class PostSourcesVerbTests
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -138,6 +130,15 @@ public sealed partial class PostSourcesVerbTests
                     sources.AddRange(Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value);
 
         return sources;
+    }
+
+    private static async Task Declare(IServiceProvider services, string publisherId, ModelProcessingModeType mode)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var setup = await scope.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>()
+            .EnsureAsync(postPublisherIds: [publisherId], modelProcessing: mode);
+
+        Assert.IsType<Result<OcharoSetup>.Success>(setup);
     }
 
     private static async Task Ocharo(IServiceProvider services, params string[] arguments)
@@ -166,6 +167,7 @@ public sealed partial class PostSourcesVerbTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         var host = builder.Build();
         await host.ConfigureAsync();

@@ -18,10 +18,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Validation\WoD.Sdk.Beta.Be.Eca.Validation.csproj" />
+    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
-    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.csproj" />
+    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract.csproj" />
   </ItemGroup>
   <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->
   <ItemGroup>

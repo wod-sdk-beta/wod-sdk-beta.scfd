@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Xunit;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -48,7 +48,8 @@ public abstract class SubscriptionPreviewConformance
         var context = await ContextAsync();
         var otherPostSource = await PostSourceAsync(context, "other");
         var sitePublisherId = Value(await Registry.GetPostSourceAsync(otherPostSource)).PostPublisherId;
-        var publisherId = Value(await Registry.UpdatePostSourceAsync(context.PostSource, new PostSourceUpdate { Name = "Source A" })).PostPublisherId;
+        var postSourceA = Value(await Registry.GetPostSourceAsync(context.PostSource));
+        var publisherId = postSourceA.PostPublisherId;
         publisherId.Should().NotBe(sitePublisherId, "each site files under its own publisher");
         var fashion = await SaveAsync(context, context.PostSource, "high-fashion", "High fashion event", ["type:event", "domain:style-fashion/high-fashion", "domain:style-fashion"], "Tashkent Fashion Week");
         await SaveAsync(context, context.PostSource, "beauty-expo", "Beauty expo", ["type:event", "domain:" + Beauty, "domain:style-fashion", "topic:cosmetics"]);
@@ -63,7 +64,7 @@ public abstract class SubscriptionPreviewConformance
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
         preview.IsTruncated.Should().BeFalse();
         preview.PostSources.Should().Equal(
-            new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = "Source A", PostPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },
+            new PreviewPostSourceCount { PostSourceId = context.PostSource, Name = postSourceA.Name, PostPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },
             new PreviewPostSourceCount { PostSourceId = otherPostSource, Name = $"other.{context.Unique}.example", PostPublisherId = sitePublisherId, Considered = 2, Matched = 0, Pending = 1 });
         preview.Clauses.Should().Equal(
             new PreviewClauseCount { Clause = "type", Removes = 1 },
@@ -132,7 +133,7 @@ public abstract class SubscriptionPreviewConformance
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "preview-" + unique, Name = "Preview conformance" }));
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(unique + ".example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
+            Spec = PostSourceSpecs.Web(unique + ".example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
         }));
 
         return new Context(unique, tenant.Id, source.Id);
@@ -141,7 +142,7 @@ public abstract class SubscriptionPreviewConformance
     private async Task<Guid> PostSourceAsync(Context context, string name) =>
         Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
+            Spec = PostSourceSpecs.Web($"{name}.{context.Unique}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
         })).Id;
 
     /// <summary>Saves a capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>

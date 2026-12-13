@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
@@ -222,6 +223,7 @@ public sealed class DeliveryFilterTests
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock).AddSingleton(filter);
         services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
+        services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery();
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new FilterScope(provider, provider.CreateAsyncScope());

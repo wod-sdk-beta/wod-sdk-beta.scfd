@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net;
 using System.Text;
 using AwesomeAssertions;
@@ -125,6 +126,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
                 ["AllowedHosts"] = "localhost",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
+            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
         // Building a client starts the host, which applies the migration set and maps its routes.
         using var client = realEstate.CreateClient();

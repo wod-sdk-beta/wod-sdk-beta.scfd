@@ -5,12 +5,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 
-/// <summary>Sends the run feed to every hub client: a run's first change in a window at once, its later ones as one hint when the window closes.</summary>
-/// <remarks>
-/// Any caller allowed to connect may read every run over REST, so the hint goes to all of them. A run's first change in a
-/// window is sent as it arrives; its further changes in that window keep only the latest, which goes out when the window
-/// closes and counts as that run's first send of the next window. A resync clears what was gathered and goes out first.
-/// </remarks>
+/// <summary>Sends the run feed to every hub client, batching a run's later changes per window.</summary>
+/// <remarks>Described in <c>packages/Module/Engine/engine.md</c> § Run feed.</remarks>
 internal sealed class RunChangeBroadcaster(
     IRunChangeFeed feed,
     IHubContext<ScfdHub, IScfdHubClient> hub,

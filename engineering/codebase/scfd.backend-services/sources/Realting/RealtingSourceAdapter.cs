@@ -1,23 +1,23 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Declares Realting's public Tashkent sale and long-term rental catalogs.</summary>
 public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
 {
-    /// <summary>The public Realting Uzbekistan host.</summary>
+    /// <summary>Holds the public Realting Uzbekistan host.</summary>
     public const string Host = "realting.uz";
 
     internal const string SalePath = "/tashkent";
     internal const string RentPath = "/tashkent/property-to-rent";
 
-    /// <summary>The first page of the Tashkent residential sale catalog.</summary>
+    /// <summary>Holds the first page of the Tashkent residential sale catalog.</summary>
     public const string SaleCatalog = "https://" + Host + SalePath;
 
-    /// <summary>The first page of the Tashkent long-term rental catalog, residential and commercial.</summary>
+    /// <summary>Holds the first page of the Tashkent long-term rental catalog, residential and commercial.</summary>
     public const string RentCatalog = "https://" + Host + RentPath;
 
     /// <inheritdoc />
@@ -36,7 +36,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
     };
 
     /// <inheritdoc />
-    /// <remarks>Each catalog mixes property kinds, so it implies only its deal node; the ad names the kind.</remarks>
+    /// <remarks>Each catalog implies only its deal node, never a property kind.</remarks>
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
     [
         Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),

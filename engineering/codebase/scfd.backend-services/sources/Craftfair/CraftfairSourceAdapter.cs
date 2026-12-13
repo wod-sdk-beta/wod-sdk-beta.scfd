@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
@@ -22,7 +22,8 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigur
             { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
-    public string Key => "craftfair-uz";    /// <inheritdoc />
+    public string Key => "craftfair-uz";
+    /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
         source.Type == PostSourceType.Web && source.Url?.IdnHost is "craftfair.uz" or "www.craftfair.uz";
     /// <inheritdoc />

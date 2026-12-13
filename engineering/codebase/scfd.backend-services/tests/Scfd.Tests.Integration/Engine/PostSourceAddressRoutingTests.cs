@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
 using AwesomeAssertions;
@@ -20,7 +21,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using static Scfd.Tests.Integration.Engine.EngineHost;
 
 namespace Scfd.Tests.Integration.Engine;
@@ -152,6 +153,7 @@ public sealed class PostSourceAddressRoutingTests
                 .AddSingleton<IPageFetcher>(new FixtureFetcher(clock))
                 .AddSingleton<IFetchClientFactory, NoNetworkClients>().AddSingleton<IChallengeDetector, NoChallenges>();
             services.AddScfd().Configure(options => options.ConnectionString = database);
+            services.AddFakeFiles();
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
             services.AddScfdEngine();

@@ -18,7 +18,7 @@ public static class MarketplaceSetupVerb
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "marketplace";
 
-    private static readonly string Usage = "Usage: marketplace setup --profile <key> [--schedules] [--run] [--model-processing <off|manual|auto> | --allow-ai] [--issue-key | --rotate-key]\n"
+    private static readonly string Usage = "Usage: marketplace setup --profile <key> [--schedules] [--run] [--issue-key | --rotate-key]\n"
         + "       marketplace status --profile <key>\n"
         + "Profiles: " + string.Join(", ", MarketplaceProfiles.All.Select(profile => profile.Key));
 
@@ -32,7 +32,7 @@ public static class MarketplaceSetupVerb
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!TryParse(arguments, out var command, out var profile, out var schedules, out var run, out var allowAi, out var modelProcessing, out var keys))
+        if (!TryParse(arguments, out var command, out var profile, out var schedules, out var run, out var keys))
         {
             await error.WriteLineAsync(Usage);
 
@@ -50,7 +50,7 @@ public static class MarketplaceSetupVerb
         if (command == "status")
             return await StatusAsync(scope.ServiceProvider, provisioner, profile, output, error, ct);
 
-        var setup = await provisioner.EnsureAsync(profile, schedules, keys, allowAi, modelProcessing, ct);
+        var setup = await provisioner.EnsureAsync(profile, schedules, keys, cancellationToken: ct);
 
         if (setup is not Result<MarketplaceSetup>.Success { Value: var value })
         {
@@ -189,14 +189,12 @@ public static class MarketplaceSetupVerb
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
     private static bool TryParse(IReadOnlyList<string> arguments, out string command, out MarketplaceProfile profile, out bool schedules,
-        out bool run, out bool allowAi, out ModelProcessingModeType? modelProcessing, out MarketplaceKeyActionType keys)
+        out bool run, out MarketplaceKeyActionType keys)
     {
         command = arguments.Count > 0 ? arguments[0] : "";
         profile = null!;
         schedules = false;
         run = false;
-        allowAi = false;
-        modelProcessing = null;
         keys = MarketplaceKeyActionType.None;
 
         if (command is not ("setup" or "status"))
@@ -217,14 +215,6 @@ public static class MarketplaceSetupVerb
                     break;
                 case "--run" when setup:
                     run = true;
-                    break;
-                case "--allow-ai" when setup && modelProcessing is null:
-                    allowAi = true;
-                    break;
-                case "--model-processing" when setup && modelProcessing is null && !allowAi && index + 1 < arguments.Count
-                    && PostSourcesVerb.TryParseMode(arguments[index + 1], out var mode):
-                    modelProcessing = mode;
-                    index++;
                     break;
                 case "--issue-key" when setup && keys != MarketplaceKeyActionType.Rotate:
                     keys = MarketplaceKeyActionType.Issue;

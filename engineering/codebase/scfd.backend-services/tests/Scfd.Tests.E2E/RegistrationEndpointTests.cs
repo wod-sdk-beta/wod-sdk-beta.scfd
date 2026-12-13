@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -10,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.E2E;
 
@@ -72,18 +73,16 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task GetPostPublishers_ShouldReturnTheFilesLogoId_WhenAPublisherHasOne()
+    public async Task GetPostPublishers_ShouldReturnTheFilesLogoId_OfTheLogoTheDeclareUploaded()
     {
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var publisherId = await declarer.PublisherIdAsync($"publisher_{Unique()}");
-        var logoFileId = Guid.NewGuid();
+        Guid logoFileId;
         await using (var scope = fixture.Host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-            var publisher = await db.PostPublishers.SingleAsync(row => row.Id == publisherId);
-            publisher.LogoFileId.Should().BeNull();
-            publisher.LogoFileId = logoFileId;
-            await db.SaveChangesAsync();
+            logoFileId = (await db.PostPublishers.AsNoTracking().SingleAsync(row => row.Id == publisherId)).LogoFileId;
+            logoFileId.Should().NotBeEmpty("the declare uploads the logo to Files before it inserts the publisher");
         }
 
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
@@ -245,7 +244,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("youtube.com") with { Type = PostSourceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
+            Spec = (PostSourceSpecs.Web("youtube.com") with { PlatformInstanceType = PlatformInstanceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
         })).ValueOrThrow().Id;
         using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);

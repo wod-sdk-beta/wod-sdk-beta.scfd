@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -23,11 +22,6 @@ internal static partial class RegistrationRules
     /// <summary>Names the gate that keeps a source filed under a publisher code declared.</summary>
     internal const string PublisherNamingRule = "publisher-naming";
 
-    /// <summary>Names the gate that keeps a declared source inside <c>robots.txt</c>.</summary>
-    internal const string RobotsIgnoreRule = "robots-ignore";
-
-    /// <summary>Names the gate that keeps a declared capability policy well formed.</summary>
-    internal const string CapabilityPolicyRule = "capability-policy";
 
     /// <summary>Normalizes a tenant slug: trimmed, lowercased, letters, digits and inner hyphens.</summary>
     public static (string? Slug, AppError? Error) NormalizeSlug(string? slug)
@@ -69,28 +63,6 @@ internal static partial class RegistrationRules
             : null;
     }
 
-    /// <summary>Validates the post source fields beyond its handle and the code-declaration gates.</summary>
-    /// <remarks>The retention class is not checked here; the declaration write refuses an unseeded one.</remarks>
-    public static AppError? ValidatePostSource(PostSourceRegistration registration)
-    {
-        return Enum.IsDefined(registration.ModelProcessingModeType) ? null : RegistrationErrors.Invalid("Model processing is off, manual or auto.");
-    }
-
-    /// <summary>Holds a declaration to the robots and capability-policy gates; a refusal names key and rule.</summary>
-    /// <param name="declaration">The declared post source.</param>
-    public static AppError? ValidateDeclaredPostSource(PostSourceRegistration declaration)
-    {
-        var key = declaration.Spec.Key.Value;
-
-        if (declaration.RobotsPolicyType != RobotsPolicyType.Obey)
-            return RegistrationErrors.Invalid(BreaksRule(key, RobotsIgnoreRule,
-                $"A declared post source reads inside robots.txt, so its robots policy is {RobotsPolicyType.Obey}, not {declaration.RobotsPolicyType}."));
-
-        return declaration.CapabilityPolicy is { } policy && ValidateCapabilityPolicy(policy) is { } policyError
-            ? RegistrationErrors.Invalid(BreaksRule(key, CapabilityPolicyRule, policyError.Message))
-            : null;
-    }
-
     /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
     /// <param name="key">The declared post source's key.</param>
     /// <param name="postPublisherKey">The key no publisher holds.</param>
@@ -100,23 +72,6 @@ internal static partial class RegistrationRules
 
     private static string BreaksRule(string sourceKey, string rule, string reason) =>
         $"The post source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
-
-    /// <summary>Validates a capability policy: step keys and lanes, non-negative caps.</summary>
-    public static AppError? ValidateCapabilityPolicy(CapabilityPolicy policy)
-    {
-        if (policy.Defaults is { } defaults && ValidateStep("defaults", defaults.Lane, defaults.MaxUsdPerMonth) is { } defaultsError)
-            return defaultsError;
-
-        foreach (var (stepKey, step) in policy.Steps)
-        {
-            if (!IsKey(stepKey))
-                return RegistrationErrors.Invalid($"The step key '{stepKey}' must match {StepConstants.KeyPattern}.");
-            if (ValidateStep(stepKey, step.Lane, step.MaxUsdPerMonth) is { } stepError)
-                return stepError;
-        }
-
-        return policy.MonthUsd is < 0 ? RegistrationErrors.Invalid("A monthly cap must not be negative.") : null;
-    }
 
     /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,

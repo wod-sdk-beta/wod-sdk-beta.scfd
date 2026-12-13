@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -12,7 +13,6 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Meta;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -23,7 +23,7 @@ public sealed class MarketplaceSetupVerbTests
     {
         await using var host = await StartAsync();
 
-        var first = await Run(host.Services, ["setup", "--profile", "haven", "--run", "--allow-ai"]);
+        var first = await Run(host.Services, ["setup", "--profile", "haven", "--run"]);
         var again = await Run(host.Services, ["setup", "--profile", "haven"]);
 
         first.Exit.Should().Be(0, first.Error);
@@ -95,34 +95,7 @@ public sealed class MarketplaceSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_with_model_processing_sets_the_collected_sources_and_without_it_keeps_their_mode()
-    {
-        await using var host = await StartAsync();
-
-        var created = await Run(host.Services, ["setup", "--profile", "haven", "--model-processing", "manual"]);
-        var afterCreate = await ModesAsync(host);
-        var opened = await Run(host.Services, ["setup", "--profile", "haven", "--model-processing", "AUTO"]);
-        var afterOpen = await ModesAsync(host);
-        var kept = await Run(host.Services, ["setup", "--profile", "haven", "--schedules"]);
-        var afterKeep = await ModesAsync(host);
-        var closed = await Run(host.Services, ["setup", "--profile", "haven", "--model-processing", "off"]);
-        var afterClose = await ModesAsync(host);
-
-        created.Exit.Should().Be(0, created.Error);
-        afterCreate.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingModeType.Manual, "OLX, Joymee and BirBir's collector");
-        afterCreate.Imports.Should().HaveCount(2).And.OnlyContain(mode => mode == ModelProcessingModeType.Off, "imports keep their consent posture");
-        opened.Exit.Should().Be(0, opened.Error);
-        afterOpen.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto);
-        afterOpen.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        kept.Exit.Should().Be(0, kept.Error);
-        afterKeep.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto, "no option leaves a source as it is");
-        closed.Exit.Should().Be(0, closed.Error);
-        afterClose.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        afterClose.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
-    }
-
-    [Fact]
-    public async Task Setup_without_the_option_registers_closed_and_allow_ai_opens_only_closed_sources_to_auto()
+    public async Task Setup_registers_collected_sources_closed_and_a_repeat_keeps_them_closed()
     {
         await using var host = await StartAsync();
 
@@ -130,19 +103,13 @@ public sealed class MarketplaceSetupVerbTests
 
         var registered = await ModesAsync(host);
 
-        (await Run(host.Services, ["setup", "--profile", "haven", "--allow-ai"])).Exit.Should().Be(0);
+        (await Run(host.Services, ["setup", "--profile", "haven", "--schedules"])).Exit.Should().Be(0);
 
-        var opened = await ModesAsync(host);
-
-        (await Run(host.Services, ["setup", "--profile", "haven", "--model-processing", "manual"])).Exit.Should().Be(0);
-        (await Run(host.Services, ["setup", "--profile", "haven", "--allow-ai"])).Exit.Should().Be(0);
-
-        var stillManual = await ModesAsync(host);
+        var repeated = await ModesAsync(host);
 
         registered.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        opened.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Auto, "--allow-ai works as model processing auto");
-        opened.Imports.Should().OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        stillManual.Collected.Should().OnlyContain(mode => mode == ModelProcessingModeType.Manual, "the older switch never changes a source that is not closed");
+        registered.Imports.Should().HaveCount(2).And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
+        repeated.Should().BeEquivalentTo(registered);
     }
 
     [Theory]
@@ -150,15 +117,8 @@ public sealed class MarketplaceSetupVerbTests
     [InlineData("marketplace setup")]
     [InlineData("marketplace setup --profile")]
     [InlineData("marketplace setup --profile nowhere")]
-    [InlineData("marketplace setup --profile haven --model-processing")]
-    [InlineData("marketplace setup --profile haven --model-processing loud")]
-    [InlineData("marketplace setup --profile haven --model-processing auto --model-processing off")]
-    [InlineData("marketplace setup --profile haven --allow-ai --model-processing auto")]
-    [InlineData("marketplace setup --profile haven --model-processing auto --allow-ai")]
-    [InlineData("marketplace status --profile haven --model-processing auto")]
     [InlineData("marketplace setup --profile haven --issue-key --rotate-key")]
     [InlineData("marketplace status --profile haven --run")]
-    [InlineData("marketplace status --profile haven --allow-ai")]
     public async Task Setup_answers_its_usage_without_serving(string commandLine)
     {
         string[] args = commandLine.Split(' ');
@@ -172,6 +132,7 @@ public sealed class MarketplaceSetupVerbTests
                     ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
                 });
                 builder.Configure();
+                builder.Services.AddFakeFiles();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -215,6 +176,7 @@ public sealed class MarketplaceSetupVerbTests
         });
         builder.WebHost.UseTestServer();
         builder.Configure();
+        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         var host = builder.Build();
         await host.ConfigureAsync();

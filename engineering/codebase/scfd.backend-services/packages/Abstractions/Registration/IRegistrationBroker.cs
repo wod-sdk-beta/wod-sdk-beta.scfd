@@ -67,14 +67,6 @@ public interface IRegistrationBroker
     /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
     Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Sets a source's display name, publisher, master pause and model access.</summary>
-    /// <remarks>The access mode and its boolean alias must agree when both are supplied.</remarks>
-    /// <param name="postSourceId">The source to change.</param>
-    /// <param name="update">The values to set; an omitted value keeps what is stored.</param>
-    /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The source, or <c>NotFound</c>, <c>Validation</c> or <c>Conflict</c>.</returns>
-    Task<Result<PostSourceModel>> UpdatePostSourceAsync(Guid postSourceId, PostSourceUpdate update, CancellationToken cancellationToken = default);
-
     /// <summary>Lists the post publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publishers.</returns>

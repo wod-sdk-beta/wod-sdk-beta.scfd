@@ -11,7 +11,8 @@ selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and t
 or `followRegistry` for every provisioned publisher, resolved to a container's post publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
-`AddScfdListingPostSources`, `MarketplaceProvisioner`).
+`AddScfdListingPostSources`, `MarketplaceProvisioner`); `AddScfdListingPostSources` also maps OLX's category entity onto
+`scfd.content_source_categories` (`AddScfdContentSourceCategories`; `engineering/development/source-categories.md` § The category entity).
 
 Not packable: `Scfd.Api` references this project and the image ships it.
 
@@ -24,8 +25,8 @@ await provisioner.EnsureAsync(shouldEnableSchedules: false);
 await provisioner.EnsureAsync(selector: true);
 ```
 
-`MarketplaceProvisioner.EnsureAsync` takes the collected sources' model-processing mode (`marketplace setup --model-processing
-off|manual|auto`; `isAiAllowed` is the alias that opens `off` sources to `auto`); import-only sources stay `off`.
+`MarketplaceProvisioner.EnsureAsync` takes the collected sources' model-processing mode (`off|manual|auto`; `allowAi` is the alias that opens `off` sources to
+`auto`) and declares it with them; the setup verb and route pass none; import-only sources stay `off`.
 
 `selector: true` creates `ocharo-events` once and keeps it as it is afterwards, so a client's edits survive;
 `shouldResetSelector: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
@@ -48,7 +49,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
   same shared pool, such as an isolation probe.
 - `modelProcessing` sets the mode of every selected source: a new source is declared with it and an existing one is
-  updated. Without it a new source is declared `Off` and an existing source keeps its mode, so a source an operator
+  declared again with it. Without it a new source is declared `Off` and an existing source keeps its mode, so a source an operator
   switched to `manual` or `auto` never makes a later setup refuse.
 - `selector` binds the shipped selector file to the instance's post publishers and creates the tenant's `ocharo-events`
   subscription over it, live from now on; one that exists, whatever its state short of archived, is kept as it is so a
@@ -108,7 +109,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
 - Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source, new or
-  existing, as `ocharo setup --model-processing` does, and without it an existing source keeps its mode. `allowAi` alone is
+  existing, as `OcharoPostSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
   the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
   `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their submitter-consent posture and mode.
 - `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and

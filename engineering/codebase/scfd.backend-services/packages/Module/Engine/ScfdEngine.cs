@@ -4,7 +4,6 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Schedules runs and processes recoverable, fenced work claims.</summary>
-/// <remarks>The facade over <c>RunScheduler</c>, <c>WorkClaimer</c>, <c>WorkExecutor</c> and <c>HostUnpauser</c>; each member delegates.</remarks>
 public sealed class ScfdEngine
 {
     /// <summary>Holds the maximum number of counted claims per work item.</summary>

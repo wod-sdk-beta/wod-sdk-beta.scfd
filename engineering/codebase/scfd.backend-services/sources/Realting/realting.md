@@ -102,8 +102,7 @@ and 138 rental pages. The reader stops on the first page without a next link.
 
 The marketplace declares `MarketplaceSite.Realting` (`realting_uz`, no check schedule), and the `listings` profile's
 Realting searches use it. `marketplace setup --profile listings` declares the `realting.uz` source, as for HATA, with
-its site's code-declared publisher; no API call creates a source, and `PUT api/post-sources/{id}` with `postPublisherId`
-files it under another declared one. Every source names a publisher
+its site's code-declared publisher; no API call creates or moves a source. Every source names a publisher
 ([source catalog](../../../../development/source-catalog.md)).
 
 ## Reader notes

@@ -20,7 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.PostSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Reprocessing;
 
@@ -264,7 +264,7 @@ public sealed class ReprocessingTests
         await using var host = await StartAsync(demand);
         var tenantPostSource = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("other.example", PostSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
+            Spec = PostSourceSpecs.Web("other.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture
@@ -433,7 +433,7 @@ public sealed class ReprocessingTests
         })).ValueOrThrow();
 
     private static async Task ModeAsync(TagsHost host, Guid postSourceId, ModelProcessingModeType mode) =>
-        PostHost.Value(await host.Registry.UpdatePostSourceAsync(postSourceId, new PostSourceUpdate { ModelProcessingModeType = mode })).ModelProcessingModeType.Should().Be(mode);
+        PostHost.Value(await PostSourceRunControls.SetAsync(host.Scoped, postSourceId, mode: mode)).ModelProcessingModeType.Should().Be(mode);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 
