@@ -74,12 +74,7 @@ const pipelines = computed(() => {
         attention:
           [runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) || !!pipeline.autoOff,
         autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
-        state:
-          pipeline.status === PipelineStatus.Active
-            ? undefined
-            : pipeline.status === PipelineStatus.PendingApproval
-              ? 'pending approval'
-              : pipeline.status,
+        state: pipeline.status === PipelineStatus.Active ? undefined : pipeline.status,
         next: pipeline.status === PipelineStatus.Active ? nextAutomaticSchedule(pipeline.schedules) : undefined,
       };
     })

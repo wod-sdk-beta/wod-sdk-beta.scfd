@@ -419,7 +419,7 @@ const source: PostSourceOverviewModel = {
   postSourceId: 'anons',
   name: 'Anons.uz',
   key: 'anons_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://anons.uz/',
   readMethod: 'page',
   status: 'needsAttention',

@@ -17,9 +17,9 @@ export const ApiKeyStatus = {
 
 export type ApiKeyStatus = (typeof ApiKeyStatus)[keyof typeof ApiKeyStatus];
 /** Defines the platform a source publishes on. */
-export const PostSourceType = {
-  /** Refers to the web type: a website. */
-  Web: 'web',
+export const PlatformInstanceType = {
+  /** Refers to a platform that is none of the named ones, such as any website. */
+  Other: 'other',
   /** Refers to the telegram type. */
   Telegram: 'telegram',
   /** Refers to the instagram type. */
@@ -38,7 +38,7 @@ export const PostSourceType = {
   TikTok: 'tikTok',
 } as const;
 
-export type PostSourceType = (typeof PostSourceType)[keyof typeof PostSourceType];
+export type PlatformInstanceType = (typeof PlatformInstanceType)[keyof typeof PlatformInstanceType];
 /** Defines the way a source is read. */
 export const PostSourceReadMethod = {
   /** Refers to the page method: an HTML page and the posts it links. */
@@ -52,19 +52,6 @@ export const PostSourceReadMethod = {
 } as const;
 
 export type PostSourceReadMethod = (typeof PostSourceReadMethod)[keyof typeof PostSourceReadMethod];
-/** Defines the source permission. */
-export const PostSourcePermission = {
-  /** Refers to the open permission. */
-  Open: 'open',
-  /** Refers to the restricted permission. */
-  Restricted: 'restricted',
-  /** Refers to the granted permission. */
-  Granted: 'granted',
-  /** Refers to the denied permission. */
-  Denied: 'denied',
-} as const;
-
-export type PostSourcePermission = (typeof PostSourcePermission)[keyof typeof PostSourcePermission];
 /** Defines how a model may process a source's posts: never, on operator runs only, or automatically. */
 export const ModelProcessingModeType = {
   /** Refers to the off mode. */
@@ -106,8 +93,6 @@ export type PostSourceStatus = (typeof PostSourceStatus)[keyof typeof PostSource
 export const PipelineStatus = {
   /** Refers to the proposed state. */
   Proposed: 'proposed',
-  /** Refers to the pending approval state. */
-  PendingApproval: 'pendingApproval',
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the paused state. */
@@ -123,8 +108,6 @@ export const PipelinePauseReasonType = {
   Operator: 'operator',
   /** Refers to the budget hard reason. */
   BudgetHard: 'budgetHard',
-  /** Refers to the permission reason. */
-  Permission: 'permission',
   /** Refers to the idle reason. */
   Idle: 'idle',
 } as const;

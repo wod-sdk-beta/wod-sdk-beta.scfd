@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';
 import type { PostSourceHealthModel, PostSourceOverviewModel } from '../src/contracts';
 
@@ -15,7 +16,7 @@ const source: PostSourceOverviewModel = {
   postSourceId: 'olx',
   name: 'OLX Uzbekistan',
   key: 'www_olx_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://www.olx.uz/',
   readMethod: 'page',
   status: 'healthy',
@@ -40,7 +41,7 @@ beforeEach(() => {
     sectionLabel: (id: string) => id,
     canCapture: () => false,
     postSourceOf: () => ({ modelProcessingModeType: 'off', status: 'active' }),
-    updatePostSource: vi.fn(async () => true),
+    publisherOf: () => ({ id: 'group-1', name: 'Afisha' }),
   } as unknown as ScfdConsole;
 });
 
@@ -96,6 +97,24 @@ describe('settings layout', () => {
       expect(card.attributes('role')).toBe('region');
       expect(String(card.vm.$attrs.class)).not.toMatch(/(^|\s)(sm:)?p[xyts]?-\d/);
     }
+  });
+});
+
+describe('settings read-only source facts', () => {
+  it('offers no control for the source switch, model processing, publisher or name', () => {
+    const wrapper = mount(PostSourceSettingsTab, { props: { source: { ...source, postSourceStatus: 'active' } } });
+    wrappers.push(wrapper);
+    const panels = wrapper.get('aside');
+    expect(panels.find('[role="switch"], input[type="checkbox"], input[type="text"], form').exists()).toBe(false);
+    const pickers = panels
+      .findAllComponents(ChoicePicker)
+      .map((picker: { props: () => unknown }) => (picker.props() as { label: string }).label);
+    expect(pickers).toEqual(['Reading pace']);
+    expect(wrapper.get('[data-setting="source-state"]').text()).toBe('Enabled');
+    expect(wrapper.get('[data-setting="model-processing"]').text()).toBe('Off');
+    expect(wrapper.get('[data-setting="publisher"]').text()).toBe('Afisha');
+    expect(wrapper.get('[data-setting="name"]').text()).toBe(source.name);
+    expect(panels.text()).not.toContain('Disabling the source');
   });
 });
 

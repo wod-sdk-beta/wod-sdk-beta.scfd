@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
-import { type ModelProcessingModeType, type PostSourceOverviewModel, PostSourceType } from '../../contracts';
+import { type ModelProcessingModeType, type PostSourceOverviewModel, PlatformInstanceType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { inStageOrder } from './PipelineActivity';
@@ -10,20 +10,19 @@ import { usePipelineStages } from './UsePipelineStages';
 import PipelineStageCard from './PipelineStageCard.vue';
 import PostSourceProfilePipelines from './PostSourceProfilePipelines.vue';
 import { postSourceProfileSchema } from './PostSourceProfileSchema';
-import { ModelProcessingChoices, usePostSourceModelProcessing } from './UsePostSourceModelProcessing';
+import { usePostSourceModelProcessing } from './UsePostSourceModelProcessing';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PostSourceTab } from './PostSourceTab';
 
 const props = defineProps<{ source: PostSourceOverviewModel; profilePipelineId?: string }>();
 const session = useScfdConsole();
-const isInstagram = computed(() => props.source.type === PostSourceType.Instagram);
+const isInstagram = computed(() => props.source.platformInstanceType === PlatformInstanceType.Instagram);
 const profileSchema = computed(() =>
   postSourceProfileSchema(session.capabilities.value[props.source.postSourceId]?.configuration.scopeSchema),
 );
 const usesPublisherProfile = computed(() => isInstagram.value || !!profileSchema.value?.fixedUrl);
-const { mode, canManage, canUpdate, setMode } = usePostSourceModelProcessing(() => props.source.postSourceId);
-const processLabel = computed(() => ModelProcessingChoices.find((choice) => choice.value === mode.value)?.label);
+const { mode, label: processLabel } = usePostSourceModelProcessing(() => props.source.postSourceId);
 const processNotes: Readonly<Record<ModelProcessingModeType, string>> = {
   auto: 'New posts are queued for tagging automatically.',
   manual: 'Posts are processed when an operator requests it.',
@@ -52,16 +51,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
       <Card :padding="Padding.Xl" :radius="Radius.Xxl" class="grid min-w-0 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-sm font-semibold">Post Content Processing</h2>
-          <div v-if="canManage && mode" class="w-44 max-w-full">
-            <ChoicePicker
-              :model-value="mode"
-              :choices="ModelProcessingChoices"
-              :label="`Model processing for ${source.name}`"
-              :is-disabled="!canUpdate"
-              @update:model-value="setMode"
-            />
-          </div>
-          <span v-else-if="processLabel" class="text-sm font-medium">{{ processLabel }}</span>
+          <span v-if="processLabel" class="text-sm font-medium">{{ processLabel }}</span>
         </div>
         <p class="text-sm text-muted-foreground">
           {{ mode ? processNotes[mode] : 'Model processing status is unavailable.' }}

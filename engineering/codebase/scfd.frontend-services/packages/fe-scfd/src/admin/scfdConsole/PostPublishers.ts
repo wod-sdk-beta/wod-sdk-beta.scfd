@@ -67,9 +67,9 @@ export function publisherTrendOf(sources: readonly PostSourceOverviewModel[]) {
   );
 }
 
-/** The types of a publisher's sources, each once: web, Telegram, Instagram, and the rest. */
-export function publisherTypesOf(sources: readonly PostSourceOverviewModel[]) {
-  return [...new Set(sources.map((source) => source.type))];
+/** The platforms of a publisher's sources, each once. */
+export function publisherPlatformInstanceTypesOf(sources: readonly PostSourceOverviewModel[]) {
+  return [...new Set(sources.map((source) => source.platformInstanceType))];
 }
 
 /** The latest outcomes to surface beside a publisher's new post count, in priority order. @internal */

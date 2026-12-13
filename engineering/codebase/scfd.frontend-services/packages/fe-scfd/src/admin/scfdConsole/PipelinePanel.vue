@@ -8,7 +8,7 @@ import {
   PipelinePauseReasonType,
   PipelineStageKind,
   PipelineStatus,
-  PostSourceType,
+  PlatformInstanceType,
   WorkType,
 } from '../../contracts';
 
@@ -49,7 +49,9 @@ const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.valu
 const isInstagram = computed(() => {
   const postSourceId = pipeline.value?.postSourceId;
   return (
-    !!postSourceId && (source.value?.type ?? session.postSourceOf(postSourceId)?.type) === PostSourceType.Instagram
+    !!postSourceId &&
+    (source.value?.platformInstanceType ?? session.postSourceOf(postSourceId)?.platformInstanceType) ===
+      PlatformInstanceType.Instagram
   );
 });
 const stage = computed(() => (isInstagram.value ? undefined : props.stage));
@@ -194,7 +196,7 @@ async function togglePipeline() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <InertPill v-if="pipeline.status !== PipelineStatus.Active" :variant="InertPillVariant.Warning">
-          {{ pipeline.status === PipelineStatus.PendingApproval ? 'pending approval' : pipeline.status.toLowerCase() }}
+          {{ pipeline.status.toLowerCase() }}
         </InertPill>
         <InertPill v-if="autoOff" :variant="InertPillVariant.Warning">
           {{ autoOff.words }}

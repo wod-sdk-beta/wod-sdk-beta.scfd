@@ -34,7 +34,6 @@ import {
   type PostSourcePostQuery,
   type PostSourceProcessedPostDetailsModel,
   type PostSourceProcessedQuery,
-  type PostSourceUpdate,
   type SubscriptionModel,
   type TenantModel,
   RunStatus,
@@ -49,7 +48,6 @@ import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createScfdClient, type ScfdClient } from '../../kit';
 import { failureText } from './FailureText';
 import { sameSection, postSourceSections, type PostSourceSection } from './PostSourceSections';
-import { postSourcePauseReason } from './PostSourcePresentation';
 import { runProblem } from './PostSourceWords';
 import { PostSourceTab } from './PostSourceTab';
 import { PipelineTab } from './PipelineTab';
@@ -550,7 +548,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
             ? {
                 ...overview,
                 ...(overview.postSourceStatus !== undefined ? { postSourceStatus: source.status } : {}),
-                permission: source.permission,
               }
             : overview;
         });
@@ -1076,21 +1073,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Changes the source's master gate while preserving every section's individual settings. */
-  function setPostSourcePaused(postSourceId: string, paused: boolean, options?: ActionOptions) {
-    const overview = overviewOf(postSourceId);
-    const reason = postSourcePauseReason(overview?.postSourceStatus, overview?.postSourceStatus !== undefined);
-    if (reason) {
-      if (!options?.quiet) failure.value = reason;
-      return Promise.resolve(false);
-    }
-    return mutate(
-      (api, signal) => api.updatePostSource(postSourceId, { isPaused: paused }, signal),
-      paused ? `${sourceName(postSourceId)} is disabled.` : `${sourceName(postSourceId)} is enabled.`,
-      options,
-    );
-  }
-
   /** Turns a catalog entry on or off for this instance; a `new` entry is set up first. Resolves `true` on success. */
   async function setCatalogPostSourceTurnedOn(key: string, isTurnedOn: boolean, name?: string) {
     const label = name ?? catalog.value.find((entry) => entry.key === key)?.name ?? key;
@@ -1112,14 +1094,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return mutate(
       (api, signal) => api.setPostSourceReading(postSourceId, { minDelayMs }, signal),
       `Reading pace saved: a page every ${minDelayMs / 1000} s.`,
-    );
-  }
-
-  /** Sets a source's display name or publisher. */
-  function updatePostSource(postSourceId: string, update: PostSourceUpdate) {
-    return mutate(
-      (api, signal) => api.updatePostSource(postSourceId, update, signal),
-      `${sourceName(postSourceId)} saved.`,
     );
   }
 
@@ -1321,10 +1295,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     saveSectionSchedule,
     collectNow,
     stopPostSourceRuns,
-    setPostSourcePaused,
     setCatalogPostSourceTurnedOn,
     setReadingPace,
-    updatePostSource,
     readPostSourcePosts,
     queryPostSourcePosts,
     readPost,

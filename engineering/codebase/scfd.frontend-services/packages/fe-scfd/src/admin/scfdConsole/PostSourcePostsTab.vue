@@ -448,7 +448,7 @@ function sectionOf(post: PostSourcePostModel) {
               </template>
               <template v-else #fallback>
                 <PostSourceIcon
-                  :type="props.source.type"
+                  :platform-instance-type="props.source.platformInstanceType"
                   :read-method="props.source.readMethod"
                   :favicon-url="props.source.faviconUrl"
                   :size="Size.Lg"

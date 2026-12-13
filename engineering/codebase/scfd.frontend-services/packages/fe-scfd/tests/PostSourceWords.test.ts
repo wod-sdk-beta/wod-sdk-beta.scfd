@@ -48,15 +48,15 @@ describe('source words', () => {
   });
 
   it('draws a source by its type and names how a website is read in its title', () => {
-    expect(readMethodOf('web')).toBe('site');
+    expect(readMethodOf('other')).toBe('site');
     expect(readMethodOf('telegram')).toBe('telegram');
     expect(readMethodOf('instagram')).toBe('instagram');
     for (const type of ['x', 'facebook', 'whatsApp', 'youTube', 'threads', 'tikTok']) {
       expect(readMethodOf(type)).toBe('social');
     }
-    expect(readMethodTitleOf('web')).toBe('read from its website');
-    expect(readMethodTitleOf('web', 'feed')).toBe('read from its website, from a feed');
-    expect(readMethodTitleOf('web', 'sitemap')).toBe('read from its website, from its sitemap');
+    expect(readMethodTitleOf('other')).toBe('read from its website');
+    expect(readMethodTitleOf('other', 'feed')).toBe('read from its website, from a feed');
+    expect(readMethodTitleOf('other', 'sitemap')).toBe('read from its website, from its sitemap');
     expect(readMethodTitleOf('telegram', 'page')).toBe('read from Telegram');
   });
 

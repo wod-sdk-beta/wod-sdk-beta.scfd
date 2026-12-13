@@ -21,7 +21,7 @@ const source = (id = 'source-1', runId = 'run-1'): PostSourceOverviewModel => ({
   postSourceId: id,
   name: 'Afisha',
   key: 'afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'healthy',

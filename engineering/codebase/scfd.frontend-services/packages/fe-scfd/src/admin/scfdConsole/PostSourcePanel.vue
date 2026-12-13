@@ -32,7 +32,7 @@ import {
 } from './PostSourceHeadStyles';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
 import { GalleryView } from './PostSourceWords';
-import { PostSourceType } from '../../contracts';
+import { PlatformInstanceType } from '../../contracts';
 import { ReadState } from './ReadState';
 import { PostSourceTab } from './PostSourceTab';
 import { PlaceKind } from './PlaceKind';
@@ -63,7 +63,7 @@ const tabs = computed(() => [
   { value: PostSourceTab.Overview, label: 'Overview' },
   { value: PostSourceTab.Posts, label: 'Posts' },
   ...(session.canReadProcessed.value ? [{ value: PostSourceTab.Processed, label: 'Processed' }] : []),
-  ...(source.value?.type === PostSourceType.Instagram || session.client.value?.pipelineStages
+  ...(source.value?.platformInstanceType === PlatformInstanceType.Instagram || session.client.value?.pipelineStages
     ? [{ value: PostSourceTab.Pipelines, label: 'Pipelines' }]
     : []),
   { value: PostSourceTab.Runs, label: 'Runs' },

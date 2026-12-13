@@ -201,8 +201,8 @@ describe('auto-off and state', () => {
   });
 
   it('shows a section that is not active as a lowercase state pill in the Last run cell', () => {
-    const { wrapper } = show([pipelineOf('p1', { status: 'pendingApproval' })]);
-    expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').text()).toBe('pending approval');
+    const { wrapper } = show([pipelineOf('p1', { status: 'proposed' })]);
+    expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').text()).toBe('proposed');
   });
 });
 

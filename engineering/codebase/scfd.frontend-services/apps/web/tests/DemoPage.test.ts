@@ -28,18 +28,22 @@ it('opens the demo console without a key or backend and resets its state', async
     expect(wrapper.get('[aria-label="Demo mode"]').text()).toContain('synthetic data');
     expect(state()).toContain('Idle');
     expect(wrapper.find('input[type="password"]').exists()).toBe(false);
-    await wrapper.get('[aria-label="Reading"] input').trigger('click');
+    const collect = () => wrapper.get('[data-section="Fashion"] input');
+    const isCollected = () => (collect().element as HTMLInputElement).checked;
+    const initial = isCollected();
+    await collect().trigger('click');
     await flushPromises();
-    await vi.waitFor(() => expect(state()).toContain('Disabled'));
+    await vi.waitFor(() => expect(isCollected()).toBe(!initial));
     const notices = () => document.body.querySelector('[role="region"][data-toast-position]');
-    expect(notices()?.textContent).toContain('Afisha.uz is disabled.');
-    expect(wrapper.text()).not.toContain('Afisha.uz is disabled.');
+    expect(notices()?.textContent).toContain('Fashion is no longer collected.');
+    expect(wrapper.text()).not.toContain('Fashion is no longer collected.');
     await router.push('/sources');
-    expect(notices()?.textContent).toContain('Afisha.uz is disabled.');
+    expect(notices()?.textContent).toContain('Fashion is no longer collected.');
     await router.push(AfishaSettings);
     const reset = wrapper.findAll('button').find((button) => button.text() === 'Reset demo')!;
     await reset.trigger('click');
-    await vi.waitFor(() => expect(state()).toContain('Idle'));
+    await vi.waitFor(() => expect(isCollected()).toBe(initial));
+    expect(state()).toContain('Idle');
     expect(fetch).not.toHaveBeenCalled();
   } finally {
     wrapper.unmount();

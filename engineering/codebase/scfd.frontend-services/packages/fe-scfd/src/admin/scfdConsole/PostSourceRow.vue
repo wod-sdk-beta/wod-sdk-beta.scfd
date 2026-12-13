@@ -8,7 +8,7 @@ import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import PostSourceIcon from './PostSourceIcon.vue';
 import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
-import { postSourceStateLabel, postSourceTypeLabel } from './PostSourcePresentation';
+import { postSourceStateLabel, platformInstanceTypeLabel } from './PostSourcePresentation';
 
 import { readMethodOf } from './PostSourceWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -25,7 +25,7 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     :aria-label="props.source.name"
   >
     <PostSourceIcon
-      :type="props.source.type"
+      :platform-instance-type="props.source.platformInstanceType"
       :read-method="props.source.readMethod"
       :favicon-url="props.source.faviconUrl"
       :size="Size.Sm"
@@ -50,8 +50,8 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     </InertPill>
     <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:col-start-2">
       <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <PostSourceMethodIcon :method="readMethodOf(props.source.type)" />
-        {{ postSourceTypeLabel(props.source.type) }}
+        <PostSourceMethodIcon :method="readMethodOf(props.source.platformInstanceType)" />
+        {{ platformInstanceTypeLabel(props.source.platformInstanceType) }}
       </span>
       <LastPostFollowUpCapturePill
         :collection="props.source.lastPostFollowUpCapture"

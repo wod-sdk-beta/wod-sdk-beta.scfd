@@ -26,7 +26,7 @@ import { ExtendedPlacement } from './ExtendedPlacement';
 /** Opens the processed detail from the whole card; a listing shows its property facts on the cover. */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
-  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'type' | 'faviconUrl'>;
+  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'platformInstanceType' | 'faviconUrl'>;
   post: PostSourceProcessedPostModel;
 }>();
 

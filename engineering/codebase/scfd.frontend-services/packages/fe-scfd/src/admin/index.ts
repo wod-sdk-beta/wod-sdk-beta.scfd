@@ -24,7 +24,7 @@ export {
 } from './scfdConsole/PostSourceWords';
 export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/PostPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
-export { postSourceTypeLabel } from './scfdConsole/PostSourcePresentation';
+export { platformInstanceTypeLabel } from './scfdConsole/PostSourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
 export { default as PostSourceImagePolicyPanel } from './scfdConsole/PostSourceImagePolicyPanel.vue';
 export { default as ScfdConnectPanel } from './scfdConsole/ScfdConnectPanel.vue';

@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Plug, Square } from 'lucide-vue-next';
+import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Square } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type PostSourceHealthModel,
   type PostSourceOverviewModel,
   RunStatus,
-  PostSourceType,
+  PlatformInstanceType,
   PostSourceOverviewState,
-  PostSourcePermission,
   WorkType,
   PostSourceStatus,
-  RunTriggerType,
 } from '../../contracts';
 
 import KnobButton from './KnobButton.vue';
@@ -24,9 +22,8 @@ import { WorkLabels } from './PipelineActivity';
 import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
 
 import PillIcon from './PillIcon.vue';
-import SlashedPlugIcon from './SlashedPlugIcon.vue';
 import PostSourceAvatar from './PostSourceAvatar.vue';
-import { postSourcePauseReason, postSourceStateLabel, postSourceTypeLabel } from './PostSourcePresentation';
+import { postSourceStateLabel, platformInstanceTypeLabel } from './PostSourcePresentation';
 
 import { useScfdConsole } from './ScfdConsole';
 
@@ -54,8 +51,6 @@ import {
 import { Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 
-import { ReadingControlState } from './ReadingControlState';
-
 import { RunControlState } from './RunControlState';
 
 import { RunPhase } from './RunPhase';
@@ -66,7 +61,7 @@ import { KnobTone } from './KnobTone';
 
 import { KnobTrackTone } from './KnobTrackTone';
 
-/** The source page's header strip: avatar, name and state, the 7-day trend, the reading switch and the run control. */
+/** The source page's header strip: avatar, name and state, the 7-day trend, the last collection and the run control. */
 defineOptions({ name: 'PostSourceHeader' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
@@ -79,17 +74,12 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer));
 /** The drawn size of PostSourceAvatar's `md` tile (`size-10`); the trend's bars take it as their height. */
 const AvatarSize = 40;
-const PostSourcePlugIconSize = 20;
-/** How long a refused change or stop stays red on its control. */
+/** How long a refused stop stays red on its control. */
 const FailureShownMs = 4000;
 /** @internal The action name shared by the active collection control and its tooltip. */
 const StopCollectingLabel = 'Stop the collection';
-let readingFailedTimer: ReturnType<typeof setTimeout> | undefined;
 let stopFailedTimer: ReturnType<typeof setTimeout> | undefined;
-onUnmounted(() => {
-  clearTimeout(readingFailedTimer);
-  clearTimeout(stopFailedTimer);
-});
+onUnmounted(() => clearTimeout(stopFailedTimer));
 
 const publisher = computed(() => session.publisherOf(props.source.postPublisherId));
 const publisherName = computed(() => publisher.value?.name ?? '');
@@ -98,7 +88,10 @@ const brandFavicon = computed(() => {
   const postPublisherId = props.source.postPublisherId;
   if (!postPublisherId) return undefined;
   return session.overviews.value.find(
-    (item) => item.postPublisherId === postPublisherId && item.type === PostSourceType.Web && item.faviconUrl,
+    (item) =>
+      item.postPublisherId === postPublisherId &&
+      item.platformInstanceType === PlatformInstanceType.Other &&
+      item.faviconUrl,
   )?.faviconUrl;
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
@@ -106,7 +99,7 @@ const weekTotal = computed(() =>
   new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
 );
 const needsAttention = computed(() => props.source.status === PostSourceOverviewState.NeedsAttention);
-const method = computed(() => readMethodOf(props.source.type));
+const method = computed(() => readMethodOf(props.source.platformInstanceType));
 const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.postSourceId === props.source.postSourceId),
@@ -121,13 +114,9 @@ const stateLabel = computed(() =>
   }),
 );
 const readingActive = computed(() => postSourceState.value !== PostSourceStatus.Paused);
-const canSetReading = computed(() => canOperate.value && can('sources:manage'));
-const readingReason = computed(() =>
-  postSourcePauseReason(postSourceState.value, props.source.postSourceStatus !== undefined),
-);
 const site = computed(() => {
   const url = webUrlOf(props.source.url);
-  return url && props.source.type === PostSourceType.Web ? new URL('/', url).href : url;
+  return url && props.source.platformInstanceType === PlatformInstanceType.Other ? new URL('/', url).href : url;
 });
 /** The newest run, whatever its outcome. */
 const last = computed(() => props.source.lastPostFollowUpCapture);
@@ -141,7 +130,7 @@ const lastFailed = computed(
 const lastText = computed(() => {
   if (last.value?.status === RunStatus.Running) return PostSourceControlLabels.Running;
   if (last.value?.status === RunStatus.Queued) return PostSourceControlLabels.Queued;
-  return success.value ? ageOf(success.value.at, now.value, true) : PostSourceControlLabels.On;
+  return success.value ? ageOf(success.value.at, now.value, true) : PostSourceControlLabels.NoCollectionYet;
 });
 /** The runs, one fact per line: the run in flight, else the last successful one, then a latest run that failed. */
 const lastHint = computed<TipLine[]>(() => {
@@ -250,15 +239,15 @@ const fixedPublisher = computed(
 );
 const canCollect = computed(
   () =>
-    canOperate.value && can('pipelines:run') && props.source.type !== PostSourceType.Instagram && !fixedPublisher.value,
+    canOperate.value &&
+    can('pipelines:run') &&
+    props.source.platformInstanceType !== PlatformInstanceType.Instagram &&
+    !fixedPublisher.value,
 );
 const collectReason = computed(() => {
-  if (!readingActive.value) return 'Enable this source to run a collection. Section choices are preserved.';
+  if (!readingActive.value) return 'This source is off. Section choices are preserved.';
   if (postSourceState.value && postSourceState.value !== PostSourceStatus.Active)
     return 'This source is currently unavailable for collecting.';
-  const permission = props.source.permission ?? session.postSourceOf(props.source.postSourceId)?.permission;
-  if (permission && permission !== PostSourcePermission.Open && permission !== PostSourcePermission.Granted)
-    return 'Reading permission is required before collecting this source.';
   if (!pipelines.value.length) return 'Configure a section in Settings before collecting.';
   if (!pipelines.value.some((pipeline) => pipeline.status !== PostSourceStatus.Paused))
     return 'Enable a section to run a collection.';
@@ -274,41 +263,34 @@ const collectReason = computed(() => {
 function isActive(status: RunStatus) {
   return status === RunStatus.Queued || status === RunStatus.Running;
 }
-/** The source's queued and running runs with status and trigger: those loaded, else its last collection. */
+/** The statuses of the source's queued and running runs: those loaded, else its last collection. */
 const activeRuns = computed(() => {
   const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
-  const active: { status: string; trigger?: RunTriggerType }[] = session.runs.value
+  const active: string[] = session.runs.value
     .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
-    .map(({ status, triggerType: trigger }) => ({ status, trigger }));
+    .map((run) => run.status);
   const collection = last.value;
   if (collection && isActive(collection.status) && !session.runs.value.some((run) => run.id === collection.runId))
-    active.push({ status: collection.status, trigger: collection.triggerType });
+    active.push(collection.status);
   return active;
 });
 const running = computed(() => activeRuns.value.length > 0);
-/** The reading switch's words colour: red after a failed latest run, else warning once the next run is late. */
+/** The last collection's words colour: red after a failed latest run, else warning once the next run is late. */
 const readingTone = computed(() => {
   if (lastFailed.value) return TipLineClass.danger;
   return timing.value === NextRunTiming.Late && success.value && !live.value ? TipLineClass.warning : undefined;
 });
-/** A run-now collection is queued or running; a run whose server names no trigger counts as one, to stay safe. */
-const manualRunning = computed(() =>
-  activeRuns.value.some(({ trigger }) => (trigger ?? RunTriggerType.Manual) === RunTriggerType.Manual),
-);
 const runWords = computed(() =>
-  activeRuns.value.every(({ status }) => status === RunStatus.Queued)
+  activeRuns.value.every((status) => status === RunStatus.Queued)
     ? PostSourceControlLabels.Queued
     : PostSourceControlLabels.Running,
 );
 /** What a press of the run control is doing; the runs themselves come from the session's data. */
 const phase = ref<RunPhase>(RunPhase.Idle);
-/** A pause or resume the server refused, shown on the reading switch for a moment. */
-const readingFailed = ref(false);
 watch(
   () => props.source.postSourceId,
   () => {
     phase.value = RunPhase.Idle;
-    readingFailed.value = false;
   },
 );
 watch(running, (active) => {
@@ -359,59 +341,10 @@ const runTip = computed<TipLine[]>(() => {
   return [...nextHint.value, { text: 'Run the configured collection now', tone: TipTone.Muted }];
 });
 
-/** A run-now collection, or a start or stop in flight, holds the switch; a scheduled run does not. */
-const readingWhy = computed(() => {
-  if (!canSetReading.value) return '';
-  if (readingReason.value) return readingReason.value;
-  return readingActive.value &&
-    (manualRunning.value || phase.value === RunPhase.Starting || phase.value === RunPhase.Stopping)
-    ? 'Stop the run-now collection before pausing this source'
-    : '';
-});
-const readingState = computed<ReadingControlState>(() => {
-  if (canSetReading.value && (pending.value || readingWhy.value)) return ReadingControlState.Disabled;
-  if (readingFailed.value) return ReadingControlState.Failed;
-  return readingActive.value ? ReadingControlState.On : ReadingControlState.Off;
-});
-const readingLook = computed(() => {
-  if (readingState.value === ReadingControlState.Failed)
-    return { tone: KnobTrackTone.Danger, knob: KnobTone.Danger } as const;
-  if (readingActive.value)
-    return readingState.value === ReadingControlState.Disabled
-      ? ({ tone: KnobTrackTone.On, knob: KnobTone.Off } as const)
-      : ({ tone: KnobTrackTone.On, knob: KnobTone.Soft } as const);
-  return canSetReading.value && readingState.value !== ReadingControlState.Disabled
-    ? ({ tone: KnobTrackTone.Off, knob: KnobTone.Solid } as const)
-    : ({ tone: KnobTrackTone.Off, knob: KnobTone.Off } as const);
-});
-const readingAttrs = computed(() => ({
-  role: 'switch',
-  'aria-checked': readingActive.value ? 'true' : 'false',
-  'aria-label': `Read ${props.source.name}`,
-  'aria-readonly': canSetReading.value ? undefined : 'true',
-  'data-source-reading': '',
-  'data-state': readingState.value,
-}));
-/** The reading switch's tooltip, one fact per line, its action last and muted: `Pause source` or `Resume source`. */
-const readingTip = computed<TipLine[]>(() => {
-  if (readingWhy.value) return [{ text: readingWhy.value }];
-  if (readingState.value === ReadingControlState.Failed)
-    return [{ text: 'The source could not be changed. Press to try again.' }];
-  const facts = readingActive.value ? lastHint.value : [{ text: PostSourceControlLabels.Off }];
-  if (!canSetReading.value) return facts;
-  return [...facts, { text: readingActive.value ? 'Pause source' : 'Resume source', tone: TipTone.Muted }];
-});
-
-async function setReading(enabled: boolean) {
-  if (!canSetReading.value || pending.value || readingWhy.value || enabled === readingActive.value) return;
-  const postSourceId = props.source.postSourceId;
-  clearTimeout(readingFailedTimer);
-  readingFailed.value = false;
-  const changed = await session.setPostSourcePaused(postSourceId, !enabled, { quiet: true });
-  if (changed || props.source.postSourceId !== postSourceId) return;
-  readingFailed.value = true;
-  readingFailedTimer = setTimeout(() => (readingFailed.value = false), FailureShownMs);
-}
+/** The last collection's tooltip, one fact per line: the runs while the source is on, else `source off`. */
+const readingTip = computed<TipLine[]>(() =>
+  readingActive.value ? lastHint.value : [{ text: PostSourceControlLabels.SourceOff }],
+);
 
 async function startCollecting() {
   phase.value = RunPhase.Starting;
@@ -435,19 +368,11 @@ async function stopCollecting() {
   }, FailureShownMs);
 }
 
-/** What the live region announces: a refused change, start or stop. */
-const announcement = computed(() =>
-  [
-    readingState.value === ReadingControlState.Failed ? "Couldn't change the source" : '',
-    stopFailed.value
-      ? "Couldn't stop the collection"
-      : runState.value === RunControlState.Failed
-        ? "Couldn't start the collection"
-        : '',
-  ]
-    .filter(Boolean)
-    .join(' · '),
-);
+/** What the live region announces: a refused start or stop. */
+const announcement = computed(() => {
+  if (stopFailed.value) return "Couldn't stop the collection";
+  return runState.value === RunControlState.Failed ? "Couldn't start the collection" : '';
+});
 
 function pressRun() {
   if (!canCollect.value || pending.value || runState.value === RunControlState.Disabled) return;
@@ -474,7 +399,7 @@ function pressRun() {
             v-bind="{ 'data-source-home': '' }"
           >
             <PostSourceAvatar
-              :type="props.source.type"
+              :platform-instance-type="props.source.platformInstanceType"
               :favicon-url="props.source.faviconUrl"
               :brand-favicon-url="brandFavicon"
               :name="publisherName || props.source.name"
@@ -491,7 +416,7 @@ function pressRun() {
         </Tooltip>
         <PostSourceAvatar
           v-else
-          :type="props.source.type"
+          :platform-instance-type="props.source.platformInstanceType"
           :favicon-url="props.source.faviconUrl"
           :brand-favicon-url="brandFavicon"
           :name="publisherName || props.source.name"
@@ -521,7 +446,7 @@ function pressRun() {
                 tabindex: healthTip.length ? 0 : undefined,
               }"
             >
-              <span class="sr-only">{{ postSourceTypeLabel(props.source.type) }} ·</span>
+              <span class="sr-only">{{ platformInstanceTypeLabel(props.source.platformInstanceType) }} ·</span>
               {{ stateLabel }}
             </p>
           </Tooltip>
@@ -553,47 +478,25 @@ function pressRun() {
               {{ line.text }}
             </span>
           </template>
-          <span
-            :tabindex="readingWhy ? 0 : undefined"
-            :aria-label="readingWhy || undefined"
-            class="flex min-w-0 rounded-full @min-[48rem]/source:w-40"
-            :class="FocusRing.Default"
+          <p
+            class="flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap @min-[48rem]/source:w-40"
+            :class="[readingTone ?? 'text-muted-foreground', FocusRing.Default]"
+            tabindex="0"
+            v-bind="{ 'data-source-reading': '' }"
           >
-            <KnobButton
-              :knob-side="readingActive ? KnobSide.End : KnobSide.Start"
-              :tone="readingLook.tone"
-              :knob-tone="readingLook.knob"
-              :is-disabled="readingState === ReadingControlState.Disabled"
-              :readonly="!canSetReading"
-              v-bind="readingAttrs"
-              @click="setReading(!readingActive)"
-            >
-              <template #knob>
-                <Icon v-if="readingState === ReadingControlState.Failed" :icon="CircleAlert" :size="16" />
-                <SlashedPlugIcon v-else-if="readingActive" :size="PostSourcePlugIconSize" />
-                <Icon v-else :icon="Plug" :size="PostSourcePlugIconSize" class="rotate-45" fill="currentColor" />
-              </template>
-              <span
-                v-if="readingState === ReadingControlState.Failed"
-                class="min-w-0 truncate"
-                :title="PostSourceControlLabels.UpdateFailed"
-              >
-                {{ PostSourceControlLabels.UpdateFailed }}
-              </span>
-              <span v-else-if="readingActive" class="flex min-w-0 items-center gap-1.5" :class="readingTone">
-                <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />
-                <span class="min-w-0 truncate" :title="lastText">
-                  <span v-if="success && !live" class="sr-only">
-                    {{ PostSourceControlLabels.LastSuccessfulCollection }}
-                  </span>
-                  {{ lastText }}
+            <template v-if="readingActive">
+              <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />
+              <span class="min-w-0 truncate" :title="lastText">
+                <span v-if="success && !live" class="sr-only">
+                  {{ PostSourceControlLabels.LastSuccessfulCollection }}
                 </span>
+                {{ lastText }}
               </span>
-              <span v-else class="min-w-0 truncate" :title="PostSourceControlLabels.Off">
-                {{ PostSourceControlLabels.Off }}
-              </span>
-            </KnobButton>
-          </span>
+            </template>
+            <span v-else class="min-w-0 truncate" :title="PostSourceControlLabels.SourceOff">
+              {{ PostSourceControlLabels.SourceOff }}
+            </span>
+          </p>
         </Tooltip>
         <Tooltip :content="tipText(runTip)" :open-delay="200">
           <template #content>

@@ -3,13 +3,7 @@ import { computed } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { SwitchInput } from '@wod-sdk-beta/fe/presentation/forms';
-import {
-  type PipelineModel,
-  type PostSourceOverviewModel,
-  PipelineStatus,
-  PostSourcePermission,
-  PostSourceStatus,
-} from '../../contracts';
+import { type PipelineModel, type PostSourceOverviewModel, PipelineStatus, PostSourceStatus } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './PipelineActivity';
@@ -46,13 +40,11 @@ const postSourceState = computed(
 );
 
 function canCaptureProfile(pipeline: PipelineModel) {
-  const permission = props.source.permission ?? session.postSourceOf(props.source.postSourceId)?.permission;
   return (
     !pending.value &&
     session.can('pipelines:run') &&
     canCapture.value &&
     postSourceState.value === PostSourceStatus.Active &&
-    (!permission || permission === PostSourcePermission.Open || permission === PostSourcePermission.Granted) &&
     pipeline.status === PipelineStatus.Active &&
     pipeline.postSourceId === props.source.postSourceId &&
     !!pipeline.scope.url &&

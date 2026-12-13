@@ -1,4 +1,4 @@
-import type { PostSourceType } from './RegistrationEnums';
+import type { PlatformInstanceType } from './RegistrationEnums';
 
 /** Defines an instance's state with a source: `new` never turned on, `on` collecting, `off` turned off. */
 export const CatalogPostSourceState = {
@@ -22,9 +22,9 @@ export const CatalogPostSourceKind = {
 
 export type CatalogPostSourceKind = (typeof CatalogPostSourceKind)[keyof typeof CatalogPostSourceKind];
 
-/** One address a catalog entry reads: the platform it is on (`web`, `telegram`, …) and its URL. */
+/** One address a catalog entry reads: the platform it is on (`other`, `telegram`, …) and its URL. */
 export interface CatalogPostSourceHostModel {
-  readonly type: PostSourceType;
+  readonly platformInstanceType: PlatformInstanceType;
   readonly url: string;
 }
 

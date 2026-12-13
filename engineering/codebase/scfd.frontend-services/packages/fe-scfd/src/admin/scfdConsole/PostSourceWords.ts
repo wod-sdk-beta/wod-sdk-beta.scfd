@@ -8,7 +8,7 @@ import {
   PostSourceOverviewState,
   RunStatus,
   PostSourceReadMethod,
-  PostSourceType,
+  PlatformInstanceType,
   AttentionKind,
   FetchOutcomeType,
   RunReasonType,
@@ -90,14 +90,14 @@ const PaceStepMs = 100;
 /** Tenths of a second in one second. @internal */
 const PaceStepsPerSecond = 10;
 
-/** The source types the icon draws as a social network (icon `social`). @internal */
+/** The platforms the icon draws as a social network (icon `social`). @internal */
 const SocialTypes: readonly string[] = [
-  PostSourceType.WhatsApp,
-  PostSourceType.Facebook,
-  PostSourceType.YouTube,
-  PostSourceType.Threads,
-  PostSourceType.TikTok,
-  PostSourceType.X,
+  PlatformInstanceType.WhatsApp,
+  PlatformInstanceType.Facebook,
+  PlatformInstanceType.YouTube,
+  PlatformInstanceType.Threads,
+  PlatformInstanceType.TikTok,
+  PlatformInstanceType.X,
 ];
 
 /** The words the Sources area speaks (source, publisher, section, collection, subscriber), never engine terms. */
@@ -143,7 +143,7 @@ const fullDate = new Intl.DateTimeFormat(Locale, { day: 'numeric', month: 'short
 /** The lowercase labels in a source's reading and collection controls. */
 export const PostSourceControlLabels = {
   Off: 'off',
-  On: 'on',
+  SourceOff: 'source off',
   RunNow: 'run now',
   LastCollection: 'last collection',
   LastSuccessfulCollection: 'last successful collection',
@@ -154,7 +154,6 @@ export const PostSourceControlLabels = {
   Due: 'due',
   Queued: 'queued',
   Running: 'running',
-  UpdateFailed: "couldn't change",
   StartFailed: "couldn't start",
   StopFailed: "couldn't stop",
 } as const;
@@ -486,12 +485,12 @@ export function lastPostFollowUpCaptureTone(collection?: PostSourcePostFollowUpC
   return collection ? InertPillVariant.Outline : InertPillVariant.Dashed;
 }
 
-/** How a source of this type is shown by its icon: its website, Telegram, Instagram or a social network. */
-export function readMethodOf(type: string): ReadMethod {
-  if (type === PostSourceType.Telegram) return ReadMethod.Telegram;
-  if (type === PostSourceType.Instagram) return ReadMethod.Instagram;
-  if (type === ReadMethod.Branch) return ReadMethod.Branch;
-  if (SocialTypes.includes(type)) return ReadMethod.Social;
+/** How a source on this platform is shown by its icon: its website, Telegram, Instagram or a social network. */
+export function readMethodOf(platformInstanceType: string): ReadMethod {
+  if (platformInstanceType === PlatformInstanceType.Telegram) return ReadMethod.Telegram;
+  if (platformInstanceType === PlatformInstanceType.Instagram) return ReadMethod.Instagram;
+  if (platformInstanceType === ReadMethod.Branch) return ReadMethod.Branch;
+  if (SocialTypes.includes(platformInstanceType)) return ReadMethod.Social;
   return ReadMethod.Site;
 }
 
@@ -512,14 +511,14 @@ export const PostSourceReadMethodWords: Record<PostSourceReadMethod, string> = {
   api: 'an API',
 };
 
-/** An icon's title: the type's words, and for a website how it is read: `read from its website, from a feed`. */
-export function readMethodTitleOf(type: string, readMethod?: string) {
-  const title = ReadMethodWords[readMethodOf(type)];
+/** An icon's title: the platform's words, and for a website how it is read: `read from its website, from a feed`. */
+export function readMethodTitleOf(platformInstanceType: string, readMethod?: string) {
+  const title = ReadMethodWords[readMethodOf(platformInstanceType)];
   const way =
     readMethod && readMethod in PostSourceReadMethodWords
       ? PostSourceReadMethodWords[readMethod as PostSourceReadMethod]
       : '';
-  return type === PostSourceType.Web && way ? `${title}, from ${way}` : title;
+  return platformInstanceType === PlatformInstanceType.Other && way ? `${title}, from ${way}` : title;
 }
 
 /** The label a failure's kind reads as, beside its own sentence. @internal */

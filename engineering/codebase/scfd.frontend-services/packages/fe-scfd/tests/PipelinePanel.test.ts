@@ -61,7 +61,7 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
           id: 'source-1',
           name: 'Rentals',
           key: 'rentals_example',
-          type: 'web',
+          platformInstanceType: 'other',
           url: 'https://rentals.example/',
           readMethod: 'page',
           status: 'active',

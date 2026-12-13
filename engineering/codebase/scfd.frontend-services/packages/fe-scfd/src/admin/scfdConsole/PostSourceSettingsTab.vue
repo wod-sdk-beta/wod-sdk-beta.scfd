@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
-import { SwitchInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { SwitchInput } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   AlertModal,
   AlertModalAction,
@@ -26,7 +26,7 @@ import PillIcon from './PillIcon.vue';
 import PostSourceProfilePipelines from './PostSourceProfilePipelines.vue';
 import { postSourceProfileSchema } from './PostSourceProfileSchema';
 import { useScfdConsole, type SectionCheck } from './ScfdConsole';
-import { ModelProcessingChoices, usePostSourceModelProcessing } from './UsePostSourceModelProcessing';
+import { usePostSourceModelProcessing } from './UsePostSourceModelProcessing';
 import {
   isCollected,
   isCollectedByStages,
@@ -48,7 +48,6 @@ import {
 } from './PostSourceWords';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
-import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 import { PostSourceTab } from './PostSourceTab';
@@ -68,7 +67,7 @@ const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 defineOptions({ name: 'PostSourceSettingsTab' });
 const props = defineProps<{ source: PostSourceOverviewModel }>();
 const session = useScfdConsole();
-const { pending, publishers, capabilities } = session;
+const { pending, capabilities } = session;
 const canManagePostSource = computed(() => session.canOperate.value && session.can('sources:manage'));
 const canManagePipelines = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.postSourceId]);
@@ -120,15 +119,9 @@ const postSourceOn = computed(() => postSourceState.value !== PostSourceStatus.P
 const readingReason = computed(() =>
   postSourcePauseReason(postSourceState.value, props.source.postSourceStatus !== undefined),
 );
-function setPostSourceReading(on: boolean) {
-  if (!canManagePostSource.value || pending.value || readingReason.value) return;
-  void session.setPostSourcePaused(props.source.postSourceId, !on);
-}
-const {
-  mode: modelProcessing,
-  canUpdate: canUpdateModelProcessing,
-  setMode: setModelProcessing,
-} = usePostSourceModelProcessing(() => props.source.postSourceId);
+const { mode: modelProcessing, label: modelProcessingLabel } = usePostSourceModelProcessing(
+  () => props.source.postSourceId,
+);
 const modelNotes: Readonly<Record<ModelProcessingModeType, string>> = {
   off: 'Nothing from this source is sent to a model, not even on an operator run.',
   manual:
@@ -184,26 +177,8 @@ async function turnOff() {
   if (done) session.navigation.value?.go({ kind: PlaceKind.Available });
 }
 
-/* Publisher and name. */
-const name = ref(props.source.name);
-watch(
-  () => props.source.name,
-  (value) => {
-    name.value = value;
-  },
-);
-const publisherChoices = computed(() =>
-  publishers.value.map((publisher) => ({ value: publisher.id, label: publisher.name })),
-);
-const publisherValue = computed(() => props.source.postPublisherId ?? '');
-
-function fileUnder(value: string) {
-  void session.updatePostSource(props.source.postSourceId, { postPublisherId: value });
-}
-function saveName() {
-  const value = name.value.trim();
-  if (value && value !== props.source.name) void session.updatePostSource(props.source.postSourceId, { name: value });
-}
+/* Publisher. */
+const publisherName = computed(() => session.publisherOf(props.source.postPublisherId)?.name);
 </script>
 
 <template>
@@ -402,13 +377,7 @@ function saveName() {
             class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
           >
             <dt class="text-muted-foreground">Source</dt>
-            <dd class="flex items-center gap-2 font-semibold">
-              <SwitchInput
-                :model-value="!readingReason && postSourceOn"
-                :is-disabled="pending || !!readingReason"
-                v-bind="{ 'aria-label': `Read ${props.source.name}` }"
-                @update:model-value="setPostSourceReading"
-              />
+            <dd class="font-semibold" v-bind="{ 'data-setting': 'source-state' }">
               {{
                 readingReason
                   ? postSourceStateLabel({ ...props.source, postSourceStatus: postSourceState })
@@ -453,15 +422,8 @@ function saveName() {
               </dd>
             </template>
             <dt class="text-muted-foreground">Model processing</dt>
-            <dd>
-              <ChoicePicker
-                :model-value="modelProcessing ?? 'off'"
-                :choices="ModelProcessingChoices"
-                :label="`Model processing for ${props.source.name}`"
-                :is-disabled="!canUpdateModelProcessing"
-                placeholder="Unavailable"
-                @update:model-value="setModelProcessing"
-              />
+            <dd class="font-semibold" v-bind="{ 'data-setting': 'model-processing' }">
+              {{ modelProcessingLabel ?? 'Unavailable' }}
             </dd>
             <template v-if="catalogKey">
               <dt class="text-muted-foreground">Instance</dt>
@@ -473,14 +435,16 @@ function saveName() {
               </dd>
             </template>
           </dl>
-          <p class="mt-3 text-xs text-muted-foreground">
-            {{ readingReason || 'Disabling the source preserves each section’s settings.' }}
-          </p>
-          <p class="mt-2 text-xs text-muted-foreground">
-            {{
-              modelProcessing ? modelNotes[modelProcessing] : 'Model processing is unavailable until the source loads.'
-            }}
-          </p>
+          <div class="mt-3 grid gap-2 text-xs text-muted-foreground">
+            <p v-if="readingReason">{{ readingReason }}</p>
+            <p>
+              {{
+                modelProcessing
+                  ? modelNotes[modelProcessing]
+                  : 'Model processing is unavailable until the source loads.'
+              }}
+            </p>
+          </div>
           <AlertModal v-if="catalogKey" v-model:open="confirmOff">
             <AlertModalContent>
               <ModalHeader>
@@ -520,28 +484,11 @@ function saveName() {
             class="mt-3 grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-2 text-sm @min-[25rem]/fields:grid-cols-[7.5rem_minmax(0,1fr)] [&>dd]:min-w-0 [&>dd]:mb-2 @min-[25rem]/fields:[&>dd]:mb-0"
           >
             <dt class="text-muted-foreground">Publisher</dt>
-            <dd>
-              <ChoicePicker
-                :model-value="publisherValue"
-                :choices="publisherChoices"
-                label="Publisher"
-                :is-disabled="pending"
-                @update:model-value="fileUnder"
-              />
+            <dd class="font-semibold wrap-anywhere" v-bind="{ 'data-setting': 'publisher' }">
+              {{ publisherName ?? '—' }}
             </dd>
             <dt class="text-muted-foreground">Name</dt>
-            <dd>
-              <form class="flex min-w-0 flex-wrap gap-2" aria-label="Name" @submit.prevent="saveName">
-                <TextInput v-model="name" maxlength="120" class="min-w-0 flex-1" v-bind="{ 'aria-label': 'Name' }" />
-                <Button
-                  :type="ButtonType.Submit"
-                  :variant="ButtonVariant.Outline"
-                  :is-disabled="pending || !name.trim() || name.trim() === props.source.name"
-                >
-                  Save
-                </Button>
-              </form>
-            </dd>
+            <dd class="font-semibold wrap-anywhere" v-bind="{ 'data-setting': 'name' }">{{ props.source.name }}</dd>
             <dt class="text-muted-foreground">Reader</dt>
             <dd class="font-semibold">
               {{ metadata ? `${metadata.configuration.displayName}, from an adapter release` : '—' }}

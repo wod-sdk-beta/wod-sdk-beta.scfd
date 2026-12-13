@@ -8,7 +8,6 @@ import {
   type PostSourceOverviewModel,
   RunStatus,
   PostSourceOverviewState,
-  PostSourcePermission,
   PostSourceStatus,
   SubscriptionStatus,
 } from '../../contracts';
@@ -92,11 +91,9 @@ function reasonsOf(source: PostSourceOverviewModel): AttentionReason[] {
   const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = health;
   const reasons: AttentionReason[] = [];
   const unreadable =
-    (source.postSourceStatus !== undefined &&
-      source.postSourceStatus !== PostSourceStatus.Active &&
-      source.postSourceStatus !== PostSourceStatus.Paused) ||
-    source.permission === PostSourcePermission.Restricted ||
-    source.permission === PostSourcePermission.Denied;
+    source.postSourceStatus !== undefined &&
+    source.postSourceStatus !== PostSourceStatus.Active &&
+    source.postSourceStatus !== PostSourceStatus.Paused;
   if (unreadable)
     reasons.push({
       key: AttentionReasonKey.State,

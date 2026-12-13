@@ -22,7 +22,7 @@ const source = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://www.afisha.uz/',
   readMethod: 'page',
   postPublisherId: 'group-1',
@@ -35,7 +35,7 @@ const source = {
 function mountHeader({
   group = { id: 'group-1', name: 'Afisha Uzbekistan' } as { id: string; name: string },
   operator = true,
-  type = 'web',
+  platformInstanceType = 'other',
   shown = {} as Partial<PostSourceOverviewModel>,
   overviews = [] as Partial<PostSourceOverviewModel>[],
   pipelines = [] as unknown[],
@@ -52,19 +52,18 @@ function mountHeader({
     client: ref(undefined),
     postSourceOf: () => undefined,
     navigation: ref({ href: () => '/sources?group=group-1', go: vi.fn() }),
-    setPostSourcePaused: vi.fn(async () => true),
     collectNow: vi.fn(async () => true),
     stopPostSourceRuns: vi.fn(async () => true),
   };
   const wrapper = mount(PostSourceHeader, {
-    props: { source: { ...source, type, ...shown } as PostSourceOverviewModel },
+    props: { source: { ...source, platformInstanceType, ...shown } as PostSourceOverviewModel },
     global: { provide: { [ScfdConsoleKey as symbol]: session } },
   });
   wrappers.push(wrapper);
   return { wrapper, session };
 }
 
-/** The column of the two controls: the reading switch over the run control. */
+/** The column of the last collection over the run control. */
 function strip(wrapper: ReturnType<typeof mount>) {
   return wrapper.get('[data-source-strip]');
 }
@@ -174,13 +173,12 @@ describe('source header layout', () => {
         `${wide}flex-row`,
       ]),
     );
-    const slots = Array.from(controls!.children).filter((child) => child.querySelector('[data-knob]'));
-    expect(slots.map((slot) => slot.firstElementChild!.hasAttribute('data-source-reading'))).toEqual([true, false]);
-    expect(slots[1]!.firstElementChild!.hasAttribute('data-source-run')).toBe(true);
-    for (const slot of slots) {
-      expect(Array.from(slot.classList)).toEqual(expect.arrayContaining(['flex', 'min-w-0', `${wide}w-40`]));
-      expect(slot.firstElementChild!.classList).toContain('w-full');
-    }
+    const reading = controls!.querySelector(':scope > [data-source-reading]')!;
+    const slot = controls!.querySelector('[data-source-run]')!.parentElement!;
+    expect(reading.nextElementSibling).toBe(slot);
+    for (const element of [reading, slot])
+      expect(Array.from(element.classList)).toEqual(expect.arrayContaining(['flex', 'min-w-0', `${wide}w-40`]));
+    expect(slot.firstElementChild!.classList).toContain('w-full');
     for (const element of [grid.element, ...grid.element.querySelectorAll('*')])
       expect(Array.from(element.classList).filter((name) => name.startsWith(narrow))).toEqual(
         element === grid.element ? [`${narrow}p-3`] : element === controls ? [`${narrow}min-w-[120px]`] : [],
@@ -226,8 +224,8 @@ describe('source header layout', () => {
   });
 
   it('draws no type watermark: the breadcrumb shows the type, the state line names it for screen readers', () => {
-    for (const type of ['web', 'telegram'] as const) {
-      const { wrapper } = mountHeader({ type });
+    for (const platformInstanceType of ['other', 'telegram'] as const) {
+      const { wrapper } = mountHeader({ platformInstanceType });
       expect(wrapper.find('[data-source-watermark]').exists()).toBe(false);
       expect(wrapper.get('header').classes()).not.toContain('relative');
     }
@@ -239,22 +237,22 @@ describe('source header layout', () => {
       {
         postSourceId: 'other',
         postPublisherId: 'group-2',
-        type: 'web',
+        platformInstanceType: 'other',
         faviconUrl: 'https://other.example/favicon.ico',
       },
       {
         postSourceId: 'channel',
         postPublisherId: 'group-1',
-        type: 'telegram',
+        platformInstanceType: 'telegram',
         faviconUrl: 'https://t.me/favicon.ico',
       },
-      { postSourceId: 'site', postPublisherId: 'group-1', type: 'web', faviconUrl: brand },
+      { postSourceId: 'site', postPublisherId: 'group-1', platformInstanceType: 'other', faviconUrl: brand },
     ] as Partial<PostSourceOverviewModel>[];
-    const branded = mountHeader({ type: 'telegram', overviews }).wrapper;
+    const branded = mountHeader({ platformInstanceType: 'telegram', overviews }).wrapper;
     expect(branded.get('[data-source-avatar] img').attributes('src')).toBe(brand);
     expect(branded.find('[data-channel]').exists()).toBe(false);
 
-    const plain = mountHeader({ type: 'telegram' }).wrapper;
+    const plain = mountHeader({ platformInstanceType: 'telegram' }).wrapper;
     expect(plain.find('[data-source-avatar] img').exists()).toBe(false);
     expect(plain.get('[data-source-avatar]').text()).toBe('A');
   });
@@ -319,23 +317,18 @@ describe('source header week trend', () => {
 });
 
 describe('source header controls', () => {
-  it('ends the header in the two knob controls at every width: the reading switch and the run control', () => {
+  it('ends the header in the last collection and the run control at every width', () => {
     const { wrapper } = mountHeader();
     const column = strip(wrapper);
     expect(column.element.parentElement).toBe(wrapper.get('header > div').element);
     expect(column.element.nextElementSibling).toBeNull();
     expect(column.classes().filter((name) => name.includes('hidden'))).toEqual([]);
     expect(column.find('a').exists()).toBe(false);
-
-    const controls = column.findAll('button');
-    expect(controls.map((control) => control.attributes('aria-label'))).toEqual(['Read Afisha.uz', 'Collect now']);
-    for (const control of controls) {
-      expect(control.classes()).toEqual(
-        expect.arrayContaining(['h-[42px]', 'rounded-full', 'border', 'text-xs', 'font-semibold']),
+    expect(column.findAll('button').map((control) => control.attributes('aria-label'))).toEqual(['Collect now']);
+    for (const selector of ['[data-source-reading]', '[data-source-run]'])
+      expect(column.get(selector).classes()).toEqual(
+        expect.arrayContaining(['h-[42px]', 'rounded-full', 'text-xs', 'font-semibold']),
       );
-      expect(control.get('[data-knob]').attributes('aria-hidden')).toBe('true');
-    }
-    expect(controls[0]!.attributes()).toMatchObject({ role: 'switch', 'aria-checked': 'true' });
   });
 
   it('makes the avatar the link to the site, with an open-external overlay over the tile', () => {
@@ -355,7 +348,7 @@ describe('source header controls', () => {
   });
 
   it('labels the avatar link "Open source" for a source that is not a website', () => {
-    const { wrapper } = mountHeader({ type: 'telegram', shown: { url: 'https://t.me/afisha_uz' } });
+    const { wrapper } = mountHeader({ platformInstanceType: 'telegram', shown: { url: 'https://t.me/afisha_uz' } });
     const home = wrapper.get('[data-source-home]');
     expect(home.attributes()).toMatchObject({
       href: 'https://t.me/afisha_uz',
@@ -374,43 +367,12 @@ describe('source header controls', () => {
     expect(wrapper.find('[data-source-avatar]').exists()).toBe(true);
   });
 
-  it('pauses and resumes the source from the reading switch', async () => {
-    const { wrapper, session } = mountHeader();
-    const reading = () => strip(wrapper).get('[role="switch"]');
-    const knobIcons = () =>
-      strip(wrapper)
-        .findAll('[data-knob] svg')
-        .map((icon) => icon.classes().find((name) => name.endsWith('-icon') && name !== 'lucide-icon'));
-    expect(knobIcons()).toEqual(['lucide-plug-icon', 'lucide-fast-forward-icon']);
-    await reading().trigger('click');
-    expect(session.setPostSourcePaused).toHaveBeenLastCalledWith('source-1', true, { quiet: true });
-
+  it('says a source is off as text, with no switch to turn it on', async () => {
+    const { wrapper } = mountHeader();
     await wrapper.setProps({ source: { ...source, postSourceStatus: 'paused' } as PostSourceOverviewModel });
-    expect(reading().attributes('aria-checked')).toBe('false');
-    expect(reading().classes()).toContain('text-muted-foreground');
-    expect(knobIcons()).toEqual(['lucide-plug-icon', 'lucide-fast-forward-icon']);
-    expect(
-      strip(wrapper)
-        .findAll('[data-knob]')
-        .map((knob) => knob.attributes('data-knob-tone')),
-    ).toEqual(['solid', 'off']);
+    expect(strip(wrapper).find('[role="switch"]').exists()).toBe(false);
+    expect(strip(wrapper).get('[data-source-reading]').text()).toBe('source off');
     expect(wrapper.get('[data-source-state]').text()).toBe('Website · Disabled');
-    await reading().trigger('click');
-    expect(session.setPostSourcePaused).toHaveBeenLastCalledWith('source-1', false, { quiet: true });
-    expect(session.setPostSourcePaused).toHaveBeenCalledTimes(2);
-  });
-
-  it('disables the reading switch with its reason on a host without source enablement', async () => {
-    const { wrapper, session } = mountHeader({ shown: { postSourceStatus: undefined } });
-    const reading = strip(wrapper).get('[role="switch"]');
-    expect(reading.attributes('disabled')).toBeDefined();
-    expect(reading.attributes('data-state')).toBe('disabled');
-    expect(reading.element.parentElement!.getAttribute('aria-label')).toBe(
-      'Source enablement is unavailable on this server version.',
-    );
-    expect(reading.element.parentElement!.getAttribute('tabindex')).toBe('0');
-    await reading.trigger('click');
-    expect(session.setPostSourcePaused).not.toHaveBeenCalled();
   });
 
   it('runs a collection from the run control', async () => {
@@ -425,12 +387,8 @@ describe('source header controls', () => {
   });
 
   it('draws the run control without an action for a source that cannot be collected by hand', () => {
-    const { wrapper } = mountHeader({ type: 'instagram' });
-    expect(
-      strip(wrapper)
-        .findAll('button')
-        .map((control) => control.attributes('aria-label')),
-    ).toEqual(['Read Afisha.uz']);
+    const { wrapper } = mountHeader({ platformInstanceType: 'instagram' });
+    expect(strip(wrapper).find('button').exists()).toBe(false);
     const run = strip(wrapper).get('[data-source-run]');
     expect(run.element.tagName).toBe('DIV');
     expect(run.attributes('aria-label')).toBeUndefined();
@@ -438,10 +396,10 @@ describe('source header controls', () => {
     expect(wrapper.get('[data-source-home]').attributes('aria-label')).toBe('Open source');
   });
 
-  it('draws both controls without an action to a viewer who cannot operate, keeping the avatar link', () => {
+  it('draws no control to a viewer who cannot operate, keeping the avatar link', () => {
     const { wrapper } = mountHeader({ operator: false });
     expect(strip(wrapper).find('button').exists()).toBe(false);
-    expect(strip(wrapper).get('[data-source-reading]').text()).toContain('on');
+    expect(strip(wrapper).get('[data-source-reading]').text()).toContain('no collection yet');
     expect(wrapper.get('[data-source-home]').attributes('aria-label')).toBe('Open the site');
   });
 
@@ -449,15 +407,15 @@ describe('source header controls', () => {
     const { wrapper } = mountHeader({ operator: false });
     const words = () =>
       strip(wrapper)
-        .findAll('[data-knob-words] .truncate')
+        .findAll('.truncate')
         .map((span) => [span.attributes('title'), span.classes().includes('min-w-0')]);
     expect(words()).toEqual([
-      ['on', true],
+      ['no collection yet', true],
       ['run now', true],
     ]);
     await wrapper.setProps({ source: { ...source, postSourceStatus: 'paused' } as PostSourceOverviewModel });
     expect(words()).toEqual([
-      ['off', true],
+      ['source off', true],
       ['off', true],
     ]);
   });

@@ -44,11 +44,10 @@ function service(rows: readonly PipelineStageModel[] = stages) {
         {
           id: 'source-1',
           key: 'rentals_example',
-          type: 'web',
+          platformInstanceType: 'other',
           url: 'https://rentals.example/',
           readMethod: 'page',
           status: 'active',
-          permission: 'open',
         },
       ]);
     if (url.pathname === '/api/pipelines')

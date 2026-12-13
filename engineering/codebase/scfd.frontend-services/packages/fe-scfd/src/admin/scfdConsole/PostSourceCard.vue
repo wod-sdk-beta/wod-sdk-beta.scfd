@@ -8,7 +8,7 @@ import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import PostSourceIcon from './PostSourceIcon.vue';
 import PostSourceMethodIcon from './PostSourceMethodIcon.vue';
-import { postSourceStateLabel, postSourceTypeLabel } from './PostSourcePresentation';
+import { postSourceStateLabel, platformInstanceTypeLabel } from './PostSourcePresentation';
 
 import { addressOf, readMethodOf } from './PostSourceWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -26,7 +26,7 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
   >
     <div class="flex min-w-0 items-center gap-3">
       <PostSourceIcon
-        :type="props.source.type"
+        :platform-instance-type="props.source.platformInstanceType"
         :read-method="props.source.readMethod"
         :favicon-url="props.source.faviconUrl"
         :size="Size.Md"
@@ -52,8 +52,8 @@ const props = defineProps<{ source: PostSourceOverviewModel; trendMax?: number }
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">
-        <PostSourceMethodIcon :method="readMethodOf(props.source.type)" />
-        {{ postSourceTypeLabel(props.source.type) }}
+        <PostSourceMethodIcon :method="readMethodOf(props.source.platformInstanceType)" />
+        {{ platformInstanceTypeLabel(props.source.platformInstanceType) }}
       </span>
       <span v-if="addressOf(props.source.url) !== props.source.name" class="min-w-0 truncate">
         {{ addressOf(props.source.url) }}

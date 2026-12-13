@@ -1,13 +1,8 @@
-import {
-  type PostSourceOverviewModel,
-  PostSourceOverviewState,
-  PostSourcePermission,
-  PostSourceStatus,
-} from '../../contracts';
+import { type PostSourceOverviewModel, PostSourceOverviewState, PostSourceStatus } from '../../contracts';
 import { readMethodOf, ReadMethod } from './PostSourceWords';
 
 /** Visible source-channel labels, shared by source cards and the detail header. */
-export const PostSourceTypeLabels: Record<ReadMethod, string> = {
+export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = {
   [ReadMethod.Site]: 'Website',
   [ReadMethod.Telegram]: 'Telegram',
   [ReadMethod.Instagram]: 'Instagram',
@@ -16,8 +11,8 @@ export const PostSourceTypeLabels: Record<ReadMethod, string> = {
 };
 
 /** Names a source's channel without replacing its publisher logo. */
-export function postSourceTypeLabel(type: string) {
-  return PostSourceTypeLabels[readMethodOf(type)];
+export function platformInstanceTypeLabel(platformInstanceType: string) {
+  return PlatformInstanceTypeLabels[readMethodOf(platformInstanceType)];
 }
 
 /** How each unchangeable source state reads in a sentence. @internal */
@@ -44,7 +39,7 @@ const OverviewStateLabels: Partial<Record<PostSourceOverviewState, string>> = {
   [PostSourceOverviewState.Healthy]: 'Idle',
 };
 
-/** Only the active/paused gate can be changed; availability states belong to the reader. */
+/** Says why a source's state is not plain enabled or disabled; empty when it is. */
 export function postSourcePauseReason(state?: PostSourceStatus, supported = true) {
   if (!supported) return 'Source enablement is unavailable on this server version.';
   if (!state || state === PostSourceStatus.Active || state === PostSourceStatus.Paused) return '';
@@ -56,8 +51,6 @@ export function postSourcePauseReason(state?: PostSourceStatus, supported = true
 export function postSourceStateLabel(source: PostSourceOverviewModel) {
   const stateLabel = source.postSourceStatus && PostSourceStatusLabels[source.postSourceStatus];
   if (stateLabel) return stateLabel;
-  if (source.permission === PostSourcePermission.Restricted || source.permission === PostSourcePermission.Denied)
-    return 'Access required';
   const overviewLabel = OverviewStateLabels[source.status];
   if (overviewLabel) return overviewLabel;
   if (!source.sections.length) return 'Not configured';

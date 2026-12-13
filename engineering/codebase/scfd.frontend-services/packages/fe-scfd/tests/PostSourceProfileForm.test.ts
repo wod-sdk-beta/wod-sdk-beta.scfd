@@ -49,7 +49,7 @@ const source: PostSourceOverviewModel = {
   postSourceId: 'source-ig',
   name: 'Instagram',
   key: 'www_instagram_com',
-  type: 'instagram',
+  platformInstanceType: 'instagram',
   url: 'https://www.instagram.com/',
   readMethod: 'api',
   status: 'idle',
@@ -83,13 +83,12 @@ function mountProfiles(
     postSourcePaused?: boolean;
     canRun?: boolean;
     workerEnabled?: boolean;
-    permissionDenied?: boolean;
     publisher?: { name: string; handle: string };
     surface?: 'settings' | 'pipelines';
   } = {},
 ) {
   let pipelines = [...initial];
-  let modelProcessing: ModelProcessingModeType = 'auto';
+  const modelProcessing: ModelProcessingModeType = 'auto';
   let capabilitiesUnavailable = options.capabilitiesUnavailable;
   const shownPostSource = {
     ...source,
@@ -101,7 +100,6 @@ function mountProfiles(
         }
       : {}),
     ...(options.postSourcePaused ? { postSourceStatus: 'paused' as const } : {}),
-    ...(options.permissionDenied ? { permission: 'denied' as const } : {}),
     sections: initial
       .filter((pipeline) => pipeline.postSourceId === source.postSourceId)
       .map((pipeline) => ({
@@ -147,10 +145,6 @@ function mountProfiles(
         runs.push(run);
         return Response.json({ data: run });
       }
-      if (method === 'PUT' && path === '/api/post-sources/source-ig') {
-        modelProcessing = body.modelProcessingModeType as ModelProcessingModeType;
-        return Response.json({ data: { id: source.postSourceId, modelProcessingModeType: modelProcessing } });
-      }
       throw new Error(`Unexpected write: ${method} ${path}`);
     }
     if (path.endsWith('/capabilities')) {
@@ -178,7 +172,7 @@ function mountProfiles(
               id: source.postSourceId,
               status: 'active',
               key: shownPostSource.key,
-              type: 'instagram',
+              platformInstanceType: 'instagram',
               url: shownPostSource.url,
               readMethod: 'api',
               name: shownPostSource.name,
@@ -329,7 +323,6 @@ describe('stored source profiles', () => {
     { postSourcePaused: true },
     { canRun: false },
     { workerEnabled: false },
-    { permissionDenied: true },
     { pipelinePaused: true },
   ])('blocks a capture when its gate is closed: %j', async (options) => {
     const { wrapper, writes } = mountProfiles(
@@ -418,14 +411,12 @@ describe('stored source profiles', () => {
     await flushPromises();
     expect(wrapper.get('[aria-label="Capture Saved publisher now"]').attributes('disabled')).toBeUndefined();
 
-    const picker = wrapper
+    const labels = wrapper
       .findAllComponents(ChoicePicker)
-      .find((item) => (item.props() as { label: string }).label === 'Model processing for Teplo Store')!;
-    picker.vm.$emit('update:modelValue', 'manual');
-    await flushPromises();
-    expect(writes).toEqual([
-      { path: '/api/post-sources/source-ig', method: 'PUT', body: { modelProcessingModeType: 'manual' } },
-    ]);
+      .map((item: { props: () => unknown }) => (item.props() as { label: string }).label);
+    expect(labels).not.toContain('Model processing for Teplo Store');
+    expect(wrapper.text()).toContain('Automatic');
+    expect(writes).toEqual([]);
   });
 
   it('creates only the bound publisher pipeline when no pipeline exists', async () => {

@@ -58,7 +58,7 @@ const collected = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://www.afisha.uz/',
   readMethod: 'page',
   postPublisherId: 'group-1',
@@ -118,7 +118,7 @@ const idle = {
   postSourceId: 'source-2',
   name: 'Afisha Telegram',
   key: 'afisha_uz',
-  type: 'telegram',
+  platformInstanceType: 'telegram',
   url: 'https://t.me/afisha_uz',
   readMethod: 'page',
   postPublisherId: 'group-1',
@@ -205,7 +205,7 @@ function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchPara
 
 /** Replies as a small complete service, with no real network; `calls` records every write. */
 /** `groups: 2` files the idle Telegram source under a second group, so the page shows group tiles. */
-function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; restrictIdle?: boolean } = {}) {
+function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pauseIdle?: boolean } = {}) {
   return vi.fn(
     withPostSourceRuns(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
@@ -240,20 +240,18 @@ function fixtureFetch({ groups = 1, restrictIdle = false }: { groups?: 1 | 2; re
               {
                 id: 'source-1',
                 key: 'www_afisha_uz',
-                type: 'web',
+                platformInstanceType: 'other',
                 url: 'https://www.afisha.uz/',
                 readMethod: 'page',
                 status: 'active',
-                permission: 'open',
               },
               {
                 id: 'source-2',
                 key: 'afisha_uz',
-                type: 'telegram',
+                platformInstanceType: 'telegram',
                 url: 'https://t.me/afisha_uz',
                 readMethod: 'page',
-                status: 'active',
-                permission: restrictIdle ? 'restricted' : 'open',
+                status: pauseIdle ? 'paused' : 'active',
               },
             ]
           : path === '/api/post-sources/overview'
@@ -871,7 +869,7 @@ describe('pipeline activity', () => {
 describe('Sources gallery', () => {
   it('defaults to active sources and can show the rest', async () => {
     const wrapper = mountConsole({
-      options: { client: createScfdClient({ fetch: fixtureFetch({ groups: 2, restrictIdle: true }) }) },
+      options: { client: createScfdClient({ fetch: fixtureFetch({ groups: 2, pauseIdle: true }) }) },
       panels: () => h(PostSourcesGallery),
     });
     await flushPromises();
@@ -946,29 +944,20 @@ describe('Sources gallery', () => {
 });
 
 describe('source review behavior', () => {
-  it('disables the master controls with an explanation on a host without source enablement', async () => {
+  it('explains a host without source enablement in Settings, with no source switch', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
     vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([{ ...collected, postSourceStatus: undefined } as PostSourceOverviewModel]),
+      ResultExtensions.ok([{ ...collected, postSourceStatus: undefined } as unknown as PostSourceOverviewModel]),
     );
-    const write = vi.spyOn(api, 'updatePostSource');
     const wrapper = mountConsole({
       options: { client: api, isOperator: true },
       panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
     });
     await flushPromises();
-    const header = wrapper.get('header[aria-label="Source"]');
-    expect(header.find('[aria-label="Source enablement is unavailable on this server version."]').exists()).toBe(true);
-    const check = header.get('[role="switch"][aria-label="Read Afisha.uz"]');
-    expect(check.attributes('disabled')).toBeDefined();
-    expect(check.attributes('aria-checked')).toBe('true');
-    await check.trigger('click');
-    await flushPromises();
-    expect(check.attributes('aria-checked')).toBe('true');
+    expect(wrapper.find('header[aria-label="Source"] [role="switch"]').exists()).toBe(false);
     const reading = wrapper.get('[aria-label="Reading"]');
-    expect(reading.get('input[type="checkbox"], [role="switch"]').attributes('disabled')).toBeDefined();
+    expect(reading.find('input[type="checkbox"], [role="switch"]').exists()).toBe(false);
     expect(reading.text()).toContain('Source enablement is unavailable on this server version.');
-    expect(write).not.toHaveBeenCalled();
   });
 
   it.each([undefined, 'group-1'])(
@@ -1002,30 +991,23 @@ describe('source review behavior', () => {
   );
 
   it.each<PostSourceStatus>(['unavailable', 'previewUnavailable', 'quotaExhausted', 'retired'])(
-    'prevents a master-pause write when the source is %s',
+    'says why in Settings, with no source switch, when the source is %s',
     async (postSourceState) => {
       const api = createScfdClient({ fetch: fixtureFetch() });
       vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
-        ResultExtensions.ok([{ ...collected, postSourceStatus: postSourceState } as PostSourceOverviewModel]),
+        ResultExtensions.ok([
+          { ...collected, postSourceStatus: postSourceState } as unknown as PostSourceOverviewModel,
+        ]),
       );
-      const write = vi.spyOn(api, 'updatePostSource');
       const wrapper = mountConsole({
         options: { client: api, isOperator: true },
         panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
       });
       await flushPromises();
-      const check = wrapper.get('header[aria-label="Source"] [role="switch"][aria-label="Read Afisha.uz"]');
-      expect(check.attributes('disabled')).toBeDefined();
-      expect(check.attributes('aria-checked')).toBe('true');
-      await check.trigger('click');
-      await flushPromises();
-      expect(check.attributes('aria-checked')).toBe('true');
+      expect(wrapper.find('header[aria-label="Source"] [role="switch"]').exists()).toBe(false);
       const reading = wrapper.get('[aria-label="Reading"]');
-      const toggle = reading.get('input[type="checkbox"], [role="switch"]');
-      expect(toggle.attributes('disabled')).toBeDefined();
-      await toggle.trigger('click');
+      expect(reading.find('input[type="checkbox"], [role="switch"]').exists()).toBe(false);
       expect(reading.text()).toContain('Its reading state cannot be changed here.');
-      expect(write).not.toHaveBeenCalled();
     },
   );
 
@@ -1291,20 +1273,12 @@ describe('a source', () => {
     ]);
   });
 
-  it('shows compact collection times and pauses or resumes the source from its top actions', async () => {
+  it('shows compact collection times in the header, with no switch to pause the source', async () => {
     const base = fixtureFetch();
-    const result = (await (await base('/api/post-sources')).json()) as { data: { status: string }[] };
-    const source = result.data[0]!;
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'https://scfd.example.test');
-      if (pathname === '/api/post-sources/source-1' && init?.method === 'PUT') {
-        const { isPaused: paused } = JSON.parse(String(init?.body)) as { isPaused: boolean };
-        source.status = paused ? 'paused' : 'active';
-        return Response.json({ data: source });
-      }
-      if (pathname === '/api/post-sources') return Response.json(result);
       if (pathname === '/api/post-sources/overview')
-        return Response.json({ data: [{ ...collected, postSourceStatus: source.status }, idle] });
+        return Response.json({ data: [{ ...collected, postSourceStatus: 'active' }, idle] });
       return base(input, init);
     });
     const wrapper = mountConsole({
@@ -1319,7 +1293,7 @@ describe('a source', () => {
     expect(header.findAll('[data-variant="outline"]').some((pill) => pill.text() === 'Website')).toBe(false);
     expect(last?.text()).toMatch(/3 h$/);
     expect(next?.text()).toMatch(/2 h 12 min$/);
-    last.element.parentElement!.dispatchEvent(new PointerEvent('pointerenter'));
+    last.element.dispatchEvent(new PointerEvent('pointerenter'));
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last successful collection'),
     );
@@ -1327,67 +1301,8 @@ describe('a source', () => {
     expect(lines.map((line) => line.textContent?.trim())).toEqual([
       'Last successful collection',
       expect.stringMatching(/ · 4 new$/),
-      'Pause source',
     ]);
-    expect(lines[2]!.classList.contains('text-muted-foreground')).toBe(true);
-    const check = () => header.get('[data-source-strip] [role="switch"][aria-label="Read Afisha.uz"]');
-    expect(check().attributes('aria-checked')).toBe('true');
-    await check().trigger('click');
-    await vi.waitFor(() => expect(source.status).toBe('paused'));
-    await flushPromises();
-    expect(check().attributes('aria-checked')).toBe('false');
-    await check().trigger('click');
-    await vi.waitFor(() => expect(source.status).toBe('active'));
-    await flushPromises();
-    expect(check().attributes('aria-checked')).toBe('true');
-    const changes = fetch.mock.calls.filter(([input]) => String(input).endsWith('/api/post-sources/source-1'));
-    expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
-      { isPaused: true },
-      { isPaused: false },
-    ]);
-  });
-
-  it('pauses a source while only a scheduled run goes on, but holds the switch while a run-now collection does', async () => {
-    for (const trigger of ['schedule', 'manual'] as const) {
-      const base = fixtureFetch();
-      const listed = (await (await base('/api/post-sources')).json()) as { data: { status: string }[] };
-      const running = { ...collected.lastPostFollowUpCapture, runId: 'run-7', status: 'running', triggerType: trigger };
-      const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const { pathname } = new URL(String(input), 'https://scfd.example.test');
-        if (pathname === '/api/post-sources/source-1' && init?.method === 'PUT')
-          return Response.json({ data: { ...listed.data[0]!, status: 'paused' } });
-        if (pathname === '/api/post-sources/overview')
-          return Response.json({
-            data: [{ ...collected, status: 'collecting', lastPostFollowUpCapture: running }, idle],
-          });
-        return base(input, init);
-      });
-      const wrapper = mountConsole({
-        options: { client: createScfdClient({ fetch }), isOperator: true },
-        panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
-      });
-      await flushPromises();
-      const header = wrapper.get('header[aria-label="Source"]');
-      const reading = header.get('[data-source-reading]');
-      expect(header.get('[data-source-run]').attributes('data-state')).toBe('running');
-      await reading.trigger('click');
-      await flushPromises();
-      const changes = fetch.mock.calls.filter(
-        ([input, init]) => String(input).endsWith('/api/post-sources/source-1') && init?.method === 'PUT',
-      );
-      if (trigger === 'schedule') {
-        expect(reading.attributes('data-state')).not.toBe('disabled');
-        expect(changes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ isPaused: true }]);
-      } else {
-        expect(reading.attributes('data-state')).toBe('disabled');
-        expect(reading.element.parentElement!.getAttribute('aria-label')).toBe(
-          'Stop the run-now collection before pausing this source',
-        );
-        expect(changes).toEqual([]);
-      }
-      wrapper.unmount();
-      wrappers.splice(wrappers.indexOf(wrapper), 1);
-    }
+    expect(header.find('[role="switch"]').exists()).toBe(false);
   });
 
   it('says a section is collected by stages, and links it to its pipelines, when Post Preview Capture or Post FollowUp Capture is on', async () => {
@@ -1427,7 +1342,6 @@ describe('a source', () => {
               ...collected,
               status: 'idle',
               postSourceStatus: 'active',
-              permission: 'open',
               nextPostFollowUpCaptureAt: undefined,
               sections: collected.sections.map((section) => ({
                 ...section,

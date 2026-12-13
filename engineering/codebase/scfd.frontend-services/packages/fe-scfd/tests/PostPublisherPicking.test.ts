@@ -1,7 +1,6 @@
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import PostPublishersDialog from '../src/admin/scfdConsole/PostPublishersDialog.vue';
 import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';
@@ -22,7 +21,7 @@ const source: PostSourceOverviewModel = {
   postSourceId: 'source-1',
   name: 'Bakery site',
   key: 'bakery_example',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://bakery.example/',
   readMethod: 'page',
   status: 'healthy',
@@ -83,19 +82,5 @@ describe('Publishers in the console', () => {
     expect(body.find('form[aria-label="New publisher"]').exists()).toBe(false);
     expect(body.text()).not.toContain('New publisher');
     expect(posted).toEqual([]);
-  });
-
-  it('are picked on a source’s Settings, which files the source under the choice', async () => {
-    const { wrapper, filed } = await mountPublisherViews();
-    const propsOf = (one: VueWrapper) => one.props() as { label: string; choices: readonly unknown[] };
-    const picker = (wrapper.findAllComponents(ChoicePicker) as unknown as VueWrapper[]).find(
-      (one) => propsOf(one).label === 'Publisher',
-    )!;
-
-    expect(propsOf(picker).choices).toEqual([{ value: teplo.id, label: teplo.name }]);
-    picker.vm.$emit('update:modelValue', teplo.id);
-    await flushPromises();
-
-    expect(filed).toEqual([{ postPublisherId: teplo.id }]);
   });
 });

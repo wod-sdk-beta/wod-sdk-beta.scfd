@@ -7,7 +7,7 @@ import { createScfdClient } from '../src/kit';
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
-async function fixture(legacy = false) {
+async function fixture() {
   const fail = new Set<string>();
   let state = 'active';
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -15,18 +15,13 @@ async function fixture(legacy = false) {
     const path = new URL(request?.url ?? String(input), 'https://example.test').pathname;
     const method = init?.method ?? request?.method ?? 'GET';
     if (fail.has(path)) return Response.json({ title: 'Temporarily unavailable' }, { status: 503 });
-    if (method === 'PUT' && path === '/api/post-sources/source') {
-      state = JSON.parse(String(init?.body)).isPaused ? 'paused' : 'active';
-      return Response.json({ data: { id: 'source', status: state } });
-    }
     if (method === 'POST' && path === '/api/runs')
       return Response.json({ data: { id: 'new-run', status: 'queued', queuedAtUtc: '2026-11-17T00:00:00Z' } });
     const source = {
       id: 'source',
       status: state,
-      permission: 'open',
       key: 'example_test',
-      type: 'web',
+      platformInstanceType: 'other',
       url: 'https://example.test/',
       readMethod: 'page',
     };
@@ -44,10 +39,10 @@ async function fixture(legacy = false) {
                   postSourceId: 'source',
                   name: 'Example',
                   key: 'example_test',
-                  type: 'web',
+                  platformInstanceType: 'other',
                   url: 'https://example.test/',
                   readMethod: 'page',
-                  ...(legacy ? {} : { postSourceStatus: state }),
+                  postSourceStatus: state,
                   status: 'healthy',
                   newPostsDaily: [],
                   health: {},
@@ -86,10 +81,13 @@ async function fixture(legacy = false) {
   wrappers.push(wrapper);
   await flushPromises();
   await session.refresh();
-  return { session, fail, fetch };
+  const turnOff = () => {
+    state = 'paused';
+  };
+  return { session, fail, fetch, turnOff };
 }
 
-describe('source session recovery and master control', () => {
+describe('source session recovery', () => {
   it('retains successful list and runs snapshots during failures and recovers on retry', async () => {
     const { session, fail } = await fixture();
     fail.add('/api/post-sources');
@@ -121,18 +119,13 @@ describe('source session recovery and master control', () => {
     expect(session.capabilityErrors.value['source']).toBe('');
   });
 
-  it('changes the source gate in one write without altering individually paused sections', async () => {
-    const { session, fetch } = await fixture();
-    expect(await session.setPostSourcePaused('source', true)).toBe(true);
-    expect(session.postSourceOf('source')?.status).toBe('paused');
+  it('refuses to collect a source that is off, leaving individually paused sections alone', async () => {
+    const { session, fetch, turnOff } = await fixture();
+    turnOff();
+    await session.refresh();
     expect(await session.collectNow('source')).toBe(false);
-    expect(await session.setPostSourcePaused('source', false)).toBe(true);
     expect(session.pipelineOf('paused')?.status).toBe('paused');
-    const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT' || init?.method === 'POST');
-    expect(writes.map(([url]) => new URL(String(url), 'https://example.test').pathname)).toEqual([
-      '/api/post-sources/source',
-      '/api/post-sources/source',
-    ]);
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT' || init?.method === 'POST')).toHaveLength(0);
   });
 
   it('queues a manual staged section using its configured kind without requiring an automatic schedule', async () => {
@@ -146,23 +139,13 @@ describe('source session recovery and master control', () => {
     });
   });
 
-  it('keeps a completed source pause visible when only the overview refresh fails', async () => {
-    const { session, fail } = await fixture();
-    fail.add('/api/post-sources/overview');
-    expect(await session.setPostSourcePaused('source', true)).toBe(true);
-    expect(session.overviewState.value).toBe('stale');
-    expect(session.overviewOf('source')?.postSourceStatus).toBe('paused');
-    expect(session.overviewOf('source')?.permission).toBe('open');
-    expect(session.overviewOf('source')?.sections).toHaveLength(2);
-  });
-
-  it('does not submit a master pause to an older server, including after a failed overview refresh', async () => {
-    const { session, fail, fetch } = await fixture(true);
-    expect(await session.setPostSourcePaused('source', true)).toBe(false);
+  it('keeps a source turned off on the server visible when only the overview refresh fails', async () => {
+    const { session, fail, turnOff } = await fixture();
+    turnOff();
     fail.add('/api/post-sources/overview');
     await session.refresh();
-    expect(await session.setPostSourcePaused('source', true)).toBe(false);
-    expect(session.failure.value).toContain('unavailable on this server version');
-    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
+    expect(session.overviewState.value).toBe('stale');
+    expect(session.overviewOf('source')?.postSourceStatus).toBe('paused');
+    expect(session.overviewOf('source')?.sections).toHaveLength(2);
   });
 });

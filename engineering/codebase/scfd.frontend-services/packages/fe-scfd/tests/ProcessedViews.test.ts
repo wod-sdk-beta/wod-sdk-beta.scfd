@@ -64,7 +64,7 @@ const LinkStub = defineComponent({
 const source = {
   postSourceId: 'afisha',
   name: 'Afisha.uz',
-  type: 'web',
+  platformInstanceType: 'other',
   processedCount: 8,
   sections: [{ pipelineId: 'fashion' }],
 } as unknown as PostSourceOverviewModel;

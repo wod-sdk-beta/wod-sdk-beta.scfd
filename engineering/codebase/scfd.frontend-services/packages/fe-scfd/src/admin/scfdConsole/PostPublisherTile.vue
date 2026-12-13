@@ -5,8 +5,13 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import NewPostsBars from './NewPostsBars.vue';
 import PostSourceIcon from './PostSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
-import { postSourceTypeLabel } from './PostSourcePresentation';
-import { publisherTypesOf, publisherCollectionState, publisherTrendOf, type GalleryPublisher } from './PostPublishers';
+import { platformInstanceTypeLabel } from './PostSourcePresentation';
+import {
+  publisherPlatformInstanceTypesOf,
+  publisherCollectionState,
+  publisherTrendOf,
+  type GalleryPublisher,
+} from './PostPublishers';
 import { plural } from './PostSourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -51,12 +56,12 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
     </p>
     <ul class="flex min-h-7 flex-wrap items-center gap-1.5" aria-label="How its sources are read">
       <li
-        v-for="type in publisherTypesOf(props.publisher.sources)"
-        :key="type"
+        v-for="platformInstanceType in publisherPlatformInstanceTypesOf(props.publisher.sources)"
+        :key="platformInstanceType"
         class="inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
-        <PostSourceIcon :type="type" :size="Size.Sm" decorative />
-        {{ postSourceTypeLabel(type) }}
+        <PostSourceIcon :platform-instance-type="platformInstanceType" :size="Size.Sm" decorative />
+        {{ platformInstanceTypeLabel(platformInstanceType) }}
       </li>
     </ul>
     <div class="mt-auto flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1">

@@ -4,7 +4,7 @@ import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type CatalogPostSourceModel, CatalogPostSourceState, PostSourceType } from '../../contracts';
+import { type CatalogPostSourceModel, CatalogPostSourceState, PlatformInstanceType } from '../../contracts';
 
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailablePostSourceWords';
 
@@ -25,7 +25,7 @@ const { pending } = session;
 const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);
 const canTurnOn = computed(() => session.canOperate.value && session.can('sources:manage'));
-const type = computed(() => props.entry.hosts[0]?.type ?? PostSourceType.Web);
+const platformInstanceType = computed(() => props.entry.hosts[0]?.platformInstanceType ?? PlatformInstanceType.Other);
 const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? props.entry.type);
 const isOff = computed(() => props.entry.status === CatalogPostSourceState.Off);
 
@@ -52,7 +52,7 @@ async function turnOn() {
     :aria-label="props.entry.name"
     :data-state="props.entry.status"
   >
-    <PostSourceIcon :type="type" :size="isRow ? 'sm' : 'md'" decorative />
+    <PostSourceIcon :platform-instance-type="platformInstanceType" :size="isRow ? 'sm' : 'md'" decorative />
     <div class="flex min-w-0 flex-col gap-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>

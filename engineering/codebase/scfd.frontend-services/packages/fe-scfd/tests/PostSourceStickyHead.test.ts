@@ -25,7 +25,7 @@ const source = {
   postSourceId: 'source-1',
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://www.afisha.uz/',
   readMethod: 'page',
   postCount: 88,

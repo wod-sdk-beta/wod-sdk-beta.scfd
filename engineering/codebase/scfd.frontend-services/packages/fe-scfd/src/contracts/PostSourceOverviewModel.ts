@@ -1,14 +1,7 @@
 import type { PostDuplicateModel, PostStatus, RunTriggerType } from './EngineModels';
 import type { PostSourceListingSummary } from './ListingModels';
 import type { FetchOutcomeType, PostType, RunReasonType } from './WireVocabularies';
-import type {
-  ModelProcessingModeType,
-  PostSourcePermission,
-  PostSourceReadMethod,
-  PostSourceStatus,
-  PostSourceType,
-  WorkType,
-} from './RegistrationEnums';
+import type { PostSourceReadMethod, PostSourceStatus, PlatformInstanceType, WorkType } from './RegistrationEnums';
 
 /** Defines how a source is doing: a run in flight, a host or collection problem, collecting, or idle. */
 export const PostSourceOverviewState = {
@@ -128,7 +121,7 @@ export interface PostSourceOverviewModel {
   readonly key: string;
   readonly name: string;
   /** The platform the source publishes on. */
-  readonly type: PostSourceType;
+  readonly platformInstanceType: PlatformInstanceType;
   /** The source's canonical address. */
   readonly url: string;
   /** The way the source is read. */
@@ -140,9 +133,8 @@ export interface PostSourceOverviewModel {
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
   readonly status: PostSourceOverviewState;
-  /** Source master gate and access; optional when connected to an older host. */
+  /** Source master gate; optional when connected to an older host. */
   readonly postSourceStatus?: PostSourceStatus;
-  readonly permission?: PostSourcePermission;
   /** The newest capture run across the source's sections; omitted when none ran. */
   readonly lastPostFollowUpCapture?: PostSourcePostFollowUpCaptureModel;
   /** The newest of those runs that succeeded, completed or partial; omitted before the first or by an older host. */
@@ -158,7 +150,7 @@ export interface PostSourceOverviewModel {
   readonly health: PostSourceHealthModel;
 }
 
-/** The longest publisher key, as `PostPublisherConstants.MaxKeyLength` of the be contract (characters). */
+/** The longest publisher key, as `OrganizationKey.MaxLength` of the OMD contract (characters). */
 export const PostPublisherKeyMaxLength = 64;
 
 /** Mirrors `PostPublisherModel`: a publisher whose channels or branches are its sources. */
@@ -175,19 +167,6 @@ export interface PostPublisherModel {
   readonly createdAt: string;
   /** When the publisher was last saved. */
   readonly updatedAt: string;
-}
-
-/** Updates an operator-managed source. Omitted fields keep their saved values. */
-export interface PostSourceUpdate {
-  readonly name?: string;
-  /** Moves the source under another publisher; every source keeps one. */
-  readonly postPublisherId?: string;
-  /** Pauses the source without changing individual pipeline choices. */
-  readonly isPaused?: boolean;
-  /** The older switch: `true` sets `auto`, `false` sets `off`. */
-  readonly isAiAllowed?: boolean;
-  /** How a model may process the source's posts. */
-  readonly modelProcessingModeType?: ModelProcessingModeType;
 }
 
 /** Sets the gap between two page reads of a source's host. */

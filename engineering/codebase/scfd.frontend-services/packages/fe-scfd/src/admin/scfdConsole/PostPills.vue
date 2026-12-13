@@ -7,7 +7,7 @@ import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf, Glyph } from './PostGly
 import { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
 import { readMethodOf } from './PostSourceWords';
-import { PostSourceType } from '../../contracts';
+import { PlatformInstanceType } from '../../contracts';
 import { UndeterminedLanguage } from './PostSourceSections';
 
 /** Post metadata pills for its source or section, language and removal state; a label with no text draws none. */
@@ -18,9 +18,9 @@ const props = withDefaults(
     pipelineId?: string;
     publisherCategory?: string | null;
     language?: string;
-    /** The source's name and type, to add a pill for it. */
+    /** The source's name and platform, to add a pill for it. */
     sourceName?: string;
-    type?: string;
+    platformInstanceType?: string;
     removed?: boolean;
     /** Labels to leave out because the list's filter already states them. */
     hidden?: ReadonlySet<PostLabel>;
@@ -35,7 +35,7 @@ const props = withDefaults(
     publisherCategory: undefined,
     language: undefined,
     sourceName: undefined,
-    type: PostSourceType.Web,
+    platformInstanceType: PlatformInstanceType.Other,
     removed: false,
     hidden: undefined,
     onImage: false,
@@ -60,7 +60,7 @@ const language = computed(() => {
   return shows(PostLabel.Language) && locale !== UndeterminedLanguage ? locale : undefined;
 });
 const removed = computed(() => props.removed && shows(PostLabel.Removed));
-const postSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.type)));
+const postSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.platformInstanceType)));
 const tone = computed<InertPillVariant>(
   () => props.tone ?? (props.onImage ? InertPillVariant.Frost : InertPillVariant.Outline),
 );

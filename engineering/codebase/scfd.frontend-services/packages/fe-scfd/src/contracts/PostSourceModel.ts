@@ -1,19 +1,18 @@
 import type {
   ModelProcessingModeType,
+  PlatformInstanceType,
   RobotsPolicyType,
-  PostSourcePermission,
   PostSourceReadMethod,
   PostSourceStatus,
-  PostSourceType,
 } from './RegistrationEnums';
 
-/** Mirrors `PostSourceModel`: where posts come from, with its permission switch; the capability policy stays opaque. */
+/** Mirrors `PostSourceModel`: where posts come from; the capability policy stays opaque. */
 export interface PostSourceModel {
   readonly id: string;
   /** The source's unique snake_case key. */
   readonly key: string;
   /** The platform the source publishes on. */
-  readonly type: PostSourceType;
+  readonly platformInstanceType: PlatformInstanceType;
   /** The source's canonical address. */
   readonly url: string;
   /** The way the source is read. */
@@ -26,7 +25,6 @@ export interface PostSourceModel {
   readonly catalogKey?: string | null;
   /** False while its catalog entry is off on this instance: the source collects, processes and delivers nothing. */
   readonly isTurnedOn: boolean;
-  readonly permission: PostSourcePermission;
   /** Whether a model may read the source's text at all: `modelProcessingModeType` is not `off`. */
   readonly isAiAllowed: boolean;
   /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */

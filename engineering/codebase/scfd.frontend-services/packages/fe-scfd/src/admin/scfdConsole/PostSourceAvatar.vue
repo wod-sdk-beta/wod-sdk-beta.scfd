@@ -8,7 +8,7 @@ import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 defineOptions({ name: 'PostSourceAvatar' });
 const props = withDefaults(
   defineProps<{
-    type: string;
+    platformInstanceType: string;
     faviconUrl?: string;
     brandFaviconUrl?: string;
     name: string;
@@ -19,7 +19,7 @@ const props = withDefaults(
     brandFaviconUrl: undefined,
   },
 );
-const method = computed(() => readMethodOf(props.type));
+const method = computed(() => readMethodOf(props.platformInstanceType));
 const candidates = computed(() =>
   (method.value === ReadMethod.Site ? [props.faviconUrl, props.brandFaviconUrl] : [props.brandFaviconUrl])
     .map(imageSrcOf)

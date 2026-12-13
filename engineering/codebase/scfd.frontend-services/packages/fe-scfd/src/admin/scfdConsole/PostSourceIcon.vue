@@ -10,7 +10,7 @@ import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 defineOptions({ name: 'PostSourceIcon' });
 const props = withDefaults(
   defineProps<{
-    type: string;
+    platformInstanceType: string;
     /** The way the source is read; a website's title says it. */
     readMethod?: string;
     faviconUrl?: string;
@@ -26,8 +26,8 @@ const props = withDefaults(
     decorative: false,
   },
 );
-const method = computed(() => readMethodOf(props.type));
-const title = computed(() => readMethodTitleOf(props.type, props.readMethod));
+const method = computed(() => readMethodOf(props.platformInstanceType));
+const title = computed(() => readMethodTitleOf(props.platformInstanceType, props.readMethod));
 const failed = ref<string>();
 const images = usePostSourceImages(() => {
   const url = imageSrcOf(props.faviconUrl);

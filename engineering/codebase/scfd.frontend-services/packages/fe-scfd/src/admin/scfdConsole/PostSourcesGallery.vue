@@ -6,12 +6,7 @@ import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentatio
 import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import {
-  type PostSourceOverviewModel,
-  PostSourceOverviewState,
-  PostSourcePermission,
-  PostSourceStatus,
-} from '../../contracts';
+import { type PostSourceOverviewModel, PostSourceOverviewState, PostSourceStatus } from '../../contracts';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import PostSourceFilterPills from './PostSourceFilterPills.vue';
 import PostPublisherSection from './PostPublisherSection.vue';
@@ -129,16 +124,7 @@ const stale = computed(
 );
 
 const active = computed(
-  () =>
-    new Set(
-      sources.value
-        .filter(
-          (source) =>
-            source.status === PostSourceStatus.Active &&
-            (source.permission === PostSourcePermission.Open || source.permission === PostSourcePermission.Granted),
-        )
-        .map((source) => source.id),
-    ),
+  () => new Set(sources.value.filter((source) => source.status === PostSourceStatus.Active).map((source) => source.id)),
 );
 const eligible = computed(() =>
   activeOnly.value ? overviews.value.filter((source) => active.value.has(source.postSourceId)) : overviews.value,

@@ -16,7 +16,7 @@ afterEach(() => {
 const source = {
   postSourceId: 'instagram',
   name: 'Teplo Store',
-  type: 'instagram',
+  platformInstanceType: 'instagram',
   sections: [],
 } as unknown as PostSourceOverviewModel;
 
@@ -31,7 +31,6 @@ function show() {
     can: () => false,
     sectionLabel: () => '',
     postSourceOf: () => ({ modelProcessingModeType: 'auto' }),
-    updatePostSource: vi.fn(),
   } as unknown as ScfdConsole;
   const wrapper = mount(PostSourcePipelinesTab, {
     props: { source },

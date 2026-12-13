@@ -2,7 +2,6 @@ import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-be
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
   type CatalogPostSourceModel,
-  type PostSourceModel,
   type PipelineModel,
   type PipelineUpdate,
   type TenantModel,
@@ -15,7 +14,6 @@ import {
   type PostSourceCapabilitiesModel,
   type PostSourceOverviewModel,
   type PostPublisherModel,
-  type PostSourceUpdate,
   type PostSourceReadingUpdate,
   type PostSourceHealthModel,
   type PostSourcePostModel,
@@ -74,8 +72,6 @@ const ScfdRoute = {
     `${RegistrationRouteConstants.postSources}/${encodeURIComponent(id)}/capabilities`,
   postSourcesCatalogItem: (key: string) =>
     `${RegistrationRouteConstants.postSources}/catalog/${encodeURIComponent(key)}`,
-  postSourcesItem: (postSourceId: string) =>
-    `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}`,
   postSourcesPosts: (postSourceId: string) =>
     `${RegistrationRouteConstants.postSources}/${encodeURIComponent(postSourceId)}/posts`,
   postSourcesPostsQuery: (postSourceId: string) =>
@@ -190,12 +186,6 @@ export interface ScfdClient extends RegistryClient {
     isTurnedOn: boolean,
     signal?: AbortSignal,
   ): Promise<Result<CatalogPostSourceModel, ApiFailure>>;
-  /** Updates a source; `modelProcessingModeType` governs, and `isAiAllowed` must agree when both are given. */
-  updatePostSource(
-    postSourceId: string,
-    body: PostSourceUpdate,
-    signal?: AbortSignal,
-  ): Promise<Result<PostSourceModel, ApiFailure>>;
   /** Sets the gap between two page reads of a source's host, from 1000 to 60000 ms. Returns the source's health. */
   setPostSourceReading(
     postSourceId: string,
@@ -697,12 +687,6 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         body: { isTurnedOn },
         ...signalOf(signal),
         decode: catalogEntry,
-      }),
-    updatePostSource: (postSourceId, body, signal) =>
-      api.put(ScfdRoute.postSourcesItem(postSourceId), {
-        body,
-        ...signalOf(signal),
-        decode: object<PostSourceModel>,
       }),
     setPostSourceReading: (postSourceId, body, signal) =>
       api.put(ScfdRoute.postSourcesReading(postSourceId), {

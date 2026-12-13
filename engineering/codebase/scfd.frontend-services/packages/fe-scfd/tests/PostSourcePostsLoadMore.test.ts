@@ -33,7 +33,7 @@ const source = (
   postSourceId: 'source-1',
   name: 'Afisha',
   key: 'afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'healthy',

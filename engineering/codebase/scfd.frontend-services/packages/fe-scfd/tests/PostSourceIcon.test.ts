@@ -6,7 +6,7 @@ const wrappers: ReturnType<typeof mount>[] = [];
 
 function render(props: { decorative?: boolean } = {}) {
   const wrapper = mount(PostSourceIcon, {
-    props: { type: 'web', size: 'xs', bare: true, ...props },
+    props: { platformInstanceType: 'other', size: 'xs', bare: true, ...props },
     attachTo: document.body,
   });
   wrappers.push(wrapper);

@@ -75,12 +75,12 @@ Defer to `wod-ws/conventions/development/frontend/`.
 
 - The console trail on a tablet or desktop reads `Sources › [publisher glyph] publisher › [type glyph] source`. The source
   crumb always carries a title, never its glyph alone and never the host name. It is the type glyph and the type label
-  (`postSourceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
+  (`platformInstanceTypeLabel`: "Website", "Instagram", ...) when the source is the only one of its read method under its publisher,
   and the glyph and the source's name when the publisher holds two or more of that type, so they can be told apart. A source
   whose publisher the list does not return keeps the glyph and its name. The crumb's hover `title` is always the
   source's name. The phone bar's one title stays the source's name, never the type label.
 - A publisher goes by its `name` everywhere: the trail's publisher crumb, the sidebar tree, the publisher tile and
-  section heading on Sources, search, the Publishers dialog and the Settings publisher picker.
+  section heading on Sources, search, the Publishers dialog and the Settings publisher line.
 - Every source has a publisher, a lone source included. The console's `Other` bucket and the trail's unknown-publisher
   case are only a safety net for a publisher the list does not return.
 
@@ -184,7 +184,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   how its sources are read, one pill for what their last collections found and their 14-day chart. The whole card is
   one button that scrolls to the publisher's sources below; a publisher has no page of its own.
 - `PostPublishersDialog` lists the publishers whose channels or branches are sources, with how many sources each holds.
-  It is read-only: setup declares publishers, and a source joins one on its Settings.
+  It is read-only: setup declares publishers and files each source under one.
 - `PostSourceCard` draws a source as Wheelhouse draws a product: how it is read, its name and state, one pill for the
   last collection -- when it ran and what it found -- and the 14-day chart of new posts at the bottom right. The whole
   card opens the source through its name's stretched link.
@@ -368,18 +368,18 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 ### Source header
 
 - `PostSourceHeader` names the source above its tabs in one compact strip at every width: a 40px `PostSourceAvatar`, the
-  name trimmed to one line (its `title` holds the full name) with the state as words under it, the 7-day trend and two
-  toggle-shaped `KnobButton`s -- the reading switch and the run control -- each explained by a tooltip. It has no type
-  or publisher pill and no type watermark: the breadcrumb shows the type's icon and names the publisher, and screen
+  name trimmed to one line (its `title` holds the full name) with the state as words under it, the 7-day trend, the
+  last collection as read-only text and the run control, a toggle-shaped `KnobButton`, each with a tooltip. It has no
+  type or publisher pill and no type watermark: the breadcrumb shows the type's icon and names the publisher, and screen
   readers get the type from the state line.
 - The avatar links to the source's home page and, on hover or keyboard focus, shows an open-external icon over a tinted
   tile. Touch: the tile stays hidden, since a tap opens the page at once; the avatar reaches 48px through its own
   `after:-inset-1`.
 - It lays itself out by its own width (`@container/source`), so a split pane narrows it as a phone does. Below 34rem the
-  identity sits top-left with the trend under it and the two controls stack in a right column, equal in width, at least
-  148px (120px below 20rem, where a control's words trim to one line with the full words in their `title`). From 34rem
-  everything sits on one row -- identity, the trend 32px after it, free space, the two controls still stacked at the
-  end; from 48rem the controls sit side by side.
+  identity sits top-left with the trend under it and the last collection and the run control stack in a right column,
+  equal in width, at least 148px (120px below 20rem, where a control's words trim to one line with the full words in their `title`). From 34rem
+  everything sits on one row -- identity, the trend 32px after it, free space, the two still stacked at the
+  end; from 48rem they sit side by side.
 - Its inset is even on all four sides: 16px, 12px below 20rem and 24px from 30rem, except from 34rem up -- the one-row
   band (tablets) and the desktop strip -- which keeps 24px left and right but 16px top and bottom.
 - The trend is the last 7 days of new posts as bars (tap or hover reads a day) with the 7-day total over "last 7 days"
@@ -390,31 +390,26 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   collection outdates it; the failures in a row. The runs: one in flight; else the last successful collection (when,
   what it gave), then the latest run when it did not succeed, how it ended in warning text, or destructive for a
   failure.
-- The reading switch shows the action on its knob: on, the slashed plug at the end pauses reading; off, the plain plug
-  at the start resumes it. Its words show a run in flight ("running", "queued"), else the age of the last successful --
-  completed or partial -- run ("3 h"), or "on" before the first success; red when the latest run failed, else warning
+- The last collection's words show a run in flight ("running", "queued"), else the age of the last successful --
+  completed or partial -- run ("3 h"), or "no collection yet" before the first success; red when the latest run failed, else warning
   while the age shows and the next run is late, as the source falls behind. The tooltip adds the latest run when it did
-  not succeed.
-- A run-now collection -- a run queued by hand, or one whose server names no trigger -- holds the switch while queued or
-  running, and so does the run control starting or stopping one: stop that run before pausing. A scheduled run does not:
-  pausing is allowed and the run control keeps showing that run, its stop knob live, until it ends or is stopped.
+  not succeed. The console offers no way to turn a source on or off here.
 - The run control runs a collection, one per collected section. Idle, its knob sits at the start with a fast-forward
   icon by the next run's words, or by "run now" with no clock when nothing is scheduled; the knob is filled when the
   run is due and the words read "due", then "due · 4 min late" from a minute late on, the late minutes ticking
   (`nextPostFollowUpCaptureWords`). `nextRunTiming` tones words and icon: muted by a clock while scheduled, info by an
-  hourglass once due, warning by an alert clock from 15 minutes late on -- when the reading switch's age and the
-  tooltip's time turn warning too; red stays for failures.
+  hourglass once due, warning by an alert clock from 15 minutes late on -- when the last collection's age turns
+  warning too; red stays for failures.
 - Starting spins the knob, then moves it to the end with a stop square by "running" ("queued" while every run waits); a
   press there stops every run of the source and the knob slides back. The runs it holds are the source's queued and
-  running ones, each with its status and what queued it: those loaded for its sections, and its last collection while
+  running ones, each with its status: those loaded for its sections, and its last collection while
   that is active and the loaded runs do not hold it (`stopPostSourceRuns`, § Console session).
-- A change the server refuses is shown on the control, announced, and never as a notice: a refused pause keeps the
-  switch where it was and turns it red for 4 seconds, an alert on its knob; a refused start turns the run control red,
+- A change the server refuses is shown on the control, announced, and never as a notice: a refused start turns the run control red,
   "couldn't start", until the next press tries again; a refused stop keeps the knob at the end, red with an alert,
   "couldn't stop", for 4 seconds. Only a started run that later fails is reported, by the session.
-- A paused source shows "off" and a dimmed knob in both controls -- the plain plug on the switch, the fast-forward on
-  the run control -- and disables the run control unless a run still goes on. Without permission to change or run the
-  source, each control still shows the last or next run.
+- A source that is off reads "source off" as its last collection and "off" on the run control, whose knob is dimmed with
+  its fast-forward; the run control is disabled unless a run still goes on. Without permission to run the source, the
+  control still shows the next run.
 
 ### Sources gallery and words
 
@@ -515,8 +510,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never grow
   taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
 - `PostSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
-  is collected and checked for changes, where it stops), how the source is read (on or off, its pace, and the pause,
-  failures in a row and last refusal that hold it back), and its publisher, picked from the declared ones, and name.
+  is collected and checked for changes, where it stops), how the source is read (on or off and its model processing mode
+  as text, its pace, and the pause, failures in a row and last refusal that hold it back), and its publisher and name as
+  text.
   Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog
   entry set up also reads "Turned on for this instance" with **Turn off**, after a confirm naming every source the
   entry covers.

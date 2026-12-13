@@ -10,7 +10,7 @@ import {
   type ScheduleModel,
   type PostSourceAttentionModel,
   type PostSourceReadMethod,
-  type PostSourceType,
+  type PlatformInstanceType,
   type PostPublisherModel,
   type PostSourceHealthModel,
   type PostSourceImagePolicy,
@@ -105,7 +105,7 @@ const CyrillicScript = /\p{Script=Cyrillic}/u;
 /** One synthetic source: its publisher, where and how it is read, its sections and its earlier daily posts. */
 interface DemoPostSource {
   readonly name: string;
-  readonly type: PostSourceType;
+  readonly platformInstanceType: PlatformInstanceType;
   readonly url: string;
   readonly readMethod: PostSourceReadMethod;
   readonly publisher: string;
@@ -118,7 +118,7 @@ interface DemoPostSource {
 const DemoPostSources: readonly DemoPostSource[] = [
   {
     name: 'Afisha.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://www.afisha.uz/',
     readMethod: 'page',
     publisher: 'Afisha',
@@ -134,7 +134,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Afisha Telegram',
-    type: 'telegram',
+    platformInstanceType: 'telegram',
     url: 'https://t.me/afisha_uz',
     readMethod: 'page',
     publisher: 'Afisha',
@@ -142,7 +142,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Afisha Instagram',
-    type: 'instagram',
+    platformInstanceType: 'instagram',
     url: 'https://www.instagram.com/afisha.uz/',
     readMethod: 'api',
     publisher: 'Afisha',
@@ -150,7 +150,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Anons.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://anons.uz/',
     readMethod: 'page',
     publisher: 'Anons',
@@ -161,7 +161,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Anons Telegram',
-    type: 'telegram',
+    platformInstanceType: 'telegram',
     url: 'https://t.me/anonsuz',
     readMethod: 'page',
     publisher: 'Anons',
@@ -169,7 +169,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'uzexpocentre.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://uzexpocentre.uz/',
     readMethod: 'page',
     publisher: 'Uzexpocentre',
@@ -177,7 +177,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Craft fair site',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://craftfair.uz/',
     readMethod: 'page',
     publisher: 'Craft fair',
@@ -185,7 +185,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Craft fair Instagram',
-    type: 'instagram',
+    platformInstanceType: 'instagram',
     url: 'https://www.instagram.com/craftfair.uz/',
     readMethod: 'api',
     publisher: 'Craft fair',
@@ -193,7 +193,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Teplo · branch 1',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://teplo.uz/chilonzor',
     readMethod: 'page',
     publisher: 'Teplo',
@@ -201,7 +201,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Teplo · branch 2',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://teplo.uz/yunusobod',
     readMethod: 'page',
     publisher: 'Teplo',
@@ -209,7 +209,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'caex.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://caex.uz/',
     readMethod: 'page',
     publisher: 'CAEx',
@@ -217,7 +217,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'olx.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://olx.uz/',
     readMethod: 'page',
     publisher: 'OLX',
@@ -225,7 +225,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
   },
   {
     name: 'Kultura.uz',
-    type: 'web',
+    platformInstanceType: 'other',
     url: 'https://kultura.uz/',
     readMethod: 'page',
     publisher: 'Kultura',
@@ -262,7 +262,7 @@ const DemoNewEntries: readonly {
     name: 'City Philharmonic',
     description: 'Concerts of the city philharmonic.',
     type: 'events',
-    hosts: [{ type: 'web', url: 'https://city-philharmonic.example/' }],
+    hosts: [{ platformInstanceType: 'other', url: 'https://city-philharmonic.example/' }],
     channels: 2,
   },
   {
@@ -271,8 +271,8 @@ const DemoNewEntries: readonly {
     description: 'Performances and premieres.',
     type: 'events',
     hosts: [
-      { type: 'web', url: 'https://opera-theatre.example/' },
-      { type: 'telegram', url: 'https://t.me/operatheatre_uz' },
+      { platformInstanceType: 'other', url: 'https://opera-theatre.example/' },
+      { platformInstanceType: 'telegram', url: 'https://t.me/operatheatre_uz' },
     ],
     channels: 3,
   },
@@ -281,7 +281,7 @@ const DemoNewEntries: readonly {
     name: 'Kassa Tickets',
     description: 'Ticket sales for concerts and shows.',
     type: 'events',
-    hosts: [{ type: 'web', url: 'https://kassa.example/' }],
+    hosts: [{ platformInstanceType: 'other', url: 'https://kassa.example/' }],
     channels: 4,
   },
   {
@@ -289,7 +289,7 @@ const DemoNewEntries: readonly {
     name: 'BirBir',
     description: 'Classified listings.',
     type: 'listings',
-    hosts: [{ type: 'web', url: 'https://birbir.uz/' }],
+    hosts: [{ platformInstanceType: 'other', url: 'https://birbir.uz/' }],
     channels: 3,
   },
   {
@@ -297,7 +297,7 @@ const DemoNewEntries: readonly {
     name: 'Domtut',
     description: 'Homes to rent and to buy.',
     type: 'listings',
-    hosts: [{ type: 'web', url: 'https://domtut.uz/' }],
+    hosts: [{ platformInstanceType: 'other', url: 'https://domtut.uz/' }],
     channels: 2,
   },
 ];
@@ -397,14 +397,13 @@ export function createDemoScfdClient(): ScfdClient {
   const postSourceOf = (demo: DemoPostSource, isTurnedOn = true): PostSourceModel => ({
     id: fixed(postSourceSequence++),
     key: demoKeyOf(demo.name),
-    type: demo.type,
+    platformInstanceType: demo.platformInstanceType,
     url: demo.url,
     readMethod: demo.readMethod,
     name: demo.name,
     postPublisherId: postPublisherId(demo.publisher),
     ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
     isTurnedOn,
-    permission: 'open',
     robotsPolicyType: 'obey',
     isAiAllowed: false,
     modelProcessingModeType: 'off',
@@ -436,7 +435,7 @@ export function createDemoScfdClient(): ScfdClient {
         name: publisher,
         description: DemoPublishers.find((row) => row.name === publisher)?.description ?? 'Events and announcements.',
         type: kind,
-        hosts: members.map((demo) => ({ type: demo.type, url: demo.url })),
+        hosts: members.map((demo) => ({ platformInstanceType: demo.platformInstanceType, url: demo.url })),
         channels: members.reduce((total, demo) => total + Math.max(1, demo.sections.length), 0),
         status: off ? 'off' : 'on',
         updatedAtUtc: ago(off ? 60 * 24 * 3 : 60 * 24 * 30),
@@ -464,9 +463,9 @@ export function createDemoScfdClient(): ScfdClient {
       for (const host of row.hosts) {
         const demo: DemoPostSource = {
           name: host.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
-          type: host.type,
+          platformInstanceType: host.platformInstanceType,
           url: host.url,
-          readMethod: host.type === 'instagram' ? 'api' : 'page',
+          readMethod: host.platformInstanceType === 'instagram' ? 'api' : 'page',
           publisher: row.name,
           sections: [],
         };
@@ -1125,14 +1124,13 @@ export function createDemoScfdClient(): ScfdClient {
       postSourceId: source.id,
       key: source.key,
       name: source.name,
-      type: source.type,
+      platformInstanceType: source.platformInstanceType,
       url: source.url,
       readMethod: source.readMethod,
       postPublisherId: source.postPublisherId,
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       status: state,
       postSourceStatus: source.status,
-      permission: source.permission,
       ...(lastPostFollowUpCapture ? { lastPostFollowUpCapture: postFollowUpCaptureOf(lastPostFollowUpCapture) } : {}),
       ...(lastSuccessfulPostFollowUpCapture
         ? { lastSuccessfulPostFollowUpCapture: postFollowUpCaptureOf(lastSuccessfulPostFollowUpCapture) }
@@ -1705,19 +1703,6 @@ export function createDemoScfdClient(): ScfdClient {
       const next = { ...host, minDelayMs: Number(body.minDelayMs) };
       health.set(itemId, next);
       return reply(next);
-    }
-    if (method === DemoHttpMethod.Put && resource === DemoResource.PostSources && itemId) {
-      const index = sources.findIndex((row) => row.id === itemId);
-      if (index < 0) return missing();
-      const current = { ...sources[index]! } as { -readonly [K in keyof PostSourceModel]: PostSourceModel[K] };
-      if (typeof body.name === 'string' && body.name.trim()) current.name = body.name.trim();
-      if (typeof body.postPublisherId === 'string') current.postPublisherId = body.postPublisherId;
-      if (typeof body.isPaused === 'boolean') {
-        current.status = body.isPaused ? 'paused' : 'active';
-        current.stateSinceUtc = now();
-      }
-      sources[index] = current;
-      return reply(current);
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Tenants) {
       const row = { id: id(), slug: String(body.slug), name: String(body.name), status: 'active', createdAtUtc: now() };

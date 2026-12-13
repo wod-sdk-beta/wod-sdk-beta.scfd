@@ -12,7 +12,7 @@ import {
   PostStatus,
   ExtractionStatus,
   ExtractionUseCaseType,
-  PostSourceType,
+  PlatformInstanceType,
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
@@ -45,7 +45,9 @@ defineOptions({ name: 'ProcessedPostPanel' });
 const props = defineProps<{ postSourceId: string; postId: string }>();
 const session = useScfdConsole();
 const source = computed(() => session.overviewOf(props.postSourceId));
-const headerPostSource = computed(() => source.value ?? { postSourceId: props.postSourceId, type: PostSourceType.Web });
+const headerPostSource = computed(
+  () => source.value ?? { postSourceId: props.postSourceId, platformInstanceType: PlatformInstanceType.Other },
+);
 const details = shallowRef<PostSourceProcessedPostDetailsModel>();
 const captured = shallowRef<PostSourcePostModel>();
 const state = shallowRef<ReadState>(ReadState.Loading);

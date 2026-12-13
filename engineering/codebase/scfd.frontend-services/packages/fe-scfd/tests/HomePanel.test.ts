@@ -41,7 +41,7 @@ const troubled: PostSourceOverviewModel = {
   postSourceId: 'afisha',
   name: 'Afisha.uz',
   key: 'afisha_uz',
-  type: 'web',
+  platformInstanceType: 'other',
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'needsAttention',

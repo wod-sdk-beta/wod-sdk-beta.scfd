@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest';
 import PostPublisherSection from '../src/admin/scfdConsole/PostPublisherSection.vue';
 import PostPublisherTile from '../src/admin/scfdConsole/PostPublisherTile.vue';
 import { galleryPublishersOf } from '../src/admin/scfdConsole/PostPublishers';
-import { PillIcon, readMethodOf, postSourceTypeLabel } from '../src/admin';
+import { PillIcon, readMethodOf, platformInstanceTypeLabel } from '../src/admin';
 import type { PostPublisherModel } from '../src/contracts';
 
 describe('admin export', () => {
   it('carries what the console trail draws a crumb with', () => {
     expect(PillIcon).toBeDefined();
-    expect(readMethodOf('web')).toBe('site');
+    expect(readMethodOf('other')).toBe('site');
     expect(readMethodOf('instagram')).toBe('instagram');
-    expect(postSourceTypeLabel('web')).toBe('Website');
-    expect(postSourceTypeLabel('instagram')).toBe('Instagram');
+    expect(platformInstanceTypeLabel('other')).toBe('Website');
+    expect(platformInstanceTypeLabel('instagram')).toBe('Instagram');
   });
 });
 

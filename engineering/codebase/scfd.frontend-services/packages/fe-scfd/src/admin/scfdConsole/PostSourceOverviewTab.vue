@@ -5,7 +5,7 @@ import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type PostSourceOverviewModel, type PostSourceSummaryModel, PostSourceType } from '../../contracts';
+import { type PostSourceOverviewModel, type PostSourceSummaryModel, PlatformInstanceType } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import PostSourceActivityGrid from './PostSourceActivityGrid.vue';
@@ -82,7 +82,9 @@ onBeforeUnmount(() => {
 });
 
 const hasPipelinesTab = computed(
-  () => props.source.type === PostSourceType.Instagram || session.client.value?.pipelineStages !== undefined,
+  () =>
+    props.source.platformInstanceType === PlatformInstanceType.Instagram ||
+    session.client.value?.pipelineStages !== undefined,
 );
 const hasSettingsTab = computed(
   () => session.canOperate.value && (session.can('pipelines:manage') || session.can('sources:manage')),
