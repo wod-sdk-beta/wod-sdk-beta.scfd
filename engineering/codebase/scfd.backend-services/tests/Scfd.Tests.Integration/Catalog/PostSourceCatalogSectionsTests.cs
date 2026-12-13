@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
@@ -67,7 +68,7 @@ public sealed class PostSourceCatalogSectionsTests
         public string Key => "section-fixture";
 
 
-        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram;
+        public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram;
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

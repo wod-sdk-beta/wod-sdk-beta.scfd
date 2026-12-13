@@ -18,6 +18,9 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
     private static readonly string InstagramMediaPattern =
         $@"^https://([a-z0-9-]+\.)+({System.Text.RegularExpressions.Regex.Escape(InstagramConstants.CdnHostSuffix[1..])}|{System.Text.RegularExpressions.Regex.Escape(InstagramConstants.FacebookCdnHostSuffix[1..])})(:443)?/";
 
+    /// <summary>Holds the condition, over alias <c>s</c>, that the source's catalog entry is not turned off.</summary>
+    private const string SourceOn = "NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
+
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<PostSourceMediaRule> rules, CancellationToken ct)
     {
@@ -27,8 +30,8 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
             SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || sh.host || '/'
             FROM scfd.post_sources s CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
-            WHERE s.type='web' AND sh.host IS NOT NULL AND s.status='active'
-                AND s.permission IN ('open','granted')
+            WHERE s.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
+                AND {SourceOn}
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.post_source_id=s.id)
             ON CONFLICT DO NOTHING;
 
@@ -46,16 +49,16 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-                WHERE s.status='active' AND s.permission IN ('open','granted')
+                WHERE s.status='active' AND {SourceOn}
                     AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
-                    AND ((s.type<>'instagram' AND sh.host IS NOT NULL
+                    AND ((s.platform_instance_type<>'instagram' AND sh.host IS NOT NULL
                             AND (starts_with(m.value->>'url','https://' || sh.host || '/')
                                 OR EXISTS (SELECT 1 FROM rules r WHERE r.post_source_id=s.id
                                     AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
-                        OR (s.type='instagram'
+                        OR (s.platform_instance_type='instagram'
                             AND m.value->>'url' ~* '{InstagramMediaPattern}'
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
@@ -80,11 +83,11 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 SELECT r.post_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(post_source_id,domain,max_images) GROUP BY r.post_source_id
             ), next AS (
-                SELECT a.id,sh.host,s.type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
+                SELECT a.id,sh.host,s.platform_instance_type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active'
-                    AND s.permission IN ('open','granted') AND sh.host IS NOT NULL
+                    AND {SourceOn} AND sh.host IS NOT NULL
                     AND (a.kind='favicon' OR EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'

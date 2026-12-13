@@ -51,7 +51,7 @@ internal sealed class RunScheduler(
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
                     AND staged.type IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode_type<>'manual'
                     AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
-              AND src.permission IN ('open','granted') AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
+              AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
             FOR UPDATE OF s SKIP LOCKED
             """, ("now", now)))

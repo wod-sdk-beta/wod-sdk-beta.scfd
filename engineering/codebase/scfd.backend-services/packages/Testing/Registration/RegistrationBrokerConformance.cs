@@ -192,7 +192,7 @@ public abstract class RegistrationBrokerConformance
         }));
 
         source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
-            && model.Permission == PostSourcePermission.Open && model.IsAiAllowed
+            && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == PostSourceStatus.Active);
         Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
@@ -243,13 +243,12 @@ public abstract class RegistrationBrokerConformance
         var source = Value(await Declarer.DeclarePostSourceAsync(declaration with
         {
             Spec = declaration.Spec with { Name = "OLX" },
-            Permission = PostSourcePermission.Restricted,
             IsAiAllowed = false,
             RetentionClass = "telegram",
             CapabilityPolicy = policy,
         }));
 
-        source.Should().Match<PostSourceModel>(model => model.Permission == PostSourcePermission.Restricted && !model.IsAiAllowed
+        source.Should().Match<PostSourceModel>(model => !model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         source.Name.Should().Be("OLX");
@@ -333,22 +332,13 @@ public abstract class RegistrationBrokerConformance
         })).ScopeKey.Should().Be("region=samarkand");
     }
 
-    /// <summary>A pipeline over a restricted source waits for approval.</summary>
+    /// <summary>A new pipeline starts active.</summary>
     [Fact]
-    public async Task DeclarePipeline_ShouldWaitForApproval_WhenThePostSourceIsRestricted()
+    public async Task DeclarePipeline_ShouldStartActive()
     {
-        var source = await PostSourceAsync(PostSourcePermission.Restricted);
+        var source = await PostSourceAsync();
 
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).Status.Should().Be(PipelineStatus.PendingApproval);
-    }
-
-    /// <summary>A denied source fails validation.</summary>
-    [Fact]
-    public async Task DeclarePipeline_ShouldFailValidation_WhenThePostSourceCannotCarryThePipeline()
-    {
-        var denied = await PostSourceAsync(PostSourcePermission.Denied);
-
-        Error(await Broker.DeclarePipelineAsync(Pipeline(denied))).Type.Should().Be(AppErrorType.Validation);
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).Status.Should().Be(PipelineStatus.Active);
     }
 
     /// <summary>An unknown source or pipeline is not found.</summary>
@@ -689,7 +679,6 @@ public abstract class RegistrationBrokerConformance
 
         resumed.Status.Should().Be(PostSourceStatus.Active);
         resumed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-        resumed.Permission.Should().Be(held.Permission);
         Value(await Broker.ListPostSourcesAsync()).Count(source => source.Key == held.Key).Should().Be(1);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
     }
@@ -730,12 +719,8 @@ public abstract class RegistrationBrokerConformance
     };
 
     /// <summary>Declares a fresh web source.</summary>
-    /// <param name="permission">The source's permission.</param>
-    protected async Task<PostSourceModel> PostSourceAsync(PostSourcePermission permission = PostSourcePermission.Open) =>
-        Value(await Declarer.DeclarePostSourceAsync((await PostSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap)) with
-        {
-            Permission = permission,
-        }));
+    protected async Task<PostSourceModel> PostSourceAsync() =>
+        Value(await Declarer.DeclarePostSourceAsync(await PostSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap)));
 
     /// <summary>Builds a minimal pipeline declaration over a source.</summary>
     /// <param name="source">The source the pipeline is declared over.</param>

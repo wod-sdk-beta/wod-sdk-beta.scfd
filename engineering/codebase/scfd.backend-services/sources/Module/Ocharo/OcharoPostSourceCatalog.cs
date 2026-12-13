@@ -95,6 +95,6 @@ public sealed class OcharoPostSourceCatalog(IRegistrationBroker registry, Ocharo
         var spec = OcharoPostSourceProvisioner.SpecOf(route)
             ?? throw new InvalidOperationException($"The channel {route.PostPublisher.Id}/{route.Channel.Id} has no source address.");
 
-        return new CatalogHost(spec.PlatformInstanceType.ToPostSourceType(), spec.Url);
+        return new CatalogHost(spec.PlatformInstanceType, spec.Url);
     }
 }

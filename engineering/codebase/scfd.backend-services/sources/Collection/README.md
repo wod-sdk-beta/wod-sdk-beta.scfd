@@ -22,7 +22,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
 
 ## Fetching
 
-- A request holds its host's lock from the permission check through the body it reads, redirects and robots included,
+- A request holds its host's lock from the pause check through the body it reads, redirects and robots included,
   so no two requests to a host overlap; the `IFetchHostRepository` lease holds the lock until it is disposed.
 - A request that carries a `RequestPace` (a pipeline's own gap or parallel fetches) takes the paced path: it holds the
   lock only to check, read robots when they are due and reserve its start (`NextAllowedAt` + its gap), sends and reads
@@ -54,7 +54,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
 ### Host gate
 
 - `IFetchHostGate` passes a read that is not a direct fetch, such as a browser render, through the fetch's own policy.
-  Before the read: operator permission, a running pause, `robots.txt`, the host's pace and its `Crawl-delay`. After it:
+  Before the read: a running pause, `robots.txt`, the host's pace and its `Crawl-delay`. After it:
   challenge detection, the size limit and the refusal backoff that pauses the host.
 - The request's cookies, response cache and prefix policy are ignored. The read is called at most once, only when the
   gate lets the page through, and throws `FetchTransportUnavailableException` when its capability is unavailable.

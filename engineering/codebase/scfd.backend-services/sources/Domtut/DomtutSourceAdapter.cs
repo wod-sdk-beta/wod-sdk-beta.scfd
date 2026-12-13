@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 
@@ -26,7 +26,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source)
     {
-        return source.Type == PostSourceType.Web && source.Url is { } url && DomtutUrls.IsHost(url.IdnHost);
+        return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && DomtutUrls.IsHost(url.IdnHost);
     }
 
     /// <inheritdoc />

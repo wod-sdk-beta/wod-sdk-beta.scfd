@@ -61,7 +61,7 @@ public sealed class MarketplacePostPublisherRuleTests
             .Select(entry => $"{entry.profile.Key}/{entry.search.Key} ({entry.search.Site.Key})"),
     ];
 
-    private static string Describe(PostSourceModel source) => $"{source.Type}/{source.Url}";
+    private static string Describe(PostSourceModel source) => $"{source.PlatformInstanceType}/{source.Url}";
 
     private static MarketplaceProvisioner Provisioner(FakeRegistrationBroker registry) =>
         new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), registered: EverySource.Marketplace);

@@ -8,8 +8,8 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Caex;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -19,16 +19,16 @@ public sealed partial record OcharoPostSourceRegistry
     // A generic-* key names the generic adapter of one read method.
     private static readonly CollectionProfile[] Profiles =
     [
-        new("afisha-uz", "Afisha", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
-        new("anons-uz", "ANONS", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct", MaxPages: 25),
-        new("craftfair-uz", "Craftfair / Hunarmand", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
-        new("uzexpocentre-uz", "Uzexpocentre", PostSourceType.Web, ContentSourceReadMethod.Page, "none"),
-        new(CaexSourceAdapter.AdapterKey, "CAEx", PostSourceType.Web, ContentSourceReadMethod.Page, "none"),
-        new("generic-feed", "Generic feed", PostSourceType.Web, ContentSourceReadMethod.Feed, "none"),
-        new("generic-page", "Generic page", PostSourceType.Web, ContentSourceReadMethod.Page, "web-direct"),
-        new("generic-site", "Generic site", PostSourceType.Web, ContentSourceReadMethod.Sitemap, "web-direct"),
-        new(InstagramSourceAdapter.AdapterKey, "Instagram", PostSourceType.Instagram, ContentSourceReadMethod.Api, "none"),
-        new(TelegramSourceAdapter.AdapterKey, "Telegram", PostSourceType.Telegram, ContentSourceReadMethod.Page, "none", MaxPages: TelegramSourceAdapter.MaxPagesPerRun),
+        new("afisha-uz", "Afisha", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "web-direct"),
+        new("anons-uz", "ANONS", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "web-direct", MaxPages: 25),
+        new("craftfair-uz", "Craftfair / Hunarmand", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "web-direct"),
+        new("uzexpocentre-uz", "Uzexpocentre", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "none"),
+        new(CaexSourceAdapter.AdapterKey, "CAEx", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "none"),
+        new("generic-feed", "Generic feed", PlatformInstanceType.Other, ContentSourceReadMethod.Feed, "none"),
+        new("generic-page", "Generic page", PlatformInstanceType.Other, ContentSourceReadMethod.Page, "web-direct"),
+        new("generic-site", "Generic site", PlatformInstanceType.Other, ContentSourceReadMethod.Sitemap, "web-direct"),
+        new(InstagramSourceAdapter.AdapterKey, "Instagram", PlatformInstanceType.Instagram, ContentSourceReadMethod.Api, "none"),
+        new(TelegramSourceAdapter.AdapterKey, "Telegram", PlatformInstanceType.Telegram, ContentSourceReadMethod.Page, "none", MaxPages: TelegramSourceAdapter.MaxPagesPerRun),
     ];
 
     /// <summary>Gets the registry format version.</summary>
@@ -47,7 +47,7 @@ public sealed partial record OcharoPostSourceRegistry
     {
         foreach (CollectionProfile profile in Profiles)
         {
-            bool instagram = profile.Type == PostSourceType.Instagram;
+            bool instagram = profile.PlatformInstanceType == PlatformInstanceType.Instagram;
 
             if (instagram && !includeInstagram)
                 continue;
@@ -82,7 +82,7 @@ public sealed partial record OcharoPostSourceRegistry
     internal static IReadOnlyList<OcharoPostSourcePreset> DefaultPresets() => Current.Routes(includeInstagram: true)
         .GroupBy(route => route.Profile)
         .Select(routes => new OcharoPostSourcePreset(routes.Key.Key, routes.Key.Name,
-            routes.Select(route => route.Channel.PipelineUrl).ToArray()) { Type = routes.Key.Type, ReadMethod = routes.Key.ReadMethod })
+            routes.Select(route => route.Channel.PipelineUrl).ToArray()) { PlatformInstanceType = routes.Key.PlatformInstanceType, ReadMethod = routes.Key.ReadMethod })
         .ToArray();
 
     private static OcharoPostSourceRegistry Load()
@@ -127,10 +127,10 @@ public sealed partial record OcharoPostSourceRegistry
                     || (channel.RelatedPostPublisherId is { } related && (related == publisher.Id || !postPublisherIds.Contains(related)))
                     || (channel.EventFamily is { } family && !publisher.EventFamilies.Contains(family))
                     || (supported && (profile is null || channel.Relationship != "owned"
-                        || (channel.Mode == "provider") != (profile.Type == PostSourceType.Instagram)
-                        || (profile.Type == PostSourceType.Instagram && (string.IsNullOrWhiteSpace(channel.DisplayName)
+                        || (channel.Mode == "provider") != (profile.PlatformInstanceType == PlatformInstanceType.Instagram)
+                        || (profile.PlatformInstanceType == PlatformInstanceType.Instagram && (string.IsNullOrWhiteSpace(channel.DisplayName)
                             || !InstagramPublishers.TryReadProfile(channel.PipelineUrl, out _, out _)))
-                        || (profile.Type == PostSourceType.Telegram && !TelegramChannels.TryReadSeed(channel.PipelineUrl, out _))
+                        || (profile.PlatformInstanceType == PlatformInstanceType.Telegram && !TelegramChannels.TryReadSeed(channel.PipelineUrl, out _))
                         || channel.Setup is not ("default" or "selected")
                         || !IsPublicUrl(channel.PipelineUrl, requireHttps: true)
                         || !seeds.Add(new Uri(channel.PipelineUrl).AbsoluteUri)))
@@ -148,15 +148,15 @@ public sealed partial record OcharoPostSourceRegistry
     {
         url = null!;
         string username;
-        switch (profile.Type)
+        switch (profile.PlatformInstanceType)
         {
-            case PostSourceType.Instagram:
+            case PlatformInstanceType.Instagram:
                 if (!InstagramPublishers.TryReadProfile(seed, out username, out _))
                     return false;
 
                 url = new Uri($"https://{InstagramConstants.Host}/{username}/");
                 return true;
-            case PostSourceType.Telegram:
+            case PlatformInstanceType.Telegram:
                 if (!TelegramChannels.TryReadSeed(seed, out username))
                     return false;
 
@@ -186,7 +186,7 @@ public sealed partial record OcharoPostSourceRegistry
 
     /// <summary>Represents a publisher's collection settings.</summary>
     /// <remarks>The page budget covers listing and detail pages together.</remarks>
-    internal sealed record CollectionProfile(string Key, string Name, PostSourceType Type, ContentSourceReadMethod ReadMethod, string CheckPolicy,
+    internal sealed record CollectionProfile(string Key, string Name, PlatformInstanceType PlatformInstanceType, ContentSourceReadMethod ReadMethod, string CheckPolicy,
         int MaxPages = 5)
     {
         /// <summary>Gets the profile's capture cadence.</summary>

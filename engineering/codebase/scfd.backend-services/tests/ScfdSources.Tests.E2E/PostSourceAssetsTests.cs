@@ -222,11 +222,11 @@ public sealed partial class PostSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
         await fixture.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source OR id=@unofficial", ("source", Guid.Parse(instagram.PostSource)), ("unofficial", Guid.Parse(unofficial.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='paused' WHERE id=@source OR id=@unofficial", ("source", Guid.Parse(instagram.PostSource)), ("unofficial", Guid.Parse(unofficial.PostSource)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='granted' WHERE id=@source", ("source", Guid.Parse(instagram.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='active' WHERE id=@source", ("source", Guid.Parse(instagram.PostSource)));
         // A recapture can rotate the signed CDN URL without changing the post. Stop retrying its superseded URL.
         await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}',jsonb_build_array(jsonb_build_object('type','image','url',@fresh))) ",
             ("fresh", SecondImage));
@@ -493,9 +493,9 @@ public sealed partial class PostSourceAssetsTests
         clock.Advance(TimeSpan.FromSeconds(2));
         (await rules.ListAsync(default)).Select(rule => rule.PostSourceId).Should().BeEquivalentTo([Guid.Parse(shop.PostSource), Guid.Parse(late.PostSource)]);
 
-        // A paused source or a denied one holds no rule.
+        // A paused source or a retired one holds no rule.
         await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='paused' WHERE id=@source", ("source", Guid.Parse(late.PostSource)));
-        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET permission='denied' WHERE id=@source", ("source", Guid.Parse(shop.PostSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.post_sources SET status='retired' WHERE id=@source", ("source", Guid.Parse(shop.PostSource)));
         clock.Advance(TimeSpan.FromMinutes(2));
         (await rules.ListAsync(default)).Should().BeEmpty();
     }

@@ -18,10 +18,10 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   failures, last challenge and concurrency), `scfd.fetch_validators` (bounded public response validators and body).
   The engine owns lane pause state and request/byte attribution; fetching holds a PostgreSQL session advisory lock
   per IDNA host until each fetch finishes and updates the durable global gate.
-- A request with no `FetchRequest.Pace` holds its host's lock from the permission check through the body it reads (robots and
+- A request with no `FetchRequest.Pace` holds its host's lock from the pause check through the body it reads (robots and
   redirects included), so no two requests to a host overlap. A request with one (a pipeline's own `gapMs`, or `parallel`
-  fetches, which the engine freezes into the step's requirements) takes the paced path: under the host lock it checks the
-  permission and any pause, reads robots when they are due and reserves its start, the later of now and the host's
+  fetches, which the engine freezes into the step's requirements) takes the paced path: under the host lock it checks any
+  pause, reads robots when they are due and reserves its start, the later of now and the host's
   `NextAllowedAt`, which moves on by its gap; it releases the lock, waits for its start, sends and reads; then it takes a short
   fresh lock to record the result. Requests with a gap of their own therefore start one gap apart and overlap in flight. Its gap
   is its own and replaces the host pace, the reader's gap and the two-second minimum; a robots `Crawl-delay`, a `Retry-After` and
@@ -29,7 +29,7 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   was in flight clears the host's failure state only when no pause began after its start, keeps a sibling's later `Retry-After`,
   and never moves `NextAllowedAt` back.
 - Provider SDK steps acquire a request lease, send only on `Ok`, complete it with the provider outcome, and dispose
-  it after the response. The lease checks host permissions and pauses, saves the pacing reservation before I/O, and
+  it after the response. The lease checks host pauses, saves the pacing reservation before I/O, and
   clears expired host failure state on success. The engine still records resource usage and applies lane refusal backoff.
   SCFD's HTTP client already applies this policy; it must not acquire a second lease around the same request.
 - Rules: a challenge, block or rate limit is an outcome the run records; the lane pauses and its delay widens on each
@@ -56,7 +56,6 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   stay off on a private route.
 - Core's guarded transport checks every direct connection; redirects stay on the same host, cannot downgrade HTTPS,
   and cannot carry embedded credentials. Cookies stay in the caller's anonymous jar, never in a shared transport.
-- Both host-state permission and the nearest matching operator host policy must allow a request before robots is read.
 - A cached 304 carries its bounded prior body so a worker can replay content after a crash before ingest. Readers
   process that body and normal content hashes suppress unchanged revisions. A cookie jar, authentication, private or
   no-store responses, and varying request headers prevent shared conditional caching.

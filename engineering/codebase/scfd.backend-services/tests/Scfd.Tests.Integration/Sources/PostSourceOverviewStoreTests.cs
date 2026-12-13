@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -68,7 +69,7 @@ public sealed class PostSourceOverviewStoreTests
 
         var overview = PostSourceHost.Value(await host.Overview.ListOverviewAsync()).Should().ContainSingle().Subject;
 
-        overview.Should().Match<PostSourceOverviewModel>(value => value.PostSourceId == source && value.Name == "Afisha.uz" && value.Type == PostSourceType.Web
+        overview.Should().Match<PostSourceOverviewModel>(value => value.PostSourceId == source && value.Name == "Afisha.uz" && value.PlatformInstanceType == PlatformInstanceType.Other
             && value.Url.IdnHost == Handle && value.PostPublisherId == publisherId && value.Status == PostSourceCollectionStatus.NeedsAttention && value.NextPostFollowUpCaptureAt == due);
         overview.LastPostFollowUpCapture.Should().BeEquivalentTo(new PostSourcePostFollowUpCaptureModel
         {

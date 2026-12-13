@@ -159,7 +159,7 @@ calls the adapter's brokers.
   `RunAttention.IsMatch` in SQL, and a `RunBrokerConformance` case ties the two
 - the host rows: `PostgresHostRepository` holds the pause and the reading pace, `PostgresFetchHostRepository` the fetch lease over
   the same rows; a host's row is shared by every source and container on it, and the planner creates it the same way
-- a pipeline pause by the operator changes no row when refused; a resume needs its source open or granted, active and on
+- a pipeline pause by the operator changes no row when refused; a resume needs its source active and on
 
 ## Run feed
 
@@ -186,6 +186,7 @@ calls the adapter's brokers.
 
 ## Stage reads and processing
 
+- an import source (`PostSourceImportConstants.IsImport`, the path `/import`) takes submitted listings and queues no run of any kind
 - a section can run a stage when its source is readable and its pipeline active, the adapter plans the stage's steps and discovery
   has a published catalog for it; the stage list and the source summary share the check
 - a section counts its Post FollowUp Capture items as `Pending` (the queued ones) and `Failed` (the failed ones, the parked included)

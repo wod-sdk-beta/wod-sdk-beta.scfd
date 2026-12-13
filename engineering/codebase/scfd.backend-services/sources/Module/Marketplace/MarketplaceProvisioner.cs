@@ -11,7 +11,6 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -107,8 +106,7 @@ public sealed class MarketplaceProvisioner
             {
                 if (!sources.TryGetValue(search.Site, out var source))
                     sources[search.Site] = source = await EnsurePostSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
-                bool canCapture = !search.Site.IsImportOnly && source.Status == PostSourceStatus.Active
-                    && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
+                bool canCapture = !search.Site.IsImportOnly && source.Status == PostSourceStatus.Active;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
                 PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == search.Url);
                 if (pipeline is not null && enableSchedules && canCapture
@@ -228,10 +226,10 @@ public sealed class MarketplaceProvisioner
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
                 $"The existing {site.Name} post source has a different AI or robots posture. Review it before applying this profile."));
-        if (site.IsImportOnly != (source.Permission == PostSourcePermission.Restricted))
+        if (site.IsImportOnly != IsImport(source))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(site.IsImportOnly
-                ? $"The existing {site.Name} post source is not restricted to imports."
-                : $"The existing {site.Name} post source is restricted to imports."));
+                ? $"The existing {site.Name} post source is not the import source."
+                : $"The existing {site.Name} post source is the import source."));
 
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
@@ -246,7 +244,6 @@ public sealed class MarketplaceProvisioner
         Value(await declarations.DeclarePostSourceAsync(new()
         {
             Spec = spec,
-            Permission = PermissionOf(site),
             ModelProcessingModeType = mode,
             IsPaused = isPaused,
             RobotsPolicyType = RobotsPolicyType.Obey,
@@ -262,15 +259,13 @@ public sealed class MarketplaceProvisioner
         var spec = SpecOf(site);
 
         return all.FirstOrDefault(item => item.Key == spec.Key.Value)
-            ?? all.SingleOrDefault(item => item.Type == spec.PlatformInstanceType.ToPostSourceType() && item.Url?.IdnHost == site.Host
-                && (site.IsImportOnly ? item.Permission == PostSourcePermission.Restricted
-                    : item.Permission != PostSourcePermission.Restricted && item.ReadMethod == site.ReadMethod));
+            ?? all.SingleOrDefault(item => item.PlatformInstanceType == spec.PlatformInstanceType && item.Url?.IdnHost == site.Host
+                && (site.IsImportOnly ? IsImport(item) : !IsImport(item) && item.ReadMethod == site.ReadMethod));
     }
 
-    /// <summary>Gets the permission a site's source registers with: restricted if import-only, else open.</summary>
-    /// <param name="site">The marketplace site.</param>
-    internal static PostSourcePermission PermissionOf(MarketplaceSite site) =>
-        site.IsImportOnly ? PostSourcePermission.Restricted : PostSourcePermission.Open;
+    /// <summary>Checks whether a source is an import-only site's source, which sits at <c>/import</c>.</summary>
+    /// <param name="source">The stored source.</param>
+    internal static bool IsImport(PostSourceModel source) => source.Url is not null && PostSourceImportConstants.IsImport(source);
 
     /// <summary>Builds a site's source spec: a web source at its root, or <c>/import</c> if import-only.</summary>
     /// <param name="site">The marketplace site.</param>
@@ -280,7 +275,7 @@ public sealed class MarketplaceProvisioner
         ContentPublisherKey = new OrganizationKey(site.Key),
         Name = site.Name,
         PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}/import" : $"https://{site.Host}/"),
+        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{PostSourceImportConstants.Path}" : $"https://{site.Host}/"),
         ReadMethod = site.ReadMethod,
     };
 

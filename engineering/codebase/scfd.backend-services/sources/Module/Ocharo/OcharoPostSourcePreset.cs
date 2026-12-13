@@ -1,4 +1,4 @@
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -9,8 +9,8 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 /// <param name="Seeds">The public listing URLs.</param>
 public sealed record OcharoPostSourcePreset(string Key, string Name, IReadOnlyList<string> Seeds)
 {
-    /// <summary>Gets the type of the sources the preset declares.</summary>
-    public PostSourceType Type { get; init; } = PostSourceType.Web;
+    /// <summary>Gets the platform of the sources the preset declares.</summary>
+    public PlatformInstanceType PlatformInstanceType { get; init; } = PlatformInstanceType.Other;
 
     /// <summary>Gets the way the preset's sources are read.</summary>
     public ContentSourceReadMethod ReadMethod { get; init; } = ContentSourceReadMethod.Page;
@@ -18,9 +18,9 @@ public sealed record OcharoPostSourcePreset(string Key, string Name, IReadOnlyLi
     private static readonly IReadOnlyList<OcharoPostSourcePreset> Defaults = OcharoPostSourceRegistry.DefaultPresets();
 
     /// <summary>Gets the Instagram source preset.</summary>
-    public static OcharoPostSourcePreset Instagram { get; } = Defaults.Single(preset => preset.Type == PostSourceType.Instagram);
+    public static OcharoPostSourcePreset Instagram { get; } = Defaults.Single(preset => preset.PlatformInstanceType == PlatformInstanceType.Instagram);
 
     /// <summary>Gets the website source presets: the sites a reader serves by page or sitemap, not the feeds.</summary>
     public static IReadOnlyList<OcharoPostSourcePreset> All { get; } =
-        Defaults.Where(preset => preset.Type == PostSourceType.Web && preset.ReadMethod != ContentSourceReadMethod.Feed).ToArray();
+        Defaults.Where(preset => preset.PlatformInstanceType == PlatformInstanceType.Other && preset.ReadMethod != ContentSourceReadMethod.Feed).ToArray();
 }

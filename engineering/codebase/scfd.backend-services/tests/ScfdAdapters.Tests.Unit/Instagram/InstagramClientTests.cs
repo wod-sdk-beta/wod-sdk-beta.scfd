@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Integrations;
 using WoD.Sdk.Beta.Be.Integrations.Instagram;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Instagram;
@@ -21,8 +21,8 @@ public sealed class InstagramClientTests
         var source = new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Instagram, Url = new Uri("https://instagram.com/"), ReadMethod = ContentSourceReadMethod.Api,
-            Permission = PostSourcePermission.Open, IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri("https://instagram.com/"), ReadMethod = ContentSourceReadMethod.Api,
+            IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

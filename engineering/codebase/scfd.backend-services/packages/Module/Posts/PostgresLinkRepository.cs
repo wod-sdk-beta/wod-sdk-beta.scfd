@@ -11,11 +11,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 /// <summary>Holds the SQL of a post link's observation (checks, schedule, state, events) and its evidence.</summary>
 internal static class PostgresLinkRepository
 {
-    /// <summary>Reads whether the link can be checked: it is live, checkable and its source is open.</summary>
+    /// <summary>Reads whether the link can be checked: it is live, checkable and its source is active.</summary>
     internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
-            WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active' AND s.permission IN ('open','granted')
+            WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active'
             """, ct, ("link", linkId)) is not null;
 
     /// <summary>Logs a direct-fetch check of the link once per run; returns the rows written, 0 on a replay.</summary>

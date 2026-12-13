@@ -36,17 +36,11 @@ public interface IFetchHostLease : IAsyncDisposable
     Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken);
 }
 
-/// <summary>Holds a host's pacing, pause and permission state and its cached robots data.</summary>
+/// <summary>Holds a host's pacing and pause state and its cached robots data.</summary>
 public sealed class FetchHostState
 {
     /// <summary>Gets or sets the earliest start of the next request to the host.</summary>
     public DateTimeOffset NextAllowedAt { get; set; }
-
-    /// <summary>Gets or sets the host's own permission; only <c>open</c> or <c>granted</c> allows a fetch.</summary>
-    public string Permission { get; set; } = "open";
-
-    /// <summary>Gets or sets the nearest operator policy's permission, read like <see cref="Permission"/>.</summary>
-    public string PolicyPermission { get; set; } = "open";
 
     /// <summary>Gets or sets the end of the wait a <c>Retry-After</c> asked for.</summary>
     public DateTimeOffset? RetryAfterUntil { get; set; }

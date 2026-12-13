@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -38,7 +39,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
         if (!source.IsTurnedOn)
             return Result<RunModel>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (source.Status != PostSourceStatus.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
+        if (source.Status != PostSourceStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         lock (gate)
@@ -55,7 +56,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             if (sameSlot is not null)
                 return Result<RunModel>.Ok(sameSlot);
 
-            bool available = source.Type == PostSourceType.Web && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed
+            bool available = source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed
                 && kind is WorkType.Capture or WorkType.PostPreviewCapture or WorkType.Refresh or WorkType.Sweep or WorkType.Check or WorkType.Link;
             bool empty = kind is WorkType.Check or WorkType.Refresh;
             var run = new RunModel
@@ -186,8 +187,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
         if (pipeline.Status is not (PipelineStatus.Active or PipelineStatus.Paused)
             || pipeline.Status == PipelineStatus.Paused && pipeline.PauseReasonType != PipelinePauseReasonType.Operator
-            || !isPaused && source is not Result<PostSourceModel>.Success { Value: { Status: PostSourceStatus.Active, Permission: PostSourcePermission.Open or PostSourcePermission.Granted } })
-            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
+            || !isPaused && source is not Result<PostSourceModel>.Success { Value.Status: PostSourceStatus.Active })
+            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
 
         return registry.SetPipelineState(pipelineId, isPaused ? PipelineStatus.Paused : PipelineStatus.Active,
             isPaused ? PipelinePauseReasonType.Operator : null);

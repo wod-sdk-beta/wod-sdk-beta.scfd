@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace ScfdAdapters.Tests.Integration;
 
@@ -15,7 +15,7 @@ internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
         OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
-        Enum.GetValues<PostSourceType>().ToHashSet());
+        Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     private static readonly MarketplaceRegisteredSites Marketplace = new(
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).ToHashSet(StringComparer.Ordinal));

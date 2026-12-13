@@ -14,25 +14,6 @@ namespace Scfd.Collection.Tests.Unit.Fetching;
 public sealed class FetchTransportTests
 {
     [Theory]
-    [InlineData("denied", "open")]
-    [InlineData("restricted", "open")]
-    [InlineData("open", "denied")]
-    [InlineData("open", "restricted")]
-    public async Task Fetch_ShouldCheckPermissionsBeforeAcquiringRoute_WhenEitherHostGateRefuses(string permission, string policyPermission)
-    {
-        var (host, factory) = Create();
-        host.Hosts.State.Permission = permission;
-        host.Hosts.State.PolicyPermission = policyPermission;
-        factory.AcquisitionFailure = new InvalidOperationException("A route must not be acquired.");
-
-        var result = await host.Fetcher.FetchAsync(Request());
-
-        result.OutcomeType.Should().Be(FetchOutcomeType.Restricted);
-        factory.Acquisitions.Should().Be(0); host.Transport.Requests.Should().BeEmpty();
-        host.Hosts.Disposals.Should().Be(1);
-    }
-
-    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Fetch_ShouldCheckPauseBeforeAcquiringRoute_WhenHostBackoffIsActive(bool retryAfter)

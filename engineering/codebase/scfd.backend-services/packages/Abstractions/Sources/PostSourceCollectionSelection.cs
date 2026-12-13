@@ -19,9 +19,8 @@ public static class PostSourceCollectionSelection
     /// <summary>Tells whether a run succeeded: it completed, or ended partial with what it found.</summary>
     public static bool IsSuccessful(RunStatus status) => status is RunStatus.Completed or RunStatus.Partial;
 
-    /// <summary>Tells whether the source may run collection work: active, open or granted, and turned on.</summary>
-    public static bool CanRead(PostSourceModel source) => source.Status == PostSourceStatus.Active && source.IsTurnedOn
-        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
+    /// <summary>Tells whether the source may run collection work: active and turned on.</summary>
+    public static bool CanRead(PostSourceModel source) => source.Status == PostSourceStatus.Active && source.IsTurnedOn;
 
     /// <summary>Gets enabled automatic collection schedules, excluding individually disabled stages.</summary>
     public static IEnumerable<ScheduleModel> Automatic(PipelineModel pipeline) => pipeline.Schedules

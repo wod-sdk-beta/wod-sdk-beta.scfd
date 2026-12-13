@@ -116,9 +116,9 @@ jobs:
           dotnet build Scfd.BackendServices.slnx -c Release -p:Version="$VERSION"
           -p:ContinuousIntegrationBuild=true -p:RepositoryCommit="$GITHUB_SHA"
 
-      - name: Test the package gate (the to-extract unit tiers, ECA and Collection unit and architecture; SCFD unit, architecture, integration, migrations, conformance)
+      - name: Test the package gate (the to-extract unit tiers, ECA and Collection unit and architecture, source adapters unit; SCFD unit, architecture, integration, migrations, conformance)
         run: |
-          for tier in to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Unit tests/Scfd.Collection.Tests.Architecture; do
+          for tier in to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Unit tests/Scfd.Collection.Tests.Architecture tests/ScfdAdapters.Tests.Unit; do
             dotnet test "$tier" -c Release --no-build
           done
           for tier in Unit Architecture Integration Migrations Conformance; do

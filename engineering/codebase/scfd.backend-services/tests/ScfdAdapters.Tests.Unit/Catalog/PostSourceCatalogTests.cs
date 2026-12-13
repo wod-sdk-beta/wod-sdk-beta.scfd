@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -27,11 +27,11 @@ public sealed class PostSourceCatalogTests
         var afisha = entries.Single();
         afisha.Name.Should().Be("Afisha Uzbekistan");
         afisha.Channels.Should().Be(2, "Afisha's fashion and exhibition pages are its web channels; its Instagram channel is not registered");
-        afisha.Hosts.Should().Equal([new CatalogHost(PostSourceType.Web, new Uri("https://www.afisha.uz/"))]);
+        afisha.Hosts.Should().Equal([new CatalogHost(PlatformInstanceType.Other, new Uri("https://www.afisha.uz/"))]);
         registry.PostPublishers.Count(publisher => publisher.Channels.Any(channel => channel.Mode is "reader" or "provider")).Should().BeGreaterThan(1,
             "the registry still declares the publishers that are not registered");
         registry.Routes(includeInstagram: true, registry.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
-            .Should().Contain(route => route.PostPublisher.Id == "anons").And.Contain(route => route.Profile.Type == PostSourceType.Instagram,
+            .Should().Contain(route => route.PostPublisher.Id == "anons").And.Contain(route => route.Profile.PlatformInstanceType == PlatformInstanceType.Instagram,
                 "the registry keeps returning every route, so its data checks cover them all");
     }
 
@@ -43,7 +43,7 @@ public sealed class PostSourceCatalogTests
         entries.Select(entry => entry.Key).Should().Equal("marketplace.olx_uz");
         entries.Should().OnlyContain(entry => entry.Catalog == "marketplace" && entry.Type == CatalogType.Listings);
         entries.Single().Channels.Should().Be(10);
-        entries.Single().Hosts.Should().Equal([new CatalogHost(PostSourceType.Web, new Uri("https://www.olx.uz/"))]);
+        entries.Single().Hosts.Should().Equal([new CatalogHost(PlatformInstanceType.Other, new Uri("https://www.olx.uz/"))]);
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).Distinct().Should().HaveCountGreaterThan(1,
             "the profiles still declare the sites that are not registered");
     }

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -173,26 +174,25 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
                 return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.ContentPublisherKey.Value));
 
-            var type = spec.PlatformInstanceType.ToPostSourceType();
+            var platformInstanceType = spec.PlatformInstanceType;
             var held = sources.FindIndex(source => source.Key == spec.Key.Value);
 
             if (held >= 0)
-                return Redeclare(held, registration, type, publisher.Id);
+                return Redeclare(held, registration, platformInstanceType, publisher.Id);
 
-            if (sources.Any(source => source.Type == type && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
+            if (sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
+                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
             var now = Clock.GetUtcNow();
             var source = new PostSourceModel
             {
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key.Value,
-                Type = type,
+                PlatformInstanceType = platformInstanceType,
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
                 Name = spec.Name,
                 PostPublisherId = publisher.Id,
-                Permission = registration.Permission,
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
@@ -225,11 +225,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         }
     }
 
-    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PostSourceType type, Guid publisherId)
+    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PlatformInstanceType platformInstanceType, Guid publisherId)
     {
         var source = sources[held];
 
-        if (source.Type != type || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.PostPublisherId != publisherId)
+        if (source.PlatformInstanceType != platformInstanceType || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.PostPublisherId != publisherId)
             return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(registration.Spec.Key.Value));
 
         var status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
@@ -297,7 +297,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         var scopeKey = ScopeKey(declaration.Scope);
 
-        if (source.Permission == PostSourcePermission.Denied || scopeKey is null
+        if (scopeKey is null
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
             || !IsValid(declaration.Schedules) || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
             return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
@@ -316,7 +316,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 ScopeKey = scopeKey,
                 Scope = declaration.Scope ?? new PipelineScope(),
                 Name = declaration.Name?.Trim(),
-                Status = source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted ? PipelineStatus.Active : PipelineStatus.PendingApproval,
+                Status = PipelineStatus.Active,
                 IsPinned = declaration.IsPinned,
                 AiModeType = declaration.AiModeType,
                 Limits = declaration.Limits,
@@ -356,7 +356,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var scopeKey = ScopeKey(update.Scope);
 
             if (update.Scope is null || update.Schedules is null || scopeKey is null
-                || source.Permission == PostSourcePermission.Denied
                 || (update.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
                 || !IsValid(update.Schedules)
                 || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)

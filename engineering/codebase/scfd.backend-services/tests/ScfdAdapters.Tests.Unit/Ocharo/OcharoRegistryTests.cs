@@ -15,7 +15,6 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
@@ -69,13 +68,13 @@ public sealed class OcharoRegistryTests
             ContentSourceSpecChecks.SpecValid(spec!).Should().BeEmpty($"channel '{channel}' declares {spec!.Url}");
             spec.Url.OriginalString.Should().Be(spec.Url.AbsoluteUri, channel);
 
-            switch (route.Profile.Type)
+            switch (route.Profile.PlatformInstanceType)
             {
-                case PostSourceType.Telegram:
+                case PlatformInstanceType.Telegram:
                     TelegramChannels.TryReadSeed(route.Channel.PipelineUrl, out string username).Should().BeTrue(channel);
                     route.Channel.PipelineUrl.Should().Be(TelegramChannels.PreviewUrl(username), channel);
                     break;
-                case PostSourceType.Instagram:
+                case PlatformInstanceType.Instagram:
                     route.Channel.PipelineUrl.Should().Be(spec.Url.AbsoluteUri, channel);
                     break;
                 default:
@@ -134,7 +133,7 @@ public sealed class OcharoRegistryTests
         var route = registry.Routes(includeInstagram: false).Should().ContainSingle().Subject;
 
         route.Profile.Key.Should().Be(key);
-        route.Profile.Type.Should().Be(PostSourceType.Web);
+        route.Profile.PlatformInstanceType.Should().Be(PlatformInstanceType.Other);
         route.Profile.ReadMethod.Should().Be(readMethod);
         route.Profile.CheckPolicy.Should().Be(checkPolicy);
         route.Profile.MaxPages.Should().Be(5);
@@ -366,7 +365,7 @@ public sealed class OcharoRegistryTests
             .Should().BeEquivalentTo(Wave1.Select(row => $"{row.Channel} {row.Route} {row.Seed}"));
         routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Setup == "default"
             && route.Channel.Relationship == "owned" && (route.Channel.Note ?? string.Empty).Contains("2026-11-21")
-            && route.Profile.Type == PostSourceType.Web && route.Profile.Cadence == OcharoPostSourceRegistry.CaptureCadence.Default);
+            && route.Profile.PlatformInstanceType == PlatformInstanceType.Other && route.Profile.Cadence == OcharoPostSourceRegistry.CaptureCadence.Default);
         foreach (var route in routes)
             route.Profile.ReadMethod.Should().Be(route.Profile.Key switch
             {
@@ -493,7 +492,7 @@ public sealed class OcharoRegistryTests
         routes.Should().OnlyContain(route => route.Channel.Mode == "reader" && route.Channel.Method == "reader"
             && route.Channel.Setup == "default" && route.Channel.Relationship == "owned"
             && (route.Channel.Note ?? string.Empty).Contains("Wave 2, reviewed 2026-11-21: telegram-preview")
-            && route.Profile.Type == PostSourceType.Telegram && route.Profile.CheckPolicy == "none"
+            && route.Profile.PlatformInstanceType == PlatformInstanceType.Telegram && route.Profile.CheckPolicy == "none"
             && route.Profile.MaxPages == 3 && route.Profile.Cadence == OcharoPostSourceRegistry.CaptureCadence.Default);
         routes.Select(route => route.Channel.PipelineUrl).Should().OnlyHaveUniqueItems();
         foreach (var route in routes)
@@ -557,12 +556,11 @@ public sealed class OcharoRegistryTests
             .Should().BeEquivalentTo(Wave2.Select(row => $"{row.Channel} https://t.me/s/{row.Username}"));
         wave.Select(route => route.PostSourceId).Should().OnlyHaveUniqueItems();
 
-        var sources = Value(await registry.ListPostSourcesAsync()).Where(source => source.Type == PostSourceType.Telegram
+        var sources = Value(await registry.ListPostSourcesAsync()).Where(source => source.PlatformInstanceType == PlatformInstanceType.Telegram
             && Wave2.Any(row => source.Url.AbsolutePath.Trim('/') == row.Username)).ToArray();
 
         sources.Select(source => source.Url.AbsolutePath.Trim('/')).Should().BeEquivalentTo(Wave2.Select(row => row.Username));
-        sources.Should().OnlyContain(source => source.Permission == PostSourcePermission.Open
-            && source.RobotsPolicyType == RobotsPolicyType.Obey);
+        sources.Should().OnlyContain(source => source.RobotsPolicyType == RobotsPolicyType.Obey);
         sources.Select(source => source.Name).Should().BeEquivalentTo(Wave2.Select(row => "@" + row.Username));
         var adapter = new TelegramSourceAdapter();
         sources.Should().OnlyContain(source => adapter.CanServe(source));
@@ -666,11 +664,11 @@ public sealed class OcharoRegistryTests
         foreach (var route in wave)
         {
             var source = sources.Single(item => item.Id == route.PostSourceId);
-            (source.Type, source.ReadMethod, source.Type == PostSourceType.Telegram ? source.Url.AbsolutePath.Trim('/') : source.Url.IdnHost).Should().Be(route.PostSourceKey switch
+            (source.PlatformInstanceType, source.ReadMethod, source.PlatformInstanceType == PlatformInstanceType.Telegram ? source.Url.AbsolutePath.Trim('/') : source.Url.IdnHost).Should().Be(route.PostSourceKey switch
             {
-                "generic-feed" => (PostSourceType.Web, ContentSourceReadMethod.Feed, new Uri(route.Seed).IdnHost),
-                "generic-site" => (PostSourceType.Web, ContentSourceReadMethod.Sitemap, new Uri(route.Seed).IdnHost),
-                _ => (PostSourceType.Telegram, ContentSourceReadMethod.Page, new Uri(route.Seed).AbsolutePath[3..]),
+                "generic-feed" => (PlatformInstanceType.Other, ContentSourceReadMethod.Feed, new Uri(route.Seed).IdnHost),
+                "generic-site" => (PlatformInstanceType.Other, ContentSourceReadMethod.Sitemap, new Uri(route.Seed).IdnHost),
+                _ => (PlatformInstanceType.Telegram, ContentSourceReadMethod.Page, new Uri(route.Seed).AbsolutePath[3..]),
             }, route.PostPublisherId);
 
             var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
@@ -719,8 +717,8 @@ public sealed class OcharoRegistryTests
     private static PostSourceModel PostSource(ContentSourceReadMethod readMethod, string host) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri($"https://{host}/"), ReadMethod = readMethod,
-        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{host}/"), ReadMethod = readMethod,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

@@ -152,7 +152,7 @@ internal static class PostgresSelectorRepository
         var refs = Refs(selector).ToList();
         foreach (var (table, label, ids) in new[]
                  {
-                     ("scfd.post_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
+                     ("scfd.content_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
                      ("scfd.post_sources", "Source", refs.Where(reference => reference.PostSourceId.HasValue).Select(reference => reference.PostSourceId!.Value)),
                      ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })

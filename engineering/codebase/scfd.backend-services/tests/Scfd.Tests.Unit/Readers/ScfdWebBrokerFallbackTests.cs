@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -146,8 +147,8 @@ public sealed class ScfdWebBrokerFallbackTests
         {
         Name = "Test source",
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Key = "test_source", Type = PostSourceType.Web, Url = new Uri("https://named.example/"), ReadMethod = ContentSourceReadMethod.Page,
-            Permission = default,
+            Id = Guid.NewGuid(), Key = "test_source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://named.example/"), ReadMethod = ContentSourceReadMethod.Page,
+
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,

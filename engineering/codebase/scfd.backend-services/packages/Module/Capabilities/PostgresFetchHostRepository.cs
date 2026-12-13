@@ -33,10 +33,7 @@ internal sealed class PostgresFetchHostRepository(
             await using var read = new NpgsqlCommand(
                 """
                 SELECT next_allowed_at, retry_after_until, paused_until, pause_reason, consecutive_failures,
-                       adaptive_delay_ms, robots_body, robots_status, robots_cached_at, robots_origin, permission,
-                       COALESCE((SELECT permission FROM scfd.host_policies
-                           WHERE host_key=$1 OR right($1, length(host_key)+1)='.' || host_key ORDER BY length(host_key) DESC LIMIT 1), 'open'),
-                       min_delay_ms, crawl_delay_s
+                       adaptive_delay_ms, robots_body, robots_status, robots_cached_at, robots_origin, min_delay_ms, crawl_delay_s
                 FROM scfd.host_state WHERE host_key = $1
                 """, connection);
             read.Parameters.AddWithValue(host);
@@ -54,10 +51,8 @@ internal sealed class PostgresFetchHostRepository(
                 RobotsStatus = reader.IsDBNull(7) ? null : reader.GetInt16(7),
                 RobotsCachedAt = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
                 RobotsOrigin = reader.IsDBNull(9) ? null : reader.GetString(9),
-                Permission = reader.GetString(10),
-                PolicyPermission = reader.GetString(11),
-                MinimumDelayMilliseconds = reader.GetInt32(12),
-                CrawlDelaySeconds = reader.IsDBNull(13) ? null : reader.GetInt32(13)
+                MinimumDelayMilliseconds = reader.GetInt32(10),
+                CrawlDelaySeconds = reader.IsDBNull(11) ? null : reader.GetInt32(11)
             };
             return new Lease(connection, host, state);
         }

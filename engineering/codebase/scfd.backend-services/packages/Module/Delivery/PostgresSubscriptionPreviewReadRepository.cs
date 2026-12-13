@@ -32,7 +32,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         var refs = selector.PostSources.Include.Concat(selector.PostSources.Exclude).ToList();
         foreach (var (label, ids, table) in new[]
                  {
-                     ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.post_publishers"),
+                     ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.content_publishers"),
                      ("source", Ids(refs, reference => reference.PostSourceId), "scfd.post_sources"),
                      ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })

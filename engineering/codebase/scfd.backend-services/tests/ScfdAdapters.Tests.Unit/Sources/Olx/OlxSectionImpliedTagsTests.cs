@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Olx;
@@ -53,8 +53,8 @@ public sealed class OlxSectionImpliedTagsTests
     private static PostSourceModel PostSource(string handle) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
-        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

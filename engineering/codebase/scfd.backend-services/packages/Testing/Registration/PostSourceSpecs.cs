@@ -4,7 +4,6 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Platforms.ReadMethods;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -20,7 +19,7 @@ public static class PostSourceSpecs
     {
         ArgumentNullException.ThrowIfNull(host);
 
-        return Build(PostSourceType.Web, host, readMethod, name);
+        return Build(PlatformInstanceType.Other, host, readMethod, name);
     }
 
     /// <summary>Builds the specification of a Telegram channel a test declares.</summary>
@@ -31,7 +30,7 @@ public static class PostSourceSpecs
     {
         ArgumentNullException.ThrowIfNull(channel);
 
-        return Build(PostSourceType.Telegram, channel, PlatformReadMethods.DefaultOf(PlatformInstanceType.Telegram), name);
+        return Build(PlatformInstanceType.Telegram, channel, PlatformReadMethods.DefaultOf(PlatformInstanceType.Telegram), name);
     }
 
     /// <summary>Builds the specification of an Instagram account a test declares.</summary>
@@ -42,51 +41,51 @@ public static class PostSourceSpecs
     {
         ArgumentNullException.ThrowIfNull(account);
 
-        return Build(PostSourceType.Instagram, account, PlatformReadMethods.DefaultOf(PlatformInstanceType.Instagram), name);
+        return Build(PlatformInstanceType.Instagram, account, PlatformReadMethods.DefaultOf(PlatformInstanceType.Instagram), name);
     }
 
     /// <summary>Builds the specification of an account on another platform a test declares.</summary>
-    /// <param name="type">The platform's type; not a website, a Telegram channel or an Instagram account.</param>
+    /// <param name="platformInstanceType">The platform, other than a website, Telegram or Instagram.</param>
     /// <param name="handle">The account's handle, username or channel id, with or without a leading <c>@</c>.</param>
     /// <param name="name">The source's name; the handle when omitted.</param>
     /// <returns>A specification at the platform's exact address, read by the platform's default method.</returns>
-    public static ContentSourceSpec Platform(PostSourceType type, string handle, string? name = null)
+    public static ContentSourceSpec Platform(PlatformInstanceType platformInstanceType, string handle, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(handle);
 
-        if (type is PostSourceType.Web or PostSourceType.Telegram or PostSourceType.Instagram)
-            throw new ArgumentException($"Declare a {type} post source with its own builder.", nameof(type));
+        if (platformInstanceType is PlatformInstanceType.Other or PlatformInstanceType.Telegram or PlatformInstanceType.Instagram)
+            throw new ArgumentException($"Declare a {platformInstanceType} post source with its own builder.", nameof(platformInstanceType));
 
-        return Build(type, handle, PlatformReadMethods.DefaultOf(type.ToPlatformInstanceType()), name);
+        return Build(platformInstanceType, handle, PlatformReadMethods.DefaultOf(platformInstanceType), name);
     }
 
-    private static ContentSourceSpec Build(PostSourceType type, string handle, ContentSourceReadMethod readMethod, string? name) => new()
+    private static ContentSourceSpec Build(PlatformInstanceType platformInstanceType, string handle, ContentSourceReadMethod readMethod, string? name) => new()
     {
         Key = PostSourceKeys.SourceKey(handle),
         ContentPublisherKey = PostSourceKeys.PublisherKey(handle),
         Name = name ?? handle,
-        PlatformInstanceType = type.ToPlatformInstanceType(),
-        Url = UrlOf(type, handle.Trim()),
+        PlatformInstanceType = platformInstanceType,
+        Url = UrlOf(platformInstanceType, handle.Trim()),
         ReadMethod = readMethod,
     };
 
-    private static Uri UrlOf(PostSourceType type, string handle)
+    private static Uri UrlOf(PlatformInstanceType platformInstanceType, string handle)
     {
         if (handle.Contains("://", StringComparison.Ordinal))
             return new Uri(handle);
 
-        if (type == PostSourceType.Web)
+        if (platformInstanceType == PlatformInstanceType.Other)
             return new Uri($"https://{handle}/");
 
         var account = Uri.EscapeDataString(handle.StartsWith("tg:", StringComparison.Ordinal) ? handle[3..] : handle).Replace("%40", "@");
 
         var lower = account.TrimStart('@').ToLowerInvariant();
-        var shape = PlatformAddressShapes.ByInstanceType[type.ToPlatformInstanceType()];
+        var shape = PlatformAddressShapes.ByInstanceType[platformInstanceType];
 
-        return new Uri(type switch
+        return new Uri(platformInstanceType switch
         {
-            PostSourceType.Telegram or PostSourceType.WhatsApp => $"{shape.Prefix}{account.TrimStart('@')}{shape.Suffix}",
-            PostSourceType.Instagram => $"{shape.Prefix}{account}{shape.Suffix}",
+            PlatformInstanceType.Telegram or PlatformInstanceType.WhatsApp => $"{shape.Prefix}{account.TrimStart('@')}{shape.Suffix}",
+            PlatformInstanceType.Instagram => $"{shape.Prefix}{account}{shape.Suffix}",
             _ => $"{shape.Prefix}{lower}{shape.Suffix}",
         });
     }

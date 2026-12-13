@@ -47,21 +47,6 @@ public sealed class PostgresFetchHostRepositoryTests
     }
 
     [Fact]
-    public async Task AcquireAsync_ShouldReadTheNearestParentHostPolicy()
-    {
-        await using var host = await ModuleHost.StartAsync();
-        await host.ScalarAsync<int>(
-            """
-            WITH inserted AS (INSERT INTO scfd.host_policies(host_key, permission, updated_at)
-                VALUES ('example.com', 'denied', now()) RETURNING 1) SELECT count(*)::integer FROM inserted
-            """);
-        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        await using var lease = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("events.example.com", CancellationToken.None);
-
-        lease.State.PolicyPermission.Should().Be("denied");
-    }
-
-    [Fact]
     public async Task AcquireAsync_ShouldReleaseTheAdvisoryLock_WhenAWaitIsCancelled()
     {
         await using var host = await ModuleHost.StartAsync();
@@ -78,7 +63,7 @@ public sealed class PostgresFetchHostRepositoryTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await using var next = await repository.AcquireAsync("example.com", timeout.Token);
 
-        next.State.Permission.Should().Be("open");
+        next.State.NextAllowedAt.Should().Be(host.Clock.GetUtcNow(), "the first lease created the host row at the clock's time");
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
@@ -19,7 +19,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
 
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
+        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
@@ -65,10 +65,9 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
         };
     }
 
-    // An import-only source is a web source whose permission is restricted: submitted listings reach it, the reader does not.
+    // An import-only source is a web source at /import: submitted listings reach it, the reader does not.
     private static bool IsCollected(PostSourceModel source) =>
-        source.Type == PostSourceType.Web && source.Permission != PostSourcePermission.Restricted;
+        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.AbsolutePath != PostSourceImportConstants.Path;
 
-    private static bool CanCollect(PostSourceModel source) => IsCollected(source)
-        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted && source.RobotsPolicyType == RobotsPolicyType.Obey;
+    private static bool CanCollect(PostSourceModel source) => IsCollected(source) && source.RobotsPolicyType == RobotsPolicyType.Obey;
 }

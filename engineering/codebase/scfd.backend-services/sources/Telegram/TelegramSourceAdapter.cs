@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
@@ -26,7 +26,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
+    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()

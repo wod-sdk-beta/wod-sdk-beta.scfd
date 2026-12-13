@@ -103,7 +103,7 @@ public sealed class PostSourceOverviewRulesTests
 
         PostSourceOverviewRules.IsCollecting(pipeline).Should().BeTrue();
         PostSourceOverviewRules.IsCollecting(pipeline with { Status = PipelineStatus.Paused }).Should().BeFalse();
-        PostSourceOverviewRules.IsCollecting(pipeline with { Status = PipelineStatus.PendingApproval }).Should().BeFalse();
+        PostSourceOverviewRules.IsCollecting(pipeline with { Status = PipelineStatus.Proposed }).Should().BeFalse();
         PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { IsEnabled = false }] }).Should().BeFalse();
         PostSourceOverviewRules.IsCollecting(pipeline with { Schedules = [pipeline.Schedules[0] with { Type = WorkType.Check }] }).Should().BeFalse();
     }

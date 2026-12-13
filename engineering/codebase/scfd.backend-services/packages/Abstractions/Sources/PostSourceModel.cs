@@ -1,6 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -14,7 +14,7 @@ public sealed record PostSourceModel : IHasId<Guid>
     public required string Key { get; init; }
 
     /// <summary>Gets the source's type: the platform it publishes on.</summary>
-    public required PostSourceType Type { get; init; }
+    public required PlatformInstanceType PlatformInstanceType { get; init; }
 
     /// <summary>Gets the source's canonical address.</summary>
     public required Uri Url { get; init; }
@@ -27,9 +27,6 @@ public sealed record PostSourceModel : IHasId<Guid>
 
     /// <summary>Gets the source's publisher identifier.</summary>
     public required Guid PostPublisherId { get; init; }
-
-    /// <summary>Gets the source's collection permission.</summary>
-    public PostSourcePermission Permission { get; init; }
 
     /// <summary>Gets whether the source allows model processing.</summary>
     /// <remarks>Setting this alias changes the processing mode only when its current value disagrees.</remarks>

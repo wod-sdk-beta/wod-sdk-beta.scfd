@@ -81,7 +81,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         await using (var scope = fixture.Host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-            logoFileId = (await db.PostPublishers.AsNoTracking().SingleAsync(row => row.Id == publisherId)).LogoFileId;
+            logoFileId = (await db.ContentPublishers.AsNoTracking().SingleAsync(row => row.Id == publisherId)).LogoFileId;
             logoFileId.Should().NotBeEmpty("the declare uploads the logo to Files before it inserts the publisher");
         }
 
@@ -124,10 +124,9 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         var source = await DataAsync(response);
 
         source.GetProperty("key").GetString().Should().Be("https_voyage_uz_events_source");
-        source.GetProperty("type").GetString().Should().Be("web");
+        source.GetProperty("platformInstanceType").GetString().Should().Be("other");
         source.GetProperty("url").GetString().Should().Be("https://voyage.uz/events");
         source.GetProperty("readMethod").GetString().Should().Be("page");
-        source.GetProperty("permission").GetString().Should().Be("open");
         source.GetProperty("robotsPolicyType").GetString().Should().Be("obey");
         source.GetProperty("capabilityPolicy").GetProperty("steps").GetProperty("detail").GetProperty("lane").GetString().Should().Be("detail");
     }

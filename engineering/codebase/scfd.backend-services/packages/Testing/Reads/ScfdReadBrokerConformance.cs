@@ -33,15 +33,20 @@ public abstract class ScfdReadBrokerConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
+    /// <summary>Files a source under a catalog entry and turns the entry off.</summary>
+    /// <param name="source">The source the entry covers.</param>
+    protected abstract Task TurnOffCatalogEntryAsync(PostSourceModel source);
+
     /// <summary>Clients can discover sources before capture and read a post with its original link afterward.</summary>
     [Fact]
     public async Task Reads_ShouldDiscoverPostSourcesAndOpenCanonicalPosts()
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var source = await RegisterPostSourceAsync("public", PostSourcePermission.Open);
-        var hiddenPostSource = await RegisterPostSourceAsync("denied", PostSourcePermission.Denied);
-        hiddenPostSource.PostPublisherId.Should().NotBe(source.PostPublisherId, "each site files under its own publisher");
+        var source = await RegisterPostSourceAsync("public");
+        var turnedOff = await RegisterPostSourceAsync("off");
+        turnedOff.PostPublisherId.Should().NotBe(source.PostPublisherId, "each site files under its own publisher");
+        await TurnOffCatalogEntryAsync(turnedOff);
         var publisher = (await Registry.ListPostPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.PostPublisherId);
 
         var directory = (await Broker.GetAllPostSources()).ValueOrThrow();
@@ -59,11 +64,10 @@ public abstract class ScfdReadBrokerConformance
         post.Links.Should().ContainSingle().Which.PostSourceId.Should().Be(selected.Id);
     }
 
-    private async Task<PostSourceModel> RegisterPostSourceAsync(string name, PostSourcePermission permission) =>
+    private async Task<PostSourceModel> RegisterPostSourceAsync(string name) =>
         (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
-            Permission = permission,
         })).ValueOrThrow();
 
     private async Task<Guid> SaveAsync(PostSourceModel source, string slug, string title, DateTimeOffset published)

@@ -45,12 +45,11 @@ internal static class RegistrationMapper
     {
         Id = row.Id,
         Key = row.Key,
-        Type = row.Type,
+        PlatformInstanceType = row.PlatformInstanceType,
         Url = new Uri(row.Url, UriKind.Absolute),
         ReadMethod = row.ReadMethod,
         Name = row.Name,
         PostPublisherId = row.PostPublisherId,
-        Permission = row.Permission,
         ModelProcessingModeType = row.ModelProcessingModeType,
         RobotsPolicyType = row.RobotsPolicyType,
         RetentionClass = row.RetentionClass,

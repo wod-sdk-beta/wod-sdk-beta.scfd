@@ -369,19 +369,6 @@ public sealed class PageFetcherTests
         host.Hosts.State.NextAllowedAt.Should().Be(host.Clock.Now.AddSeconds(9));
     }
 
-    [Theory]
-    [InlineData("restricted")]
-    [InlineData("denied")]
-    public async Task FetchAsync_ShouldRespectAnOperatorHostPolicy_BeforeRobotsOrContent(string permission)
-    {
-        var host = new FetchTestHost();
-        host.Hosts.State.PolicyPermission = permission;
-        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
-
-        result.OutcomeType.Should().Be(FetchOutcomeType.Restricted);
-        host.Transport.Requests.Should().BeEmpty();
-    }
-
     [Fact]
     public async Task FetchAsync_ShouldCancelWhileWaitingForAHost_WithoutSending()
     {

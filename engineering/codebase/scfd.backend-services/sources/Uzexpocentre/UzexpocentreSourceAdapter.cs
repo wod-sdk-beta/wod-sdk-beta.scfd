@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
@@ -25,7 +25,7 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IPostSourceConfi
     public string Key => "uzexpocentre-uz";
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Type == PostSourceType.Web && source.Url?.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz";
+        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost is "uzexpocentre.uz" or "www.uzexpocentre.uz";
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()
     {

@@ -15,22 +15,22 @@ namespace Scfd.Tests.Unit.Registration;
 public sealed class PostSourceUrlTests
 {
     [Theory]
-    [InlineData(PostSourceType.Web, "https://mstar.uz/")]
-    [InlineData(PostSourceType.Web, "http://olx.uz/")]
-    [InlineData(PostSourceType.Web, "https://www.mstar.uz/Events/Page?page=2")]
-    [InlineData(PostSourceType.Web, "https://mstar.uz:8443/events")]
-    [InlineData(PostSourceType.YouTube, "https://www.youtube.com/@wowtwo")]
-    [InlineData(PostSourceType.X, "https://x.com/wowtwo")]
-    [InlineData(PostSourceType.Facebook, "https://www.facebook.com/wowtwo.uz")]
-    [InlineData(PostSourceType.WhatsApp, "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
-    [InlineData(PostSourceType.Threads, "https://www.threads.com/@wowtwo")]
-    [InlineData(PostSourceType.TikTok, "https://www.tiktok.com/@wowtwo")]
-    [InlineData(PostSourceType.Telegram, "https://t.me/afisha_uz")]
-    [InlineData(PostSourceType.Telegram, "https://t.me/a1b2")]
-    [InlineData(PostSourceType.Telegram, "https://t.me/a1234567890123456789012345678901")]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com/mstar.uz/")]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com/teplostore_2022/")]
-    public void Validate_ShouldAccept_WhenTheAddressIsInTheExactFormOfItsType(PostSourceType type, string url)
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz/")]
+    [InlineData(PlatformInstanceType.Other, "http://olx.uz/")]
+    [InlineData(PlatformInstanceType.Other, "https://www.mstar.uz/Events/Page?page=2")]
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz:8443/events")]
+    [InlineData(PlatformInstanceType.YouTube, "https://www.youtube.com/@wowtwo")]
+    [InlineData(PlatformInstanceType.X, "https://x.com/wowtwo")]
+    [InlineData(PlatformInstanceType.Facebook, "https://www.facebook.com/wowtwo.uz")]
+    [InlineData(PlatformInstanceType.WhatsApp, "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
+    [InlineData(PlatformInstanceType.Threads, "https://www.threads.com/@wowtwo")]
+    [InlineData(PlatformInstanceType.TikTok, "https://www.tiktok.com/@wowtwo")]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/afisha_uz")]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/a1b2")]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/a1234567890123456789012345678901")]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/mstar.uz/")]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/teplostore_2022/")]
+    public void Validate_ShouldAccept_WhenTheAddressIsInTheExactFormOfItsType(PlatformInstanceType type, string url)
     {
         ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))).Should().BeEmpty();
     }
@@ -38,7 +38,7 @@ public sealed class PostSourceUrlTests
     [Fact]
     public void Validate_ShouldRefuse_WhenTheAddressIsMissingOrRelative()
     {
-        foreach (var type in new[] { PostSourceType.Web, PostSourceType.Telegram, PostSourceType.Instagram })
+        foreach (var type in new[] { PlatformInstanceType.Other, PlatformInstanceType.Telegram, PlatformInstanceType.Instagram })
         {
             AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, null!)));
             AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri("/events", UriKind.Relative))));
@@ -46,38 +46,38 @@ public sealed class PostSourceUrlTests
     }
 
     [Theory]
-    [InlineData(PostSourceType.Web, "ftp://mstar.uz/")]
-    [InlineData(PostSourceType.Web, "mailto:desk@mstar.uz")]
-    [InlineData(PostSourceType.Telegram, "tg://resolve?domain=afisha_uz")]
-    [InlineData(PostSourceType.Instagram, "ftp://www.instagram.com/mstar.uz/")]
-    public void Validate_ShouldRefuse_WhenTheAddressIsNotAbsoluteHttpOrHttps(PostSourceType type, string url)
+    [InlineData(PlatformInstanceType.Other, "ftp://mstar.uz/")]
+    [InlineData(PlatformInstanceType.Other, "mailto:desk@mstar.uz")]
+    [InlineData(PlatformInstanceType.Telegram, "tg://resolve?domain=afisha_uz")]
+    [InlineData(PlatformInstanceType.Instagram, "ftp://www.instagram.com/mstar.uz/")]
+    public void Validate_ShouldRefuse_WhenTheAddressIsNotAbsoluteHttpOrHttps(PlatformInstanceType type, string url)
     {
         AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
 
     [Theory]
-    [InlineData(PostSourceType.Web, "https://mstar.uz/events#top")]
-    [InlineData(PostSourceType.Web, "https://mstar.uz/#")]
-    [InlineData(PostSourceType.Telegram, "https://t.me/afisha_uz#top")]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com/mstar.uz/#top")]
-    public void Validate_ShouldRefuse_WhenTheAddressHasAFragment(PostSourceType type, string url)
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz/events#top")]
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz/#")]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/afisha_uz#top")]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/mstar.uz/#top")]
+    public void Validate_ShouldRefuse_WhenTheAddressHasAFragment(PlatformInstanceType type, string url)
     {
         AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
 
     [Theory]
-    [InlineData(PostSourceType.Web, "https://Mstar.UZ/")]
-    [InlineData(PostSourceType.Web, "HTTPS://mstar.uz/")]
-    [InlineData(PostSourceType.Web, "https://mstar.uz")]
-    [InlineData(PostSourceType.Web, "https://mstar.uz:443/")]
-    [InlineData(PostSourceType.Web, "http://mstar.uz:80/")]
-    [InlineData(PostSourceType.Web, "https://mstar.uz/events list")]
-    [InlineData(PostSourceType.Telegram, "https://T.me/afisha_uz")]
-    [InlineData(PostSourceType.Telegram, "https://t.me:443/afisha_uz")]
-    [InlineData(PostSourceType.Instagram, "https://WWW.instagram.com/mstar.uz/")]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com:443/mstar.uz/")]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com/mstar uz/")]
-    public void Validate_ShouldRefuse_WhenTheAddressIsNotItsOwnAbsoluteForm(PostSourceType type, string url)
+    [InlineData(PlatformInstanceType.Other, "https://Mstar.UZ/")]
+    [InlineData(PlatformInstanceType.Other, "HTTPS://mstar.uz/")]
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz")]
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz:443/")]
+    [InlineData(PlatformInstanceType.Other, "http://mstar.uz:80/")]
+    [InlineData(PlatformInstanceType.Other, "https://mstar.uz/events list")]
+    [InlineData(PlatformInstanceType.Telegram, "https://T.me/afisha_uz")]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me:443/afisha_uz")]
+    [InlineData(PlatformInstanceType.Instagram, "https://WWW.instagram.com/mstar.uz/")]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com:443/mstar.uz/")]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/mstar uz/")]
+    public void Validate_ShouldRefuse_WhenTheAddressIsNotItsOwnAbsoluteForm(PlatformInstanceType type, string url)
     {
         AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(type, new Uri(url))));
     }
@@ -88,8 +88,8 @@ public sealed class PostSourceUrlTests
         const string root = "https://mstar.uz/";
         var atLimit = new Uri(root.PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
 
-        ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, atLimit)).Should().BeEmpty();
-        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, new Uri(atLimit.AbsoluteUri + "p"))));
+        ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Other, atLimit)).Should().BeEmpty();
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Other, new Uri(atLimit.AbsoluteUri + "p"))));
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class PostSourceUrlTests
     [InlineData("https://user@t.me/afisha_uz")]
     public void Validate_ShouldRefuse_WhenATelegramAddressIsNotExactlyAChannelOfTheHost(string url)
     {
-        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Telegram, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Telegram, new Uri(url))));
     }
 
     [Theory]
@@ -125,15 +125,15 @@ public sealed class PostSourceUrlTests
     [InlineData("http://www.instagram.com/mstar.uz/")]
     public void Validate_ShouldRefuse_WhenAnInstagramAddressIsNotExactlyAnAccountOfTheHost(string url)
     {
-        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Instagram, new Uri(url))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Instagram, new Uri(url))));
     }
 
     [Fact]
     public void Validate_ShouldTakeATelegramOrInstagramAddressOnlyFromItsOwnType()
     {
-        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Telegram, new Uri("https://www.instagram.com/mstar.uz/"))));
-        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Instagram, new Uri("https://t.me/afisha_uz"))));
-        ContentSourceSpecChecks.SpecValid(Spec(PostSourceType.Web, new Uri("https://t.me/afisha_uz"))).Should().BeEmpty();
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Telegram, new Uri("https://www.instagram.com/mstar.uz/"))));
+        AssertRefused(ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Instagram, new Uri("https://t.me/afisha_uz"))));
+        ContentSourceSpecChecks.SpecValid(Spec(PlatformInstanceType.Other, new Uri("https://t.me/afisha_uz"))).Should().BeEmpty();
     }
 
     [Fact]
@@ -179,41 +179,41 @@ public sealed class PostSourceUrlTests
     }
 
     [Theory]
-    [InlineData(PostSourceType.X, "WoWTwo", "https://x.com/wowtwo")]
-    [InlineData(PostSourceType.Facebook, "WoWTwo.uz", "https://www.facebook.com/wowtwo.uz")]
-    [InlineData(PostSourceType.WhatsApp, "0029VaAbCdEfGhIjKlMnOp", "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
-    [InlineData(PostSourceType.YouTube, "@WoWTwo", "https://www.youtube.com/@wowtwo")]
-    [InlineData(PostSourceType.Threads, "@wowtwo", "https://www.threads.com/@wowtwo")]
-    [InlineData(PostSourceType.TikTok, "wowtwo", "https://www.tiktok.com/@wowtwo")]
-    public void Platform_ShouldBuildASpecificationAtTheExactAddressTheValidatorAccepts_WhenGivenAHandle(PostSourceType type, string handle, string url)
+    [InlineData(PlatformInstanceType.X, "WoWTwo", "https://x.com/wowtwo")]
+    [InlineData(PlatformInstanceType.Facebook, "WoWTwo.uz", "https://www.facebook.com/wowtwo.uz")]
+    [InlineData(PlatformInstanceType.WhatsApp, "0029VaAbCdEfGhIjKlMnOp", "https://www.whatsapp.com/channel/0029VaAbCdEfGhIjKlMnOp")]
+    [InlineData(PlatformInstanceType.YouTube, "@WoWTwo", "https://www.youtube.com/@wowtwo")]
+    [InlineData(PlatformInstanceType.Threads, "@wowtwo", "https://www.threads.com/@wowtwo")]
+    [InlineData(PlatformInstanceType.TikTok, "wowtwo", "https://www.tiktok.com/@wowtwo")]
+    public void Platform_ShouldBuildASpecificationAtTheExactAddressTheValidatorAccepts_WhenGivenAHandle(PlatformInstanceType type, string handle, string url)
     {
         var spec = PostSourceSpecs.Platform(type, handle);
 
-        spec.PlatformInstanceType.Should().Be(type.ToPlatformInstanceType());
+        spec.PlatformInstanceType.Should().Be(type);
         spec.Url.AbsoluteUri.Should().Be(url);
         spec.ReadMethod.Should().Be(ContentSourceReadMethod.Page);
         ContentSourceSpecChecks.SpecValid(spec).Should().BeEmpty();
     }
 
     [Theory]
-    [InlineData(PostSourceType.Web)]
-    [InlineData(PostSourceType.Telegram)]
-    [InlineData(PostSourceType.Instagram)]
-    public void Platform_ShouldRefuse_WhenTheTypeHasItsOwnBuilder(PostSourceType type)
+    [InlineData(PlatformInstanceType.Other)]
+    [InlineData(PlatformInstanceType.Telegram)]
+    [InlineData(PlatformInstanceType.Instagram)]
+    public void Platform_ShouldRefuse_WhenTheTypeHasItsOwnBuilder(PlatformInstanceType type)
     {
         var build = () => PostSourceSpecs.Platform(type, "wowtwo");
 
         build.Should().Throw<ArgumentException>();
     }
 
-    private static ContentSourceSpec Spec(PostSourceType type, Uri url) => new()
+    private static ContentSourceSpec Spec(PlatformInstanceType type, Uri url) => new()
     {
         Key = new ContentSourceKey("mstar_uz_source"),
         ContentPublisherKey = new OrganizationKey("mstar_uz"),
         Name = "Mstar",
-        PlatformInstanceType = type.ToPlatformInstanceType(),
+        PlatformInstanceType = type,
         Url = url,
-        ReadMethod = type == PostSourceType.Instagram ? ContentSourceReadMethod.Api : ContentSourceReadMethod.Page,
+        ReadMethod = type == PlatformInstanceType.Instagram ? ContentSourceReadMethod.Api : ContentSourceReadMethod.Page,
     };
 
     private static void AssertRefused(IReadOnlyList<string> failures)

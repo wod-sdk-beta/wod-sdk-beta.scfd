@@ -73,7 +73,7 @@ public sealed class MarketplaceListingImporter(
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
         if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var registered }
-            || registered.Status != PostSourceStatus.Active || registered.Permission != PostSourcePermission.Restricted)
+            || registered.Status != PostSourceStatus.Active || !MarketplaceProvisioner.IsImport(registered))
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict("The marketplace source is unavailable for imports."));
 
         string canonical = new UriBuilder(url) { Fragment = string.Empty, Query = string.Empty }.Uri.AbsoluteUri;

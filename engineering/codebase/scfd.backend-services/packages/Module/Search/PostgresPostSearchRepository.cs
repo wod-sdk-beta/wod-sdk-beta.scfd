@@ -25,7 +25,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     private const string LinkAllowed = $"""
         l.retired_at IS NULL AND l.status IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
-        AND s.status <> 'retired' AND s.permission <> 'denied' AND NOT {CatalogGate.PostSourceOff}
+        AND s.status <> 'retired' AND NOT {CatalogGate.PostSourceOff}
         AND (NOT @modelOnly OR s.model_processing_mode_type = 'auto' OR (@allowManual AND s.model_processing_mode_type = 'manual'))
         AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
         AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))

@@ -15,9 +15,6 @@ internal static class PostSourceRequestGate
         {
             var state = lease.State;
 
-            if (state.Permission is not ("open" or "granted") || state.PolicyPermission is not ("open" or "granted"))
-                return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcomeType.Restricted, null);
-
             var now = clock.GetUtcNow();
             var until = new[] { state.PausedUntil, state.RetryAfterUntil }.Max();
 

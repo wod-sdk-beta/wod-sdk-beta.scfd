@@ -1,5 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Registration;
 
@@ -39,10 +39,10 @@ public static class RegistrationErrors
         AppErrorFactory.Conflict($"The publisher name '{name}' belongs to the publisher '{holderKey}'; the key '{key}' cannot take it.");
 
     /// <summary>Creates the error for an address another post source of the same type already reads.</summary>
-    /// <param name="type">The post source's type.</param>
+    /// <param name="platformInstanceType">The platform the post source publishes on.</param>
     /// <param name="url">The taken address, canonical.</param>
-    public static AppError PostSourceAddressTaken(PostSourceType type, string url) =>
-        AppErrorFactory.Conflict($"The pool already has a {type} post source at '{url}'.");
+    public static AppError PostSourceAddressTaken(PlatformInstanceType platformInstanceType, string url) =>
+        AppErrorFactory.Conflict($"The pool already has a {platformInstanceType} post source at '{url}'.");
 
     /// <summary>Creates the error for an unknown post publisher.</summary>
     /// <param name="postPublisherId">The identifier no publisher has.</param>

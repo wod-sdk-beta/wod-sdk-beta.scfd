@@ -43,9 +43,9 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     #region Sources
 
     /// <summary>Holds the table of the Sources family's <see cref="ContentPublisherEntity"/>.</summary>
-    private const string PostPublishersTable = "post_publishers";
+    private const string ContentPublishersTable = "content_publishers";
 
-    public DbSet<ContentPublisherEntity> PostPublishers => Set<ContentPublisherEntity>();
+    public DbSet<ContentPublisherEntity> ContentPublishers => Set<ContentPublisherEntity>();
 
     public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
 
@@ -79,7 +79,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        var publisher = modelBuilder.Entity<ContentPublisherEntity>().ToTable(PostPublishersTable);
+        var publisher = modelBuilder.Entity<ContentPublisherEntity>().ToTable(ContentPublishersTable);
         publisher.HasKey(row => row.Id);
         publisher.Property(row => row.Key).HasConversion(organizationKey => organizationKey.Value, text => new OrganizationKey(text)).HasMaxLength(OrganizationKey.MaxLength);
         publisher.Property(row => row.Name).HasMaxLength(ContentPublisherConstants.MaxNameLength);

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using System.Net;
@@ -216,7 +217,7 @@ public sealed class PostSourceAddressRoutingTests
         public string Key => "publisher-fixture";
         public string AdapterKey => Key;
         public string StepKey => "profile";
-        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram;
+        public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram;
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {
             SourceUrl = $"https://{Host}/{source.Url.AbsolutePath.Trim('/')}/", HostKey = Host,

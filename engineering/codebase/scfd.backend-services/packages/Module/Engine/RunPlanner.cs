@@ -40,8 +40,10 @@ internal static class RunPlanner
 
         if (!source.IsTurnedOn)
             return Result<Guid>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (source.Status != PostSourceStatus.Active || source.Permission is not (PostSourcePermission.Open or PostSourcePermission.Granted))
+        if (source.Status != PostSourceStatus.Active)
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
+        if (PostSourceImportConstants.IsImport(source))
+            return Result<Guid>.Fail(AppErrorFactory.Forbidden("An import source takes submitted listings and has nothing to read."));
 
         var stage = StageOptions(pipeline, kind);
 

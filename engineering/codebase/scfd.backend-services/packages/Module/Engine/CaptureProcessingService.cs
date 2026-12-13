@@ -27,7 +27,7 @@ internal static class CaptureProcessingService
         if (processor is null)
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The capture processor is unavailable." });
 
-        // Source opt-out applies to already queued work too; the frozen run is provenance, not current permission.
+        // Source opt-out applies to already queued work too; the frozen run is provenance, not the current switch.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
         if (await registry.GetPostSourceAsync(frozen.PostSource.Id, ct) is not Result<PostSourceModel>.Success { Value: var source })

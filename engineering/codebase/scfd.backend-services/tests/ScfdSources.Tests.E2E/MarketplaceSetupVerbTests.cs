@@ -153,8 +153,8 @@ public sealed class MarketplaceSetupVerbTests
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
         var sources = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value;
 
-        return ([.. sources.Where(source => source.Permission != PostSourcePermission.Restricted).Select(source => source.ModelProcessingModeType)],
-            [.. sources.Where(source => source.Permission == PostSourcePermission.Restricted).Select(source => source.ModelProcessingModeType)]);
+        return ([.. sources.Where(source => source.Url?.AbsolutePath != "/import").Select(source => source.ModelProcessingModeType)],
+            [.. sources.Where(source => source.Url?.AbsolutePath == "/import").Select(source => source.ModelProcessingModeType)]);
     }
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();

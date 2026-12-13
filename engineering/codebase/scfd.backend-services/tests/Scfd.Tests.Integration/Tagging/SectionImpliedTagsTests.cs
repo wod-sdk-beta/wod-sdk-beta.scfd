@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using System.Text;
@@ -509,7 +510,7 @@ public sealed class SectionImpliedTagsTests
         public string Key => "olx_uz_website";
 
 
-        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url.IdnHost == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

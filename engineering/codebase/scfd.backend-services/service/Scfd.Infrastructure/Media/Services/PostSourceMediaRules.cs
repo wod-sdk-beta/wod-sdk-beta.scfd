@@ -71,7 +71,6 @@ internal sealed class PostSourceMediaRules(IServiceScopeFactory scopes, IEnumera
     private static string? Domain(string value) => value.Trim().Trim('.').ToLowerInvariant() is { } domain
         && domain.Contains('.') && domain.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-') ? domain : null;
 
-    /// <summary>Tells whether a source is active and its permission allows a fetch.</summary>
-    private static bool IsCopyable(PostSourceModel source) => source.Status == PostSourceStatus.Active
-        && source.Permission is PostSourcePermission.Open or PostSourcePermission.Granted;
+    /// <summary>Tells whether a source is active and turned on.</summary>
+    private static bool IsCopyable(PostSourceModel source) => source.Status == PostSourceStatus.Active && source.IsTurnedOn;
 }

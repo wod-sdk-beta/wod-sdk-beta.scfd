@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
@@ -24,7 +24,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
     public string Key => PostSourceKey;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url?.IdnHost == Host;
+    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
     public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)

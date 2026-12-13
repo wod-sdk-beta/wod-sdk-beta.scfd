@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -10,15 +11,15 @@ namespace Scfd.Tests.Unit.Store;
 public sealed class SnakeCaseEnumTests
 {
     [Theory]
-    [InlineData(PostSourceType.YouTube, "you_tube")]
+    [InlineData(PlatformInstanceType.YouTube, "you_tube")]
     [InlineData(PostSourceStatus.PreviewUnavailable, "preview_unavailable")]
-    [InlineData(PostSourceType.WhatsApp, "whats_app")]
-    [InlineData(PostSourceType.TikTok, "tik_tok")]
+    [InlineData(PlatformInstanceType.WhatsApp, "whats_app")]
+    [InlineData(PlatformInstanceType.TikTok, "tik_tok")]
     public void ToText_ShouldWriteSnakeCase_WhenTheNameHasSeveralWords(Enum value, string expected)
     {
         var text = value switch
         {
-            PostSourceType type => SnakeCaseEnum<PostSourceType>.ToText(type),
+            PlatformInstanceType type => SnakeCaseEnum<PlatformInstanceType>.ToText(type),
             PostSourceStatus state => SnakeCaseEnum<PostSourceStatus>.ToText(state),
             _ => throw new ArgumentOutOfRangeException(nameof(value)),
         };
@@ -36,7 +37,7 @@ public sealed class SnakeCaseEnumTests
     [Fact]
     public void Parse_ShouldThrow_WhenTheTextIsUnknown()
     {
-        var parse = () => SnakeCaseEnum<PipelineStatus>.Parse("PendingApproval");
+        var parse = () => SnakeCaseEnum<PipelineStatus>.Parse("Unknown");
 
         parse.Should().Throw<InvalidOperationException>();
     }

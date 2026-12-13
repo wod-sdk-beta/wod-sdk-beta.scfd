@@ -7,7 +7,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | Maps (`Entities/`) | Table |
 |---|---|
 | `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
-| `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.post_publishers` (`006-source-groups`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
+| `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.content_publishers` (`006-source-groups`, renamed by `088`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 | `ContentSourceCategoryEntity` and its closed generics (`Eca.Aggregates`), one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 

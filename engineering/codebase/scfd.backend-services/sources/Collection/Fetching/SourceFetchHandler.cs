@@ -42,9 +42,6 @@ internal sealed class SourceFetchHandler(
 
         try
         {
-            if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
-                return Synthetic(request, FetchOutcomeType.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch.");
-
             var now = clock.GetUtcNow();
             var pausedUntil = Later(lease.State.PausedUntil, lease.State.RetryAfterUntil);
 
@@ -315,9 +312,6 @@ internal sealed class SourceFetchHandler(
 
         try
         {
-            if (lease.State.Permission is not ("open" or "granted") || lease.State.PolicyPermission is not ("open" or "granted"))
-                return new(Synthetic(request, FetchOutcomeType.Restricted, HttpStatusCode.Forbidden, "Operator host policy does not permit this fetch."));
-
             var now = clock.GetUtcNow();
 
             if (PausedResponse(request, lease.State, now) is { } paused)

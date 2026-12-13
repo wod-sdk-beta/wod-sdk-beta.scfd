@@ -10,9 +10,6 @@ public sealed class EnumNamingTests
 
     private static readonly string[] Suffixes = ["Type", "Status", "Level", "Method"];
 
-    // The entity layer removes these three enums, so they are not renamed here.
-    private static readonly string[] Allowed = ["PostSourcePermission"];
-
     [Fact]
     public void Enums_ShouldEndInTypeStatusLevelOrMethod()
     {
@@ -22,7 +19,6 @@ public sealed class EnumNamingTests
         var offenders = assemblies
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsEnum)
-            .Where(type => !Allowed.Contains(type.Name))
             .Where(type => !Suffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal)))
             .Select(type => type.FullName ?? type.Name)
             .Order(StringComparer.Ordinal)

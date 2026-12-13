@@ -20,7 +20,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -29,7 +29,7 @@ internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
         OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
-        Enum.GetValues<PostSourceType>().ToHashSet());
+        Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     private static readonly MarketplaceRegisteredSites Marketplace = new(
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).ToHashSet(StringComparer.Ordinal));

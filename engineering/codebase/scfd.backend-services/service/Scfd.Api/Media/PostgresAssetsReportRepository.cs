@@ -10,7 +10,7 @@ namespace Scfd.Api.Media;
 internal static class PostgresAssetsReportRepository
 {
     private const string PostSourcesSql = """
-        SELECT s.id,s.key,s.type::text FROM scfd.post_sources s
+        SELECT s.id,s.key,s.platform_instance_type::text FROM scfd.post_sources s
         WHERE s.status='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
             AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
                 OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))

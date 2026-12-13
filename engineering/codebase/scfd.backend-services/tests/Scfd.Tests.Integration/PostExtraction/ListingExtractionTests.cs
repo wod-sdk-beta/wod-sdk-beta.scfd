@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -218,7 +219,7 @@ public sealed class ListingExtractionTests
         public string Key => "olx_uz_website";
 
 
-        public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.Url.IdnHost == "olx.uz";
+        public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
 
         public AdapterDescriptor Describe(PostSourceModel source) => new()
         {

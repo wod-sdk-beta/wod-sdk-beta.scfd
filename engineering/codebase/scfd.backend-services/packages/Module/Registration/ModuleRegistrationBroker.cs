@@ -17,7 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -195,26 +195,25 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     public async Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default)
     {
         var spec = declaration.Spec;
-        var type = spec.PlatformInstanceType.ToPostSourceType();
+        var platformInstanceType = spec.PlatformInstanceType;
 
         if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
             return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
         if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
-            return await RedeclarePostSourceAsync(declaration, type, publisher.Id, cancellationToken);
-        if (await sources.IsAddressTakenAsync(type, spec.Url.AbsoluteUri, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri));
+            return await RedeclarePostSourceAsync(declaration, platformInstanceType, publisher.Id, cancellationToken);
+        if (await sources.IsAddressTakenAsync(platformInstanceType, spec.Url.AbsoluteUri, cancellationToken))
+            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
         var now = Now();
         var row = new PostSourceEntity
         {
             Id = Guid.CreateVersion7(now),
             Key = spec.Key.Value,
-            Type = type,
+            PlatformInstanceType = platformInstanceType,
             Url = spec.Url.AbsoluteUri,
             ReadMethod = spec.ReadMethod,
             Name = spec.Name,
             PostPublisherId = publisher.Id,
-            Permission = declaration.Permission,
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
             RetentionClass = declaration.RetentionClass,
@@ -228,7 +227,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await sections.StageAsync(row.ToModel(), cancellationToken);
 
         return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == PostSourceAddressConstraint
-            ? RegistrationErrors.PostSourceAddressTaken(type, spec.Url.AbsoluteUri)
+            ? RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri)
             : RegistrationErrors.PostSourceExists(spec.Key.Value), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }
@@ -248,7 +247,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
         Result<IReadOnlyList<PostSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
 
-    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PostSourceType type, Guid publisherId, CancellationToken ct)
+    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PlatformInstanceType platformInstanceType, Guid publisherId, CancellationToken ct)
     {
         var spec = declaration.Spec;
 
@@ -256,7 +255,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, ct);
 
-        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.Type != type || row.Url != spec.Url.AbsoluteUri
+        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.PlatformInstanceType != platformInstanceType || row.Url != spec.Url.AbsoluteUri
             || row.PostPublisherId != publisherId)
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
 
@@ -319,8 +318,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PostSourceNotFound(declaration.PostSourceId));
-        if (PipelineRules.ValidatePostSource(source.Permission) is { } postSourceError)
-            return Result<PipelineModel>.Fail(postSourceError);
         if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
@@ -347,7 +344,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             ScopeKey = scopeKey!,
             Scope = StoreJson.Write(declaration.Scope ?? new PipelineScope()),
             Name = declaration.Name?.Trim(),
-            Status = PipelineRules.InitialState(source.Permission),
+            Status = PipelineStatus.Active,
             StateSince = now,
             IsPinned = declaration.IsPinned,
             AiModeType = declaration.AiModeType,
@@ -407,9 +404,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
-        if ((PipelineRules.ValidatePostSource(source.Permission)
-            ?? RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
-                disabledStages)) is { } error)
+        if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
+                disabledStages) is { } error)
             return Result<PipelineModel>.Fail(error);
         if (await ValidateProcessSchedulesAsync(source, update.Schedules,
             schedules.Select(row => row.ToModel()).ToArray(), cancellationToken) is { } processingError)

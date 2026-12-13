@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Reflection;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
@@ -38,12 +39,12 @@ public abstract class DeployedSourceAdapterConformanceTests(DeployedHost host) :
     {
         Id = Guid.CreateVersion7(),
         Key = "conformance_sample",
-        Type = PostSourceType.Web,
+        PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri(url),
         ReadMethod = readMethod,
         Name = "Conformance sample",
         PostPublisherId = Guid.CreateVersion7(),
-        Permission = PostSourcePermission.Open,
+
         RobotsPolicyType = WoD.Sdk.Beta.Be.Scfd.Collection.Fetching.RobotsPolicyType.Obey,
         RetentionClass = "standard",
         CapabilityPolicy = new CapabilityPolicy(),

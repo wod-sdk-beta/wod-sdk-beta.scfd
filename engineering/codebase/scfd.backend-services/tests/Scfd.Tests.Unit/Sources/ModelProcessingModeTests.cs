@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
@@ -44,9 +45,9 @@ public sealed class ModelProcessingModeTests
 
     private static PostSourceModel Manual() => new()
     {
-        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
+        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.Empty, Permission = PostSourcePermission.Open,
+        Id = Guid.Empty,
         ModelProcessingModeType = ModelProcessingModeType.Manual, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), Status = PostSourceStatus.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,16 +56,16 @@ public sealed class StoreBootTests
         })).ValueOrThrow();
         // A multi-word enum label is written to the row directly.
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        await using (var update = dataSource.CreateCommand($"UPDATE scfd.post_sources SET type = 'you_tube' WHERE id = '{registered.Id}'"))
+        await using (var update = dataSource.CreateCommand($"UPDATE scfd.post_sources SET platform_instance_type = 'you_tube' WHERE id = '{registered.Id}'"))
             await update.ExecuteNonQueryAsync();
         var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
-        (read.Type, read.ReadMethod, read.Status).Should().Be((PostSourceType.YouTube, ContentSourceReadMethod.Page, PostSourceStatus.Active));
+        (read.PlatformInstanceType, read.ReadMethod, read.Status).Should().Be((PlatformInstanceType.YouTube, ContentSourceReadMethod.Page, PostSourceStatus.Active));
 
-        await using var command = dataSource.CreateCommand("SELECT type, status, read_method::text FROM scfd.post_sources WHERE type = $1");
-        command.Parameters.Add(new NpgsqlParameter<PostSourceType> { TypedValue = PostSourceType.YouTube });
+        await using var command = dataSource.CreateCommand("SELECT platform_instance_type, status, read_method::text FROM scfd.post_sources WHERE platform_instance_type = $1");
+        command.Parameters.Add(new NpgsqlParameter<PlatformInstanceType> { TypedValue = PlatformInstanceType.YouTube });
         await using var reader = await command.ExecuteReaderAsync();
         (await reader.ReadAsync()).Should().BeTrue();
-        reader.GetFieldValue<PostSourceType>(0).Should().Be(PostSourceType.YouTube);
+        reader.GetFieldValue<PlatformInstanceType>(0).Should().Be(PlatformInstanceType.YouTube);
         reader.GetFieldValue<PostSourceStatus>(1).Should().Be(PostSourceStatus.Active);
         reader.GetString(2).Should().Be("page");
     }
@@ -115,12 +116,12 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH publisher AS (INSERT INTO scfd.post_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
+            WITH publisher AS (INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
                                VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true, gen_random_uuid()) RETURNING id),
                  source AS (INSERT INTO scfd.post_sources (id, state_since, created_at, post_publisher_id,
-                     permission, robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type, is_declared, key, name, type, url, read_method)
+                     robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type, is_declared, key, name, platform_instance_type, url, read_method)
                             VALUES (gen_random_uuid(), now(), now(), (SELECT id FROM publisher),
-                     'open', 'obey', 'standard', jsonb_build_object(), 'active', 'off', true, 'mstar_uz_website', 'mstar.uz', 'web', 'https://mstar.uz/', 'sitemap') RETURNING id),
+                     'obey', 'standard', jsonb_build_object(), 'active', 'off', true, 'mstar_uz_website', 'mstar.uz', 'other', 'https://mstar.uz/', 'sitemap') RETURNING id),
                  capture AS (INSERT INTO scfd.captures (id, post_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
                              SELECT gen_random_uuid(), id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1',
                                     sha256('raw'), sha256('content'), 'standard' FROM source RETURNING tableoid)

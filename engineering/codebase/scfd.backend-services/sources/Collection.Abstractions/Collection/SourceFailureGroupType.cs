@@ -3,7 +3,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <summary>Refers to the kind of obstacle that failed a read.</summary>
 public enum SourceFailureGroupType
 {
-    /// <summary>Refers to a refusal: the host, its rules or the source's permission blocks the content.</summary>
+    /// <summary>Refers to a refusal: the host, its rules or the platform blocks the content.</summary>
     Blocker,
 
     /// <summary>Refers to a failed exchange: a connection, a timeout, an error status or an unsafe redirect.</summary>

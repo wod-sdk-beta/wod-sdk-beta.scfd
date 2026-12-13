@@ -12,8 +12,8 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -80,7 +80,7 @@ public sealed class OcharoPostSourceProvisioner
             return Invalid("Select one or more distinct publisher IDs from the Ocharo post source registry.");
 
         var routes = catalog.RegisteredRoutes(includeInstagram || instagramHourly.HasValue, selection, registered)
-            .Where(route => instagramHourly is null || route.Profile.Type == PostSourceType.Instagram).ToArray();
+            .Where(route => instagramHourly is null || route.Profile.PlatformInstanceType == PlatformInstanceType.Instagram).ToArray();
         List<string> skipped = [];
         if (selection is null && records is not null && recordCatalog)
         {
@@ -120,8 +120,8 @@ public sealed class OcharoPostSourceProvisioner
             {
                 string seed = channel.PipelineUrl;
                 var uri = new Uri(seed);
-                bool instagram = profile.Type == PostSourceType.Instagram;
-                bool telegram = profile.Type == PostSourceType.Telegram;
+                bool instagram = profile.PlatformInstanceType == PlatformInstanceType.Instagram;
+                bool telegram = profile.PlatformInstanceType == PlatformInstanceType.Telegram;
 
                 if (!OcharoPostSourceRegistry.TryReadUrl(profile, seed, out Uri address))
                     return Invalid(instagram ? "An Instagram registry channel needs a public publisher profile URL."
@@ -346,10 +346,10 @@ public sealed class OcharoPostSourceProvisioner
         string host = address.IdnHost;
         string account = address.AbsolutePath.Trim('/');
 
-        return profile.Type switch
+        return profile.PlatformInstanceType switch
         {
-            PostSourceType.Telegram => "@" + account,
-            PostSourceType.Instagram => account,
+            PlatformInstanceType.Telegram => "@" + account,
+            PlatformInstanceType.Instagram => account,
             _ => profile.ReadMethod != ContentSourceReadMethod.Feed && host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host,
         };
     }
@@ -365,7 +365,7 @@ public sealed class OcharoPostSourceProvisioner
         Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
         ContentPublisherKey = new OrganizationKey(publisher.Id),
         Name = channel.DisplayName ?? DisplayName(profile, address),
-        PlatformInstanceType = profile.Type.ToPlatformInstanceType(),
+        PlatformInstanceType = profile.PlatformInstanceType,
         Url = address,
         ReadMethod = profile.ReadMethod,
     };
@@ -383,10 +383,10 @@ public sealed class OcharoPostSourceProvisioner
     /// <returns>The source, or none when the registry has not declared it yet.</returns>
     internal static PostSourceModel? FindPostSource(IReadOnlyCollection<PostSourceModel> sources, ContentSourceSpec spec) =>
         sources.FirstOrDefault(item => item.Key == spec.Key.Value)
-        ?? sources.FirstOrDefault(item => item.Type == spec.PlatformInstanceType.ToPostSourceType() && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
+        ?? sources.FirstOrDefault(item => item.PlatformInstanceType == spec.PlatformInstanceType && item.Url?.AbsoluteUri == spec.Url.AbsoluteUri)
         ?? (spec.PlatformInstanceType == PlatformInstanceType.Other
-            ? sources.FirstOrDefault(item => item.Type == PostSourceType.Web && item.ReadMethod == spec.ReadMethod
-                && item.Permission != PostSourcePermission.Restricted && item.Url?.IdnHost == spec.Url.IdnHost)
+            ? sources.FirstOrDefault(item => item.PlatformInstanceType == PlatformInstanceType.Other && item.ReadMethod == spec.ReadMethod
+                && !MarketplaceProvisioner.IsImport(item) && item.Url?.IdnHost == spec.Url.IdnHost)
             : null);
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch

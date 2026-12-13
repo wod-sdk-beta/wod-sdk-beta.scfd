@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -15,9 +16,9 @@ public sealed class PostSourceAddressTests
     {
         Name = "Test source",
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "teplofest_instagram", Type = PostSourceType.Instagram, Url = new Uri("https://www.instagram.com/teplofest/"),
+        Id = Guid.NewGuid(), Key = "teplofest_instagram", PlatformInstanceType = PlatformInstanceType.Instagram, Url = new Uri("https://www.instagram.com/teplofest/"),
         ReadMethod = ContentSourceReadMethod.Api,
-        Permission = default,
+
         IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
@@ -72,7 +73,7 @@ public sealed class PostSourceAddressTests
     {
         var source = Publisher with
         {
-            Key = "example_test_website", Type = PostSourceType.Web, Url = new Uri("https://example.test/"), ReadMethod = ContentSourceReadMethod.Sitemap,
+            Key = "example_test_website", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.test/"), ReadMethod = ContentSourceReadMethod.Sitemap,
         };
         PostSourceAddress.Resolve(source, null)!.HostKey.Should().Be("example.test");
         RunPlanner.IsInScope("http://example.test/path", source, new()).Should().BeTrue();

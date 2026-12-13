@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -90,14 +91,13 @@ public sealed class FakePostSourceOverviewBroker(
                 PostSourceId = source.Id,
                 Name = source.Name,
                 Key = source.Key,
-                Type = source.Type,
+                PlatformInstanceType = source.PlatformInstanceType,
                 Url = source.Url,
                 ReadMethod = source.ReadMethod,
                 CatalogKey = source.CatalogKey,
                 PostPublisherId = source.PostPublisherId,
                 Status = state,
                 PostSourceStatus = source.Status,
-                Permission = source.Permission,
                 LastPostFollowUpCapture = lastPostFollowUpCapture,
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
@@ -339,11 +339,11 @@ public sealed class FakePostSourceOverviewBroker(
         if (pipeline.Status != PipelineStatus.Active || !PostSourceCollectionSelection.CanRead(source))
             return false;
 
-        var generic = source.Type == PostSourceType.Web && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed;
+        var generic = source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod is ContentSourceReadMethod.Sitemap or ContentSourceReadMethod.Page or ContentSourceReadMethod.Feed;
         return stage switch
         {
             WorkType.PostFollowUpCapture => generic,
-            WorkType.PostPreviewCapture => source.Type == PostSourceType.Web && source.ReadMethod == ContentSourceReadMethod.Sitemap && pipeline.Scope.Parameters.Count == 0
+            WorkType.PostPreviewCapture => source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ContentSourceReadMethod.Sitemap && pipeline.Scope.Parameters.Count == 0
                 && (string.IsNullOrWhiteSpace(pipeline.Scope.Url)
                     || string.Equals(pipeline.Scope.Url, $"https://{source.Url.IdnHost}/sitemap.xml", StringComparison.OrdinalIgnoreCase)),
             WorkType.PostContentProcessing => true,

@@ -13,9 +13,10 @@ public sealed class PostModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
+    public string ConnectionString { get; private set; } = null!;
     async Task IAsyncLifetime.InitializeAsync()
     {
-        var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_conformance");
+        var connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();

@@ -16,7 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -37,7 +37,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     /// <inheritdoc />
     public bool CanServe(PostSourceModel source) =>
-        source.Type == PostSourceType.Web && source.Url?.IdnHost is "www.olx.uz" or "olx.uz";
+        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost is "www.olx.uz" or "olx.uz";
 
     /// <inheritdoc />
     public IReadOnlyList<string> OperationKeys => ["resolve-model", "resolve-prompt", "call-model", "validate-result"];

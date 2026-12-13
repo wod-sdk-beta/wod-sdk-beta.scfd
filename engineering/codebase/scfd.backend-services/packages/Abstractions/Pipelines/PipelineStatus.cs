@@ -6,9 +6,6 @@ public enum PipelineStatus
     /// <summary>Suggested, not yet approved or declared.</summary>
     Proposed,
 
-    /// <summary>Waiting for an operator, such as on a restricted source.</summary>
-    PendingApproval,
-
     /// <summary>Scheduled and running.</summary>
     Active,
 

@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Marketplace;
@@ -444,8 +444,8 @@ public sealed class RentalTermsV2Tests
         var source = new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
-            Permission = PostSourcePermission.Open, IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
+            IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };

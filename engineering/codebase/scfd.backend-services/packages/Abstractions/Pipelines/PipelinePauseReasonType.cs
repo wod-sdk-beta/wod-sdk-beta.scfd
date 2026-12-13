@@ -9,9 +9,6 @@ public enum PipelinePauseReasonType
     /// <summary>A hard budget cap stopped it.</summary>
     BudgetHard,
 
-    /// <summary>The source's permission no longer allows it.</summary>
-    Permission,
-
     /// <summary>Its last channel subscriber left and it is not pinned.</summary>
     Idle,
 }

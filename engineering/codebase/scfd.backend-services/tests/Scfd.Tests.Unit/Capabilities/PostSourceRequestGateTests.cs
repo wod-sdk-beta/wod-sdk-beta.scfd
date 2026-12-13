@@ -47,27 +47,6 @@ public sealed class PostSourceRequestGateTests
         repository.Lease.State.MinimumDelayMilliseconds.Should().Be(5000);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Explicit_host_or_operator_denial_blocks_without_reserving_a_request(bool policy)
-    {
-        var repository = new RecordingFetchHostRepository();
-        if (policy) repository.Lease.State.PolicyPermission = "denied";
-        else repository.Lease.State.Permission = "denied";
-
-        await using (var reservation = await PostSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default))
-        {
-            reservation.OutcomeType.Should().Be(FetchOutcomeType.Restricted);
-
-            await reservation.CompleteAsync(FetchOutcomeType.Ok);
-
-            repository.Lease.Saves.Should().Be(0);
-        }
-
-        repository.Lease.IsDisposed.Should().BeTrue();
-    }
-
     [Fact]
     public async Task Existing_retry_after_pause_is_reported_without_waiting_or_reserving()
     {

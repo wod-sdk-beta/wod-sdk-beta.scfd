@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
@@ -43,9 +43,9 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
     public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) =>
         db.PostSources.AnyAsync(source => source.Key == key, cancellationToken);
 
-    /// <summary>Determines whether a source of the type already reads the address.</summary>
-    public Task<bool> IsAddressTakenAsync(PostSourceType type, string url, CancellationToken cancellationToken) =>
-        db.PostSources.AnyAsync(source => source.Type == type && source.Url == url, cancellationToken);
+    /// <summary>Determines whether a source of the platform already reads the address.</summary>
+    public Task<bool> IsAddressTakenAsync(PlatformInstanceType platformInstanceType, string url, CancellationToken cancellationToken) =>
+        db.PostSources.AnyAsync(source => source.PlatformInstanceType == platformInstanceType && source.Url == url, cancellationToken);
 
     /// <summary>Adds the source to the current unit of work.</summary>
     public void Add(PostSourceEntity source) => db.PostSources.Add(source);

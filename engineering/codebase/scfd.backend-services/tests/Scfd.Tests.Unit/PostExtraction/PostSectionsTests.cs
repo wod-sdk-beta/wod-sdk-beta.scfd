@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -15,9 +16,9 @@ public sealed class PostSectionsTests
 
     private static readonly PostSourceModel PostSource = new()
     {
-        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
+        Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Permission = default,
+        Id = Guid.NewGuid(),
         IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,

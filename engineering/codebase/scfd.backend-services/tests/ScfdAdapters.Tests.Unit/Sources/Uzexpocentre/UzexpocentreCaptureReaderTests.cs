@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Unit.Sources.Uzexpocentre;
@@ -219,8 +219,8 @@ public sealed class UzexpocentreCaptureReaderTests
         AdapterDescriptor descriptor = new UzexpocentreSourceAdapter().Describe(new PostSourceModel
         {
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = PostSourceType.Web, Url = new Uri("https://www.uzexpocentre.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
-            Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
+            Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://www.uzexpocentre.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
+            RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "standard", CapabilityPolicy = new(),
             Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         });

@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -81,10 +81,10 @@ public sealed class OcharoPostPublisherRuleTests
         var sources = Value(await registry.ListPostSourcesAsync());
 
         publishers.Select(publisher => publisher.Name).Should().BeEquivalentTo("SANDIQ concept store", "ZANMAKON cultural hub", "Gorod 24 Tashkent");
-        sources.Select(source => (source.Type, source.Url.AbsolutePath.Trim('/'), source.Name)).Should().BeEquivalentTo(
+        sources.Select(source => (source.PlatformInstanceType, source.Url.AbsolutePath.Trim('/'), source.Name)).Should().BeEquivalentTo(
         [
-            (PostSourceType.Instagram, "sandiq_uz", "SANDIQ concept store"), (PostSourceType.Instagram, "zanmakon", "ZANMAKON cultural hub"),
-            (PostSourceType.Instagram, "gorod24_tashkent", "Gorod 24 Tashkent"),
+            (PlatformInstanceType.Instagram, "sandiq_uz", "SANDIQ concept store"), (PlatformInstanceType.Instagram, "zanmakon", "ZANMAKON cultural hub"),
+            (PlatformInstanceType.Instagram, "gorod24_tashkent", "Gorod 24 Tashkent"),
         ]);
         sources.Should().OnlyContain(source => publishers.Any(publisher => publisher.Id == source.PostPublisherId));
         sources.Select(source => source.PostPublisherId).Distinct().Should().HaveCount(3, "each profile is a publisher of its own");
@@ -107,7 +107,7 @@ public sealed class OcharoPostPublisherRuleTests
         var declared = publishers.Should().ContainSingle().Subject;
         declared.Name.Should().Be("CCA Tashkent");
         var source = sources.Should().ContainSingle().Subject;
-        (source.Type, source.Url.AbsolutePath.Trim('/'), source.Name).Should().Be((PostSourceType.Instagram, "cca_tashkent", "CCA Tashkent Instagram"));
+        (source.PlatformInstanceType, source.Url.AbsolutePath.Trim('/'), source.Name).Should().Be((PlatformInstanceType.Instagram, "cca_tashkent", "CCA Tashkent Instagram"));
         source.PostPublisherId.Should().Be(declared.Id);
     }
 
@@ -134,7 +134,7 @@ public sealed class OcharoPostPublisherRuleTests
             .Select(route => $"{route.PostPublisher.Id}/{route.Channel.Id} ({route.Channel.PipelineUrl})"),
     ];
 
-    private static string Describe(PostSourceModel source) => $"{source.Type}/{source.Url.AbsolutePath.Trim('/')}";
+    private static string Describe(PostSourceModel source) => $"{source.PlatformInstanceType}/{source.Url.AbsolutePath.Trim('/')}";
 
     private static OcharoPostSourceProvisioner Provisioner(FakeRegistrationBroker registry) =>
         new(registry, new FakePostSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), registered: EverySource.Ocharo);

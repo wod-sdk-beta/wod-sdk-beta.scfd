@@ -321,6 +321,17 @@ pair; a change takes the next free number. Source readers add no schema.
 - A category row is identified by its member (`087-content-source-category-member-identity`): `ux_content_source_categories_source_external` makes
   (`content_source_key`, `external_key`) unique, and the route constraint stays, so a source can move a member's route and keep the row.
   Its Apply adds the constraint once and stops with a unique violation if a source holds one member twice; its Rollback drops it.
+- Three entity changes (`088-entity-updates`, developer, 2026-12-14). The publisher store takes the entity's name: `scfd.post_publishers` is
+  `scfd.content_publishers`, its primary key, checks, unique indexes and not-null constraints renamed to match (the foreign key
+  `fk_post_sources_post_publisher` stays). A post source's `type` (`post_source_type`) is `platform_instance_type`
+  (`scfd.platform_instance_type`): `web` is `other`, the other eight labels stay. SCFD has no permission for a source, so the migration drops
+  `post_sources.permission`, `host_state.permission`, `host_policies.permission` and the type `post_source_permission`, the pipeline
+  status `pending_approval` and the pause reason `permission` (`ck_pipelines_pause`). Its Apply first moves every `pending_approval`
+  pipeline to `active`, keeps a pipeline paused for `permission` paused for `operator`, and turns off a source whose permission was
+  `denied`: its catalog entry in `scfd.catalog_sources` (every source of that entry stops with it), or, with no catalog key, the source's
+  status becomes `paused`. A restricted source's pipelines run once the migration is applied. Its Rollback restores the schema with
+  every permission `open`; `other` returns as `web`, and what the permissions held, the pipelines' old status and pause reason and the
+  off state stay lost.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

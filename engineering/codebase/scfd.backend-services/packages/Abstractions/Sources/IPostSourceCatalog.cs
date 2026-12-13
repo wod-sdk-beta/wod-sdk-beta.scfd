@@ -1,5 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -61,9 +61,9 @@ public enum CatalogType
 }
 
 /// <summary>Represents a host a catalog entry reads: the type and address its source row carries.</summary>
-/// <param name="Type">The platform the source publishes on.</param>
+/// <param name="PlatformInstanceType">The platform the source publishes on.</param>
 /// <param name="Url">The source's canonical address.</param>
-public sealed record CatalogHost(PostSourceType Type, Uri Url);
+public sealed record CatalogHost(PlatformInstanceType PlatformInstanceType, Uri Url);
 
 /// <summary>Represents the sources one entry covers after its set-up.</summary>
 /// <param name="PostSourceIds">The sources, one per host the set-up created or found.</param>

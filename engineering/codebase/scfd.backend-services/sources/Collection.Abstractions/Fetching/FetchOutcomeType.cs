@@ -13,7 +13,7 @@ public enum FetchOutcomeType
     /// <summary><c>robots.txt</c> disallows the path and the source obeys it.</summary>
     RobotsDisallowed,
 
-    /// <summary>The source's permission does not allow scheduling.</summary>
+    /// <summary>The platform restricts access to the content.</summary>
     Restricted,
 
     /// <summary>A challenge stood in the way; the signal carries its kind, and the host backs off.</summary>

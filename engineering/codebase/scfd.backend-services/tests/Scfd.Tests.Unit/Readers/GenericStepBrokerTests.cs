@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -458,9 +459,9 @@ public sealed class GenericStepBrokerTests
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
         public PostSourceModel PostSource { get; } = new()
         {
-        Key = "test_source", Name = "Test source", ReadMethod = readMethod, Type = PostSourceType.Web, Url = new Uri("https://example.com/"),
+        Key = "test_source", Name = "Test source", ReadMethod = readMethod, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
             PostPublisherId = Guid.CreateVersion7(),
-            Id = Guid.NewGuid(), Permission = default,
+            Id = Guid.NewGuid(),
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,
             StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,

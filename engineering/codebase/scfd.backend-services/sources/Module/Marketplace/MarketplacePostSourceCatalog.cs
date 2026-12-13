@@ -88,6 +88,6 @@ public sealed class MarketplacePostSourceCatalog(IRegistrationBroker registry, M
     {
         var spec = MarketplaceProvisioner.SpecOf(site);
 
-        return new CatalogHost(spec.PlatformInstanceType.ToPostSourceType(), spec.Url);
+        return new CatalogHost(spec.PlatformInstanceType, spec.Url);
     }
 }

@@ -95,7 +95,7 @@ internal sealed partial class ModulePostSourceOverviewBroker(
                 PostSourceId = source.Id,
                 Name = source.Name,
                 Key = source.Key,
-                Type = source.Type,
+                PlatformInstanceType = source.PlatformInstanceType,
                 Url = source.Url,
                 ReadMethod = source.ReadMethod,
                 CatalogKey = source.CatalogKey,
@@ -104,7 +104,6 @@ internal sealed partial class ModulePostSourceOverviewBroker(
                 Status = readable ? PostSourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
                     : source.Status == PostSourceStatus.Paused ? PostSourceCollectionStatus.Idle : PostSourceCollectionStatus.NeedsAttention,
                 PostSourceStatus = source.Status,
-                Permission = source.Permission,
                 LastPostFollowUpCapture = lastPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),

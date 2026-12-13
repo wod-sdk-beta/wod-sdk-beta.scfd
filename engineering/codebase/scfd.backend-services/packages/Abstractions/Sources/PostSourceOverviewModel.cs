@@ -1,5 +1,5 @@
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -16,7 +16,7 @@ public sealed record PostSourceOverviewModel
     public required string Key { get; init; }
 
     /// <summary>Gets the source's type: the platform it publishes on.</summary>
-    public required PostSourceType Type { get; init; }
+    public required PlatformInstanceType PlatformInstanceType { get; init; }
 
     /// <summary>Gets the source's canonical address.</summary>
     public required Uri Url { get; init; }
@@ -38,9 +38,6 @@ public sealed record PostSourceOverviewModel
 
     /// <summary>Gets the source's master availability, independent of its sections' individual pauses.</summary>
     public PostSourceStatus PostSourceStatus { get; init; } = PostSourceStatus.Active;
-
-    /// <summary>Gets the source's fetching permission; enabling the source never changes this permission.</summary>
-    public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;
 
     /// <summary>Gets the newest post-details run across the source's sections, whatever its outcome.</summary>
     public PostSourcePostFollowUpCaptureModel? LastPostFollowUpCapture { get; init; }

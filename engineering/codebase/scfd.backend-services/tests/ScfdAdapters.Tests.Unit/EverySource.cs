@@ -1,6 +1,6 @@
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace ScfdAdapters.Tests.Unit;
 
@@ -10,7 +10,7 @@ internal static class EverySource
     /// <summary>Gets every Ocharo publisher and every channel type.</summary>
     internal static OcharoRegisteredSources Ocharo { get; } = new(
         OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
-        Enum.GetValues<PostSourceType>().ToHashSet());
+        Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     /// <summary>Gets every marketplace site the reviewed profiles declare.</summary>
     internal static MarketplaceRegisteredSites Marketplace { get; } = new(

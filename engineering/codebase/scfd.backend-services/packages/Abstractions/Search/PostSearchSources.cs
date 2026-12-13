@@ -1,5 +1,5 @@
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Search;
 
@@ -13,10 +13,10 @@ public sealed record PostSearchSources(IReadOnlyList<PostSearchSource> PostSourc
 /// <param name="PostPublisherId">The source's publisher UUID.</param>
 /// <param name="Name">The source's name.</param>
 /// <param name="Key">The source's unique key.</param>
-/// <param name="Type">The source's type, such as Instagram or web.</param>
+/// <param name="PlatformInstanceType">The platform the source publishes on, such as Instagram.</param>
 /// <param name="Status">The source's current availability.</param>
 /// <param name="ModelProcessingModeType">The source's model processing policy.</param>
-public sealed record PostSearchSource(Guid Id, Guid PostPublisherId, string Name, string Key, PostSourceType Type, PostSourceStatus Status,
+public sealed record PostSearchSource(Guid Id, Guid PostPublisherId, string Name, string Key, PlatformInstanceType PlatformInstanceType, PostSourceStatus Status,
     ModelProcessingModeType ModelProcessingModeType);
 
 /// <summary>Represents a post publisher available as a search filter.</summary>

@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
@@ -71,7 +71,7 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     /// <inheritdoc />
     public string Key => AdapterKey;
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Instagram
+    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram
         && (InstagramPublishers.IsLegacyDomain(InstagramPublishers.HandleOf(source.Url)) || InstagramPublishers.TryReadPostSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out _));
     /// <inheritdoc />
     public AdapterDescriptor Describe(PostSourceModel source) => new()

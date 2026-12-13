@@ -19,6 +19,7 @@ public sealed class PostClientFixture : IAsyncLifetime
     private WebApiTestHost<Program>? host;
     public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
     public ServiceProvider Services { get; private set; } = null!;
+    public string ConnectionString { get; private set; } = null!;
 
     /// <summary>Gets the in-process host's declarations; a running host has none, so a seeding case skips.</summary>
     public IPostSourceDeclarer Declarer => host is { } inProcess
@@ -37,7 +38,7 @@ public sealed class PostClientFixture : IAsyncLifetime
         }
         else
         {
-            var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_client_conformance");
+            var connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_client_conformance");
             host = new WebApiTestHost<Program>
             {
                 ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>

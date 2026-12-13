@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Reads;
 
 namespace Scfd.Tests.Conformance.Posts;
@@ -19,6 +20,7 @@ public sealed class ModuleScfdReadConformanceTests(PostModuleFixture fixture)
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IScfdReadBroker Broker => scope.ServiceProvider.GetRequiredService<IScfdReadBroker>();
     protected override TimeProvider Clock => fixture.Clock;
+    protected override Task TurnOffCatalogEntryAsync(PostSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 
     public void Dispose() => scope.Dispose();
 }
@@ -32,4 +34,5 @@ public sealed class ClientScfdReadConformanceTests(PostClientFixture fixture)
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IScfdReadBroker Broker => fixture.Services.GetRequiredService<IScfdReadBroker>();
     protected override TimeProvider Clock => fixture.Clock;
+    protected override Task TurnOffCatalogEntryAsync(PostSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 }

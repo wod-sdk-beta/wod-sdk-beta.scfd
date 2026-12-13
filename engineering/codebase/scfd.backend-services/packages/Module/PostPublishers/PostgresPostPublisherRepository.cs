@@ -16,9 +16,9 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
     public Task<ContentPublisherEntity?> FindAsync(OrganizationKey key, string name, CancellationToken cancellationToken)
     {
         var keyText = key.Value;
-        return RelationalQueryableExtensions.FromSql(db.PostPublishers, $"""
+        return RelationalQueryableExtensions.FromSql(db.ContentPublishers, $"""
                 SELECT *
-                FROM scfd.post_publishers
+                FROM scfd.content_publishers
                 WHERE key = {keyText} OR lower(name) = lower({name})
                 ORDER BY (key = {keyText}) DESC
                 LIMIT 1
@@ -40,7 +40,7 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
         var now = time.GetUtcNow();
         var id = Guid.CreateVersion7(now);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO scfd.post_publishers (id, key, name, description, logo_file_id, is_registered, created_at, updated_at)
+            INSERT INTO scfd.content_publishers (id, key, name, description, logo_file_id, is_registered, created_at, updated_at)
             VALUES ({id}, {keyText}, {name}, {description}, {logoFileId}, TRUE, {now}, {now})
             ON CONFLICT DO NOTHING
             """, cancellationToken);
@@ -52,19 +52,19 @@ internal sealed class PostgresPostPublisherRepository(ScfdDbContext db, TimeProv
 
     /// <summary>Determines whether a publisher exists with the given identifier.</summary>
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
-        db.PostPublishers.AnyAsync(publisher => publisher.Id == id, cancellationToken);
+        db.ContentPublishers.AnyAsync(publisher => publisher.Id == id, cancellationToken);
 
     /// <summary>Gets the publisher that holds a key.</summary>
     /// <param name="key">The publisher's key.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher, or none when no publisher holds the key.</returns>
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken) =>
-        db.PostPublishers.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Key == key, cancellationToken);
+        db.ContentPublishers.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Key == key, cancellationToken);
 
     /// <summary>Gets all publishers in case-insensitive display-name order.</summary>
     public async Task<IReadOnlyList<ContentPublisherEntity>> GetAllAsync(CancellationToken cancellationToken)
     {
-        var publishers = await db.PostPublishers.AsNoTracking().ToListAsync(cancellationToken);
+        var publishers = await db.ContentPublishers.AsNoTracking().ToListAsync(cancellationToken);
         return [.. publishers.OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)];
     }
 }

@@ -140,7 +140,7 @@ internal sealed class ModuleRunBroker(
         int changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.GetUtcNow(), cancellationToken);
 
         if (changed == 0)
-            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source permission."));
+            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
 
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }

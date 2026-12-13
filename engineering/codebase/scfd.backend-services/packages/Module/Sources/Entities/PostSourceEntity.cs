@@ -1,6 +1,6 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
@@ -15,7 +15,7 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
     public required string Key { get; set; }
 
     /// <summary>Gets or sets the source's type: the platform it publishes on.</summary>
-    public required PostSourceType Type { get; set; }
+    public required PlatformInstanceType PlatformInstanceType { get; set; }
 
     /// <summary>Gets or sets the source's canonical address.</summary>
     public required string Url { get; set; }
@@ -28,9 +28,6 @@ internal sealed record PostSourceEntity : IEntityWithId<Guid>, ICreatedTimeAudit
 
     /// <summary>Gets or sets the source's publisher identifier.</summary>
     public required Guid PostPublisherId { get; set; }
-
-    /// <summary>Gets or sets the source's collection permission.</summary>
-    public required PostSourcePermission Permission { get; set; }
 
     /// <summary>Gets or sets the source's model processing mode.</summary>
     public required ModelProcessingModeType ModelProcessingModeType { get; set; }

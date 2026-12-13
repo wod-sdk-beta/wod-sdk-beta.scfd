@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Text;
 using AwesomeAssertions;
@@ -105,7 +106,7 @@ public abstract class PostSourceOverviewBrokerConformance
 
         overviews.Select(overview => overview.PostSourceId).Should().Equal(second.Id, context.PostSource.Id);
         overviews[0].Should().Match<PostSourceOverviewModel>(overview => overview.Name == "A Second" && overview.PostPublisherId == publisherId
-            && overview.Key == second.Key && overview.Type == PostSourceType.Web);
+            && overview.Key == second.Key && overview.PlatformInstanceType == PlatformInstanceType.Other);
         var first = overviews[1];
         first.Name.Should().Be(context.PostSource.Url.IdnHost);
         first.PostPublisherId.Should().Be(context.PostSource.PostPublisherId);
@@ -740,7 +741,6 @@ public abstract class PostSourceOverviewBrokerConformance
         var enabled = Single(await Overview.ListOverviewAsync());
 
         enabled.PostSourceStatus.Should().Be(PostSourceStatus.Active);
-        enabled.Permission.Should().Be(context.PostSource.Permission);
         enabled.Status.Should().Be(PostSourceCollectionStatus.Healthy);
         enabled.Sections.Single().Should().Match<PostSourceSectionModel>(section => section.IsCollecting && section.PostFollowUpCaptureType == WorkType.PostFollowUpCapture);
 

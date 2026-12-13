@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -30,9 +30,9 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
     };
 
     /// <inheritdoc />
-    /// <remarks>An import-only source (restricted) has nothing to read, so no generic adapter serves it.</remarks>
-    public bool CanServe(PostSourceModel source) => source.Type == PostSourceType.Web && source.ReadMethod == ReadMethod
-        && source.Permission != PostSourcePermission.Restricted;
+    /// <remarks>An import source has nothing to read, so no generic adapter serves it.</remarks>
+    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ReadMethod
+        && !PostSourceImportConstants.IsImport(source);
 
     /// <inheritdoc />
     public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap

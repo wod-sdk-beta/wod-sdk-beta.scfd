@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -58,6 +59,6 @@ internal sealed class TestCatalog(string key, params CatalogEntry[] entries) : I
     internal static CatalogEntry Entry(string key, string name = "Entry") => new()
     {
         Key = key, Catalog = key.Split('.')[0], Name = name, Type = CatalogType.Events, Channels = 1,
-        Hosts = [new CatalogHost(PostSourceType.Web, new Uri("https://mstar.uz/"))],
+        Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri("https://mstar.uz/"))],
     };
 }

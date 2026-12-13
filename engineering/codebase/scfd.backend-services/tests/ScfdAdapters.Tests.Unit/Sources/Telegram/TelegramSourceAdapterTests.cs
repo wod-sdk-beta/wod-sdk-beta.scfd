@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -18,21 +18,21 @@ public sealed class TelegramSourceAdapterTests
     private static readonly TelegramSourceAdapter Adapter = new();
 
     [Theory]
-    [InlineData(PostSourceType.Telegram, "https://t.me/demo_channel", true)]
-    [InlineData(PostSourceType.Telegram, "https://t.me/Demo_Channel", true)]
-    [InlineData(PostSourceType.Telegram, "https://t.me/abc", false)]
-    [InlineData(PostSourceType.Telegram, "https://t.me/", false)]
-    [InlineData(PostSourceType.Telegram, "https://example.test/demo_channel", false)]
-    [InlineData(PostSourceType.Web, "https://t.me/demo_channel", false)]
-    [InlineData(PostSourceType.Instagram, "https://www.instagram.com/demo_channel/", false)]
-    public void Serves_only_a_telegram_source_at_the_address_of_a_channel(PostSourceType type, string url, bool canServe) =>
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/demo_channel", true)]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/Demo_Channel", true)]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/abc", false)]
+    [InlineData(PlatformInstanceType.Telegram, "https://t.me/", false)]
+    [InlineData(PlatformInstanceType.Telegram, "https://example.test/demo_channel", false)]
+    [InlineData(PlatformInstanceType.Other, "https://t.me/demo_channel", false)]
+    [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/demo_channel/", false)]
+    public void Serves_only_a_telegram_source_at_the_address_of_a_channel(PlatformInstanceType type, string url, bool canServe) =>
         Adapter.CanServe(PostSource(type, url)).Should().Be(canServe);
 
     [Fact]
     public void Every_channel_shares_the_t_me_lane_and_waits_ten_seconds_between_requests()
     {
-        var first = Adapter.Describe(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"));
-        var second = Adapter.Describe(PostSource(PostSourceType.Telegram, "https://t.me/other_channel"));
+        var first = Adapter.Describe(PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
+        var second = Adapter.Describe(PostSource(PlatformInstanceType.Telegram, "https://t.me/other_channel"));
 
         first.SourceUrl.Should().Be("https://t.me/s/demo_channel");
         second.SourceUrl.Should().Be("https://t.me/s/other_channel");
@@ -52,7 +52,7 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(25, 3)]
     public void A_capture_run_never_reads_more_than_three_pages(int? saved, int resolved)
     {
-        var source = PostSource(PostSourceType.Telegram, "https://t.me/demo_channel");
+        var source = PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel");
         var limits = new PipelineLimits { MaxPages = saved, MaxItems = 150 };
 
         Adapter.ResolveRunLimits(source, limits, WorkType.Capture).Should().Be(limits with { MaxPages = resolved });
@@ -80,7 +80,7 @@ public sealed class TelegramSourceAdapterTests
             Parameters = parameter is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [parameter] = "1" },
         };
 
-        var result = Adapter.ValidatePipeline(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"), scope, new() { MaxPages = maxPages, MaxItems = 150 });
+        var result = Adapter.ValidatePipeline(PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"), scope, new() { MaxPages = maxPages, MaxItems = 150 });
 
         result.IsSuccess.Should().Be(valid);
     }
@@ -88,7 +88,7 @@ public sealed class TelegramSourceAdapterTests
     [Fact]
     public void The_console_reads_the_channels_own_preview_as_the_saved_scope()
     {
-        var model = Adapter.DescribeConfiguration(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"));
+        var model = Adapter.DescribeConfiguration(PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
 
         model.ReadinessType.Should().Be(PostSourceReadinessType.Ready);
         model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
@@ -102,9 +102,9 @@ public sealed class TelegramSourceAdapterTests
         using var provider = new ServiceCollection().AddScfdReaders().AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>().BuildServiceProvider();
         var adapters = provider.GetServices<ISourceAdapter>().ToList();
 
-        adapters.Last(adapter => adapter.CanServe(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"))).Key.Should().Be("telegram-preview");
-        adapters.Where(adapter => adapter.CanServe(PostSource(PostSourceType.Telegram, "https://t.me/demo_channel"))).Should().ContainSingle();
-        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.CanServe(PostSource(PostSourceType.Web, "https://t.me/"))).Should().BeEmpty();
+        adapters.Last(adapter => adapter.CanServe(PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))).Key.Should().Be("telegram-preview");
+        adapters.Where(adapter => adapter.CanServe(PostSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))).Should().ContainSingle();
+        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.CanServe(PostSource(PlatformInstanceType.Other, "https://t.me/"))).Should().BeEmpty();
     }
 
     [Theory]
@@ -128,11 +128,11 @@ public sealed class TelegramSourceAdapterTests
         TelegramChannels.TryReadSeed(seed, out _).Should().BeFalse();
     }
 
-    private static PostSourceModel PostSource(PostSourceType type, string url) => new()
+    private static PostSourceModel PostSource(PlatformInstanceType type, string url) => new()
     {
         PostPublisherId = Guid.CreateVersion7(),
-        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", Type = type, Url = new Uri(url), ReadMethod = ContentSourceReadMethod.Page,
-        Permission = PostSourcePermission.Open, RobotsPolicyType = RobotsPolicyType.Obey,
+        Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = type, Url = new Uri(url), ReadMethod = ContentSourceReadMethod.Page,
+        RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
         Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };

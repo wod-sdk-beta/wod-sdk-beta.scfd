@@ -14,7 +14,7 @@ public enum RunAttemptOutcomeType
     /// <summary>Refers to a path <c>robots.txt</c> disallows.</summary>
     RobotsDisallowed,
 
-    /// <summary>Refers to a source whose permission does not allow scheduling.</summary>
+    /// <summary>Refers to content the platform restricts access to.</summary>
     Restricted,
 
     /// <summary>Refers to a challenge in the way.</summary>

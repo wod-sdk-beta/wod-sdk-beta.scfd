@@ -2,7 +2,7 @@ using System.Net;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-/// <summary>Acquires one explicitly configured network route after the host's permission and pause gates.</summary>
+/// <summary>Acquires one explicitly configured network route after the host's pause gate.</summary>
 public interface IFetchTransportFactory
 {
     /// <summary>Acquires a route for one page read, including its robots and approved redirects.</summary>

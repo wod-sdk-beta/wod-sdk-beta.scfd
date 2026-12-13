@@ -75,7 +75,7 @@ internal sealed class WorkClaimer(
               AND w.due_at<=@now AND w.not_before<=@now
               AND (r.status IN ('queued','running') OR (r.status='paused' AND r.type IN ('capture','sweep')
                 AND r.fetch_outcome_type='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
-              AND NOT r.is_cancellation_requested AND p.status='active' AND s.permission IN ('open','granted')
+              AND NOT r.is_cancellation_requested AND p.status='active'
               AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.PostSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)

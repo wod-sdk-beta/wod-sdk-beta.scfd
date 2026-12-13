@@ -11,9 +11,6 @@ public sealed record PostSourceRegistration
     /// <remarks>Registration refuses an undeclared <see cref="ContentSourceSpec.ContentPublisherKey"/>.</remarks>
     public required ContentSourceSpec Spec { get; init; }
 
-    /// <summary>Gets the operator's collecting switch.</summary>
-    public PostSourcePermission Permission { get; init; } = PostSourcePermission.Open;
-
     /// <summary>Gets whether the source is declared paused: its master pause stops every pipeline's collection.</summary>
     public bool IsPaused { get; init; }
 

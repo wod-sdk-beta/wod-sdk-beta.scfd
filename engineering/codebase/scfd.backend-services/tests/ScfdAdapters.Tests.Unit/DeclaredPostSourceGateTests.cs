@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
 
@@ -56,7 +55,7 @@ public sealed class DeclaredPostSourceGateTests
             declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
             declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
             declaration.Spec.ContentPublisherKey.Value.Should().Be(publisher.Key);
-            sources.Should().ContainSingle(source => source.Type == PostSourceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
+            sources.Should().ContainSingle(source => source.PlatformInstanceType == PlatformInstanceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
         }
 
         PassTheGates(declarations.Declared);

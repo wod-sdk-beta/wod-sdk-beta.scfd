@@ -134,7 +134,7 @@ public sealed partial class PostSourceAssetsTests
         DateTimeOffset.Parse(root.GetProperty("generatedAt").GetString()!).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
             .Should().Equal("other_example_test_source", "quiet_example_test_source", "shop_example_test_source");
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("type").GetString()).Should().OnlyContain(type => type == "web");
+        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("type").GetString()).Should().OnlyContain(type => type == "other");
 
         var shopReport = PostSourceOf(root, shop.PostSource);
         shopReport.GetProperty("key").GetString().Should().Be("shop_example_test_source");

@@ -121,7 +121,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   collected source takes the requested model-processing mode. The stored source is the one with the site's source key, else
   the web source at the site's host that is read the same way and is import-only exactly when the site is.
 - An import-only site's source sits at `/import`, so it does not share an address with the collection source of the same host;
-  its permission is restricted, any other site's open.
+  setup tells the two apart by that path.
 - Status reads what setup owns for a profile and writes nothing: a tenant setup has not created answers `NotFound`; a search
   without a pipeline reads as a row with no pipeline.
 - The consumer's `events:read` key is issued or rotated as `keys` asks; setup reports the newest active one, with its secret

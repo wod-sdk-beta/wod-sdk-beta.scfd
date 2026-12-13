@@ -46,7 +46,7 @@ public sealed class ModuleRegistrationStoreTests
 
         results.Should().ContainSingle(result => result is Result<PostPublisherModel>.Success);
         results.Where(result => result is Result<PostPublisherModel>.Failure).Select(result => Error(result)).Should().ContainSingle().Which.Type.Should().Be(AppErrorType.Conflict);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers WHERE lower(name) = 'example'")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_publishers WHERE lower(name) = 'example'")).Should().Be(1);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class ModuleRegistrationStoreTests
 
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain("'EXAMPLE'").And.Contain("'example'").And.Contain("'example_uz'");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_publishers")).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_publishers")).Should().Be(1);
         Value(await declarations.DeclarePostPublisherAsync(spec)).Key.Should().Be("example");
     }
 
@@ -95,7 +95,7 @@ public sealed class ModuleRegistrationStoreTests
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
-        (await host.ScalarAsync<string>($"SELECT type::text || '|' || key || '|' || url FROM scfd.post_sources WHERE id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT platform_instance_type::text || '|' || key || '|' || url FROM scfd.post_sources WHERE id = '{source.Id}'"))
             .Should().Be("you_tube|wowtwo_source|https://www.youtube.com/@wowtwo");
         (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
     }
@@ -110,7 +110,7 @@ public sealed class ModuleRegistrationStoreTests
         }));
         var sourceTime = $"SELECT updated_at FROM scfd.post_sources WHERE id = '{source.Id}'";
         var sourceCreationTime = $"SELECT created_at FROM scfd.post_sources WHERE id = '{source.Id}'";
-        var publisherTime = $"SELECT updated_at FROM scfd.post_publishers WHERE id = '{source.PostPublisherId}'";
+        var publisherTime = $"SELECT updated_at FROM scfd.content_publishers WHERE id = '{source.PostPublisherId}'";
         var declaredAt = host.Clock.GetUtcNow().UtcDateTime;
         (await host.ScalarAsync<DateTime>(sourceCreationTime)).Should().Be(declaredAt);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().Be(declaredAt);
@@ -127,7 +127,7 @@ public sealed class ModuleRegistrationStoreTests
         using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-            (await db.PostPublishers.SingleAsync(row => row.Id == source.PostPublisherId)).Description = "Listings";
+            (await db.ContentPublishers.SingleAsync(row => row.Id == source.PostPublisherId)).Description = "Listings";
             var storedSource = await db.PostSources.SingleAsync(row => row.Id == source.Id);
             storedSource.CreatedAt = host.Clock.GetUtcNow();
             storedSource.Name = "Afisha Uzbekistan";
@@ -150,7 +150,7 @@ public sealed class ModuleRegistrationStoreTests
     }
 
     [Fact]
-    public async Task DeclarePipeline_ShouldStoreScheduleRowsAndPendingState_WhenThePostSourceIsRestricted()
+    public async Task DeclarePipeline_ShouldStoreScheduleRowsAndActiveState_WhenThePostSourceIsDeclared()
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
@@ -158,7 +158,6 @@ public sealed class ModuleRegistrationStoreTests
         var source = Value(await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
         {
             Spec = PostSourceSpecs.Web("afisha.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("afisha.uz") },
-            Permission = PostSourcePermission.Restricted,
         }));
 
         var pipeline = Value(await broker.DeclarePipelineAsync(new PipelineDeclaration
@@ -169,7 +168,7 @@ public sealed class ModuleRegistrationStoreTests
         }));
 
         (await host.ScalarAsync<string>($"SELECT status || '|' || scope_key || '|' || ai_mode_type FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
-            .Should().Be("pending_approval|*|off");
+            .Should().Be("active|*|off");
         (await host.ScalarAsync<string>($"SELECT type || '|' || mode_type || '|' || every_interval::text FROM scfd.schedules WHERE pipeline_id = '{pipeline.Id}'"))
             .Should().Be("post_preview_capture|interval|01:00:00");
     }

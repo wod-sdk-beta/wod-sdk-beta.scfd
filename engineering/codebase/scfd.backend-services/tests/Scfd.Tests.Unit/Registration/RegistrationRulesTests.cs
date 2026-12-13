@@ -411,12 +411,4 @@ public sealed class RegistrationRulesTests
         RegistrationRules.ValidateApiKeyIssue(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }, Now).Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(PostSourcePermission.Open, PipelineStatus.Active)]
-    [InlineData(PostSourcePermission.Granted, PipelineStatus.Active)]
-    [InlineData(PostSourcePermission.Restricted, PipelineStatus.PendingApproval)]
-    public void InitialState_ShouldFollowThePermission_WhenAPipelineIsDeclared(PostSourcePermission permission, PipelineStatus expected)
-    {
-        PipelineRules.InitialState(permission).Should().Be(expected);
-    }
 }
