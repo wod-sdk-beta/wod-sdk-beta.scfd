@@ -6,9 +6,12 @@ using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -242,10 +245,23 @@ public sealed class ContentSourceCategoryStoreTests
     }
 
     private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
-        new(OlxKey, external) { ContentSourceId = OlxId };
+        new(SourceOf(OlxId, OlxKey), external);
 
     private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) =>
-        new(StageKey, external) { ContentSourceId = StageId };
+        new(SourceOf(StageId, StageKey), external);
+
+    private static ContentSourceEntity SourceOf(Guid id, ContentSourceKey key) => new()
+    {
+        Id = id,
+        Key = key,
+        ContentPublisherId = Guid.Empty,
+        ContentPublisherKey = default,
+        Name = key.Value,
+        PlatformInstanceType = PlatformInstanceType.Other,
+        Url = new Uri("https://source.example/"),
+        ReadMethod = ContentSourceReadMethod.Page,
+        IsRegistered = true,
+    };
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     public enum StageExternalType

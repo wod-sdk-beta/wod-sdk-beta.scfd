@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
@@ -16,14 +17,15 @@ public sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCateg
     }
 
     /// <summary>Creates the row of a source's member, holding the route its enum declares.</summary>
-    /// <param name="source">The key of the member's source.</param>
+    /// <param name="source">The member's source; the row takes its identifier and key, and leaves the navigation unset.</param>
     /// <param name="external">The source's external member.</param>
     /// <exception cref="ArgumentException">The member declares no route.</exception>
     [SetsRequiredMembers]
-    public ContentSourceCategoryEntity(ContentSourceKey source, TExternal external)
+    public ContentSourceCategoryEntity(ContentSourceEntity source, TExternal external)
     {
         Id = Guid.CreateVersion7();
-        ContentSourceKey = source;
+        ContentSourceId = source.Id;
+        ContentSourceKey = source.Key;
         External = external;
         Route = EnumRoutes<TExternal>.RouteOf(external)
             ?? throw new ArgumentException($"{typeof(TExternal).Name}.{external} declares no route.", nameof(external));
