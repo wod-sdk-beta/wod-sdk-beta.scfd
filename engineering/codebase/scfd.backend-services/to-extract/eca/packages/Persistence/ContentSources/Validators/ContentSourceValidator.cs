@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.Validators;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Platforms.ReadMethods;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Validators;
 
@@ -36,10 +37,14 @@ internal sealed class ContentSourceValidator : AbstractValidator<ContentSourceEn
 
         RuleFor(source => source.Url)
             .NotNull()
-            .Must(url => url.IsAbsoluteUri && url.AbsoluteUri.Length <= ContentSourceConstants.MaxUrlLength)
-            .WithMessage($"'Url' must be an absolute address of at most {ContentSourceConstants.MaxUrlLength} characters.");
+            .Must(url => url.IsAbsoluteUri && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+                && url.Host.Length > 0 && url.UserInfo.Length == 0 && !url.AbsoluteUri.Contains('#')
+                && url.AbsoluteUri.Length <= ContentSourceConstants.MaxUrlLength)
+            .WithMessage($"Supply an HTTP or HTTPS address without credentials or a fragment, up to {ContentSourceConstants.MaxUrlLength} characters.");
 
         RuleFor(source => source.ReadMethod)
-            .IsInEnum();
+            .IsInEnum()
+            .Must((source, method) => !Enum.IsDefined(source.PlatformInstanceType) || PlatformReadMethods.Of(source.PlatformInstanceType).Contains(method))
+            .WithMessage("Supply a read method the platform supports.");
     }
 }

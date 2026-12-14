@@ -4,8 +4,9 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
 
-/// <summary>Accesses content publishers.</summary>
-public interface IContentPublisherRepository : IRepository<ContentPublisherEntity, Guid>
+/// <summary>Accesses content publishers. Deregistration keeps the row and its identity.</summary>
+public interface IContentPublisherRepository : IReadRepository<ContentPublisherEntity, Guid>,
+    ICreateRepository<ContentPublisherEntity>, IUpdateRepository<ContentPublisherEntity>
 {
     /// <summary>Gets the publisher that holds a key.</summary>
     /// <param name="key">The publisher's key.</param>

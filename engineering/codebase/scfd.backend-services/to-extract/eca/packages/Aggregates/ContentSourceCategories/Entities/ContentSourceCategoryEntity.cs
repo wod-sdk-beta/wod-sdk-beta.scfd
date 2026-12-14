@@ -9,19 +9,24 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 public abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
-    public required Guid Id { get; set; }
+    public required Guid Id { get; init; }
 
-    /// <summary>Gets or sets the identifier of the category's source.</summary>
-    public required Guid ContentSourceId { get; set; }
+    /// <summary>Gets the identifier of the category's source.</summary>
+    public required Guid ContentSourceId { get; init; }
 
-    /// <summary>Gets or sets the key of the category's source, which tells the row's closed type.</summary>
-    public required ContentSourceKey ContentSourceKey { get; set; }
+    /// <summary>Gets the key of the category's source, which tells the row's closed type.</summary>
+    public required ContentSourceKey ContentSourceKey { get; init; }
 
     /// <summary>Gets or sets the category's source.</summary>
     public ContentSourceEntity? ContentSource { get; set; }
 
     /// <summary>Gets or sets the category's current route, which its source may move; the member keeps the row.</summary>
     public required string Route { get; set; }
+
+    /// <summary>Checks whether another row names the same external member of the same source.</summary>
+    /// <param name="other">The candidate row.</param>
+    /// <returns>Whether the source and member agree.</returns>
+    public abstract bool HasSameMember(ContentSourceCategoryEntity other);
 
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }

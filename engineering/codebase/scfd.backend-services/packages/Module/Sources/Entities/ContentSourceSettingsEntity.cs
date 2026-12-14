@@ -8,10 +8,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 internal sealed record ContentSourceSettingsEntity : IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
-    public required Guid Id { get; set; }
+    public required Guid Id { get; init; }
 
-    /// <summary>Gets or sets the id of the content source the settings belong to.</summary>
-    public required Guid ContentSourceId { get; set; }
+    /// <summary>Gets the id of the content source the settings belong to.</summary>
+    public required Guid ContentSourceId { get; init; }
 
     /// <summary>Gets or sets the content source the settings belong to.</summary>
     public ContentSourceEntity? ContentSource { get; set; }

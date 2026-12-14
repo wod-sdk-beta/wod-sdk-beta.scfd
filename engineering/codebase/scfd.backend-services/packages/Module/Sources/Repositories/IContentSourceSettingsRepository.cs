@@ -4,7 +4,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 /// <summary>Accesses content source settings, one row per content source, each with its content source.</summary>
-internal interface IContentSourceSettingsRepository : IRepository<ContentSourceSettingsEntity, Guid>
+internal interface IContentSourceSettingsRepository : IReadRepository<ContentSourceSettingsEntity, Guid>,
+    ICreateRepository<ContentSourceSettingsEntity>, IUpdateRepository<ContentSourceSettingsEntity>
 {
     /// <summary>Gets the settings of a content source.</summary>
     /// <param name="contentSourceId">The content source's identifier.</param>

@@ -1,14 +1,40 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Integration.Repositories;
 
 /// <summary>The content source settings repository over the module's store: reads by source, validated writes.</summary>
 public sealed class ContentSourceSettingsRepositoryTests
 {
+    [Fact]
+    public async Task UpdateAsync_ShouldChangeOnlySettingsAndKeepTheSourceLink()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        var other = await host.SeedSourceAsync(new("other_source"));
+        await using var scope = host.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
+        repository.Should().NotBeAssignableTo<IWriteRepository<ContentSourceSettingsEntity, Guid>>();
+        (await repository.CreateAsync(RepositoryRows.Settings(source))).IsSuccess.Should().BeTrue();
+        var settings = (await repository.GetByContentSourceIdAsync(source.Id))!;
+        (await repository.UpdateAsync(settings with { ContentSourceId = other.Id })).Should().BeOfType<Result.Failure>();
+        settings.ContentSource!.Name = "Unintended source edit";
+        settings.ModelProcessingModeType = ModelProcessingModeType.Manual;
+
+        (await repository.UpdateAsync(settings)).IsSuccess.Should().BeTrue();
+
+        var saved = (await repository.GetByIdAsync(settings.Id))!;
+        saved.ContentSourceId.Should().Be(source.Id);
+        saved.ContentSource!.Name.Should().Be(source.Name);
+        saved.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+    }
+
     [Fact]
     public async Task GetByContentSourceIdAsync_ShouldReadTheCreatedSettingsWithTheirSource()
     {

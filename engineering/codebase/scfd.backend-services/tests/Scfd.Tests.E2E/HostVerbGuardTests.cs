@@ -54,7 +54,7 @@ public sealed class HostVerbGuardTests
     [Theory]
     [InlineData("")]
     [InlineData("--environment=Development")]
-    [InlineData("urls=http://127.0.0.1:0")]
+    [InlineData("--urls=http://127.0.0.1:0")]
     public async Task No_argument_or_a_host_setting_first_still_serves(string commandLine)
     {
         string[] args = commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -62,6 +62,17 @@ public sealed class HostVerbGuardTests
         Func<Task> boot = () => Run(args);
 
         await boot.Should().ThrowAsync<ServedException>("the guard hands a host setting, or no argument, to the serving boot");
+    }
+
+    [Fact]
+    public async Task A_bare_configuration_override_is_refused_before_the_host_is_built()
+    {
+        var run = await Run(["urls=http://127.0.0.1:0"]);
+
+        run.Exit.Should().Be(2);
+        run.IsBuilt.Should().BeFalse();
+        run.Error.Should().Contain("--Key=value");
+        run.Output.Should().BeEmpty();
     }
 
     [Theory]

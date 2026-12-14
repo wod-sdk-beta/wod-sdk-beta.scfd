@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
+using WoD.Sdk.Beta.Be.Eca.Repositories;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
@@ -10,17 +11,25 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
 /// <param name="context">The consumer's context, which maps the publishers.</param>
 /// <param name="validator">The publisher's validator, which guards every create and update.</param>
 internal sealed class EfContentPublisherRepository(DbContext context, IValidator<ContentPublisherEntity> validator)
-    : EfRepository<ContentPublisherEntity, Guid>(context, validator), IContentPublisherRepository
+    : EfContentRepository<ContentPublisherEntity>(context, validator), IContentPublisherRepository
 {
     /// <inheritdoc />
-    public override async Task<ContentPublisherEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Id == id, cancellationToken);
-
-    /// <inheritdoc />
-    public override async Task<IReadOnlyList<ContentPublisherEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().ToListAsync(cancellationToken);
-
-    /// <inheritdoc />
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Set.AsNoTracking().SingleOrDefaultAsync(publisher => publisher.Key == key, cancellationToken);
+        Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result> UpdateAsync(ContentPublisherEntity entity, CancellationToken cancellationToken = default) =>
+        ApplyAsync([entity], cancellationToken);
+
+    protected override string? ChangedIdentity(ContentPublisherEntity stored, ContentPublisherEntity candidate) =>
+        stored.Key != candidate.Key ? nameof(candidate.Key) : null;
+
+    protected override void ApplyChanges(ContentPublisherEntity stored, ContentPublisherEntity candidate)
+    {
+        stored.Name = candidate.Name;
+        stored.Description = candidate.Description;
+        stored.LogoFileId = candidate.LogoFileId;
+        stored.IsRegistered = candidate.IsRegistered;
+        stored.UpdatedAt = candidate.UpdatedAt;
+    }
 }

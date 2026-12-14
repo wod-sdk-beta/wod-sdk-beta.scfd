@@ -25,7 +25,7 @@ internal sealed class ContentPublisherValidator : AbstractValidator<ContentPubli
             .MaximumLength(ContentPublisherConstants.MaxNameLength);
 
         RuleFor(publisher => publisher.Description)
-            .NotNull()
+            .NotEmpty()
             .MaximumLength(ContentPublisherConstants.MaxDescriptionLength);
 
         RuleFor(publisher => publisher.LogoFileId)

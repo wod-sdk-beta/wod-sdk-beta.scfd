@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
+using WoD.Sdk.Beta.Be.Eca.Repositories;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
@@ -10,17 +11,28 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 /// <param name="context">The module's context.</param>
 /// <param name="validator">The settings' validator, which guards every create and update.</param>
 internal sealed class EfContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
-    : EfRepository<ContentSourceSettingsEntity, Guid>(context, validator), IContentSourceSettingsRepository
+    : EfContentRepository<ContentSourceSettingsEntity>(context, validator), IContentSourceSettingsRepository
 {
     /// <inheritdoc />
-    public override async Task<ContentSourceSettingsEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().SingleOrDefaultAsync(settings => settings.Id == id, cancellationToken);
-
-    /// <inheritdoc />
-    public override async Task<IReadOnlyList<ContentSourceSettingsEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().ToListAsync(cancellationToken);
-
-    /// <inheritdoc />
     public Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        Set.AsNoTracking().SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
+        Rows.SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result> UpdateAsync(ContentSourceSettingsEntity entity, CancellationToken cancellationToken = default) =>
+        ApplyAsync([entity], cancellationToken);
+
+    protected override string? ChangedIdentity(ContentSourceSettingsEntity stored, ContentSourceSettingsEntity candidate) =>
+        stored.ContentSourceId != candidate.ContentSourceId ? nameof(candidate.ContentSourceId) : null;
+
+    protected override void ApplyChanges(ContentSourceSettingsEntity stored, ContentSourceSettingsEntity candidate)
+    {
+        stored.ModelProcessingModeType = candidate.ModelProcessingModeType;
+        stored.RobotsPolicyType = candidate.RobotsPolicyType;
+        stored.RetentionClass = candidate.RetentionClass;
+        stored.CapabilityPolicy = candidate.CapabilityPolicy;
+        stored.CatalogKey = candidate.CatalogKey;
+        stored.Status = candidate.Status;
+        stored.StateSince = candidate.StateSince;
+        stored.UpdatedAt = candidate.UpdatedAt;
+    }
 }

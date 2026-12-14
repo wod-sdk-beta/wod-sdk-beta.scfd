@@ -13,16 +13,16 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 public sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<ContentSourceKey>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
-    public required Guid Id { get; set; }
+    public required Guid Id { get; init; }
 
     /// <inheritdoc />
-    public required ContentSourceKey Key { get; set; }
+    public required ContentSourceKey Key { get; init; }
 
-    /// <summary>Gets or sets the identifier of the publisher that runs the source.</summary>
-    public required Guid ContentPublisherId { get; set; }
+    /// <summary>Gets the identifier of the publisher that runs the source.</summary>
+    public required Guid ContentPublisherId { get; init; }
 
-    /// <summary>Gets or sets the key of the publisher that runs the source.</summary>
-    public required OrganizationKey ContentPublisherKey { get; set; }
+    /// <summary>Gets the key of the publisher that runs the source.</summary>
+    public required OrganizationKey ContentPublisherKey { get; init; }
 
     /// <summary>Gets or sets the publisher that runs the source.</summary>
     public ContentPublisherEntity? ContentPublisher { get; set; }
@@ -30,11 +30,11 @@ public sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<ContentS
     /// <summary>Gets or sets the source's name.</summary>
     public required string Name { get; set; }
 
-    /// <summary>Gets or sets the platform the source publishes on; <c>Other</c> is any website.</summary>
-    public required PlatformInstanceType PlatformInstanceType { get; set; }
+    /// <summary>Gets the platform the source publishes on; <c>Other</c> is any website.</summary>
+    public required PlatformInstanceType PlatformInstanceType { get; init; }
 
-    /// <summary>Gets or sets the address the source is read from.</summary>
-    public required Uri Url { get; set; }
+    /// <summary>Gets the address the source is read from.</summary>
+    public required Uri Url { get; init; }
 
     /// <summary>Gets or sets the way the source is read.</summary>
     public required ContentSourceReadMethod ReadMethod { get; set; }

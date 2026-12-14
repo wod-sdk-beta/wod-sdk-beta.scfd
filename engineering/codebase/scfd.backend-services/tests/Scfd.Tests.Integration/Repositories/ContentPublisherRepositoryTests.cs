@@ -1,14 +1,86 @@
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace Scfd.Tests.Integration.Repositories;
 
 /// <summary>The content publisher repository over the module's store: reads by key, validated writes.</summary>
 public sealed class ContentPublisherRepositoryTests
+    : ContentRepositoryConformance<IContentPublisherRepository, ContentPublisherEntity>
 {
+    /// <inheritdoc />
+    protected override async Task WithRowsAsync(Func<IContentPublisherRepository, ContentPublisherEntity, ContentPublisherEntity, Task> check)
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var valid = RepositoryRows.Publisher("repository_publisher");
+        var invalid = RepositoryRows.Publisher("repository_other") with { LogoFileId = Guid.Empty };
+        await using var scope = host.Services.CreateAsyncScope();
+        await check(scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>(), valid, invalid);
+    }
+
+    [Fact]
+    public async Task RejectedEdit_ShouldStayRejectedWhenTheSameScopeSavesAnotherRow()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        var publisher = RepositoryRows.Publisher("original");
+        var logo = publisher.LogoFileId;
+        (await repository.CreateAsync(publisher)).IsSuccess.Should().BeTrue();
+
+        publisher.LogoFileId = Guid.Empty;
+        (await repository.UpdateAsync(publisher)).Should().BeOfType<Result.Failure>();
+        (await repository.CreateAsync(RepositoryRows.Publisher("second"))).IsSuccess.Should().BeTrue();
+
+        var stored = (await host.RunAsync<IContentPublisherRepository, ContentPublisherEntity?>(r => r.GetByIdAsync(publisher.Id)))!;
+        stored.LogoFileId.Should().Be(logo);
+        var renamed = stored with { Key = RepositoryRows.Publisher("different").Key };
+        (await repository.UpdateAsync(renamed)).Should().BeOfType<Result.Failure>();
+        (await repository.UpdateAsync(stored with { IsRegistered = false, Name = "Renamed" })).IsSuccess.Should().BeTrue();
+        var retired = (await repository.GetByKeyAsync(stored.Key))!;
+        retired.Id.Should().Be(stored.Id);
+        retired.Name.Should().Be("Renamed");
+        retired.IsRegistered.Should().BeFalse();
+        (await repository.UpdateAsync(retired with { IsRegistered = true })).IsSuccess.Should().BeTrue();
+        (await repository.GetByIdAsync(stored.Id))!.IsRegistered.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ShouldReapplyTheSameChangeInTheSameScopeAfterRollback()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        var publisher = RepositoryRows.Publisher("original");
+        (await repository.CreateAsync(publisher)).IsSuccess.Should().BeTrue();
+        var retired = publisher with { IsRegistered = false };
+        await using (var transaction = await context.Database.BeginTransactionAsync())
+        {
+            (await repository.UpdateAsync(retired)).IsSuccess.Should().BeTrue();
+            await transaction.RollbackAsync();
+        }
+
+        (await repository.GetByIdAsync(publisher.Id))!.IsRegistered.Should().BeTrue();
+        (await repository.UpdateAsync(retired)).IsSuccess.Should().BeTrue();
+        (await repository.GetByIdAsync(publisher.Id))!.IsRegistered.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldReturnValidationBeforeSqlForBlankDescriptions()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var blank = RepositoryRows.Publisher("blank") with { Description = "   " };
+        var result = await host.RunAsync<IContentPublisherRepository, Result<ContentPublisherEntity>>(r => r.CreateAsync(blank));
+        result.Should().BeOfType<Result<ContentPublisherEntity>.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(blank.Description));
+    }
+
     [Fact]
     public async Task GetByKeyAsync_ShouldReadTheCreatedPublisher()
     {
@@ -34,19 +106,6 @@ public sealed class ContentPublisherRepositoryTests
 
         result.Should().BeOfType<Result<ContentPublisherEntity>.Failure>().Which.Error.Should().BeOfType<ValidationError>();
         (await host.RunAsync<IContentPublisherRepository, ContentPublisherEntity?>(publishers => publishers.GetByKeyAsync(publisher.Key))).Should().BeNull();
-    }
-
-    [Fact]
-    public async Task CreateRangeAsync_ShouldWriteNothing_WhenOnePublisherIsInvalid()
-    {
-        await using var host = await RepositoryHost.StartAsync();
-        var valid = RepositoryRows.Publisher("repository_publisher");
-        var invalid = RepositoryRows.Publisher("repository_other") with { LogoFileId = Guid.Empty };
-
-        var result = await host.RunAsync<IContentPublisherRepository, Result>(publishers => publishers.CreateRangeAsync([valid, invalid]));
-
-        result.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>();
-        (await host.RunAsync<IContentPublisherRepository, ContentPublisherEntity?>(publishers => publishers.GetByKeyAsync(valid.Key))).Should().BeNull();
     }
 
     [Fact]

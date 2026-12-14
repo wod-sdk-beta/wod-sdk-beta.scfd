@@ -17,7 +17,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 namespace Eca.Registration.Tests.Unit;
 
 /// <summary>Holds rows in a list and counts the writes.</summary>
-internal abstract class MemoryRepository<T> : IRepository<T, Guid>
+internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateRepository<T>
     where T : class, IEntityWithId<Guid>
 {
     public List<T> Rows { get; } = [];
@@ -52,10 +52,6 @@ internal abstract class MemoryRepository<T> : IRepository<T, Guid>
         Writes++;
         return Task.FromResult(Result.Ok());
     }
-
-    public Task<Result> DeleteAsync(T entity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    public Task<Result<bool>> DeleteByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }
 
 internal sealed class MemoryContentPublisherRepository : MemoryRepository<ContentPublisherEntity>, IContentPublisherRepository
@@ -70,13 +66,15 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
         Task.FromResult(Rows.SingleOrDefault(row => row.Key == key));
 
     public Task<IReadOnlyList<ContentSourceEntity>> GetByPublisherIdAsync(Guid contentPublisherId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContentSourceEntity>>([.. Rows.Where(row => row.ContentPublisherId == contentPublisherId)]);
+        Task.FromResult<IReadOnlyList<ContentSourceEntity>>([.. Rows.Where(row => row.ContentPublisherId == contentPublisherId)
+            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)]);
 }
 
 internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<ContentSourceCategoryEntity>, IContentSourceCategoryRepository
 {
     public Task<IReadOnlyList<ContentSourceCategoryEntity>> GetBySourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContentSourceCategoryEntity>>([.. Rows.Where(row => row.ContentSourceId == contentSourceId)]);
+        Task.FromResult<IReadOnlyList<ContentSourceCategoryEntity>>([.. Rows.Where(row => row.ContentSourceId == contentSourceId)
+            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)]);
 
     public async Task<Result> UpdateRangeAsync(IEnumerable<ContentSourceCategoryEntity> categories, CancellationToken cancellationToken = default)
     {

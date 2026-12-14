@@ -4,8 +4,9 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
 
-/// <summary>Accesses content sources.</summary>
-public interface IContentSourceRepository : IRepository<ContentSourceEntity, Guid>
+/// <summary>Accesses content sources. Deregistration keeps the row and its identity.</summary>
+public interface IContentSourceRepository : IReadRepository<ContentSourceEntity, Guid>,
+    ICreateRepository<ContentSourceEntity>, IUpdateRepository<ContentSourceEntity>
 {
     /// <summary>Gets the source that holds a key.</summary>
     /// <param name="key">The source's key.</param>

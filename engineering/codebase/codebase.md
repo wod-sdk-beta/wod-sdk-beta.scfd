@@ -122,8 +122,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     full without a key), `.well-known`, the API's JSON 404 and the console's fallback; they wait for the security lane's
     decision; an entry is dropped once it is made, and none is added without one.
 - `HostVerbGuardTests`: a first word that names no verb exits 2 with the verb list and builds no host; `help` lists the
-  verbs; a host setting or no argument still serves; a host verb's store error exits 1 with one line; a cancelled verb exits
-  130.
+  verbs. A setting such as `--urls=http://127.0.0.1:0` or no argument starts the host. A bare `urls=...` exits 2
+  before boot. A host verb's store error exits 1 with one line. A cancelled verb exits 130.
 - `RequestSizeLimitTests` boots Kestrel because the in-memory test server enforces no body limit; `POST api/posts/captures`
   declares no limit yet, so it has no case.
   - Kestrel refuses an over-limit body with 413, but the API's error handler answers 500 Unexpected until core maps

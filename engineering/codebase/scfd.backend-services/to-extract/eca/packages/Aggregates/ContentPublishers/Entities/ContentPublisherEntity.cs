@@ -9,10 +9,10 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 public sealed record ContentPublisherEntity : IEntityWithId<Guid>, IHasKey<OrganizationKey>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     /// <inheritdoc />
-    public required Guid Id { get; set; }
+    public required Guid Id { get; init; }
 
     /// <inheritdoc />
-    public required OrganizationKey Key { get; set; }
+    public required OrganizationKey Key { get; init; }
 
     /// <summary>Gets or sets the publisher's name.</summary>
     public required string Name { get; set; }

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
-using WoD.Sdk.Beta.Be.Data.Extensions;
+using WoD.Sdk.Beta.Be.Eca.Repositories;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
@@ -11,32 +11,51 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Repositories;
 /// <param name="context">The consumer's context, which maps the category root and each source's closed type.</param>
 /// <param name="validator">The category's validator, which guards every create and update.</param>
 internal sealed class EfContentSourceCategoryRepository(DbContext context, IValidator<ContentSourceCategoryEntity> validator)
-    : EfRepository<ContentSourceCategoryEntity, Guid>(context, validator), IContentSourceCategoryRepository
+    : EfContentRepository<ContentSourceCategoryEntity>(context, validator), IContentSourceCategoryRepository
 {
-    /// <inheritdoc />
-    public override async Task<ContentSourceCategoryEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().SingleOrDefaultAsync(category => category.Id == id, cancellationToken);
+    private readonly Dictionary<Type, ContentSourceKey> sources = context.Model.FindEntityType(typeof(ContentSourceCategoryEntity))?
+        .GetDerivedTypes().ToDictionary(type => type.ClrType, type => (ContentSourceKey)type.GetDiscriminatorValue()!) ?? [];
 
-    /// <inheritdoc />
-    public override async Task<IReadOnlyList<ContentSourceCategoryEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().ToListAsync(cancellationToken);
+    protected override bool IsMapped => sources.Count > 0;
+
+    protected override IQueryable<ContentSourceCategoryEntity> Rows
+    {
+        get
+        {
+            ContentSourceKey[] keys = [.. sources.Values];
+            return base.Rows.Where(row => keys.Contains(row.ContentSourceKey));
+        }
+    }
+
+    protected override bool Maps(ContentSourceCategoryEntity row) =>
+        sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContentSourceCategoryEntity>> GetBySourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        await Set.AsNoTracking().Where(category => category.ContentSourceId == contentSourceId).OrderBy(category => category.Id).ToListAsync(cancellationToken);
+        IsMapped
+            ? await Rows.Where(row => row.ContentSourceId == contentSourceId)
+                .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken)
+            : [];
 
     /// <inheritdoc />
-    public async Task<Result> UpdateRangeAsync(IEnumerable<ContentSourceCategoryEntity> categories, CancellationToken cancellationToken = default)
+    public Task<Result> UpdateRangeAsync(IEnumerable<ContentSourceCategoryEntity> categories, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(categories);
-        var batch = categories as IReadOnlyList<ContentSourceCategoryEntity> ?? [.. categories];
-        if (Validator.ValidateEach(batch) is { } invalid)
-            return Result.Fail(invalid);
+        return ApplyAsync(categories as IReadOnlyList<ContentSourceCategoryEntity> ?? [.. categories], cancellationToken);
+    }
 
-        foreach (var category in batch.Where(category => Context.Entry(category).State == EntityState.Detached))
-            Set.Update(category);
+    protected override string? ChangedIdentity(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity candidate)
+    {
+        if (stored.ContentSourceId != candidate.ContentSourceId)
+            return nameof(candidate.ContentSourceId);
+        if (stored.ContentSourceKey != candidate.ContentSourceKey)
+            return nameof(candidate.ContentSourceKey);
+        return stored.HasSameMember(candidate) ? null : "External";
+    }
 
-        await Context.SaveChangesAsync(cancellationToken);
-        return Result.Ok();
+    protected override void ApplyChanges(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity candidate)
+    {
+        stored.Route = candidate.Route;
+        stored.UpdatedAt = candidate.UpdatedAt;
     }
 }

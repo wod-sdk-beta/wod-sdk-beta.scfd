@@ -31,6 +31,12 @@ public sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCateg
             ?? throw new ArgumentException($"{typeof(TExternal).Name}.{external} declares no route.", nameof(external));
     }
 
-    /// <summary>Gets or sets the external member, which identifies the row within its source.</summary>
-    public required TExternal External { get; set; }
+    /// <summary>Gets the external member, which identifies the row within its source.</summary>
+    public TExternal External { get; private init; }
+
+    /// <inheritdoc />
+    public override bool HasSameMember(ContentSourceCategoryEntity other) =>
+        other is ContentSourceCategoryEntity<TExternal> candidate
+        && ContentSourceId == candidate.ContentSourceId && ContentSourceKey == candidate.ContentSourceKey
+        && EqualityComparer<TExternal>.Default.Equals(External, candidate.External);
 }

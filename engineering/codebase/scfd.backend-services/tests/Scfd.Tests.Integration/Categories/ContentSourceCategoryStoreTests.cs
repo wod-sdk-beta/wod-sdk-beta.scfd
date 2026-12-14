@@ -6,11 +6,14 @@ using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -236,12 +239,44 @@ public sealed class ContentSourceCategoryStoreTests
     }
 
     [Fact]
+    public async Task Repository_ShouldFilterAllReadsAndRejectWritesOutsideTheComposedSources()
+    {
+        await using var host = await CategoryHost.StartAsync(composeStage: false);
+        var olx = Olx(OlxExternalCategoryType.RealEstateApartmentsSale);
+        await host.SaveAsync(db => db.Add(olx));
+        await host.InsertCategoryAsync("stage_source", "concerts", "/concerts/");
+        var otherId = await host.ScalarAsync<Guid>("SELECT id FROM scfd.content_source_categories WHERE content_source_key = 'stage_source'");
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
+        (await repository.GetAllAsync()).Should().ContainSingle().Which.Id.Should().Be(olx.Id);
+        (await repository.CountAsync()).Should().Be(1);
+        (await repository.ExistsAsync(otherId)).Should().BeFalse();
+        (await repository.GetByIdAsync(otherId)).Should().BeNull();
+        (await repository.GetBySourceIdAsync(StageId)).Should().BeEmpty();
+        var other = Staged(StageExternalType.Theatre);
+        (await repository.CreateAsync(other)).Should().BeOfType<Result<ContentSourceCategoryEntity>.Failure>();
+        (await repository.UpdateRangeAsync([other with { Id = otherId }])).Should().BeOfType<Result.Failure>();
+        (await host.RowsAsync()).Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task Model_ShouldHoldNoCategoryEntity_WhenTheHostComposesNoSource()
     {
         await using var host = await ModuleHost.StartAsync();
         await using var scope = host.Services.CreateAsyncScope();
 
         scope.ServiceProvider.GetRequiredService<ScfdDbContext>().Model.FindEntityType(typeof(ContentSourceCategoryEntity)).Should().BeNull();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
+        (await repository.GetAllAsync()).Should().BeEmpty();
+        (await repository.GetBySourceIdAsync(StageId)).Should().BeEmpty();
+        (await repository.GetByIdAsync(Guid.NewGuid())).Should().BeNull();
+        (await repository.CountAsync()).Should().Be(0);
+        (await repository.ExistsAsync(Guid.NewGuid())).Should().BeFalse();
+        (await repository.CreateRangeAsync([])).IsSuccess.Should().BeTrue();
+        (await repository.UpdateRangeAsync([])).IsSuccess.Should().BeTrue();
+        var attempt = await repository.CreateRangeAsync([Staged(StageExternalType.Concerts)]);
+        attempt.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>();
     }
 
     private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
