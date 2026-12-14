@@ -359,6 +359,9 @@ pair; a change takes the next free number. Source readers add no schema.
     match clauses `postSources` and `no-post-source` become `contentSources` and `no-content-source`. Its rollback
     turns every such content key back, rows written since 090 included.
   - Rollback restores 089's schema exactly; the settings rows lose their own id.
+- `091-category-route-transfers` checks unique routes per source at commit. A swap or a transfer to a
+  new member can complete in one transaction. The source and member pair remains immediately unique.
+  Rollback restores the immediate route check and keeps the rows.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

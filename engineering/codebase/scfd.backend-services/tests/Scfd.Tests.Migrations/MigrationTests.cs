@@ -2687,6 +2687,21 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(89));
     }
 
+    [Fact]
+    public async Task CategoryRoutes_ShouldBeDeferredOnlyAfter091_AndMemberIdentityShouldStayImmediate()
+    {
+        const string route = "ux_content_source_categories_source_route";
+        const string member = "ux_content_source_categories_source_external";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route) DEFERRABLE INITIALLY DEFERRED");
+        (await ConstraintAsync(member)).Should().Be("UNIQUE (content_source_key, external_key)");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 90, CancellationToken.None));
+        (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route)");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route) DEFERRABLE INITIALLY DEFERRED");
+    }
+
     /// <summary>Spells a pre-080 seed in the column names 080 and 090 give them, for a row written after them.</summary>
     private static string AtLatest(string sql) => sql
         .Replace("scfd.runs(id,pipeline_id,kind,trigger,", "scfd.runs(id,pipeline_id,type,trigger_type,")

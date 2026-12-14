@@ -96,6 +96,7 @@ public static class ScfdTestMigrations
         "088-entity-updates",
         "089-content-sources",
         "090-content-source-rename",
+        "091-category-route-transfers",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
