@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Scfd.Tests.Integration.Repositories;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
@@ -15,7 +16,9 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 
 namespace Scfd.Tests.Integration.ContentPackages;
@@ -47,6 +50,32 @@ public sealed class ContentPackageSyncTests
         var olx = sources.Single(source => source.Key.Value == "olx_uz_website");
         var categories = await ReadAsync<IContentSourceCategoryRepository, int>(services, async repository => (await repository.GetBySourceIdAsync(olx.Id)).Count);
         categories.Should().Be(Enum.GetValues<OlxExternalCategoryType>().Distinct().Count(member => EnumRoutes<OlxExternalCategoryType>.RouteOf(member) is not null));
+    }
+
+    [Fact]
+    public async Task Sync_ShouldKeepThePublisherInsertedByKeyAndInsertOnlyTheMissingPublisher()
+    {
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
+        await using var services = await StartAsync(connectionString, withAfisha: true);
+        var existing = RepositoryRows.Publisher(OlxConstants.OrganizationKey);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var publishers = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+            (await publishers.CreateAsync(existing)).IsSuccess.Should().BeTrue();
+        }
+
+        var summary = await SyncAsync(services);
+
+        summary.ContentPublishersAdded.Should().Be(1);
+        summary.ContentPublishersUpdated.Should().Be(1);
+        await using var verify = services.CreateAsyncScope();
+        var stored = verify.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        var sources = verify.ServiceProvider.GetRequiredService<IContentSourceRepository>();
+        (await stored.GetByKeyAsync(existing.Key))!.Id.Should().Be(existing.Id);
+        (await sources.GetByKeyAsync(new(OlxConstants.SourceKey)))!.ContentPublisherId.Should().Be(existing.Id);
+        var afisha = await stored.GetByKeyAsync(new(AfishaContentPackage.OrganizationKey));
+        afisha.Should().NotBeNull();
+        (await sources.GetByKeyAsync(new(AfishaContentPackage.SourceKey)))!.ContentPublisherId.Should().Be(afisha!.Id);
     }
 
     [Fact]

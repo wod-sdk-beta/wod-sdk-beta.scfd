@@ -51,6 +51,32 @@ public sealed class ContentPublisherRepositoryTests
     }
 
     [Fact]
+    public async Task CreateRangeAsync_ShouldAllowRetryOfTheSamePublishersAfterRollback()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        var first = RepositoryRows.Publisher("first");
+        var second = RepositoryRows.Publisher("second");
+        await using (var transaction = await context.Database.BeginTransactionAsync())
+        {
+            (await repository.CreateRangeAsync([first, second])).Should().BeOfType<Result.Success>();
+            (await repository.GetByKeyAsync(first.Key))!.Id.Should().Be(first.Id);
+            (await repository.GetByKeyAsync(second.Key))!.Id.Should().Be(second.Id);
+            await transaction.RollbackAsync();
+        }
+
+        (await repository.GetByKeyAsync(first.Key)).Should().BeNull();
+        (await repository.GetByKeyAsync(second.Key)).Should().BeNull();
+        (await repository.CreateRangeAsync([first, second])).Should().BeOfType<Result.Success>();
+        await using var verify = host.Services.CreateAsyncScope();
+        var stored = verify.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        (await stored.GetByKeyAsync(first.Key))!.Id.Should().Be(first.Id);
+        (await stored.GetByKeyAsync(second.Key))!.Id.Should().Be(second.Id);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ShouldReapplyTheSameChangeInTheSameScopeAfterRollback()
     {
         await using var host = await RepositoryHost.StartAsync();
