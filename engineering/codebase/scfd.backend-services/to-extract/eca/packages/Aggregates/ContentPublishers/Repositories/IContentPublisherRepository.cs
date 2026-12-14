@@ -1,0 +1,15 @@
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+
+namespace WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
+
+/// <summary>Accesses content publishers.</summary>
+public interface IContentPublisherRepository : IRepository<ContentPublisherEntity, Guid>
+{
+    /// <summary>Gets the publisher that holds a key.</summary>
+    /// <param name="key">The publisher's key.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The publisher, or none when no publisher holds the key.</returns>
+    Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default);
+}

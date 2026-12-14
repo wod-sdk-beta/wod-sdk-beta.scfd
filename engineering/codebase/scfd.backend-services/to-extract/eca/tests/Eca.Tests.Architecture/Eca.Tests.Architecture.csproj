@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="..\..\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
+    <ProjectReference Include="..\..\packages\Persistence\WoD.Sdk.Beta.Be.Eca.Persistence.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

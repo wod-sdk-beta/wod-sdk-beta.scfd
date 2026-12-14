@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -28,14 +27,16 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Configurations;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, ContentSourceSectionRegistration sections,
-    PostgresContentPublisherRepository publishers, PostgresContentSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
+    IContentPublisherRepository publishers, IContentSourceRepository sources, IContentSourceSettingsRepository settings, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
     IEnumerable<ISourceAdapter> adapters, IFileUploadsBroker uploads)
     : IRegistrationBroker, IContentSourceDeclarations
 {
@@ -202,9 +203,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
             return Result<ContentSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
-        if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
+        if (await sources.GetByKeyAsync(spec.Key, cancellationToken) is not null)
             return await RedeclareContentSourceAsync(declaration, platformInstanceType, publisher.Id, cancellationToken);
-        if (await sources.IsAddressTakenAsync(platformInstanceType, spec.Url.AbsoluteUri, cancellationToken))
+        if (await IsAddressTakenAsync(platformInstanceType, spec.Url, cancellationToken))
             return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
         var now = Now();
@@ -236,7 +237,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             CreatedAt = now,
             UpdatedAt = now,
         };
-        sources.Add(row);
+        db.ContentSourceSettings.Add(row);
         await sections.StageAsync(row.ToModel(), cancellationToken);
 
         return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == ContentSourceAddressConstraint
@@ -248,17 +249,17 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <inheritdoc />
     public async Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
-        var row = await sources.GetByIdAsync(contentSourceId, cancellationToken);
+        var row = await settings.GetByContentSourceIdAsync(contentSourceId, cancellationToken);
 
         if (row is null)
             return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        return Result<ContentSourceModel>.Ok(await sources.GetModelAsync(row, cancellationToken));
+        return Result<ContentSourceModel>.Ok(await ToModelAsync(row, cancellationToken));
     }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default) =>
-        Result<IReadOnlyList<ContentSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
+        Result<IReadOnlyList<ContentSourceModel>>.Ok(await ListModelsAsync(cancellationToken));
 
     private async Task<Result<ContentSourceModel>> RedeclareContentSourceAsync(ContentSourceRegistration declaration, PlatformInstanceType platformInstanceType, Guid publisherId, CancellationToken ct)
     {
@@ -268,7 +269,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, ct);
 
-        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { ContentSource: { } source } row || source.PlatformInstanceType != platformInstanceType
+        if (await GetSettingsForUpdateAsync(spec.Key, ct) is not { ContentSource: { } source } row || source.PlatformInstanceType != platformInstanceType
             || source.Url.AbsoluteUri != spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
             return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceExists(spec.Key.Value));
 
@@ -288,14 +289,51 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return Result<ContentSourceModel>.Ok(await sources.GetModelAsync(row, ct));
+        return Result<ContentSourceModel>.Ok(await ToModelAsync(row, ct));
+    }
+
+    /// <summary>Determines whether a source of the platform already reads the address.</summary>
+    private Task<bool> IsAddressTakenAsync(PlatformInstanceType platformInstanceType, Uri url, CancellationToken cancellationToken) =>
+        db.ContentSources.AnyAsync(source => source.PlatformInstanceType == platformInstanceType && source.Url == url, cancellationToken);
+
+    /// <summary>Gets a source's settings under a row lock in the current transaction.</summary>
+    private async Task<ContentSourceSettingsEntity?> GetSettingsForUpdateAsync(ContentSourceKey key, CancellationToken cancellationToken)
+    {
+        if (await sources.GetByKeyAsync(key, cancellationToken) is not { } source)
+            return null;
+
+        var row = await RelationalQueryableExtensions.FromSql(db.ContentSourceSettings, $"""
+            SELECT * FROM scfd.content_source_settings WHERE content_source_id = {source.Id} FOR UPDATE
+            """).SingleOrDefaultAsync(cancellationToken);
+        if (row is not null)
+            await db.Entry(row).ReloadAsync(cancellationToken);
+        return row;
+    }
+
+    /// <summary>Builds a source's model with its catalog entry's on/off state.</summary>
+    private async Task<ContentSourceModel> ToModelAsync(ContentSourceSettingsEntity row, CancellationToken cancellationToken)
+    {
+        var isTurnedOn = row.CatalogKey is not { } key
+            || !await db.CatalogRecords.AnyAsync(record => record.Key == key && !record.IsTurnedOn, cancellationToken);
+        return row.ToModel(isTurnedOn);
+    }
+
+    /// <summary>Builds every source's model in key order, each with its catalog entry's on/off state.</summary>
+    private async Task<IReadOnlyList<ContentSourceModel>> ListModelsAsync(CancellationToken cancellationToken)
+    {
+        var rows = await settings.GetAllAsync(cancellationToken);
+        var offKeys = await db.CatalogRecords.Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(cancellationToken);
+        var off = offKeys.ToHashSet(StringComparer.Ordinal);
+        return [.. rows
+            .OrderBy(row => row.ContentSource!.Key.Value, StringComparer.Ordinal)
+            .Select(row => row.ToModel(row.CatalogKey is not { } key || !off.Contains(key)))];
     }
 
     /// <inheritdoc />
     public async Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         // A publisher that exists keeps its logo: change detection is a separate analysis, so there is no re-upload.
-        if (await publishers.FindAsync(spec.Key, spec.Name, cancellationToken) is { } existing)
+        if (await FindPublisherAsync(spec, cancellationToken) is { } existing)
             return HeldBy(existing, spec);
 
         // Upload first and insert nothing on failure; a lost race between two logos can leave one orphan file in Files.
@@ -313,8 +351,39 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<ContentPublisherModel>.Fail(failure.Error);
 
         var logoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value;
-        return HeldBy(await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, logoFileId, cancellationToken), spec);
+        var now = Now();
+        var publisher = new ContentPublisherEntity
+        {
+            Id = Guid.CreateVersion7(now),
+            Key = spec.Key,
+            Name = spec.Name,
+            Description = spec.Description,
+            LogoFileId = logoFileId,
+            IsRegistered = true,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        try
+        {
+            if (await publishers.CreateAsync(publisher, cancellationToken) is Result<ContentPublisherEntity>.Failure invalid)
+                return Result<ContentPublisherModel>.Fail(invalid.Error);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
+        {
+            // A concurrent declare won the unique index: answer with the publisher it wrote.
+            db.ChangeTracker.Clear();
+            return HeldBy(await FindPublisherAsync(spec, cancellationToken)
+                ?? throw new InvalidOperationException($"The content publisher '{spec.Key.Value}' is missing after its insert."), spec);
+        }
+
+        return HeldBy(publisher, spec);
     }
+
+    /// <summary>Reads the publisher that holds the spec's key, else the one that holds its name in any case.</summary>
+    private async Task<ContentPublisherEntity?> FindPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken) =>
+        await publishers.GetByKeyAsync(spec.Key, cancellationToken)
+        ?? (await publishers.GetAllAsync(cancellationToken))
+            .FirstOrDefault(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Answers with the publisher that holds the key, or refuses a name another key holds.</summary>
     private static Result<ContentPublisherModel> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
@@ -326,7 +395,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     public async Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         var rows = await publishers.GetAllAsync(cancellationToken);
-        return Result<IReadOnlyList<ContentPublisherModel>>.Ok([.. rows.Select(row => row.ToModel())]);
+        return Result<IReadOnlyList<ContentPublisherModel>>.Ok([.. rows
+            .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Id)
+            .Select(row => row.ToModel())]);
     }
 
     /// <inheritdoc />

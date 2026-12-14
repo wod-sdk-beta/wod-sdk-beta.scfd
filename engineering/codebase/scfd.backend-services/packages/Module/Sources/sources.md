@@ -1,6 +1,6 @@
 # Sources
 
-`Entities/ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. `Repositories/PostgresContentSourceRepository` owns its
+`Entities/ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. `Repositories/IContentSourceSettingsRepository` (`EfContentSourceSettingsRepository`) owns its
 registration reads and row lock. The registration broker validates the declaration and saves the source with its
 passive sections. See the [declaration and storage contract](../../../../../development/source-catalog.md#content-source-declaration-and-storage).
 

@@ -5,11 +5,11 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
+namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Configurations;
 
 /// <summary>Configures the content source entity and its content sources table.</summary>
 /// <remarks>The store's foreign key pairs the publisher id with its key; the model maps the id.</remarks>
-internal sealed class ContentSourceEntityConfiguration : IEntityTypeConfiguration<ContentSourceEntity>
+public sealed class ContentSourceEntityConfiguration : IEntityTypeConfiguration<ContentSourceEntity>
 {
     /// <summary>Holds the name of the content sources table.</summary>
     public const string TableName = "content_sources";

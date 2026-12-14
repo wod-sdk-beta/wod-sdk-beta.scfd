@@ -66,6 +66,17 @@
            Text="$(MSBuildProjectName): the ECA contract carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>
 
+  <Target Name="CheckEcaPersistenceReferences"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Persistence.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'"
+           Text="$(MSBuildProjectName): the ECA persistence takes no project reference but Eca.Aggregates: %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions' And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('Microsoft.EntityFrameworkCore'))"
+           Text="$(MSBuildProjectName): the ECA persistence takes the be sdk's data packages and EF Core alone, not %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName): the ECA persistence carries no framework reference: %(FrameworkReference.Identity)." />
+  </Target>
+
   <Target Name="CheckCollectionContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions'">

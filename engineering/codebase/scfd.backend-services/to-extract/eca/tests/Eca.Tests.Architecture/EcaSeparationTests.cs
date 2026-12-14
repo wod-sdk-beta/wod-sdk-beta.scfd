@@ -13,6 +13,12 @@ public sealed class EcaSeparationTests
     private const string ContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract";
     private const string AggregatesName = "WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract";
     private const string DomainName = "WoD.Sdk.Beta.Be.Eca.Domain.ToExtract";
+    private const string PersistenceName = "WoD.Sdk.Beta.Be.Eca.Persistence.ToExtract";
+    // The be sdk's data packages and EF Core: the persistence alone takes them, with the validator provider and DI.
+    private const string SdkName = "WoD.Sdk.Beta.Be";
+    private static readonly string[] PersistenceFrameworkNames =
+        ["Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Abstractions", "Microsoft.EntityFrameworkCore.Relational",
+            "Microsoft.Extensions.DependencyInjection.Abstractions", "FluentValidation"];
     // The Collection family is SCFD's and comes after ECA: the ECA contracts know nothing of it.
     private const string CollectionName = "WoD.Sdk.Beta.Be.Scfd.Collection";
     private const string CollectionFamilyPrefix = "WoD.Sdk.Beta.Be.Scfd.Collection.";
@@ -37,7 +43,7 @@ public sealed class EcaSeparationTests
     [Fact]
     public void Family_ShouldIncludeTheAggregatesAndTheContract()
     {
-        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName]);
+        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName, PersistenceName]);
         typeof(ContentPublisherSpec).Assembly.GetName().Name.Should().Be(ContractName);
     }
 
@@ -90,6 +96,20 @@ public sealed class EcaSeparationTests
     public void Aggregates_ShouldReferenceTheContractTheDomainTheKernelItsPendingPiecesTheDataAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntimeAlone() =>
         OtherReferences(AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName, OmdAbstractionsName, PendingKernelName)
             .Should().BeEmpty("the ECA aggregates take no framework reference, third-party package, DI or ORM");
+
+    [Fact]
+    public void Persistence_ShouldReferenceTheEcaPackagesTheirFoundationsTheSdkDataPackagesAndEfCoreAlone() =>
+        OtherReferences(PersistenceName, [AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName,
+                OmdAbstractionsName, PendingKernelName, SdkName, .. PersistenceFrameworkNames])
+            .Should().BeEmpty("the ECA persistence takes the aggregates, the be sdk's data packages and EF Core, and nothing of SCFD");
+
+    [Fact]
+    public void Persistence_ShouldReferenceNoSocialMediaAssembly() =>
+        FamilyAssemblies().Single(assembly => assembly.GetName().Name == PersistenceName)
+            .GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? "")
+            .Where(name => name.StartsWith(SocialMediaPrefix, StringComparison.Ordinal))
+            .Should().BeEmpty("the ECA persistence maps the aggregates alone");
 
     [Fact]
     public void Contract_ShouldReferenceOnlyTheDomainTheKernelItsPendingPiecesTheFilesAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntime() =>

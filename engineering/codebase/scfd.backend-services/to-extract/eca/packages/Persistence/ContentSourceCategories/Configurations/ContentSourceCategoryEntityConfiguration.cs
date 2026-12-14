@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
+namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Configurations;
 
 /// <summary>Configures the content source category entity and its content source categories table.</summary>
 /// <remarks>The store's foreign key pairs the source id with its key, the discriminator; the model maps the id.</remarks>
-internal sealed class ContentSourceCategoryEntityConfiguration : IEntityTypeConfiguration<ContentSourceCategoryEntity>
+public sealed class ContentSourceCategoryEntityConfiguration : IEntityTypeConfiguration<ContentSourceCategoryEntity>
 {
     /// <summary>Holds the name of the content source categories table.</summary>
     public const string TableName = "content_source_categories";

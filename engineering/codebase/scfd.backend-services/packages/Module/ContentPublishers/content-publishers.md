@@ -1,6 +1,6 @@
 # Content publishers
 
-`PostgresContentPublisherRepository` owns declaration and lookup on `scfd.content_publishers`. The registration broker
+ECA's `IContentPublisherRepository` (`to-extract/eca/packages/Persistence`) owns lookup and writes on `scfd.content_publishers`. The registration broker
 validates the supplied spec before writing. PostgreSQL arbitrates concurrent declarations with the unique key
 and case-insensitive name indexes. A repeat of a held key returns the stored publisher; a new key under a name another key holds is refused with `Conflict`.
 Host sync will use the owning registry's key for updates.

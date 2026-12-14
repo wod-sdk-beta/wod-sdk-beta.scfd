@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The ECA persistence: the EF repositories, entity configurations and validators of the ECA aggregates, over the
+    consumer's DbContext. It references Eca.Aggregates and the be sdk (EfRepository, EF Core, the validator wrapper)
+    alone: no SCFD project (Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>ECA persistence: the EF repositories and mappings of the ECA aggregates over a consumer's DbContext.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <ProjectReference Include="../Aggregates/WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
+  </ItemGroup>
+
+  <!-- The be sdk brings Microsoft.AspNetCore.OpenApi, whose XML comment generator would emit OpenAPI code here. -->
+  <Target Name="RemoveOpenApiSourceGenerator" AfterTargets="ResolveLockFileAnalyzers">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

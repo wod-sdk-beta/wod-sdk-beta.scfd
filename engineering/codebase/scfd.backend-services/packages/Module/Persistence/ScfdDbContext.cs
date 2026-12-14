@@ -1,16 +1,15 @@
 using Microsoft.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Eca;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -39,9 +38,6 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
             : throw new InvalidOperationException($"No content source is composed for the enum {typeof(TExternal).FullName}.");
 
     #region Sources
-
-    /// <summary>Holds the table of the Sources family's <see cref="ContentPublisherEntity"/>.</summary>
-    private const string ContentPublishersTable = "content_publishers";
 
     public DbSet<ContentPublisherEntity> ContentPublishers => Set<ContentPublisherEntity>();
 
@@ -79,13 +75,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        var publisher = modelBuilder.Entity<ContentPublisherEntity>().ToTable(ContentPublishersTable);
-        publisher.HasKey(row => row.Id);
-        publisher.Property(row => row.Key).HasConversion(organizationKey => organizationKey.Value, text => new OrganizationKey(text)).HasMaxLength(OrganizationKey.MaxLength);
-        publisher.Property(row => row.Name).HasMaxLength(ContentPublisherConstants.MaxNameLength);
-        publisher.Property(row => row.Description).HasMaxLength(ContentPublisherConstants.MaxDescriptionLength);
-
-        modelBuilder.ApplyConfiguration(new ContentSourceEntityConfiguration());
+        modelBuilder.ApplyEcaConfigurations(mapCategories: modelContributions.Length > 0);
         modelBuilder.ApplyConfiguration(new ContentSourceSettingsEntityConfiguration());
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
@@ -122,14 +112,9 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     private void MapContentSourceCategories(ModelBuilder modelBuilder)
     {
         if (modelContributions.Length == 0)
-        {
-            modelBuilder.Entity<ContentSourceEntity>().Ignore(row => row.Categories);
             return;
-        }
 
         ScfdModelContributions.EnsureConsistent(modelContributions);
-
-        modelBuilder.ApplyConfiguration(new ContentSourceCategoryEntityConfiguration());
 
         foreach (var contribution in modelContributions)
             contribution.Apply(modelBuilder);

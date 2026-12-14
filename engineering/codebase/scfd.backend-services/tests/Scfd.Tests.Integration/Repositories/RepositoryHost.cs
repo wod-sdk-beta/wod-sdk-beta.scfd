@@ -1,0 +1,77 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+
+namespace Scfd.Tests.Integration.Repositories;
+
+/// <summary>The module over a fresh migrated database, composed with the test source's categories.</summary>
+internal sealed class RepositoryHost : IAsyncDisposable
+{
+    private readonly string connectionString;
+
+    private RepositoryHost(ServiceProvider services, string connectionString)
+    {
+        Services = services;
+        this.connectionString = connectionString;
+    }
+
+    /// <summary>Gets the key of the source whose categories the model maps.</summary>
+    public static ContentSourceKey CategorySourceKey { get; } = new("repository_source");
+
+    /// <summary>Gets the consumer's container.</summary>
+    public ServiceProvider Services { get; }
+
+    /// <summary>Builds the host over a fresh migrated database and boots its store.</summary>
+    public static async Task<RepositoryHost> StartAsync()
+    {
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("repositories");
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
+        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddFakeFiles();
+        services.AddScfdContentSourceCategories<RepositoryCategoryType>(CategorySourceKey);
+        var provider = services.BuildServiceProvider(validateScopes: true);
+        await provider.MigrateScfdOnStartupAsync("test");
+        return new RepositoryHost(provider, connectionString);
+    }
+
+    /// <summary>Runs one call on a repository resolved in a scope of its own.</summary>
+    /// <typeparam name="TRepository">The repository's contract.</typeparam>
+    /// <typeparam name="T">The call's answer.</typeparam>
+    /// <param name="call">The call.</param>
+    public async Task<T> RunAsync<TRepository, T>(Func<TRepository, Task<T>> call)
+        where TRepository : notnull
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await call(scope.ServiceProvider.GetRequiredService<TRepository>());
+    }
+
+    /// <summary>Stores a publisher and one of its sources, and returns the source.</summary>
+    /// <param name="key">The source's key.</param>
+    public async Task<ContentSourceEntity> SeedSourceAsync(ContentSourceKey key)
+    {
+        var publisher = RepositoryRows.Publisher($"{key.Value}_publisher");
+        var source = RepositoryRows.Source(publisher, key.Value);
+        (await RunAsync<IContentPublisherRepository, Result<ContentPublisherEntity>>(publishers => publishers.CreateAsync(publisher)))
+            .Should().BeOfType<Result<ContentPublisherEntity>.Success>();
+        (await RunAsync<IContentSourceRepository, Result<ContentSourceEntity>>(sources => sources.CreateAsync(source)))
+            .Should().BeOfType<Result<ContentSourceEntity>.Success>();
+        return source;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        PostgresServer.ClearPool(connectionString);
+    }
+}

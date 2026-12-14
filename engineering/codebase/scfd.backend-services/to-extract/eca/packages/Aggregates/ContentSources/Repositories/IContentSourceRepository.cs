@@ -1,0 +1,21 @@
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+
+namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
+
+/// <summary>Accesses content sources.</summary>
+public interface IContentSourceRepository : IRepository<ContentSourceEntity, Guid>
+{
+    /// <summary>Gets the source that holds a key.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The source, or none when no source holds the key.</returns>
+    Task<ContentSourceEntity?> GetByKeyAsync(ContentSourceKey key, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the sources a publisher runs, oldest first.</summary>
+    /// <param name="contentPublisherId">The publisher's identifier.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The publisher's sources; empty when it runs none.</returns>
+    Task<IReadOnlyList<ContentSourceEntity>> GetByPublisherIdAsync(Guid contentPublisherId, CancellationToken cancellationToken = default);
+}
