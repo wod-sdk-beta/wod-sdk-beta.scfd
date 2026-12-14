@@ -615,11 +615,18 @@ public abstract class RegistrationBrokerConformance
         var spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
         var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
         var intruder = await Declarer.PublisherKeyAsync($"intruder-{Unique()}.example");
+        var before = Value(await Broker.GetPostSourceAsync(source.Id));
 
         var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.GetPostSourceAsync(source.Id)).Status.Should().Be(PostSourceStatus.Active);
+        var after = Value(await Broker.GetPostSourceAsync(source.Id));
+        after.Status.Should().Be(PostSourceStatus.Active).And.Be(before.Status);
+        after.PostPublisherId.Should().Be(before.PostPublisherId);
+        after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
+        after.CatalogKey.Should().Be(before.CatalogKey);
+        after.IsTurnedOn.Should().Be(before.IsTurnedOn);
+        after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
     }
 
     /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>

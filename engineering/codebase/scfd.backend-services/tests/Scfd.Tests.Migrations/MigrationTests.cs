@@ -2420,6 +2420,41 @@ public sealed class MigrationTests : IAsyncLifetime
         await ShouldHoldAtHead();
     }
 
+    [Fact]
+    public async Task ApplyPending_ShouldMakeTheCategoryMemberUniquePerSource_AndRollbackShouldDropOnlyThatConstraint()
+    {
+        const string constraint = "ux_content_source_categories_source_external";
+        const string rows = "SELECT string_agg(content_source_key || ':' || external_key || ':' || route, ',' ORDER BY route, content_source_key) FROM scfd.content_source_categories";
+        const string count = $"SELECT count(*) FROM pg_constraint WHERE conname = '{constraint}'";
+        static string Category(string source, string member, string route) => $"""
+            INSERT INTO scfd.content_source_categories(id,content_source_key,external_key,route,created_at,updated_at)
+            VALUES(gen_random_uuid(),'{source}','{member}','{route}',now(),now());
+            """;
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        await ExecuteAsync($"""
+            {Category("olx", "cars", "/cars")}
+            {Category("olx", "homes", "/homes")}
+            {Category("other", "cars", "/cars")}
+            """);
+        const string seeded = "olx:cars:/cars,other:cars:/cars,olx:homes:/homes";
+
+        (await ScalarAsync<long>(count)).Should().Be(1);
+        (await ConstraintAsync(constraint)).Should().Be("UNIQUE (content_source_key, external_key)");
+        await FailsAsync(Category("olx", "cars", "/cars-moved"), constraint);
+        (await ScalarAsync<string>(rows)).Should().Be(seeded, "the refused insert left no row");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 86, CancellationToken.None)).Should().Equal("087-content-source-category-member-identity");
+
+        (await ScalarAsync<long>(count)).Should().Be(0, "the rollback drops the member constraint");
+        (await ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE conname = 'ux_content_source_categories_source_route'"))
+            .Should().Be(1, "the route constraint from 086 stays");
+        (await ScalarAsync<string>(rows)).Should().Be(seeded, "the rollback keeps the rows");
+        await ExecuteAsync(Category("olx", "cars", "/cars-moved"));
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_categories WHERE content_source_key = 'olx' AND external_key = 'cars'"))
+            .Should().Be(2, "a duplicate member is allowed again");
+    }
+
     /// <summary>Spells a pre-080 seed in the column names 080 gives them, for a row written after it.</summary>
     private static string AtLatest(string sql) => sql
         .Replace("scfd.runs(id,pipeline_id,kind,trigger,", "scfd.runs(id,pipeline_id,type,trigger_type,")

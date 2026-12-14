@@ -73,13 +73,19 @@ public sealed class ModuleRegistrationStoreTests
         var spec = PostSourceSpecs.Web("held.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("held.uz") };
         var source = Value(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
         var intruder = await declarer.PublisherKeyAsync("intruder.uz");
+        var before = Value(await Broker(host).GetPostSourceAsync(source.Id));
 
         var refused = Error(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain("'held_uz_source'");
-        Value(await Broker(host).GetPostSourceAsync(source.Id)).Should().Match<PostSourceModel>(held =>
-            held.Status == PostSourceStatus.Active && held.PostPublisherId == source.PostPublisherId);
+        var after = Value(await Broker(host).GetPostSourceAsync(source.Id));
+        after.Status.Should().Be(PostSourceStatus.Active).And.Be(before.Status);
+        after.PostPublisherId.Should().Be(before.PostPublisherId).And.Be(source.PostPublisherId);
+        after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
+        after.CatalogKey.Should().Be(before.CatalogKey);
+        after.IsTurnedOn.Should().Be(before.IsTurnedOn);
+        after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
         Value(await declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec, IsPaused = true })).Status.Should().Be(PostSourceStatus.Paused);
     }
 
