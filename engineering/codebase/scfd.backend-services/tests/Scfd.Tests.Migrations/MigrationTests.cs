@@ -19,39 +19,11 @@ namespace Scfd.Tests.Migrations;
 /// <summary>The migration set over a fresh PostgreSQL database: apply, rerun, round trip, lint and shapes.</summary>
 public sealed class MigrationTests : IAsyncLifetime
 {
-    /// <summary>Holds every migration of the set, in order.</summary>
-    private static readonly string[] Migrations =
-        ["001-baseline", "002-drop-escalation", "003-fetching", "004-posts-delivery", "005-subscription-filter", "006-source-groups",
-            "007-source-assets", "008-pipeline-stages", "009-step-operations", "010-post-unmatched", "011-taxonomy", "012-post-tags",
-            "013-post-extractions", "014-entities", "015-entity-events", "016-model-processing", "017-processing-reruns",
-            "018-subscription-selectors", "019-source-catalog", "020-asset-outcomes", "021-pipeline-auto-off", "022-post-duplicates",
-            "023-source-image-policy", "024-enable-image-presets", "025-post-search", "026-search-snapshots", "027-search-event-dates",
-            "028-group-short-name", "029-search-request-hashes", "030-run-history-keyset", "031-run-finished-index", "032-scfd-schema",
-            "033-scfd-object-names", "034-scfd-ai-subjects", "035-stage-names", "036-scfd-data-keys",
-            "037-drop-post-verdict", "038-processing-results-link", "039-discovery-attempts", "040-wire-casing", "041-subjects", "042-drop-containers", "043-drop-source-scopes", "044-drop-source-external-ref", "045-drop-source-ai-allowed", "046-drop-group-short-name", "047-drop-source-coverage-completeness-consent", "048-drop-source-pool-shareable", "049-post-publishers", "050-post-publisher-key", "051-post-sources", "052-post-source-json", "053-source-string-bounds", "054-source-native-enums", "055-post-source-publisher-required", "056-drop-post-source-defaults", "057-update-times", "058-declared-flag", "059-publisher-snake-keys", "060-publisher-update-time-required", "061-drop-post-embeddings", "062-resource-usage",
-            "063-capture-retention", "064-capture-scrub-index", "065-drop-capture-expiry-index", "066-payload-stage-kinds", "067-flag-and-update-names", "068-subject-type-values", "069-predicate-and-update-keys", "070-stored-predicate-and-update-names", "071-post-update-and-result-names", "072-saved-reading-listing-names", "073-drop-link-reading-ai", "074-reader-evidence-names", "075-opengraph-reader-keys", "076-publisher-description-required", "077-post-publisher-logo", "078-publisher-registration-flag", "079-source-asset-uuid-v7", "080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories", "087-content-source-category-member-identity", "088-entity-updates"];
+    private static IReadOnlyList<string> Migrations => ScfdTestMigrations.Names;
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
         "'rung', 'rung_since', 'probe_due_at', 'cost_per_success_usd', 'egress', 'egress_lease_id', 'session_lease_id'";
-
-    /// <summary>Holds every table the set creates, partitions aside, where 032 leaves it; 002 drops none.</summary>
-    private static readonly string[] Tables =
-    [
-        "scfd.api_keys", "scfd.captures", "scfd.check_policies", "scfd.enumerations",
-        "scfd.fetch_validators", "scfd.host_lane", "scfd.host_policies", "scfd.host_state", "scfd.link_check_log", "scfd.link_events",
-        "scfd.link_readings", "scfd.link_schedule", "scfd.pipelines", "scfd.post_links", "scfd.content_publishers", "scfd.post_texts",
-        "scfd.posts", "scfd.post_duplicates", "scfd.post_merges", "scfd.post_keep_apart",
-        "scfd.search_snapshots", "scfd.search_matches",
-        "scfd.post_revisions", "scfd.retention_policies", "scfd.runs",
-        "scfd.schedules", "scfd.source_assets",
-        "scfd.post_sources", "scfd.subscription_event", "scfd.subscriptions", "scfd.tenants", "scfd.resource_usage",
-        "scfd.work_item", "scfd.discoveries", "scfd.discovery_scopes", "scfd.catalog_pages",
-        "scfd.processing_results", "scfd.step_attempts", "scfd.taxonomy_nodes", "scfd.post_tags", "scfd.post_work",
-        "scfd.post_extractions", "scfd.subjects", "scfd.subject_occurrences", "scfd.subject_relations",
-        "scfd.subject_keep_apart", "scfd.subject_flags", "scfd.subject_events", "scfd.processing_runs", "scfd.subscription_selectors", "scfd.catalog_sources", "scfd.source_image_policy",
-        "scfd.stage_kind_rewrites", "scfd.subject_type_rewrites", "scfd.predicate_key_rewrites", "scfd.stored_name_rewrites", "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites", "scfd.publisher_description_fills", "scfd.content_source_categories",
-    ];
 
     /// <summary>The last ordinal applied before the lint ran in this tier.</summary>
     private const int LintCutoff = 10;
@@ -78,7 +50,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await services.DisposeAsync();
-        NpgsqlConnection.ClearAllPools();
+        PostgresServer.ClearPool(connectionString);
     }
 
     [Fact]
@@ -87,10 +59,10 @@ public sealed class MigrationTests : IAsyncLifetime
         var applied = Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None));
 
         applied.Should().Equal(Migrations);
-        (await ScfdTablesAsync()).Should().BeEquivalentTo(Tables);
+        (await ScfdTablesAsync()).Should().BeEquivalentTo(ScfdTestMigrations.Tables);
         (await ScalarAsync<string[]>("SELECT post_presets FROM scfd.source_image_policy")).Should()
             .Equal("s1", "s2", "s3", "s4", "s5");
-        (await ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Length);
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Count);
         Unwrap(await Runner.ApplyPendingAsync("startup", CancellationToken.None)).Should().BeEmpty();
     }
 
@@ -154,11 +126,11 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT to_regnamespace('scfd') IS NULL")).Should().BeTrue("032's rollback drops the schema it emptied");
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations);
-        (await ScfdTablesAsync()).Should().BeEquivalentTo(Tables);
+        (await ScfdTablesAsync()).Should().BeEquivalentTo(ScfdTestMigrations.Tables);
 
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
 
-        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));
+        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Count));
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
     }
@@ -171,8 +143,7 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pending = Guid.NewGuid(), finished = Guid.NewGuid(), queued = Guid.NewGuid();
         await ExecuteAsync($$"""
             {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{source}}',now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_www_afisha_uz','other','https://www.afisha.uz/','page','www.afisha.uz');
+            {{FixtureSource(source, "www.afisha.uz")}}
             INSERT INTO scfd.pipelines(id,post_source_id,scope_key,status,state_since,created_at)
             VALUES('{{staged}}','{{source}}','staged','active',now(),now()),
                   ('{{legacy}}','{{source}}','legacy','active',now(),now());
@@ -217,7 +188,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(48));
 
-        (await ScalarAsync<Guid>($"SELECT post_publisher_id FROM scfd.post_sources WHERE id='{source}'")).Should().Be(publisher);
+        (await ScalarAsync<Guid>($"SELECT content_publisher_id FROM scfd.content_sources WHERE id='{source}'")).Should().Be(publisher);
         (await ScalarAsync<long>("""
             SELECT (SELECT count(*) FROM pg_class WHERE relnamespace='scfd'::regnamespace AND relname ~ 'source_group|sources_group')
                 + (SELECT count(*) FROM pg_constraint WHERE connamespace='scfd'::regnamespace AND conname ~ 'source_group|sources_group')
@@ -393,7 +364,7 @@ public sealed class MigrationTests : IAsyncLifetime
             SELECT (SELECT count(*) FROM pg_class WHERE relnamespace='scfd'::regnamespace
                     AND relname ~ '^(sources$|(pk|ux)_sources|ix_sources_)|(^|[^t])_source_id|ix_enumerations_source$|post_post')
                 + (SELECT count(*) FROM pg_constraint WHERE connamespace='scfd'::regnamespace
-                    AND conname ~ '^(sources_|(pk|ux|ck|fk)_sources)|(^|[^t])_source_id|^fk_[a-z_]+(?<!post)_source$|post_post')
+                    AND conname ~ '^(sources_|(pk|ux|ck|fk)_sources)|(^|[^t])_source_id|^fk_[a-z_]+(?<!post)(?<!content)_source$|post_post')
             """)).Should().Be(0, "no index or constraint keeps the old name");
         await ExecuteAsync(MigrationSql("051-post-sources", "Apply"));
         (await ScalarAsync<string[]>(names)).Should().Equal(renamed, "a rerun renames nothing again");
@@ -430,18 +401,18 @@ public sealed class MigrationTests : IAsyncLifetime
 
         const string filed = """
             SELECT string_agg(s.name || '=' || p.name || '/' || p.key, ',' ORDER BY s.created_at)
-            FROM scfd.post_sources s JOIN scfd.content_publishers p ON p.id = s.post_publisher_id
+            FROM scfd.content_sources s JOIN scfd.content_publishers p ON p.id = s.content_publisher_id
             """;
         const string expected = "mstar.uz=mstar.uz/mstar-uz,mstar.uz=mstar.uz/mstar-uz,held.uz=Held/held-uz,named.uz=Named.UZ/other,"
             + "tg:anons_uz=tg:anons_uz/tg-anons-uz,афиша=афиша/publisher,ярмарка=ярмарка/publisher-2,filed.uz=Kept/kept";
         var snake = expected.Replace("mstar-uz", "mstar_uz").Replace("held-uz", "held_uz").Replace("tg-anons-uz", "tg_anons_uz")
             .Replace("publisher-2", "publisher_2");
         (await ScalarAsync<string>(filed)).Should().Be(snake, "059 rewrites what 055 keyed");
-        const string required = "table_name = 'scfd.post_sources' AND column_name = 'post_publisher_id' AND is_nullable = 'NO'";
+        const string required = "table_name = 'scfd.content_sources' AND column_name = 'content_publisher_id' AND is_nullable = 'NO'";
         (await ColumnCountAsync(required)).Should().Be(1);
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal("088-entity-updates", "087-content-source-category-member-identity", "086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 80, CancellationToken.None)).Should().Equal(Migrations.Skip(80).Reverse());
         await ExecuteAsync(MigrationSql("055-post-source-publisher-required", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories", "087-content-source-category-member-identity", "088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(80));
         (await ScalarAsync<string>(filed)).Should().Be(snake, "a rerun files nothing again");
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 54, CancellationToken.None)).Should().Equal(Migrations.Skip(54).Reverse());
@@ -463,9 +434,9 @@ public sealed class MigrationTests : IAsyncLifetime
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(57));
 
-        (await ScalarAsync<bool>("SELECT bool_and(in_registry) FROM (SELECT is_registered AS in_registry FROM scfd.content_publishers UNION ALL SELECT is_declared FROM scfd.post_sources) AS standing"))
+        (await ScalarAsync<bool>("SELECT bool_and(in_registry) FROM (SELECT is_registered AS in_registry FROM scfd.content_publishers UNION ALL SELECT is_registered FROM scfd.content_sources) AS standing"))
             .Should().BeTrue();
-        (await ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'scfd' AND (table_name, column_name) IN (('content_publishers', 'is_registered'), ('post_sources', 'is_declared')) AND is_nullable = 'NO' AND column_default IS NULL"))
+        (await ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'scfd' AND (table_name, column_name) IN (('content_publishers', 'is_registered'), ('content_sources', 'is_registered')) AND is_nullable = 'NO' AND column_default IS NULL"))
             .Should().Be(2);
         (await ScalarAsync<bool>("SELECT description IS NOT NULL FROM scfd.content_publishers WHERE key = 'afisha'")).Should().BeTrue();
         (await ScalarAsync<string>("SELECT string_agg(conname, ',' ORDER BY conname) FROM pg_constraint WHERE conrelid = 'scfd.content_publishers'::regclass AND contype = 'c'"))
@@ -491,11 +462,16 @@ public sealed class MigrationTests : IAsyncLifetime
         const string createdBy = "table_name = 'scfd.post_sources' AND column_name = 'created_by'";
         const string values = """
             SELECT concat_ws('|', robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type)
-            FROM scfd.post_sources WHERE name = 'before.uz'
+            FROM scfd.post_sources JOIN scfd.content_sources USING (id) WHERE name = 'before.uz'
             """;
         static string UnstatedAtHead(string handle) => $"""
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,key,name,platform_instance_type,url,read_method)
-            VALUES(gen_random_uuid(),now(),now(),'00000000-0000-7000-8000-000000000056','{handle.Replace('.', '_')}_source','{handle}','other','https://{handle}/','page')
+            WITH source AS (
+                INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,
+                    platform_instance_type,url,read_method,is_registered,created_at,updated_at)
+                VALUES(gen_random_uuid(),'{handle.Replace('.', '_')}_source','{handle}','00000000-0000-7000-8000-000000000056',
+                    'before','other','https://{handle}/','page',true,now(),now()) RETURNING id
+            )
+            INSERT INTO scfd.post_sources(id,state_since,created_at,updated_at) SELECT id,now(),now(),now() FROM source
             """;
         static string Unstated(string handle) => $"""
             INSERT INTO scfd.post_sources(id,family,handle,posture,state_since,created_at,post_publisher_id)
@@ -514,9 +490,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await FluentActions.Awaiting(() => ExecuteAsync(UnstatedAtHead("unstated.uz"))).Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         // 056 names the columns as they stood, so its rerun waits for the schema 080 renames them in
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal("088-entity-updates", "087-content-source-category-member-identity", "086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy", "081-post-source-shape", "080-enum-member-names");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 79, CancellationToken.None)).Should().Equal(Migrations.Skip(79).Reverse());
         await ExecuteAsync(MigrationSql("056-drop-post-source-defaults", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("080-enum-member-names", "081-post-source-shape", "082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories", "087-content-source-category-member-identity", "088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(79));
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 55, CancellationToken.None)).Should().Equal(Migrations.Skip(55).Reverse());
         (await ScalarAsync<string>(defaulted)).Should().Be(all);
@@ -565,8 +541,8 @@ public sealed class MigrationTests : IAsyncLifetime
         const string keys = "SELECT string_agg(key, ',' ORDER BY created_at) FROM scfd.{table}";
         const string entries = """SELECT string_agg(key || ':' || {flag}, ',' ORDER BY key COLLATE "C") FROM scfd.catalog_sources""";
         const string off = """
-            SELECT string_agg(s.{label} || '=' || c.key, ',' ORDER BY s.{label} COLLATE "C")
-            FROM scfd.post_sources s JOIN scfd.catalog_sources c ON c.key = s.catalog_key
+            SELECT string_agg({label} || '=' || c.key, ',' ORDER BY {label} COLLATE "C")
+            FROM scfd.post_sources s {identity} JOIN scfd.catalog_sources c ON c.key = s.catalog_key
             WHERE NOT c.{flag}
             """;
 
@@ -579,7 +555,8 @@ public sealed class MigrationTests : IAsyncLifetime
                 : "uz-tourism,olx-uz,etagi-tashkent,afisha,twin-key,twin-key-2");
             (await ScalarAsync<string>(entries.Replace("{flag}", flag))).Should().Be(
                 $"marketplace.{Form("etagi-tashkent")}:true,marketplace.{Form("olx-uz")}:false,ocharo.afisha:false,ocharo.{Form("uz-tourism")}:false");
-            (await ScalarAsync<string>(off.Replace("{flag}", flag).Replace("{label}", snake ? "name" : "handle"))).Should().Be(
+            (await ScalarAsync<string>(off.Replace("{flag}", flag).Replace("{label}", snake ? "cs.name" : "s.handle")
+                .Replace("{identity}", snake ? "JOIN scfd.content_sources cs ON cs.id=s.id" : ""))).Should().Be(
                 $"afisha.uz=ocharo.afisha,tourism.uz=ocharo.{Form("uz-tourism")},www.olx.uz=marketplace.{Form("olx-uz")}",
                 "a turned-off entry stays off for its sources");
             var selector = snake ? selectorAfter : selectorBefore;
@@ -597,9 +574,9 @@ public sealed class MigrationTests : IAsyncLifetime
         foreach (var refused in new[] { "afisha-uz", "ocharo/afisha", "_afisha", "afisha_", "afisha__uz", "Afisha", "" })
             await FailsAsync($"UPDATE scfd.content_publishers SET key = '{refused}' WHERE key = 'afisha'", "ck_content_publishers_key");
         // 059 names the publisher store as it stood, so its rerun waits for the schema 088 renames it in
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal(Migrations.Skip(87).Reverse());
         await ExecuteAsync(MigrationSql("059-publisher-snake-keys", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(87));
         await ShouldHold(snake: true);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 58, CancellationToken.None)).Should().Equal(Migrations.Skip(58).Reverse());
@@ -628,13 +605,13 @@ public sealed class MigrationTests : IAsyncLifetime
 
         (await ScalarAsync<string>(Times("content_publishers"))).Should().Be("saved=2026-02-01,unsaved=2026-01-01");
         (await ColumnCountAsync(UpdateTime("content_publishers") + "'NO'")).Should().Be(1);
-        (await ColumnCountAsync("table_name = 'scfd.post_sources' AND column_name = 'updated_at' AND is_nullable = 'YES'")).Should().Be(1);
+        (await ColumnCountAsync("table_name = 'scfd.post_sources' AND column_name = 'updated_at' AND is_nullable = 'NO'")).Should().Be(1);
         (await FluentActions.Awaiting(() => ExecuteAsync("UPDATE scfd.content_publishers SET updated_at = NULL")).Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.NotNullViolation);
         // 060 names the publisher store as it stood, so its rerun waits for the schema 088 renames it in
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal(Migrations.Skip(87).Reverse());
         await ExecuteAsync(MigrationSql("060-publisher-update-time-required", "Apply"));
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(87));
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 59, CancellationToken.None)).Should().Equal(Migrations.Skip(59).Reverse());
         (await ColumnCountAsync(UpdateTime("post_publishers") + "'YES'")).Should().Be(1);
@@ -1224,6 +1201,17 @@ public sealed class MigrationTests : IAsyncLifetime
 
     private const string FixturePublisher = "INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES('00000000-0000-7000-8000-00000000beef','fixture','Fixture','A publisher.',now(),now(),true,gen_random_uuid()) ON CONFLICT DO NOTHING;";
 
+    /// <summary>Seeds the identity and SCFD settings linked by the same source id.</summary>
+    private static string FixtureSource(Guid id, string host, string mode = "off") => $"""
+        INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,
+            url,read_method,is_registered,created_at,updated_at)
+        VALUES('{id}','seed_{host.Replace('.', '_').Replace('-', '_')}','{host}','00000000-0000-7000-8000-00000000beef',
+            'fixture','other','https://{host}/','page',true,now(),now());
+        INSERT INTO scfd.post_sources(id,state_since,created_at,updated_at,robots_policy_type,retention_class,
+            capability_policy,status,model_processing_mode_type)
+        VALUES('{id}',now(),now(),now(),'obey','standard',jsonb_build_object(),'active','{mode}');
+        """;
+
     /// <summary>Reads an embedded migration file, to run it outside the history.</summary>
     private static string MigrationSql(string migration, string file)
     {
@@ -1241,17 +1229,19 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync($"""
             INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{other}','other','Other',now());
             INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES('{group}','afisha','Afisha','A publisher.',now(),now(),true,gen_random_uuid());
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,name,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method)
-            VALUES('{source}',now(),now(),'{group}','Afisha.uz','obey','standard',jsonb_build_object(),'active','off',true,'seed_www_afisha_uz','other','https://www.afisha.uz/','page');
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,is_registered,created_at,updated_at)
+            VALUES('{source}','seed_www_afisha_uz','Afisha.uz','{group}','afisha','other','https://www.afisha.uz/','page',true,now(),now());
+            INSERT INTO scfd.post_sources(id,state_since,created_at,updated_at,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type)
+            VALUES('{source}',now(),now(),now(),'obey','standard',jsonb_build_object(),'active','off');
             """);
 
-        (await ScalarAsync<string>($"SELECT name FROM scfd.post_sources WHERE id='{source}'")).Should().Be("Afisha.uz");
+        (await ScalarAsync<string>($"SELECT name FROM scfd.content_sources WHERE id='{source}'")).Should().Be("Afisha.uz");
 
         await FailsAsync($"INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES(gen_random_uuid(),'afisha_2','AFISHA','A publisher.',now(),now(),true,gen_random_uuid())",
             "ux_content_publishers_name");
         await FailsAsync($"INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES(gen_random_uuid(),'afisha','Another','A publisher.',now(),now(),true,gen_random_uuid())",
             "ux_content_publishers_key");
-        await FailsAsync($"UPDATE scfd.post_sources SET name='' WHERE id='{source}'", "ck_post_sources_display_name");
+        await FailsAsync($"UPDATE scfd.content_sources SET name='' WHERE id='{source}'", "ck_content_sources_name");
 
         (await ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'pk_post_revisions'")).Should().Contain("(post_id, revision)");
     }
@@ -1313,9 +1303,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ColumnCountAsync(column)).Should().Be(0);
         await ExecuteAsync($"""
             {FixturePublisher}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,model_processing_mode_type,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,is_declared,key,platform_instance_type,url,read_method,name)
-            SELECT gen_random_uuid(),now(),now(),mode,'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active',true,'seed_' || mode,'other','https://' || mode || '.example/','page',mode || '.example'
-            FROM unnest(ARRAY['off','manual','auto']) AS mode
+            {FixtureSource(Guid.NewGuid(), "off.example")}
+            {FixtureSource(Guid.NewGuid(), "manual.example", "manual")}
+            {FixtureSource(Guid.NewGuid(), "auto.example", "auto")}
             """);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 44, CancellationToken.None)).Should().Equal(Migrations.Skip(44).Reverse());
@@ -1356,9 +1346,10 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("""
             SELECT string_agg(table_name || '.' || column_name || ':' || character_maximum_length, ',' ORDER BY table_name, column_name)
             FROM information_schema.columns
-            WHERE table_schema = 'scfd' AND table_name IN ('post_sources', 'content_publishers') AND data_type = 'character varying'
+            WHERE table_schema = 'scfd' AND table_name IN ('post_sources', 'content_sources', 'content_publishers') AND data_type = 'character varying'
             """)).Should().Be("content_publishers.description:1000,content_publishers.key:64,content_publishers.name:200,"
-            + "post_sources.catalog_key:200,post_sources.key:64,post_sources.name:200,post_sources.url:2048");
+            + "content_sources.content_publisher_key:64,content_sources.key:64,content_sources.name:200,content_sources.url:2048,"
+            + "post_sources.catalog_key:200");
     }
 
     [Fact]
@@ -1369,7 +1360,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>("""
             SELECT string_agg(column_name || ':' || udt_schema || '.' || udt_name, ',' ORDER BY column_name)
             FROM information_schema.columns
-            WHERE table_schema = 'scfd' AND table_name = 'post_sources' AND data_type = 'USER-DEFINED'
+            WHERE table_schema = 'scfd' AND table_name IN ('post_sources', 'content_sources') AND data_type = 'USER-DEFINED'
             """)).Should().Be("platform_instance_type:scfd.platform_instance_type,"
             + "read_method:scfd.post_source_read_method,robots_policy_type:scfd.robots_policy_type,status:scfd.post_source_status");
     }
@@ -1386,12 +1377,12 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>(foreignKey)).Should().Be(0);
         (await ScalarAsync<long>("SELECT count(*) FROM scfd.check_policies")).Should().Be(2, "the table stays for the re-check contract");
 
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal("088-entity-updates", "087-content-source-category-member-identity", "086-content-source-categories", "085-post-publisher-logo-required", "084-run-change-notify", "083-wod-schema-ids", "082-drop-source-check-policy");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 81, CancellationToken.None)).Should().Equal(Migrations.Skip(81).Reverse());
 
         (await ColumnCountAsync(column + " AND is_nullable = 'YES'")).Should().Be(1);
         (await ScalarAsync<long>(foreignKey)).Should().Be(1);
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("082-drop-source-check-policy", "083-wod-schema-ids", "084-run-change-notify", "085-post-publisher-logo-required", "086-content-source-categories", "087-content-source-category-member-identity", "088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(81));
         (await ColumnCountAsync(column)).Should().Be(0);
     }
 
@@ -1544,8 +1535,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ColumnCountAsync(columns)).Should().Be(0);
         await ExecuteAsync($"""
             {FixturePublisher}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES(gen_random_uuid(),now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_kept_example','other','https://kept.example/','page','kept.example')
+            {FixtureSource(Guid.NewGuid(), "kept.example")}
             """);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 46, CancellationToken.None)).Should().Equal(Migrations.Skip(46).Reverse());
@@ -1572,8 +1562,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ColumnCountAsync(column)).Should().Be(0);
         await ExecuteAsync($"""
             {FixturePublisher}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES(gen_random_uuid(),now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_kept_example','other','https://kept.example/','page','kept.example')
+            {FixtureSource(Guid.NewGuid(), "kept.example")}
             """);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 47, CancellationToken.None)).Should().Equal(Migrations.Skip(47).Reverse());
@@ -1701,11 +1690,9 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pool = Guid.NewGuid(), keyed = Guid.NewGuid(), manual = Guid.NewGuid();
         await ExecuteAsync($$"""
             {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,catalog_key,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{keyed}}',now(),now(),'ocharo.afisha','00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_afisha_uz','other','https://afisha.uz/','page','afisha.uz');
-            {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{manual}}',now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_by_hand_example','other','https://by-hand.example/','page','by-hand.example');
+            {{FixtureSource(keyed, "afisha.uz")}}
+            {{FixtureSource(manual, "by-hand.example")}}
+            UPDATE scfd.post_sources SET catalog_key='ocharo.afisha' WHERE id='{{keyed}}';
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES('ocharo.afisha',false,'operator-key');
             """);
 
@@ -1737,8 +1724,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (queued.ToByteArray(bigEndian: true)[8] & 0xc0).Should().Be(0x80);
         await ExecuteAsync($$"""
             {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{source}}',now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_assets_example','other','https://assets.example/','page','assets.example');
+            {{FixtureSource(source, "assets.example")}}
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
             VALUES('{{copied}}','{{source}}','image','https://assets.example/a.png','{{file}}',1234,'copied',now());
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url) VALUES('{{queued}}','{{source}}','image','https://assets.example/b.png');
@@ -1819,8 +1805,7 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid();
         await ExecuteAsync($$"""
             {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{source}}',now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_www_afisha_uz','other','https://www.afisha.uz/','page','www.afisha.uz');
+            {{FixtureSource(source, "www.afisha.uz")}}
             INSERT INTO scfd.pipelines(id,post_source_id,scope_key,status,state_since,created_at)
             VALUES('{{pipeline}}','{{source}}','*','active',now(),now());
             INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status)
@@ -2105,8 +2090,7 @@ public sealed class MigrationTests : IAsyncLifetime
         Guid pool = Guid.NewGuid(), source = Guid.NewGuid(), pipeline = Guid.NewGuid(), post = Guid.NewGuid(), link = Guid.NewGuid(), run = Guid.NewGuid();
         await ExecuteAsync($$"""
             {{FixturePublisher}}
-            INSERT INTO scfd.post_sources(id,state_since,created_at,post_publisher_id,robots_policy_type,retention_class,capability_policy,status,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,name)
-            VALUES('{{source}}',now(),now(),'00000000-0000-7000-8000-00000000beef','obey','standard',jsonb_build_object(),'active','off',true,'seed_olx_uz','other','https://olx.uz/','page','olx.uz');
+            {{FixtureSource(source, "olx.uz")}}
             INSERT INTO scfd.pipelines(id,post_source_id,scope_key,status,state_since,created_at)
             VALUES('{{pipeline}}','{{source}}','*','active',now(),now());
             INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status)
@@ -2279,10 +2263,10 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<bool>("SELECT to_regclass('public.harvest_migration_history') IS NULL AND to_regclass('public.harvest_migration_history_events') IS NULL"))
             .Should().BeTrue("the set's first run moves the former name's history");
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'harvest-era'")).Should().Be(32);
-        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Length - 32);
+        (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Count - 32);
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history_events WHERE verb = 'rename'")).Should().Be(1);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
-        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Length));
+        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Count));
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
         (await HarvestNamesAsync()).Should().BeEmpty();
@@ -2362,9 +2346,10 @@ public sealed class MigrationTests : IAsyncLifetime
             INSERT INTO scfd.pipelines(id,post_source_id,scope_key,status,pause_reason_type,state_since,created_at)
             VALUES(gen_random_uuid(),(SELECT id FROM scfd.post_sources WHERE key = '{source}'),'{scope}','{status}',{(reason is null ? "NULL" : $"'{reason}'")},now(),now());
             """;
-        static string Sources(bool atHead) => sources.Replace("{type}", atHead ? "platform_instance_type" : "type").Replace("{permission}", atHead ? "" : " || ':' || permission::text");
+        static string Sources(bool atHead) => sources.Replace("{type}", atHead ? "platform_instance_type" : "type")
+            .Replace("FROM scfd.post_sources", atHead ? "FROM scfd.post_sources JOIN scfd.content_sources USING (id)" : "FROM scfd.post_sources").Replace("{permission}", atHead ? "" : " || ':' || permission::text");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal(Migrations.Skip(87).Reverse());
         await ExecuteAsync($"""
             INSERT INTO scfd.post_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
             VALUES('{publisher}','fixture','Fixture','A publisher.',now(),now(),true,gen_random_uuid());
@@ -2397,9 +2382,9 @@ public sealed class MigrationTests : IAsyncLifetime
             (await ConstraintAsync("ck_pipelines_pause")).Should().NotContain("permission").And.Contain("operator");
         }
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(87));
         await ShouldHoldAtHead();
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal(Migrations.Skip(87).Reverse());
 
         (await ScalarAsync<string>(Sources(atHead: false))).Should().Be(
             "denied_alone:web:open:paused,denied_catalog:web:open:active,open_catalog:telegram:open:active,"
@@ -2416,7 +2401,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ConstraintAsync("ck_pipelines_state")).Should().Contain("pending_approval");
         (await ConstraintAsync("ck_pipelines_pause")).Should().Contain("permission");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(87));
         await ShouldHoldAtHead();
     }
 
@@ -2431,7 +2416,7 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES(gen_random_uuid(),'{source}','{member}','{route}',now(),now());
             """;
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
-        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal("088-entity-updates");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 87, CancellationToken.None)).Should().Equal(Migrations.Skip(87).Reverse());
         await ExecuteAsync($"""
             {Category("olx", "cars", "/cars")}
             {Category("olx", "homes", "/homes")}
@@ -2455,6 +2440,146 @@ public sealed class MigrationTests : IAsyncLifetime
             .Should().Be(2, "a duplicate member is allowed again");
     }
 
+    [Fact]
+    public async Task ContentSources_ShouldMoveTheIdentityAndRenameTheLegacyKeys_WhenApplied()
+    {
+        const string olx = "00000000-0000-0000-0000-0000000089b1";
+        const string afisha = "00000000-0000-0000-0000-0000000089b2";
+        const string olxPublisher = "00000000-0000-0000-0000-0000000089a1";
+        const string afishaPublisher = "00000000-0000-0000-0000-0000000089a2";
+        const string moved = "table_schema = 'scfd' AND table_name = 'post_sources' AND column_name IN "
+            + "('key', 'platform_instance_type', 'url', 'read_method', 'name', 'post_publisher_id', 'is_declared')";
+        const string tenant = "00000000-0000-0000-0000-0000000089c1";
+        const string subscription = "00000000-0000-0000-0000-0000000089c2";
+        const string untouched = "00000000-0000-0000-0000-0000000089c3";
+        const string selectorBefore = """{"postSources":{"include":[{"postPublisherId":"p1","context":{"postPublisher":"olx","sourceName":"OLX"}},{"postPublisherId":"p2"}],"exclude":[{"postPublisherId":"p3","context":{"postPublisher":"afisha"}}]}}""";
+        const string selectorAfter = """{"postSources":{"include":[{"postPublisherId":"p1","context":{"postPublisher":"olx_uz","sourceName":"OLX"}},{"postPublisherId":"p2"}],"exclude":[{"postPublisherId":"p3","context":{"postPublisher":"afisha"}}]}}""";
+        const string contextBefore = """{"catalog":"marketplace","postPublisher":"olx"}""";
+        const string contextAfter = """{"catalog":"marketplace","postPublisher":"olx_uz"}""";
+        const string catalog = """SELECT string_agg(key, ',' ORDER BY key COLLATE "C") FROM scfd.catalog_sources""";
+        var references = $"""
+            SELECT string_agg(r, ',') FROM (
+                SELECT (SELECT catalog_key FROM scfd.post_sources WHERE id = '{olx}') AS r
+                UNION ALL SELECT (SELECT catalog_key FROM scfd.post_sources WHERE id = '{afisha}')
+                UNION ALL SELECT (SELECT CASE selector WHEN '{selectorBefore}'::jsonb THEN 'before' WHEN '{selectorAfter}'::jsonb THEN 'after' END
+                    FROM scfd.subscriptions WHERE id = '{subscription}')
+                UNION ALL SELECT (SELECT CASE context WHEN '{contextBefore}'::jsonb THEN 'before' WHEN '{contextAfter}'::jsonb THEN 'after' END
+                    FROM scfd.subscriptions WHERE id = '{subscription}')
+                UNION ALL SELECT (SELECT CASE selector WHEN '{selectorBefore}'::jsonb THEN 'before' WHEN '{selectorAfter}'::jsonb THEN 'after' END
+                    FROM scfd.subscription_selectors WHERE subscription_id = '{subscription}')
+                UNION ALL SELECT (SELECT context ->> 'postPublisher' FROM scfd.subscriptions WHERE id = '{untouched}')) AS refs
+            """;
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 88, CancellationToken.None)).Should().Equal(Migrations.Skip(88).Reverse());
+        await ExecuteAsync($"""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id) VALUES
+                ('{olxPublisher}','olx','OLX','The OLX site.',now(),now(),true,gen_random_uuid()),
+                ('{afishaPublisher}','afisha','Afisha','The Afisha site.',now(),now(),true,gen_random_uuid());
+            INSERT INTO scfd.post_sources(id,robots_policy_type,retention_class,capability_policy,status,state_since,created_at,updated_at,
+                post_publisher_id,name,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method,catalog_key) VALUES
+                ('{olx}','obey','standard',jsonb_build_object(),'active',now(),now(),NULL,'{olxPublisher}','OLX','auto',true,'olx_website','other','https://www.olx.uz/','page','marketplace.olx'),
+                ('{afisha}','obey','standard',jsonb_build_object(),'paused',now(),now(),now(),'{afishaPublisher}','Afisha fashion','off',false,'afisha_fashion','other','https://afisha.uz/fashion','sitemap','ocharo.afisha');
+            INSERT INTO scfd.content_source_categories(id,content_source_key,external_key,route,created_at,updated_at) VALUES
+                (gen_random_uuid(),'olx_website','cars','/cars',now(),now()),
+                (gen_random_uuid(),'nobody','cars','/cars',now(),now());
+            INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES
+                ('marketplace.olx',false,'operator'),('ocharo.hata',true,'operator'),('marketplace.joymee',false,'operator'),
+                ('marketplace.joymee_uz',true,'operator'),('ocharo.afisha',true,'operator');
+            INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{tenant}','events','Events',now());
+            INSERT INTO scfd.subscriptions(id,tenant_id,type,mode_type,name,selector,context,selector_version,created_at) VALUES
+                ('{subscription}','{tenant}','selector','pull','olx-events','{selectorBefore}','{contextBefore}',1,now()),
+                ('{untouched}','{tenant}','selector','pull','hata-events',jsonb_build_object(),jsonb_build_object('postPublisher','hata'),1,now());
+            INSERT INTO scfd.subscription_selectors(subscription_id,version,selector,created_at) VALUES('{subscription}',1,'{selectorBefore}',now());
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(88));
+
+        (await ScalarAsync<string>($"SELECT string_agg(id || ':' || key || ':' || content_publisher_id || ':' || content_publisher_key || ':' || name || ':' || url || ':' || is_registered, ',' ORDER BY id) FROM scfd.content_sources WHERE id IN ('{olx}','{afisha}')"))
+            .Should().Be($"{olx}:olx_uz_website:{olxPublisher}:olx_uz:OLX:https://www.olx.uz/:true,{afisha}:afisha_website:{afishaPublisher}:afisha:Afisha fashion:https://afisha.uz/fashion:false",
+                "the ids are kept, the legacy keys renamed and the publisher key follows its publisher");
+        (await ScalarAsync<string>($"SELECT key FROM scfd.content_publishers WHERE id = '{olxPublisher}'")).Should().Be("olx_uz");
+        (await ScalarAsync<long>($"SELECT count(*) FROM information_schema.columns WHERE {moved}")).Should().Be(0, "the identity columns moved");
+        (await ScalarAsync<string>($"SELECT string_agg(id || ':' || status || ':' || model_processing_mode_type, ',' ORDER BY id) FROM scfd.post_sources WHERE id IN ('{olx}','{afisha}') AND updated_at IS NOT NULL"))
+            .Should().Be($"{olx}:active:auto,{afisha}:paused:off", "the settings stay and updated_at is filled");
+        (await ScalarAsync<string>("SELECT string_agg(content_source_key || ':' || content_source_id, ',') FROM scfd.content_source_categories"))
+            .Should().Be($"olx_uz_website:{olx}", "a category follows its source's key and one with no source is deleted");
+        (await ScalarAsync<string>(catalog)).Should().Be("marketplace.joymee,marketplace.joymee_uz,marketplace.olx_uz,ocharo.afisha,ocharo.hata_uz",
+            "a legacy catalog key moves unless its declared key is taken");
+        (await ScalarAsync<string>(references)).Should().Be("marketplace.olx_uz,ocharo.afisha,after,after,after,hata",
+            "the source's catalog key and the postPublisher context follow the renamed publisher only");
+        (await ConstraintAsync("fk_post_sources_content_source")).Should().Contain("FOREIGN KEY (id) REFERENCES").And.Contain("content_sources(id)");
+        (await ConstraintAsync("fk_content_sources_content_publisher")).Should()
+            .Contain("FOREIGN KEY (content_publisher_id, content_publisher_key) REFERENCES").And.Contain("content_publishers(id, key) ON UPDATE CASCADE");
+        (await ConstraintAsync("fk_content_source_categories_content_source")).Should()
+            .Contain("FOREIGN KEY (content_source_id, content_source_key) REFERENCES").And.Contain("content_sources(id, key) ON UPDATE CASCADE");
+        (await ScalarAsync<long>("""
+            SELECT count(*) FROM pg_constraint f
+            JOIN pg_class target ON target.oid = f.confrelid
+            WHERE f.connamespace = 'scfd'::regnamespace AND target.relnamespace = 'scfd'::regnamespace
+              AND f.conname IN ('fk_post_sources_content_source','fk_content_sources_content_publisher','fk_content_source_categories_content_source')
+            """)).Should().Be(3, "089 references only tables owned by the SCFD set");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 88, CancellationToken.None)).Should().Equal(Migrations.Skip(88).Reverse());
+
+        (await ScalarAsync<string>($"SELECT string_agg(id || ':' || key || ':' || post_publisher_id || ':' || name || ':' || url || ':' || is_declared, ',' ORDER BY id) FROM scfd.post_sources WHERE id IN ('{olx}','{afisha}')"))
+            .Should().Be($"{olx}:olx_website:{olxPublisher}:OLX:https://www.olx.uz/:true,{afisha}:afisha_fashion:{afishaPublisher}:Afisha fashion:https://afisha.uz/fashion:false",
+                "the rollback restores the columns and the legacy keys");
+        (await ScalarAsync<string>($"SELECT key FROM scfd.content_publishers WHERE id = '{olxPublisher}'")).Should().Be("olx");
+        (await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relname = 'content_sources'")).Should().Be(0);
+        (await ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name = 'content_source_categories' AND column_name = 'content_source_id'")).Should().Be(0);
+        (await ConstraintAsync("ux_post_sources_key")).Should().Be("UNIQUE (key)");
+        (await ConstraintAsync("ux_post_sources_address")).Should().Be("UNIQUE (platform_instance_type, url)");
+        (await ScalarAsync<string>("SELECT string_agg(content_source_key, ',') FROM scfd.content_source_categories")).Should().Be("olx_website");
+        (await ScalarAsync<string>(catalog)).Should().Be("marketplace.joymee,marketplace.joymee_uz,marketplace.olx,ocharo.afisha,ocharo.hata",
+            "the rollback reverts only the catalog keys 089 moved");
+        (await ScalarAsync<string>(references)).Should().Be("marketplace.olx,ocharo.afisha,before,before,before,hata");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(88));
+    }
+
+    [Fact]
+    public async Task ContentSources_ShouldUndoOnlyRecordedRenames_WhenDeclaredKeysAlreadyExisted()
+    {
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 88, CancellationToken.None)).Should().Equal(Migrations.Skip(88).Reverse());
+        await ExecuteAsync("""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
+            SELECT gen_random_uuid(),key,key,'A publisher.',now(),now(),true,gen_random_uuid()
+            FROM unnest(ARRAY['olx_uz','afisha','joymee','hata']) AS key;
+            INSERT INTO scfd.post_sources(id,robots_policy_type,retention_class,capability_policy,status,state_since,created_at,
+                post_publisher_id,name,model_processing_mode_type,is_declared,key,platform_instance_type,url,read_method)
+            SELECT gen_random_uuid(),'obey','standard',jsonb_build_object(),'active',now(),now(),
+                p.id,p.name,'off',true,v.key,'other','https://example.test/' || v.key,'page'
+            FROM (VALUES ('olx_uz','olx_uz_website'),('afisha','afisha_exhibitions_ru')) AS v(publisher,key)
+            JOIN scfd.content_publishers p ON p.key = v.publisher;
+            INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('00000000-0000-0000-0000-0000000089d1','events','Events',now());
+            INSERT INTO scfd.subscriptions(id,tenant_id,type,mode_type,name,selector,context,selector_version,created_at)
+            VALUES('00000000-0000-0000-0000-0000000089d2','00000000-0000-0000-0000-0000000089d1','selector','pull','joymee-events',
+                jsonb_build_object(),jsonb_build_object('postPublisher','joymee'),1,now());
+            """);
+        const string context = "SELECT context ->> 'postPublisher' FROM scfd.subscriptions";
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(88));
+        await ExecuteAsync(MigrationSql("089-content-sources", "Apply"));
+        (await ScalarAsync<string>("SELECT string_agg(target || ':' || old_key, ',' ORDER BY target, old_key) FROM scfd.content_key_rewrites"))
+            .Should().Be("publisher:hata,publisher:joymee,source:afisha_exhibitions_ru,subscription_context:joymee");
+        (await ScalarAsync<string>(context)).Should().Be("joymee_uz");
+        await ExecuteAsync("""
+            UPDATE scfd.content_publishers SET key='edited' WHERE key='hata_uz';
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
+            VALUES(gen_random_uuid(),'joymee','Another publisher','A publisher.',now(),now(),true,gen_random_uuid());
+            """);
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 88, CancellationToken.None)).Should().Equal(Migrations.Skip(88).Reverse());
+
+        (await ScalarAsync<string>("SELECT string_agg(key, ',' ORDER BY key) FROM scfd.content_publishers"))
+            .Should().Be("afisha,edited,joymee,joymee_uz,olx_uz");
+        (await ScalarAsync<string>("SELECT string_agg(key, ',' ORDER BY key) FROM scfd.post_sources"))
+            .Should().Be("afisha_exhibitions_ru,olx_uz_website");
+        (await ScalarAsync<string>(context)).Should().Be("joymee_uz", "a context reverts only with its publisher's key");
+        (await ScalarAsync<bool>("SELECT to_regclass('scfd.content_key_rewrites') IS NULL")).Should().BeTrue();
+    }
+
     /// <summary>Spells a pre-080 seed in the column names 080 gives them, for a row written after it.</summary>
     private static string AtLatest(string sql) => sql
         .Replace("scfd.runs(id,pipeline_id,kind,trigger,", "scfd.runs(id,pipeline_id,type,trigger_type,")
@@ -2476,26 +2601,7 @@ public sealed class MigrationTests : IAsyncLifetime
         failure.Which.ConstraintName.Should().Be(constraint);
     }
 
-    /// <summary>Lists non-partition tables: <c>scfd.</c>-qualified from 032 on, <c>harvest_</c>-named before.</summary>
-    private async Task<List<string>> ScfdTablesAsync()
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(
-            """
-            SELECT CASE n.nspname WHEN 'scfd' THEN 'scfd.' || c.relname ELSE c.relname END
-            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
-              AND (n.nspname = 'scfd'
-                   OR n.nspname = 'public' AND c.relname LIKE 'harvest\_%')
-            """, connection);
-        var tables = new List<string>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            tables.Add(reader.GetString(0));
-
-        return tables;
-    }
+    private Task<string[]> ScfdTablesAsync() => ScalarAsync<string[]>(ScfdTestMigrations.TableNamesSql);
 
     /// <summary>Counts the columns of the <see cref="ScfdTablesAsync"/> tables that match a condition.</summary>
     private Task<long> ColumnCountAsync(string condition) => ScalarAsync<long>(

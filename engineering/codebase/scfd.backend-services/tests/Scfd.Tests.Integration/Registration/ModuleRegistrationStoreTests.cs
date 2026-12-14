@@ -101,7 +101,7 @@ public sealed class ModuleRegistrationStoreTests
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
         }));
 
-        (await host.ScalarAsync<string>($"SELECT platform_instance_type::text || '|' || key || '|' || url FROM scfd.post_sources WHERE id = '{source.Id}'"))
+        (await host.ScalarAsync<string>($"SELECT platform_instance_type::text || '|' || key || '|' || url FROM scfd.content_sources WHERE id = '{source.Id}'"))
             .Should().Be("you_tube|wowtwo_source|https://www.youtube.com/@wowtwo");
         (await host.ScalarAsync<string>($"SELECT capability_policy ->> 'monthUsd' FROM scfd.post_sources WHERE id = '{source.Id}'")).Should().Be("30");
     }
@@ -136,7 +136,7 @@ public sealed class ModuleRegistrationStoreTests
             (await db.ContentPublishers.SingleAsync(row => row.Id == source.PostPublisherId)).Description = "Listings";
             var storedSource = await db.PostSources.SingleAsync(row => row.Id == source.Id);
             storedSource.CreatedAt = host.Clock.GetUtcNow();
-            storedSource.Name = "Afisha Uzbekistan";
+            storedSource.StateSince = host.Clock.GetUtcNow();
             await db.SaveChangesAsync();
         }
         (await host.ScalarAsync<DateTime>(sourceCreationTime)).Should().Be(declaredAt);
@@ -150,7 +150,7 @@ public sealed class ModuleRegistrationStoreTests
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        await host.ScalarAsync<object?>($"UPDATE scfd.post_sources SET catalog_key = NULL, updated_at = NULL WHERE id = '{source.Id}'");
+        await host.ScalarAsync<object?>($"UPDATE scfd.post_sources SET catalog_key = NULL, updated_at = created_at WHERE id = '{source.Id}'");
         await repository.RecordSetUpAsync("test.afisha", [source.Id], overrideOff: false);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
     }

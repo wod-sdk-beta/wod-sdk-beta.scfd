@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
@@ -30,4 +31,7 @@ public sealed record ContentPublisherEntity : IEntityWithId<Guid>, IHasKey<Organ
 
     /// <inheritdoc />
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Gets or sets the sources the publisher runs.</summary>
+    public ICollection<ContentSourceEntity> ContentSources { get; set; } = [];
 }

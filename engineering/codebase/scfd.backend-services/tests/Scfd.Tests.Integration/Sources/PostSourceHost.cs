@@ -37,7 +37,7 @@ internal sealed class PostSourceHost(ServiceProvider services, AsyncServiceScope
 
     internal static async Task<PostSourceHost> StartAsync(DateTimeOffset start)
     {
-        var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("sources");
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("sources");
         var clock = new FakeTimeProvider(start);
         var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         registration.AddScfd().Configure(options => options.ConnectionString = connectionString);

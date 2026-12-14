@@ -22,6 +22,13 @@ public sealed class PostgresServer
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
     public static Task<PostgresServer> SharedAsync() => SharedServer.Value;
 
+    /// <summary>Releases only the fixture's pooled connections, leaving concurrent fixtures alone.</summary>
+    public static void ClearPool(string connectionString)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(connection);
+    }
+
     /// <summary>Returns the connection string of a database that does not exist yet; SCFD's boot creates it.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
     public string NewDatabase(string prefix) =>

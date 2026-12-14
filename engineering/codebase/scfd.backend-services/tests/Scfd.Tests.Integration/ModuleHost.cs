@@ -48,7 +48,7 @@ public sealed class ModuleHost : IAsyncDisposable
     /// <param name="operatorKey">The operator key the module accepts.</param>
     public static async Task<ModuleHost> StartAsync(string? operatorKey = null)
     {
-        var host = await CreateAsync(operatorKey: operatorKey);
+        var host = await CreateAsync(await ScfdTestDatabase.CreateMigratedAsync("integration"), operatorKey);
         await host.Services.MigrateScfdOnStartupAsync("test");
 
         return host;
@@ -70,6 +70,6 @@ public sealed class ModuleHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        NpgsqlConnection.ClearAllPools();
+        PostgresServer.ClearPool(ConnectionString);
     }
 }

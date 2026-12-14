@@ -74,6 +74,7 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         section.GetProperty("checkEvery").GetString().Should().Be("P1D");
         section.GetProperty("maxPages").GetInt32().Should().Be(7);
         Keys(overview.GetProperty("health")).Should().BeEquivalentTo("hostKey", "minDelayMs", "consecutiveFailures");
+        overview.GetProperty("health").GetProperty("minDelayMs").GetInt32().Should().Be(5000, "invalid pacing leaves the setting unchanged");
 
         var post = await CaptureAsync(admin, lane, "Concert");
         var counted = (await DataAsync(await admin.GetAsync($"/api/post-sources/overview"))).EnumerateArray()
@@ -120,7 +121,12 @@ public sealed class PostSourceConsoleEndpointTests(ScfdApiFixture fixture)
         using var client = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "pipelines:read", "pipelines:manage", "posts:read"));
         using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
 
-        await ExpectAsync(client.PutAsJsonAsync($"/api/post-sources/{own.PostSourceId}/reading", new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
+        var reading = $"/api/post-sources/{own.PostSourceId}/reading";
+        await ExpectAsync(admin.PutAsJsonAsync(reading, new { minDelayMs = 5000 }), HttpStatusCode.OK);
+        await ExpectAsync(client.PutAsJsonAsync(reading, new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
+        using var view = await admin.GetAsync("/api/post-sources/overview");
+        var source = (await DataAsync(view)).EnumerateArray().Single(row => row.GetProperty("postSourceId").GetString() == own.PostSourceId);
+        source.GetProperty("health").GetProperty("minDelayMs").GetInt32().Should().Be(5000, "a denied write leaves the setting unchanged");
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);
 

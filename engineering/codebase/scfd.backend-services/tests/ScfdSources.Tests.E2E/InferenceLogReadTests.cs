@@ -92,7 +92,7 @@ public sealed class InferenceLogReadTests
     [Fact]
     public async Task Processed_read_prices_a_pass_from_its_log_row_with_shared_ai_off()
     {
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
         var row = await LogRowAsync(database, tagged.InferenceId);
 
@@ -122,7 +122,7 @@ public sealed class InferenceLogReadTests
     [Fact]
     public async Task Database_without_the_ai_schema_boots_with_shared_ai_off_and_serves_the_pass_unpriced()
     {
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
         await ExecuteAsync(database, "DROP SCHEMA ai CASCADE");
 
@@ -150,7 +150,7 @@ public sealed class InferenceLogReadTests
     [InlineData("SCFD.Api")]
     public async Task Local_boot_moves_an_ai_claim_held_under_a_former_host_name_and_prices_the_pass(string formerApplication)
     {
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
         var row = await LogRowAsync(database, tagged.InferenceId);
         await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
@@ -174,7 +174,7 @@ public sealed class InferenceLogReadTests
     public async Task Local_boot_still_refuses_an_ai_schema_another_instance_claimed()
     {
         const string Foreign = "Other.Api@local";
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("inference");
         await using (var first = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build())
             await first.ConfigureAsync();
         await ExecuteAsync(database, $"UPDATE ai.migration_schema_owner SET instance = '{Foreign}'");

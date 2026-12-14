@@ -279,7 +279,7 @@ public sealed partial class PostSourceAssetsTests
         fixture.Fetcher.Requests.Should().ContainSingle().Which.Uri.ToString().Should().Be(SecondImage, "nothing was fetched for the off source");
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
 
-        await fixture.ExecuteAsync("UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", Fixture.OffKey));
+        await fixture.TurnOnAsync();
         var resumed = (await fixture.ClaimAssetAsync())!;
 
         resumed.Url.Should().Be(CdnImage, "turning the source on resumes the queued copy as it was");
@@ -287,6 +287,34 @@ public sealed partial class PostSourceAssetsTests
         await worker.CopyAsync(resumed, default);
 
         fixture.Files.Uploads.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Image_copy_queued_before_a_source_turns_off_resumes_once_with_the_same_id()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var source = await fixture.PostSourceAsync("instagram", "offpublisher", "official");
+        await fixture.CaptureAsync(source, CdnImage);
+        await fixture.QueueAssetsAsync();
+        var queuedId = await fixture.ScalarAsync<Guid>("SELECT id FROM scfd.source_assets");
+
+        await fixture.TurnOffAsync(source);
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+        fixture.Fetcher.Requests.Should().BeEmpty();
+        fixture.Files.Uploads.Should().BeEmpty();
+
+        await fixture.TurnOnAsync();
+        await fixture.QueueAssetsAsync();
+        var resumed = (await fixture.ClaimAssetAsync())!;
+        resumed.Id.Should().Be(queuedId);
+        await fixture.Worker().CopyAsync(resumed, default);
+        await fixture.QueueAssetsAsync();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(1);
+        fixture.Fetcher.Requests.Should().ContainSingle().Which.Uri.ToString().Should().Be(CdnImage);
+        fixture.Files.Uploads.Should().ContainSingle();
     }
 
     [Fact]
@@ -606,13 +634,16 @@ public sealed partial class PostSourceAssetsTests
             }));
         }
 
-        public const string OffKey = "ocharo.assets_off";
+        private const string OffKey = "ocharo.assets_off";
 
         /// <summary>Stamps the source with a catalog entry and records the entry as turned off.</summary>
         public async Task TurnOffAsync(Lane lane) => await ExecuteAsync("""
             UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@source;
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES (@key,false,'subject-1') ON CONFLICT (key) DO UPDATE SET is_turned_on=false
             """, ("key", OffKey), ("source", Guid.Parse(lane.PostSource)));
+
+        public Task TurnOnAsync() => ExecuteAsync(
+            "UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", OffKey));
 
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)
         {

@@ -59,7 +59,7 @@ public sealed class PipelineStages(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
-            SELECT p.id FROM scfd.pipelines p JOIN scfd.post_sources s ON s.id=p.post_source_id
+            SELECT p.id FROM scfd.pipelines p JOIN scfd.content_sources s ON s.id=p.post_source_id
             WHERE s.key=@source AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
             """, ("source", source), ("url", sectionUrl));

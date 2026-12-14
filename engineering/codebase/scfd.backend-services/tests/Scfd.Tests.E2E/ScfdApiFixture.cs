@@ -6,7 +6,6 @@ using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Npgsql;
 using Scfd.Api;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Testing;
@@ -16,6 +15,8 @@ namespace Scfd.Tests.E2E;
 /// <summary>Boots the real API — its store boot, self-test and migrations — over a fresh PostgreSQL database.</summary>
 public sealed class ScfdApiFixture : IAsyncLifetime
 {
+    private string database = null!;
+
     /// <summary>Holds the public host the target allows beside <c>localhost</c>, like <c>AllowedHosts</c>.</summary>
     public const string PublicHost = "harvest.example.test";
 
@@ -83,7 +84,8 @@ public sealed class ScfdApiFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        Host = CreateHost((await PostgresServer.SharedAsync()).NewDatabase("e2e"));
+        database = (await PostgresServer.SharedAsync()).NewDatabase("e2e");
+        Host = CreateHost(database);
 
         // Building a client starts the host, which creates the database, checks it and applies the migration set.
         using var client = Host.CreateClient();
@@ -92,7 +94,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Host.DisposeAsync();
-        NpgsqlConnection.ClearAllPools();
+        PostgresServer.ClearPool(database);
     }
 }
 

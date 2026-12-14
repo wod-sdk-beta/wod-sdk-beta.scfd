@@ -297,7 +297,7 @@ public sealed class SubscriptionPreviewTests
 
         internal static async Task<PreviewHost> StartAsync()
         {
-            var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("preview");
+            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("preview");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
             var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
             registration.AddScfd().Configure(options => options.ConnectionString = connectionString);

@@ -332,6 +332,18 @@ pair; a change takes the next free number. Source readers add no schema.
   status becomes `paused`. A restricted source's pipelines run once the migration is applied. Its Rollback restores the schema with
   every permission `open`; `other` returns as `web`, and what the permissions held, the pipelines' old status and pause reason and the
   off state stay lost.
+- `089-content-sources` moves source identity and registration to `scfd.content_sources`. SCFD settings keep the
+  same ID in `scfd.post_sources`. Each category references its source by ID and key. The migration removes category
+  rows that have no matching source and fills missing update times from creation times.
+  - The migration records publisher and source keys it actually changes in `scfd.content_key_rewrites`. Rollback
+    restores the recorded key only when the row still has the replacement key and the former key is free.
+    A publisher or source that already used its declared key keeps it.
+  - The catalog keys `ocharo.{legacy}` and `marketplace.{legacy}` move to `{declared}` in `scfd.catalog_sources` and
+    `scfd.post_sources.catalog_key`, skipped when the declared key is already in that table. The `postPublisher`
+    context in subscriptions, their selector refs and `scfd.subscription_selectors` follows only the publisher
+    renames made. Both are recorded; rollback reverts a context only when its publisher's key reverts.
+  - Rollback drops the rewrite records after use. It preserves filled update times. Removed categories and sources
+    created without SCFD settings cannot be recovered by rolling back.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

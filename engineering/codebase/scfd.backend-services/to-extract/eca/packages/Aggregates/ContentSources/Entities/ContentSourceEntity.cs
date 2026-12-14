@@ -1,4 +1,6 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -16,8 +18,14 @@ public sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<ContentS
     /// <inheritdoc />
     public required ContentSourceKey Key { get; set; }
 
+    /// <summary>Gets or sets the identifier of the publisher that runs the source.</summary>
+    public required Guid ContentPublisherId { get; set; }
+
     /// <summary>Gets or sets the key of the publisher that runs the source.</summary>
     public required OrganizationKey ContentPublisherKey { get; set; }
+
+    /// <summary>Gets or sets the publisher that runs the source.</summary>
+    public ContentPublisherEntity? ContentPublisher { get; set; }
 
     /// <summary>Gets or sets the source's name.</summary>
     public required string Name { get; set; }
@@ -39,4 +47,7 @@ public sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<ContentS
 
     /// <inheritdoc />
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Gets or sets the source's categories.</summary>
+    public ICollection<ContentSourceCategoryEntity> Categories { get; set; } = [];
 }

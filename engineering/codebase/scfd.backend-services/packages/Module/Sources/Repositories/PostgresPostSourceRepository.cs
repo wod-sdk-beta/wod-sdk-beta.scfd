@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
@@ -29,23 +30,23 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
 
     /// <summary>Gets the source by its key.</summary>
     public Task<PostSourceEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken) =>
-        db.PostSources.AsNoTracking().SingleOrDefaultAsync(source => source.Key == key, cancellationToken);
+        db.PostSources.AsNoTracking().SingleOrDefaultAsync(source => source.ContentSource!.Key == new ContentSourceKey(key), cancellationToken);
 
     /// <summary>Gets the source by its key, locked for the transaction's update.</summary>
     public async Task<PostSourceEntity?> GetByKeyForUpdateAsync(string key, CancellationToken cancellationToken)
     {
-        var id = await db.PostSources.AsNoTracking().Where(source => source.Key == key).Select(source => (Guid?)source.Id).SingleOrDefaultAsync(cancellationToken);
+        var id = await db.PostSources.AsNoTracking().Where(source => source.ContentSource!.Key == new ContentSourceKey(key)).Select(source => (Guid?)source.Id).SingleOrDefaultAsync(cancellationToken);
 
         return id is { } found ? await GetByIdForUpdateAsync(found, cancellationToken) : null;
     }
 
     /// <summary>Determines whether a source holds the key.</summary>
     public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) =>
-        db.PostSources.AnyAsync(source => source.Key == key, cancellationToken);
+        db.ContentSources.AnyAsync(source => source.Key == new ContentSourceKey(key), cancellationToken);
 
     /// <summary>Determines whether a source of the platform already reads the address.</summary>
     public Task<bool> IsAddressTakenAsync(PlatformInstanceType platformInstanceType, string url, CancellationToken cancellationToken) =>
-        db.PostSources.AnyAsync(source => source.PlatformInstanceType == platformInstanceType && source.Url == url, cancellationToken);
+        db.ContentSources.AnyAsync(source => source.PlatformInstanceType == platformInstanceType && source.Url == new Uri(url, UriKind.Absolute), cancellationToken);
 
     /// <summary>Adds the source to the current unit of work.</summary>
     public void Add(PostSourceEntity source) => db.PostSources.Add(source);
@@ -67,7 +68,7 @@ internal sealed class PostgresPostSourceRepository(ScfdDbContext db)
         var off = offKeys.ToHashSet(StringComparer.Ordinal);
 
         return [.. rows
-            .OrderBy(row => row.Key, StringComparer.Ordinal)
+            .OrderBy(row => row.ContentSource!.Key.Value, StringComparer.Ordinal)
             .Select(row => row.ToModel(row.CatalogKey is not { } key || !off.Contains(key)))];
     }
 }

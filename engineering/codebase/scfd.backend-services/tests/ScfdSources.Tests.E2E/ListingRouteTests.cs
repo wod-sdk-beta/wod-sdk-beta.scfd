@@ -373,7 +373,7 @@ public sealed class ListingRouteTests
         public async ValueTask DisposeAsync()
         {
             await Host.DisposeAsync();
-            NpgsqlConnection.ClearPool(new NpgsqlConnection(Database));
+            PostgresServer.ClearPool(Database);
         }
     }
 }

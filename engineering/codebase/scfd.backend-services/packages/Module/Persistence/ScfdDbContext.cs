@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -7,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -22,9 +23,6 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
 {
     /// <summary>Holds the Postgres schema every SCFD table lives in.</summary>
     public const string Schema = "scfd";
-
-    /// <summary>Holds the table of every source's <see cref="ContentSourceCategoryEntity"/>.</summary>
-    private const string ContentSourceCategoriesTable = "content_source_categories";
 
     private readonly IScfdModelContribution[] modelContributions = [.. contributions
         .OrderBy(contribution => contribution.Key, StringComparer.Ordinal).ThenBy(contribution => contribution.ExternalType.AssemblyQualifiedName, StringComparer.Ordinal)];
@@ -46,6 +44,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     private const string ContentPublishersTable = "content_publishers";
 
     public DbSet<ContentPublisherEntity> ContentPublishers => Set<ContentPublisherEntity>();
+
+    public DbSet<ContentSourceEntity> ContentSources => Set<ContentSourceEntity>();
 
     public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
 
@@ -85,13 +85,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         publisher.Property(row => row.Name).HasMaxLength(ContentPublisherConstants.MaxNameLength);
         publisher.Property(row => row.Description).HasMaxLength(ContentPublisherConstants.MaxDescriptionLength);
 
-        var source = modelBuilder.Entity<PostSourceEntity>().ToTable("post_sources");
-        source.HasKey(row => row.Id);
-        source.Property(row => row.Key).HasMaxLength(ContentSourceKey.MaxLength);
-        source.Property(row => row.Url).HasMaxLength(ContentSourceConstants.MaxUrlLength);
-        source.Property(row => row.Name).HasMaxLength(ContentSourceConstants.MaxNameLength);
-        source.Property(row => row.ModelProcessingModeType).HasConversion(ScfdValueConverters.Text<ModelProcessingModeType>());
-        Jsonb(source.Property(row => row.CapabilityPolicy));
+        modelBuilder.ApplyConfiguration(new ContentSourceEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new PostSourceEntityConfiguration());
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
         catalog.HasKey(row => row.Key);
@@ -127,14 +122,14 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     private void MapContentSourceCategories(ModelBuilder modelBuilder)
     {
         if (modelContributions.Length == 0)
+        {
+            modelBuilder.Entity<ContentSourceEntity>().Ignore(row => row.Categories);
             return;
+        }
 
         ScfdModelContributions.EnsureConsistent(modelContributions);
 
-        var category = modelBuilder.Entity<ContentSourceCategoryEntity>().ToTable(ContentSourceCategoriesTable);
-        category.HasKey(row => row.Id);
-        category.Property(row => row.ContentSourceKey).HasConversion(sourceKey => sourceKey.Value, text => new ContentSourceKey(text)).HasMaxLength(ContentSourceKey.MaxLength);
-        category.HasDiscriminator(row => row.ContentSourceKey);
+        modelBuilder.ApplyConfiguration(new ContentSourceCategoryEntityConfiguration());
 
         foreach (var contribution in modelContributions)
             contribution.Apply(modelBuilder);

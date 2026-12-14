@@ -145,7 +145,7 @@ internal static class PostgresSubjectReadRepository
                 LEFT JOIN LATERAL (SELECT l.post_source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                     ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,
                         l.first_seen_at,l.id LIMIT 1) l ON true
-                LEFT JOIN scfd.post_sources s ON s.id=l.post_source_id
+                LEFT JOIN scfd.content_sources s ON s.id=l.post_source_id
                 WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role_type=@role)) x
             WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))

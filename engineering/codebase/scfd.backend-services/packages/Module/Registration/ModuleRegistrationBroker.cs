@@ -27,6 +27,9 @@ using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
@@ -46,7 +49,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private const string PostSourceRetentionConstraint = "fk_post_sources_retention";
 
     /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
-    private const string PostSourceAddressConstraint = "ux_post_sources_address";
+    private const string PostSourceAddressConstraint = ContentSourceEntityConfiguration.AddressConstraint;
 
     private Result ValidatePostSourcePipeline(PostSourceEntity source, PipelineScope scope, PipelineLimits limits)
     {
@@ -205,23 +208,32 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
         var now = Now();
+        var id = Guid.CreateVersion7(now);
         var row = new PostSourceEntity
         {
-            Id = Guid.CreateVersion7(now),
-            Key = spec.Key.Value,
-            PlatformInstanceType = platformInstanceType,
-            Url = spec.Url.AbsoluteUri,
-            ReadMethod = spec.ReadMethod,
-            Name = spec.Name,
-            PostPublisherId = publisher.Id,
+            Id = id,
+            ContentSource = new ContentSourceEntity
+            {
+                Id = id,
+                Key = spec.Key,
+                ContentPublisherId = publisher.Id,
+                ContentPublisherKey = publisher.Key,
+                Name = spec.Name,
+                PlatformInstanceType = platformInstanceType,
+                Url = spec.Url,
+                ReadMethod = spec.ReadMethod,
+                IsRegistered = true,
+                CreatedAt = now,
+                UpdatedAt = now,
+            },
             ModelProcessingModeType = declaration.ModelProcessingModeType,
             RobotsPolicyType = declaration.RobotsPolicyType,
             RetentionClass = declaration.RetentionClass,
             CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
             Status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active,
             StateSince = now,
-            IsDeclared = true,
             CreatedAt = now,
+            UpdatedAt = now,
         };
         sources.Add(row);
         await sections.StageAsync(row.ToModel(), cancellationToken);
@@ -255,8 +267,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, ct);
 
-        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { } row || row.PlatformInstanceType != platformInstanceType || row.Url != spec.Url.AbsoluteUri
-            || row.PostPublisherId != publisherId)
+        if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { ContentSource: { } source } row || source.PlatformInstanceType != platformInstanceType
+            || source.Url.AbsoluteUri != spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
             return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
 
         var status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
@@ -267,6 +279,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.StateSince = Now();
         }
         row.ModelProcessingModeType = declaration.ModelProcessingModeType;
+        row.UpdatedAt = Now();
+        source.Name = spec.Name;
+        source.ReadMethod = spec.ReadMethod;
+        source.IsRegistered = true;
+        source.UpdatedAt = row.UpdatedAt;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 

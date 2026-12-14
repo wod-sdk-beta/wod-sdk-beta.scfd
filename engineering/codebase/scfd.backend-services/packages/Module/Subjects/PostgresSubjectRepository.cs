@@ -42,7 +42,7 @@ internal static class PostgresSubjectRepository
             LEFT JOIN LATERAL (SELECT l.post_source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
-            LEFT JOIN scfd.post_sources s ON s.id=l.post_source_id
+            LEFT JOIN scfd.content_sources s ON s.id=l.post_source_id
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -450,7 +450,7 @@ internal static class PostgresSubjectRepository
         var relations = new List<SubjectRelationModel>();
         await using var command = connection.Command(null, """
             SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
-                (SELECT s.name FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+                (SELECT s.name FROM scfd.post_links l JOIN scfd.content_sources s ON s.id=l.post_source_id
                  WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
             FROM scfd.subject_relations r WHERE r.subject_id=@subject ORDER BY r.created_at,r.post_id
             """, ("subject", subjectId));

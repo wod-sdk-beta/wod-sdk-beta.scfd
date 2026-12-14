@@ -29,8 +29,9 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
         await using var command = new NpgsqlCommand($"""
             INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url)
             SELECT scfd.new_uuid_v7(),s.id,'favicon','https://' || sh.host || '/'
-            FROM scfd.post_sources s CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
-            WHERE s.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
+            FROM scfd.post_sources s JOIN scfd.content_sources cs ON cs.id=s.id
+            CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
+            WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
                 AND {SourceOn}
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.post_source_id=s.id)
             ON CONFLICT DO NOTHING;
@@ -44,7 +45,8 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 SELECT DISTINCT l.post_source_id,m.value->>'url' AS url
                 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                 JOIN scfd.post_sources s ON s.id=l.post_source_id
-                CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
+                JOIN scfd.content_sources cs ON cs.id=s.id
+                CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN limits lim ON lim.post_source_id=s.id
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
@@ -54,11 +56,11 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
-                    AND ((s.platform_instance_type<>'instagram' AND sh.host IS NOT NULL
+                    AND ((cs.platform_instance_type<>'instagram' AND sh.host IS NOT NULL
                             AND (starts_with(m.value->>'url','https://' || sh.host || '/')
                                 OR EXISTS (SELECT 1 FROM rules r WHERE r.post_source_id=s.id
                                     AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
-                        OR (s.platform_instance_type='instagram'
+                        OR (cs.platform_instance_type='instagram'
                             AND m.value->>'url' ~* '{InstagramMediaPattern}'
                             AND position('access_token' in lower(m.value->>'url'))=0))
             )
@@ -83,8 +85,9 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
                 SELECT r.post_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(post_source_id,domain,max_images) GROUP BY r.post_source_id
             ), next AS (
-                SELECT a.id,sh.host,s.platform_instance_type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
-                CROSS JOIN LATERAL (SELECT {HostOf("s")} AS host) sh
+                SELECT a.id,sh.host,cs.platform_instance_type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.post_sources s ON s.id=a.post_source_id
+                JOIN scfd.content_sources cs ON cs.id=s.id
+                CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
                     AND ((a.kind='favicon' AND {SourceOn}) OR (a.kind<>'favicon' AND EXISTS (
@@ -117,7 +120,7 @@ public sealed class PostgresPostSourceAssetRepository([FromKeyedServices(ScfdMod
     }
 
     /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>
-    /// <param name="alias">The alias of the <c>scfd.post_sources</c> row.</param>
+    /// <param name="alias">The alias of the <c>scfd.content_sources</c> row.</param>
     private static string HostOf(string alias) => $"lower(substring({alias}.url from '^https?://(?:[^/?#@]*@)?([^/?#:]+)'))";
 
     /// <summary>Passes the declared media rules as parallel arrays, so no SQL is built from them.</summary>

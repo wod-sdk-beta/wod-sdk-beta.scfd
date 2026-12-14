@@ -73,10 +73,10 @@ public sealed class ContentSourceCategoryModelTests
             external.GetColumnName(table).Should().Be("external_key");
             external.IsNullable.Should().BeFalse();
             external.GetValueConverter()!.ProviderClrType.Should().Be<string>();
-            entity.GetIndexes().Should().BeEmpty("the unique constraint is declared in the migration alone");
+            entity.GetIndexes().Should().OnlyContain(index => !index.IsUnique && index.Properties.Single().Name == nameof(ContentSourceCategoryEntity.ContentSourceId), "the unique constraints are declared in the migration alone");
         }
 
-        model.FindEntityType(typeof(ContentSourceCategoryEntity))!.GetIndexes().Should().BeEmpty();
+        model.FindEntityType(typeof(ContentSourceCategoryEntity))!.GetIndexes().Should().OnlyContain(index => !index.IsUnique && index.Properties.Single().Name == nameof(ContentSourceCategoryEntity.ContentSourceId));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class ContentSourceCategoryModelTests
         var root = model.FindEntityType(typeof(ContentSourceCategoryEntity))!;
 
         root.GetProperties().Select(property => property.GetColumnName(table)).Should().BeEquivalentTo(
-            "id", "content_source_key", "route", "created_at", "updated_at");
+            "id", "content_source_id", "content_source_key", "route", "created_at", "updated_at");
         root.FindProperty(nameof(ContentSourceCategoryEntity.ContentSourceKey))!.GetMaxLength().Should().Be(ContentSourceKey.MaxLength);
     }
 

@@ -39,33 +39,33 @@ jobs:
       WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     with:
       commit: ${{ inputs.commit }}
-      # The ten backend test projects in three parallel checks with the same paths, each project run once. Backend unit
-      # builds the whole solution first, so every host and tool still compiles, then runs the tiers that need no Docker;
-      # Backend database and Backend hosts run PostgreSQL in Testcontainers and require Docker. A check runs all its
-      # projects and fails after the last if any failed; a test that hangs 5 minutes is dumped and stopped, and every
-      # project writes a TRX log. Deployment validates deploy.yml with the release generator, so a deployment-only
-      # change runs it alone; deploy.yml stays in the backend paths because HostFilteringTests reads it.
+      # Each job builds once. Unit also compiles the remaining projects in the solution.
+      # Keep deploy.yml in the test inputs because HostFilteringTests reads it from the checkout.
       backends: |
         [{"name": "Backend unit", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": ["dotnet build Scfd.BackendServices.slnx",
-                  "failed=0",
-                  "for project in tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture; do dotnet test \"$project\" --no-build --blame-hang-timeout 5m --logger trx || failed=1; done",
-                  "exit $failed"],
+          "run": ["python3 -B -m unittest discover -s tools/tests",
+                  "python3 tools/run-backend-tests.py --solution tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
-         {"name": "Backend database", "dir": "engineering/codebase/scfd.backend-services",
+         {"name": "Backend integration", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": ["failed=0",
-                  "for project in Scfd.Tests.Integration Scfd.Tests.Migrations Scfd.Tests.Conformance ScfdAdapters.Tests.Integration; do dotnet test \"tests/$project\" --blame-hang-timeout 5m --logger trx || failed=1; done",
-                  "exit $failed"],
+          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.Integration",
+          "paths": ["engineering/codebase/scfd.backend-services/**",
+                    "engineering/deployment/deploy.yml"]},
+         {"name": "Backend migrations", "dir": "engineering/codebase/scfd.backend-services",
+          "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.Migrations",
+          "paths": ["engineering/codebase/scfd.backend-services/**",
+                    "engineering/deployment/deploy.yml"]},
+         {"name": "Backend adapters and conformance", "dir": "engineering/codebase/scfd.backend-services",
+          "dotnet": "engineering/codebase/scfd.backend-services/global.json",
+          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.Conformance tests/ScfdAdapters.Tests.Integration",
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Backend hosts", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": ["failed=0",
-                  "for project in Scfd.Tests.E2E ScfdSources.Tests.E2E; do dotnet test \"tests/$project\" --blame-hang-timeout 5m --logger trx || failed=1; done",
-                  "exit $failed"],
+          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.E2E tests/ScfdSources.Tests.E2E",
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Deployment", "timeout": 10, "python": "3.12", "pip": "pyyaml", "pipelines": true,

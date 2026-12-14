@@ -10,6 +10,8 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Maps registry rows and entities to the contract's models.</summary>
@@ -41,15 +43,18 @@ internal static class RegistrationMapper
 
 
     /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the catalog turned it off.</summary>
-    public static PostSourceModel ToModel(this PostSourceEntity row, bool isTurnedOn = true) => new()
+    public static PostSourceModel ToModel(this PostSourceEntity row, bool isTurnedOn = true) => ToModel(row,
+        row.ContentSource ?? throw new InvalidOperationException($"The post source {row.Id} was read without its content source."), isTurnedOn);
+
+    private static PostSourceModel ToModel(PostSourceEntity row, ContentSourceEntity source, bool isTurnedOn) => new()
     {
         Id = row.Id,
-        Key = row.Key,
-        PlatformInstanceType = row.PlatformInstanceType,
-        Url = new Uri(row.Url, UriKind.Absolute),
-        ReadMethod = row.ReadMethod,
-        Name = row.Name,
-        PostPublisherId = row.PostPublisherId,
+        Key = source.Key.Value,
+        PlatformInstanceType = source.PlatformInstanceType,
+        Url = source.Url,
+        ReadMethod = source.ReadMethod,
+        Name = source.Name,
+        PostPublisherId = source.ContentPublisherId,
         ModelProcessingModeType = row.ModelProcessingModeType,
         RobotsPolicyType = row.RobotsPolicyType,
         RetentionClass = row.RetentionClass,

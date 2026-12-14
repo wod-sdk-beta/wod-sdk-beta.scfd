@@ -147,7 +147,7 @@ public sealed class PostSourceAddressRoutingTests
 
         internal static async Task<Fixture> StartAsync(bool isPassive = false)
         {
-            var database = (await PostgresServer.SharedAsync()).NewDatabase("source-address");
+            var database = await ScfdTestDatabase.CreateMigratedAsync("source-address");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 0, 0, 0, TimeSpan.Zero));
             var adapter = new PublisherAdapter { IsPassive = isPassive };
             var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock)

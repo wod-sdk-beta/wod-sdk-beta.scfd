@@ -51,7 +51,7 @@ internal sealed class EngineHost : IAsyncDisposable
 
     internal static async Task<EngineHost> StartAsync(Action<IServiceCollection>? configure = null)
     {
-        var connection = (await PostgresServer.SharedAsync()).NewDatabase("engine");
+        var connection = await ScfdTestDatabase.CreateMigratedAsync("engine");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock);
         var provider = BuildServices(connection, clock, fetcher, configure);

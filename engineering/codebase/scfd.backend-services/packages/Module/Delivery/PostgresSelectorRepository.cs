@@ -94,7 +94,7 @@ internal static class PostgresSelectorRepository
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var publishers = new Dictionary<Guid, Guid>();
-        await using (var command = connection.Command(transaction, "SELECT id,post_publisher_id FROM scfd.post_sources"))
+        await using (var command = connection.Command(transaction, "SELECT s.id,c.content_publisher_id FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 publishers[reader.GetGuid(0)] = reader.GetGuid(1);
@@ -210,7 +210,7 @@ internal static class PostgresSelectorRepository
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = connection.Command(transaction, "SELECT id,key FROM scfd.post_sources ");
+        await using var command = connection.Command(transaction, "SELECT s.id,c.key FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             names[reader.GetGuid(0)] = reader.GetString(1);

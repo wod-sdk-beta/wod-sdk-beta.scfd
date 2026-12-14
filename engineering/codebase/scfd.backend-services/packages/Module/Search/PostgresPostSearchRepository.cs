@@ -28,9 +28,9 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         AND s.status <> 'retired' AND NOT {CatalogGate.PostSourceOff}
         AND (NOT @modelOnly OR s.model_processing_mode_type = 'auto' OR (@allowManual AND s.model_processing_mode_type = 'manual'))
         AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
-        AND (cardinality(@includePublishers) = 0 OR s.post_publisher_id = ANY(@includePublishers))
+        AND (cardinality(@includePublishers) = 0 OR cs.content_publisher_id = ANY(@includePublishers))
         AND s.id <> ALL(@excludePostSources)
-        AND s.post_publisher_id <> ALL(@excludePublishers)
+        AND cs.content_publisher_id <> ALL(@excludePublishers)
         """;
 
     // One detoasted read of p.base per row; declared before the fields built from it, as statics initialize in order.
@@ -61,6 +61,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
             SELECT l.id, l.post_source_id, l.url
             FROM scfd.post_links l
             JOIN scfd.post_sources s ON s.id = l.post_source_id
+            JOIN scfd.content_sources cs ON cs.id = s.id
             WHERE l.post_id = p.id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
@@ -85,6 +86,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
               AND NOT EXISTS(
                   SELECT 1 FROM scfd.post_links l
                   JOIN scfd.post_sources s ON s.id = l.post_source_id
+                  JOIN scfd.content_sources cs ON cs.id = s.id
                   WHERE l.post_id = p.id
                     AND l.id::text = f.value AND ({LinkAllowed})
               )

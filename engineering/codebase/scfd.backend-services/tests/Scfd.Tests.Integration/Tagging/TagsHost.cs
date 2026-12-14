@@ -57,7 +57,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal static async Task<TagsHost> StartAsync(bool enabled = true, bool ai = true, bool register = true,
         Action<IServiceCollection>? configure = null)
     {
-        var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("tags");
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("tags");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero));
         var caller = new ScriptedAiModelCaller(clock);
         var collection = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -161,6 +161,6 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
-        NpgsqlConnection.ClearPool(new NpgsqlConnection(ConnectionString));
+        PostgresServer.ClearPool(ConnectionString);
     }
 }

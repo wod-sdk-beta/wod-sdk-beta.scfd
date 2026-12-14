@@ -104,6 +104,24 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task Put_ShouldReturn404_WhenAnOperatorTriesToEditADeclaredSource()
+    {
+        var id = await fixture.DeclarePostSourceAsync("declaration.example");
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var route = $"/api/post-sources/{id}";
+        using var before = await client.GetAsync(route);
+        var originalName = (await DataAsync(before)).GetProperty("name").GetString();
+        originalName.Should().NotBeNullOrWhiteSpace().And.NotBe("Edited");
+        using var edit = new StringContent("""{"name":"Edited"}""", Encoding.UTF8, "application/json");
+
+        using var response = await client.PutAsync(route, edit);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var after = await client.GetAsync(route);
+        (await DataAsync(after)).GetProperty("name").GetString().Should().Be(originalName);
+    }
+
+    [Fact]
     public async Task PostSource_ShouldReadCamelCaseEnums_WhenTheCodeDeclaresIt()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);

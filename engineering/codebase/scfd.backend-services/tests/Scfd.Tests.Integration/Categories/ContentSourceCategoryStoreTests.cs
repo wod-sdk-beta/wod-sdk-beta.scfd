@@ -21,6 +21,8 @@ public sealed class ContentSourceCategoryStoreTests
 {
     private static readonly ContentSourceKey OlxKey = new(OlxConstants.SourceKey);
     private static readonly ContentSourceKey StageKey = new("stage_source");
+    private static readonly Guid OlxId = Guid.CreateVersion7();
+    private static readonly Guid StageId = Guid.CreateVersion7();
 
     [Fact]
     public async Task Save_ShouldKeepTheSnakeCaseKeyAndTheRoute_WhenTwoSourcesShareTheTable()
@@ -114,9 +116,7 @@ public sealed class ContentSourceCategoryStoreTests
     {
         await using var host = await CategoryHost.StartAsync();
         await host.SaveAsync(db => db.Add(Olx(OlxExternalCategoryType.RealEstateApartmentsSale)));
-        await host.ScalarAsync<object?>(
-            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), 'olx_uz_website', 'removed_member', '/removed/', now(), now())");
+        await host.InsertCategoryAsync("olx_uz_website", "removed_member", "/removed/");
         var known = Enum.GetValues<OlxExternalCategoryType>();
 
         await using var scope = host.Services.CreateAsyncScope();
@@ -136,9 +136,7 @@ public sealed class ContentSourceCategoryStoreTests
     {
         await using var host = await CategoryHost.StartAsync();
         await host.SaveAsync(db => db.Add(Olx(OlxExternalCategoryType.RealEstateApartmentsSale)));
-        await host.ScalarAsync<object?>(
-            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), 'gone_source', 'whatever', '/gone/', now(), now())");
+        await host.InsertCategoryAsync("gone_source", "whatever", "/gone/");
         ContentSourceKey[] composed = [OlxKey, StageKey];
 
         await using var scope = host.Services.CreateAsyncScope();
@@ -165,9 +163,7 @@ public sealed class ContentSourceCategoryStoreTests
             error.SqlState == PostgresErrorCodes.UniqueViolation && error.ConstraintName == "ux_content_source_categories_source_route");
 
         // The constraint is on the pair: another source's row of the same route is no duplicate.
-        await host.ScalarAsync<object?>(
-            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), 'olx_uz_website', 'whatever', '/concerts/', now(), now())");
+        await host.InsertCategoryAsync("olx_uz_website", "whatever", "/concerts/");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_categories WHERE route = '/concerts/'")).Should().Be(2);
     }
 
@@ -176,9 +172,7 @@ public sealed class ContentSourceCategoryStoreTests
     {
         await using var host = await CategoryHost.StartAsync(composeStage: false);
         await host.SaveAsync(db => db.Add(Olx(OlxExternalCategoryType.RealEstateApartmentsSale)));
-        await host.ScalarAsync<object?>(
-            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), 'stage_source', 'concerts', '/concerts/', now(), now())");
+        await host.InsertCategoryAsync("stage_source", "concerts", "/concerts/");
         var known = Enum.GetValues<OlxExternalCategoryType>();
 
         await using var scope = host.Services.CreateAsyncScope();
@@ -204,10 +198,21 @@ public sealed class ContentSourceCategoryStoreTests
         await host.SaveAsync(async db => (await db.CategoriesOf<StageExternalType>().SingleAsync(row => row.External == StageExternalType.Concerts)).Route = "/music/concerts/");
 
         (await host.ScalarAsync<string>("SELECT route FROM scfd.content_source_categories WHERE external_key = 'concerts'")).Should().Be("/music/concerts/");
-        await host.ScalarAsync<object?>(
-            "INSERT INTO scfd.content_source_categories (id, content_source_key, external_key, route, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), 'olx_uz_website', 'concerts', '/olx-concerts/', now(), now())");
+        await host.InsertCategoryAsync("olx_uz_website", "concerts", "/olx-concerts/");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_categories WHERE external_key = 'concerts'")).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Save_ShouldRejectASourceIdThatBelongsToAnotherKey()
+    {
+        await using var host = await CategoryHost.StartAsync();
+        var mismatched = Staged(StageExternalType.Concerts) with { ContentSourceId = OlxId };
+
+        var save = async () => await host.SaveAsync(db => db.Add(mismatched));
+
+        var failure = (await save.Should().ThrowAsync<DbUpdateException>()).Which;
+        failure.InnerException.Should().BeOfType<PostgresException>().Which.Should().Match<PostgresException>(error =>
+            error.SqlState == PostgresErrorCodes.ForeignKeyViolation && error.ConstraintName == "fk_content_source_categories_content_source");
     }
 
     [Fact]
@@ -217,7 +222,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         (await host.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_schema = 'scfd' "
             + "AND table_name = 'content_source_categories' ORDER BY ordinal_position"))
-            .Should().Equal("id", "content_source_key", "external_key", "route", "created_at", "updated_at");
+            .Should().Equal("id", "content_source_key", "external_key", "route", "created_at", "updated_at", "content_source_id");
         (await host.ColumnAsync("SELECT indexname FROM pg_indexes WHERE schemaname = 'scfd' "
             + "AND tablename = 'content_source_categories' ORDER BY indexname"))
             .Should().Equal("pk_content_source_categories", "ux_content_source_categories_source_external", "ux_content_source_categories_source_route");
@@ -236,9 +241,11 @@ public sealed class ContentSourceCategoryStoreTests
         scope.ServiceProvider.GetRequiredService<ScfdDbContext>().Model.FindEntityType(typeof(ContentSourceCategoryEntity)).Should().BeNull();
     }
 
-    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) => new(OlxKey, external);
+    private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
+        new(OlxKey, external) { ContentSourceId = OlxId };
 
-    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) => new(StageKey, external);
+    private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) =>
+        new(StageKey, external) { ContentSourceId = StageId };
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     public enum StageExternalType
@@ -268,7 +275,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public static async Task<CategoryHost> StartAsync(bool composeStage = true)
         {
-            var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("categories");
+            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("categories");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
             var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
             services.AddScfd().Configure(options => options.ConnectionString = connectionString);
@@ -278,8 +285,32 @@ public sealed class ContentSourceCategoryStoreTests
                 services.AddScfdContentSourceCategories<StageExternalType>(StageKey);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("test");
+            await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+            await db.Database.ExecuteSqlAsync($"""
+                WITH publisher AS (
+                    INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
+                    VALUES(gen_random_uuid(),'fixture','Fixture','Test publisher',now(),now(),true,gen_random_uuid()) RETURNING id,key
+                )
+                INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,
+                    platform_instance_type,url,read_method,is_registered,created_at,updated_at)
+                SELECT s.id,s.key,s.key,p.id,p.key,'other','https://example.test/' || s.key,'page',s.key <> 'gone_source',now(),now()
+                FROM publisher p CROSS JOIN (VALUES ({OlxId},{OlxKey.Value}), ({StageId},{StageKey.Value}),
+                    (gen_random_uuid(),'gone_source')) AS s(id,key)
+                """);
 
             return new CategoryHost(provider, connectionString, clock);
+        }
+
+        public async Task InsertCategoryAsync(string source, string external, string route)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+            var inserted = await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO scfd.content_source_categories(id,content_source_id,content_source_key,external_key,route,created_at,updated_at)
+                SELECT gen_random_uuid(),id,key,{external},{route},now(),now() FROM scfd.content_sources WHERE key={source}
+                """);
+            inserted.Should().Be(1);
         }
 
         public async Task SaveAsync(Action<ScfdDbContext> change) => await SaveAsync(db =>
@@ -335,7 +366,7 @@ public sealed class ContentSourceCategoryStoreTests
         public async ValueTask DisposeAsync()
         {
             await Services.DisposeAsync();
-            NpgsqlConnection.ClearAllPools();
+            PostgresServer.ClearPool(connectionString);
         }
     }
 }

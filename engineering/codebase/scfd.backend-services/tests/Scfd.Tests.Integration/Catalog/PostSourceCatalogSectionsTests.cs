@@ -21,7 +21,7 @@ public sealed class PostSourceCatalogSectionsTests
     [Fact]
     public async Task BootStaging_ShouldSkipAPostSourceTheInstanceTurnedOff_AndStageItOnceItsEntryIsOn()
     {
-        string database = (await PostgresServer.SharedAsync()).NewDatabase("catalog-sections");
+        string database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);

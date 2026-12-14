@@ -87,7 +87,7 @@ public sealed class PostSourceCatalogImportTests
         {
             await scope.DisposeAsync();
             await provider.DisposeAsync();
-            NpgsqlConnection.ClearAllPools();
+            PostgresServer.ClearPool(connectionString);
         }
     }
 }
