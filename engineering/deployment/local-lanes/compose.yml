@@ -6,7 +6,7 @@
 # the project, so each lane keeps its own database across `down` and `up`. Both ports bind loopback only.
 services:
   database:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${SCFD_DB_NAME:?Set SCFD_DB_NAME in the lane's .env}

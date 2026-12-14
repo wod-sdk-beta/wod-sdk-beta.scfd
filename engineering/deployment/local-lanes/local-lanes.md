@@ -1,6 +1,6 @@
 # Local lanes
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-15*
 
 Two local SCFD instances that keep running side by side, both from ONE image, `scfd:master-local`, built from this
 working tree: the Ocharo lane (Afisha and the other Ocharo publishers) and the Haven lane (listings). They let the
@@ -18,6 +18,9 @@ change. The image serves the API and the console on the same origin, port 8080 i
 | Model processing | `off`, no AI key | the snapshot's stored AI answers only, no AI key |
 
 ## Commands
+
+Before the first `up` or `rebuild` on PostgreSQL 19, [migrate each populated lane](../deployment.md#local-compose)
+separately. Rebuilding the service image does not migrate its database.
 
 ```sh
 engineering/scripts/lanes.sh rebuild      # build the image from the working tree, recreate both lanes, print status
@@ -125,7 +128,7 @@ engineering/scripts/lanes.sh instagram ocharo
 
 | File | Is |
 |---|---|
-| `compose.yml` | the one parametrised Compose file: `database` (PostgreSQL 18) and `scfd` (`image: scfd:master-local`, never built or pulled here) |
+| `compose.yml` | the one parametrised Compose file: `database` (PostgreSQL 19) and `scfd` (`image: scfd:master-local`, never built or pulled here) |
 | `Dockerfile.local` | the image's recipe: the main Dockerfile's `build` and `final` stages, with the console copied from a host build |
 | `ocharo/.env` · `haven/.env` | each lane's own settings and secrets (ignored) |
 | `../../scripts/lanes.sh` | the build, up, status, down, logs and instagram commands |

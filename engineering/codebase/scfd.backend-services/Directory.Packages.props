@@ -8,7 +8,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- The core pin; it is also each package's nuspec floor on WoD.Sdk.Beta.Be and the kernel. -->
-    <BackendSdkVersion>11.0.45-beta</BackendSdkVersion>
+    <BackendSdkVersion>11.0.46-beta</BackendSdkVersion>
     <IdentitySdkVersion>11.0.12-beta</IdentitySdkVersion>
     <AiSdkVersion Condition="'$(AiSdkVersion)' == ''">11.0.6-beta</AiSdkVersion>
     <FilesSdkVersion Condition="'$(FilesSdkVersion)' == ''">11.0.4-beta</FilesSdkVersion>

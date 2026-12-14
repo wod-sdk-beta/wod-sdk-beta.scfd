@@ -1,12 +1,16 @@
 # SCFD deployment
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-15*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
 the dev SCFD runs this image.
 
 ## Local Compose
+
+Before switching a populated instance or lane to PostgreSQL 19, stop its writers and dump the old database.
+Restore into a fresh volume. Preserve the migration history and events, then check search and route lookups before
+restarting workers. Keep the original volume until verification succeeds.
 
 From `engineering/deployment/`, copy `.env.example` to the ignored `.env` and set independent local values; generate
 an operator key with `printf 'hv_%s\n' "$(openssl rand -hex 16)"`.
@@ -18,10 +22,10 @@ curl --fail http://127.0.0.1:8397/health
 curl --fail http://127.0.0.1:8397/api/system/status
 ```
 
-- Compose project `scfd`: `database` (PostgreSQL 18, named volume `sources-database`) and `scfd` (the image,
+- Compose project `scfd`: `database` (PostgreSQL 19, named volume `sources-database`) and `scfd` (the image,
   built from `engineering/codebase`), both `restart: unless-stopped`; the API binds loopback only. Development boot
   applies the migrations. The console answers at `http://127.0.0.1:8397/` and asks for the operator key.
-- To upgrade a local preview, reuse its Compose project and keep the database volume.
+- For an application-only update, reuse its Compose project and database volume.
 - Two local instances: separate project names (`-p`) and env files, each with its own password, operator key and
   `SCFD_HTTP_PORT`; start both with `SCFD_WORKER_ENABLED=false` while configuring (the engine and the source media
   worker then read nothing from source hosts).

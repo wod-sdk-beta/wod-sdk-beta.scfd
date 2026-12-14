@@ -213,7 +213,7 @@ the step contract. Every type references the BCL and the kernel only.
 
 ## Store
 
-- PostgreSQL 16+, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
+- PostgreSQL 19, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
   without `pg_trgm`, applies the migration set `scfd` (history `scfd_migration_history`, own advisory lock), and
   refuses a database whose `show_trgm('привет')` is empty. The set ran as `harvest` before; its first run moves that
   name's history tables to its own and keeps every row.

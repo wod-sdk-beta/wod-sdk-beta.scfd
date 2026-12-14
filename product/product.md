@@ -78,7 +78,7 @@ This repository owns the engine, contracts, generic and named readers, provider 
 and the reusable console. Social owns official platform integrations and runs independently of SCFD. Secrets live in
 the platform vault.
 
-Runtime requirements are PostgreSQL 16+ with UTF-8 and `pg_trgm`, a connection string, and an operator API key
+Runtime requirements are PostgreSQL 19 with UTF-8 and `pg_trgm`, a connection string, and an operator API key
 locally or Identity-issued service access on a shared target. No provider account is required until its integration
 is enabled. Live scheduling, provider activation and production rollout are separate operator actions. The version
 track records the build; the backlog records later work.

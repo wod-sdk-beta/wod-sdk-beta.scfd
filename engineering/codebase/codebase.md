@@ -55,7 +55,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
   `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
   source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). The database tiers run
-  `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/ContentSourcePostgres.cs`
+  `postgres:19-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/ContentSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
 - `tools/verify-olx-live.py`: a separately requested, bounded capture against a local source host (default

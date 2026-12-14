@@ -1,5 +1,6 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
+using WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 
 namespace Scfd.Tests.Shared;
 
@@ -8,7 +9,7 @@ namespace Scfd.Tests.Shared;
 public sealed class PostgresServer
 {
     /// <summary>Holds the image every tier tests against, the one the platform runs.</summary>
-    public const string Image = "postgres:18-alpine";
+    public const string Image = PostgresFixture.DefaultImage;
 
     private static readonly Lazy<Task<PostgresServer>> SharedServer = new(StartAsync);
 

@@ -20,7 +20,7 @@ wod-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
   [Publisher registry convention](source-catalog.md#publisher-registry-convention)
 - The contract (`Abstractions`) holds no DI registration, options binding, logic or I/O; a new broker member gets a
   conformance case in `packages/Testing` that every implementation passes, the fake included.
-- Store: PostgreSQL 16+ through `DatabaseSettings:ConnectionString` (`DB_CONNECTION` wins); the database must be UTF-8
+- Store: PostgreSQL 19 through `DatabaseSettings:ConnectionString` (`DB_CONNECTION` wins); the database must be UTF-8
   and offer `pg_trgm`, or boot refuses it. Tables live in the schema `scfd` with plain names (`scfd.posts`), snake_case
   columns and enum text that the SQL CHECKs name (`packages/Module/Migrations/migrations.md` § Schema); the module
   keeps its own keyed Npgsql data source and its migration set `scfd`.

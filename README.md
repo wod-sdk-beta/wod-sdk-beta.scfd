@@ -127,7 +127,7 @@ cd engineering/codebase/scfd.backend-services && dotnet run --project service/Sc
 
 ```bash
 # Backend: engine tiers (unit, architecture, integration, E2E, conformance, migrations) and source tiers (ScfdAdapters unit and
-# integration, ScfdSources E2E); the database tiers run postgres:18-alpine in Testcontainers (Docker).
+# integration, ScfdSources E2E); the database tiers run postgres:19-alpine in Testcontainers (Docker).
 cd engineering/codebase/scfd.backend-services && dotnet test Scfd.BackendServices.slnx
 
 # OLX live-check tool: offline tests

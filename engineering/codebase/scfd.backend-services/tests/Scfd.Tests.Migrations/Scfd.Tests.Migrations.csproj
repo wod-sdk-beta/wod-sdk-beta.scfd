@@ -6,7 +6,7 @@
 
   <!--
     Migration tier — the module's embedded migration set "scfd" (Migrations/NNN/*.sql): apply, idempotency, rollback,
-    re-apply, partitions and the trigram index, against a real PostgreSQL in Testcontainers (postgres:18-alpine, Docker).
+    re-apply, partitions and the trigram index, against a real PostgreSQL in Testcontainers (postgres:19-alpine, Docker).
     No HTTP. MigratedRowReadTests reads migrated rows back through the module's repositories, the host's image
     repositories and the AI module's eval broker.
   -->
