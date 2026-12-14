@@ -2,9 +2,9 @@
 
   <!--
     The ECA aggregates: the entities and repository contracts shared by ECA stores.
-    Validators and EF implementations live in Persistence. This project references Eca.Abstractions (never the reverse), the staged kernel Abstractions.ToExtract, the kernel
+    The entity validators live here beside their entities; EF implementations live in Persistence. This project references Eca.Abstractions (never the reverse), the staged kernel Abstractions.ToExtract, the kernel
     WoD.Sdk.Beta.Be.Abstractions and WoD.Sdk.Beta.Be.Data.Abstractions (IEntityWithId, the audit traits): no framework
-    reference, no third-party package, no SCFD project (Directory.Build.targets checks the isolation).
+    reference, FluentValidation as the one third-party package, no SCFD project (Directory.Build.targets checks the isolation).
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -15,6 +15,7 @@
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Data.Abstractions" />
+    <PackageReference Include="FluentValidation" VersionOverride="12.2.0" />
     <ProjectReference Include="../../../be/packages/Abstractions/WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="../Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
   </ItemGroup>
