@@ -4,21 +4,28 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using Category = WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities.ContentSourceCategoryEntity<Scfd.Tests.Integration.Repositories.RepositoryCategoryType>;
+using Category = WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities.ContentSourceCategoryEntity<Scfd.Tests.Integration.Repositories.RepositoryCategoryType>;
 
 namespace Scfd.Tests.Integration.Repositories;
 
 /// <summary>The content source category repository over the module's store: reads by source, validated batches.</summary>
 public sealed class ContentSourceCategoryRepositoryTests
-    : ContentRepositoryConformance<IContentSourceCategoryRepository, ContentSourceCategoryEntity>
 {
-    /// <inheritdoc />
-    protected override async Task WithRowsAsync(Func<IContentSourceCategoryRepository, ContentSourceCategoryEntity, ContentSourceCategoryEntity, Task> check)
+    [Fact]
+    public Task CreateRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
+        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+
+    [Fact]
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
+        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+
+    private static async Task WithRowsAsync(
+        Func<IContentSourceCategoryRepository, ContentSourceCategoryEntity, ContentSourceCategoryEntity, Task> check)
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);

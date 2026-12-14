@@ -1,23 +1,30 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 namespace Scfd.Tests.Integration.Repositories;
 
 /// <summary>The content source repository over the module's store: reads by key and publisher, validated writes.</summary>
 public sealed class ContentSourceRepositoryTests
-    : ContentRepositoryConformance<IContentSourceRepository, ContentSourceEntity>
 {
-    /// <inheritdoc />
-    protected override async Task WithRowsAsync(Func<IContentSourceRepository, ContentSourceEntity, ContentSourceEntity, Task> check)
+    [Fact]
+    public Task CreateRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
+        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+
+    [Fact]
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
+        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+
+    private static async Task WithRowsAsync(
+        Func<IContentSourceRepository, ContentSourceEntity, ContentSourceEntity, Task> check)
     {
         await using var host = await RepositoryHost.StartAsync();
         var publisher = await CreatePublisherAsync(host);

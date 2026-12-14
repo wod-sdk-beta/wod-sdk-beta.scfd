@@ -1,6 +1,6 @@
 # wod-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-12-14*
+*Last updated: 2026-12-15*
 
 > Every package this repo packs (publishing paused 2026-12-11, manual dispatch only), one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wod-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -9,13 +9,12 @@
 |---|---|---|---|---|---|
 | `WoD.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
 | `WoD.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Eca.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Eca.Aggregates`, `Scfd.Collection`, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoD.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoD.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoD.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Eca.Testing`, `WoD.Sdk.Beta.Be.Testing`; declared exception: core `WoD.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
 | `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | domain (ECA, to-extract) | BCL | none | all | Eca.Abstractions, `WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract` (the read methods each platform declares, one way) |
-| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | contract (ECA, to-extract) | `Eca.Domain`, the kernel `WoD.Sdk.Beta.Be.Abstractions` and `WoD.Sdk.Beta.Be.Files.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection.Abstractions`, the other ECA packages, registry consumers that declare content publishers and content sources without SCFD |
-| `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | aggregates (ECA, to-extract) | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | none | all | Scfd.Module, products that store what the family declares |
+| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | contract (ECA, to-extract) | `Eca.Domain`, kernel and staged kernel, Files, OMD and Platforms abstractions | none | all | SCFD Abstractions, `Scfd.Collection.Abstractions`, ECA Testing and packages declaring publishers, sources and category bindings |
 | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | test kit (ECA, to-extract) | Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing.ToExtract`, `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (project references, not packed) | xunit (via Testing.ToExtract) | all | `Scfd.Collection.Tests.Unit` (OLX), `Eca.Testing.Tests.Unit`, every content source category registry's tests |
 | `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` | test kit (ORE, to-extract) | none | none | all | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`, `Ore.Testing.Tests.Unit` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | contract (Collection family) | `Eca.Abstractions`, the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection`, `Scfd.Collection.Testing`, `Scfd.Sources.Olx`, registry consumers that read one registry without SCFD |
@@ -23,10 +22,15 @@
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | test kit (Collection family) | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | xunit (via be Testing) | all | `Scfd.Collection.Tests.Unit`, `Scfd.Collection.Tests.Architecture`, test projects |
 | `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | edge (OLX source) | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | HTML parser; no browser engine | all | `ScfdAdapters.Olx`, products that read one registry without SCFD |
 | `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | contract (Delivery family) | none (BCL only) | none | all | SCFD Abstractions and through it Module, Client, Hosting and Testing; products that query posts without SCFD |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` | contract (to-extract, social media) | the eight platform projects `WoD.Sdk.Beta.Be.Eca.SocialMedia.{Platform}.Abstractions` (below) | none | all | Eca.Abstractions (the post source type and read method), Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` | contract (to-extract, social media) | the eight platform projects `WoD.Sdk.Beta.Be.Eca.SocialMedia.{Platform}.Abstractions` (below) | none | all | Scfd.Module, Scfd.Testing, `ScfdAdapters.Telegram`, `ScfdAdapters.Instagram`, `ScfdAdapters.Module`, `Scfd.Infrastructure`, `Scfd.Persistence`; the social media repo once it exists |
 | `@wod-sdk-beta/fe-scfd` | fe | peers `@wod-sdk-beta/fe` `>=0.0.81 <0.1.0`, `lucide-vue-next`, `vue` | none | all | `apps/web`, consoles and product admin pages |
 
 Every `*.ToExtract` row is a to-extract project: named for the package it becomes plus `.ToExtract` (developer, 2026-12-14), `IsPackable` false, used as a project library until the repo is refined and the pieces are pushed; `verify-release-packages.sh` rejects a packed package whose nuspec depends on one. The Collection family and the Delivery family release on the same `be-v*` line. [Family layout](../development/sources-family.md)
+
+[ECA](../codebase/scfd.backend-services/to-extract/eca/eca.md) owns portable declarations and conformance tests.
+[Scfd.Module](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns the
+publisher, source and category entities, repository contracts, PostgreSQL implementations and startup sync.
+The move uses the existing SCFD tables and migration history.
 
 `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, the feed-delivery and querying side listed after Sources and
 Collection: it lives in `delivery/Abstractions` and holds `PostQueryConstants` (`DefaultPostsLimit`, `MaxPostsLimit`,
@@ -34,12 +38,9 @@ Collection: it lives in `delivery/Abstractions` and holds `PostQueryConstants` (
 references the SDK and the earlier families only (an MSBuild error in `Directory.Build.targets`, and `verify-release-packages.sh`
 on the nuspec).
 
-`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` is the first to-extract package: bound for a social media repo that does not exist yet, it
-lives in `to-extract/eca/packages/SocialMedia/Abstractions`, is named for the package it becomes plus `.ToExtract`, is not packed until then and
-holds the post source type and read method, and each platform's address shape (`PlatformAddressShape`, in
-`PlatformAddressShapes.ByInstanceType` of Platforms Abstractions), built from the platforms' own constants and compiled handle regexes (the eight platform
-projects below). It references no SCFD project or package (an MSBuild error in
-`Directory.Build.targets`, and `verify-release-packages.sh` on the nuspec); SCFD references it.
+`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` groups the eight network projects below.
+`ContentSourceReadMethod` lives in ECA Domain. Platforms defines the address shapes and allowed read
+methods. SCFD consumes those contracts. ECA has no dependency on SCFD.
 (wod-ws `conventions/development/repo/structure/domain-structure.md` § To extract)
 
 The eight platform projects are bound for the same social media repo: `WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Abstractions.ToExtract`, `.Instagram.Abstractions`,

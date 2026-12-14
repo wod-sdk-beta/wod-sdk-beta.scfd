@@ -10,6 +10,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Identity.Testing" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" />
   </ItemGroup>

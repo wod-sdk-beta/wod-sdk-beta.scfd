@@ -24,6 +24,17 @@ var app = builder.Build();
 await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 ```
 
+## Content packages
+
+`AddScfd()` registers the store, validators and sync services. Compose the host's complete set of
+[ECA declarations](../../to-extract/eca/eca.md) and source category mappings before building it.
+After the store is ready, call `await app.Services.SyncScfdContentPackagesAsync(cancellationToken)` before
+catalog reconciliation. The result carries a `ContentPackageSyncSummary` or a failure. Omitting a previously
+declared publisher or source retires it. See [startup sync](ContentPackages/content-packages.md) and
+[repository writes](Persistence/persistence.md#content-repositories).
+
+## Brokers
+
 - `IRegistrationBroker` — tenants, API keys, containers, sources and their groups, pipelines.
 - `IRunBroker` — queue, inspect, cancel and pause work, pace a host; `ScfdEngine` exposes one scheduler/claim tick
   for hosts.

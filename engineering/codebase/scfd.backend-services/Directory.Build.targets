@@ -44,17 +44,6 @@
            Text="$(MSBuildProjectName): a Delivery project opens its internals to Scfd.Delivery.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>
 
-  <Target Name="CheckEcaAggregatesReferences"
-          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Abstractions.ToExtract'"
-           Text="$(MSBuildProjectName): the ECA aggregates take no project reference but Eca.Abstractions, Platforms.Abstractions and Abstractions.ToExtract (the social media family is no reference): %(ProjectReference.Identity)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions'"
-           Text="$(MSBuildProjectName): the ECA aggregates take the kernel and the be data abstractions alone, not %(PackageReference.Identity)." />
-    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
-           Text="$(MSBuildProjectName): the ECA aggregates carry no framework reference: %(FrameworkReference.Identity)." />
-  </Target>
-
   <Target Name="CheckEcaContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'">
@@ -64,28 +53,6 @@
            Text="$(MSBuildProjectName): the ECA contract allows the kernel and Files abstractions. Unexpected package %(PackageReference.Identity)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
            Text="$(MSBuildProjectName): the ECA contract carries no framework reference: %(FrameworkReference.Identity)." />
-  </Target>
-
-  <Target Name="CheckEcaPersistenceReferences"
-          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Persistence.ToExtract'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'"
-           Text="$(MSBuildProjectName): the ECA persistence takes no project reference but Eca.Aggregates: %(ProjectReference.Identity)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions' And !$([System.String]::Copy('%(PackageReference.Identity)').StartsWith('Microsoft.EntityFrameworkCore'))"
-           Text="$(MSBuildProjectName): the ECA persistence takes the be sdk's data packages and EF Core alone, not %(PackageReference.Identity)." />
-    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
-           Text="$(MSBuildProjectName): the ECA persistence carries no framework reference: %(FrameworkReference.Identity)." />
-  </Target>
-
-  <Target Name="CheckEcaRegistrationReferences"
-          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Registration.ToExtract'">
-    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'"
-           Text="$(MSBuildProjectName): the ECA registration takes no project reference but Eca.Abstractions and Eca.Aggregates: %(ProjectReference.Identity)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions'"
-           Text="$(MSBuildProjectName): the ECA registration takes the be sdk's data packages alone, not %(PackageReference.Identity)." />
-    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
-           Text="$(MSBuildProjectName): the ECA registration carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>
 
   <Target Name="CheckCollectionContractReferences"
@@ -116,8 +83,6 @@
           Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract')"
            Text="$(MSBuildProjectName): a social media package references the SDK, its own packages and Platforms only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd'))"
-           Text="$(MSBuildProjectName): a social media package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
   </Target>
 
   <!--
@@ -223,19 +188,20 @@
     the Platforms contract (WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract, for the platform a content source publishes on) and
     the pieces bound for the core SDK (WoD.Sdk.Beta.Be.Abstractions.ToExtract, for the
     enum display names and the append-only enum attributes; WoD.Sdk.Beta.Be.Testing.ToExtract, for the append-only enum conformance the
-    ECA test kit builds on; WoD.Sdk.Beta.Be.Ore.Testing.ToExtract, for the URL checks the ECA test kit runs); OMD, ORE and the core pieces never reference ECA, and Platforms takes ECA's BCL-only Domain alone (WoD.Sdk.Beta.Be.Eca.Domain.ToExtract, the read methods). The contract and the aggregates take
-    Platforms but not the social media family (the narrower rules above). No Scfd, ScfdAdapters or SCFD project or package,
-    and no Collection or OLX project: the Collection family and the OLX source reference the ECA packages, never the other
-    way. The contract and aggregates have their own narrower rules above. The social media packages
-    (to-extract/eca/packages/SocialMedia/) are left to their own rules above, since they also take Platforms.
+    ECA test kit builds on; WoD.Sdk.Beta.Be.Ore.Testing.ToExtract, for the URL checks the ECA test kit runs).
+    Platforms takes ECA's BCL-only Domain alone. SCFD owns the registry entities, persistence and registration in
+    Scfd.Module. ECA stays independent of SCFD, EF Core and the SDK's data packages. The contract and social media
+    packages have narrower rules above.
   -->
   <Target Name="CheckEcaIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
-          Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/')) And !$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">
+          Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/'))">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Testing.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Ore.Testing.ToExtract')"
            Text="$(MSBuildProjectName): an ECA package references the SDK, its own packages (social media included), Omd.Abstractions, Platforms.Abstractions, Abstractions.ToExtract, Testing.ToExtract and Ore.Testing.ToExtract only, not the project %(ProjectReference.Identity) (domain-structure.md § To extract)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('Scfd')) Or $([System.String]::Copy('%(PackageReference.Identity)').StartsWith('SCFD')))"
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(PackageReference.Identity)', '(?i)^(WoD\.Sdk\.Beta\.Be\.)?Scfd'))"
            Text="$(MSBuildProjectName): an ECA package must not reference the SCFD package %(PackageReference.Identity) (domain-structure.md § To extract)." />
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(PackageReference.Identity)', '(?i)^(WoD\.Sdk\.Beta\.Be(\.(Testing\.)?Data(\..*)?)?|Microsoft\.EntityFrameworkCore(\..*)?|Npgsql(\..*)?)$'))"
+           Text="$(MSBuildProjectName): ECA declarations and tests must not depend on persistence package %(PackageReference.Identity). The registry belongs in Scfd.Module." />
     <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Eca.Tests.'))"
            Text="$(MSBuildProjectName): an ECA package opens its internals to Eca.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>

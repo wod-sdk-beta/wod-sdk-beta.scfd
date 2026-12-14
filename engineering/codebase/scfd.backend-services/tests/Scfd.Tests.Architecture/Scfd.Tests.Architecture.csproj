@@ -7,7 +7,7 @@
   <!--
     Architecture tier — structural conventions that fail the build, zero I/O (no database, no network, no Docker):
     the SDK kit's entity naming rules (`*Entity`, singular) over the engine assembly that holds entities and over the
-    ScfdDbContext model; the Sources aggregates are checked by Eca.Tests.Architecture.
+    ScfdDbContext model; plus the content relationship mappings.
     Each kit rule is one small subclass of its test base; a repo-only rule would sit beside them.
   -->
   <ItemGroup>

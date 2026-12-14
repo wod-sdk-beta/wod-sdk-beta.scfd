@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Restores the packed nupkgs in a throwaway consumer, as a product would take them, and compiles a composition root
-# that wires both forms behind the contract plus the test kit, and names a type of the registry-neutral Collection
-# contract the SCFD family builds on. A private packages folder keeps the local versions out of the machine's NuGet
-# cache.
+# that wires both forms behind the contract plus the test kit, names a type of the registry-neutral Collection
+# contract and checks that the registry sync API ships in Scfd.Module. A private packages folder keeps the local
+# versions out of the machine's NuGet cache.
 #
 #   pack-smoke.sh <artifact-dir> <version>
 set -euo pipefail
 
 artifacts=$(cd "${1:?usage: pack-smoke.sh <artifact-dir> <version>}" && pwd)
 version=${2:?pass the packed version}
+backend=$(cd "$(dirname "$0")/../codebase/scfd.backend-services" && pwd)
+files_version=$(dotnet msbuild "$backend/packages/Module/WoD.Sdk.Beta.Be.Scfd.Module.csproj" -nologo -getProperty:FilesSdkVersion)
+: "${files_version:?FilesSdkVersion is missing from the backend package pins}"
 
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
@@ -52,6 +55,7 @@ cat > "$consumer/Consumer.csproj" <<XML
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" Version="$files_version" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Module" Version="$version" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Client" Version="$version" />
@@ -63,17 +67,21 @@ XML
 
 cat > "$consumer/Program.cs" <<CS
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Client.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -83,7 +91,15 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
+// Bind the public sync entry point without opening a database connection.
+Func<IServiceProvider, CancellationToken, Task<Result<ContentPackageSyncSummary>>> sync =
+    ScfdContentPackageSyncStartupExtensions.SyncScfdContentPackagesAsync;
+var module = typeof(ScfdModuleAssembly).Assembly;
+if (sync.Method.Module.Assembly != module || typeof(ContentPackageSyncSummary).Assembly != module)
+    throw new InvalidOperationException("Scfd.Module must own content package sync and its summary.");
+
 var formOne = new ServiceCollection().AddLogging();
+formOne.AddFakeFiles();
 formOne.AddScfd().Configure(options => options.ConnectionString = "Host=localhost;Database=harvest");
 formOne.AddScfdFetching();
 formOne.AddScfdReaders();

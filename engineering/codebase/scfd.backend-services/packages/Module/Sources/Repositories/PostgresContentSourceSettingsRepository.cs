@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Eca.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;

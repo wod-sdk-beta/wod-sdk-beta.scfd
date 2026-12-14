@@ -1,6 +1,6 @@
 # Platforms
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-15*
 
 > Where content is published -- platforms and their taxonomies -- bound for the
 > `wod-sdk-beta.platforms` repository. Until it exists it lives here, shaped as that repository will be, and SCFD
@@ -11,7 +11,8 @@
 | `IPlatform` | a product an organization runs where content is published; web is a kind of platform, not one | a source's type (SCFD's own) | `Key`, `Name`, `Url`, `Type`, `InstanceType`, `OrganizationKey` |
 | `ITaxonomy` | a platform's catalog category tree | `ContentSourceCategory` | none yet |
 
-- references OMD (`OrganizationKey`) and ECA's BCL-only `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` (`ContentSourceReadMethod`), one way: ECA's Domain never references Platforms; ECA's contract and aggregates reference it for `PlatformInstanceType`, and the whole social media family does too
+- references OMD (`OrganizationKey`) and ECA's BCL-only `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` (`ContentSourceReadMethod`).
+  ECA's contract and SCFD's store use `PlatformInstanceType`. ECA Domain stays independent of Platforms.
 - a source is a website when its `PlatformInstanceType` is `Other`; `PlatformType` keeps the kind (`OfficialWebsite`, `Marketplace`, ...)
 - enums: `PlatformType` (`SocialMedia`, `Marketplace`, `Classifieds`, `OfficialWebsite`, `EventFeed`), `PlatformInstanceType` (`Other`, a platform that is none of the named ones, such as any website; `Telegram`, `Instagram`, `Facebook`, `WhatsApp`, `YouTube`, `Threads`, `TikTok`, `X`)
 - read methods: each `PlatformInstanceType` member carries `[PlatformReadMethods(...)]`, the ways its content sources may be read, its default first (`Other`: `Page`, `Sitemap`, `Feed`, `Api`; `Instagram`: `Api`; every other named platform: `Page`); `PlatformReadMethods` reads them once into frozen maps behind a `Lazy` (`Of`, `DefaultOf`); reading content stays ECA's concept, so the enum lives in ECA's Domain, never here

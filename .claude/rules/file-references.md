@@ -61,7 +61,7 @@
 | `packages/Client` | Forms 2/3: the broker over the service's HTTP API, `AddScfdClient()` |
 | `packages/Testing` | the fakes (`FakeRegistrationBroker`, `FakeSubjectsBroker`, …) and the conformance suites |
 | `packages/Hosting` | shared startup, access policies and HTTP controllers both hosts compose |
-| `to-extract/eca/packages/Aggregates` | the not-yet-packed ECA aggregates (`WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract`): the content publisher entities; references Eca.Abstractions |
+| `packages/Module/{ContentPublishers,Sources,ContentSourceCategories,ContentPackages,Persistence}` | stored entities, settings, repositories, package sync and EF mappings |
 | `to-extract/omd/packages/Abstractions` | the not-yet-packed OMD contracts (`WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract`; lead doc `to-extract/omd/omd.md`): organizations, their typed `OrganizationKey` and the brands they carry |
 | `to-extract/ore/packages/Urls` | the ORE URL helpers (`WoD.Sdk.Beta.Be.Ore.Urls.ToExtract`, `UrlParts`; lead doc `to-extract/ore/ore.md`): not packed yet, used by ECA's category path parser |
 | `to-extract/eca/packages/SocialMedia/*` | the packable social media contracts inside ECA (`WoD.Sdk.Beta.Be.Eca.SocialMedia.*`, one project per network; lead doc `to-extract/eca/packages/SocialMedia/social-media.md`) |
@@ -79,7 +79,7 @@
 | `tests/Scfd.Tests.{Unit,Integration,E2E,Conformance,Migrations}` | the engine test tiers |
 | `tests/Scfd.Tests.Architecture` | the architecture tier: entity naming rules over the Module assembly and the EF model; no I/O |
 | `tests/ScfdAdapters.Tests.{Unit,Integration}` · `tests/ScfdSources.Tests.E2E` | the source tiers: reader fixtures, pipelines over PostgreSQL, the source host and its verbs |
-| `to-extract/eca/tests/Eca.Tests.{Unit,Architecture}` | the ECA tiers: the content publisher, content source and content source category declarations and their validators; the separation rules, NetArchTest layer rules and entity naming of the aggregates (no I/O) |
+| `to-extract/eca/tests/Eca.Tests.{Unit,Architecture}` | portable declaration tests and ECA dependency checks |
 | `tests/Scfd.Collection.Tests.{Unit,Architecture}` | the Collection family's tiers: collection, fetching, pipelines and the OLX source; the dependency rules of the package, its contract and the OLX source (no I/O) |
 | `tests/Shared` | the Testcontainers PostgreSQL server and database helpers the database tiers share |
 | `tests/Contract` | golden `wod.event.v1` pull pages Events replays, written and checked by the E2E tier |

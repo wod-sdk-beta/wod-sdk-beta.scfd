@@ -26,9 +26,9 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence and subject event
   entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
-- `to-extract/eca/` holds the ECA (External Content Access) packages `Abstractions`, `Aggregates` and `Validation`
-  (`WoD.Sdk.Beta.Be.Eca.*`) and their tiers `Eca.Tests.Unit` and `Eca.Tests.Architecture`, shaped for the `wod-sdk-beta.eca`
-  repository (lead doc `to-extract/eca/eca.md`).
+- [ECA](scfd.backend-services/to-extract/eca/eca.md) supplies `Domain`, `Abstractions`, `Testing` and the social media
+  contracts. [SCFD Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns the publisher,
+  source and category entities, repositories, validation and startup sync.
 - `to-extract/be/` holds the pieces bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions`: the project
   `Abstractions` (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`, the enum display names) and its tier `Be.Abstractions.Pending.Tests.Unit`
   (lead doc `to-extract/be/be.md`).
@@ -47,7 +47,9 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
-- Tests: `Scfd.Tests.Unit` (package logic, no I/O), `Architecture` (the entity naming rules over the Module assembly and the EF model, no I/O; the tiers `Eca.Tests.Architecture` (in `to-extract/eca/tests`) and `Scfd.Collection.Tests.Architecture` check the ECA aggregates and the Collection and OLX rules), `Integration` (the module over PostgreSQL: rows, self-test, key
+- Tests include `Scfd.Tests.Unit` (package logic and sync plans), `Scfd.Tests.Architecture` (Module entities and the EF
+  model), `Eca.Tests.Architecture` (contract isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
+  rules), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
   process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`

@@ -19,7 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
-    <ProjectReference Include="..\..\to-extract\eca\packages\Aggregates\WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
     <ProjectReference Include="..\..\sources\Collection.Abstractions\WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
     <ProjectReference Include="..\..\sources\Collection.Testing\WoD.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />

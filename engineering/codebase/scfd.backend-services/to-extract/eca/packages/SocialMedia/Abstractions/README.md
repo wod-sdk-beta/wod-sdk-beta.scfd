@@ -1,6 +1,8 @@
 # WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract
 
-The social media platforms' own constants, gathered: this project holds no type of its own and references the platform projects below, nothing else, so a consumer takes all eight through it. The content source's platform, its read methods and its address shapes are ECA's (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`: `ContentSources`), keyed by `PlatformInstanceType`; ECA's contract and aggregates do not reference this family.
+This project brings together the eight platforms' constants. It declares no types of its own.
+`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` describes the source's platform, read methods and address shapes
+under `ContentSources`, keyed by `PlatformInstanceType`. That contract stays independent of this family.
 
 ## Platforms
 

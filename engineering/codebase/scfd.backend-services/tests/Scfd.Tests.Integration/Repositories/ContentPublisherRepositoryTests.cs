@@ -1,20 +1,27 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace Scfd.Tests.Integration.Repositories;
 
 /// <summary>The content publisher repository over the module's store: reads by key, validated writes.</summary>
 public sealed class ContentPublisherRepositoryTests
-    : ContentRepositoryConformance<IContentPublisherRepository, ContentPublisherEntity>
 {
-    /// <inheritdoc />
-    protected override async Task WithRowsAsync(Func<IContentPublisherRepository, ContentPublisherEntity, ContentPublisherEntity, Task> check)
+    [Fact]
+    public Task CreateRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
+        WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
+
+    [Fact]
+    public Task Reads_ShouldReturnDetachedRowsWithoutExposingDeletion() =>
+        WithRowsAsync(ContentRepositoryConformance.CheckDetachedReadsAsync);
+
+    private static async Task WithRowsAsync(
+        Func<IContentPublisherRepository, ContentPublisherEntity, ContentPublisherEntity, Task> check)
     {
         await using var host = await RepositoryHost.StartAsync();
         var valid = RepositoryRows.Publisher("repository_publisher");

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 

@@ -1,8 +1,15 @@
 # Sources
 
-`Entities/ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. `Repositories/IContentSourceSettingsRepository` (`EfContentSourceSettingsRepository`) owns its
-registration reads and row lock. The registration broker validates the declaration and saves the source with its
-passive sections. See the [declaration and storage contract](../../../../../development/source-catalog.md#content-source-declaration-and-storage).
+`ContentSourceEntity` maps to `scfd.content_sources`. `IContentSourceRepository` and
+`PostgresContentSourceRepository` read and write that identity, which pipelines and categories reference.
+[Package sync](../ContentPackages/content-packages.md) resolves the publisher by key and applies source declarations.
+
+`ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. The row has its own ID and a unique
+`ContentSourceId`. A source can have no settings. Loading settings also loads `ContentSource`, while reading a
+source alone leaves `Settings` unloaded. `PostgresContentSourceSettingsRepository` updates the settings alone.
+Settings equality compares stored values. Hashing uses the row and source IDs. Formatting shows the settings ID.
+None of these operations follows the navigation back to the source.
+See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).
 
 The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source of a
 container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdContentSources()` registers the PostgreSQL

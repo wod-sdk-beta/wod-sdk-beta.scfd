@@ -3,10 +3,10 @@
 # packable-projects.sh prints (Scfd.*, Scfd.Sources.Olx, Scfd.Collection[.*], Scfd.Delivery.* and the to-extract Eca.* (Eca.SocialMedia.* included)), each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources, Collection and ECA, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain and Eca.Domain packages on the BCL; Eca.Abstractions (WoD.Sdk.Beta.Be.Eca.*) on the
-# kernel, Files.Abstractions, Eca.Domain and Eca.SocialMedia.Abstractions, Eca.Aggregates on Eca.Abstractions, the kernel and the be data abstractions,
+# kernel, Files.Abstractions, Eca.Domain and Eca.SocialMedia.Abstractions,
 # Scfd.Collection.Abstractions on the kernel and Eca.Abstractions, and Scfd.Abstractions on the kernel, Scfd.Domain,
 # Eca.Abstractions, Scfd.Collection.Abstractions and the AI contract, none with a framework
-# reference; no Eca package on any SCFD package (the engine, Sources, Collection and Delivery all come after ECA); no
+# reference; no ECA package on SCFD, EF Core or the SDK's data packages; no
 # Scfd.Sources or Scfd.Collection[.*] package on an SCFD engine package or on Scfd.Delivery (the family after
 # them); a Scfd.Delivery package on the SDK, the earlier families and its own packages, never an SCFD engine package,
 # and Scfd.Delivery.Abstractions on the kernel and Eca.Abstractions; an Eca.SocialMedia package on the kernel and
@@ -99,19 +99,12 @@ for project in "${projects[@]}"; do
     if grep -Eq 'dependency id=|frameworkReference' <<< "$nuspec"; then
       fail "$id: the pure domain package must use the BCL alone"
     fi
-  elif [[ "$id" == WoD.Sdk.Beta.Be.Eca.Aggregates ]]; then
-    # The ECA entities implement the sdk's keyed contract: the kernel and the data abstractions, both BCL-only,
-    # beside the ECA contract.
-    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
-      | grep -vE '^dependency id="(WoD\.Sdk\.Beta\.Be(\.Data)?\.Abstractions|WoD\.Sdk\.Beta\.Be\.Eca\.Abstractions)"$' || true)
-    [ -z "$others" ] || fail "$id: the ECA aggregates depend on more than their allowed packages: $others"
-    [ -n "$sdk" ] || fail "$id: no be sdk dependency"
-    if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: the ECA aggregates carry a framework reference"; fi
   elif [[ "$id" == WoD.Sdk.Beta.Be.Eca.* ]]; then
-    # ECA is the base layer, bound for its own repository that SCFD references one way: an ECA package never depends on
-    # an SCFD package -- the engine, Sources, Collection or Delivery (sources-family.md).
-    engine=$(grep -oE 'dependency id="WoD\.Sdk\.Beta\.Be\.Scfd[A-Za-z.]*"' <<< "$nuspec" || true)
+    # Scfd.Module owns the registry. Keep ECA declarations and test helpers independent of its storage.
+    engine=$(grep -oiE 'dependency id="(WoD\.Sdk\.Beta\.Be\.)?Scfd[^"]*"' <<< "$nuspec" || true)
     [ -z "$engine" ] || fail "$id: an ECA package depends on an SCFD package: $engine"
+    storage=$(grep -oiE 'dependency id="(WoD\.Sdk\.Beta\.Be(\.(Testing\.)?Data(\.[^"]+)?)?|Microsoft\.EntityFrameworkCore(\.[^"]+)?|Npgsql(\.[^"]+)?)"' <<< "$nuspec" || true)
+    [ -z "$storage" ] || fail "$id: an ECA package depends on persistence: $storage"
     [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"
   else
     [ -n "$sdk" ] || [ -n "$family" ] || fail "$id: no be sdk or family dependency"

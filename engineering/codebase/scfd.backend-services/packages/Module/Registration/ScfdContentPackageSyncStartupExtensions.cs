@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 

@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 
-/// <summary>Configures the content source entity and its content source settings table of settings.</summary>
+/// <summary>Maps a source's settings to its own row in the SCFD store.</summary>
 /// <remarks>Every read includes the content source, so a settings row always carries its identity.</remarks>
 internal sealed class ContentSourceSettingsEntityConfiguration : IEntityTypeConfiguration<ContentSourceSettingsEntity>
 {
@@ -42,7 +42,7 @@ internal sealed class ContentSourceSettingsEntityConfiguration : IEntityTypeConf
 
         builder
             .HasOne(row => row.ContentSource)
-            .WithOne()
+            .WithOne(source => source.Settings)
             .HasForeignKey<ContentSourceSettingsEntity>(row => row.ContentSourceId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict)

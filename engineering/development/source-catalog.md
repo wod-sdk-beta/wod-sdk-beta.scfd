@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-15*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -73,7 +73,7 @@ A **post publisher** is the organization or brand that publishes the material SC
 site, channel, or feed from which SCFD collects that material. OLX is the publisher with the registry key `olx_uz`.
 `www.olx.uz` is a source. The publisher row has a UUID `id` that sources reference through `content_publisher_id`.
 
-- **Rule.** Every source belongs to a post publisher (`scfd.content_source_settings.content_publisher_id` is NOT NULL). A publisher's
+- **Rule.** Every source belongs to a post publisher (`scfd.content_sources.content_publisher_id` is NOT NULL). A publisher's
   lone source still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
 - **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
@@ -99,28 +99,24 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 ## Post source declaration and storage
 
 A registry groups each source under its owning publisher. `ContentSourceSpec` carries, in order, the source's `Key`,
-`ContentPublisherKey`, `Name`, `Type`, `Url` and `ReadMethod`. The host resolves the publisher's UUID and puts it in
-`ContentSourceRegistration` along with the declaration and host policy.
+`ContentPublisherKey`, `Name`, `PlatformInstanceType`, `Url` and `ReadMethod`. The Module resolves the publisher's
+UUID by key. `ContentSourceRegistration` adds SCFD policy to the declaration.
 
 | Field | Holds |
 |---|---|
 | `Key` | The source's `ContentSourceKey`: snake_case, up to `ContentSourceKey.MaxLength` (64) characters, such as `olx_uz_website`; it need not start with the publisher's key. Categories target it. |
 | `ContentPublisherKey` | The `OrganizationKey` of the content publisher that runs the source. |
 | `Name` | The source's name; every source has one. |
-| `Type` | The platform the source publishes on: `Web`, `Telegram`, `Instagram`, `X`, `Facebook`, `WhatsApp`, `YouTube`, `Threads` or `TikTok`. |
+| `PlatformInstanceType` | The platform the source publishes on. `Other` covers websites. Named platforms include `Telegram`, `Instagram`, `X`, `Facebook`, `WhatsApp`, `YouTube`, `Threads` or `TikTok`. |
 | `Url` | The address the source is read from, absolute http or https, up to 2048 characters, in its exact absolute form (stored as declared, never rewritten). Required for every source. A website takes any such address; every other type takes exactly its platform's address (the table below). |
 | `ReadMethod` | How the source is read, required for every source: `Page` (an HTML page and the posts it links; reads JSON-LD when present), `Sitemap` (every URL the site's sitemap lists), `Feed` (RSS, Atom or ICS) or `Api` (a provider's API). |
 
-The validator also checks the key's, the publisher key's and the name's shape and bounds. It refuses any address that is not
-exactly its type's shape and any read method its type does not allow; a refused address is a failure on `Url` and a refused
-pair a failure on `ReadMethod`. The social media package (`WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract`) owns the type and
-read method enums, the allowed pairs (`PostSourceTypeConstants`); each platform's host, address shape and handle pattern live in Platforms Abstractions (`PlatformAddressShape`, `PlatformAddressShapes.ByInstanceType`)
-(`TelegramConstants`, `InstagramConstants`, `XConstants`, `FacebookConstants`, `WhatsAppConstants`, `YouTubeConstants`,
-`ThreadsConstants`, `TikTokConstants`).
+Package tests run ECA's `ContentSourceSpecChecks` over the declarations. `ContentSourceReadMethod` belongs to
+ECA Domain. Platforms declares each `PlatformInstanceType` and its allowed methods through `PlatformReadMethods`.
 
-| `Type` | `Url`, exactly | Handle pattern | `ReadMethod` allowed |
+| `PlatformInstanceType` | `Url`, exactly | Handle pattern | `ReadMethod` allowed |
 |---|---|---|---|
-| `Web` | any absolute http or https address | none | `Page`, `Sitemap`, `Feed`, `Api` |
+| `Other` | any absolute http or https address | none | `Page`, `Sitemap`, `Feed`, `Api` |
 | `Telegram` | `https://t.me/{channel}` | `^[a-z][a-z0-9_]{3,31}$` | `Page` |
 | `Instagram` | `https://www.instagram.com/{account}/` | `^[a-z0-9._]{1,30}$` | `Api` |
 | `X` | `https://x.com/{handle}` | `^[a-z0-9_]{1,15}$` | `Page` |
@@ -135,17 +131,15 @@ it does not look at the read method. So Uybor and Joymee state `Api`, the other 
 site states `Sitemap`, Telegram states `Page` (the public `t.me/s` preview) and Instagram states `Api` (Business
 Discovery).
 
-In SCFD, `scfd.content_source_settings.id` is the source's UUID and `content_publisher_id` is required. The stored source carries the
-spec's fields: `key` (unique), `name` (required), `type`, `url` (the canonical absolute URI) and `read_method`. The unique
-`(type, url)` pair identifies the address across the host, so two sources cannot read the same address. The EF mapping
-widths come from `ContentSourceConstants` and `ContentSourceKey.MaxLength`, which the spec validator and the entity share. SCFD's own wire models keep the keys as plain strings; the typed keys end at the ECA boundary.
-
-Registration stores the declared URL as given; the validator refuses any URL not already in its exact form (every type:
-absolute http or https, no fragment, the string equals its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly
-`https://t.me/{channel}` with a lowercase 4-32 `[a-z0-9_]` channel; Instagram exactly `https://www.instagram.com/{account}/`)
-and validates the supplied name and host settings before writing. It stages the source and its passive sections in one unit of work. A repeated key produces a conflict
-that names the key, and a repeated type and URL produces a conflict that names the address.
+[SCFD sources](../codebase/scfd.backend-services/packages/Module/Sources/sources.md) use
+`scfd.content_sources.id` as the source UUID. The table requires a publisher ID and key. It enforces unique
+source keys and unique `(platform_instance_type, url)` pairs. Pipelines reference this ID.
+`scfd.content_source_settings` has its own primary key and a unique `content_source_id` foreign key.
 `ContentSourceModel` carries the registered source and its host state to SCFD clients.
+
+The [package sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
+may update a source's name, read method and registration status. A changed publisher, platform or URL on the
+same key produces a conflict in the summary and leaves the source row unchanged.
 
 An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
 until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").
@@ -172,9 +166,12 @@ page while reading it.
   [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IContentPublisherDeclarations.cs) ·
   [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
   [Registration rules](../codebase/scfd.backend-services/packages/Module/Registration/RegistrationRules.cs)
-- The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/PostgresContentPublisherRepository.cs) ·
+- The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/Repositories/PostgresContentPublisherRepository.cs) ·
   [Name index](../codebase/scfd.backend-services/packages/Module/Migrations/042-drop-containers/Apply.sql) ·
   [Key index](../codebase/scfd.backend-services/packages/Module/Migrations/050-post-publisher-key/Apply.sql)
+
+[Startup sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) and
+in-process declarations use the same SCFD repositories. The following registry ownership rules are design goals.
 
 ### Publisher registry convention
 
@@ -199,14 +196,9 @@ publisher operation from `IContentPublisherDeclarations`. Tests resolve the publ
 When host sync owns publisher writes, provisioners can look up the saved publisher and the publisher declaration
 interface can be retired.
 
-`Sources.Abstractions` owns the publisher spec. `Sources.Validation` supplies its declarative rules through the
-backend SDK's Foundation `IValidator<T>`. Registries can validate independently. SCFD validates the supplied values
-before writing. Startup sync will check ownership and report validation failures with the owning registry and
-publisher key. The database's unique key constraint guarantees one row even when writes race.
-
-The current name fallback lets `olx_uz` find the legacy row keyed `olx`. The development cutover uses the
-current registry keys and names, retires name matching and discards the superseded publisher data. Plan the
-data cleanup and re-seed together in v0.4.
+`Eca.Abstractions` owns the publisher spec. `Eca.Testing` supplies `ContentPublisherSpecChecks` to registry tests.
+The Module's `ContentPublisherValidator` checks the row before writing. A declaration that matches an existing
+name under another key fails with a conflict. Database uniqueness covers concurrent inserts.
 
 ### Publisher logo design
 
@@ -219,12 +211,11 @@ Ocharo and Marketplace bundle an SVG monogram for every publisher under their re
 Each filename uses its publisher key. Publisher declarations require the asset bytes before the host writes a
 publisher. Review official artwork in v0.4.
 
-Consumers can serve the bytes directly or map them into their own storage. In SCFD's sync design, the host uploads
-the `FileContentSpec` to FSS and assigns the returned file's GUID to `ContentPublisherEntity.LogoFileId`.
-Use the publisher key and content fingerprint for the upload's idempotency key so retries
-return the same file. Today the field is nullable and the publisher insert omits it. Before making the column required,
-decide how SCFD hosts with FSS disabled can serve the registry-supplied assets.
-[Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/PostgresContentPublisherRepository.cs)
+SCFD stores the required Files ID in `ContentPublisherEntity.LogoFileId`. Package sync reuses a matching logo
+or uploads the new bytes before its transaction, using the publisher key and SHA-256 for idempotency.
+The [publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/Repositories/PostgresContentPublisherRepository.cs)
+persists the ID. [Direct declarations](../codebase/scfd.backend-services/packages/Module/ContentPublishers/content-publishers.md)
+keep an existing publisher's logo.
 
 Files currently delivers uploaded SVG originals as attachments. The logo delivery work covers serving verified
 static SVG originals by URL so consumers can display them as images at any size.

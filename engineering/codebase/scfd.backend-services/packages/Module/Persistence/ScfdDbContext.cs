@@ -1,16 +1,14 @@
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Eca;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -79,7 +77,8 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         var checkPolicy = modelBuilder.Entity<CheckPolicyEntity>().ToTable(CheckPolicyEntity.TableName);
         checkPolicy.HasKey(row => row.Id);
 
-        modelBuilder.ApplyEcaConfigurations(mapCategories: modelContributions.Length > 0);
+        modelBuilder.ApplyConfiguration(new ContentPublisherEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ContentSourceEntityConfiguration());
         modelBuilder.ApplyConfiguration(new ContentSourceSettingsEntityConfiguration());
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
@@ -88,7 +87,11 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         var pipeline = modelBuilder.Entity<PipelineEntity>().ToTable(PipelineEntity.TableName);
         pipeline.HasKey(row => row.Id);
         pipeline.Property(row => row.ContentSourceId).HasColumnName("content_source_id");
-        pipeline.HasOne<ContentSourceSettingsEntity>().WithMany().HasForeignKey(row => row.ContentSourceId);
+        pipeline.HasOne<ContentSourceEntity>()
+            .WithMany()
+            .HasForeignKey(row => row.ContentSourceId)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("fk_pipelines_content_source");
         pipeline.Property(row => row.Status).HasConversion(ScfdValueConverters.Text<PipelineStatus>());
         pipeline.Property(row => row.PauseReasonType).HasConversion(ScfdValueConverters.Text<PipelinePauseReasonType>());
         pipeline.Property(row => row.AiModeType).HasConversion(ScfdValueConverters.Text<AiModeType>());
@@ -116,9 +119,13 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
     private void MapContentSourceCategories(ModelBuilder modelBuilder)
     {
         if (modelContributions.Length == 0)
+        {
+            modelBuilder.Entity<ContentSourceEntity>().Ignore(row => row.Categories);
             return;
+        }
 
         ScfdModelContributions.EnsureConsistent(modelContributions);
+        modelBuilder.ApplyConfiguration(new ContentSourceCategoryEntityConfiguration());
 
         foreach (var contribution in modelContributions)
             contribution.Apply(modelBuilder);

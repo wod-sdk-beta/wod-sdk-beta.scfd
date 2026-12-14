@@ -1,4 +1,4 @@
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 

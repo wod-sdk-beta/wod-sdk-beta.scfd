@@ -115,8 +115,14 @@ rejects 'the contract depends on more than its allowed contracts' 'the ECA contr
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "Microsoft.Extensions.Options=10.0.0"
 rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on a third-party package is rejected'
 
-pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Aggregates=$version"
-rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on the ECA aggregates is rejected'
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Testing=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the ECA contract on its test kit is rejected'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core"
+rejects 'an ECA package depends on persistence' 'the ECA contract on SDK data abstractions is rejected'
+
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "Microsoft.EntityFrameworkCore=11.0.0"
+rejects 'an ECA package depends on persistence' 'the ECA contract on EF Core is rejected'
 
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
 rejects 'an ECA package depends on an SCFD package' 'the ECA contract on the Collection contract is rejected'
@@ -136,14 +142,6 @@ rejects 'the pure domain package must use the BCL alone' 'the ECA domain on the 
 
 pack "WoD.Sdk.Beta.Be.Platforms.Abstractions=$version"
 rejects 'the pure domain package must use the BCL alone' 'the ECA domain on the Platforms contract is rejected'
-
-setup to-extract/eca/packages/Aggregates WoD.Sdk.Beta.Be.Eca.Aggregates
-pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
-  "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
-accepts 'the ECA aggregates on the contract, the kernel and the data abstractions are accepted'
-
-pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Collection=$version"
-rejects 'the ECA aggregates depend on more than their allowed packages' 'the ECA aggregates on a Collection implementation are rejected'
 
 setup packages/Abstractions WoD.Sdk.Beta.Be.Scfd.Abstractions
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
@@ -231,16 +229,21 @@ rejects "a social media dependency is not at $version" 'a mismatched social medi
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'an ECA package depends on an SCFD package' 'the ECA contract on an SCFD package is rejected'
 
-setup to-extract/eca/packages/Aggregates WoD.Sdk.Beta.Be.Eca.Aggregates
-pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
-rejects "a family dependency is not at $version" 'a mismatched ECA contract dependency on the ECA aggregates is rejected'
-
-pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
-rejects 'the ECA aggregates depend on more than their allowed packages' 'the ECA aggregates on an SCFD package are rejected'
-
 setup to-extract/eca/packages/Testing WoD.Sdk.Beta.Be.Eca.Testing
 pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "xunit=2.9.2"
 accepts 'the ECA test kit on the ECA contract and xunit is accepted'
+
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be=$core"
+rejects 'an ECA package depends on persistence' 'the ECA test kit on the full SDK is rejected'
+
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Testing.Data=$core"
+rejects 'an ECA package depends on persistence' 'the ECA test kit on SDK data testing is rejected'
+
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "Npgsql.EntityFrameworkCore.PostgreSQL=11.0.0"
+rejects 'an ECA package depends on persistence' 'the ECA test kit on the PostgreSQL EF provider is rejected'
+
+pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Module=$version"
+rejects 'an ECA package depends on an SCFD package' 'the ECA test kit on the SCFD registry is rejected'
 
 pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
 rejects 'an ECA package depends on an SCFD package' 'the ECA test kit on the Collection contract is rejected'
@@ -261,6 +264,9 @@ pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta" "WoD
 rejects "a family dependency is not at $version" 'a mismatched ECA dependency on the OLX source is rejected'
 
 setup packages/Module WoD.Sdk.Beta.Be.Scfd.Module
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "Microsoft.EntityFrameworkCore=11.0.0"
+accepts 'the SCFD module can combine the ECA contract with persistence'
+
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract=$version"
 rejects 'depends on a project that does not pack' 'a packed package on a to-extract project is rejected'
 

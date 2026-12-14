@@ -1,6 +1,6 @@
 # Source categories
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-15*
 
 How SCFD names a content source's categories in code. The data rules — C# declarations as an enum, English member names,
 the registry's codes only in the member's attributes (the route), stable names — are the w2 convention
@@ -244,16 +244,15 @@ An internal tree only maps externals and keeps queries short, so it changes free
 - an internal member may be added, renamed, moved or removed in any release; it carries no retirement attribute.
 - no row stores an internal category, so a remapped external moves to its new internal category with the enums' release and the
   store has nothing to rewrite (developer, 2026-12-13).
-- a request naming an internal key the enum no longer defines drops it and returns no routes, never every category; today's
-  broker still fails it as an invalid request until the sync lands.
+- a request naming an unknown internal key must never expand to every category. The broker currently rejects such a
+  request. Handling removed keys during collection is independent of storage sync.
 
 ## The category entity
 
-- a source's categories are stored as rows of `ContentSourceCategoryEntity` (ECA Aggregates, `ContentSourceCategories/Entities/`): one row per
-  external category of one content source, identified by its external member within its source. The type is two classes
-  (developer, 2026-12-12):
-  - `ContentSourceCategoryEntity`, a non-generic abstract record, holds what every source shares: `Id`, `ContentSourceKey`, `Route` and the
-    two audit times.
+- [SCFD Module](../codebase/scfd.backend-services/packages/Module/ContentSourceCategories/content-source-categories.md)
+  stores one row per external member of a source. Two records describe a category.
+  - `ContentSourceCategoryEntity`, the abstract base record, holds `Id`, `ContentSourceId`, `ContentSourceKey`, `Route`,
+    the two audit times and the `ContentSource` navigation. Migration 089 links each row to its source by ID and key.
   - `ContentSourceCategoryEntity<TExternal>`, a sealed generic record, owns the source's external member, `External`. The closed generic type
     over a source's external enum is that source's entity (`ContentSourceCategoryEntity<OlxExternalCategoryType>` for OLX); no class is
     written per source.
@@ -269,7 +268,7 @@ An internal tree only maps externals and keeps queries short, so it changes free
 - one table, `scfd.content_source_categories` (`086-content-source-categories`), maps the whole family: EF table-per-hierarchy, whose
   discriminator is the mapped `content_source_key` itself (no shadow property); a row reads back as the closed type of its source.
   - `route` (`text`) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
-    `ux_content_source_categories_source_route`, is in the migration alone: the schema is SQL-owned and EF declares no index.
+    `ux_content_source_categories_source_route`, is checked at commit since migration 091. Member uniqueness stays immediate.
   - `external_key` (`text`) holds `External`: the member's name in snake_case, such as `real_estate_apartments_long_term_rent`; the pair
     (`content_source_key`, `external_key`) is unique, `ux_content_source_categories_source_external` (`087`). The converter is
     the module's `SnakeCaseEnum`. Every closed type shares the one column and brings its own converter; EF sees it as nullable (table per
@@ -281,9 +280,8 @@ An internal tree only maps externals and keeps queries short, so it changes free
     derived type is not mapped, so a host that composes no source has no category entity.
   - EF caches a model per context type, so `AddScfd` replaces the context's `IModelCacheKeyFactory` with one keyed by the context type, design
     time and the contributions' sorted keys; two hosts in one process with different sources each get their own model.
-- a row whose `external_key` or `content_source_key` no member or source has any more (a retired source, or a member
-  removed against the rule above) throws when it loads; a set-based `ExecuteDeleteAsync` removes such rows without loading them
-  (`Where(row => !known.Contains(row.External))`). A retired external stays a member, so its rows keep loading.
+- startup sync retains category rows when a source declaration is absent. The repository restricts reads to mapped
+  sources. A retired external stays in the enum so its rows still load.
 
 ## Where they come from
 

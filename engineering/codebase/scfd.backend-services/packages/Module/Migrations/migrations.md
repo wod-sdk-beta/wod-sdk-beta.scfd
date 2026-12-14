@@ -316,8 +316,8 @@ pair; a change takes the next free number. Source readers add no schema.
   is its external member (see `087`); the pair (`content_source_key`, `route`) is unique too (`ux_content_source_categories_source_route`; the
   schema is SQL-owned, so EF declares no index). `external_key` is the external enum member's name in snake_case. The internal category
   is not stored; its mapping is logged for telemetry later (developer, 2026-12-13).
-  A host maps the table by composing a source's categories (`AddScfdContentSourceCategories`; `Persistence/persistence.md`);
-  no writer fills it yet. Its Rollback drops the table.
+  A host maps the table by composing a source's categories (`AddScfdContentSourceCategories`).
+  [SCFD startup sync](../ContentPackages/content-packages.md) writes the rows. Rolling back 086 drops the table.
 - A category row is identified by its member (`087-content-source-category-member-identity`): `ux_content_source_categories_source_external` makes
   (`content_source_key`, `external_key`) unique, and the route constraint stays, so a source can move a member's route and keep the row.
   Its Apply adds the constraint once and stops with a unique violation if a source holds one member twice; its Rollback drops it.

@@ -6,10 +6,12 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 | Maps (`Entities/`) | Table |
 |---|---|
-| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `ContentSourceSettingsEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `content_source_settings` · `pipelines` · `schedules` (`001-baseline`) |
-| `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.content_publishers` (`006-source-groups`, renamed by `088`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
+| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `pipelines` · `schedules` (`001-baseline`) |
+| [`ContentPublisherEntity`](../ContentPublishers/content-publishers.md) | `scfd.content_publishers` (088). The converter stores `OrganizationKey` as text bounded by `OrganizationKey.MaxLength` |
+| [`ContentSourceEntity`](../Sources/sources.md) | `scfd.content_sources` (089). Pipelines reference `content_sources.id` |
+| `ContentSourceSettingsEntity` | `scfd.content_source_settings` (090). Each source has at most one settings row |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
-| `ContentSourceCategoryEntity` and its closed generics (`Eca.Aggregates`), one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
+| [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
@@ -19,8 +21,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   `ContentPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
   (`ContentPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.
-- Source categories are composed in, not fixed: a host calls `AddScfdContentSourceCategories<TExternal>(source)` (`AddScfdListingContentSources` does it
-  for OLX), which registers an `IScfdModelContribution`; `ScfdDbContext` takes them all and, when there is one (with none nothing is mapped: an abstract root with no derived type cannot be materialized), maps the abstract
+- Category bindings on the content packages contribute the mapped source keys and enum types. A host can also
+  call `AddScfdContentSourceCategories<TExternal>(source)` to register a mapping directly. Without contributions
+  EF omits the category hierarchy. Otherwise `ScfdDbContext` maps the abstract
   `ContentSourceCategoryEntity` root (`ToTable`, key, `ContentSourceKey` converter, the discriminator) and applies each
   (`ContentSourceCategoryEntityConfiguration<TExternal>`: `External` to `external_key` through `ScfdValueConverters.Text`;
   no internal category is stored). `ScfdModelCacheKeyFactory` keys EF's model cache by
@@ -52,6 +55,22 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `ScfdDbContext` maps the registry tables, and each lane maps the tables it owns as it lands; `StoreJson` keeps a jsonb column
   reading as its API model does.
 - `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check.
+
+## Content repositories
+
+`ScfdModuleServiceCollectionExtensions.AddScfd` wires each feature's repository and validator to
+`ScfdDbContext`. The EF configurations live in `Persistence/Configurations`. The shared implementation
+is [`PostgresContentRepository<TEntity>`](Repositories/PostgresContentRepository.cs).
+
+- Pass detached proposals and refer to related rows by foreign key. The repository saves changes immediately.
+  Finish unrelated tracked changes first. The caller owns the transaction for a multi-repository operation.
+- Validation checks the entire batch before applying changes. Invalid rows, repeated IDs, missing update
+  targets and identity changes fail validation. Updates copy only the fields the repository permits.
+- A read returns detached rows. Source lists by publisher and category lists by source sort by creation time
+  then ID. Registration changes preserve row IDs. The publisher, source and category repositories expose no delete.
+- [Repository conformance](../../../tests/Scfd.Tests.Integration/Repositories/ContentRepositoryConformance.cs)
+  covers all three stores against PostgreSQL. Integration tests cover transaction rollback, route transfers
+  and settings ownership.
 
 Pointers: the schema and its rules, `../Migrations/migrations.md`; the broker that writes the registry tables,
 `../Registration/registration.md`.

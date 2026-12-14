@@ -2,27 +2,44 @@
 
 *Last updated: 2026-12-15*
 
-Code links pinned to SCFD [`18f50e4f`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/tree/18f50e4fbaecb64d788c0f09c93dae23f5b41226)
-and Core [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
+Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 
 A repository write that inserts or updates a range of entities by their unique key and reports what happened to each.
-First consumer: the ECA publisher sync; next: sources, categories and the Ocharo and marketplace provisioners.
-The range executor is separate from the ECA repositories. The repository upsert API is still under review.
+SCFD's publisher sync is the first consumer, followed by sources and categories. ECA supplies portable
+declarations and access models. `Scfd.Module` owns stored entities, repositories and startup sync.
+The shared PostgreSQL writer stays separate from the repository API, which is still under review.
 
 ---
 
 ## Decided
 
-- validation runs in the repository: each write starts with the entity validator and writes nothing on a guard failure
-  (wod-ws `repository.md` § Writes, `validation.md` § Placement, developer 2026-12-11)
+- The repository validates every item before writing. With atomic validation, any rejection prevents all writes.
+  With per-item validation, keep each rejection at its original index and send only valid items to either database
+  mode. If none qualify, issue no SQL (developer 2026-12-15). See [processing rules](#processing-rules).
 - rules that span entities stay in the service: duplicate keys across a package, references that must resolve
-  (`ContentPackageChecks`)
-- validators live beside their entities in `Aggregates` (moved 2026-12-14)
+  (`ContentPackageChecks`). The repository also checks for repeated conflict keys within a single write.
+- Validators live beside their entities in `Scfd.Module` (developer 2026-12-15).
 - the repository never deletes: retire and restore flip `IsRegistered`, and the sync service classifies
   added / updated / retired / restored / unchanged
-- outcome with the entity: `UpsertOutcome<TEntity>` = `Action` + stored `Entity` -- the sync needs the stored ids to
-  link sources to publishers (developer 2026-12-14)
-- no success-only outcome: it costs what an action outcome costs and tells less (developer 2026-12-14)
+- Each successful item returns `UpsertOutcomeModel<TValue>` with `ActionType` and `StoredValue`. The action is
+  `UpsertActionType`. Use the actual stored entity or its ID, including for unchanged rows (developer 2026-12-15).
+- Stage the shared outcome and enum in `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract`. Migrate Core's existing
+  outcome and callers during extraction (developer 2026-12-15). See [placement](#12-placement).
+- Use an ordered `IReadOnlyList` for completed ranges. Share one `RangeWriteFailureModel` across validation
+  and write failures in repository range operations (developer 2026-12-15).
+  See [collection and failures](#collection-and-failures).
+- return shape: one method per shape -- the stored entity or only its id -- never an option, since the signature
+  changes (wod-ws `repository.md` § Writes, developer 2026-12-15)
+- failure handling: one enum `RangeProcessingMethod { Atomic, PerItem }`, read by two contracts --
+  `IRangeValidationOptions.ValidationProcessingMethod` and `IRangeWriteOptions.WriteProcessingMethod` (developer
+  2026-12-15); the enum lives in Core's kernel `WoD.Sdk.Beta.Be.Abstractions` under `Foundation/Ranges/`, cloned in
+  `to-extract/be/packages/Abstractions` until extracted; the contracts' packages are decided later
+- options: `UpsertRangeOptions`, a `readonly record struct` implementing `IRepositoryRangeWriteOptions`
+  (`: IRangeValidationOptions, IRangeWriteOptions`), `{ get; init; }`, `Default => default`, taken as
+  `UpsertRangeOptions options = default` (wod-ws `options.md` § `per-call-options`, developer 2026-12-15); the method
+  takes the struct, and the contracts only share the shape across range writes
+- SCFD repositories keep the concrete signature and write atomically only: `WriteProcessingMethod = PerItem` throws
+  `NotSupportedException`; Core's range writer still supports per-item writes (developer 2026-12-15)
 - repository implementations carry the storage engine in their name, never the access library --
   `PostgresContentPublisherRepository`; one implementation may use EF Core and Dapper together (developer 2026-12-14)
 
@@ -31,13 +48,13 @@ The range executor is separate from the ECA repositories. The repository upsert 
 ## Today
 
 - the sync inserts new publishers in one `CreateRangeAsync`, then updates the rest one `UpdateAsync` each --
-  [`ContentPublisherSyncService.cs`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/blob/18f50e4fbaecb64d788c0f09c93dae23f5b41226/engineering/codebase/scfd.backend-services/to-extract/eca/packages/Registration/ContentPublishers/Services/ContentPublisherSyncService.cs#L88-L100)
+  [`ContentPublisherSyncService.cs`](../../../codebase/scfd.backend-services/packages/Module/ContentPublishers/Services/ContentPublisherSyncService.cs)
 - Core's `UpsertAsync` is single-row and reports `Updated` even when no value changed --
   [`UpsertExtensions.cs`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/blob/fec927be1c7863d8e37b8394be532a1f0c12dd07/engineering/codebase/wod-sdk-beta-be/src/Data/EntityFrameworkCore/Uniqueness/Extensions/UpsertExtensions.cs#L82-L84)
-- `UpsertOutcome<TEntity>` and `UpsertAction` live in Core's `Data.EntityFrameworkCore`; ECA's contracts in
-  `Aggregates` cannot reference EF, so a contract that returns them needs them in `Data.Abstractions`
+- Core's `UpsertOutcome<TEntity>` and `UpsertAction` live in `Data.EntityFrameworkCore`.
+  Provider-independent contracts belong in `Data.Abstractions`.
 - updates copy every mutable field from a possibly stale copy with no concurrency check --
-  [`EfContentRepository.cs`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/blob/18f50e4fbaecb64d788c0f09c93dae23f5b41226/engineering/codebase/scfd.backend-services/to-extract/eca/packages/Persistence/Repositories/EfContentRepository.cs#L113-L138)
+  [`PostgresContentRepository.cs`](../../../codebase/scfd.backend-services/packages/Module/Persistence/Repositories/PostgresContentRepository.cs)
   (code-health `B-C1`)
 - `content_publishers` holds a second unique index on `lower(name)` that no validator knows (code-health `A-C2`)
 
@@ -49,10 +66,10 @@ The range executor is separate from the ECA repositories. The repository upsert 
 
 Use two commands in one [NpgsqlBatch](https://www.npgsql.org/doc/basic-usage.html#batching) with error barriers off.
 Both use the same connection and `READ COMMITTED` transaction. This is one round trip for the two commands.
-The unit of work owns transaction completion.
+The transaction owner handles completion. During package sync this is SCFD's coordinator.
 
-1. Materialize once and preserve each original position. Reject duplicate conflict keys before chunking. Validate
-   each entity and keep any permitted rejections at their positions. Build all arrays from the same valid inputs.
+1. Apply the [processing rules](#processing-rules) before chunking. Build every array from the same ordered
+   set of valid inputs. Carry the map from SQL ordinality back to the original zero-based input index.
 2. Command 1 uses `UNNEST` and `INSERT … ON CONFLICT (…) DO UPDATE … WHERE … IS DISTINCT FROM …`.
    Compare only owned mutable columns. Skip unchanged rows, including their audit timestamps.
    Return each changed key with `OLD.id IS NULL AS inserted` using a non-null primary key. Avoid `xmax`.
@@ -76,7 +93,7 @@ insert-or-get. It cannot also perform the conditional update.
 
 ### Independent writes
 
-- Use `FailedWrites = PerItem` only for independent inputs. Send bounded groups of single-item commands through
+- Use `WriteProcessingMethod = PerItem` only for independent inputs. Send bounded groups of single-item commands through
   [error barriers](https://www.npgsql.org/doc/api/Npgsql.NpgsqlBatch.html#Npgsql_NpgsqlBatch_EnableErrorBarriers).
   Each command commits independently. Reject caller-owned and ambient transactions before executing.
 - Enable `Include Failed Batched Command` on the dedicated data source. Match each reported command by reference
@@ -84,17 +101,18 @@ insert-or-get. It cannot also perform the conditional update.
   violations qualify. Counts report affected rows and cannot establish commit or the precise upsert action.
 - Propagate unknown, mixed, infrastructure, transaction and cancellation failures. Already committed writes may
   remain, including later commands in the same group. Reconcile an uncertain outcome before retrying.
-- ECA publishers, sources and categories support atomic database writes only. Throw `NotSupportedException`
-  for `FailedWrites = PerItem` before validation, enumeration or I/O, including on an empty range.
+- SCFD publishers, sources and categories support atomic database writes only. Throw `NotSupportedException`
+  for `WriteProcessingMethod = PerItem` before validation, enumeration or I/O, including on an empty range.
   Keep the independent validation choice separate. The sync never opts into partial database writes.
 
 ### Binding after the option contracts land
 
-Read `IRangeWriteOptions.FailedWrites` separately from `IRangeValidationOptions.InvalidItems`. Both default to
-`RangeProcessingMethod.Atomic`. For independent DML the shared adapter dispatches to the tested writer as follows.
+Read `IRangeWriteOptions.WriteProcessingMethod` separately from `IRangeValidationOptions.ValidationProcessingMethod`.
+Both default to `RangeProcessingMethod.Atomic`. Check both values at entry. In the shared adapter below, `items`
+contains only validated inputs. Preserve their original positions when merging the writer's results.
 
 ```csharp
-return (options?.FailedWrites ?? RangeProcessingMethod.Atomic) switch
+return options.WriteProcessingMethod switch
 {
     RangeProcessingMethod.Atomic => writer.WriteRangeAsync(items, sql, bind, ct),
     RangeProcessingMethod.PerItem => writer.WritePerItemRangeAsync(items, sql, bind, mapFailure, ct),
@@ -102,11 +120,11 @@ return (options?.FailedWrites ?? RangeProcessingMethod.Atomic) switch
 };
 ```
 
-The three ECA repositories instead check the option at entry and run the set-based atomic path in the sync's
+The three SCFD repositories instead check the option at entry and run the set-based atomic path in the sync's
 transaction. An unsupported choice must fail even when the input is empty or its enumerator would throw.
 
 ```csharp
-switch (options?.FailedWrites ?? RangeProcessingMethod.Atomic)
+switch (options.WriteProcessingMethod)
 {
     case RangeProcessingMethod.Atomic:
         break;
@@ -147,71 +165,220 @@ outside a transaction. The default batch and the explicit transaction persisted 
 
 ## Design points
 
-### 1. Failure handling (open)
+### 1. Failure handling (decided 2026-12-15)
 
-Two stages can fail: validation before any write, and the database during the write.
+#### Processing rules
 
-| Validation | Database | Meaning |
-|---|---|---|
-| fail the range | fail the range | atomic: one bad item, nothing written |
-| fail the range | skip the item | strict input, tolerant writes |
-| skip the item | fail the range | write the valid items atomically |
-| skip the item | skip the item | write whatever can be written |
+Check option support first. Enumerate the input once, validate all items and retain every rejection with its
+original zero-based index. Reject every member of a duplicate key group before chunking. Keep the original
+order after filtering. These rules apply to both projections.
 
-- The table describes the generic policy. The default is `Atomic` for both stages.
-- `InvalidItems = PerItem` requires an explicit exception to the repository guard rule. It admits only valid rows.
-- Other users include `CreateRangeAsync`, `UpdateRangeAsync`, provisioners and admin imports.
+| Validation | Write | When validation rejects an input | When a recognized constraint fails |
+|---|---|---|---|
+| `Atomic` | `Atomic` | Fail the range before SQL | Roll back the range |
+| `Atomic` | `PerItem` | Fail the range before SQL | Keep independently committed items |
+| `PerItem` | `Atomic` | Write only valid items together | Roll back that set and keep earlier rejections |
+| `PerItem` | `PerItem` | Write only valid items independently | Keep earlier rejections and exact write failures |
+
+SCFD accepts only `Atomic` database writes. The shared writer also supports independent writes. Both stages
+default to `Atomic`. Reject invalid options and unsupported modes even when the input is empty.
+
+Before implementing, update the WoD repository and validation rules to describe the explicit per-item exception
+to the atomic guard and the typed range result. Document that both projections share the same per-call options.
+Keep existing single-item contracts intact.
 
 ### 2. Outcome without the entity (decided)
 
 - Support both projections. Success carries the action and either the stored entity or its ID.
 - Use the same input order, action semantics and failure information in both. No action-only variant.
 
-### 3. Return shape (contract names open)
+### 3. Return shape
 
-- A range-level failure replaces provisional successes. Keep all known indexed validation errors.
-- A completed range has one result per input, in order. Each is a success with payload or an exact item failure.
-- A failure carries neither a fabricated ID nor an entity.
+#### Confirmed success contract
+
+```csharp
+public enum UpsertActionType
+{
+    Inserted,
+    Updated,
+    Unchanged
+}
+
+public sealed record UpsertOutcomeModel<TValue> where TValue : notnull
+{
+    public required UpsertActionType ActionType { get; init; }
+    public required TValue StoredValue { get; init; }
+}
+```
+
+The entity projection uses `UpsertOutcomeModel<TEntity>`. The SCFD ID projection uses `UpsertOutcomeModel<Guid>`.
+A candidate ID is only a proposed insert ID. A conflict can resolve to a different stored ID.
+
+#### Collection and failures
+
+Use an ordered, materialized `IReadOnlyList` for completed ranges. Keep the backing collection private.
+All repository range writes share one failure model. The proposed fields and carrier below remain under review.
+
+#### Proposed signatures and fields
+
+Use the SDK's `Result<TSuccess, TFailure>` at two scopes. The notation below abbreviates the signatures.
+It introduces no new result classes.
+
+```text
+Item<T>  = Result<UpsertOutcomeModel<T>, RangeWriteFailureModel>
+Range<T> = Result<IReadOnlyList<Item<T>>, IReadOnlyList<RangeWriteFailureModel>>
+
+UpsertRangeAsync(...)             -> Task<Range<TEntity>>
+UpsertRangeReturningIdsAsync(...) -> Task<Range<Guid>>
+```
+
+- Both methods take the same entities, `UpsertRangeOptions options = default` and a cancellation token.
+- Each `RangeWriteFailureModel` carries `RangeWriteFailureType Type` (`Validation` or `Write`),
+  `int? InputIndex` and `AppError Error`. Preserve the original `ValidationError` and all its field errors
+  via `AppError`. Use `Write` for recognized constraint violations
+  and conflicts detected during persistence. Map these through the owning error catalogue. A field-specific
+  uniqueness violation can itself be a `ValidationError`, so the type records where it arose.
+- On completion, return exactly one result per input in original order. An item's failure index must match its
+  position. Empty input completes with an empty list. If per-item validation rejects everything, return only
+  those failures. Neither case issues SQL. Completion alone says nothing about how many items succeeded.
+- On an expected atomic failure, return a nonempty list of known problems. Preserve indexed validation errors in
+  order, followed by any range error. Discard every provisional success. No failed item carries an action,
+  entity or ID. Test the nonempty and index rules explicitly. `IReadOnlyList` alone cannot enforce them.
+  [Failure attribution](#failure-attribution) governs unknown outcomes and cancellation.
+- Inside a caller's transaction, every success remains provisional. The owner retains indexed rejections
+  through commit. A deferred failure there belongs to the transaction, which may span multiple repositories.
+  Keep each rejection associated with its originating range. A repository cannot revise an already returned result.
+
+#### Input index
+
+`InputIndex` is the zero-based position in the caller's original sequence, assigned once before validation.
+Filtering, grouping and SQL ordering never renumber it. An atomic failure returns only errors, so their
+positions in the error list cannot identify the original inputs. Use `null` when no single input is proven.
+An index is local to one repository call. Use the stored ID for references between calls.
+
+Example with inputs `[A, B, C, D]` and invalid `B`. Per-item validation sends only `[A, C, D]` with original
+indices `[0, 2, 3]`. If the database rejects the set, return `[Validation(1), Write(null)]` with both
+errors intact. Report zero committed writes. A single multi-row statement cannot establish that `D` caused it.
+With independent writes and an identified failing command for `D`, return
+`[OK(A), Validation(1), OK(C), Write(3)]`.
+
+A standalone C# probe using Core's typed `Result` and validation types reproduced these two result shapes for
+both `Guid` and a sample entity. It retained both field errors on `B` and the separate write error. This check
+covered the in-memory contract only.
 
 ### 4. Unchanged rows (decided)
 
-- compare before writing; an unchanged row reports `Unchanged`, is not written, and keeps its `UpdatedAt`
+Compare before writing. An unchanged row reports `Unchanged` and keeps its `UpdatedAt` without an update.
 
-### 5. Columns an upsert writes (open)
+### 5. Columns an upsert writes (proposal)
 
-- only the fields the caller owns; `Id`, `Key` and `CreatedAt` never change after insert
+Keep each row's ID, identity and creation time on conflict. Compare only the mutable fields below. Advance
+`UpdatedAt` only for an actual change. Keep operator settings out of declaration writes.
+
+| Row | Mutable fields | Additional identity checks |
+|---|---|---|
+| Publisher | `Name`, `Description`, `LogoFileId`, `IsRegistered` | Match organization key |
+| Source | `Name`, `ReadMethod`, `IsRegistered` | Preserve publisher ID and key, platform instance type and URL |
+| Category | `Route` under the current sync policy | Preserve source ID and key and external member |
+
+Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in SQL as well as
+in the plan. Command 2 must verify the stored identity before classifying a skipped update as `Unchanged`.
+The ID projection can use a SQL equality flag for this check. If the check fails, roll back the write set.
+Package policy determines whether a route change is allowed.
 
 ### 6. Match key (decided)
 
-- infer the immediate unique key by column (`OrganizationKey` for publishers)
-- two items with the same key in one range fail validation
+Infer the immediate unique key by column. For publishers, the `key` column stores an `OrganizationKey`.
+Apply the [duplicate rule](#processing-rules) before SQL.
 
 ### 7. Other constraints (scope decided)
 
 - Follow [failure attribution](#failure-attribution). Map expected constraints to domain errors at the proven scope.
 - Unknown database failures propagate. A failed write is never reported as `Unchanged`.
 
-### 8. Concurrency (lost updates open)
+### 8. Concurrency (proposal)
 
-- The [two-command path](#atomic-writes) handles conflicting inserts and no-op reads.
-- Lost updates remain separate. No entity carries a concurrency token today (`B-C1`).
+Keep `IHasXmin` off the three declaration entities while one authoritative sync controls their mutable fields.
+A single deployed instance does not guarantee one writer. The [two-command upsert](#atomic-writes) handles
+conflicting inserts and no-op reads. It cannot decide which of two conflicting declarations is authoritative.
+
+- SCFD's [sync hook](../../../codebase/scfd.backend-services/packages/Module/Registration/ScfdContentPackageSyncHook.cs)
+  takes the [scheduler lock](../../../codebase/scfd.backend-services/packages/Module/Persistence/AdvisoryLocks.cs)
+  after the unit begins. Keep Files uploads outside. Read current rows again under the lock, plan and apply all
+  three ranges, run the settings hook and commit on the same connection and transaction.
+- [Advisory locks](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS) protect cooperating
+  writers only. Route remaining setup writes through sync or serialize their read and write under the same lock.
+  [ModuleRegistrationBroker][broker] locks source re-declarations. Its publisher and source insert paths
+  still rely on uniqueness checks. Remove those paths as planned in Iteration 22.
+  Keep mixed deployment versions from applying stale declarations.
+- Revisit optimistic concurrency for independent editors that submit a previously read version. Reuse
+  [`IHasXmin` with PostgreSQL](https://www.npgsql.org/efcore/modeling/concurrency.html) or portable `IVersioned`.
+  Compare the caller's original token in the write predicate, including in raw SQL. Surface a version mismatch
+  via `ConcurrencyConflictException` outside EF. A freshly loaded token cannot detect a stale edit.
 
 ### 9. Execution path (decided)
 
-- Use [atomic writes](#atomic-writes) for ECA. The SDK also offers [independent writes](#independent-writes).
+- Use [atomic writes](#atomic-writes) for SCFD. The SDK also offers [independent writes](#independent-writes).
 
 ### 10. Transactions (decided)
 
 - Atomic writes join the caller's unit or own a transaction. Never replay inside a caller's transaction.
 - Independent writes own their connection and reject ambient transactions. No automatic replay.
 
-### 11. Tracking (open)
+### 11. Tracking (proposal)
 
-- returned entities detached, as the repositories' reads are `AsNoTracking`, or tracked
+Return detached stored snapshots for SCFD, consistent with its reads. Do not attach the proposed entity or
+return an earlier tracked copy after raw SQL. Keep tracking guarantees local to the method that returns the
+outcome. Core's existing single-row EF methods can still return tracked entities.
 
-### 12. Placement (outcome contracts open)
+### 12. Placement
 
-- The [range writer](../../../codebase/scfd.backend-services/to-extract/be/packages/Core/README.md) targets
-  `WoD.Sdk.Beta.Be` under `Data/Postgres/Ranges`. Its integration suite lives in `Be.Data.Tests.Integration`.
-- Keep the PostgreSQL mechanism independent of ECA. Repositories own SQL, keys, validation and domain errors.
-- Decide where to place the outcome contracts and conformance kit before extracting them.
+#### Confirmed destination and extraction timing
+
+1. Stage `UpsertActionType` and `UpsertOutcomeModel<TValue>` in `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract`
+   under `to-extract/be/packages/Data.Abstractions/`, with the final Core namespace. Keep the package limited
+   to the BCL and SDK kernel. Keep `RangeProcessingMethod` in the kernel.
+2. Reference the staged project from `Scfd.Module` when the range API lands. Keep ECA independent of the store.
+   Keep EF Core, Npgsql and the full SDK out of the contract assembly.
+3. At extraction, move the shared types into Core's `src/Data/Abstractions/`. Replace EF's `UpsertAction` and
+   `UpsertOutcome<TEntity>`. Migrate `Action` to `ActionType` and `Entity` to `StoredValue` in `UpsertAsync`,
+   `AddIfAbsentAsync` and `Data.Tests/Tests/UpsertTests.cs`. Preserve the enum ordering. Keep EF's class
+   constraint on its methods so the common outcome also works with value-type IDs.
+4. Test the single-row helper's current behavior. It reports `Updated` whenever it invokes the update callback.
+   Resolve its no-op semantics before sharing the range guarantee. Cover tracked EF rows and detached SCFD results.
+5. Migrate all consumers, including Wheelhouse's `EfProductManifests.cs` (`saved.Entity`), when upgrading their
+   package references. Remove the staged references at that point. Verify both projections and consumers build
+   against a single definition of each type.
+
+The [range writer](../../../codebase/scfd.backend-services/to-extract/be/packages/Core/README.md) targets
+`WoD.Sdk.Beta.Be` under `Data/Postgres/Ranges`. Its integration suite lives in `Be.Data.Tests.Integration`.
+Repositories own SQL, keys, validation and domain errors. Placement of the options interfaces, failure contract
+and conformance kit remains open.
+
+### 13. Logging (Iteration 22)
+
+- Emit one repository `Debug` summary across all groups of a completed range. Count `UpsertActionType` values,
+  validation rejections and proven item write failures separately. Emit after a local commit or mark the result
+  provisional inside a caller's transaction. Suppress per-item events and failed-range summaries here. A nested
+  writer must not emit a second summary for the same work.
+- The operation owner reports the final sync or import once, after its outcome is known. Use `Information`
+  for normal completion and `Warning` for unexpected skips or degradation. Only the owner emits capped item
+  events with proven attribution and safe reason codes. Preserve the original range and index.
+- Record a terminal failure once at its handling boundary. Distinguish pre-write rejection, confirmed rollback
+  and unknown commit outcome. Keep raw exception text, nested exceptions, input and unreviewed metadata out
+  of telemetry. Follow the WoD logging convention for event fields, caps and levels.
+
+### Integration checks before switching sync (proposed)
+
+- Exercise both projections over mixed inserts, changes and repeats. Verify order, stored IDs, audit times,
+  detached values and an unchanged replay. Reject immutable mismatches even if the mutable values match.
+- Cover all four paths in the [processing rules](#processing-rules) where supported. Check empty and all-invalid
+  ranges, duplicate keys across groups, filtered ordinals, mixed failures and SCFD's pre-enumeration guard.
+- Run two syncs against one database. Verify the second plans from committed rows. Race the setup path against
+  sync, verify one identity per key and preserve operator settings. Use actual inserted source IDs for
+  `AddedContentSourceIds` in [package sync][sync]. Link dependent rows using stored IDs even after a conflict.
+- Force a deferred category failure at commit. Verify all three ranges roll back, earlier validation details
+  survive where applicable, and telemetry reports no committed writes or fabricated item blame.
+
+[broker]: ../../../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs
+[sync]: ../../../codebase/scfd.backend-services/packages/Module/ContentPackages/Services/ContentPackageSyncService.cs

@@ -1,18 +1,15 @@
 # Sources family
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-15*
 
 `WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
 (`WoD.Sdk.Beta.Be.Scfd.*`) builds on the family one way, never back. Developer, 2026-11-29: "split now so that
 we'll have strict separation".
 
-Code: `B/to-extract/eca/packages/Abstractions` (`WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract`) and `B/to-extract/eca/packages/Aggregates`
-(`WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract`), both on the namespace root `WoD.Sdk.Beta.Be.Eca`, their tests
-in `B/to-extract/eca/tests/Eca.Tests.Unit` and `B/to-extract/eca/tests/Eca.Tests.Architecture`; `B` =
-`engineering/codebase/scfd.backend-services`. The family order is Sources, Collection, Delivery: `Scfd.Collection` is its own
-family after Sources, and `Scfd.Delivery`, the feed-delivery and querying side, comes after both (below). A family references
-only the families before it and the SDK.
+`B` denotes `engineering/codebase/scfd.backend-services`.
+[ECA](../codebase/scfd.backend-services/to-extract/eca/eca.md) holds the portable projects and their tests.
+The family order is Sources, Collection, Delivery. A family references only earlier families and the SDK.
 Developer, 2026-12-10: the run-stage seams move out of Sources into `Scfd.Collection.Abstractions` ("confirmed let's move now, we'll
 refine later"); types and members are unchanged, and the namespaces `Scfd.Sources.{Challenges,Collection,Fetching,Readers,Rendering}`
 became `Scfd.Collection.{same}`.
@@ -21,15 +18,16 @@ became `Scfd.Collection.{same}`.
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` (the post source type and read method), `WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract` (`OrganizationKey`) and `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` (the URL helpers) | `ContentPublishers` (`Models/ContentPublisherSpec`, `ContentPublisherConstants`) · `ContentSources` (`Models/ContentSourceKey`, `Models/ContentSourceSpec`, `ContentSourceConstants`, family and posture vocabularies) · `ContentSourceCategories`; no collection, reader, fetching, challenge or rendering seam |
-| `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.content_publishers`). Entities with their repositories and validators; no repository or validator yet |
+| `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | `to-extract/eca/packages/Domain` | domain | BCL | `ContentSourceReadMethod` |
+| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | Eca.Domain, kernel and staged kernel, Files, OMD and Platforms abstractions | Publisher and source specs, keys and access models, `ContentPackageDeclaration`, `ContentSourceCategoryBinding` |
+| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | `to-extract/eca/packages/Testing` | test kit | Eca.Abstractions, staged kernel and ORE test kits | Publisher, source and category conformance |
 | `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.
 - `Scfd.Module`, `Scfd.Sources.Olx` and `ScfdAdapters.Integrations` reference `Scfd.Collection`.
-- `Scfd.Module` references `Eca.Aggregates` and holds the entities' EF mapping and migrations.
-  Its `PostgresContentPublisherRepository` owns publisher storage.
+- [Scfd.Module](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns
+  publisher, source and category storage and startup sync. A registry package supplies declarations alone.
 - `Scfd.Testing` and every source package's tests run the spec checks of `Eca.Testing`.
 - `Scfd.Abstractions` references `Eca.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
   the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
@@ -88,38 +86,33 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   `Scfd.Collection[.*]` and `Scfd.Delivery.*`: no other `Scfd.*`, `ScfdAdapters.*` or `SCFD.*` project and no other
   `WoD.Sdk.Beta.Be.Scfd.*` package.
 - must give no `InternalsVisibleTo` from a `Scfd.Delivery.*` project to anything but `Scfd.Delivery.Tests.*`.
-- must keep `Eca.Abstractions` to the kernel, Files abstractions, the social media abstractions (the post source type and read method), `Omd.Abstractions` (`OrganizationKey`) and `Ore.Urls` (the URL helpers). `ContentPublisherSpec.Logo` uses the Files
-  package's `FileContentSpec`. The runtime supplies framework types. It references no `Scfd.Collection.*` project or package: the
-  base layer knows nothing of collection.
+- must keep `Eca.Abstractions` within the dependencies in its row. `ContentPublisherSpec.Logo` uses Files'
+  `FileContentSpec`, publisher keys use OMD's `OrganizationKey` and source platforms use `PlatformInstanceType`.
+  The contract has no dependency on Collection or a store.
 - must keep `Scfd.Collection.Abstractions` to `Eca.Abstractions` and the kernel: no framework reference, third-party package
   or SCFD project.
-- must keep `Eca.Aggregates` to `Eca.Abstractions`, the kernel and `WoD.Sdk.Beta.Be.Data.Abstractions`: no
-  framework reference beyond the runtime, no third-party package, no ORM.
-- must point `Eca.Aggregates` at `Eca.Abstractions`. Consumers can take
-  the specification contract or choose the publisher entity according to their needs.
-- must keep the entities' EF mapping and migrations in `Scfd.Module`.
+- must keep entities, their validators and repositories, EF mappings, migrations and sync services in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
 - must give no `InternalsVisibleTo` from an `Eca.*` project to anything but `Eca.Tests.*`, nor from a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` project to anything but `Scfd.Collection.Tests.*`.
-- must release `Eca.*`, `Scfd.Sources.Olx`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
+- must release `Scfd.Sources.Olx`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.
 
 ## Enforcement
 
 | Check | Where | Catches |
 |---|---|---|
-| MSBuild error before references resolve | `B/Directory.Build.targets` | a forbidden project or package reference; an ECA or Collection contract, or aggregates, package, project or framework reference beyond its row (`CheckEcaContractReferences`, `CheckEcaAggregatesReferences`, `CheckCollectionContractReferences`); an `Eca.*` project reference beyond the SDK, its own packages and the social media and validation packages (`CheckEcaIsolation`); a foreign `InternalsVisibleTo` |
-| `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` (`--filter FullyQualifiedName~EcaSeparation`; NetArchTest type rules, reflection for references and friend assemblies) | a built `Eca.*` assembly that references SCFD, a contract or aggregates reference beyond its row, the ECA contract referencing or using any `Scfd.Collection.*` assembly (`Contract_ShouldReferenceNoCollectionAssembly`, `Contract_ShouldNotUseAnyCollectionType`), a public type outside the namespace root, a foreign friend assembly |
+| MSBuild error before references resolve | `B/Directory.Build.targets` | Invalid contract dependencies (`CheckEcaContractReferences`, `CheckCollectionContractReferences`), forbidden ECA dependencies (`CheckEcaIsolation`) or a foreign `InternalsVisibleTo` |
+| `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | References from ECA to SCFD, forbidden contract dependencies, a public type outside the namespace root or a foreign friend assembly |
 | `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Collection check refuses the reverse |
 | `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package); a Collection contract reference beyond `Eca.Abstractions`, the kernel and the runtime; the Collection family or the OLX source referencing an SCFD engine assembly or opening internals beyond `Scfd.Collection.Tests.*` |
-| `EntityNamingTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | an ECA aggregates entity not named `*Entity`, singular |
-| `verify-release-packages.sh` | `engineering/scripts/` | an `Eca.*` nuspec on any `Scfd.*` package; a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` nuspec on a `Scfd.*` engine package (`Scfd.Delivery` included); a `Scfd.Delivery.*` nuspec on an engine package; the ECA contract or aggregates, the Collection contract, or the Delivery contract, on more than its row |
+| `EntityNamingTests`, `MappedEntityNamingTests` | `B/tests/Scfd.Tests.Architecture` | Entity naming in the Module assembly and its EF model |
+| `verify-release-packages.sh` | `engineering/scripts/` | A packed package depending on a `.ToExtract` package, or a source, Collection or Delivery package exceeding its allowed dependencies |
 
 ## Architecture tests
 
 - `EcaSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
   reflection, which NetArchTest cannot express. It checks every `WoD.Sdk.Beta.Be.Eca.*` assembly the tier
   references, so a new library joins by reference.
-- Layer rules: no ECA assembly references SCFD; the contract takes the kernel, Files abstractions and the social media abstractions and no Collection
-  assembly; the aggregates take the ECA contract, the kernel and the be data abstractions; internals open to the ECA tests.
+- The ECA contract has no SCFD, Collection or social media dependency. The Module architecture tests cover the store.
 - `Scfd.Collection.*` and the OLX source are SCFD's: the ECA tier references neither; their rules (no SCFD engine
   reference, internals open to the Collection tests only) are in `Scfd.Collection.Tests.Architecture`.
 - `CollectionDependencyTests` is a reflection rule because it reads assembly references, which a type-level NetArchTest
@@ -153,8 +146,7 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 
 ## Release
 
-- `B/Directory.Build.props` packs `delivery/` projects named `WoD.Sdk.Beta.Be.Scfd.Delivery.*` and `sources/` projects named `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` and `WoD.Sdk.Beta.Be.Scfd.Collection[.*]`, and the `to-extract/{target}/packages` projects (`WoD.Sdk.Beta.Be.Eca.*` among them); the other `sources/`
-  projects stay image-only: the `ScfdAdapters.*` readers not yet split, and the OLX adapter in `sources/OlxAdapter`.
-- `engineering/scripts/packable-projects.sh` prints the packable set; `publish-packages.yml` packs it, runs
-  the `Eca` and `Scfd.Collection` unit and architecture tiers in the package gate and, while publishing is paused (manual dispatch only), releases nothing on a change under `sources/` or `delivery/`.
-- A new `Eca.*`, `Scfd.Collection[.*]` or `Scfd.Delivery.*` package id is created in the GitHub Packages feed by its first push with the workflow's `GITHUB_TOKEN`; no registry policy exists.
+- `B/Directory.Build.props` excludes `.ToExtract` projects from packaging. ECA is consumed by project reference.
+- `engineering/scripts/packable-projects.sh` lists the release projects. OLX, Collection and Delivery publish on
+  SCFD's `be-v*` line. Other adapters stay in the image.
+- The package workflow runs the ECA and Collection unit and architecture tiers. Publishing is manual while paused.

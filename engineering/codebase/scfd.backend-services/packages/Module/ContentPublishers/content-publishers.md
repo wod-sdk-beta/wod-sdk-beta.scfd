@@ -1,24 +1,24 @@
 # Content publishers
 
-ECA's `IContentPublisherRepository` (`to-extract/eca/packages/Persistence`) owns lookup and writes on `scfd.content_publishers`. The registration broker
-validates the supplied spec before writing. PostgreSQL arbitrates concurrent declarations with the unique key
-and case-insensitive name indexes. A repeat of a held key returns the stored publisher; a new key under a name another key holds is refused with `Conflict`.
-Host sync will use the owning registry's key for updates.
+`ContentPublisherEntity` maps to `scfd.content_publishers`. The Module's `IContentPublisherRepository` and
+[PostgreSQL implementation](Repositories/PostgresContentPublisherRepository.cs) serve both [startup sync](../ContentPackages/content-packages.md)
+and the registration broker. The publisher keeps its `OrganizationKey` and ID. Sync can change its name,
+description, logo and registration status. PostgreSQL enforces unique keys and case-insensitive names.
 
 ## Declare: upload, then insert
 
 A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085), and SCFD keeps no store of its own for
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept.
 
-1. `ModuleRegistrationBroker.DeclareContentPublisherAsync` validates the spec.
-2. `FindAsync` looks for a holder of the spec's key or name (the key's holder first). The key's holder is returned as stored (a holder of the name under another key is refused with
-   `ContentPublisherNameTaken`), with its logo: the first insert is the only write of the logo. A later declare with another logo neither uploads nor
-   replaces it. Detecting a changed logo is a separate, queued analysis (backlog: publisher logo sync).
+1. `ModuleRegistrationBroker.DeclareContentPublisherAsync` looks up the key, then the name.
+2. A held key returns the stored publisher and logo. Another key holding the name returns
+   `ContentPublisherNameTaken`. A change to an existing logo belongs to package sync.
 3. With no holder, the broker uploads `spec.Logo` through `IFileUploadsBroker.UploadAsync` as a public file named
    `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a retried first declare gets the
    same file back from Files.
 4. If the upload fails, the declare returns that failure and inserts nothing.
-5. `GetOrCreateAsync` inserts the row with the file's id in `logo_file_id` (`ON CONFLICT DO NOTHING`) and reads the holder.
+5. `CreateAsync` saves the row with its logo ID. After a concurrent unique violation, the broker reads the
+   winner and applies the same key and name checks.
 
 **Orphan race.** Two first declares of one publisher with different logos can both upload before either inserts; the unique
 index lets one insert win, and the other's file stays in Files with no reference. Two declares of the same logo share one

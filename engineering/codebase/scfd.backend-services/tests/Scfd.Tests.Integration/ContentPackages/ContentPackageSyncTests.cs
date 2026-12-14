@@ -1,18 +1,23 @@
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Integration.Repositories;
 using Scfd.Tests.Shared;
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Repositories;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
+using WoD.Sdk.Beta.Be.Data.Sessions;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -126,7 +131,80 @@ public sealed class ContentPackageSyncTests
         kept.Should().Be(ModelProcessingModeType.Manual);
     }
 
-    private async Task<ServiceProvider> StartAsync(string connectionString, bool withAfisha)
+    [Fact]
+    public async Task Sync_ShouldStoreSettingsWithoutResolvingTheHostsDataSession()
+    {
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
+        await using var services = await StartAsync(connectionString, withAfisha: false, host =>
+            host.AddScoped<IDataSession>(_ => throw new InvalidOperationException("The host session serves another database.")));
+
+        await SyncAsync(services);
+
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var plain = await db.ContentSources.AsNoTracking().SingleAsync();
+        plain.Settings.Should().BeNull();
+        var source = await db.ContentSources.Include(row => row.Settings).SingleAsync();
+        var settings = source.Settings.Should().BeOfType<ContentSourceSettingsEntity>().Subject;
+        settings.ContentSourceId.Should().Be(plain.Id);
+        settings.ContentSource.Should().BeSameAs(source);
+    }
+
+    [Fact]
+    public async Task Settings_ShouldCompareStoredValuesAndAvoidCycles_WhenBothNavigationsAreLoaded()
+    {
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
+        await using var services = await StartAsync(connectionString, withAfisha: false);
+        await SyncAsync(services);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var settings = await db.ContentSourceSettings.SingleAsync();
+        var source = settings.ContentSource.Should().BeOfType<ContentSourceEntity>().Subject;
+        source.Settings.Should().BeSameAs(settings);
+
+        var unloaded = settings with { ContentSource = null };
+        var changed = settings with { RetentionClass = settings.RetentionClass + "-changed" };
+
+        settings.Should().Be(unloaded);
+        settings.Should().NotBe(changed);
+        settings.GetHashCode().Should().Be(unloaded.GetHashCode());
+        settings.GetHashCode().Should().Be(changed.GetHashCode());
+        source.GetHashCode().Should().Be((source with { Settings = unloaded }).GetHashCode());
+        settings.ToString().Should().Be(settings.Id.ToString());
+        source.ToString().Should().NotContain(settings.CapabilityPolicy);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldRollBackAllThreeVectorsAndSettings_WhenTheLastHookFails()
+    {
+        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
+        await using var services = await StartAsync(connectionString, withAfisha: false, host =>
+            host.AddSingleton<IContentPackageSyncHook>(new RejectAppliedSync()));
+
+        var result = await services.SyncScfdContentPackagesAsync(CancellationToken.None);
+
+        result.Should().BeOfType<Result<ContentPackageSyncSummary>.Failure>()
+            .Which.Error.Message.Should().Be(RejectAppliedSync.Reason);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        (await db.ContentPublishers.AnyAsync()).Should().BeFalse();
+        (await db.ContentSources.AnyAsync()).Should().BeFalse();
+        (await db.Set<ContentSourceCategoryEntity>().AnyAsync()).Should().BeFalse();
+        (await db.ContentSourceSettings.AnyAsync()).Should().BeFalse();
+    }
+
+    private sealed class RejectAppliedSync : IContentPackageSyncHook
+    {
+        public const string Reason = "Rejected after settings were written.";
+
+        public Task OnBegunAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Fail(AppErrorFactory.Conflict(Reason)));
+    }
+
+    private async Task<ServiceProvider> StartAsync(string connectionString, bool withAfisha,
+        Action<IServiceCollection>? configureHost = null)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
@@ -134,6 +212,7 @@ public sealed class ContentPackageSyncTests
         services.AddOlxContentPackage();
         if (withAfisha)
             services.AddAfishaContentPackage();
+        configureHost?.Invoke(services);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
         return provider;

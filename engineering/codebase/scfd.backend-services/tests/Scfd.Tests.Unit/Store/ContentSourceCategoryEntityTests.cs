@@ -1,13 +1,13 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
-using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Entities;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace Scfd.Tests.Unit.Store;
 
