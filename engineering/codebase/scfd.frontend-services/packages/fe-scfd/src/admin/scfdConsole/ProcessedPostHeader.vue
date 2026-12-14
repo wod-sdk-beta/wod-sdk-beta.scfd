@@ -5,8 +5,8 @@ import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/displ
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ListingCardSummary,
-  type PostSourceOverviewModel,
-  type PostSourceProcessedPostModel,
+  type ContentSourceOverviewModel,
+  type ContentSourceProcessedPostModel,
   PostStatus,
   ProcessedSubjectType,
   ExtractionStatus,
@@ -23,21 +23,21 @@ import PostCardDates from './PostCardDates.vue';
 import { postCardAspectClass } from './PostGalleryStyles';
 import PostLanguagePill from './PostLanguagePill.vue';
 import ProviderMark from './ProviderMark.vue';
-import PostSourceIcon from './PostSourceIcon.vue';
-import PostSourceImage from './PostSourceImage.vue';
+import ContentSourceIcon from './ContentSourceIcon.vue';
+import ContentSourceImage from './ContentSourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
 import { cardAnswer, subjectTypeWords, provenanceLines } from './ProcessedWords';
-import { imageSrcOf, webUrlOf } from './PostSourceWords';
+import { imageSrcOf, webUrlOf } from './ContentSourceWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
-import { UndeterminedLanguage } from './PostSourceSections';
+import { UndeterminedLanguage } from './ContentSourceSections';
 import { ExtendedPlacement } from './ExtendedPlacement';
 
 /** The Processed card's image head, and the detail page's bounded photo frame under the badges. */
 defineOptions({ name: 'ProcessedPostHeader' });
 const props = withDefaults(
   defineProps<{
-    source: Pick<PostSourceOverviewModel, 'postSourceId' | 'platformInstanceType' | 'faviconUrl'>;
-    post: PostSourceProcessedPostModel;
+    source: Pick<ContentSourceOverviewModel, 'contentSourceId' | 'platformInstanceType' | 'faviconUrl'>;
+    post: ContentSourceProcessedPostModel;
     /** The source's images in capture order, including private copies when available. */
     imageUrls?: readonly string[];
     /** Where the title links, stretched over the card; omitted, the header is the photo frame with no title. */
@@ -136,7 +136,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
       </li>
       <slot name="listingStatus"></slot>
     </ul>
-    <PostSourceImage
+    <ContentSourceImage
       v-if="props.to && image"
       :src="image"
       preset="s3"
@@ -151,7 +151,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
     />
     <PhotoGallery v-else-if="!props.to && photos.length" :images="photos" :is-muted="removed" fixed-height />
     <div v-else class="absolute end-4 top-1/2 -z-10 -translate-y-1/2 opacity-35" aria-hidden="true">
-      <PostSourceIcon
+      <ContentSourceIcon
         :platform-instance-type="props.source.platformInstanceType"
         :favicon-url="props.source.faviconUrl"
         :size="Size.Lg"

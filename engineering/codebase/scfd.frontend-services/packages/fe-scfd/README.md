@@ -11,8 +11,8 @@ screens a console composes.
   product's admin page imports the same export.
 - **Console** — `ScfdConsoleProvider` opens one console session (the connection, the open workspace and its data)
   and shares it with page panels in the operator's words — source, publisher, section, collection, subscriber: `HomePanel`;
-  `PostSourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state filters,
-  `PostPublishersDialog` behind its Publishers button); `PostSourcePanel` (a source's header card over its Overview, Posts,
+  `ContentSourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state filters,
+  `ContentPublishersDialog` behind its Publishers button); `ContentSourcePanel` (a source's header card over its Overview, Posts,
   Processed, Runs and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
   it; a post opens on its own page, `PostPanel`, with its images, facts and revisions); `SubjectsPanel` and
   `SubjectPanel` (the subjects posts are about, each with its years, runs and posts); `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
@@ -32,8 +32,8 @@ pnpm add @wod-sdk-beta/fe-scfd @wod-sdk-beta/fe vue
 
 ```ts
 import { createRegistryClient, createScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
-import { RegistrationRouteConstants, type PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
-import { ScfdConsoleProvider, PostSourcePanel, PostSourcesGallery } from '@wod-sdk-beta/fe-scfd/admin';
+import { RegistrationRouteConstants, type ContentSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
+import { ScfdConsoleProvider, ContentSourcePanel, ContentSourcesGallery } from '@wod-sdk-beta/fe-scfd/admin';
 ```
 
 The panels are styled with Tailwind utilities on the fe sdk theme; add the package to the consumer's Tailwind sources:
@@ -44,7 +44,7 @@ The panels are styled with Tailwind utilities on the fe sdk theme; add the packa
 
 | Export        | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./contracts` | `TenantModel`, `ApiKeyModel`, `PostSourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `PostSourceOverviewModel`, `PostPublisherModel`, `PostSourcePostModel`, `PostSourceProcessedPostModel`, `PostSourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
+| `./contracts` | `TenantModel`, `ApiKeyModel`, `ContentSourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `ContentSourceOverviewModel`, `ContentPublisherModel`, `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `ContentSourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
 | `./kit`       | `createRegistryClient`, `createScfdClient`, `createSubjectsClient`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `./admin`     | `ScfdConsoleProvider`, `useScfdConsole` and the page panels it serves                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -58,17 +58,17 @@ theme.
 - Post sorts are each newest first: `posted` is the publisher's date, falling back to first collected; `collected` is first collected; `deleted` is the time a post went gone, live posts after the gone ones.
 - A posts query ORs the values of one filter key and ANDs the keys; an empty list or a missing key filters nothing; a key the server does not know is ignored and echoed back in the page's `ignored`.
 - A facet counts the search and every selection except its own; zero-count options stay, in a fixed order, and a selected option is always present.
-- `PostSourceRunQuery` reads one keyset page of the runs of every pipeline of a source, newest queued first; wire names follow the be SDK's token paging (`pageToken`, `pageSize`); every field is optional.
-- Run time bounds are ISO 8601 instants and either bound limits the results to finished runs; `to` must be after `from`; the server clamps the page size to 1 through `PostSourceRunLimits.max` and uses its default when omitted.
-- `PostSourceRunPage` carries the matching `totalCount` and the source's whole-history `counts`; an absent `nextPageToken` ends the collection.
-- `PostSourceRunCounts` counts a source's runs over its whole history, whatever the page's filters; a client that learns of one run's change patches that pipeline's entry and sums again, without a recount.
+- `ContentSourceRunQuery` reads one keyset page of the runs of every pipeline of a source, newest queued first; wire names follow the be SDK's token paging (`pageToken`, `pageSize`); every field is optional.
+- Run time bounds are ISO 8601 instants and either bound limits the results to finished runs; `to` must be after `from`; the server clamps the page size to 1 through `ContentSourceRunLimits.max` and uses its default when omitted.
+- `ContentSourceRunPage` carries the matching `totalCount` and the source's whole-history `counts`; an absent `nextPageToken` ends the collection.
+- `ContentSourceRunCounts` counts a source's runs over its whole history, whatever the page's filters; a client that learns of one run's change patches that pipeline's entry and sums again, without a recount.
 - `RunModel.NeedsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
 - The Overview read returns each section's stages now and next, what needs the operator and its days of activity; a client that predates it, or the runs read, leaves it out, as an older host leaves out `NeedsAttention`.
 - The overview's processed count is the posts that carry a tags answer of any status, the total of the unfiltered processed list; an older host omits it.
-- `GET api/post-sources/{id}/processed/{postId}` opens one processed post in full; `POST api/post-sources/{id}/processed/query` takes the posts query's shape without its one-post narrowing.
+- `GET api/content-sources/{id}/processed/{postId}` opens one processed post in full; `POST api/content-sources/{id}/processed/query` takes the posts query's shape without its one-post narrowing.
 - An evidence key is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`.
 - A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log; an older host omits them.
-- `CatalogPostSourceModel` is one source the image registers, a publisher or a site, keyed like `ocharo.afisha`, with whether this instance turned it on; operators read the whole catalog.
+- `CatalogContentSourceModel` is one source the image registers, a publisher or a site, keyed like `ocharo.afisha`, with whether this instance turned it on; operators read the whole catalog.
 - `createSubjectsClient` implements `ISubjectsBroker` over `api/subjects`, over the pool: search, a subject with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed; every read needs `posts:read`.
 
 ## Package build

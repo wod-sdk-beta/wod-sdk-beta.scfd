@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import { Activity, Clock, FolderDown } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
-import type { PostSourcePostFollowUpCaptureStatus } from '../../contracts';
+import type { ContentSourcePostFollowUpCaptureStatus } from '../../contracts';
 
 /** Identifies a run in flight, or a past run, which always shows the collection icon. */
 defineOptions({ name: 'LastPostFollowUpCaptureIcon' });
-const props = defineProps<{ status?: PostSourcePostFollowUpCaptureStatus | undefined }>();
+const props = defineProps<{ status?: ContentSourcePostFollowUpCaptureStatus | undefined }>();
 
-const Icons: Partial<Record<PostSourcePostFollowUpCaptureStatus, IconAdapter>> = {
+const Icons: Partial<Record<ContentSourcePostFollowUpCaptureStatus, IconAdapter>> = {
   queued: Clock,
   running: Activity,
 };

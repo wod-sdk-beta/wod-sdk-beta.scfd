@@ -39,7 +39,7 @@ async function renderAt(path: string) {
 /** Each place: its path, its heading, its current sidebar entry, the region its panel renders, what the bar shows. */
 const places = [
   ['/', 'Home', 'Home', 'Health', 'Home'],
-  ['/sources', 'Post sources', 'Post sources', 'Sources', 'Post sources'],
+  ['/sources', 'Content sources', 'Content sources', 'Sources', 'Content sources'],
   ['/available', 'Available', 'Available', 'Available sources', 'Available'],
   [Afisha, 'Afisha.uz', 'Afisha.uz', 'Attention', 'Website'],
   [`${Afisha}/posts`, 'Afisha.uz', 'Afisha.uz', 'Posts', 'Website'],
@@ -66,12 +66,12 @@ describe('console routes', () => {
     expect(wrapper.get('[data-app-frame-brand]').text()).toContain('test');
   });
 
-  it('titles the Sources page "Post sources" and puts one "Post Publishers" header above the publisher groups', async () => {
+  it('titles the Sources page "Content sources" and puts one "Content Publishers" header above the publisher groups', async () => {
     const { wrapper } = await renderAt('/sources');
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Sources"]').exists()).toBe(true));
-    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Post sources'));
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Content sources'));
     await vi.waitFor(() =>
-      expect(wrapper.findAll('h2').filter((heading) => heading.text() === 'Post Publishers')).toHaveLength(1),
+      expect(wrapper.findAll('h2').filter((heading) => heading.text() === 'Content Publishers')).toHaveLength(1),
     );
   });
 
@@ -103,7 +103,7 @@ describe('console routes', () => {
     for (const word of [
       'Home',
       'Collect',
-      'Post sources',
+      'Content sources',
       'Available',
       'Pipelines',
       'Subjects',
@@ -161,7 +161,7 @@ describe('console routes', () => {
     const bar = wrapper.get('[data-app-frame-bar]');
     await vi.waitFor(() => expect(bar.text()).toContain(FashionShowTitle));
     const trail = bar.text();
-    expect(trail.indexOf('Collect')).toBeLessThan(trail.indexOf('Post sources'));
+    expect(trail.indexOf('Collect')).toBeLessThan(trail.indexOf('Content sources'));
     expect(trail.indexOf('Afisha.uz')).toBeLessThan(trail.indexOf('Processed'));
     expect(trail.indexOf('Processed')).toBeLessThan(trail.indexOf(FashionShowTitle));
     expect(bar.find(`a[href="${Afisha}/processed"]`).exists()).toBe(true);

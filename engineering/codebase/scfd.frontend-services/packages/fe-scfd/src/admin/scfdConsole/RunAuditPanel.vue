@@ -16,13 +16,13 @@ import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
 
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, webUrlOf } from './PostSourceWords';
+import { agoOf, dateTimeOf, statusWords, webUrlOf } from './ContentSourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
 
 import { Size, Padding, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 /** The query key of a fetched page's URL that carries its page number. @internal */
 const PageQueryKey = 'page';
@@ -43,7 +43,7 @@ const WholeNumber = /^\d+$/;
 const CanvasPollMs = 1000;
 
 const props = defineProps<{
-  postSourceId: string;
+  contentSourceId: string;
   pipelineId?: string;
   runId?: string;
   stage?: PipelineStageKind;
@@ -76,7 +76,7 @@ function matches(candidate: RunModel) {
     (!props.stage || candidate.type === props.stage) &&
     (props.pipelineId
       ? candidate.pipelineId === props.pipelineId
-      : session.pipelineOf(candidate.pipelineId)?.postSourceId === props.postSourceId)
+      : session.pipelineOf(candidate.pipelineId)?.contentSourceId === props.contentSourceId)
   );
 }
 
@@ -115,7 +115,7 @@ const groups = computed<AttemptGroup[]>(() => {
 });
 
 watch(
-  [() => props.runId, () => props.postSourceId, () => props.pipelineId, () => session.client.value],
+  [() => props.runId, () => props.contentSourceId, () => props.pipelineId, () => session.client.value],
   () => {
     offset.value = 0;
     selected.value = '';
@@ -129,7 +129,7 @@ watch(
   [
     client,
     () => props.runId,
-    () => props.postSourceId,
+    () => props.contentSourceId,
     () => props.pipelineId,
     session.loaded,
     offset,
@@ -236,8 +236,8 @@ function movePage(delta: number) {
   <div class="grid min-w-0 gap-5">
     <BackLink
       v-if="!embedded"
-      :to="{ kind: PlaceKind.Source, id: postSourceId, tab: PostSourceTab.Runs }"
-      :label="`Runs of ${session.sourceName(postSourceId)}`"
+      :to="{ kind: PlaceKind.Source, id: contentSourceId, tab: ContentSourceTab.Runs }"
+      :label="`Runs of ${session.sourceName(contentSourceId)}`"
     />
     <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
       {{ run ? 'Some run details could not be loaded.' : 'The run audit could not be loaded.' }}

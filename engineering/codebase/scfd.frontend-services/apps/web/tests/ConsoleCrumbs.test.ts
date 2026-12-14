@@ -1,14 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PostPublisherModel, PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
+import type { ContentPublisherModel, ContentSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
-import { publisherCrumbOf, showsNameBesideGlyph, postSourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
+import { publisherCrumbOf, showsNameBesideGlyph, contentSourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
 
-type Overview = Pick<PostSourceOverviewModel, 'postSourceId' | 'name' | 'platformInstanceType' | 'postPublisherId'>;
-type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
+type Overview = Pick<
+  ContentSourceOverviewModel,
+  'contentSourceId' | 'name' | 'platformInstanceType' | 'contentPublisherId'
+>;
+type Publisher = Pick<ContentPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));
@@ -17,7 +20,7 @@ vi.mock('@wod-sdk-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
     overviews: ref(world.overviews),
-    overviewOf: (id: string) => world.overviews.find((item) => item.postSourceId === id),
+    overviewOf: (id: string) => world.overviews.find((item) => item.contentSourceId === id),
     publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     pipelineLabel: () => 'Pipeline',
@@ -36,15 +39,15 @@ afterEach(() => {
 });
 
 const source = (
-  postSourceId: string,
+  contentSourceId: string,
   name: string,
   platformInstanceType: Overview['platformInstanceType'],
-  postPublisherId?: string,
+  contentPublisherId?: string,
 ): Overview => ({
-  postSourceId,
+  contentSourceId,
   name,
   platformInstanceType,
-  ...(postPublisherId ? { postPublisherId } : {}),
+  ...(contentPublisherId ? { contentPublisherId } : {}),
 });
 
 /** Afisha holds one website and one Telegram channel; Teplo two Instagram accounts; Domtut two websites. */
@@ -141,26 +144,26 @@ describe('trail crumb rules', () => {
 
   it('labels the only source of its type in its group by the type, titled with its name', () => {
     expect(showsNameBesideGlyph(afisha, group, siblings)).toBe(false);
-    expect(postSourceCrumbOf(afisha, group, siblings, '/sources/afisha-site')).toEqual({
+    expect(contentSourceCrumbOf(afisha, group, siblings, '/sources/afisha-site')).toEqual({
       label: 'Website',
       title: 'Afisha.uz',
       glyph: 'site',
       href: '/sources/afisha-site',
     });
-    expect(postSourceCrumbOf(siblings[1]!, group, siblings)).toEqual({
+    expect(contentSourceCrumbOf(siblings[1]!, group, siblings)).toEqual({
       label: 'Telegram',
       title: 'Afisha on Telegram',
       glyph: 'telegram',
     });
     const solo = source('teplo-main', 'teplo.main', 'instagram', 'teplo');
-    expect(postSourceCrumbOf(solo, { id: 'teplo' }, [solo]).label).toBe('Instagram');
+    expect(contentSourceCrumbOf(solo, { id: 'teplo' }, [solo]).label).toBe('Instagram');
   });
 
   it('keeps the source name as the label when the group holds another source read the same way', () => {
     const twin = source('afisha-feed', 'Afisha feed', 'other', 'afisha');
     expect(showsNameBesideGlyph(afisha, group, [...siblings, twin])).toBe(true);
     expect(showsNameBesideGlyph(twin, group, [...siblings, twin])).toBe(true);
-    expect(postSourceCrumbOf(afisha, group, [...siblings, twin])).toEqual({
+    expect(contentSourceCrumbOf(afisha, group, [...siblings, twin])).toEqual({
       label: 'Afisha.uz',
       title: 'Afisha.uz',
       glyph: 'site',
@@ -176,7 +179,7 @@ describe('trail crumb rules', () => {
     const loose = source('loose', 'Loose', 'other');
     expect(showsNameBesideGlyph(loose, undefined, [loose])).toBe(true);
     expect(showsNameBesideGlyph(afisha, undefined, siblings)).toBe(true);
-    expect(postSourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });
+    expect(contentSourceCrumbOf(loose, undefined, [loose])).toEqual({ label: 'Loose', title: 'Loose', glyph: 'site' });
   });
 
   it('labels a group by its name, with no title', () => {
@@ -191,7 +194,7 @@ describe('trail crumb rules', () => {
 describe('console trail glyphs', () => {
   it('prints the label beside the glyph, titles the crumb, and keeps a click on the glyph going through the router', async () => {
     const items = [
-      { label: 'Post sources', href: '/sources' },
+      { label: 'Content sources', href: '/sources' },
       { label: 'Website', title: 'Afisha.uz', href: '/sources/afisha-site', glyph: 'site' as const },
       { label: 'Posts' },
     ];
@@ -215,10 +218,10 @@ describe('console trail on a tablet or desktop', () => {
   it('starts at the page crumb and drops the section on every page', async () => {
     seedWorld();
     expect(crumbsOf(await frameAt('/'))).toEqual([{ text: 'Home', glyph: false }]);
-    expect(crumbsOf(await frameAt('/sources'))).toEqual([{ text: 'Post sources', glyph: false }]);
+    expect(crumbsOf(await frameAt('/sources'))).toEqual([{ text: 'Content sources', glyph: false }]);
     expect(crumbsOf(await frameAt('/pipelines')).map((crumb) => crumb.text)).toEqual(['Pipelines']);
     const source = crumbsOf(await frameAt('/sources/afisha-site/posts')).map((crumb) => crumb.text);
-    expect(source[0]).toBe('Post sources');
+    expect(source[0]).toBe('Content sources');
     expect(source).not.toContain('Collect');
   });
 
@@ -226,7 +229,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/afisha-site/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
       { text: 'Posts', glyph: false },
@@ -245,7 +248,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/teplo-cafe/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       // A long label shortens with an ellipsis, so every glyph crumb keeps its full words as its hover title.
       { text: 'Teplo Home Bakery', glyph: true, title: 'Teplo Home Bakery' },
       { text: 'teplo.cafe', glyph: true, title: 'teplo.cafe' },
@@ -267,7 +270,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/haven-wiki/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       { text: 'Haven Wiki', glyph: true, title: 'Haven Wiki' },
       { text: 'Posts', glyph: false },
     ]);
@@ -280,14 +283,14 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/lost-site/posts');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },
       { text: 'Posts', glyph: false },
     ]);
     expect(wrapper.find('a[href="/sources#publisher-other"]').exists()).toBe(false);
     expect(wrapper.find('a[href="/sources#publisher-deleted-group"]').exists()).toBe(false);
     expect(crumbsOf(await frameAt('/sources/lost-site'))).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       { text: 'Lost Site', glyph: true, title: 'Lost Site' },
     ]);
   });
@@ -296,7 +299,7 @@ describe('console trail on a tablet or desktop', () => {
     seedWorld();
     const wrapper = await frameAt('/sources/afisha-site');
     expect(crumbsOf(wrapper)).toEqual([
-      { text: 'Post sources', glyph: false },
+      { text: 'Content sources', glyph: false },
       { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
     ]);
@@ -323,6 +326,6 @@ describe('console trail on a phone', () => {
   it('titles the pages that have no source with the page name', async () => {
     seedWorld();
     expect(phoneTitleOf(await frameAt('/')).text()).toBe('Home');
-    expect(phoneTitleOf(await frameAt('/sources')).text()).toBe('Post sources');
+    expect(phoneTitleOf(await frameAt('/sources')).text()).toBe('Content sources');
   });
 });

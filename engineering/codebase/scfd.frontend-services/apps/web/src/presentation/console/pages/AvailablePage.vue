@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AvailablePostSources } from '@wod-sdk-beta/fe-scfd/admin';
+import { AvailableContentSources } from '@wod-sdk-beta/fe-scfd/admin';
 import { useGalleryView } from '../../../application/preferences/UseGalleryView';
 
 /** Composes the shared Available panel in the remembered Cards | Rows view; the frame's bar carries the switch. */
@@ -8,5 +8,5 @@ const view = useGalleryView();
 </script>
 
 <template>
-  <AvailablePostSources :view="view" />
+  <AvailableContentSources :view="view" />
 </template>

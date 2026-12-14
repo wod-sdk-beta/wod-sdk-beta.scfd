@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import PipelineStageSettings from '../src/admin/scfdConsole/PipelineStageSettings.vue';
-import PostSourceSettingsTab from '../src/admin/scfdConsole/PostSourceSettingsTab.vue';
+import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
 import type {
   ModelProcessingModeType,
   PipelineStageModel,
   PipelineStageOptions,
-  PostSourceOverviewModel,
+  ContentSourceOverviewModel,
 } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -17,17 +17,17 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: VueWrapper[] = [];
 const isAiAllowed = ref<boolean>();
 const modelProcessing = ref<ModelProcessingModeType>();
-const hasPostSourceScope = ref(true);
+const hasContentSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
-const source: PostSourceOverviewModel = {
-  postSourceId: 'olx',
+const source: ContentSourceOverviewModel = {
+  contentSourceId: 'olx',
   name: 'OLX Uzbekistan',
   key: 'www_olx_uz',
   platformInstanceType: 'other',
   url: 'https://www.olx.uz/',
   readMethod: 'page',
   status: 'healthy',
-  postSourceStatus: 'active',
+  contentSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   health: { hostKey: 'www.olx.uz', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -36,12 +36,12 @@ const source: PostSourceOverviewModel = {
 beforeEach(() => {
   isAiAllowed.value = false;
   modelProcessing.value = undefined;
-  hasPostSourceScope.value = true;
+  hasContentSourceScope.value = true;
   saveStage.mockClear();
   session = {
     client: shallowRef({ pipelineStages: { save: saveStage } }),
     canOperate: ref(true),
-    can: (scope: string) => scope === 'sources:manage' && hasPostSourceScope.value,
+    can: (scope: string) => scope === 'sources:manage' && hasContentSourceScope.value,
     pending: ref(false),
     publisherOf: () => undefined,
     capabilities: shallowRef({}),
@@ -49,7 +49,7 @@ beforeEach(() => {
     pipelines: ref([]),
     sectionsOf: () => [],
     canCapture: () => false,
-    postSourceOf: () => ({
+    contentSourceOf: () => ({
       isAiAllowed: isAiAllowed.value,
       modelProcessingModeType: modelProcessing.value,
       status: 'active',
@@ -153,8 +153,8 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
-function mountPostSourceSettings() {
-  const wrapper = mount(PostSourceSettingsTab, { props: { source } });
+function mountContentSourceSettings() {
+  const wrapper = mount(ContentSourceSettingsTab, { props: { source } });
   wrappers.push(wrapper);
   return wrapper;
 }
@@ -172,23 +172,23 @@ describe('source model processing settings', () => {
     ['auto', 'Automatic', 'New posts queue model processing'],
   ] as const)('reads %s as text with its note', (mode, words, note) => {
     modelProcessing.value = mode;
-    const settings = mountPostSourceSettings();
+    const settings = mountContentSourceSettings();
     expect(shown(settings)).toBe(words);
     expect(settings.text()).toContain(note);
   });
 
   it('reads an older host that reports only isAiAllowed as automatic or off', () => {
     isAiAllowed.value = true;
-    expect(shown(mountPostSourceSettings())).toBe('Automatic');
+    expect(shown(mountContentSourceSettings())).toBe('Automatic');
     isAiAllowed.value = false;
-    expect(shown(mountPostSourceSettings())).toBe('Off');
+    expect(shown(mountContentSourceSettings())).toBe('Off');
   });
 
   it('reads "Unavailable" until the setting is known, and only with source management access', () => {
     isAiAllowed.value = undefined;
-    expect(shown(mountPostSourceSettings())).toBe('Unavailable');
+    expect(shown(mountContentSourceSettings())).toBe('Unavailable');
 
-    hasPostSourceScope.value = false;
-    expect(mountPostSourceSettings().find(modelFact).exists()).toBe(false);
+    hasContentSourceScope.value = false;
+    expect(mountContentSourceSettings().find(modelFact).exists()).toBe(false);
   });
 });

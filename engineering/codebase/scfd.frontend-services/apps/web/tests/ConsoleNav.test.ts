@@ -1,15 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { PostPublisherModel, PostSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
+import type { ContentPublisherModel, ContentSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ConsoleNav from '../src/presentation/shell/ConsoleNav.vue';
 
 type Overview = Pick<
-  PostSourceOverviewModel,
-  'postSourceId' | 'name' | 'platformInstanceType' | 'postPublisherId' | 'sections'
+  ContentSourceOverviewModel,
+  'contentSourceId' | 'name' | 'platformInstanceType' | 'contentPublisherId' | 'sections'
 >;
-type Publisher = Pick<PostPublisherModel, 'id' | 'name'>;
+type Publisher = Pick<ContentPublisherModel, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));
@@ -20,7 +20,7 @@ vi.mock('@wod-sdk-beta/fe-scfd/admin', async (importOriginal) => ({
     client: ref(null),
     focusedPipelineId: ref(''),
     overviews: ref(world.overviews),
-    overviewOf: (id: string) => world.overviews.find((item) => item.postSourceId === id),
+    overviewOf: (id: string) => world.overviews.find((item) => item.contentSourceId === id),
     publisherOf: (id?: string) => world.publishers.find((item) => item.id === id),
     pipelineOf: () => undefined,
     sectionLabel: () => 'Section',
@@ -61,11 +61,11 @@ async function sidebarAt(id: string) {
   return wrapper;
 }
 
-const overview = (postPublisherId: string): Overview => ({
-  postSourceId: 'afisha-site',
+const overview = (contentPublisherId: string): Overview => ({
+  contentSourceId: 'afisha-site',
   name: 'Afisha.uz',
   platformInstanceType: 'other',
-  postPublisherId,
+  contentPublisherId,
   sections: [],
 });
 

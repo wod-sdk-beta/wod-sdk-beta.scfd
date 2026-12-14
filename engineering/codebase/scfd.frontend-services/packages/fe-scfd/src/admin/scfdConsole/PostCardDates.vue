@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { OfferType, PropertyType, type ListingCardSummary } from '../../contracts';
 import PostAgePill from './PostAgePill.vue';
-import { updatedAtOf } from './PostSourceWords';
+import { updatedAtOf } from './ContentSourceWords';
 import { PostDateKind } from './PostDateKind';
 
 const props = defineProps<{

@@ -5,7 +5,7 @@ import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wod-sdk-beta/
 import { Tooltip, Placement } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   OtherPublisherKey,
-  PostSourceIcon,
+  ContentSourceIcon,
   WorkInitials,
   WorkLabels,
   publisherElementId,
@@ -14,7 +14,7 @@ import {
 import { type PipelineStageKind, WorkType } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
-import { ConsoleSections, destinationOf, isPipelineRoute, isPostSourceRoute } from './ConsoleDestinations';
+import { ConsoleSections, destinationOf, isPipelineRoute, isContentSourceRoute } from './ConsoleDestinations';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The sidebar: SCFD's flow from source to subscriber, full or as an icon rail. */
@@ -23,11 +23,11 @@ const props = withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: 
 const route = useRoute();
 const session = useScfdConsole();
 const routeName = computed(() => String(route.name ?? ''));
-const inPostSource = computed(() => isPostSourceRoute(routeName.value));
+const inContentSource = computed(() => isContentSourceRoute(routeName.value));
 const inPipeline = computed(() => isPipelineRoute(routeName.value));
 const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-start'));
 
-const focusedPostSource = shallowRef<{ client: object | null; id: string }>();
+const focusedContentSource = shallowRef<{ client: object | null; id: string }>();
 const focusedStage = shallowRef<{ pipelineId: string; kind: PipelineStageKind }>();
 watchEffect(() => {
   const client = session.client.value;
@@ -35,7 +35,7 @@ watchEffect(() => {
   if (inPipeline.value) {
     const pipeline = session.pipelineOf(id);
     if (pipeline) {
-      focusedPostSource.value = { client, id: pipeline.postSourceId };
+      focusedContentSource.value = { client, id: pipeline.contentSourceId };
       session.focusedPipelineId.value = id;
       const stage = route.params['stage'];
       focusedStage.value =
@@ -45,19 +45,19 @@ watchEffect(() => {
           ? { pipelineId: id, kind: stage }
           : undefined;
     }
-  } else if (inPostSource.value && session.overviewOf(id)) {
-    focusedPostSource.value = { client, id };
+  } else if (inContentSource.value && session.overviewOf(id)) {
+    focusedContentSource.value = { client, id };
   }
 });
 
 const trail = computed(() => {
-  if (focusedPostSource.value?.client !== session.client.value) return undefined;
-  const id = focusedPostSource.value.id;
+  if (focusedContentSource.value?.client !== session.client.value) return undefined;
+  const id = focusedContentSource.value.id;
   const source = session.overviewOf(id);
   if (!source) return undefined;
-  const publisher = session.publisherOf(source.postPublisherId);
+  const publisher = session.publisherOf(source.contentPublisherId);
   const focused = session.pipelineOf(session.focusedPipelineId.value);
-  const pipelineId = focused?.postSourceId === id ? focused.id : source.sections[0]?.pipelineId;
+  const pipelineId = focused?.contentSourceId === id ? focused.id : source.sections[0]?.pipelineId;
   const stage = focusedStage.value?.pipelineId === pipelineId ? focusedStage.value?.kind : undefined;
   const section = pipelineId ? session.sectionLabel(pipelineId) : '';
   const stageLabel = stage ? WorkLabels[stage] : undefined;
@@ -81,7 +81,7 @@ const trail = computed(() => {
 });
 const activeDestination = computed(() => {
   const current = destinationOf(routeName.value)?.destination.route;
-  if (current === RouteName.Sources && trail.value && inPostSource.value) return undefined;
+  if (current === RouteName.Sources && trail.value && inContentSource.value) return undefined;
   if (current === RouteName.Pipelines && trail.value?.pipeline && inPipeline.value) return undefined;
   return current;
 });
@@ -154,9 +154,9 @@ const sections = computed(() =>
                   :open-delay="150"
                   :placement="Placement.Right"
                 >
-                  <SidebarMenuItem as-child :is-active="inPostSource && route.params['id'] === trail.id">
+                  <SidebarMenuItem as-child :is-active="inContentSource && route.params['id'] === trail.id">
                     <template #icon>
-                      <PostSourceIcon
+                      <ContentSourceIcon
                         :platform-instance-type="trail.source.platformInstanceType"
                         :read-method="trail.source.readMethod"
                         :favicon-url="trail.source.faviconUrl"

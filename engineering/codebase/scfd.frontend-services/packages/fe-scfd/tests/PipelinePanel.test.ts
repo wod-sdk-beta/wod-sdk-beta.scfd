@@ -55,7 +55,7 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
-    if (url.pathname === '/api/post-sources')
+    if (url.pathname === '/api/content-sources')
       return reply([
         {
           id: 'source-1',
@@ -73,7 +73,7 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
           id: 'pipeline-1',
           name: 'Rentals',
           status: 'active',
-          postSourceId: 'source-1',
+          contentSourceId: 'source-1',
           scope: {},
           schedules: [],
           ...(autoOff

@@ -6,16 +6,16 @@ export const DemoResource = {
   Hosts: 'hosts',
   /** Refers to the pipelines resource. */
   Pipelines: 'pipelines',
-  /** Refers to the post-publishers resource. */
-  PostPublishers: 'post-publishers',
+  /** Refers to the content-publishers resource. */
+  ContentPublishers: 'content-publishers',
   /** Refers to the posts resource. */
   Posts: 'posts',
   /** Refers to the runs resource. */
   Runs: 'runs',
   /** Refers to the settings resource. */
   Settings: 'settings',
-  /** Refers to the post-sources resource. */
-  PostSources: 'post-sources',
+  /** Refers to the content-sources resource. */
+  ContentSources: 'content-sources',
   /** Refers to the subscriptions resource. */
   Subscriptions: 'subscriptions',
   /** Refers to the tenants resource. */
@@ -34,8 +34,8 @@ export const DemoItem = {
   Events: 'events',
   /** Refers to the overview item. */
   Overview: 'overview',
-  /** Refers to the post-source-images item. */
-  PostSourceImages: 'post-source-images',
+  /** Refers to the content-source-images item. */
+  ContentSourceImages: 'content-source-images',
 } as const;
 
 export type DemoItem = (typeof DemoItem)[keyof typeof DemoItem];

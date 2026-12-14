@@ -7,7 +7,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 /** Every pass that processed the post in one row shape: the AI passes, then the capture processors that read it. */
 defineOptions({ name: 'ProcessingPasses' });
-const props = defineProps<{ postSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
+const props = defineProps<{ contentSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
 const session = useScfdConsole();
 const processors = shallowRef<readonly PostProcessingModel[]>([]);
 let read: AbortController | undefined;
@@ -18,11 +18,11 @@ async function load() {
   if (!session.canReadPostProcessing?.value) return;
   const controller = new AbortController();
   read = controller;
-  const result = await session.readPostProcessing(props.postSourceId, props.postId, controller.signal);
+  const result = await session.readPostProcessing(props.contentSourceId, props.postId, controller.signal);
   if (controller.signal.aborted || !result.ok) return;
-  processors.value = result.value.filter((item) => item.postSourceId === props.postSourceId);
+  processors.value = result.value.filter((item) => item.contentSourceId === props.contentSourceId);
 }
-watch(() => [props.postSourceId, props.postId], load, { immediate: true });
+watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
 onScopeDispose(() => read?.abort());
 </script>
 
@@ -38,7 +38,7 @@ onScopeDispose(() => read?.abort());
       <CaptureProcessingRow
         v-for="result in processors"
         :key="result.captureId + ':' + result.processor"
-        :post-source-id="props.postSourceId"
+        :content-source-id="props.contentSourceId"
         :result="result"
       />
     </ul>

@@ -13,11 +13,11 @@ import { SidebarRowClass, allowanceFor, declaredDeviceClass, reachAllowanceFor }
 
 /** The console's key routes at every size, under a mouse, under touch and under touch rules (a mouse, our rules). */
 
-const PostSourceId = '00000000-0000-4000-8000-000000000200';
+const ContentSourceId = '00000000-0000-4000-8000-000000000200';
 const Routes = {
-  overview: `/sources/${PostSourceId}`,
-  posts: `/sources/${PostSourceId}/posts`,
-  runs: `/sources/${PostSourceId}/runs`,
+  overview: `/sources/${ContentSourceId}`,
+  posts: `/sources/${ContentSourceId}/posts`,
+  runs: `/sources/${ContentSourceId}/runs`,
   sources: '/sources',
 } as const;
 

@@ -9,7 +9,7 @@ describe('standalone demo client', () => {
     const pipelines = await api.listPipelines();
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const original = pipelines.value[0]!;
-    const metadata = await api.getPostSourceCapabilities(original.postSourceId);
+    const metadata = await api.getContentSourceCapabilities(original.contentSourceId);
     expect(metadata.ok && metadata.value.configuration.readinessType).toBe('ready');
     const saved = await api.updatePipeline(original.id, {
       name: 'Edited synthetic section',
@@ -38,7 +38,7 @@ describe('standalone demo client', () => {
 
   it('serves the Sources area: twelve sources in seven publishers, Afisha.uz collected, its posts and revisions', async () => {
     const api = createDemoScfdClient();
-    const overview = await api.listPostSourceOverview();
+    const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     expect(overview.value).toHaveLength(12);
     const afisha = overview.value[0]!;
@@ -50,9 +50,9 @@ describe('standalone demo client', () => {
     expect(afisha.newPostsDaily).toHaveLength(14);
     expect(afisha.sections.filter((section) => section.isCollecting)).toHaveLength(2);
     expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
-    const publishers = await api.listPostPublishers();
+    const publishers = await api.listContentPublishers();
     expect(publishers.ok && publishers.value.map((publisher) => publisher.name)).toContain('Teplo');
-    const posts = await api.listPostSourcePosts(afisha.postSourceId);
+    const posts = await api.listContentSourcePosts(afisha.contentSourceId);
     if (!posts.ok) throw new Error('Demo posts missing');
     expect(posts.value).toHaveLength(15);
     // News, listing and gone posts give every general filter and the Deleted sort something to show.
@@ -69,14 +69,14 @@ describe('standalone demo client', () => {
     expect(show.ok && show.value.base.media?.filter((item) => item.type === 'image')).toHaveLength(3);
     const revisions = await api.listPostRevisions(fashionShow.postId);
     expect(revisions.ok && revisions.value.map((row) => row.updatedFields)).toEqual([['location'], ['created']]);
-    const reading = await api.setPostSourceReading(afisha.postSourceId, { minDelayMs: 10000 });
+    const reading = await api.setContentSourceReading(afisha.contentSourceId, { minDelayMs: 10000 });
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });
 
   it('lists the seeded publishers as declared and never saved again', async () => {
     const api = createDemoScfdClient();
     const list = async () => {
-      const result = await api.listPostPublishers();
+      const result = await api.listContentPublishers();
       if (!result.ok) throw new Error('Demo publishers missing');
       return result.value;
     };
@@ -89,12 +89,12 @@ describe('standalone demo client', () => {
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {
     const api = createDemoScfdClient();
     const read = async () => {
-      const result = await api.listPostSourceCatalog();
+      const result = await api.listContentSourceCatalog();
       if (!result.ok) throw new Error('Demo catalog missing');
       return result.value;
     };
     const overview = async () => {
-      const result = await api.listPostSourceOverview();
+      const result = await api.listContentSourceOverview();
       if (!result.ok) throw new Error('Demo overview missing');
       return result.value;
     };
@@ -106,52 +106,52 @@ describe('standalone demo client', () => {
     expect(ofState('off')).toHaveLength(1);
     expect(ofState('new').filter((entry) => entry.type === 'events')).toHaveLength(3);
     expect(ofState('new').filter((entry) => entry.type === 'listings')).toHaveLength(2);
-    expect(ofState('new').every((entry) => entry.postSources.length === 0 && entry.hosts.length > 0)).toBe(true);
-    expect(ofState('on').flatMap((entry) => entry.postSources)).toHaveLength(12);
+    expect(ofState('new').every((entry) => entry.contentSources.length === 0 && entry.hosts.length > 0)).toBe(true);
+    expect(ofState('on').flatMap((entry) => entry.contentSources)).toHaveLength(12);
     const off = ofState('off')[0]!;
     expect(off).toMatchObject({ key: 'ocharo.kultura', name: 'Kultura', catalog: 'ocharo' });
     expect(off.updatedAtUtc).toBeTruthy();
 
     const shown = await overview();
     expect(shown).toHaveLength(12);
-    expect(shown.some((source) => source.postSourceId === off.postSources[0]!.postSourceId)).toBe(false);
+    expect(shown.some((source) => source.contentSourceId === off.contentSources[0]!.contentSourceId)).toBe(false);
     expect(shown.find((source) => source.name === 'Afisha.uz')?.catalogKey).toBe('ocharo.afisha');
-    const registered = await api.listPostSources();
+    const registered = await api.listContentSources();
     if (!registered.ok) throw new Error('Demo sources missing');
     expect(registered.value).toHaveLength(13);
-    expect(registered.value.find((source) => source.id === off.postSources[0]!.postSourceId)).toMatchObject({
+    expect(registered.value.find((source) => source.id === off.contentSources[0]!.contentSourceId)).toMatchObject({
       catalogKey: 'ocharo.kultura',
       isTurnedOn: false,
     });
     expect(registered.value.filter((source) => source.isTurnedOn)).toHaveLength(12);
 
-    const back = await api.setCatalogPostSourceTurnedOn(off.key, true);
+    const back = await api.setCatalogContentSourceTurnedOn(off.key, true);
     expect(back.ok && back.value.status).toBe('on');
     expect(await overview()).toHaveLength(13);
 
     const birbir = ofState('new').find((entry) => entry.key === 'marketplace.birbir_uz')!;
-    const setUp = await api.setCatalogPostSourceTurnedOn(birbir.key, true);
+    const setUp = await api.setCatalogContentSourceTurnedOn(birbir.key, true);
     expect(setUp.ok && setUp.value.status).toBe('on');
-    expect(setUp.ok && setUp.value.postSources.map((source) => source.name)).toEqual(['birbir.uz']);
+    expect(setUp.ok && setUp.value.contentSources.map((source) => source.name)).toEqual(['birbir.uz']);
     const withSetUp = await overview();
     expect(withSetUp).toHaveLength(14);
     expect(withSetUp.find((source) => source.name === 'birbir.uz')?.catalogKey).toBe(birbir.key);
 
-    const afisha = await api.setCatalogPostSourceTurnedOn('ocharo.afisha', false);
+    const afisha = await api.setCatalogContentSourceTurnedOn('ocharo.afisha', false);
     expect(afisha.ok && afisha.value.status).toBe('off');
     expect(await overview()).toHaveLength(11);
     expect((await read()).filter((entry) => entry.status !== 'on')).toHaveLength(5);
-    const missing = await api.setCatalogPostSourceTurnedOn('ocharo.unknown', true);
+    const missing = await api.setCatalogContentSourceTurnedOn('ocharo.unknown', true);
     expect(!missing.ok && missing.failure.status).toBe(404);
   });
 
   it('pages a source’s runs with tokens, newest first, filtered on the server and counted over its whole history', async () => {
     const api = createDemoScfdClient();
-    const overview = await api.listPostSourceOverview();
+    const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
-    const afisha = overview.value[0]!.postSourceId;
-    const read = async (query: Parameters<NonNullable<typeof api.listPostSourceRuns>>[1]) => {
-      const page = await api.listPostSourceRuns!(afisha, query);
+    const afisha = overview.value[0]!.contentSourceId;
+    const read = async (query: Parameters<NonNullable<typeof api.listContentSourceRuns>>[1]) => {
+      const page = await api.listContentSourceRuns!(afisha, query);
       if (!page.ok) throw new Error('Demo source runs missing');
       return page.value;
     };
@@ -191,9 +191,9 @@ describe('standalone demo client', () => {
     expect(own.totalCount).toBe(section.all);
     expect(own.items.every((run) => run.pipelineId === section.pipelineId)).toBe(true);
 
-    const altered = await api.listPostSourceRuns!(afisha, { pageToken: 'not-a-page-token' });
+    const altered = await api.listContentSourceRuns!(afisha, { pageToken: 'not-a-page-token' });
     expect(!altered.ok && altered.failure.status).toBe(400);
-    const elsewhere = await api.listPostSourceRuns!('unknown-source', {});
+    const elsewhere = await api.listContentSourceRuns!('unknown-source', {});
     expect(!elsewhere.ok && elsewhere.failure.status).toBe(404);
 
     const started = await api.startRun(section.pipelineId);
@@ -215,15 +215,15 @@ describe('standalone demo client', () => {
     expect(untouched.ok && untouched.value[0]?.status).toBe('active');
     const controller = new AbortController();
     controller.abort();
-    expect((await first.listPostSources(controller.signal)).ok).toBe(false);
+    expect((await first.listContentSources(controller.signal)).ok).toBe(false);
   });
 
   it('serves the AI views: processed posts with their provenance, and subjects with their years, posts and calendar', async () => {
     const api = createDemoScfdClient();
-    const overview = await api.listPostSourceOverview();
+    const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
-    const afisha = overview.value[0]!.postSourceId;
-    const processed = await api.queryPostSourceProcessed!(afisha, {});
+    const afisha = overview.value[0]!.contentSourceId;
+    const processed = await api.queryContentSourceProcessed!(afisha, {});
     if (!processed.ok) throw new Error('Demo processed posts missing');
     expect(processed.value.total).toBeGreaterThan(3);
     expect(processed.value.items.some((post) => post.tags.answer.provider === 'openai')).toBe(true);
@@ -240,17 +240,20 @@ describe('standalone demo client', () => {
     const show = processed.value.items.find((post) => post.title.startsWith('Показ мод'));
     expect(show).toMatchObject({ type: 'event', language: 'ru', postedAt: '2026-10-14T09:00:00Z' });
     expect(show?.imageUrl).toBeTruthy();
-    const events = await api.queryPostSourceProcessed!(afisha, { filters: { type: ['event'] }, sortType: 'collected' });
+    const events = await api.queryContentSourceProcessed!(afisha, {
+      filters: { type: ['event'] },
+      sortType: 'collected',
+    });
     if (!events.ok) throw new Error('Demo processed query failed');
     expect(events.value.items.length).toBeGreaterThan(0);
     expect(events.value.items.every((post) => post.type === 'event')).toBe(true);
     expect(events.value.matched).toBe(events.value.items.length);
     expect(events.value.total).toBe(processed.value.total);
     expect(events.value.facets.map((facet) => facet.key)).toEqual(['type', 'section', 'language', 'availability']);
-    const paged = await api.queryPostSourceProcessed!(afisha, { limit: 2 });
+    const paged = await api.queryContentSourceProcessed!(afisha, { limit: 2 });
     expect(paged.ok && paged.value.nextCursor).toBeTruthy();
 
-    const opened = await api.getPostSourceProcessedPost!(afisha, show!.postId);
+    const opened = await api.getContentSourceProcessedPost!(afisha, show!.postId);
     if (!opened.ok) throw new Error('Demo processed post missing');
     expect(opened.value.post).toEqual(show);
     expect(opened.value.passes.map((pass) => pass.passType)).toEqual(['post-tags', 'extract-event']);
@@ -264,10 +267,10 @@ describe('standalone demo client', () => {
     ]);
     expect(opened.value.evidence.every((entry) => entry.quotes.length > 0)).toBe(true);
     const plain = processed.value.items.find((post) => !post.extraction)!;
-    const bare = await api.getPostSourceProcessedPost!(afisha, plain.postId);
+    const bare = await api.getContentSourceProcessedPost!(afisha, plain.postId);
     expect(bare.ok && bare.value.evidence).toEqual([]);
     expect(bare.ok && bare.value.passes.map((pass) => pass.passType)).toEqual(['post-tags']);
-    expect((await api.getPostSourceProcessedPost!(afisha, 'unknown-post')).ok).toBe(false);
+    expect((await api.getContentSourceProcessedPost!(afisha, 'unknown-post')).ok).toBe(false);
 
     const subjects = api.subjects!;
     const found = await subjects.search({ q: 'fashion week' });

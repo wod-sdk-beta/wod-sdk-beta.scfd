@@ -1,7 +1,7 @@
 /** Mirrors `ScfdScopeConstants` and `ApiKeyConstants` of the be contract. */
 export const ScfdScopeConstants = {
   tenantsManage: 'tenants:manage',
-  postSourcesManage: 'sources:manage',
+  contentSourcesManage: 'sources:manage',
   pipelinesRead: 'pipelines:read',
   pipelinesRun: 'pipelines:run',
   pipelinesManage: 'pipelines:manage',

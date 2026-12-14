@@ -7,7 +7,7 @@ import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus } from '..
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { dateOf } from './PostSourceWords';
+import { dateOf } from './ContentSourceWords';
 import { SelectionKind } from './SelectionKind';
 import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
@@ -26,7 +26,7 @@ const { tenants, subscriptions, pipelines, pending, can, registerTenant, subscri
 const props = defineProps<{ section?: string }>();
 const name = ref('');
 const tenantId = ref('');
-const postSourceId = ref('');
+const contentSourceId = ref('');
 const pipelineId = ref('');
 const selectedSection = computed(() =>
   props.section ? pipelines.value.find((pipeline) => pipeline.id === props.section) : undefined,
@@ -43,24 +43,24 @@ const visibleTenants = computed(() => {
 });
 
 const subscriberChoices = computed(() => tenants.value.map((item) => ({ value: item.id, label: item.name })));
-const postSourceChoices = computed(() =>
-  [...new Set(pipelines.value.map((item) => item.postSourceId))].map((id) => ({
+const contentSourceChoices = computed(() =>
+  [...new Set(pipelines.value.map((item) => item.contentSourceId))].map((id) => ({
     value: id,
     label: session.sourceName(id),
   })),
 );
 const sectionChoices = computed(() =>
   pipelines.value
-    .filter((item) => item.postSourceId === postSourceId.value)
+    .filter((item) => item.contentSourceId === contentSourceId.value)
     .map((item) => ({ value: item.id, label: session.sectionLabel(item.id) })),
 );
 
 watch(
-  [tenants, postSourceChoices, sectionChoices],
+  [tenants, contentSourceChoices, sectionChoices],
   () => {
     if (!tenants.value.some((item) => item.id === tenantId.value)) tenantId.value = tenants.value[0]?.id ?? '';
-    if (!postSourceChoices.value.some((item) => item.value === postSourceId.value))
-      postSourceId.value = postSourceChoices.value[0]?.value ?? '';
+    if (!contentSourceChoices.value.some((item) => item.value === contentSourceId.value))
+      contentSourceId.value = contentSourceChoices.value[0]?.value ?? '';
     if (!sectionChoices.value.some((item) => item.value === pipelineId.value))
       pipelineId.value = sectionChoices.value[0]?.value ?? '';
   },
@@ -74,8 +74,8 @@ function followed(pipeline?: string) {
   const row = pipeline ? session.pipelineOf(pipeline) : undefined;
   return row
     ? {
-        postSourceId: row.postSourceId,
-        source: session.sourceName(row.postSourceId),
+        contentSourceId: row.contentSourceId,
+        source: session.sourceName(row.contentSourceId),
         section: session.sectionLabel(row.id),
       }
     : undefined;
@@ -103,7 +103,7 @@ function create() {
   <div class="@container">
     <div v-if="props.section" class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <p v-if="selectedSection" class="text-sm font-semibold">
-        {{ session.sourceName(selectedSection.postSourceId) }} · {{ session.sectionLabel(selectedSection.id) }}
+        {{ session.sourceName(selectedSection.contentSourceId) }} · {{ session.sectionLabel(selectedSection.id) }}
       </p>
       <p v-else-if="session.loaded.value" class="text-sm text-muted-foreground">
         This section is unavailable in the open workspace.
@@ -170,7 +170,7 @@ function create() {
               <p class="text-sm font-medium">
                 <ConsoleLink
                   v-if="followed(subscription.pipelineId)"
-                  :to="{ kind: PlaceKind.Source, id: followed(subscription.pipelineId)!.postSourceId }"
+                  :to="{ kind: PlaceKind.Source, id: followed(subscription.pipelineId)!.contentSourceId }"
                   class="hover:underline"
                   :class="['relative', CoarseHitArea.After]"
                 >
@@ -223,7 +223,12 @@ function create() {
             </label>
             <label class="block space-y-2 text-sm">
               <span>Source</span>
-              <ChoicePicker v-model="postSourceId" :choices="postSourceChoices" label="Source" placeholder="Choose" />
+              <ChoicePicker
+                v-model="contentSourceId"
+                :choices="contentSourceChoices"
+                label="Source"
+                placeholder="Choose"
+              />
             </label>
             <label class="block space-y-2 text-sm">
               <span>Section</span>

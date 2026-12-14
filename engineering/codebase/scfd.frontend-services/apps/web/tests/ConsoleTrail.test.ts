@@ -9,12 +9,14 @@ import { phoneTrailOf } from '../src/presentation/shell/PhoneTitle';
 vi.mock('@wod-sdk-beta/fe-scfd/admin', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScfdConsole: () => ({
-    overviews: ref([{ postSourceId: 's', name: 'Olx Tashkent', platformInstanceType: 'other', postPublisherId: 'g' }]),
+    overviews: ref([
+      { contentSourceId: 's', name: 'Olx Tashkent', platformInstanceType: 'other', contentPublisherId: 'g' },
+    ]),
     overviewOf: () => ({
-      postSourceId: 's',
+      contentSourceId: 's',
       name: 'Olx Tashkent',
       platformInstanceType: 'other',
-      postPublisherId: 'g',
+      contentPublisherId: 'g',
     }),
     publisherOf: () => ({ id: 'g', name: 'Marketplaces' }),
     pipelineOf: () => undefined,

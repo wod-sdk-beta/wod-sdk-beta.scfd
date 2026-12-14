@@ -4,7 +4,7 @@ import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styl
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
-import { languageName } from './PostSourceSections';
+import { languageName } from './ContentSourceSections';
 import { Glyph } from './PostGlyphs';
 
 /** A post's language as the SDK pill at `md`, its full name in the tooltip; the caller picks the variant. */

@@ -1,0 +1,38 @@
+import type {
+  ModelProcessingModeType,
+  PlatformInstanceType,
+  RobotsPolicyType,
+  ContentSourceReadMethod,
+  ContentSourceStatus,
+} from './RegistrationEnums';
+
+/** Mirrors `ContentSourceModel`: where posts come from; the capability policy stays opaque. */
+export interface ContentSourceModel {
+  readonly id: string;
+  /** The source's unique snake_case key. */
+  readonly key: string;
+  /** The platform the source publishes on. */
+  readonly platformInstanceType: PlatformInstanceType;
+  /** The source's canonical address. */
+  readonly url: string;
+  /** The way the source is read. */
+  readonly readMethod: ContentSourceReadMethod;
+  /** The name the console shows. */
+  readonly name: string;
+  /** The publisher the source belongs to. */
+  readonly contentPublisherId: string;
+  /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
+  readonly catalogKey?: string | null;
+  /** False while its catalog entry is off on this instance: the source collects, processes and delivers nothing. */
+  readonly isTurnedOn: boolean;
+  /** Whether a model may read the source's text at all: `modelProcessingModeType` is not `off`. */
+  readonly isAiAllowed: boolean;
+  /** How a model may process the source's posts: `off`, `manual` (operator runs only) or `auto`. */
+  readonly modelProcessingModeType: ModelProcessingModeType;
+  readonly robotsPolicyType: RobotsPolicyType;
+  readonly retentionClass: string;
+  readonly capabilityPolicy: Readonly<Record<string, unknown>>;
+  readonly status: ContentSourceStatus;
+  readonly stateSinceUtc: string;
+  readonly createdAtUtc: string;
+}

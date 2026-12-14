@@ -35,7 +35,7 @@ const timeline: SubjectTimelineModel = {
   firstSeenAtUtc: '2025-10-01T09:00:00Z',
   lastSeenAtUtc: '2026-11-19T09:00:00Z',
   posts: 3,
-  postSources: 2,
+  contentSources: 2,
   years: [
     {
       year: 2025,
@@ -76,8 +76,8 @@ const post = (postId: string, year: number, title: string): SubjectPostModel => 
   updates: [],
   year,
   title,
-  postSourceId: 'afisha',
-  postSource: 'Afisha.uz',
+  contentSourceId: 'afisha',
+  contentSource: 'Afisha.uz',
   postedAt: `${year}-11-27`,
   firstSeenAtUtc: `${year}-11-27T09:00:00Z`,
   boundAtUtc: `${year}-11-27T09:05:00Z`,

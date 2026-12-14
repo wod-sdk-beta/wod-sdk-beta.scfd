@@ -40,7 +40,7 @@ export const PlatformInstanceType = {
 
 export type PlatformInstanceType = (typeof PlatformInstanceType)[keyof typeof PlatformInstanceType];
 /** Defines the way a source is read. */
-export const PostSourceReadMethod = {
+export const ContentSourceReadMethod = {
   /** Refers to the page method: an HTML page and the posts it links. */
   Page: 'page',
   /** Refers to the sitemap method: every address the site's sitemap lists. */
@@ -51,7 +51,7 @@ export const PostSourceReadMethod = {
   Api: 'api',
 } as const;
 
-export type PostSourceReadMethod = (typeof PostSourceReadMethod)[keyof typeof PostSourceReadMethod];
+export type ContentSourceReadMethod = (typeof ContentSourceReadMethod)[keyof typeof ContentSourceReadMethod];
 /** Defines how a model may process a source's posts: never, on operator runs only, or automatically. */
 export const ModelProcessingModeType = {
   /** Refers to the off mode. */
@@ -73,7 +73,7 @@ export const RobotsPolicyType = {
 
 export type RobotsPolicyType = (typeof RobotsPolicyType)[keyof typeof RobotsPolicyType];
 /** Defines the source state. */
-export const PostSourceStatus = {
+export const ContentSourceStatus = {
   /** Refers to the active state. */
   Active: 'active',
   /** Refers to the paused state. */
@@ -88,7 +88,7 @@ export const PostSourceStatus = {
   Retired: 'retired',
 } as const;
 
-export type PostSourceStatus = (typeof PostSourceStatus)[keyof typeof PostSourceStatus];
+export type ContentSourceStatus = (typeof ContentSourceStatus)[keyof typeof ContentSourceStatus];
 /** Defines the pipeline state. */
 export const PipelineStatus = {
   /** Refers to the proposed state. */

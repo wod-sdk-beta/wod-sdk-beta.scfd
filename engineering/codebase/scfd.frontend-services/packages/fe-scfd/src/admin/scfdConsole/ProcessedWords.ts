@@ -20,9 +20,9 @@ import {
 
 import { commercialTypeOf, priceBasisOf, spaceUseOf, wordOf } from './ListingWords';
 
-import { languageName } from './PostSourceSections';
+import { languageName } from './ContentSourceSections';
 
-import { agoOf, eventDatesOf } from './PostSourceWords';
+import { agoOf, eventDatesOf } from './ContentSourceWords';
 import { MillisecondsPerSecond } from './TimeUnits';
 
 import { LineKey } from './LineKey';

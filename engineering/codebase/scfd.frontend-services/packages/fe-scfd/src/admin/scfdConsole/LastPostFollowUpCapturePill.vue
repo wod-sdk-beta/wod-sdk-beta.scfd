@@ -2,7 +2,7 @@
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type PostSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
+import { type ContentSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
@@ -14,7 +14,7 @@ import {
   statusWords,
   tipText,
   type TipLine,
-} from './PostSourceWords';
+} from './ContentSourceWords';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
@@ -22,13 +22,13 @@ import { PlaceKind } from './PlaceKind';
 defineOptions({ name: 'LastPostFollowUpCapturePill' });
 const props = withDefaults(
   defineProps<{
-    collection?: PostSourcePostFollowUpCaptureModel;
-    postSourceId?: string;
+    collection?: ContentSourcePostFollowUpCaptureModel;
+    contentSourceId?: string;
     size?: Extract<Size, 'sm' | 'md'>;
   }>(),
   {
     collection: undefined,
-    postSourceId: undefined,
+    contentSourceId: undefined,
     size: Size.Sm,
   },
 );
@@ -60,8 +60,8 @@ const hint = computed<TipLine[]>(() => {
       <span v-for="(line, index) in hint" :key="index" class="block">{{ line.text }}</span>
     </template>
     <ConsoleLink
-      v-if="incomplete && props.postSourceId && props.collection"
-      :to="{ kind: PlaceKind.Source, id: props.postSourceId, run: props.collection.runId }"
+      v-if="incomplete && props.contentSourceId && props.collection"
+      :to="{ kind: PlaceKind.Source, id: props.contentSourceId, run: props.collection.runId }"
       class="relative z-10 max-w-full rounded-full"
       :class="[CoarseHitArea.After, FocusRing.Default]"
       v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"

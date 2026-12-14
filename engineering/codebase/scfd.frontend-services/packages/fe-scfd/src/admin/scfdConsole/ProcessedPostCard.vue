@@ -7,8 +7,8 @@ import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/displ
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ListingCardSummary,
-  type PostSourceOverviewModel,
-  type PostSourceProcessedPostModel,
+  type ContentSourceOverviewModel,
+  type ContentSourceProcessedPostModel,
   SubjectType,
   ExtractionStatus,
   ExtractionUseCaseType,
@@ -26,8 +26,8 @@ import { ExtendedPlacement } from './ExtendedPlacement';
 /** Opens the processed detail from the whole card; a listing shows its property facts on the cover. */
 defineOptions({ name: 'ProcessedPostCard' });
 const props = defineProps<{
-  source: Pick<PostSourceOverviewModel, 'postSourceId' | 'platformInstanceType' | 'faviconUrl'>;
-  post: PostSourceProcessedPostModel;
+  source: Pick<ContentSourceOverviewModel, 'contentSourceId' | 'platformInstanceType' | 'faviconUrl'>;
+  post: ContentSourceProcessedPostModel;
 }>();
 
 const tags = computed(() => props.post.tags);
@@ -66,7 +66,7 @@ const summary = computed(() => {
   return [];
 });
 const place = computed(
-  () => ({ kind: PlaceKind.Source, id: props.source.postSourceId, processed: props.post.postId }) as const,
+  () => ({ kind: PlaceKind.Source, id: props.source.contentSourceId, processed: props.post.postId }) as const,
 );
 const extractionLabel = computed(() =>
   extraction.value?.useCaseType === ExtractionUseCaseType.ExtractListing ? 'Listing extraction' : 'Event extraction',

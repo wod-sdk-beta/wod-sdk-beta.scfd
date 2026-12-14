@@ -7,7 +7,7 @@ import {
   ScheduleModeType,
 } from '../../contracts';
 import { latencyText } from './ProcessedWords';
-import { clockOf, outcomeWords, plural } from './PostSourceWords';
+import { clockOf, outcomeWords, plural } from './ContentSourceWords';
 import { ScheduleRepeat } from './ScheduleRepeat';
 import {
   DaysPerWeek,

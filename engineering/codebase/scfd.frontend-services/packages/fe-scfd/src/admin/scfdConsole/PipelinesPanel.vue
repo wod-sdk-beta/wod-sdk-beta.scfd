@@ -11,16 +11,16 @@ import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
 import { useScfdConsole } from './ScfdConsole';
 
-import PostSourceFilterPills from './PostSourceFilterPills.vue';
+import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { isFailedRun } from './ConsoleFormat';
 
 import { activeRun, runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
 
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 
-import { postSourceFilterSummaryLabels } from './PostSourceHeadStyles';
+import { contentSourceFilterSummaryLabels } from './ContentSourceHeadStyles';
 
-import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './PostSourceWords';
+import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './ContentSourceWords';
 import { ReadState } from './ReadState';
 
 import { Glyph } from './PostGlyphs';
@@ -65,7 +65,7 @@ const pipelines = computed(() => {
       });
       return {
         pipeline,
-        source: session.sourceName(pipeline.postSourceId),
+        source: session.sourceName(pipeline.contentSourceId),
         label,
         active,
         stages,
@@ -160,14 +160,14 @@ async function retry(pipelineId: string) {
           />
         </div>
         <div class="min-w-0 max-w-full">
-          <PostSourceFilterPills v-model="filterModel" label="Filter sections" :items="filters" is-single />
+          <ContentSourceFilterPills v-model="filterModel" label="Filter sections" :items="filters" is-single />
         </div>
         <div class="ms-auto flex shrink-0 items-center">
           <FilterSummary
             :matched="visible.length"
             :total="pipelines.length"
             :is-filtered="isFiltered"
-            :labels="postSourceFilterSummaryLabels"
+            :labels="contentSourceFilterSummaryLabels"
             :has-filters="false"
             @clear="clearAll"
           />

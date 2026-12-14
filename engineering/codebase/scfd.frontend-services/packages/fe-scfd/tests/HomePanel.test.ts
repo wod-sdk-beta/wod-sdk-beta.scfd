@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
-import type { PipelineModel, RunModel, PostSourceOverviewModel, SubscriptionModel } from '../src/contracts';
+import type { PipelineModel, RunModel, ContentSourceOverviewModel, SubscriptionModel } from '../src/contracts';
 import { FetchOutcomeType } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -16,7 +16,7 @@ afterEach(() => {
 
 type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
 
-const pipeline = { id: 'fashion', postSourceId: 'afisha' } as PipelineModel;
+const pipeline = { id: 'fashion', contentSourceId: 'afisha' } as PipelineModel;
 
 function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> = {}): RunModel {
   return {
@@ -37,15 +37,15 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
   };
 }
 
-const troubled: PostSourceOverviewModel = {
-  postSourceId: 'afisha',
+const troubled: ContentSourceOverviewModel = {
+  contentSourceId: 'afisha',
   name: 'Afisha.uz',
   key: 'afisha_uz',
   platformInstanceType: 'other',
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'needsAttention',
-  postSourceStatus: 'active',
+  contentSourceStatus: 'active',
   newPostsDaily: [],
   sections: [],
   lastPostFollowUpCapture: {
@@ -69,7 +69,7 @@ interface Setup {
   overviewState?: ReadState;
   runState?: ReadState;
   subscriptionState?: ReadState;
-  overviews?: PostSourceOverviewModel[];
+  overviews?: ContentSourceOverviewModel[];
   runs?: RunModel[];
   subscriptions?: SubscriptionModel[];
 }
@@ -206,7 +206,11 @@ describe('Home rows', () => {
   it('names a source that cannot be read', async () => {
     const { wrapper } = await mountHome({
       overviews: [
-        { ...troubled, postSourceStatus: 'retired', health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 } },
+        {
+          ...troubled,
+          contentSourceStatus: 'retired',
+          health: { hostKey: 'a', minDelayMs: 1, consecutiveFailures: 0 },
+        },
       ],
     });
     const row = wrapper.get('[data-attention-source="afisha"]');

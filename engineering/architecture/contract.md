@@ -690,7 +690,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 | 1 | `ModuleContentSourceOverviewBroker` (Module, `Sources/`) | `AddScfdContentSources()` |
 | 2/3 | `ApiContentSourceOverviewBroker` (Client) | `AddScfdContentSourceClient()` after `AddScfdClient` |
 | fake | `FakeContentSourceOverviewBroker` (Testing) over the registry, run, post and delivery fakes | constructed |
-| fe | `createScfdClient` (`fe-scfd/kit`): `listPostSourceOverview`, `queryPostSourcePosts`, `queryPostSourceProcessed`, `getPostSourceProcessedPost` | the console's Sources pages |
+| fe | `createScfdClient` (`fe-scfd/kit`): `listContentSourceOverview`, `queryContentSourcePosts`, `queryContentSourceProcessed`, `getContentSourceProcessedPost` | the console's Sources pages |
 
 - Conformance: `ContentSourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
   (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); publishers, names and `maxPages` join
@@ -739,7 +739,7 @@ wrapper, not SCFD. No relevance filter exists: relevance is a subscriber's call 
   Post FollowUp Capture section, or the publisher category where the adapter declares `publisherCategory`), `language`,
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
   ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
-- `sort` (`PostSourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
+- `sort` (`ContentSourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
   collected; `collected` is first collected; `deleted` is when the post went gone (the latest `scfd.post_links.gone_at`
   of the source's links), then gone posts without a time, then live posts by `posted`. Dates without an offset use the
   adapter's time zone, with Asia/Tashkent as the default.

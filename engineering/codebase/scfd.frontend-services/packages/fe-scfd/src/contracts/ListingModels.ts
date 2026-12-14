@@ -2,7 +2,7 @@ import type { ListingPeriodType, ListingTransactionType } from './WireVocabulari
 import type { BuildYearRole, PropertyType } from './WireVocabularies';
 
 /** Housing fields shipped with a source's post list. */
-export interface PostSourceListingSummary {
+export interface ContentSourceListingSummary {
   readonly propertyType?: PropertyType;
   readonly space?: ListingSpaceSummary;
   readonly rooms?: number;
@@ -19,7 +19,10 @@ export interface PostSourceListingSummary {
 }
 
 /** Represents the listing facts a card draws: the wire summary, or the wider text of a processed answer. */
-export type ListingCardSummary = Omit<PostSourceListingSummary, 'propertyType' | 'transactionType' | 'periodType'> & {
+export type ListingCardSummary = Omit<
+  ContentSourceListingSummary,
+  'propertyType' | 'transactionType' | 'periodType'
+> & {
   readonly propertyType?: string;
   readonly transactionType?: string;
   readonly periodType?: string;

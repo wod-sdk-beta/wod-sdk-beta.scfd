@@ -6,7 +6,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import { runCounts } from './PipelineActivity';
 import { durationWords, TriggerWords } from './PipelineSchedule';
 import type { ConsolePlace } from './ScfdConsole';
-import { agoOf, dateTimeOf } from './PostSourceWords';
+import { agoOf, dateTimeOf } from './ContentSourceWords';
 
 /** A run's facts in the figures row every run surface shares: when, how long, what queued it, what it did. */
 defineOptions({ name: 'RunFacts' });

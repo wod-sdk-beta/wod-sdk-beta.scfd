@@ -73,7 +73,7 @@ function fetchOf() {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
-    if (url.pathname === '/api/post-sources')
+    if (url.pathname === '/api/content-sources')
       return reply([
         {
           id: 'source-1',
@@ -87,7 +87,7 @@ function fetchOf() {
       ]);
     if (url.pathname === '/api/pipelines')
       return reply([
-        { id: 'pipeline-1', name: 'Rentals', status: 'active', postSourceId: 'source-1', scope: {}, schedules: [] },
+        { id: 'pipeline-1', name: 'Rentals', status: 'active', contentSourceId: 'source-1', scope: {}, schedules: [] },
       ]);
     if (url.pathname === '/api/runs/run-1') return reply(run);
     if (url.pathname === '/api/runs/run-1/audit') return reply(attempts);
@@ -112,7 +112,7 @@ async function showRunPage() {
         { client: createScfdClient({ fetch: fetchOf() }), navigation },
         {
           default: ({ session }: { session: ScfdConsole }) =>
-            session.connected.value ? h(RunAuditPanel, { postSourceId: 'source-1', runId: 'run-1' }) : null,
+            session.connected.value ? h(RunAuditPanel, { contentSourceId: 'source-1', runId: 'run-1' }) : null,
         },
       ),
   });

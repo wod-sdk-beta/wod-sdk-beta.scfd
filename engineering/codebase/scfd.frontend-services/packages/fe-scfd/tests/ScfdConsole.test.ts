@@ -10,27 +10,27 @@ import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vu
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
 import PipelinePanel from '../src/admin/scfdConsole/PipelinePanel.vue';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
-import PostSourcePanel from '../src/admin/scfdConsole/PostSourcePanel.vue';
-import PostSourcePostsTab from '../src/admin/scfdConsole/PostSourcePostsTab.vue';
-import PostSourcesGallery from '../src/admin/scfdConsole/PostSourcesGallery.vue';
+import ContentSourcePanel from '../src/admin/scfdConsole/ContentSourcePanel.vue';
+import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
+import ContentSourcesGallery from '../src/admin/scfdConsole/ContentSourcesGallery.vue';
 import AccessPanel from '../src/admin/scfdConsole/AccessPanel.vue';
-import AvailablePostSources from '../src/admin/scfdConsole/AvailablePostSources.vue';
+import AvailableContentSources from '../src/admin/scfdConsole/AvailableContentSources.vue';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import type { ScfdConsole, ScfdConsoleOptions } from '../src/admin';
 import type {
   RunModel,
   ScheduleModel,
-  PostSourceOverviewModel,
-  PostSourcePostModel,
-  PostSourcePostQuery,
-  PostSourceStatus,
+  ContentSourceOverviewModel,
+  ContentSourcePostModel,
+  ContentSourcePostQuery,
+  ContentSourceStatus,
 } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
 import { continuationSize } from '@wod-sdk-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
-import { statusWords } from '../src/admin/scfdConsole/PostSourceWords';
+import { statusWords } from '../src/admin/scfdConsole/ContentSourceWords';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -55,15 +55,15 @@ const sections = [
 
 /** Afisha.uz, collected: its last collection found 4 new of 23 and stopped at its page limit. */
 const collected = {
-  postSourceId: 'source-1',
+  contentSourceId: 'source-1',
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',
   url: 'https://www.afisha.uz/',
   readMethod: 'page',
-  postPublisherId: 'group-1',
+  contentPublisherId: 'group-1',
   status: 'healthy',
-  postSourceStatus: 'active',
+  contentSourceStatus: 'active',
   lastPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',
@@ -115,15 +115,15 @@ const collected = {
 
 /** Afisha Telegram, never collected. */
 const idle = {
-  postSourceId: 'source-2',
+  contentSourceId: 'source-2',
   name: 'Afisha Telegram',
   key: 'afisha_uz',
   platformInstanceType: 'telegram',
   url: 'https://t.me/afisha_uz',
   readMethod: 'page',
-  postPublisherId: 'group-1',
+  contentPublisherId: 'group-1',
   status: 'idle',
-  postSourceStatus: 'active',
+  contentSourceStatus: 'active',
   newPostsDaily: Array.from({ length: 14 }, () => 0),
   sections: [],
   health: { hostKey: 't.me', minDelayMs: 5000, consecutiveFailures: 0 },
@@ -131,7 +131,7 @@ const idle = {
 
 /** Afisha.uz's Overview summary: Fashion runs Post Preview Capture every two hours; its last run hit the page limit. */
 const summary = {
-  postSourceId: 'source-1',
+  contentSourceId: 'source-1',
   sections: [
     {
       pipelineId: 'pipeline-1',
@@ -164,12 +164,12 @@ const summary = {
   days: [],
 };
 
-/** Serves `GET /api/post-sources/{id}/runs` from `GET /api/runs`, paged like the server; `pages` records queries. */
-function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[] = []): typeof globalThis.fetch {
+/** Serves `GET /api/content-sources/{id}/runs` from `GET /api/runs`, paged like the server; `pages` records queries. */
+function withContentSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchParams[] = []): typeof globalThis.fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
-    if (method !== 'GET' || !/^\/api\/post-sources\/[^/]+\/runs$/.test(url.pathname)) return fetch(input, init);
+    if (method !== 'GET' || !/^\/api\/content-sources\/[^/]+\/runs$/.test(url.pathname)) return fetch(input, init);
     pages.push(url.searchParams);
     const listed = await fetch('/api/runs');
     if (!listed.ok) return listed;
@@ -207,15 +207,15 @@ function withPostSourceRuns(fetch: typeof globalThis.fetch, pages: URLSearchPara
 /** `groups: 2` files the idle Telegram source under a second group, so the page shows group tiles. */
 function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pauseIdle?: boolean } = {}) {
   return vi.fn(
-    withPostSourceRuns(async (input: RequestInfo | URL, init?: RequestInit) => {
+    withContentSourceRuns(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
       const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
-      const queryingPosts = url.pathname === '/api/post-sources/source-1/posts/query';
-      const path = queryingPosts ? '/api/post-sources/source-1/posts' : url.pathname;
+      const queryingPosts = url.pathname === '/api/content-sources/source-1/posts/query';
+      const path = queryingPosts ? '/api/content-sources/source-1/posts' : url.pathname;
       if (path.endsWith('/capabilities'))
         return Response.json({
           data: {
-            postSourceId: 'source-1',
+            contentSourceId: 'source-1',
             adapterKey: 'afisha-uz',
             canScopeByPath: true,
             workTypes: ['capture', 'check'],
@@ -228,14 +228,14 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
             id: 'pipeline-2',
             name: 'Afisha.uz · Theatre',
             status: 'active',
-            postSourceId: 'source-1',
+            contentSourceId: 'source-1',
             scope: {},
             schedules: [],
           },
         });
       if (path === '/api/runs' && method === 'POST') return Response.json({ data: { id: 'run-9', status: 'queued' } });
       const body =
-        path === '/api/post-sources'
+        path === '/api/content-sources'
           ? [
               {
                 id: 'source-1',
@@ -254,9 +254,9 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                 status: pauseIdle ? 'paused' : 'active',
               },
             ]
-          : path === '/api/post-sources/overview'
-            ? [collected, groups === 2 ? { ...idle, postPublisherId: 'group-2' } : idle]
-            : path === '/api/post-publishers'
+          : path === '/api/content-sources/overview'
+            ? [collected, groups === 2 ? { ...idle, contentPublisherId: 'group-2' } : idle]
+            : path === '/api/content-publishers'
               ? [
                   { id: 'group-1', key: 'afisha', name: 'Afisha', description: 'Event listings.' },
                   ...(groups === 2 ? [{ id: 'group-2', key: 'telegram_channels', name: 'Telegram channels' }] : []),
@@ -267,7 +267,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                       id: 'pipeline-1',
                       name: 'Afisha · Ocharo',
                       status: 'active',
-                      postSourceId: 'source-1',
+                      contentSourceId: 'source-1',
                       scope: { url: 'https://www.afisha.uz/ru/fashion', isRestrictedToPath: true, parameters: {} },
                       limits: { maxPages: 5 },
                       steps: {},
@@ -299,7 +299,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                         queuedAtUtc: '2026-11-10T08:00:00Z',
                       },
                     ]
-                  : path === '/api/post-sources/source-1/posts'
+                  : path === '/api/content-sources/source-1/posts'
                     ? [
                         {
                           postId: 'post-1',
@@ -352,7 +352,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                           links: [
                             {
                               id: 'link-1',
-                              postSourceId: 'source-1',
+                              contentSourceId: 'source-1',
                               externalKey: 'show',
                               url: 'https://www.afisha.uz/ru/fashion/show',
                               status: 'live',
@@ -386,9 +386,9 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                             ]
                           : [];
       if (queryingPosts) {
-        const query = JSON.parse(String(init?.body ?? '{}')) as PostSourcePostQuery;
+        const query = JSON.parse(String(init?.body ?? '{}')) as ContentSourcePostQuery;
         const search = query.search?.toLowerCase() ?? '';
-        const all = (body as PostSourcePostModel[]).filter((post) => !query.postId || query.postId === post.postId);
+        const all = (body as ContentSourcePostModel[]).filter((post) => !query.postId || query.postId === post.postId);
         const searched = all.filter((post) => post.title?.toLowerCase().includes(search));
         const types = query.filters?.type ?? [];
         const items = searched.filter((post) => !types.length || types.includes(post.type));
@@ -457,8 +457,8 @@ function refusal(detail: string, status = 409) {
 describe('SCFD console session', () => {
   it('exposes readonly workspace refs while retaining the client and snapshot identities', async () => {
     const client = createScfdClient({ fetch: fixtureFetch() });
-    const overview = await client.listPostSourceOverview();
-    vi.spyOn(client, 'listPostSourceOverview').mockResolvedValue(overview);
+    const overview = await client.listContentSourceOverview();
+    vi.spyOn(client, 'listContentSourceOverview').mockResolvedValue(overview);
     let current!: ScfdConsole;
     mountConsole({
       options: { client },
@@ -498,7 +498,7 @@ describe('SCFD console session', () => {
 
   it('restores an opted-in tab after reload and forgets it on disconnect', async () => {
     vi.stubGlobal('fetch', fixtureFetch());
-    const harness = { options: { connectionStorage: window.sessionStorage }, panels: () => h(PostSourcesGallery) };
+    const harness = { options: { connectionStorage: window.sessionStorage }, panels: () => h(ContentSourcesGallery) };
     const first = mountConsole(harness);
     await first.get('input[type="password"]').setValue('hv_fixture');
     await first.get('form').trigger('submit');
@@ -519,11 +519,11 @@ describe('SCFD console session', () => {
   it('ignores an old overview response after disconnect', async () => {
     let reply!: (value: ReturnType<typeof ResultExtensions.ok<readonly never[]>>) => void;
     const api = createScfdClient({ fetch: fixtureFetch() });
-    api.listPostSourceOverview = () =>
+    api.listContentSourceOverview = () =>
       new Promise((resolve) => {
         reply = resolve;
       });
-    const wrapper = mountConsole({ options: { client: api }, panels: () => h(PostSourcesGallery) });
+    const wrapper = mountConsole({ options: { client: api }, panels: () => h(ContentSourcesGallery) });
     await flushPromises();
     await button(wrapper, 'Disconnect')!.trigger('click');
     reply(ResultExtensions.ok([]));
@@ -537,7 +537,7 @@ describe('SCFD console session', () => {
     const feedback = createFeedbackBus();
     const notices = vi.fn();
     feedback.subscribe(notices);
-    const listPostSources = api.listPostSources;
+    const listContentSources = api.listContentSources;
     const unavailable = ResultExtensions.fail(ApiFailureFactory.create('transport'));
     let current!: ScfdConsole;
     const wrapper = mountConsole({
@@ -545,7 +545,7 @@ describe('SCFD console session', () => {
       panels: (session) => {
         current = session;
         return [
-          h(PostSourcePanel, { postSourceId: 'source-1' }),
+          h(ContentSourcePanel, { contentSourceId: 'source-1' }),
           h('button', { type: 'button', onClick: session.refresh }, 'Refresh'),
         ];
       },
@@ -563,7 +563,7 @@ describe('SCFD console session', () => {
       expect.objectContaining({ tone: NoticeTone.Danger, title: 'Enable this source first.' }),
     );
 
-    api.listPostSources = async () => unavailable;
+    api.listContentSources = async () => unavailable;
     await button(wrapper, 'Refresh')!.trigger('click');
     await flushPromises();
     await button(wrapper, 'Refresh')!.trigger('click');
@@ -573,10 +573,10 @@ describe('SCFD console session', () => {
       expect.objectContaining({ tone: NoticeTone.Danger, title: 'Could not refresh the workspace.' }),
     );
 
-    api.listPostSources = listPostSources;
+    api.listContentSources = listContentSources;
     await button(wrapper, 'Refresh')!.trigger('click');
     await flushPromises();
-    api.listPostSources = async () => unavailable;
+    api.listContentSources = async () => unavailable;
     await button(wrapper, 'Refresh')!.trigger('click');
     await flushPromises();
     expect(notices).toHaveBeenCalledTimes(3);
@@ -592,11 +592,11 @@ describe('SCFD console session', () => {
       options: { client: api, feedback, refreshIntervalMs: 60000 },
       panels: (session) => {
         current = session;
-        return h(PostSourcesGallery);
+        return h(ContentSourcesGallery);
       },
     });
     await flushPromises();
-    api.listPostSources = async () => ResultExtensions.fail(refusal('The registry is being migrated.', 503));
+    api.listContentSources = async () => ResultExtensions.fail(refusal('The registry is being migrated.', 503));
     await current.refresh();
     await flushPromises();
     expect(notices).toHaveBeenLastCalledWith(
@@ -612,7 +612,7 @@ describe('SCFD console session', () => {
       options: { client: quiet, refreshIntervalMs: 60000 },
       panels: (session) => {
         bare = session;
-        return h(PostSourcesGallery);
+        return h(ContentSourcesGallery);
       },
     });
     await flushPromises();
@@ -624,17 +624,17 @@ describe('SCFD console session', () => {
 
   it('keeps a managed connection through a transient connect failure and connects on Retry', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    const listPostSources = api.listPostSources;
-    api.listPostSources = async () => ResultExtensions.fail(refusal('The service is restarting.', 502));
+    const listContentSources = api.listContentSources;
+    api.listContentSources = async () => ResultExtensions.fail(refusal('The service is restarting.', 502));
     const wrapper = mountConsole({
       options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
-      panels: () => h(PostSourcesGallery),
+      panels: () => h(ContentSourcesGallery),
     });
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('The service is restarting.');
     expect(wrapper.text()).not.toContain('Restore the connection through the embedding application.');
 
-    api.listPostSources = listPostSources;
+    api.listContentSources = listContentSources;
     await button(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('Afisha.uz');
@@ -643,10 +643,10 @@ describe('SCFD console session', () => {
 
   it('drops a refused managed connection without a retry', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    api.listPostSources = async () => ResultExtensions.fail(refusal('Your sign-in has expired.', 401));
+    api.listContentSources = async () => ResultExtensions.fail(refusal('Your sign-in has expired.', 401));
     const wrapper = mountConsole({
       options: { client: api, connectionManaged: true, refreshIntervalMs: 60000 },
-      panels: () => h(PostSourcesGallery),
+      panels: () => h(ContentSourcesGallery),
     });
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('Sign in or reconnect to continue.');
@@ -668,14 +668,14 @@ describe('SCFD console session', () => {
     await flushPromises();
     expect(current.loaded.value).toBe(false);
     expect(current.overviewState.value).toBe('ready');
-    expect(current.overviews.value.map((overview) => overview.postSourceId)).toEqual(['source-1', 'source-2']);
+    expect(current.overviews.value.map((overview) => overview.contentSourceId)).toEqual(['source-1', 'source-2']);
   });
 
   it('asks again on the next refresh for capabilities whose read failed', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    const getPostSourceCapabilities = api.getPostSourceCapabilities;
-    const reads = vi.fn(getPostSourceCapabilities);
-    api.getPostSourceCapabilities = reads;
+    const getContentSourceCapabilities = api.getContentSourceCapabilities;
+    const reads = vi.fn(getContentSourceCapabilities);
+    api.getContentSourceCapabilities = reads;
     reads.mockImplementationOnce(async () => ResultExtensions.fail(ApiFailureFactory.create('transport')));
     let current!: ScfdConsole;
     mountConsole({
@@ -697,9 +697,9 @@ describe('SCFD console session', () => {
 
   it('reads the catalog once when the Available page opens during the first refresh', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    const reads = vi.fn(api.listPostSourceCatalog);
-    api.listPostSourceCatalog = reads;
-    mountConsole({ options: { client: api, refreshIntervalMs: 60000 }, panels: () => h(AvailablePostSources) });
+    const reads = vi.fn(api.listContentSourceCatalog);
+    api.listContentSourceCatalog = reads;
+    mountConsole({ options: { client: api, refreshIntervalMs: 60000 }, panels: () => h(AvailableContentSources) });
     await flushPromises();
     expect(reads).toHaveBeenCalledTimes(1);
   });
@@ -870,7 +870,7 @@ describe('Sources gallery', () => {
   it('defaults to active sources and can show the rest', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch({ groups: 2, pauseIdle: true }) }) },
-      panels: () => h(PostSourcesGallery),
+      panels: () => h(ContentSourcesGallery),
     });
     await flushPromises();
     const activeOnly = button(wrapper, 'Active only')!;
@@ -885,7 +885,7 @@ describe('Sources gallery', () => {
   it('shows what the last collection found on a collected card, and no collection yet on a never-collected one', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcesGallery, { view: 'cards' }),
+      panels: () => h(ContentSourcesGallery, { view: 'cards' }),
     });
     await flushPromises();
     const card = wrapper.get('article[aria-label="Afisha.uz"]');
@@ -905,7 +905,7 @@ describe('Sources gallery', () => {
   it('keeps the named heading when one group holds all sources, without a repeated summary tile', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcesGallery, { view: 'cards' }),
+      panels: () => h(ContentSourcesGallery, { view: 'cards' }),
     });
     await flushPromises();
     expect(wrapper.find('article[aria-label="Afisha"]').exists()).toBe(false);
@@ -917,7 +917,7 @@ describe('Sources gallery', () => {
   it('draws a tile and a separator per group once there are two', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch({ groups: 2 }) }) },
-      panels: () => h(PostSourcesGallery, { view: 'cards' }),
+      panels: () => h(ContentSourcesGallery, { view: 'cards' }),
     });
     await flushPromises();
     const tile = wrapper.get('article[aria-label="Afisha"]');
@@ -929,7 +929,7 @@ describe('Sources gallery', () => {
   it('filters by state with counts and searches by name', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcesGallery, { view: 'rows' }),
+      panels: () => h(ContentSourcesGallery, { view: 'rows' }),
     });
     await flushPromises();
     const chips = wrapper
@@ -946,12 +946,12 @@ describe('Sources gallery', () => {
 describe('source review behavior', () => {
   it('explains a host without source enablement in Settings, with no source switch', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([{ ...collected, postSourceStatus: undefined } as unknown as PostSourceOverviewModel]),
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([{ ...collected, contentSourceStatus: undefined } as unknown as ContentSourceOverviewModel]),
     );
     const wrapper = mountConsole({
       options: { client: api, isOperator: true },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
     });
     await flushPromises();
     expect(wrapper.find('header[aria-label="Source"] [role="switch"]').exists()).toBe(false);
@@ -970,7 +970,7 @@ describe('source review behavior', () => {
         panels: (current) => {
           session = current;
           return h('section', { 'data-scroller': '', style: 'overflow-y: auto; height: 200px' }, [
-            h(PostSourcesGallery, { focusPublisher }),
+            h(ContentSourcesGallery, { focusPublisher }),
           ]);
         },
       });
@@ -978,7 +978,7 @@ describe('source review behavior', () => {
       await wrapper.get('input[aria-label="Search sources"]').setValue('Telegram');
       const scroller = wrapper.get('[data-scroller]').element;
       scroller.scrollTop = 475;
-      const overview = vi.spyOn(api, 'listPostSourceOverview');
+      const overview = vi.spyOn(api, 'listContentSourceOverview');
       overview.mockResolvedValueOnce(ResultExtensions.fail(ApiFailureFactory.create('protocol')));
       await session.refresh();
       await flushPromises();
@@ -990,18 +990,18 @@ describe('source review behavior', () => {
     },
   );
 
-  it.each<PostSourceStatus>(['unavailable', 'previewUnavailable', 'quotaExhausted', 'retired'])(
+  it.each<ContentSourceStatus>(['unavailable', 'previewUnavailable', 'quotaExhausted', 'retired'])(
     'says why in Settings, with no source switch, when the source is %s',
-    async (postSourceState) => {
+    async (contentSourceState) => {
       const api = createScfdClient({ fetch: fixtureFetch() });
-      vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
+      vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
         ResultExtensions.ok([
-          { ...collected, postSourceStatus: postSourceState } as unknown as PostSourceOverviewModel,
+          { ...collected, contentSourceStatus: contentSourceState } as unknown as ContentSourceOverviewModel,
         ]),
       );
       const wrapper = mountConsole({
         options: { client: api, isOperator: true },
-        panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
+        panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
       });
       await flushPromises();
       expect(wrapper.find('header[aria-label="Source"] [role="switch"]').exists()).toBe(false);
@@ -1018,20 +1018,20 @@ describe('source review behavior', () => {
       const read: string[] = [];
       const fetch: typeof globalThis.fetch = (input, init) => {
         const { pathname } = new URL(String(input), 'https://scfd.example.test');
-        if (pathname !== '/api/post-sources/source-1/summary') return base(input, init);
+        if (pathname !== '/api/content-sources/source-1/summary') return base(input, init);
         read.push(pathname);
         return Promise.resolve(Response.json({ data: summary }));
       };
       const api = createScfdClient({ fetch });
-      vi.spyOn(api, 'listPostSourceOverview').mockResolvedValue(
+      vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
         ResultExtensions.ok([
-          { ...collected, postSourceStatus: paused ? 'paused' : 'active' } as PostSourceOverviewModel,
+          { ...collected, contentSourceStatus: paused ? 'paused' : 'active' } as ContentSourceOverviewModel,
         ]),
       );
       const tab = shallowRef<'overview' | 'posts'>('posts');
       const wrapper = mountConsole({
         options: { client: api },
-        panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: tab.value }),
+        panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: tab.value }),
       });
       await flushPromises();
       expect(read).toEqual([]);
@@ -1056,7 +1056,7 @@ describe('source review behavior', () => {
       options: { client: createScfdClient({ fetch: fixtureFetch({ groups: 2 }) }) },
       panels: () =>
         page.value === 'sources'
-          ? h('section', { 'data-scroller': '', style: 'overflow-y: auto; height: 200px' }, [h(PostSourcesGallery)])
+          ? h('section', { 'data-scroller': '', style: 'overflow-y: auto; height: 200px' }, [h(ContentSourcesGallery)])
           : h('div', 'Detail'),
     });
     await flushPromises();
@@ -1078,7 +1078,7 @@ describe('source review behavior', () => {
   it('names a bare group and focuses its heading when opened externally', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcesGallery, { focusPublisher: 'group-1' }),
+      panels: () => h(ContentSourcesGallery, { focusPublisher: 'group-1' }),
     });
     await flushPromises();
     const section = wrapper.get('#publisher-group-1');
@@ -1092,12 +1092,12 @@ describe('source review behavior', () => {
     let reads = 0;
     // The connect probe reads the list once; every later read of it fails.
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://scfd.example.test').pathname === '/api/post-sources' && reads++ > 0
+      new URL(String(input), 'https://scfd.example.test').pathname === '/api/content-sources' && reads++ > 0
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcesGallery),
+      panels: () => h(ContentSourcesGallery),
     });
     await flushPromises();
     expect(wrapper.text()).toContain('Could not load the source list');
@@ -1111,7 +1111,7 @@ describe('source review behavior', () => {
   ])('shows only settings granted by $permissions', async ({ permissions, source, pipelines }) => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }), isOperator: true, permissions },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
     });
     await flushPromises();
     expect(wrapper.find('[role="tab"][data-state="active"]').text()).toBe('Settings');
@@ -1124,12 +1124,12 @@ describe('source review behavior', () => {
     const base = fixtureFetch();
     let failing = true;
     const fetch: typeof globalThis.fetch = (input, init) =>
-      failing && new URL(String(input), 'https://scfd.example.test').pathname === '/api/post-sources/source-1/runs'
+      failing && new URL(String(input), 'https://scfd.example.test').pathname === '/api/content-sources/source-1/runs'
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     expect(wrapper.text()).toContain('Could not load runs');
@@ -1163,7 +1163,7 @@ async function mountSettings(schedules: (capture: ScheduleModel) => ScheduleMode
         go: vi.fn(),
       },
     },
-    panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
+    panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
   });
   await flushPromises();
   return wrapper;
@@ -1173,7 +1173,7 @@ describe('a source', () => {
   it('splits a failed run into its kind as a label and its message as a sentence', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const toggle = wrapper.get('button[aria-controls^="run-detail-"]');
@@ -1197,7 +1197,7 @@ describe('a source', () => {
     ] as RunModel[];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs) }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const table = wrapper.get('table[aria-label="Runs"]');
@@ -1217,7 +1217,7 @@ describe('a source', () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'settings' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
     });
     await flushPromises();
     const settings = wrapper.get('[aria-label="Sections"]');
@@ -1232,7 +1232,7 @@ describe('a source', () => {
     );
     expect(call).toBeDefined();
     expect(JSON.parse(String(call![1]?.body))).toMatchObject({
-      postSourceId: 'source-1',
+      contentSourceId: 'source-1',
       name: 'Afisha.uz · Theatre',
       scope: { url: 'https://www.afisha.uz/ru/theatre', isRestrictedToPath: true },
       schedules: [{ type: 'capture', modeType: 'interval', every: 'PT360M', isEnabled: true }],
@@ -1242,7 +1242,7 @@ describe('a source', () => {
   it('keeps Settings and Collect now away from a session that does not operate SCFD', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }), isOperator: false },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1' }),
     });
     await flushPromises();
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
@@ -1259,7 +1259,7 @@ describe('a source', () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1' }),
     });
     await flushPromises();
     await wrapper.get('[data-source-strip] button[aria-label="Collect now"]').trigger('click');
@@ -1277,13 +1277,13 @@ describe('a source', () => {
     const base = fixtureFetch();
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'https://scfd.example.test');
-      if (pathname === '/api/post-sources/overview')
-        return Response.json({ data: [{ ...collected, postSourceStatus: 'active' }, idle] });
+      if (pathname === '/api/content-sources/overview')
+        return Response.json({ data: [{ ...collected, contentSourceStatus: 'active' }, idle] });
       return base(input, init);
     });
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1' }),
     });
     await flushPromises();
     const header = wrapper.get('header[aria-label="Source"]');
@@ -1335,13 +1335,13 @@ describe('a source', () => {
     const base = fixtureFetch();
     const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'https://scfd.example.test');
-      if (pathname === '/api/post-sources/overview')
+      if (pathname === '/api/content-sources/overview')
         return Response.json({
           data: [
             {
               ...collected,
               status: 'idle',
-              postSourceStatus: 'active',
+              contentSourceStatus: 'active',
               nextPostFollowUpCaptureAt: undefined,
               sections: collected.sections.map((section) => ({
                 ...section,
@@ -1356,7 +1356,7 @@ describe('a source', () => {
     });
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }), isOperator: true },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1' }),
     });
     await flushPromises();
     expect(wrapper.get('header[aria-label="Source"]').text()).toContain('Manual');
@@ -1399,7 +1399,7 @@ describe('a source', () => {
         : base(input, init);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1' }),
     });
     await vi.waitFor(() =>
       expect(wrapper.get('header[aria-label="Source"]').text()).toContain('next scheduled run 20 min'),
@@ -1409,7 +1409,7 @@ describe('a source', () => {
   it('opens a post on its own page with its revisions in words', async () => {
     mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostPanel, { postSourceId: 'source-1', postId: 'post-1' }),
+      panels: () => h(PostPanel, { contentSourceId: 'source-1', postId: 'post-1' }),
     });
     await flushPromises();
     const page = document.body.querySelector('[aria-label="Post"]');
@@ -1428,7 +1428,7 @@ describe('post page and cards', () => {
   async function openPost(postId: string) {
     mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostPanel, { postSourceId: 'source-1', postId }),
+      panels: () => h(PostPanel, { contentSourceId: 'source-1', postId }),
     });
     await flushPromises();
     return document.body.querySelector('[aria-label="Post"]')!;
@@ -1458,7 +1458,7 @@ describe('post page and cards', () => {
     const fetch: typeof globalThis.fetch = async (input, init) => {
       const response = await base(input, init);
       const path = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test').pathname;
-      if (path !== '/api/post-sources/source-1/posts/query') return response;
+      if (path !== '/api/content-sources/source-1/posts/query') return response;
       const body = (await response.json()) as { data: { items: { captureFlags?: string[] }[] } };
       body.data.items[0]!.captureFlags = [
         'source_warning:photos_incomplete',
@@ -1469,7 +1469,7 @@ describe('post page and cards', () => {
     };
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostPanel, { postSourceId: 'source-1', postId: 'post-1' }),
+      panels: () => h(PostPanel, { contentSourceId: 'source-1', postId: 'post-1' }),
     });
     await flushPromises();
 
@@ -1503,7 +1503,7 @@ describe('post page and cards', () => {
   it('fills a post card with its first image, and gives a card without one a soft tile', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
@@ -1519,7 +1519,7 @@ describe('post page and cards', () => {
         client: createScfdClient({ fetch: fixtureFetch() }),
         navigation: { href: () => '/posts/test', go: vi.fn() },
       },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const [several, none] = wrapper.findAll('ul[aria-label="Posts"] > li');
@@ -1558,14 +1558,14 @@ describe('post page and cards', () => {
     const single = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await base(input, init);
       const path = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test').pathname;
-      if (path !== '/api/post-sources/source-1/posts/query') return response;
+      if (path !== '/api/content-sources/source-1/posts/query') return response;
       const body = (await response.json()) as { data: { items: { imageUrl?: string; imageUrls?: string[] }[] } };
       body.data.items[0]!.imageUrls = [body.data.items[0]!.imageUrl!];
       return Response.json(body);
     });
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: single }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const [card] = wrapper.findAll('ul[aria-label="Posts"] > li');
@@ -1578,7 +1578,7 @@ describe('post page and cards', () => {
   it('shows the collection age on raw cards whose source lacks a publication date', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
@@ -1593,7 +1593,7 @@ describe('post page and cards', () => {
   it('filters by type without labeling raw cards by kind', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const cardPills = () => wrapper.findAll('ul[aria-label="Posts"] > li [data-variant]').map((pill) => pill.text());
@@ -1614,13 +1614,13 @@ describe('post page and cards', () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const queries = () =>
       fetch.mock.calls
         .filter(([url]) => String(url).endsWith('/posts/query'))
-        .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as PostSourcePostQuery);
+        .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as ContentSourcePostQuery);
     const search = wrapper.get('input[aria-label="Search posts"]');
     await search.setValue('Fa');
     await search.setValue('Fashion');
@@ -1636,12 +1636,12 @@ describe('post page and cards', () => {
     const fetch = fixtureFetch();
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     const queries = () =>
       fetch.mock.calls
         .filter(([url]) => String(url).endsWith('/posts/query'))
-        .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as PostSourcePostQuery);
+        .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as ContentSourcePostQuery);
     await flushPromises();
     expect(queries().at(-1)).toMatchObject({ sortType: 'posted' });
     const sorts = wrapper.get('[role="group"][aria-label="Sort posts"]');
@@ -1662,11 +1662,11 @@ describe('post page and cards', () => {
 
   it('starts continuation after Show more and keeps the page through an unchanged workspace refresh', async () => {
     const base = fixtureFetch();
-    const queries: PostSourcePostQuery[] = [];
+    const queries: ContentSourcePostQuery[] = [];
     const fetch: typeof globalThis.fetch = async (input, init) => {
       const response = await base(input, init);
       if (!String(input).endsWith('/posts/query')) return response;
-      const query = JSON.parse(String(init?.body ?? '{}')) as PostSourcePostQuery;
+      const query = JSON.parse(String(init?.body ?? '{}')) as ContentSourcePostQuery;
       queries.push(query);
       const payload = await response.json();
       const seed = payload.data.items[0];
@@ -1678,10 +1678,10 @@ describe('post page and cards', () => {
         data: { ...payload.data, matched: 34, total: 34, items, nextCursor: query.cursor ? null : 'next-page' },
       });
     };
-    const source = shallowRef(collected as PostSourceOverviewModel);
+    const source = shallowRef(collected as ContentSourceOverviewModel);
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch }) },
-      panels: () => h(PostSourcePostsTab, { source: source.value, view: 'cards' }),
+      panels: () => h(ContentSourcePostsTab, { source: source.value, view: 'cards' }),
     });
     await flushPromises();
     expect(wrapper.findAll('ul[aria-label="Posts"] > li')).toHaveLength(30);
@@ -1705,7 +1705,7 @@ describe('post page and cards', () => {
   it('draws neutral, lower-case card pills and hides when SCFD first saw the post', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     for (const card of wrapper.findAll('ul[aria-label="Posts"] > li')) {
@@ -1722,7 +1722,7 @@ describe('post page and cards', () => {
   it('puts an open-original button on a card with a link, and a disabled one on a card without', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'posts', view: 'cards' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'posts', view: 'cards' }),
     });
     await flushPromises();
     const [withLink, without] = wrapper.findAll('ul[aria-label="Posts"] > li');
@@ -1799,7 +1799,7 @@ function fetchWithRuns(runs: RunModel[], pages: URLSearchParams[] = []) {
     new URL(String(input), 'https://scfd.example.test').pathname === '/api/runs'
       ? Promise.resolve(Response.json({ data: runs }))
       : base(input, init);
-  return withPostSourceRuns(fetch, pages);
+  return withContentSourceRuns(fetch, pages);
 }
 
 /** The number a Home health card shows under its label. */
@@ -1825,7 +1825,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs, pages) }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
     await flushPromises();
@@ -1846,7 +1846,7 @@ describe('runs that need attention', () => {
       options: { client: createScfdClient({ fetch: fetchWithRuns(runs) }) },
       panels: (current) => {
         session = current;
-        return h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' });
+        return h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' });
       },
     });
     const rows = () => wrapper.get('table[aria-label="Runs"]').findAll('tbody tr[role="row"]');
@@ -1903,7 +1903,7 @@ describe('runs that need attention', () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const fetch: typeof globalThis.fetch = async (input, init) => {
-      if (new URL(String(input), 'https://scfd.example.test').pathname === '/api/post-sources/source-1/runs')
+      if (new URL(String(input), 'https://scfd.example.test').pathname === '/api/content-sources/source-1/runs')
         await held;
       return served(input, init);
     };
@@ -1912,7 +1912,7 @@ describe('runs that need attention', () => {
       options: { client: createScfdClient({ fetch }) },
       panels: (current) => {
         session = current;
-        return h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' });
+        return h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' });
       },
     });
     const chips = () =>
@@ -1944,7 +1944,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const chips = wrapper
@@ -1970,7 +1970,7 @@ describe('runs that need attention', () => {
     const pages: URLSearchParams[] = [];
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fetchWithRuns(mixedRuns, pages) }) },
-      panels: () => h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' }),
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
     });
     await flushPromises();
     const count = () => wrapper.get('[data-filter-summary-count] > span > span').text();
@@ -2008,17 +2008,17 @@ describe('stopping a source', () => {
       options: { client: createScfdClient({ fetch }) },
       panels: (current) => {
         session = current;
-        return h(PostSourcePanel, { postSourceId: 'source-1', tab: 'runs' });
+        return h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' });
       },
     });
     await flushPromises();
     expect(session.runs.value.map((run) => run.id)).toEqual(expect.arrayContaining(['run-a', 'run-b', 'run-c']));
 
-    const stopped = await session.stopPostSourceRuns('source-1');
+    const stopped = await session.stopContentSourceRuns('source-1');
     await flushPromises();
     expect(stopped).toBe(true);
     expect(cancelled).toEqual(['run-a', 'run-b']);
-    expect(await session.stopPostSourceRuns('source-9')).toBe(false);
+    expect(await session.stopContentSourceRuns('source-9')).toBe(false);
   });
 });
 

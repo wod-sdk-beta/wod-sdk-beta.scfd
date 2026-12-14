@@ -16,24 +16,24 @@ import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
 
-import { type PostSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, MediaType } from '../../contracts';
+import { type ContentSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, MediaType } from '../../contracts';
 
 import {
   ageOf,
   updatedWords,
   dateTimeOf,
   imageSrcOf,
-  postSourcePostPlace,
+  contentSourcePostPlace,
   updatedAtOf,
   webUrlOf,
   whenOf,
-} from './PostSourceWords';
+} from './ContentSourceWords';
 import { ReadState } from './ReadState';
 
 import { Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 import { PostDateKind } from './PostDateKind';
 
@@ -41,13 +41,13 @@ import { PostTimestampKey } from './PostTimestampKey';
 
 /** The captured post, with shared provenance and the evidence sections its source registry selects. */
 defineOptions({ name: 'PostPanel' });
-const props = defineProps<{ postSourceId: string; postId: string }>();
+const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
-const source = computed(() => session.overviewOf(props.postSourceId));
-const view = computed(() => session.capabilities.value[props.postSourceId]?.configuration.postView);
+const source = computed(() => session.overviewOf(props.contentSourceId));
+const view = computed(() => session.capabilities.value[props.contentSourceId]?.configuration.postView);
 const details = shallowRef<PostDetails>();
 /** The post as its source's list shows it: the section, the stated start and end, and the link. */
-const listed = shallowRef<PostSourcePostModel>();
+const listed = shallowRef<ContentSourcePostModel>();
 const state = shallowRef<ReadState>(ReadState.Loading);
 /** Whether SCFD holds a processed answer for this post, so the header can link its processed page. */
 const isProcessed = shallowRef(false);
@@ -65,9 +65,9 @@ watch(
     isProcessed.value = false;
     const [result, list, processed] = await Promise.all([
       session.readPost(postId, controller.signal),
-      session.queryPostSourcePosts(props.postSourceId, { postId, limit: 1 }, controller.signal),
+      session.queryContentSourcePosts(props.contentSourceId, { postId, limit: 1 }, controller.signal),
       session.canReadProcessed.value
-        ? session.readPostSourceProcessedPost(props.postSourceId, postId, controller.signal)
+        ? session.readContentSourceProcessedPost(props.contentSourceId, postId, controller.signal)
         : undefined,
     ]);
     if (controller.signal.aborted) return;
@@ -90,21 +90,21 @@ const listingPlace = computed(() => {
 });
 const place = computed(() => {
   if (listingPlace.value.length) return listingPlace.value;
-  const venue = postSourcePostPlace(listed.value?.venue, listed.value?.city);
+  const venue = contentSourcePostPlace(listed.value?.venue, listed.value?.city);
   return venue && !listed.value?.listing ? [venue] : [];
 });
-const postSourceLink = computed(() => {
-  const links = post.value?.links.filter((link) => link.postSourceId === props.postSourceId) ?? [];
+const contentSourceLink = computed(() => {
+  const links = post.value?.links.filter((link) => link.contentSourceId === props.contentSourceId) ?? [];
   return links.find((link) => link.roleType === LinkRoleType.Primary) ?? links[0];
 });
 const gone = computed(
-  () => (postSourceLink.value?.status ?? listed.value?.status ?? post.value?.status) === PostStatus.Gone,
+  () => (contentSourceLink.value?.status ?? listed.value?.status ?? post.value?.status) === PostStatus.Gone,
 );
-const original = computed(() => webUrlOf(postSourceLink.value?.url ?? listed.value?.url));
+const original = computed(() => webUrlOf(contentSourceLink.value?.url ?? listed.value?.url));
 /** Why the original cannot be opened, when it cannot. */
 const unavailable = computed(() => (gone.value ? 'Removed from the source' : 'No link to the original'));
 const timestamps = computed(() => {
-  const link = postSourceLink.value;
+  const link = contentSourceLink.value;
   return [
     {
       key: PostTimestampKey.Published,
@@ -134,7 +134,7 @@ const images = computed(() => {
   const urls = originals.length
     ? originals.map((url, index) => {
         const copy = stored[index];
-        return copy?.startsWith(`/api/post-sources/${props.postSourceId}/assets/`) ? copy : url;
+        return copy?.startsWith(`/api/content-sources/${props.contentSourceId}/assets/`) ? copy : url;
       })
     : stored;
   return urls.map(imageSrcOf).filter((url): url is string => !!url);
@@ -157,7 +157,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Post">
     <BackLink
-      :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Posts }"
+      :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts }"
       :label="`Posts of ${source?.name ?? 'the source'}`"
     />
 
@@ -183,7 +183,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
         <div class="flex flex-wrap items-center gap-2">
           <Button v-if="isProcessed" as-child :variant="ButtonVariant.Outline">
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: props.postSourceId, processed: props.postId }"
+              :to="{ kind: PlaceKind.Source, id: props.contentSourceId, processed: props.postId }"
               v-bind="{ 'data-processed-link': '' }"
             >
               <Icon :icon="Sparkles" :size="14" />
@@ -223,14 +223,14 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             <p v-for="line in place" :key="line" class="mt-2 break-words text-sm text-muted-foreground">{{ line }}</p>
           </section>
           <section
-            v-if="postSourceLink?.externalKey || timestamps.length || flags.length"
+            v-if="contentSourceLink?.externalKey || timestamps.length || flags.length"
             aria-label="Capture"
             class="min-w-0 rounded-2xl border border-border bg-card p-5"
           >
             <h2 class="text-lg font-semibold">Capture</h2>
-            <dl v-if="postSourceLink?.externalKey" class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-sm">
+            <dl v-if="contentSourceLink?.externalKey" class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-sm">
               <dt class="text-muted-foreground">Original post ID</dt>
-              <dd class="break-words font-semibold">{{ postSourceLink.externalKey }}</dd>
+              <dd class="break-words font-semibold">{{ contentSourceLink.externalKey }}</dd>
             </dl>
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.key">

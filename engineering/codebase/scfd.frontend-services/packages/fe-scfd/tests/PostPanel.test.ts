@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole, PostDetails } from '../src/admin/scfdConsole/ScfdConsole';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
-import type { ListingProjection, PostModel, PostSourceProcessedPostDetailsModel } from '../src/contracts';
+import type { ListingProjection, PostModel, ContentSourceProcessedPostDetailsModel } from '../src/contracts';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
 
 /** The session members the post page reads; a new one it reads must be added here. */
@@ -14,8 +14,8 @@ type PostSession = Pick<
   | 'capabilities'
   | 'canReadProcessed'
   | 'readPost'
-  | 'queryPostSourcePosts'
-  | 'readPostSourceProcessedPost'
+  | 'queryContentSourcePosts'
+  | 'readContentSourceProcessedPost'
 >;
 
 let session: PostSession;
@@ -56,14 +56,14 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
     capabilities: shallowRef({}),
     canReadProcessed: computed(() => true),
     readPost: async () => ResultExtensions.ok(details),
-    queryPostSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
-    readPostSourceProcessedPost: async () =>
+    queryContentSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
+    readContentSourceProcessedPost: async () =>
       processed
-        ? ResultExtensions.ok({} as PostSourceProcessedPostDetailsModel)
+        ? ResultExtensions.ok({} as ContentSourceProcessedPostDetailsModel)
         : ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 404 }))),
   } satisfies PostSession;
   const wrapper = mount(PostPanel, {
-    props: { postSourceId: 'olx', postId: 'post-1' },
+    props: { contentSourceId: 'olx', postId: 'post-1' },
     global: { stubs: { ConsoleLink: { template: '<a><slot /></a>' } } },
   });
   wrappers.push(wrapper);

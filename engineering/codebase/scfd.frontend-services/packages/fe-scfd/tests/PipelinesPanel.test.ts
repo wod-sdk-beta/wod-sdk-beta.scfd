@@ -25,7 +25,7 @@ const LinkStub = defineComponent({
 type ReadState = 'loading' | 'ready' | 'unavailable' | 'stale';
 
 const pipelineOf = (id: string, fields: Partial<PipelineModel> = {}): PipelineModel =>
-  ({ id, postSourceId: 'afisha', status: 'active', schedules: [], ...fields }) as PipelineModel;
+  ({ id, contentSourceId: 'afisha', status: 'active', schedules: [], ...fields }) as PipelineModel;
 let runIds = 0;
 const runOf = (pipelineId: string, fields: Partial<RunModel>): RunModel =>
   ({

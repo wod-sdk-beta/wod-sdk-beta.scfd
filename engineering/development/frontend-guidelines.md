@@ -19,7 +19,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   latency, tokens and prompt version.
   The processed post page (`/sources/{id}/processed/{postId}`) puts the original title and the post's dates above the
   page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
-  and links sit in a side column. The tab labels carry no count (`PostSourcePanel`) and a pill first in the filter row
+  and links sit in a side column. The tab labels carry no count (`ContentSourcePanel`) and a pill first in the filter row
   reads the match count (`12 of 88`) only while a search or filter narrows; hosted pages join as consumers forward to them. On screen it says source, publisher, section, collection and
   subscriber, never host lane, tenant or scope names; a stage's pipeline goes by its initials (`PPC`,
   `PFC`, `PCP`) in compact places and by its full name in headings and sentences (`product/glossary.md` § Stages). It
@@ -28,7 +28,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `pageLimit` or `itemLimit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
-- The Overview's activity grid (`PostSourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
+- The Overview's activity grid (`ContentSourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
   else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
   toneless day draws empty). A day opens Runs at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
@@ -101,7 +101,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - `AppLayout` trail: `Page › publisher › source › tab › post`, the last the current page. The page is the first crumb on
   every page, never its sidebar section. The publisher leads with its glyph and is left out for a source with no
   publisher or an unknown one; the source leads with its type glyph and carries the type's label, or its name where
-  `postSourceCrumbOf` says so. The phone's short trail reuses these crumbs.
+  `contentSourceCrumbOf` says so. The phone's short trail reuses these crumbs.
 - `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, the earlier ones trimming first and keeping
   their glyph; otherwise the page's one plain title. A source's page or tab shows its publisher (when it has one) and the
   source, each with its glyph, never the page root or a tab; a post shows the source, linked, then the post's title; any
@@ -167,28 +167,28 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - A Post FollowUp Capture stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind
   sets minutes, at least 5. The gap between requests and the parallel fetches pace a host every tenant shares, so only
   an operator edits them and a tenant's save sends the stored ones, never dropping them (`PipelineStageSettings`).
-- `AvailablePostSources` (Collect › Available) lists the registered sources this instance has not turned on -- never
+- `AvailableContentSources` (Collect › Available) lists the registered sources this instance has not turned on -- never
   turned on, or turned off -- under Events and Listings, as cards or rows, with search and **Turn on** on each. It reads
   the instance's catalog when it opens and again after every switch, never on the workspace refresh. The host owns the
   Cards | Rows choice and passes it as `view`. The filter bar is one strip: the search, then the filter summary --
   `3 of 12 sources`, the icon-only refresh that reads the catalog again, and clear, which empties the search.
-- `AvailablePostSourceItem` shows how the source is read, its name, whether it collects events or listings, its
+- `AvailableContentSourceItem` shows how the source is read, its name, whether it collects events or listings, its
   addresses and channels, and **Turn on**; an entry that was turned off adds the day it was and a link to each source it
   set up, whose posts and settings stay. Its pill is lowercase like every pill label; its heading keeps the capital
-  (`AvailablePostSourceWords`).
-- `PostPublisherSection` is a publisher's sources under a minimal separator -- its name, how many it shows and a fold
+  (`AvailableContentSourceWords`).
+- `ContentPublisherSection` is a publisher's sources under a minimal separator -- its name, how many it shows and a fold
   control, then a rule -- as a three-column grid of cards or one bordered list of rows. The publisher's figures live on
   its tile above, not here. With a lone `Other` section the separator goes too (`isBare`): the sources stand alone,
   never folded.
-- `PostPublisherTile` draws a publisher as Wheelhouse draws a workspace: its name and source count, its description,
+- `ContentPublisherTile` draws a publisher as Wheelhouse draws a workspace: its name and source count, its description,
   how its sources are read, one pill for what their last collections found and their 14-day chart. The whole card is
   one button that scrolls to the publisher's sources below; a publisher has no page of its own.
-- `PostPublishersDialog` lists the publishers whose channels or branches are sources, with how many sources each holds.
+- `ContentPublishersDialog` lists the publishers whose channels or branches are sources, with how many sources each holds.
   It is read-only: setup declares publishers and files each source under one.
-- `PostSourceCard` draws a source as Wheelhouse draws a product: how it is read, its name and state, one pill for the
+- `ContentSourceCard` draws a source as Wheelhouse draws a product: how it is read, its name and state, one pill for the
   last collection -- when it ran and what it found -- and the 14-day chart of new posts at the bottom right. The whole
   card opens the source through its name's stretched link.
-- `PostSourceAvatar` is a brand tile showing who publishes the source: a website shows its own favicon, then its
+- `ContentSourceAvatar` is a brand tile showing who publishes the source: a website shows its own favicon, then its
   publisher's; Telegram, Instagram and the rest show the publisher's brand favicon, as their own picture is the
   channel's. With no favicon to show -- no copy stored, or one that failed to load -- the tile shows the name's initial.
   The tile is `aria-hidden`, for the source's type is named elsewhere; its default slot draws an overlay over the tile,
@@ -196,7 +196,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
 
 ## Source page filters and activity
 
-- `PostSourceFilterBar` is shared by the Posts and Processed tabs and fed by each tab's query. Its row: search · `type`
+- `ContentSourceFilterBar` is shared by the Posts and Processed tabs and fed by each tab's query. Its row: search · `type`
   pills · the sort pills (Posted · Collected · Deleted) · the tab's `#actions` (Refresh) · FilterSummary. The summary's
   filters button opens the advanced panel under the row -- `section` pills, a `language` dropdown with pills inside,
   `availability` pills -- and applied advanced values show as removable pills. Clear empties the search and every
@@ -211,7 +211,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   at 1440 (a 1118px strip) five types take the dropdown.
 - Touch on the bar is iterated at desktop width only for now (`widths-automated.md` § iterate a redesign at desktop
   width); the touch pass runs once the design settles.
-- `PostSourceFilterPills` is a pill group for a filter bar, multi-value or single (the sort, or a list's one facet).
+- `ContentSourceFilterPills` is a pill group for a filter bar, multi-value or single (the sort, or a list's one facet).
   Each pill names its option, with its count when it has one; an option no item would match stays, dimmed, so the strip
   never reflows as counts change. An option without a count shows a small pulsing stand-in while `isCounting` says the
   counts are still on their way, so a list that has not loaded yet never reads as zero.
@@ -224,12 +224,12 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - Touch: the track grows to 44px like the fields beside it and the pills to 36px, so the inset stays 4px. Each pill's
   44px hit area reaches the track's edge, and `--coarse-hit-gap-x` (the 4px gap plus two 1px borders) keeps it off its
   neighbours'.
-- `PostSourceActivityGrid` draws the cells in `CalendarHeatmap`. Hovering or focusing a day shows its card, the date over
+- `ContentSourceActivityGrid` draws the cells in `CalendarHeatmap`. Hovering or focusing a day shows its card, the date over
   one line per figure; a click opens the Runs tab on that day. On a touch screen a tap shows the card, held open, and
   its Open button opens the day the same way. The grid scrolls sideways inside the card on a narrow screen and opens on
   the newest week; the key under it reads its fills from the SDK grid's own table. Without a summary it says why: still
   loading, a server that does not report one, or a failed read with a Retry that asks the Overview to read again.
-- `PostSourceActivityCells` makes a cell of every day of the window, oldest first: a day the summary omits is empty and
+- `ContentSourceActivityCells` makes a cell of every day of the window, oldest first: a day the summary omits is empty and
   named by its date alone, so every day reads the same way; a summary day outside the window or with a malformed date is
   left out. A cell's card is the date as the heading, then one line per figure (`ActivityCell`), and its label reads
   `28 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new`.
@@ -321,7 +321,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 
 ### Source page layout
 
-- `PostSourcePanel` is one source on its own page, as Wheelhouse opens a product: the header card over the Overview, Posts
+- `ContentSourcePanel` is one source on its own page, as Wheelhouse opens a product: the header card over the Overview, Posts
   (what the source gave), Processed (what the AI made of it, on a client that reads it), Runs and, for operators,
   Settings tabs. A tab label carries no count -- each tab counts in its own filter summary. Each tab is its own place,
   `/sources/{id}/{tab}`, so a change goes through the host app's router.
@@ -338,7 +338,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   so they hold exactly while the frame locks and the page column needs no measuring. Write the classes whole --
   Tailwind reads them from the built package.
 - The banner, the tabs and the filter bar are one sticky stack, spaced by `bannerCard.md` § Sticky stack spacing
-  (`PostSourceHeadStyles`). Root: a column 20px apart, which spaces the head from the body and, on a phone where the
+  (`ContentSourceHeadStyles`). Root: a column 20px apart, which spaces the head from the body and, on a phone where the
   head's box dissolves, the banner from the tab row; the page (the tabs' root around the layout) takes the height the
   layout's column leaves it, so the layout can fill it.
 - Tab row: in the locked head from tablets up, sticking on its own on the page background on a phone. It ends at the
@@ -358,16 +358,16 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   controls inside its own fill, so the gap is the same at rest and stuck; its margin cancels the tab column's 16px gap.
   It is a size container (`@container`), so its summary reads `12 / 88` once the bar is under 300px wide.
 - The `N new` pill sticks under the open tab's filter bar (under the tab row too on a phone); its sticky `top` is
-  important, as it overrides the pill's own `top-2`. `PostSourcePanel` measures the drawn heights of the tab row and the
+  important, as it overrides the pill's own `top-2`. `ContentSourcePanel` measures the drawn heights of the tab row and the
   open tab's filter bar into variables for them; a part with no box measures 0 and sets no variable.
-- `PostSourceStickySpacing` reads the stack's spacing from the classes the way Tailwind applies them: a step is 4px;
+- `ContentSourceStickySpacing` reads the stack's spacing from the classes the way Tailwind applies them: a step is 4px;
   `phone:` overrides the base on a phone (375px wide); `not-phone:`, `desktop:` and `in-data-page-locked:` apply on a
   desktop (1280px wide, page locked). `names` lists the utilities that set a side, most specific first (`pt`, `py`,
   `p`): an applying variant beats the base, a specific name a general one.
 
 ### Source header
 
-- `PostSourceHeader` names the source above its tabs in one compact strip at every width: a 40px `PostSourceAvatar`, the
+- `ContentSourceHeader` names the source above its tabs in one compact strip at every width: a 40px `ContentSourceAvatar`, the
   name trimmed to one line (its `title` holds the full name) with the state as words under it, the 7-day trend, the
   last collection as read-only text and the run control, a toggle-shaped `KnobButton`, each with a tooltip. It has no
   type or publisher pill and no type watermark: the breadcrumb shows the type's icon and names the publisher, and screen
@@ -403,7 +403,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - Starting spins the knob, then moves it to the end with a stop square by "running" ("queued" while every run waits); a
   press there stops every run of the source and the knob slides back. The runs it holds are the source's queued and
   running ones, each with its status: those loaded for its sections, and its last collection while
-  that is active and the loaded runs do not hold it (`stopPostSourceRuns`, § Console session).
+  that is active and the loaded runs do not hold it (`stopContentSourceRuns`, § Console session).
 - A change the server refuses is shown on the control, announced, and never as a notice: a refused start turns the run control red,
   "couldn't start", until the next press tries again; a refused stop keeps the knob at the end, red with an alert,
   "couldn't stop", for 4 seconds. Only a started run that later fails is reported, by the session.
@@ -413,7 +413,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 
 ### Sources gallery and words
 
-- `PostSourcesGallery` is the Sources page built as Wheelhouse's Products page (tiles, sections and the rest in
+- `ContentSourcesGallery` is the Sources page built as Wheelhouse's Products page (tiles, sections and the rest in
   § Console panels). Search and the state filters narrow both the tiles and the sections; a narrowed page keeps only the
   publishers with a match. Sources of no publisher come last, under `Other`; a page with a single named publisher
   keeps its heading above the sources.
@@ -422,13 +422,13 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   keeps its full width), then Publishers and the filter summary -- `12 of 40 sources`, the icon-only refresh, and
   clear, which empties the search, the state and `Active only`. The summary gives its compact actions separate 36 × 44px
   touch targets.
-- `PostSourceIcon` is never a tab stop: its glyph is read-only, a 13px target a finger cannot hit, often inside a link.
+- `ContentSourceIcon` is never a tab stop: its glyph is read-only, a 13px target a finger cannot hit, often inside a link.
   A screen reader gets its `sr-only` label and a mouse the tooltip.
 - `SomIcon` draws the Uzbek so'm, which has no Unicode currency sign and no Lucide glyph: an S crossed by one horizontal
   bar, unlike the dollar's vertical stroke. It sits on Lucide's 24-unit grid with its stroke, beside `DollarSign`,
   `Euro` and `RussianRuble`, and takes the icon adapter shape (a numeric `size` plus SVG attributes), so the SDK `Icon`
   decides whether it is decorative or labelled.
-- `PostSourceWords` is the one place the Sources area's words are made; every engine term is turned into the screen
+- `ContentSourceWords` is the one place the Sources area's words are made; every engine term is turned into the screen
   vocabulary there (§ Workspace) before it reaches the screen.
 - An attention row's fact is one problem in one line, without its section, which heads the row's group: `Post Preview
   Capture failed · rate limited`, `Post FollowUp Capture backlog · 12 queued · 3 failed`, `3 failures in a row`,
@@ -460,18 +460,18 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 
 ### Source tabs
 
-- `PostSourceOverviewTab` answers "is this source healthy, and does it need me?". From 64rem it is a main column
+- `ContentSourceOverviewTab` answers "is this source healthy, and does it need me?". From 64rem it is a main column
   (Categories, then Activity) beside a 22rem side column holding Attention, as the post page is; narrower, one column,
   Attention first. Each section's stages now and next live on the Pipelines tab.
-- Attention (`PostSourceSummary`) lists only the problems that need action, each with the tab that owns it, or one muted
+- Attention (`ContentSourceSummary`) lists only the problems that need action, each with the tab that owns it, or one muted
   line when nothing does. The source-wide rows come first, with no heading: the worker, the host's pause and refusal,
   the runs needing attention and any row without a section. Then one group per section, its label once as the heading
   and its rows without it. Groups go worst severity first, then newest first, rows within a group the same; the
   worker-off row leads the warnings since it holds every queued run back, and ties keep the server's order.
 - The Overview reads its summary only while the tab is open, and again whenever a section's last run changes
   (§ Source tab data).
-- `PostSourcePostsTab` is the raw view: only what the source gave and its reader mapped, no AI tag or extraction -- those
-  show on Processed. It is rows or cards under the shared `PostSourceFilterBar`; the pool keeps posts of every kind and
+- `ContentSourcePostsTab` is the raw view: only what the source gave and its reader mapped, no AI tag or extraction -- those
+  show on Processed. It is rows or cards under the shared `ContentSourceFilterBar`; the pool keeps posts of every kind and
   a subscriber receives only its matches. A post opens on its own page with its facts and revisions; revisions never
   show in the list.
 - A card drops a pill a single-value filter, or the source's one language, already states. It is filled edge to edge by
@@ -485,11 +485,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - Touch on Posts: a finger has no hover, so under `(hover: none)` a card's image arrows and photo dots show at rest
   (`data-touch-change="reveal"`, opacity only); the arrows keep their 32px look and reach 44px through
   `CoarseHitArea`. Everything else looks as under a mouse at the same width.
-- `PostSourceProcessedTab` is what the AI passes made of the posts, one card per tagged post under the same filter bar;
+- `ContentSourceProcessedTab` is what the AI passes made of the posts, one card per tagged post under the same filter bar;
   its summary counts the matches against every processed post. Pages load through `useLoadMore`, 30 to 90 cards at a
   time: the first page ends in `Show more`, and once pressed the grid loads on by scroll. The tab reads again when it
   opens and when the browser tab regains focus; it never polls.
-- `PostSourceRunsTab` lists a source's runs, newest first: when (the tooltip adds how long it took), which section with
+- `ContentSourceRunsTab` lists a source's runs, newest first: when (the tooltip adds how long it took), which section with
   its stage's pipeline under it by initials, how it ended as a toned pill, and what it found by its stage -- pages and
   found posts for Post Preview Capture, captured or processed and unchanged items for the others -- with failed items in
   red and why it stopped; a failure's kind is a small label and its message its own sentence. A waiting or working run
@@ -509,7 +509,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table's 48px rows leave room for the full
   44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never grow
   taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
-- `PostSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
+- `ContentSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
   is collected and checked for changes, where it stops), how the source is read (on or off and its model processing mode
   as text, its pace, and the pause, failures in a row and last refusal that hold it back), and its publisher and name as
   text.
@@ -520,19 +520,19 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   the post page lays out its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding
   step, and the panel's own padding insets the first and last columns. Keep `relative` on the head that turns sr-only on
   narrow panes: unanchored, it sits against the page root and makes the whole document scroll.
-- `PostSourceSections` uses section metadata only on a runtime that enforces its path. A label the adapter lists more
+- `ContentSourceSections` uses section metadata only on a runtime that enforces its path. A label the adapter lists more
   than once, such as the same page in two languages, reads with its language (`Fashion · Russian`), so no two sections
   look alike.
-- `PostSourceProfilePipelines` runs and bounds the current source's saved publisher pipelines without creating
+- `ContentSourceProfilePipelines` runs and bounds the current source's saved publisher pipelines without creating
   schedules. On its own it is a content card; with `isFlat` it sits in a panel that already is one, so no card nests in
   a card.
-- `PostSourceImagePolicyPanel` configures the sizes the media worker generates for newly collected post photos and
+- `ContentSourceImagePolicyPanel` configures the sizes the media worker generates for newly collected post photos and
   posters: each size an outlined tile with its plain name and its code (`s1`…`s5`) as small muted text beside it; a
   failed load offers **Retry**.
 
 ### Source tab data
 
-- `UsePostSourcePostPages` reads a source's posts through `useLoadMore`: the search (250 ms debounce), the general
+- `UseContentSourcePostPages` reads a source's posts through `useLoadMore`: the search (250 ms debounce), the general
   multi-value filters and the sort select the collection, and a change resets it. Browsing is remembered per source
   when a post or another tab opens and comes back on return; the head refreshes on that return, on tab focus and when
   the source's last collection changes -- never on a timer.
@@ -542,14 +542,14 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   section's last run of any kind, so a finished Post Content Processing run refreshes the Processed tab too -- and the
   Overview's summary (§ Source tabs). The section key is one string, since a new array on each overview poll would
   fire every time.
-- `UsePostSourceFilterAddress` keeps the filter bar in the address as Ocharo's `bindAddressFilters` does (keys in
+- `UseContentSourceFilterAddress` keeps the filter bar in the address as Ocharo's `bindAddressFilters` does (keys in
   § Source page filters and activity). On mount an address holding any of them wins (a shared link); otherwise the
   bar's state -- a source's remembered browsing -- is written to it. A choice is written at once, replacing the entry so
   the back button does not step through each click; the address changing (back, a link) is read back. Each side acts
   only when the other differs, so a write never reads itself back. With the host's Vue Router it goes through the
   router, without one through `history.replaceState` and `popstate`. Leaving the page removes the owned keys, so a
   sibling tab does not inherit them.
-- `UsePostSourceImages` resolves only private source-asset paths through the authenticated client; public images keep
+- `UseContentSourceImages` resolves only private source-asset paths through the authenticated client; public images keep
   their URLs. Its object URLs belong to the view and are revoked when its images, client or lifetime changes.
 - `UseScrollEdges` tracks whether a horizontally scrolling element has more to scroll to on its left and right, for
   edge cues. It re-reads on scroll, when the element or one of its children changes size, when children come or go, and
@@ -603,9 +603,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - A mutation runs one at a time -- repeat clicks cannot issue duplicate requests -- and resolves `true` on success.
   `quiet` sends no success or failure notice, so the caller shows the outcome inline; a `success` function words the
   notice from the answer and sends none when it returns nothing.
-- `setCatalogPostSourceTurnedOn` turns a catalog entry on or off for the instance: a `new` entry is set up first, so a
+- `setCatalogContentSourceTurnedOn` turns a catalog entry on or off for the instance: a `new` entry is set up first, so a
   failure keeps the entry as it was; `name` words the notice when the catalog is not loaded.
-- `stopPostSourceRuns` cancels each queued or running run of a source's sections, one after another, as one action --
+- `stopContentSourceRuns` cancels each queued or running run of a source's sections, one after another, as one action --
   the loaded runs of its pipelines, and its last collection while that is active and not among them -- and resolves
   `true` once all stopped. `collectNow` queues the configured entry stage for each enabled section, including legacy
   capture.
@@ -627,7 +627,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   right to manage sections, while any change is pending, or while the source cannot be read; one this server's reader
   cannot start takes none either. A category its stages collect is on while its pipeline runs, and a tap pauses or
   resumes that pipeline, its stages kept.
-- `UsePostSourceSectionRows` lists a source's sections as Settings and the Overview's Categories both do: every section
+- `UseContentSourceSectionRows` lists a source's sections as Settings and the Overview's Categories both do: every section
   the adapter lists, each with the pipeline that collects it, then any pipeline of the source that matches no listed
   section. Its `toggle` turns collecting on or off through the session and resolves `true` when saved; a section its
   stages collect turns off and on by pausing and resuming its pipeline.
@@ -672,7 +672,7 @@ them away and drops the demo client and its data.
 - Seed: twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; only Afisha.uz is
   collected. A thirteenth, Kultura.uz, belongs to a catalog entry the instance turned off, so the Sources page leaves it
   out. Registered sources the instance never turned on: three publishers of events and two listing sites.
-- `DemoPostSource.history` is the new posts on each of the 13 days before today, oldest first. `pastNewPosts` holds the
+- `DemoContentSource.history` is the new posts on each of the 13 days before today, oldest first. `pastNewPosts` holds the
   new posts per UTC day the demo keeps no post for, by source -- each `history` and caex.uz's earlier weeks -- so the
   Overview's activity grid has a history.
 - caex.uz's Calendar spans 22 earlier weeks, from 9 days back so its last week stays healthy: Post Preview Capture runs
@@ -686,7 +686,7 @@ them away and drops the demo client and its data.
   stored next time stands in for a scheduler that has not caught up; it comes due at that time, else rolled forward from
   its newest run by its interval.
 - `DemoDetailsKinds` (`capture`, `postFollowUpCapture`) mirrors the service's
-  `PostSourceCollectionSelection.DetailsKinds`: only those runs cover a source's posts, so a source's last collection
+  `ContentSourceCollectionSelection.DetailsKinds`: only those runs cover a source's posts, so a source's last collection
   is the newest of them. Discovery pages through the listing without the details, and processing works on stored posts.
 - `backlog` is the found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts
   them: queued (`pending`) and `failed` apart; a section with no backlog has none waiting. The summary's backlog item

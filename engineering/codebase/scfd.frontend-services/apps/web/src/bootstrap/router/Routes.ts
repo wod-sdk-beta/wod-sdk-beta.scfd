@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { createAppRouter, lazyPage, lazyRoute, RouterHistoryMode, type RouteConfig } from '@wod-sdk-beta/fe/router';
-import { PipelineTab, PostSourceTab } from '@wod-sdk-beta/fe-scfd/admin';
+import { PipelineTab, ContentSourceTab } from '@wod-sdk-beta/fe-scfd/admin';
 import { PipelineStageKind } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleSession from '../ConsoleSession.vue';
@@ -8,7 +8,7 @@ import ConsoleSession from '../ConsoleSession.vue';
 /** The path segment of the pipelines page. @internal */
 const PipelinesPath = 'pipelines';
 
-/** A hash that names a post publisher. @internal */
+/** A hash that names a content publisher. @internal */
 const PublisherHash = /^#publisher-(.+)$/;
 
 /** The publisher a `#publisher-{id}` hash names, or nothing. @internal */
@@ -18,17 +18,17 @@ function publisherOfHash(route: RouteLocationNormalizedLoaded) {
 }
 
 /** One source's page on a tab: its own path, its props from the route; Runs takes its `?day=` too. @internal */
-function postSourceTab(path: string, id: RouteName, title: string, tab: PostSourceTab) {
+function contentSourceTab(path: string, id: RouteName, title: string, tab: ContentSourceTab) {
   return {
     path,
     id,
     handle: { title },
     lazy: lazyPage(
-      () => import('../../presentation/console/pages/PostSourcePage.vue'),
+      () => import('../../presentation/console/pages/ContentSourcePage.vue'),
       (route) => ({
-        postSourceId: String(route.params['id'] ?? ''),
+        contentSourceId: String(route.params['id'] ?? ''),
         tab,
-        ...(tab === PostSourceTab.Runs && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
+        ...(tab === ContentSourceTab.Runs && typeof route.query['day'] === 'string' ? { day: route.query['day'] } : {}),
       }),
     ),
   };
@@ -74,11 +74,11 @@ export const routes: RouteConfig = [
         path: 'sources',
         id: RouteName.Sources,
         handle: {
-          title: 'Post sources',
+          title: 'Content sources',
           description: 'The sources we can read, by publisher. Open one for its sections and posts.',
         },
         lazy: lazyPage(
-          () => import('../../presentation/console/pages/PostSourcesPage.vue'),
+          () => import('../../presentation/console/pages/ContentSourcesPage.vue'),
           (route) => ({ focusPublisher: publisherOfHash(route) }),
         ),
       },
@@ -91,40 +91,59 @@ export const routes: RouteConfig = [
         },
         lazy: lazyRoute(() => import('../../presentation/console/pages/AvailablePage.vue')),
       },
-      postSourceTab('sources/:id', RouteName.Source, 'Source', PostSourceTab.Overview),
-      postSourceTab('sources/:id/posts', RouteName.PostSourcePosts, 'Posts', PostSourceTab.Posts),
-      postSourceTab('sources/:id/processed', RouteName.PostSourceProcessed, 'Processed', PostSourceTab.Processed),
+      contentSourceTab('sources/:id', RouteName.Source, 'Source', ContentSourceTab.Overview),
+      contentSourceTab('sources/:id/posts', RouteName.ContentSourcePosts, 'Posts', ContentSourceTab.Posts),
+      contentSourceTab(
+        'sources/:id/processed',
+        RouteName.ContentSourceProcessed,
+        'Processed',
+        ContentSourceTab.Processed,
+      ),
       {
         path: 'sources/:id/processed/:postId',
-        id: RouteName.PostSourceProcessedPost,
+        id: RouteName.ContentSourceProcessedPost,
         handle: { title: 'Processed post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/ProcessedPostPage.vue'),
-          (route) => ({ postSourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
+          (route) => ({
+            contentSourceId: String(route.params['id'] ?? ''),
+            postId: String(route.params['postId'] ?? ''),
+          }),
         ),
       },
       {
         path: 'sources/:id/posts/:postId',
-        id: RouteName.PostSourcePost,
+        id: RouteName.ContentSourcePost,
         handle: { title: 'Post' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/PostPage.vue'),
-          (route) => ({ postSourceId: String(route.params['id'] ?? ''), postId: String(route.params['postId'] ?? '') }),
+          (route) => ({
+            contentSourceId: String(route.params['id'] ?? ''),
+            postId: String(route.params['postId'] ?? ''),
+          }),
         ),
       },
-      postSourceTab('sources/:id/runs', RouteName.PostSourceRuns, 'Runs', PostSourceTab.Runs),
-      { path: 'sources/:id/activity', redirect: { name: RouteName.PostSourceRuns } },
-      postSourceTab('sources/:id/pipelines', RouteName.PostSourcePipelines, 'Pipelines', PostSourceTab.Pipelines),
+      contentSourceTab('sources/:id/runs', RouteName.ContentSourceRuns, 'Runs', ContentSourceTab.Runs),
+      { path: 'sources/:id/activity', redirect: { name: RouteName.ContentSourceRuns } },
+      contentSourceTab(
+        'sources/:id/pipelines',
+        RouteName.ContentSourcePipelines,
+        'Pipelines',
+        ContentSourceTab.Pipelines,
+      ),
       {
         path: 'sources/:id/pipelines/:runId',
-        id: RouteName.PostSourceRun,
+        id: RouteName.ContentSourceRun,
         handle: { title: 'Run audit' },
         lazy: lazyPage(
           () => import('../../presentation/console/pages/RunPage.vue'),
-          (route) => ({ postSourceId: String(route.params['id'] ?? ''), runId: String(route.params['runId'] ?? '') }),
+          (route) => ({
+            contentSourceId: String(route.params['id'] ?? ''),
+            runId: String(route.params['runId'] ?? ''),
+          }),
         ),
       },
-      postSourceTab('sources/:id/settings', RouteName.PostSourceSettings, 'Settings', PostSourceTab.Settings),
+      contentSourceTab('sources/:id/settings', RouteName.ContentSourceSettings, 'Settings', ContentSourceTab.Settings),
       {
         path: PipelinesPath,
         id: RouteName.Pipelines,

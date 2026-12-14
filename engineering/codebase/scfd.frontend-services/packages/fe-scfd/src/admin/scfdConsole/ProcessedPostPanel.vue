@@ -7,8 +7,8 @@ import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import {
-  type PostSourcePostModel,
-  type PostSourceProcessedPostDetailsModel,
+  type ContentSourcePostModel,
+  type ContentSourceProcessedPostDetailsModel,
   PostStatus,
   ExtractionStatus,
   ExtractionUseCaseType,
@@ -27,29 +27,29 @@ import { useScfdConsole } from './ScfdConsole';
 
 import { certaintyTone, subjectTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
 
-import { languageName, UndeterminedLanguage } from './PostSourceSections';
+import { languageName, UndeterminedLanguage } from './ContentSourceSections';
 
-import { webUrlOf } from './PostSourceWords';
+import { webUrlOf } from './ContentSourceWords';
 import { ReadState } from './ReadState';
 
 import { Glyph } from './PostGlyphs';
 
 import { PlaceKind } from './PlaceKind';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 
 /** One post as the AI passes read it, in full: tags, extraction, each processing pass and the links to the post. */
 defineOptions({ name: 'ProcessedPostPanel' });
-const props = defineProps<{ postSourceId: string; postId: string }>();
+const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
-const source = computed(() => session.overviewOf(props.postSourceId));
-const headerPostSource = computed(
-  () => source.value ?? { postSourceId: props.postSourceId, platformInstanceType: PlatformInstanceType.Other },
+const source = computed(() => session.overviewOf(props.contentSourceId));
+const headerContentSource = computed(
+  () => source.value ?? { contentSourceId: props.contentSourceId, platformInstanceType: PlatformInstanceType.Other },
 );
-const details = shallowRef<PostSourceProcessedPostDetailsModel>();
-const captured = shallowRef<PostSourcePostModel>();
+const details = shallowRef<ContentSourceProcessedPostDetailsModel>();
+const captured = shallowRef<ContentSourcePostModel>();
 const state = shallowRef<ReadState>(ReadState.Loading);
 let read: AbortController | null = null;
 
@@ -61,10 +61,10 @@ async function load() {
   details.value = undefined;
   captured.value = undefined;
   session.pageTitle.value = undefined;
-  const { postSourceId, postId } = props;
+  const { contentSourceId, postId } = props;
   const [result, posts] = await Promise.all([
-    session.readPostSourceProcessedPost(postSourceId, postId, controller.signal),
-    session.queryPostSourcePosts(postSourceId, { postId, limit: 1 }, controller.signal),
+    session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal),
+    session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
   ]);
   if (controller.signal.aborted) return;
   state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
@@ -74,7 +74,7 @@ async function load() {
     session.pageTitle.value = result.value.post.title;
   }
 }
-watch(() => [props.postSourceId, props.postId], load, { immediate: true });
+watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   session.pageTitle.value = undefined;
@@ -117,7 +117,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
 <template>
   <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Processed post">
     <BackLink
-      :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Processed }"
+      :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Processed }"
       :label="`Processed posts of ${source?.name ?? 'the source'}`"
     />
 
@@ -163,7 +163,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         <template #actions>
           <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
           <ConsoleLink
-            :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Posts, post: props.postId }"
+            :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts, post: props.postId }"
             class="text-sm text-primary hover:underline"
           >
             Open the post
@@ -180,7 +180,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         aria-label="Post header"
         role="group"
       >
-        <ProcessedPostHeader :source="headerPostSource" :post="post" :image-urls="imageUrls" />
+        <ProcessedPostHeader :source="headerContentSource" :post="post" :image-urls="imageUrls" />
       </div>
 
       <div
@@ -264,7 +264,12 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           <h2 class="text-lg font-semibold">Links</h2>
           <div class="mt-3 flex flex-wrap items-center gap-3">
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Posts, post: props.postId }"
+              :to="{
+                kind: PlaceKind.Source,
+                id: props.contentSourceId,
+                tab: ContentSourceTab.Posts,
+                post: props.postId,
+              }"
               :class="LinkClass"
             >
               Open post
@@ -365,7 +370,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         </section>
 
         <ProcessingPasses
-          :post-source-id="props.postSourceId"
+          :content-source-id="props.contentSourceId"
           :post-id="props.postId"
           :passes="details?.passes ?? []"
         />

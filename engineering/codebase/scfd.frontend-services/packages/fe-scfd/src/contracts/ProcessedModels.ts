@@ -1,7 +1,7 @@
 import type { SubjectRoleType } from './SubjectModels';
 import type { PostStatus } from './EngineModels';
 import type { ListingSpaceSummary } from './ListingModels';
-import type { PostSourceFilteredPage, PostSourcePostQuery } from './PostSourcePostQuery';
+import type { ContentSourceFilteredPage, ContentSourcePostQuery } from './ContentSourcePostQuery';
 import type { PostType } from './WireVocabularies';
 import {
   type AiFailureReasonType,
@@ -152,8 +152,8 @@ export interface ProcessedExtractionModel {
   readonly answer: ProcessedAnswerModel;
 }
 
-/** Mirrors `PostSourceProcessedPostModel`: one post with what the AI passes made of it. */
-export interface PostSourceProcessedPostModel {
+/** Mirrors `ContentSourceProcessedPostModel`: one post with what the AI passes made of it. */
+export interface ContentSourceProcessedPostModel {
   readonly postId: string;
   readonly title: string;
   readonly url?: string;
@@ -225,21 +225,21 @@ export interface ProcessedAttemptModel {
   readonly outputTokens: number;
 }
 
-/** Mirrors `PostSourceProcessedPostDetailsModel`: one processed post opened in full. */
-export interface PostSourceProcessedPostDetailsModel {
+/** Mirrors `ContentSourceProcessedPostDetailsModel`: one processed post opened in full. */
+export interface ContentSourceProcessedPostDetailsModel {
   /** The post exactly as the processed list reads it: every tag, the unsure flags. */
-  readonly post: PostSourceProcessedPostModel;
+  readonly post: ContentSourceProcessedPostModel;
   /** The quotes behind the extraction's fields; empty without an extraction. */
   readonly evidence: readonly ProcessedEvidenceModel[];
   /** Each AI pass the post carries, the tags pass first. */
   readonly passes: readonly ProcessedPassModel[];
 }
 
-/** Mirrors `PostSourceProcessedQuery`: the posts query's shape, without its one-post narrowing. */
-export type PostSourceProcessedQuery = Omit<PostSourcePostQuery, 'postId'>;
+/** Mirrors `ContentSourceProcessedQuery`: the posts query's shape, without its one-post narrowing. */
+export type ContentSourceProcessedQuery = Omit<ContentSourcePostQuery, 'postId'>;
 
-/** Mirrors `PostSourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */
-export type PostSourceProcessedPage = PostSourceFilteredPage<PostSourceProcessedPostModel>;
+/** Mirrors `ContentSourceProcessedPage`: `matched` counts the search and filters, `total` every processed post. */
+export type ContentSourceProcessedPage = ContentSourceFilteredPage<ContentSourceProcessedPostModel>;
 
 /** Mirrors the processed route's page sizes. */
-export const PostSourceProcessedLimits = { default: 30, max: 90 } as const;
+export const ContentSourceProcessedLimits = { default: 30, max: 90 } as const;

@@ -11,12 +11,12 @@ import { markAttrsOf, markLabel, shortRunId } from './ProcessedWords';
 
 import { processorOf } from './ProcessingPassWords';
 
-import { agoOf, dateTimeOf } from './PostSourceWords';
+import { agoOf, dateTimeOf } from './ContentSourceWords';
 import { Glyph } from './PostGlyphs';
 
 import { PlaceKind } from './PlaceKind';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 /** The boundary between a lower-case and an upper-case letter. @internal */
 const CamelCaseBoundary = /([a-z])([A-Z])/g;
@@ -26,7 +26,7 @@ const MaxValueDepth = 3;
 
 /** One capture processor's result for the post, in the AI passes' shape, its details folded into a block below. */
 defineOptions({ name: 'CaptureProcessingRow' });
-const props = defineProps<{ postSourceId: string; result: PostProcessingModel }>();
+const props = defineProps<{ contentSourceId: string; result: PostProcessingModel }>();
 
 const processor = computed(() => processorOf(props.result));
 const label = computed(() =>
@@ -143,7 +143,12 @@ const markLines = computed(() =>
           <dt class="text-muted-foreground">Run</dt>
           <dd class="font-semibold" :title="props.result.runId">
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: props.postSourceId, tab: PostSourceTab.Runs, run: props.result.runId }"
+              :to="{
+                kind: PlaceKind.Source,
+                id: props.contentSourceId,
+                tab: ContentSourceTab.Runs,
+                run: props.result.runId,
+              }"
               class="relative text-primary hover:underline"
               :class="CoarseHitArea.After"
             >

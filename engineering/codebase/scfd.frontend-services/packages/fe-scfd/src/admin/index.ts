@@ -12,7 +12,7 @@ export {
   type SectionScheduleUpdate,
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
-export type { PostSourceSection } from './scfdConsole/PostSourceSections';
+export type { ContentSourceSection } from './scfdConsole/ContentSourceSections';
 export {
   updatedWords,
   lastPostFollowUpCaptureText,
@@ -21,25 +21,25 @@ export {
   StateWords,
   GalleryView,
   ReadMethod,
-} from './scfdConsole/PostSourceWords';
-export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/PostPublishers';
+} from './scfdConsole/ContentSourceWords';
+export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/ContentPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
-export { platformInstanceTypeLabel } from './scfdConsole/PostSourcePresentation';
+export { platformInstanceTypeLabel } from './scfdConsole/ContentSourcePresentation';
 export { default as ScfdConsoleProvider } from './scfdConsole/ScfdConsoleProvider.vue';
-export { default as PostSourceImagePolicyPanel } from './scfdConsole/PostSourceImagePolicyPanel.vue';
+export { default as ContentSourceImagePolicyPanel } from './scfdConsole/ContentSourceImagePolicyPanel.vue';
 export { default as ScfdConnectPanel } from './scfdConsole/ScfdConnectPanel.vue';
 export { default as ConsoleNotices } from './scfdConsole/ConsoleNotices.vue';
 export { default as ConsoleLink } from './scfdConsole/ConsoleLink.vue';
-export { default as PostSourceIcon } from './scfdConsole/PostSourceIcon.vue';
+export { default as ContentSourceIcon } from './scfdConsole/ContentSourceIcon.vue';
 export { default as PillIcon } from './scfdConsole/PillIcon.vue';
 export { default as NewPostsBars } from './scfdConsole/NewPostsBars.vue';
-export { default as PostSourceActivityGrid } from './scfdConsole/PostSourceActivityGrid.vue';
+export { default as ContentSourceActivityGrid } from './scfdConsole/ContentSourceActivityGrid.vue';
 export { default as HomePanel } from './scfdConsole/HomePanel.vue';
-export { default as PostSourcesGallery } from './scfdConsole/PostSourcesGallery.vue';
-export type { PostSourcesGalleryState } from './scfdConsole/UsePostSourcesView';
-export { default as AvailablePostSources } from './scfdConsole/AvailablePostSources.vue';
-export { default as PostPublishersDialog } from './scfdConsole/PostPublishersDialog.vue';
-export { default as PostSourcePanel } from './scfdConsole/PostSourcePanel.vue';
+export { default as ContentSourcesGallery } from './scfdConsole/ContentSourcesGallery.vue';
+export type { ContentSourcesGalleryState } from './scfdConsole/UseContentSourcesView';
+export { default as AvailableContentSources } from './scfdConsole/AvailableContentSources.vue';
+export { default as ContentPublishersDialog } from './scfdConsole/ContentPublishersDialog.vue';
+export { default as ContentSourcePanel } from './scfdConsole/ContentSourcePanel.vue';
 export { default as RunAuditPanel } from './scfdConsole/RunAuditPanel.vue';
 export { default as PipelinesPanel } from './scfdConsole/PipelinesPanel.vue';
 export { default as PipelinePanel } from './scfdConsole/PipelinePanel.vue';
@@ -50,7 +50,7 @@ export { default as SubjectPanel } from './scfdConsole/SubjectPanel.vue';
 export { default as SubscribersPanel } from './scfdConsole/SubscribersPanel.vue';
 export { default as AccessPanel } from './scfdConsole/AccessPanel.vue';
 export { PipelineTab } from './scfdConsole/PipelineTab';
-export { PostSourceTab } from './scfdConsole/PostSourceTab';
-export { PostSourcesFilter } from './scfdConsole/PostSourcesFilter';
+export { ContentSourceTab } from './scfdConsole/ContentSourceTab';
+export { ContentSourcesFilter } from './scfdConsole/ContentSourcesFilter';
 export { PlaceKind } from './scfdConsole/PlaceKind';
 export { Glyph } from './scfdConsole/PostGlyphs';

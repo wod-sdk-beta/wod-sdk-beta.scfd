@@ -10,7 +10,7 @@ import {
   SubjectType,
 } from '../../contracts';
 
-import { eventDatesOf } from './PostSourceWords';
+import { eventDatesOf } from './ContentSourceWords';
 import { TimeFieldWidth } from './TimeUnits';
 
 /** Every dash. @internal */
@@ -77,11 +77,13 @@ export function occurrenceStatusWords(occurrence: Pick<OccurrenceModel, 'status'
 }
 
 /** A subject's counts in one line: `3 runs · 5 posts · 2 sources`. */
-export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'posts' | 'postSources'>) {
+export function countsText(subject: Pick<SubjectSummaryModel, 'occurrences' | 'posts' | 'contentSources'>) {
   const count = (value: number, word: string) => `${value} ${value === 1 ? word : `${word}s`}`;
-  return [count(subject.occurrences, 'run'), count(subject.posts, 'post'), count(subject.postSources, 'source')].join(
-    ' · ',
-  );
+  return [
+    count(subject.occurrences, 'run'),
+    count(subject.posts, 'post'),
+    count(subject.contentSources, 'source'),
+  ].join(' · ');
 }
 
 /** A post's role in words, with what an update changed: `update: dates, place`. */

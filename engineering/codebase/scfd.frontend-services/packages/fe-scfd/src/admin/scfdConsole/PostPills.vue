@@ -6,9 +6,9 @@ import { useScfdConsole } from './ScfdConsole';
 import { kindGlyphOf, readMethodGlyphOf, sectionGlyphOf, Glyph } from './PostGlyphs';
 import { PostLabel } from './PostLabels';
 import PostLanguagePill from './PostLanguagePill.vue';
-import { readMethodOf } from './PostSourceWords';
+import { readMethodOf } from './ContentSourceWords';
 import { PlatformInstanceType } from '../../contracts';
-import { UndeterminedLanguage } from './PostSourceSections';
+import { UndeterminedLanguage } from './ContentSourceSections';
 
 /** Post metadata pills for its source or section, language and removal state; a label with no text draws none. */
 defineOptions({ name: 'PostPills' });
@@ -60,7 +60,7 @@ const language = computed(() => {
   return shows(PostLabel.Language) && locale !== UndeterminedLanguage ? locale : undefined;
 });
 const removed = computed(() => props.removed && shows(PostLabel.Removed));
-const postSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.platformInstanceType)));
+const contentSourceGlyph = computed(() => readMethodGlyphOf(readMethodOf(props.platformInstanceType)));
 const tone = computed<InertPillVariant>(
   () => props.tone ?? (props.onImage ? InertPillVariant.Frost : InertPillVariant.Outline),
 );
@@ -78,13 +78,13 @@ const tone = computed<InertPillVariant>(
     </InertPill>
     <InertPill v-if="category" :variant="tone" is-shrinkable>
       <template #leading>
-        <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : postSourceGlyph" />
+        <PillIcon :name="props.publisherCategory ? sectionGlyphOf(category) : contentSourceGlyph" />
       </template>
       {{ category.toLowerCase() }}
     </InertPill>
     <PostLanguagePill v-if="language" :language="language" :variant="tone" :compact="props.compact" />
     <InertPill v-if="sourceLabel" :variant="tone" is-shrinkable>
-      <template #leading><PillIcon :name="postSourceGlyph" /></template>
+      <template #leading><PillIcon :name="contentSourceGlyph" /></template>
       {{ sourceLabel.toLowerCase() }}
     </InertPill>
     <InertPill v-if="removed" :variant="tone">

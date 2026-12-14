@@ -1,9 +1,9 @@
 import { Glyph } from '@wod-sdk-beta/fe-scfd/admin';
 import type { TrailItem } from './ConsoleCrumbs';
-import { PostSourceRoutes } from './ConsoleDestinations';
+import { ContentSourceRoutes } from './ConsoleDestinations';
 
 /** The index of the source crumb when a publisher crumb precedes it. @internal */
-const PublisherPostSourceCrumb = 2;
+const PublisherContentSourceCrumb = 2;
 
 /** What the phone trail rule reads from the current page. */
 export interface PhoneTitleInput {
@@ -23,9 +23,9 @@ export function phoneTrailOf(input: PhoneTitleInput): readonly TrailItem[] {
   const { crumbs } = input;
   if (crumbs.length === 0) return [];
   const isPost = PostRoutes.includes(input.routeName);
-  if (isPost || (PostSourceRoutes as readonly string[]).includes(input.routeName)) {
+  if (isPost || (ContentSourceRoutes as readonly string[]).includes(input.routeName)) {
     const publisher = crumbs[1]?.glyph === Glyph.Publisher ? crumbs[1] : undefined;
-    const source = crumbs[publisher ? PublisherPostSourceCrumb : 1];
+    const source = crumbs[publisher ? PublisherContentSourceCrumb : 1];
     if (source) {
       if (isPost) return [source, { label: input.postTitle || 'Post' }];
       return publisher ? [publisher, source] : [source];

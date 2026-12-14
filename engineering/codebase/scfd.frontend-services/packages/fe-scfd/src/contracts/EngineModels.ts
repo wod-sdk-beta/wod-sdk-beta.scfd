@@ -121,13 +121,13 @@ export interface PostDuplicateModel {
   readonly matchType: PostDuplicateMatchType;
   readonly similarity: number;
   /** The reference link's source, when the read knows it; a tenant's copy drops a source it may not see. */
-  readonly referencePostSourceId?: string;
+  readonly referenceContentSourceId?: string;
 }
 
 /** Mirrors one source view of a canonical post. */
 export interface PostLinkModel {
   readonly id: string;
-  readonly postSourceId: string;
+  readonly contentSourceId: string;
   readonly externalKey: string;
   readonly url: string;
   readonly status: LinkStatus;

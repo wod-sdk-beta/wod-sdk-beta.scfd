@@ -1,49 +1,49 @@
 import { createScfdClient, type ScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
 import {
-  type CatalogPostSourceHostModel,
-  type CatalogPostSourceKind,
-  type CatalogPostSourceModel,
+  type CatalogContentSourceHostModel,
+  type CatalogContentSourceKind,
+  type CatalogContentSourceModel,
   type PipelineModel,
   type PostModel,
   type PostRevisionModel,
   type RunModel,
   type ScheduleModel,
-  type PostSourceAttentionModel,
-  type PostSourceReadMethod,
+  type ContentSourceAttentionModel,
+  type ContentSourceReadMethod,
   type PlatformInstanceType,
-  type PostPublisherModel,
-  type PostSourceHealthModel,
-  type PostSourceImagePolicy,
-  type PostSourceImagePreset,
-  type PostSourceModel,
-  type PostSourceOverviewModel,
-  type PostSourcePostModel,
-  type PostSourcePostQuery,
-  type PostSourceSectionOverviewModel,
-  type PostSourceStageSummaryModel,
-  type PostSourceSummaryModel,
-  type PostSourceSummarySectionModel,
+  type ContentPublisherModel,
+  type ContentSourceHealthModel,
+  type ContentSourceImagePolicy,
+  type ContentSourceImagePreset,
+  type ContentSourceModel,
+  type ContentSourceOverviewModel,
+  type ContentSourcePostModel,
+  type ContentSourcePostQuery,
+  type ContentSourceSectionOverviewModel,
+  type ContentSourceStageSummaryModel,
+  type ContentSourceSummaryModel,
+  type ContentSourceSummarySectionModel,
   PostStatus,
   ScheduleModeType,
-  PostSourcePostSortType,
+  ContentSourcePostSortType,
   WorkType,
-  PostSourceStatus,
+  ContentSourceStatus,
   PipelineStatus,
   SubscriptionStatus,
-  CatalogPostSourceState,
+  CatalogContentSourceState,
   FetchOutcomeType,
   RunReasonType,
-  PostSourcePostFilterKey,
+  ContentSourcePostFilterKey,
   MentionKind,
   MediaType,
   PostType,
   RunStatus,
-  PostSourceReadinessType,
+  ContentSourceReadinessType,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import {
-  PostPublisherKeyMaxLength,
-  PostSourceRunLimits,
-  PostSourceScopeSchemaId,
+  ContentPublisherKeyMaxLength,
+  ContentSourceRunLimits,
+  ContentSourceScopeSchemaId,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import { demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
@@ -73,7 +73,7 @@ const SearchMaxLength = 200;
 const DefaultPageLimit = 30;
 
 /** The demo source posts read when the url names no limit (posts). @internal */
-const DefaultPostSourcePostsLimit = 200;
+const DefaultContentSourcePostsLimit = 200;
 
 /** The demo events read when the url names no limit (events). @internal */
 const DefaultEventsLimit = 50;
@@ -103,11 +103,11 @@ const NonWordRuns = /\W+/g;
 const CyrillicScript = /\p{Script=Cyrillic}/u;
 
 /** One synthetic source: its publisher, where and how it is read, its sections and its earlier daily posts. */
-interface DemoPostSource {
+interface DemoContentSource {
   readonly name: string;
   readonly platformInstanceType: PlatformInstanceType;
   readonly url: string;
-  readonly readMethod: PostSourceReadMethod;
+  readonly readMethod: ContentSourceReadMethod;
   readonly publisher: string;
   readonly sections: readonly { readonly label: string; readonly path: string }[];
   /** New posts on each of the 13 days before today, oldest first. */
@@ -115,7 +115,7 @@ interface DemoPostSource {
 }
 
 /** Twelve sources of seven publishers, all turned on, only Afisha.uz collected; Kultura.uz's entry is off. */
-const DemoPostSources: readonly DemoPostSource[] = [
+const DemoContentSources: readonly DemoContentSource[] = [
   {
     name: 'Afisha.uz',
     platformInstanceType: 'other',
@@ -234,7 +234,7 @@ const DemoPostSources: readonly DemoPostSource[] = [
 ];
 
 /** The catalog entry each publisher's sources belong to, and what the entry collects. */
-const DemoCatalogOf: Readonly<Record<string, { key: string; kind: CatalogPostSourceKind }>> = {
+const DemoCatalogOf: Readonly<Record<string, { key: string; kind: CatalogContentSourceKind }>> = {
   Afisha: { key: 'ocharo.afisha', kind: 'events' },
   Anons: { key: 'ocharo.anons', kind: 'events' },
   Uzexpocentre: { key: 'ocharo.uzexpocentre', kind: 'events' },
@@ -253,8 +253,8 @@ const DemoNewEntries: readonly {
   readonly key: string;
   readonly name: string;
   readonly description: string;
-  readonly type: CatalogPostSourceKind;
-  readonly hosts: readonly CatalogPostSourceHostModel[];
+  readonly type: CatalogContentSourceKind;
+  readonly hosts: readonly CatalogContentSourceHostModel[];
   readonly channels: number;
 }[] = [
   {
@@ -310,7 +310,7 @@ const demoKeyOf = (name: string): string =>
     .replace(/[\u0300-\u036f\u02bb\u02bc\u2018\u2019'`]/g, '')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, PostPublisherKeyMaxLength)
+    .slice(0, ContentPublisherKeyMaxLength)
     .replace(/_+$/, '');
 
 /** Numbers a seed publisher's key past the ones other publishers hold. */
@@ -333,7 +333,7 @@ const DemoPublishers: readonly { readonly name: string; readonly description: st
   { name: 'Kultura', description: 'Culture listings.' },
 ];
 
-/** The runs that capture post details, as the service's `PostSourceCollectionSelection.DetailsKinds`. */
+/** The runs that capture post details, as the service's `ContentSourceCollectionSelection.DetailsKinds`. */
 const DemoDetailsKinds: ReadonlySet<RunModel['type']> = new Set(['capture', 'postFollowUpCapture']);
 
 /** A synthetic poster as an inline SVG, so the demo draws a post's images without reaching the network. */
@@ -366,17 +366,17 @@ export function createDemoScfdClient(): ScfdClient {
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', status: 'active', createdAtUtc: ago(60 * 24 * 30) }];
   /** A publisher registered at `at` and not saved since. */
   const registeredAt = (at: string) => ({ isRegistered: true, createdAt: at, updatedAt: at });
-  const publishers: PostPublisherModel[] = DemoPublishers.map((publisher, index) => ({
+  const publishers: ContentPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
     ...publisher,
     ...registeredAt(ago(60 * 24 * 30)),
   }));
   /** The id of the publisher of this name, declared on first use. */
-  const postPublisherId = (name: string) => {
+  const contentPublisherId = (name: string) => {
     const known = publishers.find((publisher) => publisher.name === name);
     if (known) return known.id;
-    const row: PostPublisherModel = {
+    const row: ContentPublisherModel = {
       id: id(),
       key: freeDemoKey(
         demoKeyOf(name),
@@ -391,17 +391,17 @@ export function createDemoScfdClient(): ScfdClient {
   };
 
   /** The demo sources, one per entry of `sources`, in the same order: what each is and how it is read. */
-  const demoPostSources: DemoPostSource[] = [...DemoPostSources];
-  let postSourceSequence = 200;
+  const demoContentSources: DemoContentSource[] = [...DemoContentSources];
+  let contentSourceSequence = 200;
   /** Builds a registered source from its demo record; a catalog source is off while its entry is. */
-  const postSourceOf = (demo: DemoPostSource, isTurnedOn = true): PostSourceModel => ({
-    id: fixed(postSourceSequence++),
+  const contentSourceOf = (demo: DemoContentSource, isTurnedOn = true): ContentSourceModel => ({
+    id: fixed(contentSourceSequence++),
     key: demoKeyOf(demo.name),
     platformInstanceType: demo.platformInstanceType,
     url: demo.url,
     readMethod: demo.readMethod,
     name: demo.name,
-    postPublisherId: postPublisherId(demo.publisher),
+    contentPublisherId: contentPublisherId(demo.publisher),
     ...(DemoCatalogOf[demo.publisher] ? { catalogKey: DemoCatalogOf[demo.publisher]!.key } : {}),
     isTurnedOn,
     robotsPolicyType: 'obey',
@@ -413,10 +413,13 @@ export function createDemoScfdClient(): ScfdClient {
     stateSinceUtc: ago(60 * 24 * 30),
     createdAtUtc: ago(60 * 24 * 30),
   });
-  const sources: PostSourceModel[] = DemoPostSources.map((demo) => postSourceOf(demo, demo.publisher !== 'Kultura'));
-  const demoOf = (postSourceId: string) => demoPostSources[sources.findIndex((source) => source.id === postSourceId)];
-  const sectionUrl = (demo: DemoPostSource, path: string) => new URL(path, demo.url).href;
-  const health = new Map<string, PostSourceHealthModel>(
+  const sources: ContentSourceModel[] = DemoContentSources.map((demo) =>
+    contentSourceOf(demo, demo.publisher !== 'Kultura'),
+  );
+  const demoOf = (contentSourceId: string) =>
+    demoContentSources[sources.findIndex((source) => source.id === contentSourceId)];
+  const sectionUrl = (demo: DemoContentSource, path: string) => new URL(path, demo.url).href;
+  const health = new Map<string, ContentSourceHealthModel>(
     sources.map((source) => [
       source.id,
       { hostKey: new URL(source.url).host, minDelayMs: 5000, consecutiveFailures: 0 },
@@ -424,10 +427,10 @@ export function createDemoScfdClient(): ScfdClient {
   );
 
   /** An entry as the instance keeps it, before the sources it set up are listed. */
-  type DemoCatalogRow = Omit<CatalogPostSourceModel, 'postSources'>;
+  type DemoCatalogRow = Omit<CatalogContentSourceModel, 'contentSources'>;
   const catalogRows: DemoCatalogRow[] = [
     ...Object.entries(DemoCatalogOf).map(([publisher, { key, kind }]): DemoCatalogRow => {
-      const members = DemoPostSources.filter((demo) => demo.publisher === publisher);
+      const members = DemoContentSources.filter((demo) => demo.publisher === publisher);
       const off = key === DemoOffKey;
       return {
         key,
@@ -451,17 +454,17 @@ export function createDemoScfdClient(): ScfdClient {
     })),
   ];
   /** An entry with the sources it set up on this instance. */
-  const entryOf = (row: DemoCatalogRow): CatalogPostSourceModel => ({
+  const entryOf = (row: DemoCatalogRow): CatalogContentSourceModel => ({
     ...row,
-    postSources: sources
+    contentSources: sources
       .filter((source) => source.catalogKey === row.key)
-      .map((source) => ({ postSourceId: source.id, name: source.name })),
+      .map((source) => ({ contentSourceId: source.id, name: source.name })),
   });
   /** Turns an entry on or off; a `new` entry is set up first, one source per address. */
   function switchCatalogEntry(row: DemoCatalogRow, isTurnedOn: boolean) {
-    if (isTurnedOn && row.status === CatalogPostSourceState.New) {
+    if (isTurnedOn && row.status === CatalogContentSourceState.New) {
       for (const host of row.hosts) {
-        const demo: DemoPostSource = {
+        const demo: DemoContentSource = {
           name: host.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
           platformInstanceType: host.platformInstanceType,
           url: host.url,
@@ -469,8 +472,8 @@ export function createDemoScfdClient(): ScfdClient {
           publisher: row.name,
           sections: [],
         };
-        demoPostSources.push(demo);
-        const source = { ...postSourceOf(demo), catalogKey: row.key };
+        demoContentSources.push(demo);
+        const source = { ...contentSourceOf(demo), catalogKey: row.key };
         sources.push(source);
         health.set(source.id, { hostKey: new URL(source.url).host, minDelayMs: 5000, consecutiveFailures: 0 });
       }
@@ -479,7 +482,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (source.catalogKey === row.key) sources[index] = { ...source, isTurnedOn };
     const next: DemoCatalogRow = {
       ...row,
-      status: (isTurnedOn ? 'on' : 'off') satisfies CatalogPostSourceState,
+      status: (isTurnedOn ? 'on' : 'off') satisfies CatalogContentSourceState,
       updatedAtUtc: now(),
       updatedBy: 'demo-operator',
     };
@@ -501,7 +504,7 @@ export function createDemoScfdClient(): ScfdClient {
     { name: 'Afisha · Exhibitions', label: 'Exhibitions', path: '/ru/exhibitions', at: 6 },
   ].map((row) => ({
     id: fixed(row.at),
-    postSourceId: afisha.id,
+    contentSourceId: afisha.id,
     name: row.name,
     status: 'active',
     isPinned: true,
@@ -576,7 +579,7 @@ export function createDemoScfdClient(): ScfdClient {
       links: [
         {
           id: id(),
-          postSourceId: afisha.id,
+          contentSourceId: afisha.id,
           externalKey: postId,
           url: `${pipeline.scope.url}/${postId.slice(-4)}`,
           roleType: 'primary',
@@ -772,11 +775,11 @@ export function createDemoScfdClient(): ScfdClient {
   const stages = new Map<string, number>();
 
   /** Three more sources run by stages, so every state the Overview reads shows somewhere. */
-  const postSourceByKey = (key: string) => sources.find((source) => source.key === key)!;
+  const contentSourceByKey = (key: string) => sources.find((source) => source.key === key)!;
   const [anons, uzexpo, caex] = [
-    postSourceByKey('anons_uz'),
-    postSourceByKey('uzexpocentre_uz'),
-    postSourceByKey('caex_uz'),
+    contentSourceByKey('anons_uz'),
+    contentSourceByKey('uzexpocentre_uz'),
+    contentSourceByKey('caex_uz'),
   ];
   const StageDefaults = {
     postPreviewCapture: { batchSize: 5, walkType: 'new' as const },
@@ -790,14 +793,14 @@ export function createDemoScfdClient(): ScfdClient {
     ...(nextDueAtUtc ? { nextDueAtUtc } : {}),
   });
   const stagePipeline = (
-    source: PostSourceModel,
+    source: ContentSourceModel,
     at: number,
     label: string,
     path: string,
     schedules: ScheduleModel[],
   ): PipelineModel => ({
     id: fixed(at),
-    postSourceId: source.id,
+    contentSourceId: source.id,
     name: `${source.name} · ${label}`,
     status: 'active',
     isPinned: true,
@@ -865,14 +868,14 @@ export function createDemoScfdClient(): ScfdClient {
   const pastNewPosts = new Map<string, Map<string, number>>();
   const utcDayAgo = (days: number) =>
     new Date(Date.now() - days * MillisecondsPerDay).toISOString().slice(0, IsoDateLength);
-  const addPastNewPosts = (postSourceId: string, day: string, count: number) => {
+  const addPastNewPosts = (contentSourceId: string, day: string, count: number) => {
     if (count <= 0) return;
-    const days = pastNewPosts.get(postSourceId) ?? new Map<string, number>();
+    const days = pastNewPosts.get(contentSourceId) ?? new Map<string, number>();
     days.set(day, (days.get(day) ?? 0) + count);
-    pastNewPosts.set(postSourceId, days);
+    pastNewPosts.set(contentSourceId, days);
   };
   sources.forEach((source, index) =>
-    demoPostSources[index]?.history?.forEach((count, at, history) =>
+    demoContentSources[index]?.history?.forEach((count, at, history) =>
       addPastNewPosts(source.id, utcDayAgo(history.length - at), count),
     ),
   );
@@ -966,9 +969,9 @@ export function createDemoScfdClient(): ScfdClient {
       return undefined;
     }
   };
-  /** Pages a source's synthetic runs as `GET api/post-sources/{id}/runs` does. */
-  const postSourceRuns = (postSourceId: string, params: URLSearchParams): Response => {
-    if (!sources.some((source) => source.id === postSourceId))
+  /** Pages a source's synthetic runs as `GET api/content-sources/{id}/runs` does. */
+  const contentSourceRuns = (contentSourceId: string, params: URLSearchParams): Response => {
+    if (!sources.some((source) => source.id === contentSourceId))
       return Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
     const token = params.get('pageToken');
     const after = token ? readRunToken(token) : undefined;
@@ -977,12 +980,12 @@ export function createDemoScfdClient(): ScfdClient {
         { title: 'The page token is not valid; start again from the first page.', messageKey: 'PageTokenInvalid' },
         { status: 400 },
       );
-    const asked = params.has('pageSize') ? Number(params.get('pageSize')) : PostSourceRunLimits.default;
+    const asked = params.has('pageSize') ? Number(params.get('pageSize')) : ContentSourceRunLimits.default;
     const size = Number.isFinite(asked)
-      ? Math.min(PostSourceRunLimits.max, Math.max(1, Math.trunc(asked)))
-      : PostSourceRunLimits.default;
+      ? Math.min(ContentSourceRunLimits.max, Math.max(1, Math.trunc(asked)))
+      : ContentSourceRunLimits.default;
     const own = pipelines
-      .filter((pipeline) => pipeline.postSourceId === postSourceId)
+      .filter((pipeline) => pipeline.contentSourceId === contentSourceId)
       .map((pipeline) => pipeline.id)
       .sort();
     const history = runs
@@ -1052,14 +1055,14 @@ export function createDemoScfdClient(): ScfdClient {
   });
 
   /** Builds a source's overview from the demo's own records, as the service does from its tables. */
-  const overviewOf = (source: PostSourceModel): PostSourceOverviewModel => {
+  const overviewOf = (source: ContentSourceModel): ContentSourceOverviewModel => {
     const demo = demoOf(source.id)!;
-    const own = pipelines.filter((pipeline) => pipeline.postSourceId === source.id);
+    const own = pipelines.filter((pipeline) => pipeline.contentSourceId === source.id);
     const ownRuns = runs.filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId));
-    const sectionRows: PostSourceSectionOverviewModel[] = own.map((pipeline) => {
+    const sectionRows: ContentSourceSectionOverviewModel[] = own.map((pipeline) => {
       const captureEvery = enabledEvery(pipeline, 'capture');
       const checkEvery = enabledEvery(pipeline, 'check');
-      const readable = source.status === PostSourceStatus.Active && pipeline.status === PipelineStatus.Active;
+      const readable = source.status === ContentSourceStatus.Active && pipeline.status === PipelineStatus.Active;
       const collecting = readable && !!captureEvery;
       const postFollowUpCaptureKind = readable
         ? (pipeline.schedules.find((row) => row.type === WorkType.Capture && row.isEnabled)?.type ??
@@ -1121,22 +1124,22 @@ export function createDemoScfdClient(): ScfdClient {
         new Date(row.post.firstSeenAtUtc).toDateString() === today,
     ).length;
     return {
-      postSourceId: source.id,
+      contentSourceId: source.id,
       key: source.key,
       name: source.name,
       platformInstanceType: source.platformInstanceType,
       url: source.url,
       readMethod: source.readMethod,
-      postPublisherId: source.postPublisherId,
+      contentPublisherId: source.contentPublisherId,
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       status: state,
-      postSourceStatus: source.status,
+      contentSourceStatus: source.status,
       ...(lastPostFollowUpCapture ? { lastPostFollowUpCapture: postFollowUpCaptureOf(lastPostFollowUpCapture) } : {}),
       ...(lastSuccessfulPostFollowUpCapture
         ? { lastSuccessfulPostFollowUpCapture: postFollowUpCaptureOf(lastSuccessfulPostFollowUpCapture) }
         : {}),
       ...(nextPostFollowUpCaptureAt ? { nextPostFollowUpCaptureAt } : {}),
-      processedCount: demoProcessedCount(postSourcePosts(source.id)),
+      processedCount: demoProcessedCount(contentSourcePosts(source.id)),
       newPostsDaily: [...(demo.history ?? Array.from({ length: 13 }, () => 0)), fresh],
       sections: sectionRows,
       health: host,
@@ -1170,14 +1173,14 @@ export function createDemoScfdClient(): ScfdClient {
     return reason ? { reasonType: reason } : {};
   };
 
-  /** Builds `GET api/post-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health. */
-  const summaryOf = (source: PostSourceModel): PostSourceSummaryModel => {
-    const own = pipelines.filter((pipeline) => pipeline.postSourceId === source.id);
+  /** Builds `GET api/content-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health. */
+  const summaryOf = (source: ContentSourceModel): ContentSourceSummaryModel => {
+    const own = pipelines.filter((pipeline) => pipeline.contentSourceId === source.id);
     const ownRuns = runs
       .filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId))
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
-    const sections: PostSourceSummarySectionModel[] = own
-      .filter((pipeline) => source.status === PostSourceStatus.Active && pipeline.status === PipelineStatus.Active)
+    const sections: ContentSourceSummarySectionModel[] = own
+      .filter((pipeline) => source.status === ContentSourceStatus.Active && pipeline.status === PipelineStatus.Active)
       .map((pipeline) => ({
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.name,
@@ -1185,7 +1188,7 @@ export function createDemoScfdClient(): ScfdClient {
         subscribers: subscriptions.filter(
           (row) => row.pipelineId === pipeline.id && row.status === SubscriptionStatus.Active,
         ).length,
-        stages: StageKinds.map((kind): PostSourceStageSummaryModel => {
+        stages: StageKinds.map((kind): ContentSourceStageSummaryModel => {
           const stageRuns = ownRuns.filter((row) => row.pipelineId === pipeline.id && row.type === kind);
           const last = stageRuns.find((row) => FinishedStatuses.includes(row.status));
           const active = stageRuns.find((row) => ActiveStatuses.includes(row.status));
@@ -1205,7 +1208,7 @@ export function createDemoScfdClient(): ScfdClient {
         }),
       }));
 
-    const attention: PostSourceAttentionModel[] = [];
+    const attention: ContentSourceAttentionModel[] = [];
     for (const section of sections)
       for (const stage of section.stages) {
         const where = { pipelineId: section.pipelineId, stageType: stage.type };
@@ -1303,16 +1306,18 @@ export function createDemoScfdClient(): ScfdClient {
       if (new Date(`${day}T00:00:00Z`).getTime() >= since) dayOf(`${day}T00:00:00Z`).newPosts += count;
 
     return {
-      postSourceId: source.id,
+      contentSourceId: source.id,
       sections,
       attention: ordered,
       days: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, entry]) => ({ day, ...entry })),
     };
   };
 
-  const postSourcePosts = (itemId: string) =>
+  const contentSourcePosts = (itemId: string) =>
     posts
-      .filter((row) => pipelines.some((pipeline) => pipeline.id === row.pipelineId && pipeline.postSourceId === itemId))
+      .filter((row) =>
+        pipelines.some((pipeline) => pipeline.id === row.pipelineId && pipeline.contentSourceId === itemId),
+      )
       .map(({ post: row, pipelineId, startsAt, endsAt, goneAt }) => ({
         postId: row.id,
         title: row.base.title,
@@ -1348,7 +1353,7 @@ export function createDemoScfdClient(): ScfdClient {
     firstSeenAt: string;
     goneAt?: string;
   }
-  const filterRowOf = (post: ReturnType<typeof postSourcePosts>[number]): FilterRow => ({
+  const filterRowOf = (post: ReturnType<typeof contentSourcePosts>[number]): FilterRow => ({
     postId: post.postId,
     title: post.title ?? '',
     text: post.text ?? '',
@@ -1378,9 +1383,9 @@ export function createDemoScfdClient(): ScfdClient {
 
   /** The contract's general query over synthetic rows: search, key filters, the three sorts and facets. */
   function filterQuery<Item>(
-    postSourceId: string,
+    contentSourceId: string,
     entries: readonly { row: FilterRow; item: Item }[],
-    query: PostSourcePostQuery,
+    query: ContentSourcePostQuery,
   ) {
     const search = query.search?.trim().toLowerCase().slice(0, SearchMaxLength) ?? '';
     const known = ['type', 'section', 'language', 'availability'] as const;
@@ -1390,11 +1395,11 @@ export function createDemoScfdClient(): ScfdClient {
     const ignored = chosen.map(([key]) => key).filter((key) => !(known as readonly string[]).includes(key));
     const active = chosen.filter(([key]) => (known as readonly string[]).includes(key));
     const valueOf = (row: FilterRow, key: string) =>
-      key === PostSourcePostFilterKey.Type
+      key === ContentSourcePostFilterKey.Type
         ? row.type
-        : key === PostSourcePostFilterKey.Section
+        : key === ContentSourcePostFilterKey.Section
           ? row.section
-          : key === PostSourcePostFilterKey.Language
+          : key === ContentSourcePostFilterKey.Language
             ? row.language
             : row.availability;
     const searched = entries.filter(
@@ -1412,8 +1417,8 @@ export function createDemoScfdClient(): ScfdClient {
     };
     const sort = query.sortType ?? 'posted';
     hits.sort(({ row: a }, { row: b }) => {
-      if (sort === PostSourcePostSortType.Collected) return time(b.firstSeenAt) - time(a.firstSeenAt);
-      if (sort === PostSourcePostSortType.Deleted) {
+      if (sort === ContentSourcePostSortType.Collected) return time(b.firstSeenAt) - time(a.firstSeenAt);
+      if (sort === ContentSourcePostSortType.Deleted) {
         const goneA = a.availability === PostStatus.Gone ? time(a.goneAt) || 0 : -Infinity;
         const goneB = b.availability === PostStatus.Gone ? time(b.goneAt) || 0 : -Infinity;
         if (goneA !== goneB) return goneB > goneA ? 1 : -1;
@@ -1436,7 +1441,7 @@ export function createDemoScfdClient(): ScfdClient {
           .map((value) => ({ value, label: value })),
       ],
       section: pipelines
-        .filter((pipeline) => pipeline.postSourceId === postSourceId)
+        .filter((pipeline) => pipeline.contentSourceId === contentSourceId)
         .map((pipeline) => ({ value: pipeline.id, label: pipeline.name ?? 'Section' })),
       language: [...new Set(rows.flatMap((row) => (row.language ? [row.language] : [])))]
         .sort()
@@ -1467,26 +1472,26 @@ export function createDemoScfdClient(): ScfdClient {
     };
   }
 
-  function queryPosts(postSourceId: string, query: PostSourcePostQuery) {
+  function queryPosts(contentSourceId: string, query: ContentSourcePostQuery) {
     return filterQuery(
-      postSourceId,
-      postSourcePosts(postSourceId).map((post) => {
+      contentSourceId,
+      contentSourcePosts(contentSourceId).map((post) => {
         const item: Partial<typeof post> = { ...post };
         delete item.text;
         delete item.goneAt;
-        return { row: filterRowOf(post), item: item as PostSourcePostModel };
+        return { row: filterRowOf(post), item: item as ContentSourcePostModel };
       }),
       query,
     );
   }
 
   /** The processed posts under the same general query; each reads its filter facts from its saved post. */
-  function queryProcessed(postSourceId: string, query: PostSourcePostQuery) {
-    const saved = postSourcePosts(postSourceId);
+  function queryProcessed(contentSourceId: string, query: ContentSourcePostQuery) {
+    const saved = contentSourcePosts(contentSourceId);
     const rowsById = new Map(saved.map((post) => [post.postId, filterRowOf(post)]));
     const processed = demoProcessedPage(saved, new URLSearchParams({ limit: String(saved.length + 1) })).items;
     return filterQuery(
-      postSourceId,
+      contentSourceId,
       processed.flatMap((item) => {
         const row = rowsById.get(item.postId);
         return row ? [{ row, item }] : [];
@@ -1497,12 +1502,12 @@ export function createDemoScfdClient(): ScfdClient {
 
   /** The AI's synthetic reading of Afisha.uz and the subjects it found, built on first use. */
   let subjects: ReturnType<typeof demoSubjects> | undefined;
-  const subjectsOf = () => (subjects ??= demoSubjects(afisha.id, postSourcePosts(afisha.id), fixed));
+  const subjectsOf = () => (subjects ??= demoSubjects(afisha.id, contentSourcePosts(afisha.id), fixed));
 
   /** Every media size the policy can hold, in the order Media lists them. */
-  const imagePresets: readonly PostSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
+  const imagePresets: readonly ContentSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
   /** The demo's media policy, held in memory as the real API holds it in settings: Media reads and saves it. */
-  let imagePolicy: PostSourceImagePolicy = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
+  let imagePolicy: ContentSourceImagePolicy = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
 
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
@@ -1518,22 +1523,23 @@ export function createDemoScfdClient(): ScfdClient {
     if (path[0] !== DemoSegment.Api) return missing();
     if (method === DemoHttpMethod.Get) {
       if (resource === DemoResource.Tenants) return reply(tenants);
-      if (resource === DemoResource.Settings && itemId === DemoItem.PostSourceImages) return reply(imagePolicy);
-      if (resource === DemoResource.PostSources && itemId === DemoItem.Catalog) return reply(catalogRows.map(entryOf));
-      if (resource === DemoResource.PostSources && itemId === DemoItem.Overview)
+      if (resource === DemoResource.Settings && itemId === DemoItem.ContentSourceImages) return reply(imagePolicy);
+      if (resource === DemoResource.ContentSources && itemId === DemoItem.Catalog)
+        return reply(catalogRows.map(entryOf));
+      if (resource === DemoResource.ContentSources && itemId === DemoItem.Overview)
         return reply(sources.filter((source) => source.isTurnedOn).map(overviewOf));
-      if (resource === DemoResource.PostPublishers && !itemId) return reply(publishers);
-      if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Posts)
+      if (resource === DemoResource.ContentPublishers && !itemId) return reply(publishers);
+      if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Posts)
         return reply(
-          postSourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultPostSourcePostsLimit)),
+          contentSourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultContentSourcePostsLimit)),
         );
-      if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Processed && path[4]) {
-        const details = demoProcessedPost(postSourcePosts(itemId), path[4]);
+      if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Processed && path[4]) {
+        const details = demoProcessedPost(contentSourcePosts(itemId), path[4]);
         return details ? reply(details) : missing();
       }
-      if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Runs)
-        return postSourceRuns(itemId, url.searchParams);
-      if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Summary) {
+      if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Runs)
+        return contentSourceRuns(itemId, url.searchParams);
+      if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Summary) {
         const source = sources.find((row) => row.id === itemId);
         return source ? reply(summaryOf(source)) : missing();
       }
@@ -1552,21 +1558,21 @@ export function createDemoScfdClient(): ScfdClient {
         }
         return reply(data.search(url.searchParams));
       }
-      if (resource === DemoResource.PostSources && itemId && path[3] === DemoSegment.Capabilities) {
+      if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Capabilities) {
         const demo = demoOf(itemId);
         return demo
           ? reply({
-              postSourceId: itemId,
+              contentSourceId: itemId,
               adapterKey: `demo-${demo.publisher.toLowerCase().replace(NonWordRuns, '-')}`,
               canScopeByPath: true,
               workTypes: ['capture', 'postPreviewCapture', 'refresh', 'check'],
               configuration: {
                 displayName: demo.publisher,
-                readinessType: PostSourceReadinessType.Ready,
+                readinessType: ContentSourceReadinessType.Ready,
                 message: 'This in-memory demo never executes a real collection.',
                 postView: { shouldShowPhotos: true, shouldShowSourceText: demo.publisher === 'Afisha' },
                 scopeSchema: {
-                  schema: PostSourceScopeSchemaId,
+                  schema: ContentSourceScopeSchemaId,
                   type: 'object',
                   sections: demo.sections.map((section) => ({
                     label: section.label,
@@ -1577,7 +1583,7 @@ export function createDemoScfdClient(): ScfdClient {
             })
           : missing();
       }
-      if (resource === DemoResource.PostSources) return reply(sources);
+      if (resource === DemoResource.ContentSources) return reply(sources);
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Stages) {
         const pipeline = pipelines.find((row) => row.id === itemId);
         if (!pipeline) return missing();
@@ -1663,7 +1669,7 @@ export function createDemoScfdClient(): ScfdClient {
     }
     if (
       method === DemoHttpMethod.Post &&
-      resource === DemoResource.PostSources &&
+      resource === DemoResource.ContentSources &&
       itemId &&
       path[3] === DemoSegment.Posts &&
       path[4] === DemoSegment.Query
@@ -1671,20 +1677,24 @@ export function createDemoScfdClient(): ScfdClient {
       return demoOf(itemId) ? reply(queryPosts(itemId, body)) : missing();
     if (
       method === DemoHttpMethod.Post &&
-      resource === DemoResource.PostSources &&
+      resource === DemoResource.ContentSources &&
       itemId &&
       path[3] === DemoSegment.Processed &&
       path[4] === DemoSegment.Query
     )
       return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
-    if (method === DemoHttpMethod.Put && resource === DemoResource.Settings && itemId === DemoItem.PostSourceImages) {
+    if (
+      method === DemoHttpMethod.Put &&
+      resource === DemoResource.Settings &&
+      itemId === DemoItem.ContentSourceImages
+    ) {
       const asked = Array.isArray(body.postPresets) ? (body.postPresets as unknown[]) : [];
       imagePolicy = { ...imagePolicy, postPresets: imagePresets.filter((preset) => asked.includes(preset)) };
       return reply(imagePolicy);
     }
     if (
       method === DemoHttpMethod.Put &&
-      resource === DemoResource.PostSources &&
+      resource === DemoResource.ContentSources &&
       itemId === DemoItem.Catalog &&
       path[3]
     ) {
@@ -1694,7 +1704,7 @@ export function createDemoScfdClient(): ScfdClient {
     }
     if (
       method === DemoHttpMethod.Put &&
-      resource === DemoResource.PostSources &&
+      resource === DemoResource.ContentSources &&
       itemId &&
       path[3] === DemoSegment.Reading
     ) {
@@ -1712,7 +1722,7 @@ export function createDemoScfdClient(): ScfdClient {
     if (method === DemoHttpMethod.Post && resource === DemoResource.Pipelines && !itemId) {
       const row: PipelineModel = {
         id: id(),
-        postSourceId: String(body.postSourceId),
+        contentSourceId: String(body.contentSourceId),
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
         status: 'active',
         isPinned: true,
@@ -1777,7 +1787,7 @@ export function createDemoScfdClient(): ScfdClient {
     if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && !itemId) {
       const pipeline = pipelines.find((row) => row.id === body.pipelineId);
       if (!pipeline) return missing();
-      if (sources.find((row) => row.id === pipeline.postSourceId)?.status !== PostSourceStatus.Active)
+      if (sources.find((row) => row.id === pipeline.contentSourceId)?.status !== ContentSourceStatus.Active)
         return Response.json({ title: 'Enable this source first' }, { status: 409 });
       if (pipeline.status !== PipelineStatus.Active)
         return Response.json({ title: 'Turn this section on first' }, { status: 409 });

@@ -18,7 +18,7 @@ import ChoicePicker from './ChoicePicker.vue';
 import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
-import { agoOf, clockOf, dateTimeOf, webUrlOf } from './PostSourceWords';
+import { agoOf, clockOf, dateTimeOf, webUrlOf } from './ContentSourceWords';
 import { DiscoveryStatus } from '../../contracts';
 
 import { Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -28,7 +28,7 @@ import { PlaceKind } from './PlaceKind';
 
 /** A section's previewed posts, a page at a time, filtered by state: a table from `md` up, stacked cards below. */
 defineOptions({ name: 'PipelineDiscoveries' });
-const props = defineProps<{ postSourceId: string; pipelineId: string }>();
+const props = defineProps<{ contentSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
 const state = ref<DiscoveryFilter>(DiscoveryFilter.All);
@@ -114,7 +114,7 @@ watch(
               <div class="min-w-0">
                 <ConsoleLink
                   v-if="item.postId"
-                  :to="{ kind: PlaceKind.Source, id: postSourceId, post: item.postId }"
+                  :to="{ kind: PlaceKind.Source, id: contentSourceId, post: item.postId }"
                   class="break-words text-primary hover:underline"
                 >
                   {{ item.title || 'Untitled post' }}

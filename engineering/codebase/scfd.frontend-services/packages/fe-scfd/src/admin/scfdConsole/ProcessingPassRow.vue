@@ -10,7 +10,7 @@ import { costText, latencyText, markAttrsOf, markLabel, PassWords, shortRunId, t
 
 import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostText } from './ProcessingPassWords';
 
-import { agoOf, dateTimeOf } from './PostSourceWords';
+import { agoOf, dateTimeOf } from './ContentSourceWords';
 import { Glyph } from './PostGlyphs';
 
 /** One pass over a processed post: its mark, model and final call's figures, with its other calls folded away. */

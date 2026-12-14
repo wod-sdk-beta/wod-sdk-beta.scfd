@@ -5,7 +5,7 @@ import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { ageOf, agoOf, eventDatesOf } from './PostSourceWords';
+import { ageOf, agoOf, eventDatesOf } from './ContentSourceWords';
 import { PostDateKind } from './PostDateKind';
 
 const PostDates: Record<PostDateKind, { label: string; icon: Component }> = {

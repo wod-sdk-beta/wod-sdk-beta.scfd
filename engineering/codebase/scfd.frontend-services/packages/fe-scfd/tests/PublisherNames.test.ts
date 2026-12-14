@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import PostPublisherSection from '../src/admin/scfdConsole/PostPublisherSection.vue';
-import PostPublisherTile from '../src/admin/scfdConsole/PostPublisherTile.vue';
-import { galleryPublishersOf } from '../src/admin/scfdConsole/PostPublishers';
+import ContentPublisherSection from '../src/admin/scfdConsole/ContentPublisherSection.vue';
+import ContentPublisherTile from '../src/admin/scfdConsole/ContentPublisherTile.vue';
+import { galleryPublishersOf } from '../src/admin/scfdConsole/ContentPublishers';
 import { PillIcon, readMethodOf, platformInstanceTypeLabel } from '../src/admin';
-import type { PostPublisherModel } from '../src/contracts';
+import type { ContentPublisherModel } from '../src/contracts';
 
 describe('admin export', () => {
   it('carries what the console trail draws a crumb with', () => {
@@ -23,7 +23,7 @@ describe('publisher names on the Sources page', () => {
     createdAt: '2026-11-10T08:00:00Z',
     updatedAt: '2026-11-10T08:00:00Z',
   };
-  const publishers: PostPublisherModel[] = [
+  const publishers: ContentPublisherModel[] = [
     { id: 'afisha', key: 'afisha', name: 'Afisha Media Group', ...declared },
     { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery', ...declared },
   ];
@@ -35,12 +35,12 @@ describe('publisher names on the Sources page', () => {
   });
 
   it('prints the name on the tile and the section heading', () => {
-    const section = mount(PostPublisherSection, {
+    const section = mount(ContentPublisherSection, {
       props: { publisher: afisha!, sources: [], view: 'cards', isExpanded: true },
     });
     expect(section.get('h3').text()).toBe('Afisha Media Group');
 
-    const tile = mount(PostPublisherTile, { props: { publisher: teplo! } });
+    const tile = mount(ContentPublisherTile, { props: { publisher: teplo! } });
     expect(tile.get('h3').text()).toBe('Teplo Home Bakery');
     expect(tile.get('article').attributes('aria-label')).toBe('Teplo Home Bakery');
   });

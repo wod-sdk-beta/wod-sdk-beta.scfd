@@ -25,8 +25,8 @@ import PipelineDiscoveries from './PipelineDiscoveries.vue';
 import PipelineStageCard from './PipelineStageCard.vue';
 import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
-import PostSourcePipelinesTab from './PostSourcePipelinesTab.vue';
-import { statusWords } from './PostSourceWords';
+import ContentSourcePipelinesTab from './ContentSourcePipelinesTab.vue';
+import { statusWords } from './ContentSourceWords';
 import { CoarseHitArea, Padding, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
 
@@ -36,7 +36,7 @@ import { ReadState } from './ReadState';
 
 import { PlaceKind } from './PlaceKind';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 /** The run filter that keeps every stage's runs. @internal */
 const AllStages = 'all';
@@ -45,12 +45,12 @@ const props = defineProps<{ pipelineId: string; stage?: PipelineStageKind; runId
 const session = useScfdConsole();
 const canRead = computed(() => session.can('pipelines:read'));
 const pipeline = computed(() => (canRead.value ? session.pipelineOf(props.pipelineId) : undefined));
-const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.postSourceId) : undefined));
+const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.contentSourceId) : undefined));
 const isInstagram = computed(() => {
-  const postSourceId = pipeline.value?.postSourceId;
+  const contentSourceId = pipeline.value?.contentSourceId;
   return (
-    !!postSourceId &&
-    (source.value?.platformInstanceType ?? session.postSourceOf(postSourceId)?.platformInstanceType) ===
+    !!contentSourceId &&
+    (source.value?.platformInstanceType ?? session.contentSourceOf(contentSourceId)?.platformInstanceType) ===
       PlatformInstanceType.Instagram
   );
 });
@@ -173,9 +173,9 @@ async function togglePipeline() {
       :to="
         stage
           ? { kind: PlaceKind.Pipeline, id: pipeline.id }
-          : { kind: PlaceKind.Source, id: pipeline.postSourceId, tab: PostSourceTab.Pipelines }
+          : { kind: PlaceKind.Source, id: pipeline.contentSourceId, tab: ContentSourceTab.Pipelines }
       "
-      :label="stage ? session.pipelineLabel(pipeline) : session.sourceName(pipeline.postSourceId)"
+      :label="stage ? session.pipelineLabel(pipeline) : session.sourceName(pipeline.contentSourceId)"
     />
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div class="flex min-w-0 grow basis-64 flex-col gap-2">
@@ -239,7 +239,7 @@ async function togglePipeline() {
       </ConsoleLink>
     </nav>
     <template v-if="tab === PipelineTab.Overview && isInstagram">
-      <PostSourcePipelinesTab v-if="source" :source="source" :profile-pipeline-id="pipeline.id" />
+      <ContentSourcePipelinesTab v-if="source" :source="source" :profile-pipeline-id="pipeline.id" />
       <p v-else role="status" class="text-sm text-muted-foreground">Source details are unavailable.</p>
     </template>
     <template v-else-if="tab === PipelineTab.Overview">
@@ -258,7 +258,7 @@ async function togglePipeline() {
         <div class="@container/main min-w-0 @5xl:col-start-1 @5xl:row-start-1">
           <RunAuditPanel
             :key="selectedId ?? selectedStage.type"
-            :post-source-id="pipeline.postSourceId"
+            :content-source-id="pipeline.contentSourceId"
             :pipeline-id="pipeline.id"
             :stage="selectedStage.type"
             :operation-keys="selectedStage.operationKeys ?? []"
@@ -305,7 +305,7 @@ async function togglePipeline() {
             v-if="selectedId"
             :key="selectedId"
             :run-id="selectedId"
-            :post-source-id="pipeline.postSourceId"
+            :content-source-id="pipeline.contentSourceId"
             :pipeline-id="pipeline.id"
             v-bind="{
               ...(selectedRun ? { initialRun: selectedRun } : {}),
@@ -391,7 +391,7 @@ async function togglePipeline() {
         </Card>
       </section>
     </div>
-    <PipelineDiscoveries v-else :pipeline-id="pipeline.id" :post-source-id="pipeline.postSourceId" />
+    <PipelineDiscoveries v-else :pipeline-id="pipeline.id" :content-source-id="pipeline.contentSourceId" />
   </div>
   <section v-else class="grid gap-3" aria-label="Pipeline">
     <BackLink v-if="canRead && session.loaded.value" :to="{ kind: PlaceKind.Pipelines }" label="Pipelines" />

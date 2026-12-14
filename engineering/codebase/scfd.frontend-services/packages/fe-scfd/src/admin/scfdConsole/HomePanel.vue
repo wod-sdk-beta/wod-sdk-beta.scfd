@@ -4,11 +4,11 @@ import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, StatCard, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import {
-  type PostSourceHealthModel,
-  type PostSourceOverviewModel,
+  type ContentSourceHealthModel,
+  type ContentSourceOverviewModel,
   RunStatus,
-  PostSourceOverviewState,
-  PostSourceStatus,
+  ContentSourceOverviewState,
+  ContentSourceStatus,
   SubscriptionStatus,
 } from '../../contracts';
 
@@ -21,9 +21,9 @@ import { runCounts, RunTones } from './PipelineActivity';
 
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
-import { postSourceStateLabel } from './PostSourcePresentation';
+import { contentSourceStateLabel } from './ContentSourcePresentation';
 
-import { outcomeWords, plural, statusWords, whenOf } from './PostSourceWords';
+import { outcomeWords, plural, statusWords, whenOf } from './ContentSourceWords';
 import { ReadState } from './ReadState';
 
 import { PlaceKind } from './PlaceKind';
@@ -49,7 +49,7 @@ interface AttentionReason {
 
 const SubscribersPlace: ConsolePlace = { kind: PlaceKind.Subscribers };
 
-const postSourcesKnown = computed(
+const contentSourcesKnown = computed(
   () => overviewState.value === ReadState.Ready || overviewState.value === ReadState.Stale,
 );
 /** The runs read over every section: loading until each answered once, unavailable when one never could be read. */
@@ -69,7 +69,7 @@ const subscriptionsKnown = computed(
 const activeRuns = computed(() => runs.value.filter(isActiveRun).length);
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
-  overviews.value.filter((source) => source.status === PostSourceOverviewState.NeedsAttention),
+  overviews.value.filter((source) => source.status === ContentSourceOverviewState.NeedsAttention),
 );
 const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.isCollecting)));
 const activeSubscriptions = computed(() =>
@@ -85,19 +85,19 @@ function pendingWords(state: ReadState) {
 }
 
 /** The pills that say why a source needs attention, beside its last collection. */
-function reasonsOf(source: PostSourceOverviewModel): AttentionReason[] {
+function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
   // An overview from a server that predates the health block carries none.
-  const health: Partial<PostSourceHealthModel> = source.health ?? {};
+  const health: Partial<ContentSourceHealthModel> = source.health ?? {};
   const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = health;
   const reasons: AttentionReason[] = [];
   const unreadable =
-    source.postSourceStatus !== undefined &&
-    source.postSourceStatus !== PostSourceStatus.Active &&
-    source.postSourceStatus !== PostSourceStatus.Paused;
+    source.contentSourceStatus !== undefined &&
+    source.contentSourceStatus !== ContentSourceStatus.Active &&
+    source.contentSourceStatus !== ContentSourceStatus.Paused;
   if (unreadable)
     reasons.push({
       key: AttentionReasonKey.State,
-      text: postSourceStateLabel(source).toLowerCase(),
+      text: contentSourceStateLabel(source).toLowerCase(),
       tone: InertPillVariant.Danger,
     });
   if (pausedUntil && Date.parse(pausedUntil) > Date.now())
@@ -177,9 +177,9 @@ const subscribersLink = computed(() => {
       />
       <StatCard
         label="Sources needing attention"
-        :value="postSourcesKnown ? attention.length : Unknown"
+        :value="contentSourcesKnown ? attention.length : Unknown"
         :helper="
-          postSourcesKnown
+          contentSourcesKnown
             ? `${collected.length} of ${plural(overviews.length, 'source')} collected`
             : pendingWords(overviewState)
         "
@@ -250,12 +250,12 @@ const subscribersLink = computed(() => {
               <InertPill :variant="RunTones[run.status]">{{ statusWords(run.status) }}</InertPill>
               <ConsoleLink
                 v-if="session.pipelineOf(run.pipelineId)"
-                :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.postSourceId, run: run.id }"
+                :to="{ kind: PlaceKind.Source, id: session.pipelineOf(run.pipelineId)!.contentSourceId, run: run.id }"
                 class="relative min-w-0 text-sm font-medium text-primary hover:underline"
                 :class="CoarseHitArea.After"
               >
                 <span class="block truncate">
-                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.postSourceId) }} ·
+                  {{ session.sourceName(session.pipelineOf(run.pipelineId)!.contentSourceId) }} ·
                   {{ session.sectionLabel(run.pipelineId) }}
                 </span>
               </ConsoleLink>
@@ -281,12 +281,12 @@ const subscribersLink = computed(() => {
         <ul v-else-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
           <li
             v-for="source in attention"
-            :key="source.postSourceId"
+            :key="source.contentSourceId"
             class="flex min-w-0 flex-col gap-1.5 py-3"
-            v-bind="{ 'data-attention-source': source.postSourceId }"
+            v-bind="{ 'data-attention-source': source.contentSourceId }"
           >
             <ConsoleLink
-              :to="{ kind: PlaceKind.Source, id: source.postSourceId }"
+              :to="{ kind: PlaceKind.Source, id: source.contentSourceId }"
               class="min-w-0 truncate text-sm font-medium hover:underline"
             >
               {{ source.name }}
@@ -294,7 +294,7 @@ const subscribersLink = computed(() => {
             <div class="flex flex-wrap items-center gap-1.5">
               <LastPostFollowUpCapturePill
                 :collection="source.lastPostFollowUpCapture"
-                :post-source-id="source.postSourceId"
+                :content-source-id="source.contentSourceId"
               />
               <InertPill
                 v-for="reason in reasonsOf(source)"

@@ -23,7 +23,7 @@ import {
 
 import { placeText } from './ProcessedWords';
 
-import { dateOf } from './PostSourceWords';
+import { dateOf } from './ContentSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';
@@ -33,7 +33,7 @@ import { PlaceKind } from './PlaceKind';
 
 import { HttpStatus } from './HttpStatus';
 
-import { PostSourceTab } from './PostSourceTab';
+import { ContentSourceTab } from './ContentSourceTab';
 
 /** One subject: its years with occurrences and posts beside a side column of its cadence, next run and names. */
 defineOptions({ name: 'SubjectPanel' });
@@ -139,8 +139,8 @@ onScopeDispose(() => {
 });
 
 function postPlace(post: SubjectPostModel) {
-  return post.postSourceId
-    ? ({ kind: PlaceKind.Source, id: post.postSourceId, tab: PostSourceTab.Posts, post: post.postId } as const)
+  return post.contentSourceId
+    ? ({ kind: PlaceKind.Source, id: post.contentSourceId, tab: ContentSourceTab.Posts, post: post.postId } as const)
     : undefined;
 }
 </script>
@@ -192,8 +192,8 @@ function postPlace(post: SubjectPostModel) {
             <div>
               <dt class="text-muted-foreground">Posts</dt>
               <dd class="font-semibold">
-                {{ subject.posts }} from {{ subject.postSources }}
-                {{ subject.postSources === 1 ? 'source' : 'sources' }}
+                {{ subject.posts }} from {{ subject.contentSources }}
+                {{ subject.contentSources === 1 ? 'source' : 'sources' }}
               </dd>
             </div>
             <div>
@@ -266,7 +266,7 @@ function postPlace(post: SubjectPostModel) {
                   </ConsoleLink>
                   <span v-else class="min-w-0 font-medium break-words">{{ post.title ?? 'Untitled post' }}</span>
                   <span class="text-muted-foreground">
-                    {{ post.postSource ?? 'Unknown source' }}
+                    {{ post.contentSource ?? 'Unknown source' }}
                     <template v-if="post.postedAt">· {{ dateOf(post.postedAt) }}</template>
                   </span>
                 </li>

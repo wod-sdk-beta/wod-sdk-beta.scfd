@@ -3,19 +3,19 @@ import {
   publisherElementId,
   type ConsolePlace,
   PipelineTab,
-  PostSourceTab,
+  ContentSourceTab,
   PlaceKind,
 } from '@wod-sdk-beta/fe-scfd/admin';
 import { RouteName } from './RouteName';
 
 /** The route of each tab of a source's page. @internal */
-const PostSourceTabRoutes: Record<PostSourceTab, RouteName> = {
-  [PostSourceTab.Overview]: RouteName.Source,
-  [PostSourceTab.Posts]: RouteName.PostSourcePosts,
-  [PostSourceTab.Processed]: RouteName.PostSourceProcessed,
-  [PostSourceTab.Pipelines]: RouteName.PostSourcePipelines,
-  [PostSourceTab.Runs]: RouteName.PostSourceRuns,
-  [PostSourceTab.Settings]: RouteName.PostSourceSettings,
+const ContentSourceTabRoutes: Record<ContentSourceTab, RouteName> = {
+  [ContentSourceTab.Overview]: RouteName.Source,
+  [ContentSourceTab.Posts]: RouteName.ContentSourcePosts,
+  [ContentSourceTab.Processed]: RouteName.ContentSourceProcessed,
+  [ContentSourceTab.Pipelines]: RouteName.ContentSourcePipelines,
+  [ContentSourceTab.Runs]: RouteName.ContentSourceRuns,
+  [ContentSourceTab.Settings]: RouteName.ContentSourceSettings,
 };
 
 /** The route of each tab of a pipeline's page. @internal */
@@ -33,10 +33,10 @@ const StageTabRoutes: Record<PipelineTab, RouteName> = {
 };
 
 /** Reads the route of a source tab; a tab the table does not know (a stale link) falls back to Overview. @internal */
-function postSourceTabRoute(tab: string | undefined) {
-  return tab !== undefined && Object.hasOwn(PostSourceTabRoutes, tab)
-    ? PostSourceTabRoutes[tab as PostSourceTab]
-    : PostSourceTabRoutes[PostSourceTab.Overview];
+function contentSourceTabRoute(tab: string | undefined) {
+  return tab !== undefined && Object.hasOwn(ContentSourceTabRoutes, tab)
+    ? ContentSourceTabRoutes[tab as ContentSourceTab]
+    : ContentSourceTabRoutes[ContentSourceTab.Overview];
 }
 
 /** Resolves a console place, as the shared panels name it, to this app's route. */
@@ -51,13 +51,13 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
       return { name: RouteName.Available };
     case PlaceKind.Source:
       if (place.processed)
-        return { name: RouteName.PostSourceProcessedPost, params: { id: place.id, postId: place.processed } };
-      if (place.post) return { name: RouteName.PostSourcePost, params: { id: place.id, postId: place.post } };
-      if (place.run) return { name: RouteName.PostSourceRun, params: { id: place.id, runId: place.run } };
+        return { name: RouteName.ContentSourceProcessedPost, params: { id: place.id, postId: place.processed } };
+      if (place.post) return { name: RouteName.ContentSourcePost, params: { id: place.id, postId: place.post } };
+      if (place.run) return { name: RouteName.ContentSourceRun, params: { id: place.id, runId: place.run } };
       return {
-        name: postSourceTabRoute(place.tab),
+        name: contentSourceTabRoute(place.tab),
         params: { id: place.id },
-        ...(place.tab === PostSourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
+        ...(place.tab === ContentSourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
       };
     case PlaceKind.Pipeline:
       return {

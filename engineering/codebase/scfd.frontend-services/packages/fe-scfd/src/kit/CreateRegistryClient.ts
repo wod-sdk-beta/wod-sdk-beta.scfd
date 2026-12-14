@@ -5,7 +5,7 @@ import {
   type ApiClientOptions,
 } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
-import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type PostSourceModel } from '../contracts';
+import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type ContentSourceModel } from '../contracts';
 
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
@@ -25,7 +25,7 @@ export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 
 /** Reads SCFD's registry over HTTP. */
 export interface RegistryClient {
   /** Lists the pool's sources. */
-  listPostSources(signal?: AbortSignal): Promise<Result<readonly PostSourceModel[], ApiFailure>>;
+  listContentSources(signal?: AbortSignal): Promise<Result<readonly ContentSourceModel[], ApiFailure>>;
   /** Lists the pool's pipelines. */
   listPipelines(signal?: AbortSignal): Promise<Result<readonly PipelineModel[], ApiFailure>>;
 }
@@ -69,10 +69,10 @@ export function createRegistryClient(options: RegistryClientOptions = {}): Regis
   });
 
   return {
-    listPostSources(signal) {
-      return client.get(RegistrationRouteConstants.postSources, {
+    listContentSources(signal) {
+      return client.get(RegistrationRouteConstants.contentSources, {
         ...(signal !== undefined ? { signal } : {}),
-        decode: decodeList<PostSourceModel>(),
+        decode: decodeList<ContentSourceModel>(),
       });
     },
     listPipelines(signal) {
