@@ -33,13 +33,13 @@
   source. The Module-internal `IContentSourceDeclarations.DeclareContentSourceAsync(ContentSourceRegistration)` (the Ocharo and
   marketplace provisioners call it) files the source under the code-declared publisher it names (`ContentSourceRegistration.Spec`'s `ContentPublisherKey`,
   required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
-  the key, URL, read method, retention class and capability policy checks of the old registration still apply. A post source names no check policy (decided 2026-12-09).
+  the key, URL, read method, retention class and capability policy checks of the old registration still apply. A content source names no check policy (decided 2026-12-09).
   Tests seed through the Testing package's `IContentSourceDeclarer` (below).
 - `ContentSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
 - Every source has a publisher: `ContentSourceModel.contentPublisherId` is always set and no update clears it. There is no placeholder
   or site publisher derived from a URL: a declaration names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
-- The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredPostSource`):
+- The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredContentSource`):
   `robots-ignore` (every declaration must keep `RobotsPolicy` at Obey; no operator waives it), `capability-policy` (the shape
   check of a declared capability policy), and `publisher-naming` (`Validation` when no publisher is named, `NotFound` when
   the named one is not declared). The tenant-bound refusal has no meaning on a declaration: a declaration has no
@@ -602,7 +602,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source, by name: operational `state`, persisted `postSourceState`, `permission`, `lastPostFollowUpCapture` with its work `kind` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | |
+| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source, by name: operational `state`, persisted `contentSourceState`, `permission`, `lastPostFollowUpCapture` with its work `kind` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | |
 | `GetSummaryAsync(contentSourceId)` | `ContentSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QueryContentSourcePostsAsync(contentSourceId, query)` | `ContentSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
@@ -617,7 +617,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
   section has automatic work; else `idle`. The module reads every listed
   source's stage runs in one query, the summary's own. A master-paused source is
-  `idle`; another unreadable source needs attention. `postSourceState` and `permission` distinguish these causes without
+  `idle`; another unreadable source needs attention. `contentSourceState` and `permission` distinguish these causes without
   inferring enablement from operational health.
 - A section's `isCollecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
@@ -630,7 +630,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 - `sections[].postFollowUpCaptureKind` selects the available manual action: enabled legacy Capture, then a configured,
   non-disabled Post FollowUp Capture, Post Preview Capture or Post Content Processing stage. Stage automation may be off while manual execution remains
   available. An unreadable source or inactive pipeline has no manual kind. Nullable kind fields are omitted on the
-  wire. Older servers lacking `postSourceState` cannot support the console's master source control; the client withholds
+  wire. Older servers lacking `contentSourceState` cannot support the console's master source control; the client withholds
   those writes instead of treating an ignored `isPaused` field as a successful update.
 - The post resolve writes `scfd.post_revisions` on create (`updated_fields = {created}`, `PostRevisionConstants.Created`)
   and on each revision rise, naming the top-level `base` fields that changed (never `extraction`, `fieldSources`,

@@ -35,7 +35,7 @@ Package publishing is paused (developer, 2026-12-11): the publish workflow runs 
 | `WoD.Sdk.Beta.Be.Scfd.Collection` — paced, robots-aware fetching | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` — Collection fakes and conformance suite | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Testing --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` — post query constants: the page limits and the overview window | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` — post source types and read methods, and each platform's host, address shape and handle pattern, bound for the social media repo | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract --prerelease` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` — content source types and read methods, and each platform's host, address shape and handle pattern, bound for the social media repo | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract --prerelease` |
 | `@wod-sdk-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wod-sdk-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wod-sdk-beta/wod-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 
@@ -63,7 +63,7 @@ services.AddScfdClient(options =>
     options.BaseAddress = new Uri("https://scfd.example.com/");
     options.ApiKey = "hv_…";
 });
-// IScfdReadBroker provides GetAllPostSources and GetPostById.
+// IScfdReadBroker provides GetAllContentSources and GetPostById.
 services.AddScfdDataClient(); // IPostBroker and IDeliveryBroker
 services.AddScfdRunClient();  // IRunBroker
 ```
@@ -85,16 +85,16 @@ conditional requests. Challenges, blocks and rate limits become recorded outcome
 supplied account-session, CAPTCHA and Instagram integrations ship in the image and stay disabled until explicitly
 configured; a configured route keeps the same robots, permission, pacing, redirect and refusal policies.
 
-`GET /api/post-sources/{postSourceId}/capabilities` describes the installed reader, supported operations, local readiness and
+`GET /api/content-sources/{contentSourceId}/capabilities` describes the installed reader, supported operations, local readiness and
 saved scope schema under the source's tenant visibility rules; only display-safe metadata crosses
-`IPostSourceConfigurationProvider`.
+`IContentSourceConfigurationProvider`.
 
 Pipelines store a starting URL with search filters, query overrides and per-kind cadence. Interval, cron, adaptive
 and manual modes support IANA timezones and optional active-hour windows. Disabled schedules stay manual-only.
 `PUT api/pipelines/{id}` replaces the name, complete scope and schedule list and keeps the pipeline's identity,
 lifecycle, limits, step overrides, schedule IDs and run history; queued runs keep their frozen scope.
 
-Ocharo's sources are provisioned explicitly: `POST /api/ocharo/post-sources/setup` or the host verb
+Ocharo's sources are provisioned explicitly: `POST /api/ocharo/content-sources/setup` or the host verb
 `ocharo setup --publisher <id>` creates or reuses the tenant, pipelines and filtered `wod.event.v1`
 subscriptions, schedules off unless asked. [Provisioning](engineering/deployment/deployment.md#provisioning-ocharo-on-a-target)
 
