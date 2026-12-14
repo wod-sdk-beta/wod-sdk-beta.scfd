@@ -21,6 +21,9 @@ time. Only a declaration the kernel readers cannot read throws when a reader fir
 |---|---|
 | `Testing.ContentSourceCategories` | `ContentSourceCategoryConformance<TExternal, TInternal>` — inherits the core test kit's `EnumRouteMapConformance<TExternal, TInternal>` and supplies ECA's values only |
 | `Testing.ContentSources` | `ContentSourceSpecChecks` — `SpecValid` (one spec) and `SpecsValid` (a set, each failure led by the spec's key), each returning its failures as `{Member}: {message}` |
+| `Testing.ContentPackages` | `ContentPackageChecks` — over every registered package's declaration as one set: `SpecsValid`, `KeysUnique`, `SourceAddressesUnique`, `ReferencesResolve`, `LogosValid` and `Valid` (all five) |
+| `Testing.Organizations`, `Testing.Brands` | `OrganizationSpecChecks`, `BrandSpecChecks` — `SpecValid`, failures as `{Member}: {message}`; bound for an OMD test kit, held here while `CheckEcaIsolation` allows no `Omd.Testing` reference |
+| `Testing.Logos` | `LogoChecks.FailureOf` — a logo's content is a well-formed SVG (no document type) with an svg root in the SVG namespace and no script or event handler attribute; bound for the Files test kit with the publisher logo rules |
 | `Testing.ContentPublishers` | `ContentPublisherSpecChecks` — `SpecValid` and `SpecsValid` over publisher specs, returning failures the same way |
 
 ## Rules
@@ -66,3 +69,15 @@ A source package's tests run `SpecsValid` over every spec it declares, so a bad 
 | `Name` | at most `MaxNameLength`, no surrounding whitespace |
 | `Url` | absolute `http` or `https`, at most `MaxUrlLength`, in its exact absolute form, no fragment or user information; a website names its host by DNS name (`Uri.HostNameType` is `Dns`), every other platform takes exactly its `PlatformAddressShapes` address |
 | `ReadMethod` | one `PlatformReadMethods.Of(PlatformInstanceType)` lists for the spec's platform |
+
+## Package checks
+
+A source package's tests run `ContentPackageChecks.Valid` over the declarations of every package a host registers, alone and together:
+
+| Check | Fails when |
+|---|---|
+| `SpecsValid` | an organization, brand, publisher or source breaks its own spec rules (`SpecValid` of each) |
+| `KeysUnique` | two organizations, two brands, two publishers or two sources share a key; an organization and its publisher share theirs by design |
+| `SourceAddressesUnique` | two sources read the same platform and URL |
+| `ReferencesResolve` | a source names no declared publisher, or a publisher or brand names no declared organization (across packages) |
+| `LogosValid` | a brand or publisher logo is not a well-formed SVG, or carries a script or event handler; an empty logo is the spec check's |

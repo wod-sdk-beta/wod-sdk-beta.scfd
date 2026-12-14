@@ -20,6 +20,10 @@
     <ProjectReference Include="..\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Declarations/olx_uz.svg" LogicalName="Declarations.olx_uz.svg" />
+  </ItemGroup>
+
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection" />

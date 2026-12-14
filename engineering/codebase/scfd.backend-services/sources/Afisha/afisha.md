@@ -21,6 +21,10 @@ page of the Russian edition; a redirect to a section, the home page or another a
 
 It references SCFD's contract project in this repository and ships inside the service image.
 
+## Declaration
+
+`AfishaContentPackage.Declaration` declares Afisha as data: the organization, brand and publisher `afisha` ("Afisha Uzbekistan") and one source `afisha_website` (name `Afisha`, `https://www.afisha.uz/`, platform `Other`, read method `Page`) that both of Afisha's channels use, with the logo embedded (`Declarations/afisha.svg`). `AddAfishaContentPackage` registers it as one `ContentPackageDeclaration` of the set a consumer resolves; a second call adds nothing.
+
 ## Reader notes
 
 - `AfishaEventProjector` completes the page's JSON-LD place with the schedule's city: Afisha's JSON-LD writes the address as one string, so the shared rules see a venue and an address but no city.

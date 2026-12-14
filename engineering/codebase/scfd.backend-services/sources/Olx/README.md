@@ -62,6 +62,10 @@ OlxInternalCategoryType? leaf = EnumRouteMap<OlxExternalCategoryType, OlxInterna
   `EnumRouteMap`) give the lookups. A member is the reference to a category: `OlxGetAllRequest` and the ad's
   `SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>` carry members. A test runs the declaration validator over them.
 
+## Declaration
+
+`OlxContentPackage.Declaration` declares OLX.uz as data: the organization and brand `olx_uz`, the publisher `olx_uz` derived from them, and the source `olx_uz_website` (name `OLX`, `https://www.olx.uz/`, platform `Other`, read method `Page`), with the logo embedded (`Declarations/olx_uz.svg`). `AddOlxContentPackage` registers it as one `ContentPackageDeclaration` of the set a consumer resolves; a second call adds nothing. The package's tests run the combined checks of `Eca.Testing`.
+
 ```bash
 dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease
 ```

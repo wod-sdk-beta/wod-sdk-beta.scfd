@@ -12,6 +12,8 @@
 | `OrganizationKey` | an organization's key: a lowercase snake_case string of at most 64 characters, typed so no other key passes for it | `ContentPublisherSpec.Key`, `ContentSourceSpec.ContentPublisherKey` | `Value`, `MaxLength`, `Pattern`, `IsValid` |
 | `IOrganization` | a legal entity, which can own other organizations | -- | `Key` (an `OrganizationKey`) |
 | `IBrand` | the public name an organization carries | `PostPublisher` | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
+| `OrganizationSpec` | an organization a package declares in code | -- | `Key`, `Name` |
+| `BrandSpec` | a brand a package declares in code | -- | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
 
 - references no other layer; of the core it takes the kernel's pieces only, the staged ones among them (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`, a project reference: the typed string key pieces `IStringKey<TSelf>`, `StringKeys.IsValid<TKey>` and `StringKeyJsonConverter<TKey>`; one way, core never references OMD, `CheckOmdIsolation`)
 - not packed: it ships as a package once its contracts settle

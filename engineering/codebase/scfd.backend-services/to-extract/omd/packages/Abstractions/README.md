@@ -5,4 +5,6 @@ The OMD contracts: organizations and the brands they carry. It references `WoD.S
 | Namespace | Holds |
 |---|---|
 | `Organizations.Models` | `OrganizationKey` — an organization's key, a record struct over a string (`Value`, `MaxLength` 64, `Pattern`, `IsValid`), an `IStringKey<OrganizationKey>` of the kernel, so `StringKeys` checks its text and the kernel's `StringKeyJsonConverter<OrganizationKey>` reads and writes it as a plain string; `IOrganization : IHasKey<OrganizationKey>` — a legal entity |
+| `Organizations.Models` (specs) | `OrganizationSpec` — an organization declared in code: `Key`, `Name`; `Organizations.Constants/OrganizationConstants` — its name bound |
+| `Brands.Models` (specs) | `BrandSpec` — a brand declared in code; `Brands.Constants/BrandConstants` — its key, name, description and logo bounds (a derived publisher takes the same values) |
 | `Brands.Models` | `IBrand` — the public name an organization carries: `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
