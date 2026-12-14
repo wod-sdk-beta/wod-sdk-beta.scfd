@@ -41,6 +41,7 @@
     <PackageVersion Include="WoD.Sdk.Beta.Be.Data.Abstractions" Version="$(BackendSdkVersion)"
                     Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract'" />
     <PackageVersion Include="WoD.Sdk.Beta.Be" Version="$(BackendSdkVersion)" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.ToExtract'" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Testing" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Testing.Data" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Identity.Auth" Version="$(IdentitySdkVersion)" />

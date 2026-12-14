@@ -50,7 +50,7 @@ jobs:
                     "engineering/deployment/deploy.yml"]},
          {"name": "Backend integration", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
-          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.Integration",
+          "run": "python3 tools/run-backend-tests.py tests/Scfd.Tests.Integration to-extract/be/tests/Be.Data.Tests.Integration",
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Backend migrations", "dir": "engineering/codebase/scfd.backend-services",

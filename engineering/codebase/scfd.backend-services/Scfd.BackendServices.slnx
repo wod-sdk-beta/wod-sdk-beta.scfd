@@ -97,10 +97,12 @@
   </Folder>
   <Folder Name="/ToExtract/Be/Packages/">
     <Project Path="to-extract/be/packages/Abstractions/WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" />
     <Project Path="to-extract/be/packages/Testing/WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Be/Tests/">
     <Project Path="to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit/Be.Abstractions.Pending.Tests.Unit.csproj" />
+    <Project Path="to-extract/be/tests/Be.Data.Tests.Integration/Be.Data.Tests.Integration.csproj" />
     <Project Path="to-extract/be/tests/Be.Testing.Enums.Tests.Unit/Be.Testing.Enums.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Countries/Packages/">

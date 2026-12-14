@@ -1,13 +1,13 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-14*
+*Last updated: 2026-12-15*
 
 Code links pinned to SCFD [`18f50e4f`](https://github.com/wod-sdk-beta/wod-sdk-beta.scfd/tree/18f50e4fbaecb64d788c0f09c93dae23f5b41226)
 and Core [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 
 A repository write that inserts or updates a range of entities by their unique key and reports what happened to each.
 First consumer: the ECA publisher sync; next: sources, categories and the Ocharo and marketplace provisioners.
-Status: design under iteration with the developer; Claude and ChatGPT analyse gaps here before anything is built.
+The range executor is separate from the ECA repositories. The repository upsert API is still under review.
 
 ---
 
@@ -43,25 +43,109 @@ Status: design under iteration with the developer; Claude and ChatGPT analyse ga
 
 ---
 
-## How SQL reports per-row results
+## PostgreSQL execution (ChatGPT review, 2026-12-15)
 
-- one statement succeeds or fails whole: PostgreSQL has no per-row status inside a statement
-- a failure carries one error: the constraint name and, in `Detail`, usually the offending key
-  (`Key (name)=(x) already exists`) -- the failing item is found by that key, or by re-running row by row
-- `RETURNING` lists the rows the statement wrote; a row it skipped is absent:
-  - `INSERT … ON CONFLICT (key) DO UPDATE … WHERE (t.…) IS DISTINCT FROM (excluded.…)` skips unchanged rows
-  - the action per row: `(xmax = 0) AS inserted` with `ON CONFLICT`, or `merge_action()` with `MERGE` (PostgreSQL 17+)
-- `ON CONFLICT` is safe against a concurrent insert of the same key; `MERGE` can still raise a unique violation there
-- returning the id costs about 16 bytes per row and no extra round trip; v7 ids are generated in the app for inserts,
-  and an update returns the matched row's id
-- a per-row status (written or failed with its error) exists only on a row-by-row path: one savepoint and one statement
-  per row
-- EF Core 11 and Npgsql's EF provider 11 have no upsert, merge or `ON CONFLICT` API (checked in the 11.0.0 API docs);
-  named SQL runs through EF's `Database.SqlQuery` in the same session, so Dapper is not required
+### Atomic writes
+
+Use two commands in one [NpgsqlBatch](https://www.npgsql.org/doc/basic-usage.html#batching) with error barriers off.
+Both use the same connection and `READ COMMITTED` transaction. This is one round trip for the two commands.
+The unit of work owns transaction completion.
+
+1. Materialize once and preserve each original position. Reject duplicate conflict keys before chunking. Validate
+   each entity and keep any permitted rejections at their positions. Build all arrays from the same valid inputs.
+2. Command 1 uses `UNNEST` and `INSERT … ON CONFLICT (…) DO UPDATE … WHERE … IS DISTINCT FROM …`.
+   Compare only owned mutable columns. Skip unchanged rows, including their audit timestamps.
+   Return each changed key with `OLD.id IS NULL AS inserted` using a non-null primary key. Avoid `xmax`.
+3. Command 2 joins the input keys `WITH ORDINALITY` to stored rows. Order by ordinality and return the stored ID
+   or the full stored entity. Match command 1 by key. A present valid row with no action is `Unchanged` only
+   when equality was the sole reason to skip it. Missing, duplicate or unexpected rows fail the range.
+4. Merge both results and validation errors by original input position. With no valid rows, issue no SQL.
+
+| Target | Conflict columns | Independent rule |
+|---|---|---|
+| Publisher | `(key)` | The key is a standalone unique index. Infer it by column. Names also have a unique `lower(name)` index. |
+| Source | `(key)` | Address uniqueness and the publisher foreign key still apply. |
+| Category | `(content_source_key, external_key)` | Migration 087 keeps member identity immediate. Migration 091 defers route uniqueness. |
+
+[PostgreSQL INSERT](https://www.postgresql.org/docs/19/sql-insert.html) locks conflicts even when the update predicate
+skips the row. Keep the transaction open through the read. A join in the same writing CTE uses its old snapshot.
+An identical concurrent insert can leave a missing ID. A concurrent update can return a stale entity even with a
+correct ID. A [second statement](https://www.postgresql.org/docs/19/transaction-iso.html) sees a fresh snapshot.
+Higher isolation may require a retry by the transaction owner. PostgreSQL 19's `DO SELECT` is useful for
+insert-or-get. It cannot also perform the conditional update.
+
+### Independent writes
+
+- Use `FailedWrites = PerItem` only for independent inputs. Send bounded groups of single-item commands through
+  [error barriers](https://www.npgsql.org/doc/api/Npgsql.NpgsqlBatch.html#Npgsql_NpgsqlBatch_EnableErrorBarriers).
+  Each command commits independently. Reject caller-owned and ambient transactions before executing.
+- Enable `Include Failed Batched Command` on the dedicated data source. Match each reported command by reference
+  to its original position. Handle single and aggregated errors. Only explicitly recognized, item-specific
+  violations qualify. Counts report affected rows and cannot establish commit or the precise upsert action.
+- Propagate unknown, mixed, infrastructure, transaction and cancellation failures. Already committed writes may
+  remain, including later commands in the same group. Reconcile an uncertain outcome before retrying.
+- ECA publishers, sources and categories support atomic database writes only. Throw `NotSupportedException`
+  for `FailedWrites = PerItem` before validation, enumeration or I/O, including on an empty range.
+  Keep the independent validation choice separate. The sync never opts into partial database writes.
+
+### Binding after the option contracts land
+
+Read `IRangeWriteOptions.FailedWrites` separately from `IRangeValidationOptions.InvalidItems`. Both default to
+`RangeProcessingMethod.Atomic`. For independent DML the shared adapter dispatches to the tested writer as follows.
+
+```csharp
+return (options?.FailedWrites ?? RangeProcessingMethod.Atomic) switch
+{
+    RangeProcessingMethod.Atomic => writer.WriteRangeAsync(items, sql, bind, ct),
+    RangeProcessingMethod.PerItem => writer.WritePerItemRangeAsync(items, sql, bind, mapFailure, ct),
+    _ => throw new ArgumentOutOfRangeException(nameof(options))
+};
+```
+
+The three ECA repositories instead check the option at entry and run the set-based atomic path in the sync's
+transaction. An unsupported choice must fail even when the input is empty or its enumerator would throw.
+
+```csharp
+switch (options?.FailedWrites ?? RangeProcessingMethod.Atomic)
+{
+    case RangeProcessingMethod.Atomic:
+        break;
+    case RangeProcessingMethod.PerItem:
+        throw new NotSupportedException("This repository requires an atomic database write.");
+    default:
+        throw new ArgumentOutOfRangeException(nameof(options));
+}
+```
+
+### Failure attribution
+
+| Evidence | Scope |
+|---|---|
+| Validator or explicit SQL rejection with an input position | Return that item's typed error. |
+| One isolated command with a recognized immediate violation and exact command identity | Return that item's error in independent mode. |
+| One multi-row command fails a check, unique constraint or foreign key | Fail the atomic range. PostgreSQL supplies no input ordinal. |
+| `Afisha` and `AFISHA` collide, or several sources share one missing publisher | A normalized value or a constraint name cannot identify a unique input. |
+| Two inputs target the same conflict key | Reject the duplicate group before SQL. Do not assign `21000` to an arbitrary row. |
+| Route swap or transfer violates final uniqueness | Fail the owning transaction at commit. Preserve legitimate temporary duplicates. |
+| Deadlock, serialization failure, connection loss or cancellation | Propagate to the owner. Never infer an item failure from missing output. |
+
+Use [structured fields](https://www.postgresql.org/docs/19/protocol-error-fields.html) such as SQLSTATE, schema, table
+and constraint. Never parse localized text, `Detail`, SQL character positions or a row count to reconstruct the input.
+[Deferred checks](https://www.postgresql.org/docs/19/sql-set-constraints.html) can reject a transaction after
+`RETURNING` succeeded. Only the owner of the final commit can report committed totals. For independent commands,
+report only proven outcomes if a later group fails. A connection lost during commit can leave the result unknown.
+
+### Verification
+
+Disposable PostgreSQL 18.6 and 19.0 probes reproduced both CTE races. The two-command design returned the winning
+ID and current stored entity in all four projection × race cases on each version. A repeat left three valid rows
+unchanged and retained the fourth input's validation error. A deferred duplicate returned two IDs and persisted zero.
+On PostgreSQL 19, three commands with a middle check violation persisted only the first and third with barriers
+outside a transaction. The default batch and the explicit transaction persisted zero.
 
 ---
 
-## Open points
+## Design points
 
 ### 1. Failure handling (open)
 
@@ -74,42 +158,22 @@ Two stages can fail: validation before any write, and the database during the wr
 | skip the item | fail the range | write the valid items atomically |
 | skip the item | skip the item | write whatever can be written |
 
-- all four combinations have a use, so one enum value per combination would need 4 names
-- proposal: one enum type used for both stages --
+- The table describes the generic policy. The default is `Atomic` for both stages.
+- `InvalidItems = PerItem` requires an explicit exception to the repository guard rule. It admits only valid rows.
+- Other users include `CreateRangeAsync`, `UpdateRangeAsync`, provisioners and admin imports.
 
-```csharp
-public enum RangeFailureMode { FailRange, SkipItem }
+### 2. Outcome without the entity (decided)
 
-public sealed record RangeWriteOptions
-{
-    public RangeFailureMode OnInvalidItem { get; init; } = RangeFailureMode.FailRange;
-    public RangeFailureMode OnFailedWrite { get; init; } = RangeFailureMode.FailRange;
-}
-```
+- Support both projections. Success carries the action and either the stored entity or its ID.
+- Use the same input order, action semantics and failure information in both. No action-only variant.
 
-- alternatives: (a) 2 enum types, one per stage; (b) 1 enum with a value per combination
-- passing: an optional `RangeWriteOptions? options = null` parameter, defaulting to atomic; an
-  `IRangeProcessingOptions` interface hierarchy only once a second options type needs it
-- other users of the same options: `CreateRangeAsync`, `UpdateRangeAsync`, provisioner declarations (Ocharo: 125
-  publishers), the category sync (the OLX tree: 917 nodes), admin imports
-- clash: `repository.md` says a guard failure writes nothing; `OnInvalidItem = SkipItem` needs that rule to name
-  the exception
-- cost: `OnFailedWrite = SkipItem` forces the row-by-row path; the one-statement upsert only serves `FailRange`
+### 3. Return shape (contract names open)
 
-### 2. Outcome without the entity (open)
+- A range-level failure replaces provisional successes. Keep all known indexed validation errors.
+- A completed range has one result per input, in order. Each is a success with payload or an exact item failure.
+- A failure carries neither a fabricated ID nor an entity.
 
-- `UpsertOutcome` = `Action` + `Id`: the id is nearly free (see above), so an action-only outcome without the id has no
-  cost reason to exist
-- a status is needed only when items can be skipped: per item, `Result<UpsertOutcome>` -- success with the action
-  and id, or failure with the item's error
-- later: a member selector (`row => row.Key`) instead of the fixed `Id`
-
-### 3. Return shape (open)
-
-- atomic mode: `Result<IReadOnlyList<UpsertOutcome<TEntity>>>` -- one failure carries every item's error by index
-- skip modes: a range result with one `Result<…>` per item, in input order
-
-### 4. Unchanged rows (open)
+### 4. Unchanged rows (decided)
 
 - compare before writing; an unchanged row reports `Unchanged`, is not written, and keeps its `UpdatedAt`
 
@@ -117,36 +181,37 @@ public sealed record RangeWriteOptions
 
 - only the fields the caller owns; `Id`, `Key` and `CreatedAt` never change after insert
 
-### 6. Match key (open)
+### 6. Match key (decided)
 
-- each entity's unique key (`OrganizationKey` for publishers) plus its constraint name
+- infer the immediate unique key by column (`OrganizationKey` for publishers)
 - two items with the same key in one range fail validation
 
-### 7. Other constraints (open)
+### 7. Other constraints (scope decided)
 
-- a second unique index (`lower(name)`), a foreign key or a check maps to a typed error on the item, never an exception
-- unexpected exceptions (a lost connection, a bug) still throw
+- Follow [failure attribution](#failure-attribution). Map expected constraints to domain errors at the proven scope.
+- Unknown database failures propagate. A failed write is never reported as `Unchanged`.
 
-### 8. Concurrency (open)
+### 8. Concurrency (lost updates open)
 
-- insert races: `ON CONFLICT` absorbs them
-- lost updates: no entity carries a concurrency token today (`B-C1`)
+- The [two-command path](#atomic-writes) handles conflicting inserts and no-op reads.
+- Lost updates remain separate. No entity carries a concurrency token today (`B-C1`).
 
-### 9. Execution path (open)
+### 9. Execution path (decided)
 
-- per-row EF through Core's `UpsertAsync`, one SQL statement, or a hybrid: one statement first, row by row only to
-  find the failing item
+- Use [atomic writes](#atomic-writes) for ECA. The SDK also offers [independent writes](#independent-writes).
 
-### 10. Transactions (open)
+### 10. Transactions (decided)
 
-- joins the ambient unit of work; `SkipItem` writes need a savepoint per row; no execution-strategy retry inside a
-  caller's transaction
+- Atomic writes join the caller's unit or own a transaction. Never replay inside a caller's transaction.
+- Independent writes own their connection and reject ambient transactions. No automatic replay.
 
 ### 11. Tracking (open)
 
 - returned entities detached, as the repositories' reads are `AsNoTracking`, or tracked
 
-### 12. Placement (open)
+### 12. Placement (outcome contracts open)
 
-- Core: the contract and outcome types in `Data.Abstractions`, the PostgreSQL implementation, an in-memory one and a
-  conformance kit; or ECA first and Core later
+- The [range writer](../../../codebase/scfd.backend-services/to-extract/be/packages/Core/README.md) targets
+  `WoD.Sdk.Beta.Be` under `Data/Postgres/Ranges`. Its integration suite lives in `Be.Data.Tests.Integration`.
+- Keep the PostgreSQL mechanism independent of ECA. Repositories own SQL, keys, validation and domain errors.
+- Decide where to place the outcome contracts and conformance kit before extracting them.
