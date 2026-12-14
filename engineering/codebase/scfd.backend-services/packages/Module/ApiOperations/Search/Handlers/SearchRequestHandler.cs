@@ -13,7 +13,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
 internal sealed class SearchRequestHandler(IPostSearchService search)
     : IQueryHandler<PostSearchStartQuery, AppResult<PostSearchResult>>,
         IQueryHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>,
-        IQueryHandler<GetAllSearchPostSourcesQuery, AppResult<PostSearchSources>>
+        IQueryHandler<GetAllSearchContentSourcesQuery, AppResult<PostSearchSources>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<PostSearchResult>> HandleAsync(PostSearchStartQuery query, CancellationToken ct)
@@ -36,12 +36,12 @@ internal sealed class SearchRequestHandler(IPostSearchService search)
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<PostSearchSources>> HandleAsync(GetAllSearchPostSourcesQuery query, CancellationToken ct)
+    public async ValueTask<AppResult<PostSearchSources>> HandleAsync(GetAllSearchContentSourcesQuery query, CancellationToken ct)
     {
         if (!IsKnown(query.Caller))
             return AppResult<PostSearchSources>.Fail(AppErrorFactory.Unauthorized());
 
-        return (await search.GetAllPostSources(ct)).ToAppResult();
+        return (await search.GetAllContentSources(ct)).ToAppResult();
     }
 
     // Route scopes are the only limit: any caller that reached this handler reads the whole pool.

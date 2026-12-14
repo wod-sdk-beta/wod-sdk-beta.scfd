@@ -9,7 +9,7 @@ internal static class EverySource
 {
     /// <summary>Gets every Ocharo publisher and every channel type.</summary>
     internal static OcharoRegisteredSources Ocharo { get; } = new(
-        OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
+        OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
         Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     /// <summary>Gets every marketplace site the reviewed profiles declare.</summary>

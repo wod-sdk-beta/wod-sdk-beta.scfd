@@ -34,7 +34,7 @@ using WoD.Sdk.Beta.Be.Integrations.Instagram;
 
 namespace ScfdAdapters.Tests.Integration.Instagram;
 
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class InstagramPipelineTests
 {
     private const string FakeToken = "synthetic-instagram-pipeline-token";
@@ -457,7 +457,7 @@ public sealed class InstagramPipelineTests
 
         public static async Task<Fixture> CreateAsync()
         {
-            string database = await PostSourcePostgres.NewDatabaseAsync();
+            string database = await ContentSourcePostgres.NewDatabaseAsync();
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 9, 0, 0, TimeSpan.Zero));
             var http = new ProviderHandler();
             var logs = new CapturedLogs();
@@ -481,9 +481,9 @@ public sealed class InstagramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
-            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
             {
-                Spec = PostSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
+                Spec = ContentSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
                 IsAiAllowed = false,
             }));
 
@@ -491,7 +491,7 @@ public sealed class InstagramPipelineTests
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
-                PostSourceId = source.Id, Name = "Generic publisher",
+                ContentSourceId = source.Id, Name = "Generic publisher",
                 Scope = new() { Url = "https://www.instagram.com/genericpublisher/" },
                 Limits = new() { PageSize = 1, MaxPages = 4 },
             }));
@@ -531,15 +531,15 @@ public sealed class InstagramPipelineTests
         public async Task<Guid> DeclarePublisherAsync(string username)
         {
             var registry = Services.GetRequiredService<IRegistrationBroker>();
-            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
+            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Instagram(username) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
+                Spec = ContentSourceSpecs.Instagram(username) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
                 IsAiAllowed = false,
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()
             {
-                PostSourceId = source.Id, Name = username,
+                ContentSourceId = source.Id, Name = username,
                 Scope = new() { Url = $"https://www.instagram.com/{username}/" }, Limits = new() { MaxItems = 1 },
             })).Id;
         }

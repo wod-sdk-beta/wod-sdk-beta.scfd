@@ -12,9 +12,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 internal static class ScfdEnumMappings
 {
     private const string PlatformInstanceTypeName = "platform_instance_type";
-    private const string ReadMethodName = "post_source_read_method";
+    private const string ReadMethodName = "content_source_read_method";
     private const string RobotsPolicyTypeName = "robots_policy_type";
-    private const string PostSourceStatusName = "post_source_status";
+    private const string ContentSourceStatusName = "content_source_status";
 
     private static readonly NpgsqlSnakeCaseNameTranslator Labels = new();
 
@@ -26,7 +26,7 @@ internal static class ScfdEnumMappings
         builder.MapEnum<PlatformInstanceType>(Qualified(PlatformInstanceTypeName), Labels);
         builder.MapEnum<ContentSourceReadMethod>(Qualified(ReadMethodName), Labels);
         builder.MapEnum<RobotsPolicyType>(Qualified(RobotsPolicyTypeName), Labels);
-        builder.MapEnum<PostSourceStatus>(Qualified(PostSourceStatusName), Labels);
+        builder.MapEnum<ContentSourceStatus>(Qualified(ContentSourceStatusName), Labels);
         return builder.Build();
     }
 
@@ -37,7 +37,7 @@ internal static class ScfdEnumMappings
         npgsql.MapEnum<PlatformInstanceType>(PlatformInstanceTypeName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<ContentSourceReadMethod>(ReadMethodName, ScfdDbContext.Schema, Labels);
         npgsql.MapEnum<RobotsPolicyType>(RobotsPolicyTypeName, ScfdDbContext.Schema, Labels);
-        npgsql.MapEnum<PostSourceStatus>(PostSourceStatusName, ScfdDbContext.Schema, Labels);
+        npgsql.MapEnum<ContentSourceStatus>(ContentSourceStatusName, ScfdDbContext.Schema, Labels);
     }
 
     private static string Qualified(string type) => $"{ScfdDbContext.Schema}.{type}";

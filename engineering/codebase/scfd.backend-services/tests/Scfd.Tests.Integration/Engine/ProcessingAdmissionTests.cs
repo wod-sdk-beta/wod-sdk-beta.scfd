@@ -31,7 +31,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await PostSourceRunControls.SetAsync(services, pipeline.PostSourceId, isAiAllowed: isAiAllowed)).ValueOrThrow();
+        var source = (await ContentSourceRunControls.SetAsync(services, pipeline.ContentSourceId, isAiAllowed: isAiAllowed)).ValueOrThrow();
         var stages = services.GetRequiredService<PipelineStages>();
 
         ScheduleDeclaration Settings(bool? disabled, int batch) => new()
@@ -62,7 +62,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await PostSourceRunControls.SetAsync(services, pipeline.PostSourceId, isAiAllowed: true)).ValueOrThrow();
+        var source = (await ContentSourceRunControls.SetAsync(services, pipeline.ContentSourceId, isAiAllowed: true)).ValueOrThrow();
         var schedule = new ScheduleDeclaration
         {
             Type = WorkType.PostContentProcessing, IsEnabled = true, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1),
@@ -70,7 +70,7 @@ public sealed class ProcessingAdmissionTests
         };
         var declared = await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id, Schedules = [schedule],
+            ContentSourceId = source.Id, Schedules = [schedule],
         });
 
         declared.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Message.Should().Be("The pinned prompt is unavailable.");
@@ -94,7 +94,7 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
-    public async Task PostSourceOptOut_ShouldRefuseNewWorkAndStopAnAlreadyQueuedCall()
+    public async Task ContentSourceOptOut_ShouldRefuseNewWorkAndStopAnAlreadyQueuedCall()
     {
         var processor = new RecordingProcessor();
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
@@ -104,23 +104,23 @@ public sealed class ProcessingAdmissionTests
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var runs = services.GetRequiredService<IRunBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
 
-        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
+        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
         (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
 
-        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
+        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 
         var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
 
         queued.Status.Should().Be(RunStatus.Queued);
-        (await PostSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
+        (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: false)).ValueOrThrow().IsAiAllowed.Should().BeFalse();
 
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().BeEmpty();
@@ -132,7 +132,7 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
-    public async Task ManualPostSource_ShouldRunAProcessStageStartedByHand_ButNoScheduledOne()
+    public async Task ManualContentSource_ShouldRunAProcessStageStartedByHand_ButNoScheduledOne()
     {
         var processor = new RecordingProcessor();
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
@@ -144,14 +144,14 @@ public sealed class ProcessingAdmissionTests
         var engine = services.GetRequiredService<ScfdEngine>();
         var stages = services.GetRequiredService<PipelineStages>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         var every = TimeSpan.FromHours(1);
         await SetPromptAsync(services, pipeline, source, processor.Key, 1, every);
 
         (await engine.QueueDueAsync()).Should().Be(1, "a scheduled run queued while the source was automatic");
 
-        source = (await PostSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
+        source = (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
 
         source.IsAiAllowed.Should().BeTrue();
         (await host.DrainAsync()).Should().Be(1);
@@ -169,7 +169,7 @@ public sealed class ProcessingAdmissionTests
         (await host.DrainAsync()).Should().Be(1);
         processor.Calls.Should().Equal((capture.CaptureId!.Value, (int?)1));
 
-        (await PostSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Off)).ValueOrThrow();
+        (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Off)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).Should().BeOfType<Result<RunModel>.Failure>()
             .Which.Error.Message.Should().Contain("disabled for this source");
@@ -186,7 +186,7 @@ public sealed class ProcessingAdmissionTests
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var runs = services.GetRequiredService<IRunBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         var captureId = capture.CaptureId!.Value;
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
@@ -228,7 +228,7 @@ public sealed class ProcessingAdmissionTests
         var engine = services.GetRequiredService<ScfdEngine>();
         var broker = services.GetRequiredService<IPostProcessingBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         var captureId = capture.CaptureId!.Value;
         var every = TimeSpan.FromHours(1);
@@ -271,7 +271,7 @@ public sealed class ProcessingAdmissionTests
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var broker = services.GetRequiredService<IPostProcessingBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
         (await services.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
@@ -317,7 +317,7 @@ public sealed class ProcessingAdmissionTests
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
         var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
-        var source = (await registry.GetPostSourceAsync(pipeline.PostSourceId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
         var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
         await SetPromptAsync(services, pipeline, source, processor.Key, 1);
         var runs = services.GetRequiredService<IRunBroker>();
@@ -342,7 +342,7 @@ public sealed class ProcessingAdmissionTests
             ("capture", capture.CaptureId!.Value))).Should().Be(0);
     }
 
-    private static async Task SetPromptAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source,
+    private static async Task SetPromptAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source,
         string processor, int version, TimeSpan? every = null)
     {
         var stage = new ScheduleDeclaration
@@ -354,7 +354,7 @@ public sealed class ProcessingAdmissionTests
             .ValueOrThrow().Should().BeTrue();
     }
 
-    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, PostSourceModel source,
+    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source,
         DateTimeOffset capturedAt)
     {
         var url = $"https://{source.Url.IdnHost}/listing";

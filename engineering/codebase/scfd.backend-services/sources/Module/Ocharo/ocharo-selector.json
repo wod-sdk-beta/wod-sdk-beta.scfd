@@ -16,10 +16,10 @@
     "excludeTopics": [],
     "excludeTimeframes": ["past"]
   },
-  "postSources": [
-    { "postPublisher": "afisha" },
-    { "postPublisher": "anons" },
-    { "postPublisher": "caex", "context": { "defaultKind": "exhibition" } },
-    { "postPublisher": "uzexpocentre", "context": { "defaultKind": "trade-fair" } }
+  "contentSources": [
+    { "contentPublisher": "afisha" },
+    { "contentPublisher": "anons" },
+    { "contentPublisher": "caex", "context": { "defaultKind": "exhibition" } },
+    { "contentPublisher": "uzexpocentre", "context": { "defaultKind": "trade-fair" } }
   ]
 }

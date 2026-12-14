@@ -55,13 +55,13 @@ public sealed class PipelinePageSizeTests
     {
         var registry = new FakeRegistrationBroker();
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
-        var source = Value(await registry.DeclarePostSourceAsync(new()
+        var source = Value(await registry.DeclareContentSourceAsync(new()
         {
-            Spec = PostSourceSpecs.Web("example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("example.test") },
+            Spec = ContentSourceSpecs.Web("example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("example.test") },
         }));
         var declaration = new PipelineDeclaration
         {
-            PostSourceId = source.Id, Scope = new() { Url = "https://example.test/catalog" },
+            ContentSourceId = source.Id, Scope = new() { Url = "https://example.test/catalog" },
             Limits = new() { PageSize = 25, MaxPages = 3 },
         };
         (await registry.DeclarePipelineAsync(declaration with { Limits = new() { PageSize = 1001 } }))

@@ -5,33 +5,33 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Commands;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoContentSourceRegistry;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Handlers;
 
-internal sealed class OcharoRequestHandler(OcharoPostSourceProvisioner provisioner)
-    : IQueryHandler<ListOcharoPostSourcePresetsQuery, AppResult<IReadOnlyList<OcharoPostSourcePreset>>>,
-        IQueryHandler<ReadOcharoPostSourceRegistryQuery, AppResult<OcharoPostSourceRegistry>>,
-        ICommandHandler<SetUpOcharoPostSourcesCommand, AppResult<OcharoSetup>>
+internal sealed class OcharoRequestHandler(OcharoContentSourceProvisioner provisioner)
+    : IQueryHandler<ListOcharoContentSourcePresetsQuery, AppResult<IReadOnlyList<OcharoContentSourcePreset>>>,
+        IQueryHandler<ReadOcharoContentSourceRegistryQuery, AppResult<OcharoContentSourceRegistry>>,
+        ICommandHandler<SetUpOcharoContentSourcesCommand, AppResult<OcharoSetup>>
 {
     /// <inheritdoc />
-    public ValueTask<AppResult<IReadOnlyList<OcharoPostSourcePreset>>> HandleAsync(ListOcharoPostSourcePresetsQuery message, CancellationToken ct)
+    public ValueTask<AppResult<IReadOnlyList<OcharoContentSourcePreset>>> HandleAsync(ListOcharoContentSourcePresetsQuery message, CancellationToken ct)
     {
-        return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoPostSourcePreset>>.Ok([.. OcharoPostSourcePreset.All, OcharoPostSourcePreset.Instagram]));
+        return ValueTask.FromResult(AppResult<IReadOnlyList<OcharoContentSourcePreset>>.Ok([.. OcharoContentSourcePreset.All, OcharoContentSourcePreset.Instagram]));
     }
 
     /// <inheritdoc />
-    public ValueTask<AppResult<OcharoPostSourceRegistry>> HandleAsync(ReadOcharoPostSourceRegistryQuery message, CancellationToken ct)
+    public ValueTask<AppResult<OcharoContentSourceRegistry>> HandleAsync(ReadOcharoContentSourceRegistryQuery message, CancellationToken ct)
     {
-        return ValueTask.FromResult(AppResult<OcharoPostSourceRegistry>.Ok(OcharoPostSourceRegistry.Current));
+        return ValueTask.FromResult(AppResult<OcharoContentSourceRegistry>.Ok(OcharoContentSourceRegistry.Current));
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<OcharoSetup>> HandleAsync(SetUpOcharoPostSourcesCommand message, CancellationToken cancellationToken)
+    public async ValueTask<AppResult<OcharoSetup>> HandleAsync(SetUpOcharoContentSourcesCommand message, CancellationToken cancellationToken)
     {
         var request = message.Request;
 
-        return (await provisioner.EnsureAsync(request.ShouldEnableSchedules, cancellationToken, request.ShouldIncludeInstagram, request.PostPublisherIds,
+        return (await provisioner.EnsureAsync(request.ShouldEnableSchedules, cancellationToken, request.ShouldIncludeInstagram, request.ContentPublisherIds,
             selector: request.ShouldSetSelector, selectorReset: request.ShouldResetSelector)).ToAppResult();
     }
 }

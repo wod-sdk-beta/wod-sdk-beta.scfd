@@ -13,9 +13,9 @@ internal static class PostgresPipelineRepository
         await connection.ExecuteAsync(null,
             $"""
             UPDATE scfd.pipelines p SET status=@state,pause_reason_type=@reason,state_since=@now
-            FROM scfd.post_sources s WHERE p.id=@id AND s.id=p.post_source_id
+            FROM scfd.content_source_settings s WHERE p.id=@id AND s.content_source_id=p.content_source_id
               AND (p.status='active' OR (p.status='paused' AND p.pause_reason_type='operator'))
-              AND (@paused OR (s.status='active' AND NOT {CatalogGate.PostSourceOff}))
+              AND (@paused OR (s.status='active' AND NOT {CatalogGate.ContentSourceOff}))
             """, ct, ("id", pipelineId), ("paused", isPaused), ("state", isPaused ? "paused" : "active"),
             ("reason", isPaused ? "operator" : null), ("now", now));
 }

@@ -19,15 +19,15 @@ public sealed class PullDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = "tag:fashion" }));
         var capture = PostStoreTests.Capture(host, "fair", "Fashion fair for garment makers.");
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
             PostStoreTests.Envelope("Fashion fair", capture.ContentProjection) with { SourceTags = ["fashion"] }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var article = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, article,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, article,
             PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Type = PostType.News }));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var corrected = article with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A corrected report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, corrected,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, corrected,
             PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Type = PostType.News }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
@@ -116,7 +116,7 @@ public sealed class PullDeliveryTests
                 }),
             },
         };
-        var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
+        var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -145,7 +145,7 @@ public sealed class PullDeliveryTests
             Type = PostType.Event, Text = null,
             Dates = [new() { RoleType = DateRoleType.Start, Value = "2026-11-17", PrecisionLevel = DatePrecisionLevel.Day }],
         };
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -175,11 +175,11 @@ public sealed class PullDeliveryTests
         {
             Type = PostType.Event, Text = null, Media = [copied, waiting, video],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
         var file = Guid.NewGuid();
-        await InsertAssetAsync(host, host.PostSourceId, "image", copied.Url, file);
-        await InsertAssetAsync(host, host.PostSourceId, "image", waiting.Url, null);
-        await InsertAssetAsync(host, host.PostSourceId, "image", video.Url, Guid.NewGuid());
+        await InsertAssetAsync(host, host.ContentSourceId, "image", copied.Url, file);
+        await InsertAssetAsync(host, host.ContentSourceId, "image", waiting.Url, null);
+        await InsertAssetAsync(host, host.ContentSourceId, "image", video.Url, Guid.NewGuid());
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -191,7 +191,7 @@ public sealed class PullDeliveryTests
     }
 
     [Fact]
-    public async Task Pull_ShouldKeepFileRefNull_WhenNoPostSourceOfThePostHoldsACopy()
+    public async Task Pull_ShouldKeepFileRefNull_WhenNoContentSourceOfThePostHoldsACopy()
     {
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema }));
@@ -201,8 +201,8 @@ public sealed class PullDeliveryTests
         {
             Type = PostType.Event, Text = null, Media = [poster],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture, envelope));
-        var other = await host.PostSourceAsync("other.example");
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        var other = await host.ContentSourceAsync("other.example");
         await InsertAssetAsync(host, other, "image", poster.Url, Guid.NewGuid());
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
@@ -212,14 +212,14 @@ public sealed class PullDeliveryTests
         media.GetProperty("fileRef").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null, "a copy another source made is not this post's");
     }
 
-    private static async Task InsertAssetAsync(PostHost host, Guid postSourceId, string kind, string url, Guid? file)
+    private static async Task InsertAssetAsync(PostHost host, Guid contentSourceId, string kind, string url, Guid? file)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
+            "INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,file_id) VALUES(@id,@source,@kind,@url,@file)", connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());
-        command.Parameters.AddWithValue("source", postSourceId);
+        command.Parameters.AddWithValue("source", contentSourceId);
         command.Parameters.AddWithValue("kind", kind);
         command.Parameters.AddWithValue("url", url);
         command.Parameters.AddWithValue("file", NpgsqlTypes.NpgsqlDbType.Uuid, (object?)file ?? DBNull.Value);

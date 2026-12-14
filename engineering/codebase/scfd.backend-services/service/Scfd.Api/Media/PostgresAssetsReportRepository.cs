@@ -9,17 +9,17 @@ namespace Scfd.Api.Media;
 /// <summary>Holds the read SQL of the assets report: image copies, their bytes and posts with a contact.</summary>
 internal static class PostgresAssetsReportRepository
 {
-    private const string PostSourcesSql = """
-        SELECT s.id,c.key,c.platform_instance_type::text FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id
-        WHERE s.status='active' AND (cardinality(@ids)=0 OR s.id=ANY(@ids))
-            AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.post_source_id=s.id)
-                OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_source_id=s.id))
-        ORDER BY c.key,s.id
+    private const string ContentSourcesSql = """
+        SELECT s.content_source_id,c.key,c.platform_instance_type::text FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id
+        WHERE s.status='active' AND (cardinality(@ids)=0 OR s.content_source_id=ANY(@ids))
+            AND (EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=s.content_source_id)
+                OR EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.content_source_id=s.content_source_id))
+        ORDER BY c.key,s.content_source_id
         """;
 
-    // A post_source_id of NULL is the row over every listed source.
+    // A content_source_id of NULL is the row over every listed source.
     private const string ImagesSql = """
-        SELECT a.post_source_id,
+        SELECT a.content_source_id,
             count(*) FILTER (WHERE a.kind='image'),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at<=now()),
@@ -31,35 +31,35 @@ internal static class PostgresAssetsReportRepository
             percentile_disc(0.5) WITHIN GROUP (ORDER BY a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             max(a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             bool_or(a.file_id IS NOT NULL) FILTER (WHERE a.kind='favicon')
-        FROM scfd.source_assets a WHERE a.post_source_id=ANY(@sources)
-        GROUP BY GROUPING SETS ((a.post_source_id),())
+        FROM scfd.source_assets a WHERE a.content_source_id=ANY(@sources)
+        GROUP BY GROUPING SETS ((a.content_source_id),())
         """;
 
     private const string OutcomesSql = """
-        SELECT o.post_source_id,o.outcome,count(*)
-        FROM (SELECT a.post_source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM scfd.source_assets a
-            WHERE a.kind='image' AND a.post_source_id=ANY(@sources)) o
-        GROUP BY GROUPING SETS ((o.post_source_id,o.outcome),(o.outcome))
+        SELECT o.content_source_id,o.outcome,count(*)
+        FROM (SELECT a.content_source_id,COALESCE(a.outcome,'unrecorded') AS outcome FROM scfd.source_assets a
+            WHERE a.kind='image' AND a.content_source_id=ANY(@sources)) o
+        GROUP BY GROUPING SETS ((o.content_source_id,o.outcome),(o.outcome))
         """;
 
     private const string PostsSql = """
         WITH live AS (
-            SELECT l.post_source_id,p.id AS post_id,
+            SELECT l.content_source_id,p.id AS post_id,
                 CASE WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts' ELSE '[]'::jsonb END AS contacts
             FROM scfd.post_links l JOIN scfd.posts p ON p.id=l.post_id
-            WHERE l.post_source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
+            WHERE l.content_source_id=ANY(@sources) AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
         ), flags AS (
-            SELECT v.post_source_id,v.post_id,
+            SELECT v.content_source_id,v.post_id,
                 jsonb_array_length(v.contacts)>0 AS any_contact,
                 EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'type'='phone') AS phone,
                 EXISTS (SELECT 1 FROM jsonb_array_elements(v.contacts) c WHERE c->>'type'='email') AS email
             FROM live v
         )
-        SELECT f.post_source_id,count(DISTINCT f.post_id),
+        SELECT f.content_source_id,count(DISTINCT f.post_id),
             count(DISTINCT f.post_id) FILTER (WHERE f.any_contact),
             count(DISTINCT f.post_id) FILTER (WHERE f.phone),
             count(DISTINCT f.post_id) FILTER (WHERE f.email)
-        FROM flags f GROUP BY GROUPING SETS ((f.post_source_id),())
+        FROM flags f GROUP BY GROUPING SETS ((f.content_source_id),())
         """;
 
     /// <summary>Reads the listed sources' image jobs, outcomes and posts in one repeatable-read transaction.</summary>
@@ -78,13 +78,13 @@ internal static class PostgresAssetsReportRepository
         await using (var clock = new NpgsqlCommand("SELECT now()", connection, transaction))
             now = (DateTime)(await clock.ExecuteScalarAsync(ct))!;
 
-        var listed = new List<PostSource>();
-        await using (var command = new NpgsqlCommand(PostSourcesSql, connection, transaction))
+        var listed = new List<ContentSource>();
+        await using (var command = new NpgsqlCommand(ContentSourcesSql, connection, transaction))
         {
             command.Parameters.AddWithValue("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, only.ToArray());
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
-                listed.Add(new PostSource(reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
+                listed.Add(new ContentSource(reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
         }
 
         var ids = listed.Select(source => source.Id).ToArray();
@@ -96,8 +96,8 @@ internal static class PostgresAssetsReportRepository
             OptionalLong(reader, 7), OptionalLong(reader, 8), OptionalLong(reader, 9), OptionalLong(reader, 10),
             reader.IsDBNull(11) ? null : reader.GetBoolean(11)), ct))
         {
-            if (id is { } postSourceId)
-                images[postSourceId] = row;
+            if (id is { } contentSourceId)
+                images[contentSourceId] = row;
             else
                 allImages = row;
         }
@@ -106,10 +106,10 @@ internal static class PostgresAssetsReportRepository
         var allOutcomes = new SortedDictionary<string, long>(StringComparer.Ordinal);
         await foreach (var (id, row) in RowsAsync(connection, transaction, OutcomesSql, ids, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
         {
-            if (id is { } postSourceId)
+            if (id is { } contentSourceId)
             {
-                if (!outcomes.TryGetValue(postSourceId, out var byOutcome))
-                    outcomes[postSourceId] = byOutcome = new SortedDictionary<string, long>(StringComparer.Ordinal);
+                if (!outcomes.TryGetValue(contentSourceId, out var byOutcome))
+                    outcomes[contentSourceId] = byOutcome = new SortedDictionary<string, long>(StringComparer.Ordinal);
                 byOutcome[row.Outcome] = row.Count;
             }
             else
@@ -121,15 +121,15 @@ internal static class PostgresAssetsReportRepository
         await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids,
             reader => new PostReadProjection(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
         {
-            if (id is { } postSourceId)
-                posts[postSourceId] = row;
+            if (id is { } contentSourceId)
+                posts[contentSourceId] = row;
             else
                 allPosts = row;
         }
 
         var sources = listed.Select(source => new SourceAssetsModel
         {
-            PostSourceId = source.Id,
+            ContentSourceId = source.Id,
             Key = source.Key,
             Type = source.Type,
             Assets = AssetsOf(images.GetValueOrDefault(source.Id, NoImages), outcomes.GetValueOrDefault(source.Id) ?? new(StringComparer.Ordinal),
@@ -159,7 +159,7 @@ internal static class PostgresAssetsReportRepository
     };
 
     /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
-    private static async IAsyncEnumerable<(Guid? PostSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
+    private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         Guid[] sources, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
@@ -171,7 +171,7 @@ internal static class PostgresAssetsReportRepository
 
     private static long? OptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
 
-    private sealed record PostSource(Guid Id, string Key, string Type);
+    private sealed record ContentSource(Guid Id, string Key, string Type);
 
     private static readonly ImageReadProjection NoImages = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
 

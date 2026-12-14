@@ -14,15 +14,15 @@ public static class OcharoServiceCollectionExtensions
 {
     /// <summary>Registers Afisha's website broker, the Ocharo filters, the provisioner and the catalog.</summary>
     /// <remarks>Performs no I/O. Register an <see cref="OcharoRegisteredSources"/> singleton for another set.</remarks>
-    public static IServiceCollection AddOcharoEventPostSources(this IServiceCollection services)
+    public static IServiceCollection AddOcharoEventContentSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
-        services.TryAddScoped(provider => new OcharoPostSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
-            provider.GetService<IPostSourceCatalogRecords>(), provider.GetService<OcharoRegisteredSources>()));
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, OcharoPostSourceCatalog>());
+        services.TryAddScoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+            provider.GetRequiredService<IContentSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), provider.GetService<OcharoRegisteredSources>()));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentSourceCatalog, OcharoContentSourceCatalog>());
         return services;
     }
 }

@@ -11,9 +11,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 internal sealed class ApiScfdReadBroker(HttpClient http) : IScfdReadBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken = default) =>
+    public Task<Result<PostSearchSources>> GetAllContentSources(CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostSearchSources>(http, HttpMethod.Get,
-            $"{PostSearchRouteConstants.PostSources}",
+            $"{PostSearchRouteConstants.ContentSources}",
             null, cancellationToken);
 
     /// <inheritdoc />

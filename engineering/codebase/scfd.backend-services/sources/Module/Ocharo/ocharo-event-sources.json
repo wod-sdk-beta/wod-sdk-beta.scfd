@@ -1,7 +1,7 @@
 {
   "format": "ocharo.event-sources.v1",
   "reviewedOn": "2026-11-24",
-  "postPublishers": [
+  "contentPublishers": [
     {
       "id": "hunarmand",
       "name": "Hunarmand and Craftfair",
@@ -743,7 +743,7 @@
           "checkState": "readable",
           "note": "Uzexpocentre remains a separate venue publisher.",
           "eventFamily": "visa-fw-tashkent",
-          "relatedPostPublisherId": "uzexpocentre"
+          "relatedContentPublisherId": "uzexpocentre"
         },
         {
           "id": "november-venue-listing",
@@ -1065,7 +1065,7 @@
           "checkState": "readable",
           "note": "Separate venue source. Check CAF details with CatExpo.",
           "eventFamily": "central-asia-fashion",
-          "relatedPostPublisherId": "atakent"
+          "relatedContentPublisherId": "atakent"
         }
       ]
     },

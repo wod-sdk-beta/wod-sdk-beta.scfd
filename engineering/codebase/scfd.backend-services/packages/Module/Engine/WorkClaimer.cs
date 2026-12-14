@@ -68,7 +68,7 @@ internal sealed class WorkClaimer(
               (SELECT count(*)::int FROM scfd.step_attempts ga
                WHERE ga.work_item_id=w.id AND ga.outcome='rate_limited' AND ga.http_status IS NULL)
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.post_sources s ON s.id=p.post_source_id
+            JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.content_source_settings s ON s.content_source_id=p.content_source_id
             JOIN scfd.host_lane h ON h.host_key=w.host_key AND h.lane=w.lane
             JOIN scfd.host_state hs ON hs.host_key=w.host_key
             WHERE (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
@@ -77,7 +77,7 @@ internal sealed class WorkClaimer(
                 AND r.fetch_outcome_type='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
               AND NOT r.is_cancellation_requested AND p.status='active'
               AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
-              AND NOT {CatalogGate.PostSourceOff}
+              AND NOT {CatalogGate.ContentSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
               AND (r.type='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
               AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
@@ -105,7 +105,7 @@ internal sealed class WorkClaimer(
             if (counted >= MaxAttemptsPerItem)
                 unrunnable = $"The item was claimed {counted} times without finishing; it is not claimed again.";
             else if ((failure = Read(reader.GetString(10), out FrozenRun? frozen)) is not null
-                     || frozen is not { Pipeline: not null, PostSource: not null })
+                     || frozen is not { Pipeline: not null, ContentSource: not null })
                 unrunnable = Unreadable("The run's frozen settings", failure);
             else if ((failure = Read(reader.GetString(9), out ResolvedPlan? plan)) is not null || plan is null)
                 unrunnable = Unreadable("The item's step plan", failure);
@@ -114,7 +114,7 @@ internal sealed class WorkClaimer(
                 var item = new StepItem
                 {
                     WorkItemId = itemId, RunId = runId, PipelineId = pipelineId, 
-                    PostSourceId = frozen.PostSource.Id, StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
+                    ContentSourceId = frozen.ContentSource.Id, StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
                     Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
                     Attempt = attempts,
                 };

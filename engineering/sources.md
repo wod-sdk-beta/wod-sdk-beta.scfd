@@ -1,7 +1,7 @@
 # Source inventory
 
 SCFD uses generic readers and named adapters. Each installation chooses which catalog entries to register and run.
-Consumer clients can get the sources available to their collection through `GetAllPostSources`.
+Consumer clients can get the sources available to their collection through `GetAllContentSources`.
 [Catalog states](development/source-catalog.md)
 
 ## Website readers

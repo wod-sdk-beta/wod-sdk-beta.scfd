@@ -11,7 +11,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 
 /// <summary>Declares the bounded read of one public Telegram channel's web preview, one source per channel.</summary>
 /// <remarks>Every channel source shares one host key, so all of them queue through one lane.</remarks>
-public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourcePipelineValidator, IPostSourceRunLimitsResolver
+public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourcePipelineValidator, IContentSourceRunLimitsResolver
 {
     /// <summary>The stable private reader key.</summary>
     public const string AdapterKey = "telegram-preview";
@@ -26,10 +26,10 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public string Key => AdapterKey;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
+    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Telegram && TelegramChannels.TryReadSource(source.Url, out _);
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source) => new()
+    public AdapterDescriptor Describe(ContentSourceModel source) => new()
     {
         SourceUrl = TelegramChannels.TryReadSource(source.Url, out string username) ? TelegramChannels.PreviewUrl(username) : null,
         HostKey = TelegramConstants.Host,
@@ -42,13 +42,13 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     };
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "Telegram channel preview",
         Message = $"Reads the channel's public web preview with no account, bot or proxy. Each post links to its {TelegramConstants.Host} permalink; access is checked on each run.",
         ScopeSchema = JsonSerializer.SerializeToElement(new
         {
-            schema = PostSourceScopeSchemas.SchemaId, type = "object",
+            schema = ContentSourceScopeSchemas.SchemaId, type = "object",
             properties = new
             {
                 url = new
@@ -72,7 +72,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     };
 
     /// <inheritdoc />
-    public Result ValidatePipeline(PostSourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits)
     {
         if (!TelegramChannels.TryReadSource(source.Url, out string username)
             || scope.Parameters.Count > 0 || scope.IsRestrictedToPath
@@ -88,7 +88,7 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IPostSourceConfigura
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(PostSourceModel source, PipelineLimits limits, WorkType kind) =>
+    public PipelineLimits ResolveRunLimits(ContentSourceModel source, PipelineLimits limits, WorkType kind) =>
         kind is WorkType.Capture or WorkType.Sweep
             ? limits with { MaxPages = Math.Min(limits.MaxPages ?? MaxPagesPerRun, MaxPagesPerRun) }
             : limits;

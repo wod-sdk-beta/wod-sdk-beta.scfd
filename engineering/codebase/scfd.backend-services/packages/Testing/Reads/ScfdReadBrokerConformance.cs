@@ -22,7 +22,7 @@ public abstract class ScfdReadBrokerConformance
     protected abstract IRegistrationBroker Registry { get; }
 
     /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
-    protected abstract IPostSourceDeclarer Declarer { get; }
+    protected abstract IContentSourceDeclarer Declarer { get; }
 
     /// <summary>Gets the broker used to save the search data.</summary>
     protected abstract IPostBroker Posts { get; }
@@ -35,42 +35,42 @@ public abstract class ScfdReadBrokerConformance
 
     /// <summary>Files a source under a catalog entry and turns the entry off.</summary>
     /// <param name="source">The source the entry covers.</param>
-    protected abstract Task TurnOffCatalogEntryAsync(PostSourceModel source);
+    protected abstract Task TurnOffCatalogEntryAsync(ContentSourceModel source);
 
     /// <summary>Clients can discover sources before capture and read a post with its original link afterward.</summary>
     [Fact]
-    public async Task Reads_ShouldDiscoverPostSourcesAndOpenCanonicalPosts()
+    public async Task Reads_ShouldDiscoverContentSourcesAndOpenCanonicalPosts()
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
-        var source = await RegisterPostSourceAsync("public");
-        var turnedOff = await RegisterPostSourceAsync("off");
-        turnedOff.PostPublisherId.Should().NotBe(source.PostPublisherId, "each site files under its own publisher");
+        var source = await RegisterContentSourceAsync("public");
+        var turnedOff = await RegisterContentSourceAsync("off");
+        turnedOff.ContentPublisherId.Should().NotBe(source.ContentPublisherId, "each site files under its own publisher");
         await TurnOffCatalogEntryAsync(turnedOff);
-        var publisher = (await Registry.ListPostPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.PostPublisherId);
+        var publisher = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.ContentPublisherId);
 
-        var directory = (await Broker.GetAllPostSources()).ValueOrThrow();
-        var selected = directory.PostSources.Should().ContainSingle().Which;
+        var directory = (await Broker.GetAllContentSources()).ValueOrThrow();
+        var selected = directory.ContentSources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
-        selected.PostPublisherId.Should().Be(publisher.Id);
+        selected.ContentPublisherId.Should().Be(publisher.Id);
         selected.Name.Should().Be(source.Name);
-        directory.PostPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
+        directory.ContentPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
 
         var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.GetUtcNow());
         var post = (await Broker.GetPostById(firstPost)).ValueOrThrow();
 
         post.Id.Should().Be(firstPost);
         post.Base.Title.Should().Be("Gallery opening");
-        post.Links.Should().ContainSingle().Which.PostSourceId.Should().Be(selected.Id);
+        post.Links.Should().ContainSingle().Which.ContentSourceId.Should().Be(selected.Id);
     }
 
-    private async Task<PostSourceModel> RegisterPostSourceAsync(string name) =>
-        (await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+    private async Task<ContentSourceModel> RegisterContentSourceAsync(string name) =>
+        (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
+            Spec = ContentSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
         })).ValueOrThrow();
 
-    private async Task<Guid> SaveAsync(PostSourceModel source, string slug, string title, DateTimeOffset published)
+    private async Task<Guid> SaveAsync(ContentSourceModel source, string slug, string title, DateTimeOffset published)
     {
         string url = $"https://{source.Url.IdnHost}/{slug}";
         string text = $"Local prints from the city museum for {slug}.";

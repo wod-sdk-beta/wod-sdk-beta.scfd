@@ -82,6 +82,10 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
 
 `wod.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-14: `refactor!`: `postSourceId` became `contentSourceId` in every delivered link (`data.links[]`), and the post-source
+  routes and fields became content-source ones (`api/post-sources` is `api/content-sources`, `postSource*` is `contentSource*`;
+  the list: the SCFD API breaks of 2026-12-14). Breaking. Move: the Events golden copy and every reader of `links[].contentSourceId`
+  (Haven's `HarvestOlxClient`, the Ocharo events smoke); the `fe-scfd` `./contracts` mirror moved with it.
 - 2026-12-09: enum-valued keys take the name of their enum member. On the pages: a subscription's `kind` is `type`, `mode` is
   `modeType`, `backfill` is `backfillModeType` and `state` is `status`; a link's `kind` is `type`, `role` is `roleType`, `state` is
   `status` and `lastCheckOutcome` is `lastCheckOutcomeType`; a media item's, mention's and similar nested `kind` is `type`;
@@ -140,7 +144,7 @@ to the folder). The existing channel files keep their bytes; Events copies the f
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wod.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
-  `domains [style-fashion]`, one include ref to the container's post publisher with context `{"defaultKind":"exhibition"}`;
+  `domains [style-fashion]`, one include ref to the container's content publisher with context `{"defaultKind":"exhibition"}`;
   one container, one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses
   that matter to the wire.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as

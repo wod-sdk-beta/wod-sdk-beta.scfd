@@ -14,10 +14,10 @@ public sealed class PostSectionsTests
     private const string Houses = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
     private const string Daily = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc";
 
-    private static readonly PostSourceModel PostSource = new()
+    private static readonly ContentSourceModel ContentSource = new()
     {
         Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
-        PostPublisherId = Guid.CreateVersion7(),
+        ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(),
         IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "default", CapabilityPolicy = new(), Status = default,
@@ -35,13 +35,13 @@ public sealed class PostSectionsTests
     [InlineData("not an address", null)]
     public void Key_ShouldNameTheCatalogSectionWhoseAddressThePipelineHas(string address, string? expected)
     {
-        PostSections.Key(new Catalog(), PostSource, address).Should().Be(expected);
+        PostSections.Key(new Catalog(), ContentSource, address).Should().Be(expected);
     }
 
     [Fact]
     public void Key_ShouldBeNone_WithoutACatalog()
     {
-        PostSections.Key(null, PostSource, Apartments).Should().BeNull();
+        PostSections.Key(null, ContentSource, Apartments).Should().BeNull();
     }
 
     [Theory]
@@ -53,9 +53,9 @@ public sealed class PostSectionsTests
         PostSections.IsSameSection(expected, actual).Should().Be(same);
     }
 
-    private sealed class Catalog : IPostSourceSectionCatalog
+    private sealed class Catalog : IContentSourceSectionCatalog
     {
-        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [
             new("Tashkent long-term apartments", Apartments, "und") { Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
             new("Tashkent long-term houses", Houses, "und") { Key = "houses-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },

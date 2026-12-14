@@ -14,7 +14,7 @@ namespace ScfdAdapters.Tests.Integration;
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
-        OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
+        OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
         Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     private static readonly MarketplaceRegisteredSites Marketplace = new(
@@ -23,14 +23,14 @@ internal static class EverySource
     /// <summary>Replaces the Ocharo provisioner with one that sets up every publisher and channel type.</summary>
     /// <param name="services">The host's services.</param>
     internal static IServiceCollection UseEveryOcharoSource(this IServiceCollection services) =>
-        services.Replace(ServiceDescriptor.Scoped(provider => new OcharoPostSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
-            provider.GetService<IPostSourceCatalogRecords>(), Ocharo)));
+        services.Replace(ServiceDescriptor.Scoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+            provider.GetRequiredService<IContentSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), Ocharo)));
 
     /// <summary>Replaces the marketplace provisioner with one that sets up every site the profiles declare.</summary>
     /// <param name="services">The host's services.</param>
     internal static IServiceCollection UseEveryMarketplaceSite(this IServiceCollection services) =>
         services.Replace(ServiceDescriptor.Scoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
-            provider.GetService<IPostSourceCatalogRecords>(), Marketplace)));
+            provider.GetRequiredService<IContentSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), Marketplace)));
 }

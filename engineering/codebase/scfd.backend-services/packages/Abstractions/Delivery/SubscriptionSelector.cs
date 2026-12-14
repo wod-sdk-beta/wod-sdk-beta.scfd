@@ -30,7 +30,7 @@ public sealed record SubscriptionSelector
     public IReadOnlyList<PostTimeframeType> ExcludeTimeframes { get; init; } = [];
 
     /// <summary>Gets the sources the post must come from; empty includes mean the whole container.</summary>
-    public SelectorPostSources PostSources { get; init; } = new();
+    public SelectorContentSources ContentSources { get; init; } = new();
 }
 
 /// <summary>Represents one domain include: a taxonomy node and the descendants that do not count.</summary>
@@ -44,23 +44,23 @@ public sealed record SelectorDomain
 }
 
 /// <summary>Represents the source clause of a selector: which links of a post count.</summary>
-public sealed record SelectorPostSources
+public sealed record SelectorContentSources
 {
     /// <summary>Gets the refs a link must match; empty means every link of the container.</summary>
-    public IReadOnlyList<SelectorPostSourceRef> Include { get; init; } = [];
+    public IReadOnlyList<SelectorContentSourceRef> Include { get; init; } = [];
 
     /// <summary>Gets the refs that remove a link, even one an include matches.</summary>
-    public IReadOnlyList<SelectorPostSourceRef> Exclude { get; init; } = [];
+    public IReadOnlyList<SelectorContentSourceRef> Exclude { get; init; } = [];
 }
 
-/// <summary>Represents a reference to a post publisher, post source or pipeline section.</summary>
-public sealed record SelectorPostSourceRef
+/// <summary>Represents a reference to a content publisher, content source or pipeline section.</summary>
+public sealed record SelectorContentSourceRef
 {
-    /// <summary>Gets the post publisher the link's source belongs to.</summary>
-    public Guid? PostPublisherId { get; init; }
+    /// <summary>Gets the content publisher the link's source belongs to.</summary>
+    public Guid? ContentPublisherId { get; init; }
 
     /// <summary>Gets the source the link belongs to.</summary>
-    public Guid? PostSourceId { get; init; }
+    public Guid? ContentSourceId { get; init; }
 
     /// <summary>Gets the pipeline whose source and path scope the link must fall in.</summary>
     public Guid? PipelineId { get; init; }

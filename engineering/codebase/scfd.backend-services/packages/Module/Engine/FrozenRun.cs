@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Represents a run's frozen configuration.</summary>
-internal sealed record FrozenRun(PipelineModel Pipeline, PostSourceModel PostSource, string AdapterKey, AdapterDescriptor Adapter)
+internal sealed record FrozenRun(PipelineModel Pipeline, ContentSourceModel ContentSource, string AdapterKey, AdapterDescriptor Adapter)
 {
     public WorkType Type { get; init; } = WorkType.Capture;
 

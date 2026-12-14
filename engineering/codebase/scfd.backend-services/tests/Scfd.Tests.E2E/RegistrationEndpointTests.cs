@@ -63,17 +63,17 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task PostPublisher_ShouldRefuseADeclaration_WhenPostedOverHttp()
+    public async Task ContentPublisher_ShouldRefuseADeclaration_WhenPostedOverHttp()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
 
-        using var posted = await PostAsync(client, "/api/post-publishers", """{"key":"posted","name":"Posted","description":null}""");
+        using var posted = await PostAsync(client, "/api/content-publishers", """{"key":"posted","name":"Posted","description":null}""");
 
         posted.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
-    public async Task GetPostPublishers_ShouldReturnTheFilesLogoId_OfTheLogoTheDeclareUploaded()
+    public async Task GetContentPublishers_ShouldReturnTheFilesLogoId_OfTheLogoTheDeclareUploaded()
     {
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
         var publisherId = await declarer.PublisherIdAsync($"publisher_{Unique()}");
@@ -86,7 +86,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         }
 
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        using var response = await client.GetAsync("/api/post-publishers");
+        using var response = await client.GetAsync("/api/content-publishers");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var publisherJson = (await DataAsync(response)).EnumerateArray()
             .Single(row => row.GetProperty("id").GetGuid() == publisherId);
@@ -94,11 +94,11 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task PostSource_ShouldRefuseARegistration_WhenPostedOverHttp()
+    public async Task ContentSource_ShouldRefuseARegistration_WhenPostedOverHttp()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
 
-        using var posted = await PostAsync(client, "/api/post-sources", """{"family":"site","handle":"posted.example","posture":"ownFetch"}""");
+        using var posted = await PostAsync(client, "/api/content-sources", """{"family":"site","handle":"posted.example","posture":"ownFetch"}""");
 
         posted.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -106,9 +106,9 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task Put_ShouldReturn404_WhenAnOperatorTriesToEditADeclaredSource()
     {
-        var id = await fixture.DeclarePostSourceAsync("declaration.example");
+        var id = await fixture.DeclareContentSourceAsync("declaration.example");
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var route = $"/api/post-sources/{id}";
+        var route = $"/api/content-sources/{id}";
         using var before = await client.GetAsync(route);
         var originalName = (await DataAsync(before)).GetProperty("name").GetString();
         originalName.Should().NotBeNullOrWhiteSpace().And.NotBe("Edited");
@@ -122,20 +122,20 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task PostSource_ShouldReadCamelCaseEnums_WhenTheCodeDeclaresIt()
+    public async Task ContentSource_ShouldReadCamelCaseEnums_WhenTheCodeDeclaresIt()
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
-        var declared = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var declared = (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://voyage.uz/events") with { ContentPublisherKey = await declarer.PublisherKeyAsync("voyage") },
+            Spec = ContentSourceSpecs.Web("https://voyage.uz/events") with { ContentPublisherKey = await declarer.PublisherKeyAsync("voyage") },
             CapabilityPolicy = new CapabilityPolicy
             {
                 Steps = new Dictionary<string, StepCapabilityPolicy> { ["detail"] = new() { Lane = "detail", MaxUsdPerMonth = 3 } },
             },
         })).ValueOrThrow();
 
-        using var response = await client.GetAsync($"/api/post-sources/{declared.Id}");
+        using var response = await client.GetAsync($"/api/content-sources/{declared.Id}");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -157,7 +157,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var tenantClient = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read"));
 
         using var tenants = await tenantClient.GetAsync("/api/tenants");
-        using var pace = await tenantClient.PutAsync($"/api/post-sources/{Guid.NewGuid()}/reading", new StringContent("""{"minDelayMs":5000}""", Encoding.UTF8, "application/json"));
+        using var pace = await tenantClient.PutAsync($"/api/content-sources/{Guid.NewGuid()}/reading", new StringContent("""{"minDelayMs":5000}""", Encoding.UTF8, "application/json"));
 
         tenants.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         pace.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -168,7 +168,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(operatorClient);
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         using var manager = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:manage", "pipelines:read"));
         using var readOnly = fixture.CreateClient(await KeyAsync(operatorClient, own, "pipelines:read"));
 
@@ -198,7 +198,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var tenant = await TenantAsync(operatorClient);
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         using var everything = fixture.CreateClient(await KeyAsync(operatorClient, tenant, "pipelines:manage", "pipelines:read",
             "pipelines:run", "posts:read", "subscriptions:manage"));
 
@@ -236,16 +236,16 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await TenantAsync(admin);
         var other = await TenantAsync(admin);
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
                 using var reader = fixture.CreateClient(await KeyAsync(admin, own, "pipelines:read"));
         using var anonymous = fixture.CreateClient();
 
-        (await anonymous.GetAsync($"/api/post-sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.GetAsync($"/api/content-sources/{source}/capabilities")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        using var response = await reader.GetAsync($"/api/post-sources/{source}/capabilities");
+        using var response = await reader.GetAsync($"/api/content-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
 
-        metadata.GetProperty("postSourceId").GetString().Should().Be(source);
+        metadata.GetProperty("contentSourceId").GetString().Should().Be(source);
         metadata.GetProperty("adapterKey").GetString().Should().NotBeNullOrWhiteSpace();
         metadata.GetProperty("workTypes").EnumerateArray().Select(kind => kind.GetString()).Should().Contain("capture");
         metadata.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("ready");
@@ -259,11 +259,11 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         // The host registers a reader for every family it ships (Instagram, disabled); none covers YouTube.
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
-        var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = (PostSourceSpecs.Web("youtube.com") with { PlatformInstanceType = PlatformInstanceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
+            Spec = (ContentSourceSpecs.Web("youtube.com") with { PlatformInstanceType = PlatformInstanceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await declarer.PublisherKeyAsync("youtube.com") },
         })).ValueOrThrow().Id;
-        using var response = await admin.GetAsync($"/api/post-sources/{source}/capabilities");
+        using var response = await admin.GetAsync($"/api/content-sources/{source}/capabilities");
         JsonElement metadata = await DataAsync(response);
 
         metadata.GetProperty("workTypes").GetArrayLength().Should().Be(0);
@@ -287,7 +287,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     private static string Pipeline(string source) => $$"""
-        {"postSourceId":"{{source}}",
+        {"contentSourceId":"{{source}}",
          "schedules":[{"type":"postPreviewCapture","modeType":"interval","every":"PT1H"}]}
         """;
 
@@ -309,7 +309,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         return (await DataAsync(response)).GetProperty("id").GetString()!;
     }
 
-    private Task<string> PostSourceAsync() => fixture.DeclarePostSourceAsync($"site-{Unique()}.example");
+    private Task<string> ContentSourceAsync() => fixture.DeclareContentSourceAsync($"site-{Unique()}.example");
 
     private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
     {

@@ -6,28 +6,28 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Declares the public Hunarmand event directory and its individual calls.</summary>
-public sealed class CraftfairSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class CraftfairSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "Hunarmand event directory",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Events", $"https://{source.Url?.IdnHost}/events?lang=en", "en")
             { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
 
     /// <inheritdoc />
     public string Key => "craftfair-uz";
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) =>
+    public bool CanServe(ContentSourceModel source) =>
         source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost is "craftfair.uz" or "www.craftfair.uz";
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source) => new()
+    public AdapterDescriptor Describe(ContentSourceModel source) => new()
     {
         Steps =
         [

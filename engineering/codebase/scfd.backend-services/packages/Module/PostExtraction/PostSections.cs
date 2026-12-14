@@ -17,25 +17,25 @@ internal sealed class PostSections(IServiceProvider services)
     /// <param name="ct">The token that cancels the read.</param>
     internal async Task<string?> NameAsync(PostTagsSubject subject, CancellationToken ct)
     {
-        if (subject.SectionUrl is not { } address || subject.PostSourceId is not { } postSourceId
+        if (subject.SectionUrl is not { } address || subject.ContentSourceId is not { } contentSourceId
             || services.GetService<ScfdDbContext>() is not { } db)
             return subject.Section;
 
-        var row = await db.PostSources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == postSourceId, ct);
+        var row = await db.ContentSourceSettings.AsNoTracking().FirstOrDefaultAsync(source => source.ContentSourceId == contentSourceId, ct);
 
         if (row is null)
             return subject.Section;
 
         var source = row.ToModel();
         var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.CanServe(source));
-        return Key(adapter as IPostSourceSectionCatalog, source, address) ?? subject.Section;
+        return Key(adapter as IContentSourceSectionCatalog, source, address) ?? subject.Section;
     }
 
     /// <summary>Returns the key of the catalog section whose address is <paramref name="address"/>, or null.</summary>
     /// <param name="catalog">The adapter's catalog, or none.</param>
     /// <param name="source">The source the post came from.</param>
     /// <param name="address">The pipeline's scope address.</param>
-    internal static string? Key(IPostSourceSectionCatalog? catalog, PostSourceModel source, string address) =>
+    internal static string? Key(IContentSourceSectionCatalog? catalog, ContentSourceModel source, string address) =>
         catalog?.Sections(source).FirstOrDefault(section => IsSameSection(section.Url, address))?.Key;
 
     /// <summary>Whether two addresses name one section.</summary>

@@ -5,18 +5,18 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 internal static class CatalogGate
 {
     /// <summary>The condition, over alias <c>s</c>, that the instance turned the source's catalog entry off.</summary>
-    internal const string PostSourceOff =
+    internal const string ContentSourceOff =
         "EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
     /// <summary>Returns the same condition over another source alias.</summary>
-    /// <param name="alias">The alias of <c>scfd.post_sources</c> in the query.</param>
+    /// <param name="alias">The alias of <c>scfd.content_source_settings</c> in the query.</param>
     internal static string Off(string alias) =>
         $"EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key={alias}.catalog_key AND NOT cg.is_turned_on)";
 
     /// <summary>The condition, over <c>@post</c>, that the post has links and all are of off sources.</summary>
     internal const string PostOff = """
         (EXISTS(SELECT 1 FROM scfd.post_links gl WHERE gl.post_id=@post AND gl.retired_at IS NULL)
-         AND NOT EXISTS(SELECT 1 FROM scfd.post_links gl JOIN scfd.post_sources s ON s.id=gl.post_source_id
+         AND NOT EXISTS(SELECT 1 FROM scfd.post_links gl JOIN scfd.content_source_settings s ON s.content_source_id=gl.content_source_id
              WHERE gl.post_id=@post AND gl.retired_at IS NULL AND NOT EXISTS(SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)))
         """;
 }

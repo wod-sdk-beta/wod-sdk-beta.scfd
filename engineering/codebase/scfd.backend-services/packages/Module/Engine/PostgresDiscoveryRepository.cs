@@ -87,7 +87,7 @@ internal static class PostgresDiscoveryRepository
         // Listings go first, so a walk that stops at a page with nothing new knows it before it queues the next page.
         foreach (var target in next)
         {
-            if (!RunPlanner.IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
@@ -104,7 +104,7 @@ internal static class PostgresDiscoveryRepository
 
         foreach (var target in next)
         {
-            if (!RunPlanner.IsInScope(target.Target, frozen.PostSource, frozen.Pipeline.Scope, frozen.Adapter))
+            if (!RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
                 continue;
 
             string address = Address(target.Target);
@@ -135,19 +135,19 @@ internal static class PostgresDiscoveryRepository
         await using var command = connection.Command(transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
-                WHERE post_source_id=@source AND external_key=@external
+                WHERE content_source_id=@source AND external_key=@external
                   AND retired_at IS NULL AND latest_capture_id IS NOT NULL
             ), prior AS (
                 SELECT detail_state FROM scfd.discoveries
-                WHERE post_source_id=@source AND external_key=@external
+                WHERE content_source_id=@source AND external_key=@external
             ), recorded AS (
                 INSERT INTO scfd.discoveries AS saved
-                    (id,post_source_id,external_key,url,title,published_at,source_modified_at,native_fields,
+                    (id,content_source_id,external_key,url,title,published_at,source_modified_at,native_fields,
                      first_seen_at,last_seen_at,next_detail_at,detail_state,link_id)
                 VALUES (@id,@source,@external,@url,@title,@published,@modified,@native::jsonb,
                     @now,@now,@now,CASE WHEN EXISTS(SELECT 1 FROM known) THEN 'captured' ELSE 'pending' END,
                     (SELECT id FROM known))
-                ON CONFLICT (post_source_id,external_key) DO UPDATE
+                ON CONFLICT (content_source_id,external_key) DO UPDATE
                     SET url=excluded.url,
                         title=COALESCE(excluded.title,saved.title),
                         published_at=COALESCE(excluded.published_at,saved.published_at),
@@ -167,7 +167,7 @@ internal static class PostgresDiscoveryRepository
             )
             SELECT EXISTS(SELECT 1 FROM recorded WHERE detail_state='pending')
                AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending')
-            """, ("id", Guid.CreateVersion7(now)), ("source", item.PostSourceId),
+            """, ("id", Guid.CreateVersion7(now)), ("source", item.ContentSourceId),
             ("pipeline", item.PipelineId), ("external", externalKey), ("url", address), ("catalog", item.Target), ("now", now),
             ("title", observation?.Title), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
             ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", observation?.NativeFields?.GetRawText()));
@@ -183,11 +183,11 @@ internal static class PostgresDiscoveryRepository
         await using (var command = connection.Command(transaction, """
             SELECT d.id,d.url,d.external_key,d.revision FROM scfd.discoveries d
             JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
-            WHERE d.post_source_id=@source AND d.detail_state IN ('pending','failed')
+            WHERE d.content_source_id=@source AND d.detail_state IN ('pending','failed')
               AND d.next_detail_at<=@now AND NOT EXISTS (
                 SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
             ORDER BY d.next_detail_at,d.id LIMIT @batch FOR UPDATE OF d SKIP LOCKED
-            """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.PostSource.Id),
+            """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.ContentSource.Id),
             ("now", now), ("batch", frozen.Stage!.BatchSize)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
@@ -210,13 +210,13 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now.</summary>
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        PostSourceModel source, DateTimeOffset now, CancellationToken ct)
+        ContentSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT EXISTS (
                 SELECT 1 FROM scfd.discoveries d
                 JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
-                WHERE d.post_source_id=@source AND d.detail_state IN ('pending','failed')
+                WHERE d.content_source_id=@source AND d.detail_state IN ('pending','failed')
                   AND d.next_detail_at<=@now AND NOT EXISTS (
                     SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
             """, ("pipeline", pipeline.Id), ("source", source.Id), ("now", now));
@@ -250,10 +250,10 @@ internal static class PostgresDiscoveryRepository
                     WHEN detail_attempts+1>=@limit THEN 'infinity'::timestamptz
                     ELSE GREATEST(@retry::timestamptz,@now+(@retries::interval[])[detail_attempts+1]) END,
                 reserved_run_id=NULL
-            WHERE id=@id AND post_source_id=@source AND reserved_run_id=@run
+            WHERE id=@id AND content_source_id=@source AND reserved_run_id=@run
             """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("retry", retry), ("now", now),
             ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
-            ("id", id), ("source", item.PostSourceId), ("run", item.RunId));
+            ("id", id), ("source", item.ContentSourceId), ("run", item.RunId));
     }
 
     internal static string Address(string url) =>

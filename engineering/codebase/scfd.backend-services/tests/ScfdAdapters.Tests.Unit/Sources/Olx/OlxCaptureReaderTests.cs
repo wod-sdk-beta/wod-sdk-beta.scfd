@@ -212,7 +212,7 @@ public sealed class OlxCaptureReaderTests
     }
 
     [Fact]
-    public async Task Read_ShouldMatchGalleryPhotosAcrossPostSourceAndDeliveryHosts()
+    public async Task Read_ShouldMatchGalleryPhotosAcrossContentSourceAndDeliveryHosts()
     {
         const string cover = "https://frankfurt.apollo.olxcdn.com/v1/files/cover-UZ/image";
         const string native = "https://img.olx.uz/v1/files/cover-UZ/image;s=1000x750";

@@ -12,7 +12,7 @@ public sealed record AdapterDescriptor
     public string? HostKey { get; init; }
 
     /// <summary>Gets the source's additional image hosts.</summary>
-    public PostSourceMediaHosts? Media { get; init; }
+    public ContentSourceMediaHosts? Media { get; init; }
 
     /// <summary>Gets the steps the adapter offers.</summary>
     public required IReadOnlyList<StepDescriptor> Steps { get; init; }

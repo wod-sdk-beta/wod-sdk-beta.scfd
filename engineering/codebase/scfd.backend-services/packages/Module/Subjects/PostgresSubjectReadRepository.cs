@@ -14,7 +14,7 @@ internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, stri
     DateTimeOffset LastSeenAt, decimal? Score);
 
 /// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
-internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long PostSources);
+internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long ContentSources);
 
 /// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject tables and the change feed.</summary>
 internal static class PostgresSubjectReadRepository
@@ -116,7 +116,7 @@ internal static class PostgresSubjectReadRepository
                 (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted),
                 (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted),
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.subject_id=e.id),
-                (SELECT count(DISTINCT l.post_source_id) FROM scfd.subject_relations r {LivePost}
+                (SELECT count(DISTINCT l.content_source_id) FROM scfd.subject_relations r {LivePost}
                     JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.subject_id=e.id)
             FROM unnest(CAST(@ids AS uuid[])) e(id)
             """, ("ids", ids.ToArray()));
@@ -136,16 +136,16 @@ internal static class PostgresSubjectReadRepository
         var posts = new List<(SubjectPostModel, string)>();
         await using var command = connection.Command(null, $"""
             SELECT * FROM (
-                SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.post_source_id,
+                SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.content_source_id,
                     s.name AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
                         COLLATE "C" AS sort_key
                 FROM scfd.subject_relations r {LivePost}
                 LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
-                LEFT JOIN LATERAL (SELECT l.post_source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
+                LEFT JOIN LATERAL (SELECT l.content_source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                     ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,
                         l.first_seen_at,l.id LIMIT 1) l ON true
-                LEFT JOIN scfd.content_sources s ON s.id=l.post_source_id
+                LEFT JOIN scfd.content_sources s ON s.id=l.content_source_id
                 WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role_type=@role)) x
             WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))
@@ -158,7 +158,7 @@ internal static class PostgresSubjectReadRepository
                 PostId = reader.GetGuid(0), RoleType = SubjectJson.Read<SubjectRoleType>(reader.GetString(1)),
                 Updates = [.. reader.GetFieldValue<string[]>(2).Select(SubjectJson.Read<SubjectPostUpdateType>)],
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Year = reader.GetInt32(4), Title = Text(reader, 5),
-                Link = Text(reader, 6), PostSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), PostSource = Text(reader, 8),
+                Link = Text(reader, 6), ContentSourceId = reader.IsDBNull(7) ? null : reader.GetGuid(7), ContentSource = Text(reader, 8),
                 PostedAt = Text(reader, 9), FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(10), BoundAtUtc = reader.GetFieldValue<DateTimeOffset>(11),
             }, reader.GetString(12)));
 

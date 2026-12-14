@@ -24,7 +24,7 @@ public abstract class RunBrokerConformance
     protected abstract IRegistrationBroker Registry { get; }
 
     /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
-    protected abstract IPostSourceDeclarer Declarer { get; }
+    protected abstract IContentSourceDeclarer Declarer { get; }
     /// <summary>Gets the run implementation under test; no worker may execute queued work.</summary>
     protected abstract IRunBroker Runs { get; }
 
@@ -35,9 +35,9 @@ public abstract class RunBrokerConformance
 
     /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
+    public async Task ListByContentSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
     {
-        var context = await PostSourceContextAsync(3);
+        var context = await ContentSourceContextAsync(3);
         // Four runs share each queue time, so one pipeline holds two runs of the same time.
         var seeds = Enumerable.Range(0, 12).Select(index => Seed(context, context.Pipelines[index % 3],
             SeedStart.AddMinutes(index / 4), RunStatus.Completed, RunReasonType.Exhausted)).ToArray();
@@ -49,7 +49,7 @@ public abstract class RunBrokerConformance
         string? token = null;
         do
         {
-            var page = Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageToken = token, PageSize = 5 }));
+            var page = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token, PageSize = 5 }));
             page.PageSize.Should().Be(5);
             page.TotalCount.Should().Be(12);
             read.AddRange(page.Items.Select(run => run.Id));
@@ -65,10 +65,10 @@ public abstract class RunBrokerConformance
 
     /// <summary>The pipeline and attention filters run on the server; counts ignore them.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldFilterByPipelineAndAttention_AndCountTheWholeHistoryPerPipeline()
+    public async Task ListByContentSource_ShouldFilterByPipelineAndAttention_AndCountTheWholeHistoryPerPipeline()
     {
-        var context = await PostSourceContextAsync(3);
-        var other = await PostSourceContextAsync(1);
+        var context = await ContentSourceContextAsync(3);
+        var other = await ContentSourceContextAsync(1);
         Guid first = context.Pipelines[0], second = context.Pipelines[1], idle = context.Pipelines[2];
         (Guid Pipeline, RunStatus Status, RunReasonType? Reason)[] rows =
         [
@@ -82,15 +82,15 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync(seeds);
         await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReasonType.ExecutionFailed)]);
 
-        async Task<PostSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => Value(await Runs.ListByPostSourceAsync(
-            context.PostSource, new PostSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = PostSourceRunQuery.MaxPageSize }));
+        async Task<ContentSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => Value(await Runs.ListByContentSourceAsync(
+            context.ContentSource, new ContentSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = ContentSourceRunQuery.MaxPageSize }));
         Guid[] Newest(Func<RunModel, bool> keep) =>
             [.. seeds.Where(keep).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
 
         var all = await ReadAsync();
         var expectedCounts = new[]
         {
-            new PostSourceRunPipelineCount(first, 7, 3), new PostSourceRunPipelineCount(second, 2, 1), new PostSourceRunPipelineCount(idle, 0, 0),
+            new ContentSourceRunPipelineCount(first, 7, 3), new ContentSourceRunPipelineCount(second, 2, 1), new ContentSourceRunPipelineCount(idle, 0, 0),
         }.OrderBy(row => row.PipelineId).ToArray();
 
         all.Items.Select(run => run.Id).Should().Equal(Newest(_ => true));
@@ -128,9 +128,9 @@ public abstract class RunBrokerConformance
 
     /// <summary>The attention filter keeps what <see cref="RunAttention.IsMatch"/> keeps, for every status.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldFilterAttentionAsRunAttentionMatches_ForEveryStatusAndReason()
+    public async Task ListByContentSource_ShouldFilterAttentionAsRunAttentionMatches_ForEveryStatusAndReason()
     {
-        var context = await PostSourceContextAsync(1);
+        var context = await ContentSourceContextAsync(1);
         RunReasonType?[] reasons = [null, .. Enum.GetValues<RunReasonType>().Select(reason => (RunReasonType?)reason)];
         var finished = new[] { RunStatus.Completed, RunStatus.Partial, RunStatus.Failed, RunStatus.Cancelled, RunStatus.Interrupted }
             .SelectMany(status => reasons.Select(reason => (Status: status, Reason: reason, Kind: WorkType.Capture)));
@@ -147,8 +147,8 @@ public abstract class RunBrokerConformance
             string? token = null;
             do
             {
-                var page = Value(await Runs.ListByPostSourceAsync(context.PostSource,
-                    new PostSourceRunQuery { IsAttentionNeeded = attention, PageToken = token, PageSize = PostSourceRunQuery.MaxPageSize }));
+                var page = Value(await Runs.ListByContentSourceAsync(context.ContentSource,
+                    new ContentSourceRunQuery { IsAttentionNeeded = attention, PageToken = token, PageSize = ContentSourceRunQuery.MaxPageSize }));
                 ids.AddRange(page.Items.Select(run => run.Id));
                 token = page.NextPageToken;
             }
@@ -161,31 +161,31 @@ public abstract class RunBrokerConformance
 
         (await ReadAllAsync(true)).Should().BeEquivalentTo(matches);
         (await ReadAllAsync(false)).Should().BeEquivalentTo(seeds.Select(run => run.Id).Except(matches));
-        var counts = Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery())).Counts;
+        var counts = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery())).Counts;
         counts.All.Should().Be(seeds.Length);
         counts.NeedsAttention.Should().Be(matches.Length);
     }
 
     /// <summary>A page holds 30 runs by default; an asked size is clamped to 1–100, never refused.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldServeThirtyByDefault_AndClampThePageSize()
+    public async Task ListByContentSource_ShouldServeThirtyByDefault_AndClampThePageSize()
     {
-        var context = await PostSourceContextAsync(1);
+        var context = await ContentSourceContextAsync(1);
         await SeedRunsAsync([.. Enumerable.Range(0, 101).Select(index =>
             Seed(context, context.Pipelines[0], SeedStart.AddMinutes(index), RunStatus.Completed, RunReasonType.Exhausted))]);
 
-        async Task<PostSourceRunPage> ReadAsync(int? size, string? token = null) =>
-            Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageSize = size, PageToken = token }));
+        async Task<ContentSourceRunPage> ReadAsync(int? size, string? token = null) =>
+            Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = size, PageToken = token }));
 
         var first = await ReadAsync(null);
-        first.PageSize.Should().Be(PostSourceRunQuery.DefaultPageSize);
+        first.PageSize.Should().Be(ContentSourceRunQuery.DefaultPageSize);
         first.Items.Should().HaveCount(30);
         first.TotalCount.Should().Be(101);
         (await ReadAsync(0)).Items.Should().ContainSingle();
         (await ReadAsync(0)).PageSize.Should().Be(1);
         (await ReadAsync(-5)).PageSize.Should().Be(1);
         var largest = await ReadAsync(500);
-        largest.PageSize.Should().Be(PostSourceRunQuery.MaxPageSize);
+        largest.PageSize.Should().Be(ContentSourceRunQuery.MaxPageSize);
         largest.Items.Should().HaveCount(100);
         var last = await ReadAsync(100, largest.NextPageToken);
         last.Items.Should().ContainSingle().Which.QueuedAtUtc.Should().Be(SeedStart);
@@ -194,25 +194,25 @@ public abstract class RunBrokerConformance
 
     /// <summary>An unknown source is missing rather than empty, and a token no page answered with is refused.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldReportAMissingPostSource_AndRefuseATokenNoPageAnsweredWith()
+    public async Task ListByContentSource_ShouldReportAMissingContentSource_AndRefuseATokenNoPageAnsweredWith()
     {
-        var context = await PostSourceContextAsync(1);
+        var context = await ContentSourceContextAsync(1);
         await SeedRunsAsync([Seed(context, context.Pipelines[0], SeedStart, RunStatus.Completed, RunReasonType.Exhausted),
             Seed(context, context.Pipelines[0], SeedStart.AddMinutes(1), RunStatus.Completed, RunReasonType.Exhausted)]);
-        var token = Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageSize = 1 })).NextPageToken!;
+        var token = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = 1 })).NextPageToken!;
 
-        Error(await Runs.ListByPostSourceAsync(Guid.NewGuid(), new PostSourceRunQuery())).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Runs.ListByContentSourceAsync(Guid.NewGuid(), new ContentSourceRunQuery())).Type.Should().Be(AppErrorType.NotFound);
         foreach (var bad in new[] { "not a token!", token[..^4], PageTokenMapper.Encode(["yesterday", 7]), PageTokenMapper.Encode([SeedStart]) })
-            Error(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageToken = bad })).Type.Should().Be(AppErrorType.Validation, bad);
-        Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { PageToken = token })).Items.Should().ContainSingle()
+            Error(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = bad })).Type.Should().Be(AppErrorType.Validation, bad);
+        Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token })).Items.Should().ContainSingle()
             .Which.QueuedAtUtc.Should().Be(SeedStart);
     }
 
     /// <summary>A range keeps the runs that finished in <c>[from, to)</c>; counts stay the whole history.</summary>
     [Fact]
-    public async Task ListByPostSource_ShouldKeepTheRunsThatFinishedInTheRange_ByTheGridsFinishTime()
+    public async Task ListByContentSource_ShouldKeepTheRunsThatFinishedInTheRange_ByTheGridsFinishTime()
     {
-        var context = await PostSourceContextAsync(2);
+        var context = await ContentSourceContextAsync(2);
         var day = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
         Guid first = context.Pipelines[0], second = context.Pipelines[1];
         // Seed finishes 30 s after its queue time.
@@ -226,11 +226,11 @@ public abstract class RunBrokerConformance
         RunModel[] seeds = [overnight, morning, failed, other, late, before, queued];
         await SeedRunsAsync(seeds);
 
-        async Task<PostSourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
-            string? pageToken = null, int? size = null) => Value(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery
+        async Task<ContentSourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
+            string? pageToken = null, int? size = null) => Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
             {
                 From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
-                PageSize = size ?? PostSourceRunQuery.MaxPageSize,
+                PageSize = size ?? ContentSourceRunQuery.MaxPageSize,
             }));
         static Guid[] Newest(params RunModel[] runs) =>
             [.. runs.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
@@ -265,7 +265,7 @@ public abstract class RunBrokerConformance
         (await ReadAsync(null, null)).TotalCount.Should().Be(seeds.Length, "no range keeps the active run too");
 
         foreach (var (start, end) in new[] { (day, day), (day.AddDays(1), day) })
-            Error(await Runs.ListByPostSourceAsync(context.PostSource, new PostSourceRunQuery { From = start, To = end })).Type
+            Error(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { From = start, To = end })).Type
                 .Should().Be(AppErrorType.Validation, $"{start:O} to {end:O}");
     }
 
@@ -393,14 +393,14 @@ public abstract class RunBrokerConformance
     {
         var context = await ContextAsync();
 
-        var health = Value(await Runs.SetReadingPaceAsync(context.PostSource, 5000));
+        var health = Value(await Runs.SetReadingPaceAsync(context.ContentSource, 5000));
 
         health.HostKey.Should().Be(context.Host);
         health.MinDelayMs.Should().Be(5000);
         health.PausedUntil.Should().BeNull();
-        Value(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MaxDelayMs)).MinDelayMs.Should().Be(ReadingPaceConstants.MaxDelayMs);
-        Error(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MinDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Runs.SetReadingPaceAsync(context.PostSource, ReadingPaceConstants.MaxDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
+        Value(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs)).MinDelayMs.Should().Be(ReadingPaceConstants.MaxDelayMs);
+        Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MinDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(Guid.NewGuid(), 5000)).Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -409,32 +409,32 @@ public abstract class RunBrokerConformance
         string unique = Guid.NewGuid().ToString("N");
         var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "runs-" + unique, Name = "Run conformance" }));
         string host = unique + ".example";
-        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id }));
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id }));
 
         return new Context(pipeline.Id, host, source.Id);
     }
 
     /// <summary>Registers a source with several pipelines, each over a section of its own.</summary>
-    private async Task<PostSourceContext> PostSourceContextAsync(int pipelines)
+    private async Task<ContentSourceContext> ContentSourceContextAsync(int pipelines)
     {
         var context = await ContextAsync();
         var sections = new List<Guid> { context.Pipeline };
         for (int index = 1; index < pipelines; index++)
             sections.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
-                PostSourceId = context.PostSource,
+                ContentSourceId = context.ContentSource,
                 Scope = new PipelineScope { Url = $"https://{context.Host}/section-{index}" },
             })).Id);
 
-        return new PostSourceContext(context.PostSource, sections);
+        return new ContentSourceContext(context.ContentSource, sections);
     }
 
     /// <summary>Builds a run as a worker would have left it, queued at <paramref name="queuedAt"/>.</summary>
-    private static RunModel Seed(PostSourceContext context, Guid pipeline, DateTimeOffset queuedAt, RunStatus status, RunReasonType? reason,
+    private static RunModel Seed(ContentSourceContext context, Guid pipeline, DateTimeOffset queuedAt, RunStatus status, RunReasonType? reason,
         WorkType kind = WorkType.Capture)
     {
         bool finished = status is not (RunStatus.Queued or RunStatus.Running or RunStatus.Paused);
@@ -451,6 +451,6 @@ public abstract class RunBrokerConformance
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
-    private sealed record Context(Guid Pipeline, string Host, Guid PostSource);
-    private sealed record PostSourceContext(Guid PostSource, IReadOnlyList<Guid> Pipelines);
+    private sealed record Context(Guid Pipeline, string Host, Guid ContentSource);
+    private sealed record ContentSourceContext(Guid ContentSource, IReadOnlyList<Guid> Pipelines);
 }

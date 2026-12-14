@@ -158,14 +158,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
-        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
+        var afisha = (await OcharoContentSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
 
         var byLabel = await Run(host.Services, "pace", "--source", afisha.Key!.ToUpperInvariant(), "--ms", "15000");
         var byId = await Run(host.Services, "pace", "--source", afisha.Id.ToString("D"), "--ms", "1000");
 
         byLabel.Exit.Should().Be(0, byLabel.Error);
         var line = LastLine(byLabel.Output);
-        line.GetProperty("postSourceId").GetGuid().Should().Be(afisha.Id);
+        line.GetProperty("contentSourceId").GetGuid().Should().Be(afisha.Id);
         line.GetProperty("host").GetString().Should().Be("www.afisha.uz");
         line.GetProperty("minDelayMs").GetInt32().Should().Be(15000);
         byId.Exit.Should().Be(0, byId.Error);
@@ -183,7 +183,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
-        var afisha = (await OcharoPostSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
+        var afisha = (await OcharoContentSourcesAsync(host.Services)).Single(source => source.Url.IdnHost == "www.afisha.uz");
         var before = await PaceAsync(host.Services, afisha);
 
         var run = await Run(host.Services, "pace", "--source", afisha.Key!, "--ms", ms);
@@ -1417,21 +1417,21 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         return scalar is null or DBNull ? default : (T)scalar;
     }
 
-    private static async Task<int> PaceAsync(IServiceProvider services, PostSourceModel source)
+    private static async Task<int> PaceAsync(IServiceProvider services, ContentSourceModel source)
     {
         using var scope = services.CreateScope();
-        var overview = Value(await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>().ListOverviewAsync());
+        var overview = Value(await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().ListOverviewAsync());
 
-        return overview.Single(item => item.PostSourceId == source.Id).Health.MinDelayMs;
+        return overview.Single(item => item.ContentSourceId == source.Id).Health.MinDelayMs;
     }
 
-    private static async Task<List<PostSourceModel>> OcharoPostSourcesAsync(IServiceProvider services)
+    private static async Task<List<ContentSourceModel>> OcharoContentSourcesAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.ListTenantsAsync()).Single(item => item.Slug == "ocharo");
-        var sources = new List<PostSourceModel>();
-                    sources.AddRange(Value(await registry.ListPostSourcesAsync()));
+        var sources = new List<ContentSourceModel>();
+                    sources.AddRange(Value(await registry.ListContentSourcesAsync()));
 
         return sources;
     }
@@ -1457,7 +1457,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_" + new string('p', 32),
             ["Scfd:Worker:Enabled"] = isWorkerEnabled ? "true" : "false",
             ["AllowedHosts"] = "localhost",

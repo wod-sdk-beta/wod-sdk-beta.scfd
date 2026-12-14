@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realting;
 
 /// <summary>Declares Realting's public Tashkent sale and long-term rental catalogs.</summary>
-public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class RealtingSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public Realting Uzbekistan host.</summary>
     public const string Host = "realting.uz";
@@ -24,27 +24,27 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
     public string Key => "realting-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "Realting",
         Message = "Reads the public Tashkent sale and long-term rental catalogs and their property pages.",
-        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = RealtingSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Each catalog implies only its deal node, never a property kind.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
     [
         Section("property-sale", "Tashkent property for sale", SaleCatalog, "real-estate/real-estate-buying-and-selling"),
         Section("property-rent", "Tashkent long-term rentals", RentCatalog, "real-estate/real-estate-renting-and-leasing"),
     ];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()
@@ -63,7 +63,7 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IPostSourceConfigura
         };
     }
 
-    private static PostSourceSectionDefinition Section(string key, string name, string url, string domain) =>
+    private static ContentSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "ru")
         {
             Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),

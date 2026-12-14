@@ -152,7 +152,7 @@ public sealed class ProcessingBudgetTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

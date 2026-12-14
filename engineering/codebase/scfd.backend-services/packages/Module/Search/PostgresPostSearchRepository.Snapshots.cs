@@ -152,7 +152,7 @@ internal sealed partial class PostgresPostSearchRepository
             """, query, query.ModeType == PostSearchModeType.Ai, IsManualAllowed(query), limit);
     }
 
-    internal static bool IsManualAllowed(PostSearchCriteria query) => query.IncludePostSourceIds.Count > 0;
+    internal static bool IsManualAllowed(PostSearchCriteria query) => query.IncludeContentSourceIds.Count > 0;
 
     private static void AddScope(NpgsqlCommand command, Guid? tenant)
     {

@@ -91,7 +91,7 @@ public sealed class PostExtractionVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
 
@@ -145,7 +145,7 @@ public sealed class PostExtractionVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
         const string listingUser = "{{title}}\n{{section}}\n{{seller}}\n{{attributes}}\n{{text}}";
@@ -172,7 +172,7 @@ public sealed class PostExtractionVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
         await using (var scope = host.Services.CreateAsyncScope())
@@ -208,7 +208,7 @@ public sealed class PostExtractionVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
         const string olderSchema = """{"type":"object","properties":{"title":{"type":"string"}},"required":["title"],"additionalProperties":false}""";
@@ -240,7 +240,7 @@ public sealed class PostExtractionVerbTests
     public async Task Run_backfill_and_report_drive_extraction_with_a_scripted_model()
     {
         var caller = new ScriptedAiModelCaller();
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
@@ -350,9 +350,9 @@ public sealed class PostExtractionVerbTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = ContentSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
         })).ValueOrThrow();
         var capture = new Capture
         {

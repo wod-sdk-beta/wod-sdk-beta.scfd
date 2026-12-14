@@ -34,7 +34,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         {
             Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
             Status = hit.Status, CadenceType = SubjectJson.Read<CadenceType>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
-            Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, PostSources = counts[hit.Id].PostSources, LastSeenAtUtc = hit.LastSeenAt,
+            Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, ContentSources = counts[hit.Id].ContentSources, LastSeenAtUtc = hit.LastSeenAt,
         })]);
     }
 
@@ -56,7 +56,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
             Id = subject.Id, RequestedId = subject.Id == subjectId ? null : subjectId, SubjectType = SubjectJson.Read<SubjectType>(subject.SubjectType),
             Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = SubjectJson.Read<CadenceType>(subject.Cadence),
             CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt, LastSeenAtUtc = subject.LastSeenAt, Posts = counts.Posts,
-            PostSources = counts.PostSources,
+            ContentSources = counts.ContentSources,
             Years = [.. years.Select(year => new SubjectTimelineYearModel
             {
                 Year = year.Year, Posts = year.Posts,

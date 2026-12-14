@@ -24,7 +24,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   timeframe, English title) before and after, and queues extraction forced, with the run, when it changed and the demand
   wants the pair, or when the run asked for the tagged type's use case (over sources, for a pair the demand wants) (`ModulePostBroker.QueueRerunExtractionAsync`).
 - Section-implied tags: when every source supplying the title and text comes from a section that declares
-  `PostSourceSectionDefinition.ImpliedTags` (OLX apartments, houses and daily rent, and the Joymee and BirBir apartment rentals), the post's resolve writes the rule tags in
+  `ContentSourceSectionDefinition.ImpliedTags` (OLX apartments, houses and daily rent, and the Joymee and BirBir apartment rentals), the post's resolve writes the rule tags in
   the same write (`ModulePostBroker.WriteImpliedTagsAsync` over `ImpliedTagResolver`): a `scfd.post_tags` row with
   `prompt_hash` `rule:section-implied@1`, no model and no inference, read back as tier `Rules`, version `Rule`
   (`StoredPostTags.Rule`), and queues no `post-tags` call. No extra revision. A worker that claims a
@@ -32,7 +32,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   calls the model, whose done answer replaces the rule row. `CountAsync` (`report`) counts model rows only. A selector reads the
   rule tags as it reads the model's (`SelectorRules.IsAnswerTag`: tier `SmallModel` or `Rules`).
 - Section resolution (`ImpliedTagResolver`): a link's section is the pipeline of the run that made its newest capture, matched
-  to the adapter's `IPostSourceSectionCatalog` by address as `PostSections` does; a link with no run, an address no section
+  to the adapter's `IContentSourceSectionCatalog` by address as `PostSections` does; a link with no run, an address no section
   names or a section implying nothing leaves the post to the model. The tags apply only when every link supplying the title
   and text declares them with one subject type; the nodes are the sections' nodes, first link first. A declaration naming a
   subject type no use case serves, or a node the taxonomy lacks or has switched off, is ignored. The row has no model, prompt

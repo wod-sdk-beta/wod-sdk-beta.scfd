@@ -32,7 +32,7 @@ public sealed class EventContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
     private const string Schema = "wod.event.v1";
-    private const string PostSourceHost = "afisha.example.test";
+    private const string ContentSourceHost = "afisha.example.test";
     private const string Catalog = "ocharo-fashion";
     private static readonly DateTimeOffset Start = new(2026, 11, 10, 9, 0, 0, TimeSpan.Zero);
 
@@ -66,9 +66,9 @@ public sealed class EventContractPagesTests
 
         // The subscription every page comes from: the event schema under Ocharo's filter and catalog, live from now on.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });
-        string postSourceId = (await new HostSourceDeclarer(host.Services).DeclareSiteAsync(PostSourceHost)).Id.ToString();
+        string contentSourceId = (await new HostSourceDeclarer(host.Services).DeclareSiteAsync(ContentSourceHost)).Id.ToString();
         string pipelineId = await CreateAsync(client, "/api/pipelines",
-            new { postSourceId, schedules = new object[] { new { type = "check", modeType = "interval", every = "PT6H" } } });
+            new { contentSourceId, schedules = new object[] { new { type = "check", modeType = "interval", every = "PT6H" } } });
         Tick();
         string subscriptionId = await CreateAsync(client, "/api/subscriptions", new
         {
@@ -82,7 +82,7 @@ public sealed class EventContractPagesTests
         Data(subscription).GetProperty("context").GetProperty("catalog").GetString().Should().Be(Catalog);
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(subscription)));
 
-        var source = Guid.Parse(postSourceId);
+        var source = Guid.Parse(contentSourceId);
         await using var scope = host.Services.CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
@@ -332,11 +332,11 @@ public sealed class EventContractPagesTests
 
     private static Capture Rich(DateTimeOffset at, string price) => EventCapture(at, RichSlug, """
         {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров","description":"Дизайнеры показывают одежду из атласа и адраса. Справки: +998 71 000 00 00.","startDate":"2026-12-05T19:00:00+05:00","endDate":"2026-12-06","inLanguage":"ru","location":{"@type":"Place","name":"Дворец Истиклол","address":{"@type":"PostalAddress","addressLocality":"Ташкент","streetAddress":"ул. Амира Темура, 107"},"geo":{"@type":"GeoCoordinates","latitude":41.3139,"longitude":69.2803}},"organizer":{"@type":"Organization","name":"Tashkent Designers Club","url":"https://designers.example.test/"},"offers":{"@type":"Offer","price":"PRICE","priceCurrency":"UZS","url":"https://HOST/events/SLUG/tickets"},"image":"https://HOST/media/SLUG.jpg"}
-        """.Replace("PRICE", price).Replace("HOST", PostSourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{PostSourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
+        """.Replace("PRICE", price).Replace("HOST", ContentSourceHost).Replace("SLUG", RichSlug), published: Start.AddDays(-2), links: [new() { Url = $"https://{ContentSourceHost}/venues/istiqlol", Text = "Дворец Истиклол" }]);
 
     private const string PosterSlug = "autumn-collection";
 
-    private static string PosterUrl(int number) => $"https://{PostSourceHost}/media/{PosterSlug}-{number}.jpg";
+    private static string PosterUrl(int number) => $"https://{ContentSourceHost}/media/{PosterSlug}-{number}.jpg";
 
     /// <summary>A show with two images, for the case where SCFD copied the first.</summary>
     private static Capture Posters(DateTimeOffset at) => EventCapture(at, PosterSlug, """
@@ -422,7 +422,7 @@ public sealed class EventContractPagesTests
         };
     }
 
-    private static string EventUrl(string slug) => $"https://{PostSourceHost}/events/{slug}";
+    private static string EventUrl(string slug) => $"https://{ContentSourceHost}/events/{slug}";
 
     /// <summary>Whether an event payload carries a relevance verdict, which no page may.</summary>
     private static bool HasVerdict(JsonElement data) => data.TryGetProperty("classification", out _);
@@ -452,7 +452,7 @@ public sealed class EventContractPagesTests
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
+        command.CommandText = "INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,file_id) VALUES(@id,@source,'image',@url,@file)";
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("source", source);
         command.Parameters.AddWithValue("url", url);

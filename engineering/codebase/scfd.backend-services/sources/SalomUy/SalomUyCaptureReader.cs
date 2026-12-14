@@ -21,7 +21,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <inheritdoc />
-    public string Key => SalomUySourceAdapter.PostSourceKey;
+    public string Key => SalomUySourceAdapter.ContentSourceKey;
 
     /// <inheritdoc />
     public bool IsAllowed(Uri destination) => CatalogPage(destination) is not null || ListingId(destination) is not null;

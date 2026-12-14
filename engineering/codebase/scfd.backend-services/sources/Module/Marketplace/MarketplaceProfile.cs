@@ -49,16 +49,16 @@ public sealed record MarketplaceProfile
 /// <param name="Site">The marketplace the URL belongs to; searches on one site share its source.</param>
 public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site);
 
-/// <summary>Represents a marketplace site and its post publisher.</summary>
+/// <summary>Represents a marketplace site and its content publisher.</summary>
 /// <param name="Key">The site's publisher key.</param>
 /// <param name="Host">The host the source reads, as its URLs name it.</param>
 /// <param name="Name">The source's display name in the console.</param>
-/// <param name="PostPublisher">The publisher's name.</param>
+/// <param name="ContentPublisher">The publisher's name.</param>
 /// <param name="Description">The publisher's description.</param>
 /// <param name="CheckPolicy">The site source's check schedule: <c>web-direct</c> or <c>none</c>.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 /// <param name="ReadMethod">How the site's own reader reads it.</param>
-public sealed record MarketplaceSite(string Key, string Host, string Name, string PostPublisher, string Description,
+public sealed record MarketplaceSite(string Key, string Host, string Name, string ContentPublisher, string Description,
     string CheckPolicy = "web-direct",
     bool IsImportOnly = false,
     ContentSourceReadMethod ReadMethod = ContentSourceReadMethod.Page)

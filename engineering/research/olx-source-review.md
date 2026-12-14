@@ -89,7 +89,7 @@ HARVEST_API_KEY='<local operator key>' python3 tools/verify-olx-live.py \
 ```
 
 The script creates or reuses its own private verification tenant/container and requires the host to have the `olx.uz`
-site source declared in code (`GET /api/post-sources` lists it, handle `olx.uz` or `www.olx.uz`); it posts no source,
+site source declared in code (`GET /api/content-sources` lists it, handle `olx.uz` or `www.olx.uz`); it posts no source,
 and exits non-zero with a message naming the missing source when the host does not declare it. It creates a manual
 pipeline, subscribes to ordinary post delivery, starts a bounded run, and saves results and evidence. It rejects remote API
 targets, enabled schedules, AI-enabled settings or unexpected limits; credentials are read from the environment and

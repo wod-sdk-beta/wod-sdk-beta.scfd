@@ -24,7 +24,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 namespace ScfdAdapters.Tests.Integration.Afisha;
 
 /// <summary>Replays a section listing that links its sibling sections through the Ocharo Afisha pipeline.</summary>
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class AfishaSectionCrawlTests
 {
     private const string Listing = "https://www.afisha.uz/ru/fashion";
@@ -34,20 +34,20 @@ public sealed class AfishaSectionCrawlTests
     {
         var fetcher = new ReplayFetcher(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html")));
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventPostSources();
+        services.AddOcharoEventContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("afisha-section-replay");
         await using var scope = provider.CreateAsyncScope();
-        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>().EnsureAsync());
-        OcharoPostSourceRegistration route = setup.PostSources.First(item => item.PostSourceKey == "afisha-uz");
+        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
+        OcharoContentSourceRegistration route = setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz");
         route.Seed.Should().Be(Listing);
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Value(await registry.GetPipelineAsync(route.PipelineId)).Limits.MaxPages.Should().Be(5);
@@ -169,14 +169,14 @@ public sealed class AfishaSectionCrawlTests
 
     private static async Task<ServiceProvider> BuildAsync(ReplayFetcher fetcher, TimeProvider clock)
     {
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging().AddSingleton(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventPostSources();
+        services.AddOcharoEventContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("afisha-section-replay");
@@ -184,15 +184,15 @@ public sealed class AfishaSectionCrawlTests
         return provider;
     }
 
-    private static async Task<(OcharoSetup Setup, OcharoPostSourceRegistration Route)> ProvisionAsync(AsyncServiceScope scope)
+    private static async Task<(OcharoSetup Setup, OcharoContentSourceRegistration Route)> ProvisionAsync(AsyncServiceScope scope)
     {
-        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>().EnsureAsync());
+        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
 
-        return (setup, setup.PostSources.First(item => item.PostSourceKey == "afisha-uz"));
+        return (setup, setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz"));
     }
 
     /// <summary>Starts one capture run of the section, drains it and returns the URLs it fetched, in order.</summary>
-    private static async Task<string[]> CaptureAsync(AsyncServiceScope scope, OcharoPostSourceRegistration route, ReplayFetcher fetcher)
+    private static async Task<string[]> CaptureAsync(AsyncServiceScope scope, OcharoContentSourceRegistration route, ReplayFetcher fetcher)
     {
         int before = fetcher.Calls.Count;
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

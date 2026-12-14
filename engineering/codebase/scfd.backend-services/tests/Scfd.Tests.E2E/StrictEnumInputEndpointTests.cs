@@ -30,11 +30,11 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
     public async Task DeclarePipeline_ShouldAnswerBadRequestAndStoreNothing_WhenTheAiSwitchHoldsNoSingleName(string ai)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await DeclarePostSourceAsync();
+        var contentSourceId = await DeclareContentSourceAsync();
 
-        await ExpectAsync(PostRawAsync(client, "/api/pipelines", Pipeline(postSourceId, ai)), HttpStatusCode.BadRequest);
+        await ExpectAsync(PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, ai)), HttpStatusCode.BadRequest);
 
-        var response = await PostRawAsync(client, "/api/pipelines", Pipeline(postSourceId, "\"gaps\""));
+        var response = await PostRawAsync(client, "/api/pipelines", Pipeline(contentSourceId, "\"gaps\""));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var declared = await DataAsync(response);
         declared.GetProperty("aiModeType").GetString().Should().Be("gaps");
@@ -50,10 +50,10 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
     public async Task Capture_ShouldAnswerBadRequestAndStoreNothing_WhenACoreReadEnumFieldHoldsNoSingleName(string path, string refused)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await DeclarePostSourceAsync();
-        var url = $"https://{postSourceId}.example/post";
+        var contentSourceId = await DeclareContentSourceAsync();
+        var url = $"https://{contentSourceId}.example/post";
 
-        await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(postSourceId, url, path, refused)), HttpStatusCode.BadRequest);
+        await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(contentSourceId, url, path, refused)), HttpStatusCode.BadRequest);
 
         await using var connection = new NpgsqlConnection(Database());
         await connection.OpenAsync();
@@ -68,7 +68,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
             "capture.roleType" => "\"primary\"",
             _ => "[\"deterministic\"]",
         };
-        await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(postSourceId, url, path, single)), HttpStatusCode.OK);
+        await ExpectAsync(PostRawAsync(client, "/api/posts/captures", Capture(contentSourceId, url, path, single)), HttpStatusCode.OK);
         (await count.ExecuteScalarAsync()).Should().Be(1L);
     }
 
@@ -103,13 +103,13 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync("/api/apartments/search?transactionType=sale"), HttpStatusCode.OK);
     }
 
-    private static string Pipeline(string postSourceId, string ai) => $$"""{"postSourceId":"{{postSourceId}}","aiModeType":{{ai}}}""";
+    private static string Pipeline(string contentSourceId, string ai) => $$"""{"contentSourceId":"{{contentSourceId}}","aiModeType":{{ai}}}""";
 
-    private static string Capture(string postSourceId, string url, string path, string value)
+    private static string Capture(string contentSourceId, string url, string path, string value)
     {
         var request = JsonNode.Parse($$"""
             {
-              "postSourceId": "{{postSourceId}}",
+              "contentSourceId": "{{contentSourceId}}",
               "capture": {
                 "externalKey": "{{url}}", "url": "{{url}}", "requestUrl": "{{url}}", "finalUrl": "{{url}}", "httpStatus": 200,
                 "capturedAtUtc": "{{DateTimeOffset.UtcNow:O}}", "body": "{{Convert.ToBase64String("Flat"u8)}}",
@@ -132,14 +132,14 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 
     private string Database() => fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]!;
 
-    private async Task<string> DeclarePostSourceAsync()
+    private async Task<string> DeclareContentSourceAsync()
     {
         using var scope = fixture.Host.Services.CreateScope();
         var declarer = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().Declarer();
         var host = "strict-" + Unique() + ".example";
-        var source = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync(host) },
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync(host) },
         })).ValueOrThrow();
 
         return source.Id.ToString();

@@ -38,10 +38,10 @@ public sealed record PostRerunRequest
     public IReadOnlyList<Guid> PostIds { get; init; } = [];
 
     /// <summary>Gets the identifiers of the sources whose posts to re-run.</summary>
-    public IReadOnlyList<Guid> PostSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> ContentSourceIds { get; init; } = [];
 
     /// <summary>Gets whether to include all sources in the scope.</summary>
-    public bool ShouldIncludeAllPostSources { get; init; }
+    public bool ShouldIncludeAllContentSources { get; init; }
 
     /// <summary>Gets the earliest last change of a post to include; every post when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
@@ -189,7 +189,7 @@ public sealed record PostEvalSetRequest
     public required string UseCase { get; init; }
 
     /// <summary>Gets the sources to sample from; every source when none.</summary>
-    public IReadOnlyList<Guid> PostSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> ContentSourceIds { get; init; } = [];
 
     /// <summary>Gets the requested number of posts to sample.</summary>
     public int Sample { get; init; } = 50;

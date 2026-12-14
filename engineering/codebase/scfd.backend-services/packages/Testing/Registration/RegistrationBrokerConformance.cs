@@ -6,8 +6,8 @@ using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -29,7 +29,7 @@ public abstract class RegistrationBrokerConformance
     protected abstract IRegistrationBroker Broker { get; }
 
     /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
-    protected abstract IPostSourceDeclarer Declarer { get; }
+    protected abstract IContentSourceDeclarer Declarer { get; }
 
     /// <summary>Gets the clock the implementation stamps rows with.</summary>
     protected abstract TimeProvider Clock { get; }
@@ -112,7 +112,7 @@ public abstract class RegistrationBrokerConformance
     /// <param name="scopes">The comma-separated scopes asked for.</param>
     [Theory]
     [InlineData(ScfdScopeConstants.TenantsManage)]
-    [InlineData(ScfdScopeConstants.PostSourcesManage)]
+    [InlineData(ScfdScopeConstants.ContentSourcesManage)]
     [InlineData("pipelines:delete")]
     [InlineData("")]
     public async Task IssueApiKey_ShouldFailValidation_WhenAScopeIsNotATenantScope(string scopes)
@@ -183,29 +183,29 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A web source is stored at its declared address, with the permissive posture switches.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldStoreTheUrlAsGivenAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
+    public async Task DeclareContentSource_ShouldStoreTheUrlAsGivenAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
     {
 
-        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { ContentPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
+            Spec = ContentSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { ContentPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
         }));
 
-        source.Should().Match<PostSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
+        source.Should().Match<ContentSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
             && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
-            && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == PostSourceStatus.Active);
-        Value(await Broker.GetPostSourceAsync(source.Id)).Should().BeEquivalentTo(source);
-        Value(await Broker.ListPostSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
+            && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == ContentSourceStatus.Active);
+        Value(await Broker.GetContentSourceAsync(source.Id)).Should().BeEquivalentTo(source);
+        Value(await Broker.ListContentSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
     }
 
     /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c>; a second one there conflicts.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldConflict_WhenTheAddressExists()
+    public async Task DeclareContentSource_ShouldConflict_WhenTheAddressExists()
     {
 
-        var first = Value(await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("@afishauz"), "@afishauz")));
-        var second = await Declarer.DeclarePostSourceAsync(await PostSource(PostSourceSpecs.Telegram("https://t.me/afishauz"), "https://t.me/afishauz"));
+        var first = Value(await Declarer.DeclareContentSourceAsync(await ContentSource(ContentSourceSpecs.Telegram("@afishauz"), "@afishauz")));
+        var second = await Declarer.DeclareContentSourceAsync(await ContentSource(ContentSourceSpecs.Telegram("https://t.me/afishauz"), "https://t.me/afishauz"));
 
         first.Url.OriginalString.Should().Be("https://t.me/afishauz");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
@@ -213,21 +213,21 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>An unknown source is not found.</summary>
     [Fact]
-    public async Task GetPostSource_ShouldReturnNotFound_WhenThePostSourceIsUnknown() =>
-        Error(await Broker.GetPostSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+    public async Task GetContentSource_ShouldReturnNotFound_WhenTheContentSourceIsUnknown() =>
+        Error(await Broker.GetContentSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
     /// <summary>An unseeded retention class fails validation.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldFailValidation_WhenTheRetentionClassIsNotSeeded()
+    public async Task DeclareContentSource_ShouldFailValidation_WhenTheRetentionClassIsNotSeeded()
     {
-        var declaration = await PostSource("example.com");
+        var declaration = await ContentSource("example.com");
 
-        Error(await Declarer.DeclarePostSourceAsync(declaration with { RetentionClass = "forever" })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Declarer.DeclareContentSourceAsync(declaration with { RetentionClass = "forever" })).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>A source's posture switches and capability policy read back as registered.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
+    public async Task DeclareContentSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
     {
         var policy = new CapabilityPolicy
         {
@@ -239,8 +239,8 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
 
-        var declaration = await PostSource("olx.uz", ContentSourceReadMethod.Sitemap);
-        var source = Value(await Declarer.DeclarePostSourceAsync(declaration with
+        var declaration = await ContentSource("olx.uz", ContentSourceReadMethod.Sitemap);
+        var source = Value(await Declarer.DeclareContentSourceAsync(declaration with
         {
             Spec = declaration.Spec with { Name = "OLX" },
             IsAiAllowed = false,
@@ -248,24 +248,24 @@ public abstract class RegistrationBrokerConformance
             CapabilityPolicy = policy,
         }));
 
-        source.Should().Match<PostSourceModel>(model => !model.IsAiAllowed
+        source.Should().Match<ContentSourceModel>(model => !model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
         source.CapabilityPolicy.Should().BeEquivalentTo(policy);
         source.Name.Should().Be("OLX");
-        var stored = Value(await Broker.GetPostSourceAsync(source.Id));
+        var stored = Value(await Broker.GetContentSourceAsync(source.Id));
         stored.Name.Should().Be(source.Name);
         stored.CapabilityPolicy.Should().BeEquivalentTo(policy);
     }
 
     /// <summary>A whole-site pipeline keys on <c>*</c> and starts active over an open source.</summary>
     [Fact]
-    public async Task DeclarePipeline_ShouldStoreTheWholeSitePipelineWithItsSchedulesAndSteps_WhenThePostSourceIsOpen()
+    public async Task DeclarePipeline_ShouldStoreTheWholeSitePipelineWithItsSchedulesAndSteps_WhenTheContentSourceIsOpen()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var declaration = new PipelineDeclaration
         {
             
-            PostSourceId = source.Id,
+            ContentSourceId = source.Id,
             Name = " mstar sweep ",
             Schedules =
             [
@@ -306,7 +306,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldConflict_WhenTheSameScopeIsDeclaredInAnotherOrder()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var scope = new PipelineScope
         {
             Url = "https://OLX.uz/nedvizhimost/kvartiry/arenda?search[district]=1&currency=UZS#top",
@@ -336,18 +336,18 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldStartActive()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
 
         Value(await Broker.DeclarePipelineAsync(Pipeline(source))).Status.Should().Be(PipelineStatus.Active);
     }
 
     /// <summary>An unknown source or pipeline is not found.</summary>
     [Fact]
-    public async Task DeclarePipeline_ShouldReturnNotFound_WhenThePostSourceIsUnknown()
+    public async Task DeclarePipeline_ShouldReturnNotFound_WhenTheContentSourceIsUnknown()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
 
-        Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { PostSourceId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { ContentSourceId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.GetPipelineAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -355,7 +355,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldFailValidation_WhenSchedulesStepsOrLimitsAreMalformed()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var valid = Pipeline(source);
 
         ScheduleDeclaration Every(TimeSpan every) => new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = every };
@@ -384,7 +384,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
 
         ScheduleDeclaration PostFollowUpCapture(TimeSpan every) => new()
         {
@@ -435,7 +435,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldKeepIdentityAndDisableOmittedKinds()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             IsPinned = true,
@@ -458,7 +458,7 @@ public abstract class RegistrationBrokerConformance
 
         updated.Id.Should().Be(original.Id);
         updated.IsPinned.Should().BeTrue();
-        updated.PostSourceId.Should().Be(original.PostSourceId);
+        updated.ContentSourceId.Should().Be(original.ContentSourceId);
         updated.Name.Should().Be("Saved filter");
         updated.Scope.Should().BeEquivalentTo(scope);
         updated.Schedules.Select(row => row.Id).Should().BeEquivalentTo(original.Schedules.Select(row => row.Id));
@@ -471,7 +471,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectDuplicateScopesAndLeaveOriginalUnchanged()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/search?a=1&b=2" } }));
 
@@ -486,7 +486,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldRejectInvalidCadenceAndUnknownIdentifiers()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
         var update = new PipelineUpdate
         {
@@ -502,7 +502,7 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task UpdatePipeline_ShouldSetMaxPagesAndKeepOtherLimits_WhenLimitsAreStated()
     {
-        var source = await PostSourceAsync();
+        var source = await ContentSourceAsync();
         var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
@@ -523,23 +523,23 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A declared address as long as its column reads back as declared.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldHoldAnAddressAtItsColumnBound()
+    public async Task DeclareContentSource_ShouldHoldAnAddressAtItsColumnBound()
     {
         var host = $"bound-{Unique()}.example";
         var atLimit = new Uri($"https://{host}/".PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
-        var spec = PostSourceSpecs.Web(host) with { Url = atLimit, ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
-        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
+        var spec = ContentSourceSpecs.Web(host) with { Url = atLimit, ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec }));
         source.Url.Should().Be(atLimit);
     }
 
     /// <summary>A declared publisher carries the Files identifier of its logo; a repeat declaration keeps that logo.</summary>
     [Fact]
-    public async Task DeclarePostPublisher_ShouldKeepALogoFile_AndNotReplaceItOnARepeat()
+    public async Task DeclareContentPublisher_ShouldKeepALogoFile_AndNotReplaceItOnARepeat()
     {
-        var key = PostSourceKeys.PublisherKey($"logo-{Unique()}");
-        var spec = new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = key, Name = key.Value, Description = "A publisher with a logo." };
+        var key = ContentSourceKeys.PublisherKey($"logo-{Unique()}");
+        var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = key, Name = key.Value, Description = "A publisher with a logo." };
 
-        var declared = Value(await Declarer.DeclarePostPublisherAsync(spec));
+        var declared = Value(await Declarer.DeclareContentPublisherAsync(spec));
         declared.LogoFileId.Should().NotBeEmpty("a declared publisher always has its logo's file");
 
         var otherLogo = new FileContentSpec
@@ -547,47 +547,47 @@ public abstract class RegistrationBrokerConformance
             ContentType = ContentPublisherConstants.LogoContentType,
             Content = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>"""u8.ToArray(),
         };
-        var repeated = Value(await Declarer.DeclarePostPublisherAsync(spec with { Logo = otherLogo }));
+        var repeated = Value(await Declarer.DeclareContentPublisherAsync(spec with { Logo = otherLogo }));
 
         repeated.Id.Should().Be(declared.Id);
         repeated.LogoFileId.Should().Be(declared.LogoFileId, "a publisher that exists keeps its logo; a new logo is not uploaded");
-        Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == declared.Id).LogoFileId.Should().Be(declared.LogoFileId);
+        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == declared.Id).LogoFileId.Should().Be(declared.LogoFileId);
     }
 
-    /// <summary>A post source files under the publisher its specification's key names, whatever its handle.</summary>
+    /// <summary>A content source files under the publisher its specification's key names, whatever its handle.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldFileItUnderThePublisherItsKeyNames()
+    public async Task DeclareContentSource_ShouldFileItUnderThePublisherItsKeyNames()
     {
         var host = $"bare-{Guid.NewGuid():N}.example";
-        var site = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var site = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
-        Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId)
-            .Should().Match<PostPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
+        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId)
+            .Should().Match<ContentPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
-        var siteKey = new OrganizationKey(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Id == site.PostPublisherId).Key);
+        var siteKey = new OrganizationKey(Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId).Key);
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
-        var telegram = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var telegram = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Telegram(channel) with { ContentPublisherKey = siteKey },
+            Spec = ContentSourceSpecs.Telegram(channel) with { ContentPublisherKey = siteKey },
         }));
-        telegram.PostPublisherId.Should().Be(site.PostPublisherId, "the publisher a declaration names holds every post source filed under it");
-        Value(await Broker.GetPostSourceAsync(telegram.Id)).PostPublisherId.Should().Be(site.PostPublisherId);
+        telegram.ContentPublisherId.Should().Be(site.ContentPublisherId, "the publisher a declaration names holds every content source filed under it");
+        Value(await Broker.GetContentSourceAsync(telegram.Id)).ContentPublisherId.Should().Be(site.ContentPublisherId);
 
-        var unknownKey = PostSourceKeys.PublisherKey($"unknown-{Unique()}");
-        var unknown = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var unknownKey = ContentSourceKeys.PublisherKey($"unknown-{Unique()}");
+        var unknown = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host) with { ContentPublisherKey = unknownKey },
+            Spec = ContentSourceSpecs.Web(host) with { ContentPublisherKey = unknownKey },
         }));
         unknown.Type.Should().Be(AppErrorType.NotFound);
         unknown.Message.Should().Contain(unknownKey.Value, "the refusal names the key no publisher holds");
-        Value(await Broker.ListPostSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
+        Value(await Broker.ListContentSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
     /// <summary>The publisher is resolved by the key alone: a key no declared publisher holds is refused.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldResolveThePublisherByItsKey_WhateverOtherPublishersExist()
+    public async Task DeclareContentSource_ShouldResolveThePublisherByItsKey_WhateverOtherPublishersExist()
     {
         var first = $"first-{Unique()}.example";
         var second = $"second-{Unique()}.example";
@@ -595,34 +595,34 @@ public abstract class RegistrationBrokerConformance
         var secondKey = await Declarer.PublisherKeyAsync(second);
         var host = $"keyed-{Unique()}.example";
 
-        var undeclared = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = PostSourceSpecs.Web(host) }));
+        var undeclared = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = ContentSourceSpecs.Web(host) }));
         undeclared.Type.Should().Be(AppErrorType.NotFound);
-        undeclared.Message.Should().Contain(PostSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(host).Value);
+        undeclared.Message.Should().Contain(ContentSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
+        Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
 
-        var filed = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var filed = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
+            Spec = ContentSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
         }));
-        filed.PostPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListPostPublishersAsync()).Single(publisher => publisher.Key == secondKey.Value).Id);
+        filed.ContentPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Key == secondKey.Value).Id);
     }
 
     /// <summary>A source key belongs to the publisher that filed it: another publisher's declaration is refused.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldRefuseAHeldKeyFromAnotherPublisher_AndKeepItsStatus()
+    public async Task DeclareContentSource_ShouldRefuseAHeldKeyFromAnotherPublisher_AndKeepItsStatus()
     {
         var host = $"owned-{Unique()}.example";
-        var spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
-        var source = Value(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec }));
+        var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec }));
         var intruder = await Declarer.PublisherKeyAsync($"intruder-{Unique()}.example");
-        var before = Value(await Broker.GetPostSourceAsync(source.Id));
+        var before = Value(await Broker.GetContentSourceAsync(source.Id));
 
-        var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
+        var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
-        var after = Value(await Broker.GetPostSourceAsync(source.Id));
-        after.Status.Should().Be(PostSourceStatus.Active).And.Be(before.Status);
-        after.PostPublisherId.Should().Be(before.PostPublisherId);
+        var after = Value(await Broker.GetContentSourceAsync(source.Id));
+        after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
+        after.ContentPublisherId.Should().Be(before.ContentPublisherId);
         after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
         after.CatalogKey.Should().Be(before.CatalogKey);
         after.IsTurnedOn.Should().Be(before.IsTurnedOn);
@@ -631,74 +631,74 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldFail_WhenNoPublisherIsNamed()
+    public async Task DeclareContentSource_ShouldFail_WhenNoPublisherIsNamed()
     {
         var handle = $"unnamed-{Unique()}.example";
 
-        var refused = Error(await Declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle) with { ContentPublisherKey = new OrganizationKey(string.Empty) },
+            Spec = ContentSourceSpecs.Web(handle) with { ContentPublisherKey = new OrganizationKey(string.Empty) },
         }));
 
         refused.Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.ListPostPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
-        Value(await Broker.ListPostSourcesAsync()).Should().NotContain(source => source.Key == PostSourceKeys.SourceKey(handle).Value);
+        Value(await Broker.ListContentPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
+        Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(handle).Value);
     }
 
     /// <summary>A declaration sets the source's mode and pause; the older switch maps to automatic or off.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldSetTheRunControls_FromTheDeclaration()
+    public async Task DeclareContentSource_ShouldSetTheRunControls_FromTheDeclaration()
     {
-        var manual = Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("manual", ModelProcessingModeType.Manual, isPaused: true)));
+        var manual = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("manual", ModelProcessingModeType.Manual, isPaused: true)));
 
         manual.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-        manual.IsAiAllowed.Should().BeTrue("a manual post source may still reach a model on an operator run");
-        manual.Status.Should().Be(PostSourceStatus.Paused);
+        manual.IsAiAllowed.Should().BeTrue("a manual content source may still reach a model on an operator run");
+        manual.Status.Should().Be(ContentSourceStatus.Paused);
 
-        var closed = Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("closed", ModelProcessingModeType.Auto) with { IsAiAllowed = false }));
+        var closed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("closed", ModelProcessingModeType.Auto) with { IsAiAllowed = false }));
 
         closed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-        closed.Status.Should().Be(PostSourceStatus.Active);
-        Value(await Broker.GetPostSourceAsync(manual.Id)).Should().BeEquivalentTo(manual);
+        closed.Status.Should().Be(ContentSourceStatus.Active);
+        Value(await Broker.GetContentSourceAsync(manual.Id)).Should().BeEquivalentTo(manual);
     }
 
     /// <summary>A repeated declaration of a held key overwrites its pause and mode and keeps the source.</summary>
     [Fact]
-    public async Task DeclarePostSource_ShouldOverwriteTheRunControls_WhenTheKeyIsHeld()
+    public async Task DeclareContentSource_ShouldOverwriteTheRunControls_WhenTheKeyIsHeld()
     {
-        var held = Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Auto)));
+        var held = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Auto)));
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = held.Id,
+            ContentSourceId = held.Id,
             Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
-        var paused = Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)));
+        var paused = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)));
 
         paused.Id.Should().Be(held.Id);
-        paused.Status.Should().Be(PostSourceStatus.Paused);
+        paused.Status.Should().Be(ContentSourceStatus.Paused);
         paused.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-        Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)))
+        Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)))
             .StateSinceUtc.Should().Be(paused.StateSinceUtc);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
 
-        var resumed = Value(await Declarer.DeclarePostSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Manual, isPaused: false)));
+        var resumed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Manual, isPaused: false)));
 
-        resumed.Status.Should().Be(PostSourceStatus.Active);
+        resumed.Status.Should().Be(ContentSourceStatus.Active);
         resumed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-        Value(await Broker.ListPostSourcesAsync()).Count(source => source.Key == held.Key).Should().Be(1);
+        Value(await Broker.ListContentSourcesAsync()).Count(source => source.Key == held.Key).Should().Be(1);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
     }
 
     private readonly Dictionary<string, string> controlHandles = [];
 
-    private async Task<PostSourceRegistration> RunControlsAsync(string name, ModelProcessingModeType mode, bool isPaused = false)
+    private async Task<ContentSourceRegistration> RunControlsAsync(string name, ModelProcessingModeType mode, bool isPaused = false)
     {
         var handle = controlHandles.TryGetValue(name, out var known) ? known : controlHandles[name] = $"{name}-{Unique()}.example";
 
-        return new PostSourceRegistration
+        return new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
+            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
             ModelProcessingModeType = mode,
             IsPaused = isPaused,
         };
@@ -714,25 +714,25 @@ public abstract class RegistrationBrokerConformance
     /// <summary>Builds a minimal web source declaration under a publisher the host names.</summary>
     /// <param name="host">The site's host name.</param>
     /// <param name="readMethod">The way the site is read; a page by default.</param>
-    protected Task<PostSourceRegistration> PostSource(string host, ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page) =>
-        PostSource(PostSourceSpecs.Web(host, readMethod), host);
+    protected Task<ContentSourceRegistration> ContentSource(string host, ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page) =>
+        ContentSource(ContentSourceSpecs.Web(host, readMethod), host);
 
     /// <summary>Builds a minimal source declaration under a publisher a name gives.</summary>
     /// <param name="spec">The source's specification.</param>
     /// <param name="publisher">The name the publisher is known by.</param>
-    protected async Task<PostSourceRegistration> PostSource(ContentSourceSpec spec, string publisher) => new()
+    protected async Task<ContentSourceRegistration> ContentSource(ContentSourceSpec spec, string publisher) => new()
     {
         Spec = spec with { ContentPublisherKey = await Declarer.PublisherKeyAsync(publisher) },
     };
 
     /// <summary>Declares a fresh web source.</summary>
-    protected async Task<PostSourceModel> PostSourceAsync() =>
-        Value(await Declarer.DeclarePostSourceAsync(await PostSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap)));
+    protected async Task<ContentSourceModel> ContentSourceAsync() =>
+        Value(await Declarer.DeclareContentSourceAsync(await ContentSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap)));
 
     /// <summary>Builds a minimal pipeline declaration over a source.</summary>
     /// <param name="source">The source the pipeline is declared over.</param>
-    protected static PipelineDeclaration Pipeline(PostSourceModel source) =>
-        new() { PostSourceId = source.Id };
+    protected static PipelineDeclaration Pipeline(ContentSourceModel source) =>
+        new() { ContentSourceId = source.Id };
 
     /// <summary>Returns the success value, failing the test with the broker's own error otherwise.</summary>
     /// <typeparam name="T">The value's type.</typeparam>

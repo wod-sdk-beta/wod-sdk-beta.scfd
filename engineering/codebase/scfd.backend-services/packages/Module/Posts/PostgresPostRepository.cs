@@ -72,10 +72,10 @@ internal static class PostgresPostRepository
 
     /// <summary>Selects a link with its latest check and duplicate as <see cref="ReadLinkRow"/> reads it.</summary>
     private const string LinkColumns = """
-        SELECT l.id,l.post_source_id,l.external_key,l.url,l.status,l.role_type,l.latest_capture_id,l.latest_captured_at,
+        SELECT l.id,l.content_source_id,l.external_key,l.url,l.status,l.role_type,l.latest_capture_id,l.latest_captured_at,
             s.last_checked_at,s.last_seen_at,s.next_check_at,s.last_outcome,
             c.http_status,c.run_id,r.type,COALESCE(s.check_count,0),(n.fields->'extras'->'source')::text,
-            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.post_source_id
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,l.post_id,dr.content_source_id
         FROM scfd.post_links l
         LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
         LEFT JOIN scfd.link_readings n ON n.link_id=l.id
@@ -103,7 +103,7 @@ internal static class PostgresPostRepository
 
     private static PostLinkModel ReadLinkRow(NpgsqlDataReader reader) => new()
     {
-        Id = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
+        Id = reader.GetGuid(0), ContentSourceId = reader.GetGuid(1), ExternalKey = reader.GetString(2), Url = reader.GetString(3),
         Status = Enum.Parse<LinkStatus>(reader.GetString(4), true), RoleType = Enum.Parse<LinkRoleType>(reader.GetString(5), true),
         CaptureId = reader.IsDBNull(6) ? null : reader.GetGuid(6), CapturedAtUtc = reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
         LastCheckedAtUtc = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
@@ -115,7 +115,7 @@ internal static class PostgresPostRepository
         LastCheckRunType = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkType>.Parse(reader.GetString(14)),
         CheckCount = reader.GetInt32(15),
         SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
-        Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferencePostSourceId = reader.GetGuid(23) } : null,
+        Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceContentSourceId = reader.GetGuid(23) } : null,
     };
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from.</summary>
@@ -144,10 +144,10 @@ internal static class PostgresPostRepository
     }
 
     /// <summary>Reads whether a source takes captures: null when absent, false when turned off.</summary>
-    internal static async Task<bool?> ReadSourceAvailabilityAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, CancellationToken ct) =>
+    internal static async Task<bool?> ReadSourceAvailabilityAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, CancellationToken ct) =>
         (bool?)await connection.ScalarAsync(transaction,
-            $"SELECT NOT {CatalogGate.PostSourceOff} FROM scfd.post_sources s WHERE s.id=@source", ct,
-            ("source", postSourceId));
+            $"SELECT NOT {CatalogGate.ContentSourceOff} FROM scfd.content_source_settings s WHERE s.content_source_id=@source", ct,
+            ("source", contentSourceId));
 
     /// <summary>Inserts a settled post of a kind with the base its first capture gave.</summary>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind, DateTimeOffset now,
@@ -198,7 +198,7 @@ internal static class PostgresPostRepository
     {
         var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
         await using var command = connection.Command(transaction, """
-            SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+            SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
             ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,r.captured_at DESC,l.id

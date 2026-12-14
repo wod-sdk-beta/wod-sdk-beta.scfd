@@ -6,7 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 internal sealed record ProcessedPostModel
 {
     /// <summary>Gets the post with its answers still unpriced.</summary>
-    public required PostSourceProcessedPostModel Post { get; init; }
+    public required ContentSourceProcessedPostModel Post { get; init; }
 
     /// <summary>Gets the attempt that made the tags answer, or null when it names none.</summary>
     public AttemptKeyModel? TagsInference { get; init; }

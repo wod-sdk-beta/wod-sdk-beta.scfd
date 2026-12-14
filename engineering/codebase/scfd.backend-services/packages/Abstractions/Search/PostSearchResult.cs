@@ -7,7 +7,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Search;
 public sealed record PostSearchHit(
     Guid PostId,
     int Revision,
-    Guid PostSourceId,
+    Guid ContentSourceId,
     string ExternalUrl,
     IReadOnlyList<string> SupportingUrls,
     PostSearchHitType Type,

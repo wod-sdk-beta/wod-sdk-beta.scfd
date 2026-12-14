@@ -33,11 +33,11 @@ user sign-in and any views they build on the API. [Deployment settings](../deplo
 
 ## Adapter discovery
 
-`GET /api/post-sources/{postSourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
+`GET /api/content-sources/{contentSourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
 a declarative scope schema. It follows run planning's last-matching adapter selection. Source visibility
 is authorized before metadata is resolved; another tenant's source returns 404. No source/provider request is made.
 
-Adapters optionally implement `IPostSourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
+Adapters optionally implement `IContentSourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
 guidance. Without an installed adapter, readiness is `unavailable` and operations are empty.
 
 The shared console displays this metadata, applies URL requirements/guidance, and prevents newly enabling unsupported

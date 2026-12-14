@@ -33,8 +33,8 @@ internal sealed class ModuleRunBroker(
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
-            return Result<RunModel>.Fail(RegistrationErrors.PostSourceNotFound(pipeline.PostSourceId));
+        if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
+            return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
 
         Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
             clock.GetUtcNow(), null, null, cancellationToken);
@@ -71,36 +71,36 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceRunPage>> ListByPostSourceAsync(Guid postSourceId, PostSourceRunQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success)
-            return Result<PostSourceRunPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+        if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
+            return Result<ContentSourceRunPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         (DateTimeOffset QueuedAt, Guid Id)? after = null;
         if (!string.IsNullOrWhiteSpace(query.PageToken))
         {
             if (!PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
                 || keys[0] is not DateTimeOffset queuedAt || keys[1] is not Guid runId)
-                return Result<PostSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+                return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
 
             after = (queuedAt.ToUniversalTime(), runId);
         }
 
         if (RunErrors.IsRangeInvalid(query))
-            return Result<PostSourceRunPage>.Fail(RunErrors.RangeInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid());
 
         bool ranged = query.From is not null || query.To is not null;
         // The store takes timestamptz parameters in UTC only.
         DateTimeOffset? from = query.From?.ToUniversalTime(), to = query.To?.ToUniversalTime();
-        int size = PageSizeMapper.Clamp(query.PageSize ?? PostSourceRunQuery.DefaultPageSize, PostSourceRunQuery.MaxPageSize);
+        int size = PageSizeMapper.Clamp(query.PageSize ?? ContentSourceRunQuery.DefaultPageSize, ContentSourceRunQuery.MaxPageSize);
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        var pipelines = await PostgresRunRepository.ReadPostSourceCountsAsync(connection, postSourceId, cancellationToken);
-        var runs = await PostgresRunRepository.ReadPostSourcePageAsync(connection, postSourceId, query, ranged, after, size + 1, from, to,
+        var pipelines = await PostgresRunRepository.ReadContentSourceCountsAsync(connection, contentSourceId, cancellationToken);
+        var runs = await PostgresRunRepository.ReadContentSourcePageAsync(connection, contentSourceId, query, ranged, after, size + 1, from, to,
             cancellationToken);
         int? rangedTotal = ranged
-            ? await PostgresRunRepository.CountPostSourceRangeAsync(connection, postSourceId, query, from, to, cancellationToken)
+            ? await PostgresRunRepository.CountContentSourceRangeAsync(connection, contentSourceId, query, from, to, cancellationToken)
             : null;
 
         string? next = null;
@@ -110,9 +110,9 @@ internal sealed class ModuleRunBroker(
             next = PageTokenMapper.Encode([runs[^1].QueuedAtUtc, runs[^1].Id]);
         }
 
-        var counts = PostSourceRunCounts.Of(pipelines);
+        var counts = ContentSourceRunCounts.Of(pipelines);
 
-        return Result<PostSourceRunPage>.Ok(new PostSourceRunPage(runs, size, next,
+        return Result<ContentSourceRunPage>.Ok(new ContentSourceRunPage(runs, size, next,
             rangedTotal ?? counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
@@ -133,8 +133,8 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         // A resume of a section whose source the instance turned off is refused, as a manual run is.
-        if (!isPaused && await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
-            return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
+        if (!isPaused && await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is Result<ContentSourceModel>.Success { Value.IsTurnedOn: false })
+            return Result<PipelineModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         int changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.GetUtcNow(), cancellationToken);
@@ -154,26 +154,26 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
         if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
-            return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation(
+            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation(
                 $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
-            return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+        if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
+            return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
 
-        if (PostSourceAddress.Resolve(source, descriptor) is not { } address)
-            return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+        if (ContentSourceAddress.Resolve(source, descriptor) is not { } address)
+            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.GetUtcNow();
         await PostgresHostRepository.SetMinDelayAsync(connection, address.HostKey, minDelayMs, now, cancellationToken);
-        var hosts = await PostgresPostSourceOverviewReadRepository.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
-        var refusals = await PostgresPostSourceOverviewReadRepository.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
+        var hosts = await PostgresContentSourceOverviewReadRepository.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
+        var refusals = await PostgresContentSourceOverviewReadRepository.ReadRefusalsAsync(connection, [source.Id], cancellationToken);
 
-        return Result<PostSourceHealthModel>.Ok(PostSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
+        return Result<ContentSourceHealthModel>.Ok(ContentSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey),
             refusals.GetValueOrDefault(source.Id), now));
     }
 }

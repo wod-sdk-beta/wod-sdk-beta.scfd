@@ -8,17 +8,17 @@ profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its 
 `type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance
 verdict), Ocharo's one
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
-or `followRegistry` for every provisioned publisher, resolved to a container's post publishers at setup) and explicit
+or `followRegistry` for every provisioned publisher, resolved to a container's content publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
-`AddScfdListingPostSources`, `MarketplaceProvisioner`); `AddScfdListingPostSources` also maps OLX's category entity onto
+`AddScfdListingContentSources`, `MarketplaceProvisioner`); `AddScfdListingContentSources` also maps OLX's category entity onto
 `scfd.content_source_categories` (`AddScfdContentSourceCategories`; `engineering/development/source-categories.md` § The category entity).
 
 Not packable: `Scfd.Api` references this project and the image ships it.
 
 ```csharp
 // After the SCFD engine, readers, posts and delivery registrations:
-services.AddOcharoEventPostSources();
+services.AddOcharoEventContentSources();
 // Explicit operator operation, through a scope:
 await provisioner.EnsureAsync(shouldEnableSchedules: false);
 // The same, plus the tenant's `ocharo-events` selector subscription (it follows every publisher the container provisions):
@@ -36,24 +36,24 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 ## Ocharo setup
 
-- `OcharoPostSourceProvisioner.EnsureAsync` creates missing registry rows and filtered subscriptions; repeat calls reuse
+- `OcharoContentSourceProvisioner.EnsureAsync` creates missing registry rows and filtered subscriptions; repeat calls reuse
   identities. Run it through one operator host at a time: the registry rejects conflicting creates.
 - DI builds the provisioner (internal, since publishers are declared inside the host only) from the registry, the host's
-  `IPostSourceDeclarations`, `IDeliveryBroker`, the instance's `IPostSourceCatalogRecords` (or none) and
+  `IContentSourceDeclarations`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
   `OcharoRegisteredSources` (or `Current`).
 - Cadences start disabled unless `enableSchedules`; a request also switches on the registry cadences of pipelines that
   already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
   The channel's profile gives the capture cadence (four daily windows on a cron by default); the check runs every 24 hours.
-- A source with no publisher joins its post publisher, keyed and named as the registry has it, and a source with no display
+- A source with no publisher joins its content publisher, keyed and named as the registry has it, and a source with no display
   name gets one; a publisher or name an operator set is kept.
 - `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
   same shared pool, such as an isolation probe.
 - `modelProcessing` sets the mode of every selected source: a new source is declared with it and an existing one is
   declared again with it. Without it a new source is declared `Off` and an existing source keeps its mode, so a source an operator
   switched to `manual` or `auto` never makes a later setup refuse.
-- `selector` binds the shipped selector file to the instance's post publishers and creates the tenant's `ocharo-events`
+- `selector` binds the shipped selector file to the instance's content publishers and creates the tenant's `ocharo-events`
   subscription over it, live from now on; one that exists, whatever its state short of archived, is kept as it is so a
-  client's edits survive. A file that lists its publishers needs every one to have a post publisher, so a selected setup
+  client's edits survive. A file that lists its publishers needs every one to have a content publisher, so a selected setup
   that skips one refuses before the subscription is touched; a file that follows the registry binds every provisioned
   publisher and refuses only when there is none.
 - `selectorReset` puts the file's selector back on an existing subscription as a selector change by `ocharo setup` and
@@ -62,7 +62,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   collector, and naming its publisher is refused as an unavailable one.
 - With the catalog records every publisher entry setup sets up is stamped on its sources and turned on (`setup`). A setup
   that names no publisher skips the entries the instance turned off, lists their keys in `OcharoSetup.Skipped` and leaves
-  them off; naming a publisher (`postPublisherIds`) turns that entry on even when it was off. `recordCatalog` false leaves
+  them off; naming a publisher (`contentPublisherIds`) turns that entry on even when it was off. `recordCatalog` false leaves
   the stamping and the record to the caller, as the catalog's own set-up does.
 - Status reads what setup owns on a target and writes nothing: the tenant and each selected channel's pipeline with its
   schedules. A tenant setup has not created answers `NotFound`; a channel without a pipeline reads as a row with no
@@ -85,10 +85,10 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 ## Ocharo selector and filters
 
-- `OcharoSelector.Resolve` binds the selector file to the Ocharo container's post publishers, matching a publisher by its
-  key (the registry's publisher id), never by name; every resolved reference carries the registry's `postPublisher` ID and
+- `OcharoSelector.Resolve` binds the selector file to the Ocharo container's content publishers, matching a publisher by its
+  key (the registry's publisher id), never by name; every resolved reference carries the registry's `contentPublisher` ID and
   `sourceName`.
-- A listed selector binds the publishers `PostSources` lists, in that order, and answers a validation error naming the first
+- A listed selector binds the publishers `ContentSources` lists, in that order, and answers a validation error naming the first
   one the container lacks. A selector that follows the whole registry binds every provisioned publisher in registry rank
   order, uses any listed entries as per-publisher context overrides, skips a listed one that is not provisioned and answers
   a validation error when the container holds none.
@@ -109,7 +109,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
 - Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source, new or
-  existing, as `OcharoPostSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
+  existing, as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
   the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
   `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their submitter-consent posture and mode.
 - `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and

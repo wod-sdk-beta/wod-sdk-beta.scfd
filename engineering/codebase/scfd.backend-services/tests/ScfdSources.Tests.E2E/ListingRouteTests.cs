@@ -183,8 +183,8 @@ public sealed class ListingRouteTests
     {
         await using var stack = await StartAsync();
         await using (var declare = stack.Host.Services.CreateAsyncScope())
-            (await declare.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>()
-                .EnsureAsync(postPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow();
+            (await declare.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>()
+                .EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow();
 
         var run = await RunOcharoAsync(stack, ["setup", "--publisher", "afisha", "--run"]);
         var channel = run.GetProperty("subscriptions").EnumerateArray().First();
@@ -193,7 +193,7 @@ public sealed class ListingRouteTests
         await using var scope = stack.Host.Services.CreateAsyncScope();
         var pipeline = (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ValueOrThrow();
 
-        var saved = await SaveAsync(scope.ServiceProvider, pipeline.PostSourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
+        var saved = await SaveAsync(scope.ServiceProvider, pipeline.ContentSourceId, runId, "https://www.afisha.uz/ru/2026/12/01/synthetic-show",
             "synthetic-show", "Moda haftaligi", "Moda haftaligi 12-14 dekabr kunlari bo'ladi.", PostType.Event);
 
         saved.Post.Base.Tags.Should().BeEmpty("the model has not tagged it yet");
@@ -209,7 +209,7 @@ public sealed class ListingRouteTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -276,12 +276,12 @@ public sealed class ListingRouteTests
         var row = haven.Searches[search];
         await using var scope = stack.Host.Services.CreateAsyncScope();
 
-        return await SaveAsync(scope.ServiceProvider, row.GetProperty("postSourceId").GetGuid(),
+        return await SaveAsync(scope.ServiceProvider, row.GetProperty("contentSourceId").GetGuid(),
             haven.Runs[row.GetProperty("pipelineId").GetGuid()], $"https://www.olx.uz/d/obyavlenie/synthetic-{key}.html", key, $"{Title} {key}", Text,
             PostType.Listing);
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid postSourceId, Guid runId, string url, string key,
+    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid contentSourceId, Guid runId, string url, string key,
         string title, string text, PostType kind)
     {
         var capture = new Capture
@@ -295,7 +295,7 @@ public sealed class ListingRouteTests
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
         };
 
-        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(postSourceId, runId, capture, envelope)).ValueOrThrow();
+        return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(contentSourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
     /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>

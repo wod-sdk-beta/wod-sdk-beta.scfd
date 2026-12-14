@@ -54,14 +54,14 @@ internal static partial class DomtutUrls
 
         if (!IsPage(after, out int nextPage) || !IsPage(before, out int currentPage) || nextPage <= currentPage) return null;
 
-        var postSourceFilters = before.Where(pair => pair.Key != "p" && !IsTracking(pair.Key)).ToList();
+        var contentSourceFilters = before.Where(pair => pair.Key != "p" && !IsTracking(pair.Key)).ToList();
         foreach (IGrouping<string, KeyValuePair<string, string>> group in after.Where(pair => pair.Key != "p" && !IsTracking(pair.Key)).GroupBy(pair => pair.Key))
         {
             if (!group.Select(pair => pair.Value).Order(StringComparer.Ordinal)
-                .SequenceEqual(postSourceFilters.Where(pair => pair.Key == group.Key).Select(pair => pair.Value).Order(StringComparer.Ordinal)))
+                .SequenceEqual(contentSourceFilters.Where(pair => pair.Key == group.Key).Select(pair => pair.Value).Order(StringComparer.Ordinal)))
                 return null;
         }
-        string query = string.Join('&', postSourceFilters.Append(new("p", nextPage.ToString(CultureInfo.InvariantCulture)))
+        string query = string.Join('&', contentSourceFilters.Append(new("p", nextPage.ToString(CultureInfo.InvariantCulture)))
             .Select(pair => Uri.EscapeDataString(pair.Key) + "=" + Uri.EscapeDataString(pair.Value)));
         return new UriBuilder(current) { Query = query, Fragment = string.Empty }.Uri;
     }

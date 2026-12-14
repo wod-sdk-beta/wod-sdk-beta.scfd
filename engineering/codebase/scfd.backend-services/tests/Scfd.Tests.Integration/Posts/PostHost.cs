@@ -26,9 +26,9 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    internal IPostPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
+    internal IContentPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
     internal Guid TenantId { get; private set; }
-    internal Guid PostSourceId { get; private set; }
+    internal Guid ContentSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
 
     internal static async Task<PostHost> StartAsync(string? publisher = null)
@@ -43,20 +43,20 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new PostHost(provider, provider.CreateAsyncScope(), connectionString, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.PostSourceId = await host.PostSourceAsync("mstar.uz", publisher);
+        host.ContentSourceId = await host.ContentSourceAsync("mstar.uz", publisher);
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = host.PostSourceId,
+            ContentSourceId = host.ContentSourceId,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         })).Id;
 
         return host;
     }
 
-    internal async Task<Guid> PostSourceAsync(string handle, string? publisher = null) =>
-        Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+    internal async Task<Guid> ContentSourceAsync(string handle, string? publisher = null) =>
+        Value(await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
+            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).Id;
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)

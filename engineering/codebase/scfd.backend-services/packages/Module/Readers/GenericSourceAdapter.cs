@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 /// <summary>Declares the public direct-fetch plans for the web sources one read method serves.</summary>
-public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCatalog
+public sealed class GenericSourceAdapter : ISourceAdapter, IContentSourceSectionCatalog
 {
     /// <summary>Creates an adapter for web sources read as a page, a site through its sitemap, or a feed.</summary>
     /// <param name="readMethod">The read method this adapter serves.</param>
@@ -31,17 +31,17 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IPostSourceSectionCat
 
     /// <inheritdoc />
     /// <remarks>An import source has nothing to read, so no generic adapter serves it.</remarks>
-    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ReadMethod
-        && !PostSourceImportConstants.IsImport(source);
+    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.ReadMethod == ReadMethod
+        && !ContentSourceImportConstants.IsImport(source);
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap
         ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
             { Key = "sitemap", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }]
         : [];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source) => new()
+    public AdapterDescriptor Describe(ContentSourceModel source) => new()
     {
         Steps =
         [

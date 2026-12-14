@@ -27,7 +27,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 namespace ScfdAdapters.Tests.Integration.Telegram;
 
 /// <summary>An invented channel's preview through the real engine and PostgreSQL, with a fixture fetcher.</summary>
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class TelegramPipelineTests
 {
     private const string Newest = "https://t.me/s/demo_channel";
@@ -149,7 +149,7 @@ public sealed class TelegramPipelineTests
         internal static async Task<Fixture> StartAsync()
         {
             var fetcher = new PreviewFetcher();
-            string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+            string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
             var services = new ServiceCollection().AddLogging();
             services.AddScfd().Configure(options => options.ConnectionString = connectionString);
             services.AddFakeFiles();
@@ -163,9 +163,9 @@ public sealed class TelegramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
-            var source = Value(await registry.Declarer().DeclarePostSourceAsync(new()
+            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new()
             {
-                Spec = PostSourceSpecs.Telegram("demo_channel") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
+                Spec = ContentSourceSpecs.Telegram("demo_channel") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
             }));
@@ -174,7 +174,7 @@ public sealed class TelegramPipelineTests
 
             var pipeline = Value(await registry.DeclarePipelineAsync(new()
             {
-                PostSourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
+                ContentSourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
             }));
 

@@ -47,7 +47,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
 
     public DbSet<ContentSourceEntity> ContentSources => Set<ContentSourceEntity>();
 
-    public DbSet<PostSourceEntity> PostSources => Set<PostSourceEntity>();
+    public DbSet<ContentSourceSettingsEntity> ContentSourceSettings => Set<ContentSourceSettingsEntity>();
 
     public DbSet<CatalogRecordEntity> CatalogRecords => Set<CatalogRecordEntity>();
 
@@ -86,15 +86,15 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         publisher.Property(row => row.Description).HasMaxLength(ContentPublisherConstants.MaxDescriptionLength);
 
         modelBuilder.ApplyConfiguration(new ContentSourceEntityConfiguration());
-        modelBuilder.ApplyConfiguration(new PostSourceEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ContentSourceSettingsEntityConfiguration());
 
         var catalog = modelBuilder.Entity<CatalogRecordEntity>().ToTable(CatalogRecordEntity.TableName);
         catalog.HasKey(row => row.Key);
 
         var pipeline = modelBuilder.Entity<PipelineEntity>().ToTable(PipelineEntity.TableName);
         pipeline.HasKey(row => row.Id);
-        pipeline.Property(row => row.PostSourceId).HasColumnName("post_source_id");
-        pipeline.HasOne<PostSourceEntity>().WithMany().HasForeignKey(row => row.PostSourceId);
+        pipeline.Property(row => row.ContentSourceId).HasColumnName("content_source_id");
+        pipeline.HasOne<ContentSourceSettingsEntity>().WithMany().HasForeignKey(row => row.ContentSourceId);
         pipeline.Property(row => row.Status).HasConversion(ScfdValueConverters.Text<PipelineStatus>());
         pipeline.Property(row => row.PauseReasonType).HasConversion(ScfdValueConverters.Text<PipelinePauseReasonType>());
         pipeline.Property(row => row.AiModeType).HasConversion(ScfdValueConverters.Text<AiModeType>());

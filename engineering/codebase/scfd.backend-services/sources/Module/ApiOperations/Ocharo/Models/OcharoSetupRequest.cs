@@ -9,7 +9,7 @@ public sealed record OcharoSetupRequest
     public bool ShouldIncludeInstagram { get; init; }
 
     /// <summary>Gets the selected publisher IDs, or null for the default selection.</summary>
-    public IReadOnlyList<string>? PostPublisherIds { get; init; }
+    public IReadOnlyList<string>? ContentPublisherIds { get; init; }
 
     /// <summary>Gets whether to include the tenant's selector subscription in setup.</summary>
     public bool ShouldSetSelector { get; init; }

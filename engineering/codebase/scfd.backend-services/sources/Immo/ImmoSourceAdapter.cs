@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
 
 /// <summary>Declares Immo's public Tashkent apartment sale and new-build complex catalogs.</summary>
-public sealed class ImmoSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class ImmoSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public Immo host.</summary>
     public const string Host = "immo.uz";
@@ -24,25 +24,25 @@ public sealed class ImmoSourceAdapter : ISourceAdapter, IPostSourceConfiguration
     public string Key => "immo-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Immo",
             Message = "Reads the public Tashkent apartment sale catalog and the new-build complex catalog with each complex page.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = ImmoSourceFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
         return
         [
@@ -64,7 +64,7 @@ public sealed class ImmoSourceAdapter : ISourceAdapter, IPostSourceConfiguration
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

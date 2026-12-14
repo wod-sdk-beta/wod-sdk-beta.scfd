@@ -276,7 +276,7 @@ An internal tree only maps externals and keeps queries short, so it changes free
     hierarchy), so the mapping marks it required.
 - a host composes a source in with `AddScfdContentSourceCategories<TExternal>(source)` (`WoD.Sdk.Beta.Be.Scfd.Module`), before the first read
   of the store: it registers an internal `IScfdModelContribution` keyed by the source key, maps the table and creates nothing, and
-  registering the same source twice changes nothing. `AddScfdListingPostSources` registers OLX's.
+  registering the same source twice changes nothing. `AddScfdListingContentSources` registers OLX's.
   - `ScfdDbContext` maps the root and applies every contribution when it builds its model, and only when one exists: an abstract root with no
     derived type is not mapped, so a host that composes no source has no category entity.
   - EF caches a model per context type, so `AddScfd` replaces the context's `IModelCacheKeyFactory` with one keyed by the context type, design

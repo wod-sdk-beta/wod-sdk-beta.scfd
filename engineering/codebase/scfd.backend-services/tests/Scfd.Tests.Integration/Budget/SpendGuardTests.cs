@@ -197,7 +197,7 @@ public sealed class SpendGuardTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var reruns = host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 
-        var dry = (await reruns.RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase], IsDryRun = true }))
+        var dry = (await reruns.RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = [PostTagsConstants.UseCase], IsDryRun = true }))
             .ValueOrThrow();
 
         dry.IsDryRun.Should().BeTrue();

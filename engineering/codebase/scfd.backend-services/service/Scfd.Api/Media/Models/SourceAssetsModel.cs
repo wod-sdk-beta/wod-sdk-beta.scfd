@@ -4,7 +4,7 @@ namespace Scfd.Api.Media.Models;
 internal sealed record SourceAssetsModel
 {
     /// <summary>Gets the source.</summary>
-    public required Guid PostSourceId { get; init; }
+    public required Guid ContentSourceId { get; init; }
 
     /// <summary>Gets the source's key.</summary>
     public required string Key { get; init; }

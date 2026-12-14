@@ -44,7 +44,7 @@ internal sealed class RunScheduler(
         await using (NpgsqlCommand query = connection.Command(transaction,
             $"""
             SELECT s.id,s.pipeline_id,s.next_due_at,s.type FROM scfd.schedules s
-            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.post_sources src ON src.id=p.post_source_id
+            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.content_source_settings src ON src.content_source_id=p.content_source_id
             WHERE s.is_enabled AND s.mode_type<>'manual' AND p.status='active' AND src.status='active'
               AND s.stage_options->>'isDisabled' IS DISTINCT FROM 'true'
               AND (s.type<>'capture' OR NOT EXISTS (
@@ -99,7 +99,7 @@ internal sealed class RunScheduler(
         DateTimeOffset? storedDue, DateTimeOffset now, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
-            || await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
+            || await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return false;
 
         ScheduleModel schedule = pipeline.Schedules.Single(row => row.Id == id);

@@ -103,7 +103,7 @@ own HttpClient.
 
 - The deployed host registers only Afisha's website (Ocharo) and OLX's website (Haven) as private sources over public
   SCFD, until they run cleanly for a week; the other readers stay in the solution and are registered again where
-  `OcharoPostSourceRegistry` and `MarketplaceRegisteredSites` say.
+  `OcharoContentSourceRegistry` and `MarketplaceRegisteredSites` say.
 
 | Project | Responsibility | References |
 |---|---|---|

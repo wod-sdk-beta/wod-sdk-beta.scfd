@@ -20,7 +20,7 @@ public interface ICaptureProcessor
     bool IsAiRequired => false;
 
     /// <summary>Whether the processor supports this source.</summary>
-    bool CanServe(PostSourceModel source) => true;
+    bool CanServe(ContentSourceModel source) => true;
 
     /// <summary>Checks readiness without making a model call or changing settings.</summary>
     AppError? ValidateConfiguration(PipelineStageOptions options) => null;

@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
 /// <summary>Declares BirBir's rental collection and its listing schema.</summary>
-public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the marketplace host.</summary>
     public const string Host = "birbir.uz";
@@ -18,23 +18,23 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     public string Key => "birbir-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) =>
+    public bool CanServe(ContentSourceModel source) =>
         source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "BirBir",
-        ReadinessType = CanCollect(source) ? PostSourceReadinessType.Ready : PostSourceReadinessType.ConfigurationRequired,
+        ReadinessType = CanCollect(source) ? ContentSourceReadinessType.Ready : ContentSourceReadinessType.ConfigurationRequired,
         Message = CanCollect(source) ? "Collection starts from the published rental category."
             : "Register BirBir as a readable site source with robots enabled.",
-        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = BirBirSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) => IsCollected(source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => IsCollected(source)
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
@@ -43,7 +43,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
         : [];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         if (!CanCollect(source))
             return new() { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
@@ -66,8 +66,8 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IPostSourceCon
     }
 
     // An import-only source is a web source at /import: submitted listings reach it, the reader does not.
-    private static bool IsCollected(PostSourceModel source) =>
-        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.AbsolutePath != PostSourceImportConstants.Path;
+    private static bool IsCollected(ContentSourceModel source) =>
+        source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.AbsolutePath != ContentSourceImportConstants.Path;
 
-    private static bool CanCollect(PostSourceModel source) => IsCollected(source) && source.RobotsPolicyType == RobotsPolicyType.Obey;
+    private static bool CanCollect(ContentSourceModel source) => IsCollected(source) && source.RobotsPolicyType == RobotsPolicyType.Obey;
 }

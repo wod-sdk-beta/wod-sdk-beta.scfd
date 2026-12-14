@@ -10,8 +10,8 @@ namespace Scfd.Tests.Unit.Delivery;
 
 public sealed class SelectorRulesTests
 {
-    private static readonly Guid PostPublisherId = Guid.Parse("0f000000-0000-0000-0000-000000000001");
-    private static readonly Guid PostSourceId = Guid.Parse("0f000000-0000-0000-0000-000000000002");
+    private static readonly Guid ContentPublisherId = Guid.Parse("0f000000-0000-0000-0000-000000000001");
+    private static readonly Guid ContentSourceId = Guid.Parse("0f000000-0000-0000-0000-000000000002");
 
     public static TheoryData<string, SubscriptionSelector, string> Refusals => new()
     {
@@ -32,22 +32,22 @@ public sealed class SelectorRulesTests
         { "topic over 40 characters", new() { Topics = [new string('a', 41)] }, "Topic" },
         { "bad excluded topic", new() { ExcludeTopics = ["city/marathon"] }, "Topic" },
         { "unknown timeframe", new() { ExcludeTimeframes = [(PostTimeframeType)99] }, "Timeframe" },
-        { "ref without an id", new() { PostSources = new() { Include = [new()] } }, "exactly one" },
-        { "ref with two ids", new() { PostSources = new() { Include = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId }] } }, "exactly one" },
-        { "ref with three ids", new() { PostSources = new() { Exclude = [new() { PostPublisherId = PostPublisherId, PostSourceId = PostSourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
-        { "exclude ref with context", new() { PostSources = new() { Exclude = [new() { PostSourceId = PostSourceId, Context = Pairs(1) }] } }, "excluded source ref" },
+        { "ref without an id", new() { ContentSources = new() { Include = [new()] } }, "exactly one" },
+        { "ref with two ids", new() { ContentSources = new() { Include = [new() { ContentPublisherId = ContentPublisherId, ContentSourceId = ContentSourceId }] } }, "exactly one" },
+        { "ref with three ids", new() { ContentSources = new() { Exclude = [new() { ContentPublisherId = ContentPublisherId, ContentSourceId = ContentSourceId, PipelineId = Guid.NewGuid() }] } }, "exactly one" },
+        { "exclude ref with context", new() { ContentSources = new() { Exclude = [new() { ContentSourceId = ContentSourceId, Context = Pairs(1) }] } }, "excluded source ref" },
         { "domains over the limit", new() { Domains = Enumerable.Range(0, SelectorRules.MaxDomains + 1).Select(index => new SelectorDomain { Key = "domain-" + index }).ToArray() }, "at most 50 domains" },
         { "exceptions over the limit", new() { Domains = [new() { Key = "style-fashion", Except = Enumerable.Range(0, SelectorRules.MaxExcept + 1).Select(index => "style-fashion/node-" + index).ToArray() }] }, "at most 20 exceptions" },
         { "topics over the limit", new() { Topics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "at most 100 topics" },
         { "excluded topics over the limit", new() { ExcludeTopics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "excludes at most 100 topics" },
         { "excluded domains over the limit", new() { ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains + 1).Select(index => "domain-" + index).ToArray() }, "excludes at most 50 domains" },
         { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframeType.Upcoming, PostTimeframeType.Ongoing, PostTimeframeType.Past, PostTimeframeType.Evergreen, PostTimeframeType.Unsure, PostTimeframeType.Upcoming] }, "excludes at most 5 timeframes" },
-        { "includes over the limit", new() { PostSources = new() { Include = Refs(SelectorRules.MaxRefs + 1) } }, "include list" },
-        { "excludes over the limit", new() { PostSources = new() { Exclude = Refs(SelectorRules.MaxRefs + 1) } }, "exclude list" },
-        { "context pairs over the limit", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext + 1) }] } }, "at most 32 pairs" },
-        { "context key over the limit", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = new Dictionary<string, string> { [new string('k', 65)] = "v" } }] } }, "Context key" },
-        { "empty context key", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = new Dictionary<string, string> { [" "] = "v" } }] } }, "Context key" },
-        { "context value over the limit", new() { PostSources = new() { Include = [new() { PostSourceId = PostSourceId, Context = new Dictionary<string, string> { ["k"] = new string('v', 513) } }] } }, "at most 512" },
+        { "includes over the limit", new() { ContentSources = new() { Include = Refs(SelectorRules.MaxRefs + 1) } }, "include list" },
+        { "excludes over the limit", new() { ContentSources = new() { Exclude = Refs(SelectorRules.MaxRefs + 1) } }, "exclude list" },
+        { "context pairs over the limit", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = Pairs(SelectorRules.MaxRefContext + 1) }] } }, "at most 32 pairs" },
+        { "context key over the limit", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = new Dictionary<string, string> { [new string('k', 65)] = "v" } }] } }, "Context key" },
+        { "empty context key", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = new Dictionary<string, string> { [" "] = "v" } }] } }, "Context key" },
+        { "context value over the limit", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = new Dictionary<string, string> { ["k"] = new string('v', 513) } }] } }, "at most 512" },
     };
 
     [Theory]
@@ -76,9 +76,9 @@ public sealed class SelectorRulesTests
             ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains).Select(index => "excluded/domain-" + index).ToArray(),
             ExcludeTopics = [new string('a', SelectorRules.MaxTopicLength)],
             ExcludeTimeframes = [.. Enum.GetValues<PostTimeframeType>()],
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
-                Include = [.. Refs(SelectorRules.MaxRefs - 1), new() { PostSourceId = PostSourceId, Context = Pairs(SelectorRules.MaxRefContext) }],
+                Include = [.. Refs(SelectorRules.MaxRefs - 1), new() { ContentSourceId = ContentSourceId, Context = Pairs(SelectorRules.MaxRefContext) }],
                 Exclude = Refs(SelectorRules.MaxRefs),
             },
         };
@@ -110,7 +110,7 @@ public sealed class SelectorRulesTests
             ],
             Topics = ["textile", "textiles", "ikat", "fashion-show", "fashion-week", "runway"],
             ExcludeTimeframes = [PostTimeframeType.Past],
-            PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
+            ContentSources = new SelectorContentSources { Include = [new() { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
         };
 
         SelectorRules.Validate(selector).Should().BeNull();
@@ -132,15 +132,15 @@ public sealed class SelectorRulesTests
             ExcludeDomains = [" Sports ", "sports"],
             ExcludeTopics = ["Marathon", " marathon"],
             ExcludeTimeframes = [PostTimeframeType.Past, PostTimeframeType.Past, PostTimeframeType.Upcoming, PostTimeframeType.Past],
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
                 Include =
                 [
-                    new() { PostPublisherId = PostPublisherId, Context = Pairs(2) },
-                    new() { PostPublisherId = PostPublisherId, Context = Pairs(2) },
-                    new() { PostPublisherId = PostPublisherId, Context = Pairs(3) },
+                    new() { ContentPublisherId = ContentPublisherId, Context = Pairs(2) },
+                    new() { ContentPublisherId = ContentPublisherId, Context = Pairs(2) },
+                    new() { ContentPublisherId = ContentPublisherId, Context = Pairs(3) },
                 ],
-                Exclude = [new() { PostSourceId = PostSourceId }, new() { PostSourceId = PostSourceId }],
+                Exclude = [new() { ContentSourceId = ContentSourceId }, new() { ContentSourceId = ContentSourceId }],
             },
         };
 
@@ -154,10 +154,10 @@ public sealed class SelectorRulesTests
         normalized.ExcludeDomains.Should().Equal("sports");
         normalized.ExcludeTopics.Should().Equal("marathon");
         normalized.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past, PostTimeframeType.Upcoming);
-        normalized.PostSources.Include.Should().HaveCount(2);
-        normalized.PostSources.Include[0].Context.Should().BeEquivalentTo(Pairs(2));
-        normalized.PostSources.Include[1].Context.Should().BeEquivalentTo(Pairs(3));
-        normalized.PostSources.Exclude.Should().ContainSingle();
+        normalized.ContentSources.Include.Should().HaveCount(2);
+        normalized.ContentSources.Include[0].Context.Should().BeEquivalentTo(Pairs(2));
+        normalized.ContentSources.Include[1].Context.Should().BeEquivalentTo(Pairs(3));
+        normalized.ContentSources.Exclude.Should().ContainSingle();
         SelectorRules.Validate(normalized).Should().BeNull();
         SelectorRules.Normalize(normalized).Should().BeEquivalentTo(normalized);
     }
@@ -166,7 +166,7 @@ public sealed class SelectorRulesTests
     public void Normalize_ShouldKeepContextAsGiven_AndReplaceNullsWithEmptyLists()
     {
         var raw = JsonSerializer.Deserialize<SubscriptionSelector>("""
-            { "topics": null, "excludeTimeframes": null, "domains": [null], "postSources": { "include": [ { "postSourceId": "0f000000-0000-0000-0000-000000000002", "context": { "defaultKind": "Trade-Fair" } }, null ], "exclude": null } }
+            { "topics": null, "excludeTimeframes": null, "domains": [null], "contentSources": { "include": [ { "contentSourceId": "0f000000-0000-0000-0000-000000000002", "context": { "defaultKind": "Trade-Fair" } }, null ], "exclude": null } }
             """, JsonOptionsConstants.Default)!;
 
         var normalized = SelectorRules.Normalize(raw);
@@ -174,8 +174,8 @@ public sealed class SelectorRulesTests
         normalized.Topics.Should().BeEmpty();
         normalized.ExcludeTimeframes.Should().BeEmpty();
         normalized.Domains.Should().BeEmpty();
-        normalized.PostSources.Include.Should().ContainSingle().Which.Context["defaultKind"].Should().Be("Trade-Fair");
-        normalized.PostSources.Exclude.Should().BeEmpty();
+        normalized.ContentSources.Include.Should().ContainSingle().Which.Context["defaultKind"].Should().Be("Trade-Fair");
+        normalized.ContentSources.Exclude.Should().BeEmpty();
         SelectorRules.Validate(normalized).Should().BeNull();
     }
 
@@ -234,10 +234,10 @@ public sealed class SelectorRulesTests
     }
 
     [Fact]
-    public void HasTagClause_ShouldBeTrue_ForEachTagFieldAndFalseForPostSourcesAlone()
+    public void HasTagClause_ShouldBeTrue_ForEachTagFieldAndFalseForContentSourcesAlone()
     {
         SelectorRules.HasTagClause(new SubscriptionSelector()).Should().BeFalse();
-        SelectorRules.HasTagClause(new SubscriptionSelector { PostSources = new SelectorPostSources { Include = [new() { PostPublisherId = PostPublisherId }] } }).Should().BeFalse();
+        SelectorRules.HasTagClause(new SubscriptionSelector { ContentSources = new SelectorContentSources { Include = [new() { ContentPublisherId = ContentPublisherId }] } }).Should().BeFalse();
         SelectorRules.HasTagClause(new SubscriptionSelector { SubjectTypes = [SubjectType.Event] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Domains = [new() { Key = "sports" }] }).Should().BeTrue();
         SelectorRules.HasTagClause(new SubscriptionSelector { Topics = ["runway"] }).Should().BeTrue();
@@ -257,10 +257,10 @@ public sealed class SelectorRulesTests
             ExcludeDomains = ["sports"],
             ExcludeTopics = ["marathon"],
             ExcludeTimeframes = [PostTimeframeType.Past, PostTimeframeType.Evergreen],
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
-                Include = [new() { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
-                Exclude = [new() { PostSourceId = PostSourceId }],
+                Include = [new() { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }],
+                Exclude = [new() { ContentSourceId = ContentSourceId }],
             },
         };
 
@@ -270,9 +270,9 @@ public sealed class SelectorRulesTests
         wire["excludeTimeframes"]!.AsArray().Select(node => node!.GetValue<string>()).Should().Equal("past", "evergreen");
         wire["subjectTypes"]!.AsArray().Should().ContainSingle();
         wire["domains"]![0]!["except"]![0]!.GetValue<string>().Should().Be("style-fashion/beauty");
-        wire["postSources"]!["include"]![0]!["postPublisherId"]!.GetValue<string>().Should().Be(PostPublisherId.ToString());
-        wire["postSources"]!["include"]![0]!["context"]!["defaultKind"]!.GetValue<string>().Should().Be("trade-fair");
-        wire["postSources"]!["include"]![0]!.AsObject().ContainsKey("postSourceId").Should().BeFalse("nulls are omitted");
+        wire["contentSources"]!["include"]![0]!["contentPublisherId"]!.GetValue<string>().Should().Be(ContentPublisherId.ToString());
+        wire["contentSources"]!["include"]![0]!["context"]!["defaultKind"]!.GetValue<string>().Should().Be("trade-fair");
+        wire["contentSources"]!["include"]![0]!.AsObject().ContainsKey("contentSourceId").Should().BeFalse("nulls are omitted");
         var back = JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!;
         back.Should().BeEquivalentTo(selector);
         back.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past, PostTimeframeType.Evergreen);
@@ -290,19 +290,19 @@ public sealed class SelectorRulesTests
               "excludeDomains": [],
               "excludeTopics": [],
               "excludeTimeframes": ["past"],
-              "postSources": { "include": [ { "postPublisherId": "0f000000-0000-0000-0000-000000000001", "context": { "defaultKind": "trade-fair" } } ], "exclude": [ { "postSourceId": "0f000000-0000-0000-0000-000000000002" } ] }
+              "contentSources": { "include": [ { "contentPublisherId": "0f000000-0000-0000-0000-000000000001", "context": { "defaultKind": "trade-fair" } } ], "exclude": [ { "contentSourceId": "0f000000-0000-0000-0000-000000000002" } ] }
             }
             """, JsonOptionsConstants.Default)!;
 
         selector.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past);
         selector.Domains.Should().ContainSingle().Which.Except.Should().Equal("style-fashion/beauty");
-        selector.PostSources.Include[0].PostPublisherId.Should().Be(PostPublisherId);
-        selector.PostSources.Exclude[0].PostSourceId.Should().Be(PostSourceId);
+        selector.ContentSources.Include[0].ContentPublisherId.Should().Be(ContentPublisherId);
+        selector.ContentSources.Exclude[0].ContentSourceId.Should().Be(ContentSourceId);
         SelectorRules.Validate(selector).Should().BeNull();
 
         var empty = JsonSerializer.Deserialize<SubscriptionSelector>("{}", JsonOptionsConstants.Default)!;
         empty.ExcludeTimeframes.Should().BeEmpty();
-        empty.PostSources.Include.Should().BeEmpty();
+        empty.ContentSources.Include.Should().BeEmpty();
         SelectorRules.HasTagClause(empty).Should().BeFalse();
     }
 
@@ -355,6 +355,6 @@ public sealed class SelectorRulesTests
     private static Dictionary<string, string> Pairs(int count) =>
         Enumerable.Range(0, count).ToDictionary(index => "key" + index, index => "value" + index);
 
-    private static SelectorPostSourceRef[] Refs(int count) =>
-        Enumerable.Range(0, count).Select(_ => new SelectorPostSourceRef { PostSourceId = Guid.NewGuid() }).ToArray();
+    private static SelectorContentSourceRef[] Refs(int count) =>
+        Enumerable.Range(0, count).Select(_ => new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }).ToArray();
 }

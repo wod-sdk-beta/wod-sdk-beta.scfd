@@ -33,13 +33,13 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
 /// <summary>Exercises filtered pagination, durable listing delivery and availability policy over PostgreSQL.</summary>
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class OlxPipelineTests
 {
     [Fact]
     public async Task Olx_ShouldTraverseFilteredPages_ArchiveListings_AndKeepUnknownChecksInconclusive()
     {
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -48,21 +48,21 @@ public sealed class OlxPipelineTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingPostSources();
+        services.AddScfdListingContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("olx-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        Guid source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source, Name = "OLX fixture",
+            ContentSourceId = source, Name = "OLX fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=desk&search%5Bfilter_float_price%3Ato%5D=10000000" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
@@ -128,7 +128,7 @@ public sealed class OlxPipelineTests
     [InlineData(true)]
     public async Task Olx_ShouldFailAParseThatMissesImagesAndPrice_InACategoryThatAlwaysCarriesThem(bool complete)
     {
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock)
         {
@@ -143,21 +143,21 @@ public sealed class OlxPipelineTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingPostSources();
+        services.AddScfdListingContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("olx-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
-        Guid source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        Guid source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source, Name = "OLX rent fixture",
+            ContentSourceId = source, Name = "OLX rent fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=flat" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
         })).Id;

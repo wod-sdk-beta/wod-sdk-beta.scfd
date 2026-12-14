@@ -10,11 +10,11 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -23,7 +23,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 
@@ -34,10 +34,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
-internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, PostSourceSectionRegistration sections,
-    PostgresPostPublisherRepository publishers, PostgresPostSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
+internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, ContentSourceSectionRegistration sections,
+    PostgresContentPublisherRepository publishers, PostgresContentSourceRepository sources, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
     IEnumerable<ISourceAdapter> adapters, IFileUploadsBroker uploads)
-    : IRegistrationBroker, IPostSourceDeclarations
+    : IRegistrationBroker, IContentSourceDeclarations
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
     private const string UniqueViolation = "23505";
@@ -46,19 +46,19 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     private const string ForeignKeyViolation = "23503";
 
     /// <summary>Holds the name of the foreign key from a source's retention class to the retention policies.</summary>
-    private const string PostSourceRetentionConstraint = "fk_post_sources_retention";
+    private const string ContentSourceRetentionConstraint = "fk_content_source_settings_retention";
 
     /// <summary>Holds the name of the unique constraint on a source's type and address.</summary>
-    private const string PostSourceAddressConstraint = ContentSourceEntityConfiguration.AddressConstraint;
+    private const string ContentSourceAddressConstraint = ContentSourceEntityConfiguration.AddressConstraint;
 
-    private Result ValidatePostSourcePipeline(PostSourceEntity source, PipelineScope scope, PipelineLimits limits)
+    private Result ValidateContentSourcePipeline(ContentSourceSettingsEntity source, PipelineScope scope, PipelineLimits limits)
     {
-        PostSourceModel model = source.ToModel();
-        return adapters.LastOrDefault(adapter => adapter.CanServe(model)) is IPostSourcePipelineValidator validator
+        ContentSourceModel model = source.ToModel();
+        return adapters.LastOrDefault(adapter => adapter.CanServe(model)) is IContentSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
 
-    private async Task<AppError?> ValidateProcessSchedulesAsync(PostSourceEntity source,
+    private async Task<AppError?> ValidateProcessSchedulesAsync(ContentSourceSettingsEntity source,
         IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
     {
         foreach (var schedule in schedules.Where(item => item.Type == WorkType.PostContentProcessing && item.IsEnabled && item.ModeType != ScheduleModeType.Manual))
@@ -195,23 +195,24 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration declaration, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration declaration, CancellationToken cancellationToken = default)
     {
         var spec = declaration.Spec;
         var platformInstanceType = spec.PlatformInstanceType;
 
         if (await publishers.GetByKeyAsync(spec.ContentPublisherKey, cancellationToken) is not { } publisher)
-            return Result<PostSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
+            return Result<ContentSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(spec.Key.Value, spec.ContentPublisherKey.Value));
         if (await sources.ExistsAsync(spec.Key.Value, cancellationToken))
-            return await RedeclarePostSourceAsync(declaration, platformInstanceType, publisher.Id, cancellationToken);
+            return await RedeclareContentSourceAsync(declaration, platformInstanceType, publisher.Id, cancellationToken);
         if (await sources.IsAddressTakenAsync(platformInstanceType, spec.Url.AbsoluteUri, cancellationToken))
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
+            return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
         var now = Now();
         var id = Guid.CreateVersion7(now);
-        var row = new PostSourceEntity
+        var row = new ContentSourceSettingsEntity
         {
-            Id = id,
+            Id = Guid.CreateVersion7(now),
+            ContentSourceId = id,
             ContentSource = new ContentSourceEntity
             {
                 Id = id,
@@ -230,7 +231,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             RobotsPolicyType = declaration.RobotsPolicyType,
             RetentionClass = declaration.RetentionClass,
             CapabilityPolicy = StoreJson.Write(declaration.CapabilityPolicy ?? new CapabilityPolicy()),
-            Status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active,
+            Status = declaration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active,
             StateSince = now,
             CreatedAt = now,
             UpdatedAt = now,
@@ -238,28 +239,28 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         sources.Add(row);
         await sections.StageAsync(row.ToModel(), cancellationToken);
 
-        return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == PostSourceAddressConstraint
-            ? RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri)
-            : RegistrationErrors.PostSourceExists(spec.Key.Value), cancellationToken,
+        return await SaveAsync(() => row.ToModel(), violation => violation.ConstraintName == ContentSourceAddressConstraint
+            ? RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri)
+            : RegistrationErrors.ContentSourceExists(spec.Key.Value), cancellationToken,
             () => RegistrationErrors.Invalid($"The retention class '{declaration.RetentionClass}' is not seeded."));
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
-        var row = await sources.GetByIdAsync(postSourceId, cancellationToken);
+        var row = await sources.GetByIdAsync(contentSourceId, cancellationToken);
 
         if (row is null)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+            return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        return Result<PostSourceModel>.Ok(await sources.GetModelAsync(row, cancellationToken));
+        return Result<ContentSourceModel>.Ok(await sources.GetModelAsync(row, cancellationToken));
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
-        Result<IReadOnlyList<PostSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
+    public async Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default) =>
+        Result<IReadOnlyList<ContentSourceModel>>.Ok(await sources.GetAllAsync(cancellationToken));
 
-    private async Task<Result<PostSourceModel>> RedeclarePostSourceAsync(PostSourceRegistration declaration, PlatformInstanceType platformInstanceType, Guid publisherId, CancellationToken ct)
+    private async Task<Result<ContentSourceModel>> RedeclareContentSourceAsync(ContentSourceRegistration declaration, PlatformInstanceType platformInstanceType, Guid publisherId, CancellationToken ct)
     {
         var spec = declaration.Spec;
 
@@ -269,11 +270,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (await sources.GetByKeyForUpdateAsync(spec.Key.Value, ct) is not { ContentSource: { } source } row || source.PlatformInstanceType != platformInstanceType
             || source.Url.AbsoluteUri != spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
-            return Result<PostSourceModel>.Fail(RegistrationErrors.PostSourceExists(spec.Key.Value));
+            return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceExists(spec.Key.Value));
 
-        var status = declaration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
+        var status = declaration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active;
 
-        if (row.Status is PostSourceStatus.Active or PostSourceStatus.Paused && row.Status != status)
+        if (row.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && row.Status != status)
         {
             row.Status = status;
             row.StateSince = Now();
@@ -287,11 +288,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return Result<PostSourceModel>.Ok(await sources.GetModelAsync(row, ct));
+        return Result<ContentSourceModel>.Ok(await sources.GetModelAsync(row, ct));
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         // A publisher that exists keeps its logo: change detection is a separate analysis, so there is no re-upload.
         if (await publishers.FindAsync(spec.Key, spec.Name, cancellationToken) is { } existing)
@@ -305,36 +306,36 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = $"{spec.Key.Value}.svg",
             ContentType = logo.ContentType,
             Visibility = FileVisibility.Public,
-            IdempotencyKey = $"scfd:post-publisher-logo:{spec.Key.Value}:{Convert.ToHexStringLower(SHA256.HashData(logo.Content.Span))}",
+            IdempotencyKey = $"scfd:content-publisher-logo:{spec.Key.Value}:{Convert.ToHexStringLower(SHA256.HashData(logo.Content.Span))}",
         }, cancellationToken);
 
         if (uploaded is Result<FileModel>.Failure failure)
-            return Result<PostPublisherModel>.Fail(failure.Error);
+            return Result<ContentPublisherModel>.Fail(failure.Error);
 
         var logoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value;
         return HeldBy(await publishers.GetOrCreateAsync(spec.Key, spec.Name, spec.Description, logoFileId, cancellationToken), spec);
     }
 
     /// <summary>Answers with the publisher that holds the key, or refuses a name another key holds.</summary>
-    private static Result<PostPublisherModel> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
+    private static Result<ContentPublisherModel> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
         holder.Key == spec.Key
-            ? Result<PostPublisherModel>.Ok(holder.ToModel())
-            : Result<PostPublisherModel>.Fail(RegistrationErrors.PostPublisherNameTaken(spec.Name, holder.Key.Value, spec.Key.Value));
+            ? Result<ContentPublisherModel>.Ok(holder.ToModel())
+            : Result<ContentPublisherModel>.Fail(RegistrationErrors.ContentPublisherNameTaken(spec.Name, holder.Key.Value, spec.Key.Value));
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         var rows = await publishers.GetAllAsync(cancellationToken);
-        return Result<IReadOnlyList<PostPublisherModel>>.Ok([.. rows.Select(row => row.ToModel())]);
+        return Result<IReadOnlyList<ContentPublisherModel>>.Ok([.. rows.Select(row => row.ToModel())]);
     }
 
     /// <inheritdoc />
     public async Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        var source = await db.PostSources.AsNoTracking().SingleOrDefaultAsync(row => row.Id == declaration.PostSourceId, cancellationToken);
+        var source = await db.ContentSourceSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ContentSourceId == declaration.ContentSourceId, cancellationToken);
 
         if (source is null)
-            return Result<PipelineModel>.Fail(RegistrationErrors.PostSourceNotFound(declaration.PostSourceId));
+            return Result<PipelineModel>.Fail(RegistrationErrors.ContentSourceNotFound(declaration.ContentSourceId));
         if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
@@ -344,11 +345,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
-        if (ValidatePostSourcePipeline(source, declaration.Scope ?? new(), declaration.Limits)
+        if (ValidateContentSourcePipeline(source, declaration.Scope ?? new(), declaration.Limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
-                row => row.PostSourceId == declaration.PostSourceId && row.ScopeKey == scopeKey,
+                row => row.ContentSourceId == declaration.ContentSourceId && row.ScopeKey == scopeKey,
                 cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
@@ -357,7 +358,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         {
             Id = Guid.CreateVersion7(now),
             
-            PostSourceId = declaration.PostSourceId,
+            ContentSourceId = declaration.ContentSourceId,
             ScopeKey = scopeKey!,
             Scope = StoreJson.Write(declaration.Scope ?? new PipelineScope()),
             Name = declaration.Name?.Trim(),
@@ -409,7 +410,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         await db.Entry(pipeline).ReloadAsync(cancellationToken);
-        var source = await db.PostSources.AsNoTracking().SingleAsync(row => row.Id == pipeline.PostSourceId, cancellationToken);
+        var source = await db.ContentSourceSettings.AsNoTracking().SingleAsync(row => row.ContentSourceId == pipeline.ContentSourceId, cancellationToken);
         var schedules = await db.Schedules.Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken);
         foreach (var row in schedules)
             await db.Entry(row).ReloadAsync(cancellationToken);
@@ -417,7 +418,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             .Select(row => row.Type).ToHashSet();
         var declaration = new PipelineDeclaration
         {
-            PostSourceId = pipeline.PostSourceId,
+            ContentSourceId = pipeline.ContentSourceId,
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
@@ -437,11 +438,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
-        if (ValidatePostSourcePipeline(source, update.Scope, limits)
+        if (ValidateContentSourcePipeline(source, update.Scope, limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
-                && row.PostSourceId == pipeline.PostSourceId && row.ScopeKey == scopeKey, cancellationToken))
+                && row.ContentSourceId == pipeline.ContentSourceId && row.ScopeKey == scopeKey, cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
         foreach (var row in schedules)
@@ -562,7 +563,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             return Result<T>.Ok(model());
         }
         catch (DbUpdateException exception) when (unseededRetention is not null
-            && exception.InnerException is PostgresException { SqlState: ForeignKeyViolation, ConstraintName: PostSourceRetentionConstraint })
+            && exception.InnerException is PostgresException { SqlState: ForeignKeyViolation, ConstraintName: ContentSourceRetentionConstraint })
         {
             db.ChangeTracker.Clear();
             return Result<T>.Fail(unseededRetention());

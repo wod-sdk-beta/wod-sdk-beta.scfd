@@ -7,23 +7,23 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 internal sealed partial class PostSearchService
 {
     /// <inheritdoc />
-    public async Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken)
+    public async Task<Result<PostSearchSources>> GetAllContentSources(CancellationToken cancellationToken)
     {
-        var postSourcesResult = await registry.ListPostSourcesAsync(cancellationToken);
+        var contentSourcesResult = await registry.ListContentSourcesAsync(cancellationToken);
 
-        if (postSourcesResult is Result<IReadOnlyList<PostSourceModel>>.Failure postSourceFailure)
-            return Result<PostSearchSources>.Fail(postSourceFailure.Error);
+        if (contentSourcesResult is Result<IReadOnlyList<ContentSourceModel>>.Failure contentSourceFailure)
+            return Result<PostSearchSources>.Fail(contentSourceFailure.Error);
 
-        var sources = ((Result<IReadOnlyList<PostSourceModel>>.Success)postSourcesResult).Value
-            .Where(source => source.IsTurnedOn && source.Status != PostSourceStatus.Retired)
-            .Select(source => new PostSearchSource(source.Id, source.PostPublisherId, source.Name, source.Key, source.PlatformInstanceType, source.Status, source.ModelProcessingModeType))
+        var sources = ((Result<IReadOnlyList<ContentSourceModel>>.Success)contentSourcesResult).Value
+            .Where(source => source.IsTurnedOn && source.Status != ContentSourceStatus.Retired)
+            .Select(source => new PostSearchSource(source.Id, source.ContentPublisherId, source.Name, source.Key, source.PlatformInstanceType, source.Status, source.ModelProcessingModeType))
             .ToArray();
-        var visiblePublisherIds = sources.Select(source => source.PostPublisherId).ToHashSet();
+        var visiblePublisherIds = sources.Select(source => source.ContentPublisherId).ToHashSet();
 
         if (visiblePublisherIds.Count == 0)
             return Result<PostSearchSources>.Ok(new(sources, []));
 
-        var publishers = await registry.ListPostPublishersAsync(cancellationToken);
+        var publishers = await registry.ListContentPublishersAsync(cancellationToken);
 
         return publishers.Match(
             value => Result<PostSearchSources>.Ok(new(sources, [.. value.Where(publisher => visiblePublisherIds.Contains(publisher.Id))

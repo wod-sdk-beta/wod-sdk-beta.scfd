@@ -43,7 +43,7 @@ public sealed record SubjectTimelineModel
     public long Posts { get; init; }
 
     /// <summary>Gets how many sources published those posts.</summary>
-    public long PostSources { get; init; }
+    public long ContentSources { get; init; }
 
     /// <summary>Gets the years it has an occurrence or a bound post in, earliest first.</summary>
     public required IReadOnlyList<SubjectTimelineYearModel> Years { get; init; }

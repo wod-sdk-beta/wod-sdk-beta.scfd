@@ -71,7 +71,7 @@ def main():
     if tenant is None:
         tenant = request("/api/tenants", {"slug": args.tenant, "name": "OLX verification"})
     # Sources come only from code: the host declares olx.uz itself and this script creates none.
-    source = next((row for row in request("/api/post-sources")
+    source = next((row for row in request("/api/content-sources")
                    if row["family"] == "site" and row["handle"] in OLX_HANDLES), None)
     if source is None:
         raise SystemExit("The host has no declared olx.uz source (family site, handle olx.uz or www.olx.uz). "
@@ -80,10 +80,10 @@ def main():
     if source["isAiAllowed"] or source["robotsPolicy"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
-                     if row["postSourceId"] == source["id"] and row["scope"].get("url") == target), None)
+                     if row["contentSourceId"] == source["id"] and row["scope"].get("url") == target), None)
     if pipeline is None:
         pipeline = request("/api/pipelines", {
-            "postSourceId": source["id"], "name": "OLX · Tashkent · verification",
+            "contentSourceId": source["id"], "name": "OLX · Tashkent · verification",
             "scope": {"url": target, "parameters": {}}, "schedules": [], "ai": "off",
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
@@ -107,7 +107,7 @@ def main():
     current = [post for post in posts if any(link.get("lastCheckRunId") == run["id"] for link in post["links"])]
     events = request("/api/subscriptions/" + subscription["id"] + "/events")
     evidence = {"sourceUrl": target, "tenantId": tenant["id"],
-                "postSourceId": source["id"], "pipelineId": pipeline["id"], "subscriptionId": subscription["id"],
+                "contentSourceId": source["id"], "pipelineId": pipeline["id"], "subscriptionId": subscription["id"],
                 "run": run, "posts": current, "delivery": events, "fullCoverage": False}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")

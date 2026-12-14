@@ -182,7 +182,7 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
-    public async Task ConfiguredPair_ShouldStillQueueExtraction_ForEveryPostSource()
+    public async Task ConfiguredPair_ShouldStillQueueExtraction_ForEveryContentSource()
     {
         await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         var a = await TenantAsync(host, "tenant-a");
@@ -306,9 +306,9 @@ public sealed class SelectorDemandTests
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
     {
         var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
-        var source = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web($"{slug}.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
+            Spec = ContentSourceSpecs.Web($"{slug}.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
         })).Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");
@@ -326,7 +326,7 @@ public sealed class SelectorDemandTests
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.PostSource, null, capture,
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.ContentSource, null, capture,
             PostStoreTests.Envelope(title, text))).Post.Id;
     }
 
@@ -358,7 +358,7 @@ public sealed class SelectorDemandTests
         public ValueTask DisposeAsync() => provider.DisposeAsync();
     }
 
-    private sealed record TenantSpace(Guid TenantId, Guid PostSource, string Domain);
+    private sealed record TenantSpace(Guid TenantId, Guid ContentSource, string Domain);
 
     /// <summary>Starts the tagging host with the extraction pass and the selector's demand.</summary>
     private static async Task<TagsHost> StartExtractingAsync(params PostExtractionWant[] wanted)

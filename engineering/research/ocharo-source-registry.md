@@ -236,7 +236,7 @@ pipeline and subscription IDs. Setup makes no external fetch. Run the returned p
 channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels (61 pipelines); CAEx requires explicit selection. Teplo's three provider channels are Instagram sources that code declares (Market `teplomarket_`, Fest `teplofest`, Store
 `teplostore_2022`, one publisher, `Teplo Store`) and none is set up without `includeInstagram: true`: with `groupIds: ["teplo"]` all three
 are, and without `groupIds` the Fest and Store channels are, beside the other default Instagram channels; Market needs its group. Each
-declaration passes the registration gates (`DeclaredPostSourceGateTests`); the provider still needs configuration and publisher
+declaration passes the registration gates (`DeclaredContentSourceGateTests`); the provider still needs configuration and publisher
 access, and setup keeps its schedules disabled.
 
 The registry describes collection. Harvest retains source observations and review candidates. Cross-publisher edition

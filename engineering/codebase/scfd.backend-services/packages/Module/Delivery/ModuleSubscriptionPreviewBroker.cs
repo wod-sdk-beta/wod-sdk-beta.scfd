@@ -59,7 +59,7 @@ internal sealed class ModuleSubscriptionPreviewBroker(
             return Invalid(refusal);
 
         var sections = await PostgresSubscriptionPreviewReadRepository.ReadSectionsAsync(connection, transaction, selector, cancellationToken);
-        var sources = await PostgresSubscriptionPreviewReadRepository.ReadPostSourcesAsync(connection, transaction, cancellationToken);
+        var sources = await PostgresSubscriptionPreviewReadRepository.ReadContentSourcesAsync(connection, transaction, cancellationToken);
         var (read, isTruncated) = await PostgresSubscriptionPreviewReadRepository.ReadPostsAsync(connection, transaction, since, MaxPosts, cancellationToken);
         var links = await PostgresSubscriptionPreviewReadRepository.ReadLinksAsync(connection, transaction, read, sources, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -69,14 +69,14 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     private static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
         IReadOnlyList<PreviewPostModel> posts, bool isTruncated, IReadOnlyDictionary<Guid, List<SelectorLink>> links,
-        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PreviewPostSourceModel> sources)
+        IReadOnlyDictionary<Guid, SelectorSection> sections, IReadOnlyDictionary<Guid, PreviewContentSourceModel> sources)
     {
         var relaxations = Relaxations(selector);
-        bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
-        var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
+        bool anyContentSourceClause = selector.ContentSources.Include.Count > 0 || selector.ContentSources.Exclude.Count > 0;
+        var contentSourceOnly = new SubscriptionSelector { ContentSources = selector.ContentSources };
         var adds = new Dictionary<string, int>(StringComparer.Ordinal);
         var removes = new Dictionary<string, int>(StringComparer.Ordinal);
-        var perPostSource = new Dictionary<Guid, int[]>();
+        var perContentSource = new Dictionary<Guid, int[]>();
         var samples = new List<PreviewPost>();
         var nearMisses = new List<PreviewPost>();
         int tagged = 0, matched = 0, noMatch = 0, pending = 0;
@@ -94,9 +94,9 @@ internal sealed class ModuleSubscriptionPreviewBroker(
                 default: pending++; break;
             }
 
-            if (ContextPostSource(postLinks, post.PrimaryLinkId, anyPostSourceClause, postSourceOnly, sections) is { } postSourceId)
+            if (ContextContentSource(postLinks, post.PrimaryLinkId, anyContentSourceClause, contentSourceOnly, sections) is { } contentSourceId)
             {
-                if (!perPostSource.TryGetValue(postSourceId, out var counts)) perPostSource[postSourceId] = counts = new int[3];
+                if (!perContentSource.TryGetValue(contentSourceId, out var counts)) perContentSource[contentSourceId] = counts = new int[3];
                 counts[0]++;
                 if (evaluation.VerdictType == SelectorVerdictType.Match) counts[1]++;
                 if (evaluation.VerdictType == SelectorVerdictType.Pending) counts[2]++;
@@ -129,10 +129,10 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         {
             SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
             IsTruncated = isTruncated,
-            PostSources = [.. perPostSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
-                .Select(pair => new PreviewPostSourceCount
+            ContentSources = [.. perContentSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
+                .Select(pair => new PreviewContentSourceCount
                 {
-                    PostSourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, PostPublisherId = sources.GetValueOrDefault(pair.Key)?.PostPublisherId,
+                    ContentSourceId = pair.Key, Name = sources.GetValueOrDefault(pair.Key)?.Name, ContentPublisherId = sources.GetValueOrDefault(pair.Key)?.ContentPublisherId,
                     Considered = pair.Value[0], Matched = pair.Value[1], Pending = pair.Value[2],
                 })],
             Clauses = [.. ClauseNames(selector).Select(clause => new PreviewClauseCount
@@ -145,16 +145,16 @@ internal sealed class ModuleSubscriptionPreviewBroker(
 
     /// <summary>Names the source of the post's context link, or null when the selector's sources admit none.</summary>
     /// <remarks>Admission is the matcher's own, one link at a time, over the selector's sources alone.</remarks>
-    private static Guid? ContextPostSource(IReadOnlyList<SelectorLink> links, Guid? primaryLinkId, bool anyPostSourceClause,
-        SubscriptionSelector postSourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
+    private static Guid? ContextContentSource(IReadOnlyList<SelectorLink> links, Guid? primaryLinkId, bool anyContentSourceClause,
+        SubscriptionSelector contentSourceOnly, IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (links.Count == 0) return null;
 
-        var admitted = anyPostSourceClause
-            ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly,
+        var admitted = anyContentSourceClause
+            ? links.Where(link => SubscriptionSelectorMatcher.Evaluate(contentSourceOnly,
                 new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] }, sections, null, NoContext).VerdictType == SelectorVerdictType.Match).ToList()
             : [.. links];
-        return (admitted.FirstOrDefault(link => link.LinkId == primaryLinkId) ?? admitted.FirstOrDefault())?.PostSourceId;
+        return (admitted.FirstOrDefault(link => link.LinkId == primaryLinkId) ?? admitted.FirstOrDefault())?.ContentSourceId;
     }
 
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };

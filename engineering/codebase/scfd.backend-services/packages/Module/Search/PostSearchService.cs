@@ -28,10 +28,10 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         {
             SearchText = query.SearchText.Trim().Normalize(),
             ModeType = query.ModeType,
-            IncludePostSourceIds = query.PostSourceFilter.IncludePostSourceIds.Distinct().Order().ToArray(),
-            ExcludePostSourceIds = query.PostSourceFilter.ExcludePostSourceIds.Distinct().Order().ToArray(),
-            IncludePostPublisherIds = query.PostSourceFilter.IncludePostPublisherIds.Distinct().Order().ToArray(),
-            ExcludePostPublisherIds = query.PostSourceFilter.ExcludePostPublisherIds.Distinct().Order().ToArray(),
+            IncludeContentSourceIds = query.ContentSourceFilter.IncludeContentSourceIds.Distinct().Order().ToArray(),
+            ExcludeContentSourceIds = query.ContentSourceFilter.ExcludeContentSourceIds.Distinct().Order().ToArray(),
+            IncludeContentPublisherIds = query.ContentSourceFilter.IncludeContentPublisherIds.Distinct().Order().ToArray(),
+            ExcludeContentPublisherIds = query.ContentSourceFilter.ExcludeContentPublisherIds.Distinct().Order().ToArray(),
             Kind = (query.RealEstate is null ? query.Type : PostSearchType.Listing)?.ToString().ToLowerInvariant(),
             Tag = string.IsNullOrWhiteSpace(query.Tag) ? null : query.Tag.Trim().ToLowerInvariant(),
             DateFilter = query.DateFilter,
@@ -174,11 +174,11 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         if (!IsValidPage(query.Pagination.PageSize, query.Pagination.PageIndex))
             return AppErrorFactory.Validation(InvalidPagination);
 
-        if (query.PostSourceFilter is not { } postSourceFilter)
+        if (query.ContentSourceFilter is not { } contentSourceFilter)
             return AppErrorFactory.Validation("Source and publisher filters must contain valid IDs.");
 
-        var lists = new[] { postSourceFilter.IncludePostSourceIds, postSourceFilter.ExcludePostSourceIds,
-            postSourceFilter.IncludePostPublisherIds, postSourceFilter.ExcludePostPublisherIds };
+        var lists = new[] { contentSourceFilter.IncludeContentSourceIds, contentSourceFilter.ExcludeContentSourceIds,
+            contentSourceFilter.IncludeContentPublisherIds, contentSourceFilter.ExcludeContentPublisherIds };
 
         if (lists.Any(list => list is null || list.Contains(Guid.Empty)))
             return AppErrorFactory.Validation("Source and publisher filters must contain valid IDs.");
@@ -198,9 +198,9 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             || query.DateFilter?.Type == PostSearchDateType.EventDate))
             return AppErrorFactory.Validation("Use valid real-estate filters and a post or Post FollowUp Capture date range.");
 
-        if (postSourceFilter.IncludePostSourceIds.Intersect(postSourceFilter.ExcludePostSourceIds).Any()
-            || postSourceFilter.IncludePostPublisherIds.Intersect(postSourceFilter.ExcludePostPublisherIds).Any())
-            return AppErrorFactory.Validation("A source or post publisher cannot be both included and excluded.");
+        if (contentSourceFilter.IncludeContentSourceIds.Intersect(contentSourceFilter.ExcludeContentSourceIds).Any()
+            || contentSourceFilter.IncludeContentPublisherIds.Intersect(contentSourceFilter.ExcludeContentPublisherIds).Any())
+            return AppErrorFactory.Validation("A source or content publisher cannot be both included and excluded.");
 
         if (query.Type is { } kind && !Enum.IsDefined(kind))
             return AppErrorFactory.Validation("The post kind is invalid.");

@@ -64,10 +64,10 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        var sources = await PostgresSelectorRepository.ReadPostSourceNamesAsync(connection, transaction, cancellationToken);
-        var links = await PostgresSelectorRepository.ReadWindowLinksAsync(connection, transaction, since, scope.PostPublishers, cancellationToken);
-        var postSourceOnly = new SubscriptionSelector { PostSources = selector.PostSources };
-        bool anyPostSourceClause = selector.PostSources.Include.Count > 0 || selector.PostSources.Exclude.Count > 0;
+        var sources = await PostgresSelectorRepository.ReadContentSourceNamesAsync(connection, transaction, cancellationToken);
+        var links = await PostgresSelectorRepository.ReadWindowLinksAsync(connection, transaction, since, scope.ContentPublishers, cancellationToken);
+        var contentSourceOnly = new SubscriptionSelector { ContentSources = selector.ContentSources };
+        bool anyContentSourceClause = selector.ContentSources.Include.Count > 0 || selector.ContentSources.Exclude.Count > 0;
 
         int posts = 0, outOfScope = 0, both = 0, filterOnly = 0, selectorOnly = 0, neither = 0, pending = 0, undecided = 0;
         var filterOnlyItems = new List<SelectorDiffItem>();
@@ -77,7 +77,7 @@ internal sealed class SubscriptionOperationsBroker(
         {
             posts++;
             var postLinks = links.TryGetValue(postId, out var found) ? found : [];
-            var admitted = anyPostSourceClause ? Admitted(postLinks, postSourceOnly, scope.Sections) : postLinks;
+            var admitted = anyContentSourceClause ? Admitted(postLinks, contentSourceOnly, scope.Sections) : postLinks;
 
             if (admitted.Count == 0)
             {
@@ -138,7 +138,7 @@ internal sealed class SubscriptionOperationsBroker(
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
         var evaluation = SubscriptionSelectorMatcher.Evaluate(
-            selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, subscription.Schema, subscription.Context);
+            selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, subscription.Schema, subscription.Context);
         var newest = await PostgresSubscriptionRepository.ReadNewestContentTypeAsync(connection, transaction, subscriptionId, postId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -200,7 +200,7 @@ internal sealed class SubscriptionOperationsBroker(
             }
 
             var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, into.Schema, into.Context);
+                selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, into.Schema, into.Context);
 
             if (evaluation.VerdictType == SelectorVerdictType.Pending)
             {
@@ -227,9 +227,9 @@ internal sealed class SubscriptionOperationsBroker(
     }
 
     /// <summary>Lists the links a selector's sources admit, over the sources alone; none means out of scope.</summary>
-    private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector postSourceOnly,
+    private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector contentSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections) =>
-        [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(postSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
+        [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(contentSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
             sections, null, NoContext).VerdictType == SelectorVerdictType.Match)];
 
     private static SelectorDiffItem Item(Guid postId, PostEnvelope envelope, IReadOnlyList<SelectorLink> admitted, Guid? primary,
@@ -239,7 +239,7 @@ internal sealed class SubscriptionOperationsBroker(
         var tags = Describe(envelope);
         return new SelectorDiffItem
         {
-            PostId = postId, PostSource = sources.GetValueOrDefault(contextLink.PostSourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
+            PostId = postId, ContentSource = sources.GetValueOrDefault(contextLink.ContentSourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
             Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", SelectorVerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
         };

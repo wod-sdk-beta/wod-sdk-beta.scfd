@@ -390,8 +390,8 @@ public static partial class SubscriptionsVerb
                 + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.IsTruncated ? " (truncated)" : ""));
             foreach (var clause in model.Clauses)
                 await error.WriteLineAsync($"  {clause.Clause} adds {clause.Adds} removes {clause.Removes}");
-            foreach (var source in model.PostSources)
-                await error.WriteLineAsync($"  source {source.Name ?? source.PostSourceId.ToString("D")}: {source.Considered} considered, {source.Matched} matched, {source.Pending} pending");
+            foreach (var source in model.ContentSources)
+                await error.WriteLineAsync($"  source {source.Name ?? source.ContentSourceId.ToString("D")}: {source.Considered} considered, {source.Matched} matched, {source.Pending} pending");
             await WriteResultAsync(new
             {
                 subscription = label,
@@ -403,7 +403,7 @@ public static partial class SubscriptionsVerb
                 noMatch = model.NoMatch,
                 pending = model.Pending,
                 isTruncated = model.IsTruncated,
-                postSources = model.PostSources,
+                contentSources = model.ContentSources,
                 clauses = model.Clauses,
                 samples = model.Samples.Select(Cleaned).ToArray(),
                 nearMisses = model.NearMisses.Select(Cleaned).ToArray(),
@@ -429,7 +429,7 @@ public static partial class SubscriptionsVerb
                 + $"{diff.OutOfScope} out of scope, {diff.Both} both, {diff.FilterOnly} filter only, {diff.SelectorOnly} selector only, {diff.Neither} neither, "
                 + $"{diff.Pending} pending, {diff.FilterUndecided} filter undecided");
             foreach (var item in diff.Items)
-                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.SelectorVerdictType)} [{string.Join(", ", item.Clauses)}] {item.PostSource ?? "-"}");
+                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.SelectorVerdictType)} [{string.Join(", ", item.Clauses)}] {item.ContentSource ?? "-"}");
             await WriteResultAsync(diff);
 
             return 0;

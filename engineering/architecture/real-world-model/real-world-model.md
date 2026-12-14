@@ -51,8 +51,8 @@ Source: [parties-platforms-posts.html](parties-platforms-posts.html), rendered t
 
 | SCFD | Real world |
 |---|---|
-| `PostPublisher` | a brand, linked to a legal entity |
-| `PostSource` | an account or a catalog section on a platform |
+| `ContentPublisher` | a brand, linked to a legal entity |
+| `ContentSource` | an account or a catalog section on a platform |
 | `PostSourceType` | the platform, by kind; ECA's `ContentSourceSpec` names it `PlatformInstanceType` (`Other` for a website), mapped at registration by `PostSourceTypeMapping`; the other members share their names, so stored and sent values do not change |
 | `ContentSourceCategory` | the platform's taxonomy |
 | `PostAuthor` | the author |
@@ -69,7 +69,7 @@ Missing from the model:
 Where SCFD differs from the model:
 
 - no platform entity: OLX, Afisha and a news site are all `Web`
-- `PostPublisher` has no brand vs legal-entity split, no legal-entity link and no country
+- `ContentPublisher` has no brand vs legal-entity split, no legal-entity link and no country
 - categories hang on a source, but belong to the platform's taxonomy
 - a post has an author, but no publisher account and no subject
 
@@ -111,13 +111,13 @@ Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 - the `IPlatform` members
 
 - [x] Platform records: each named network's to-extract package ships its own record, `InstagramPlatform` first; the other networks follow from `social-media.md` (developer, 2026-12-11); websites keep `PlatformInstanceType.Other` and a string key, never an enum member per site
-- [ ] `PostSource` shape: SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
+- [ ] `ContentSource` shape: SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
 - [ ] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer, 2026-12-12); ECA's content sources already take `PlatformInstanceType` (`Website` became `Other`) and SCFD's own `PostSourceType` stays in `packages/Abstractions` until its surface rename, mapped in one place (`PostSourceTypeMapping`)
 - [x] `IBrand.OrganizationKey`: the organization behind a brand, non-null; `IPlatform.OrganizationKey`: the organization that runs it -- confirmed and built (developer, 2026-12-12)
 - [x] An organization's legal identity moved to OMD `## Later` (developer, 2026-12-11)
 - [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
 - [ ] `IPost` members: `PlatformKey`, `AccountKey`, `Url` and `PublishedAt?`; author and subject later
-- [ ] Name clash: the post role "Publisher" is the account, while SCFD's `PostPublisher` is the brand
+- [ ] Name clash: the post role "Publisher" is the account, while SCFD's `ContentPublisher` is the brand
 - [ ] Spec validators: required or not
 - [ ] Extraction order of the `to-extract` packages
 - [ ] The `DbContext` exception to contract-first

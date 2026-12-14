@@ -29,11 +29,11 @@ internal static class PostgresSubscriptionPreviewReadRepository
                 return $"Taxonomy key '{unknown}' is not an active node.";
         }
 
-        var refs = selector.PostSources.Include.Concat(selector.PostSources.Exclude).ToList();
+        var refs = selector.ContentSources.Include.Concat(selector.ContentSources.Exclude).ToList();
         foreach (var (label, ids, table) in new[]
                  {
-                     ("publisher", Ids(refs, reference => reference.PostPublisherId), "scfd.content_publishers"),
-                     ("source", Ids(refs, reference => reference.PostSourceId), "scfd.post_sources"),
+                     ("publisher", Ids(refs, reference => reference.ContentPublisherId), "scfd.content_publishers"),
+                     ("source", Ids(refs, reference => reference.ContentSourceId), "scfd.content_sources"),
                      ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
                  })
         {
@@ -52,19 +52,19 @@ internal static class PostgresSubscriptionPreviewReadRepository
         return null;
     }
 
-    private static Guid[] Ids(IEnumerable<SelectorPostSourceRef> refs, Func<SelectorPostSourceRef, Guid?> pick) =>
+    private static Guid[] Ids(IEnumerable<SelectorContentSourceRef> refs, Func<SelectorContentSourceRef, Guid?> pick) =>
         [.. refs.Select(pick).Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
 
     internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
-        var ids = Ids(selector.PostSources.Include.Concat(selector.PostSources.Exclude), reference => reference.PipelineId);
+        var ids = Ids(selector.ContentSources.Include.Concat(selector.ContentSources.Exclude), reference => reference.PipelineId);
         var sections = new Dictionary<Guid, SelectorSection>();
 
         if (ids.Length == 0) return sections;
 
         await using var command = connection.Command(transaction,
-            "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
+            "SELECT id,content_source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
             ("ids", ids));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -75,16 +75,16 @@ internal static class PostgresSubscriptionPreviewReadRepository
     }
 
     /// <summary>Reads each source's publisher and display name.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, PreviewPostSourceModel>> ReadPostSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSourceModel>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
-        var sources = new Dictionary<Guid, PreviewPostSourceModel>();
+        var sources = new Dictionary<Guid, PreviewContentSourceModel>();
         await using var command = connection.Command(transaction, """
-            SELECT s.id,c.content_publisher_id,c.name FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id
+            SELECT s.content_source_id,c.content_publisher_id,c.name FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new PreviewPostSourceModel { PostPublisherId = reader.GetGuid(1), Name = reader.IsDBNull(2) ? null : reader.GetString(2) };
+            sources[reader.GetGuid(0)] = new PreviewContentSourceModel { ContentPublisherId = reader.GetGuid(1), Name = reader.IsDBNull(2) ? null : reader.GetString(2) };
 
         return sources;
     }
@@ -126,7 +126,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
     /// <summary>Reads the live links of the window's posts, by post.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PreviewPostModel> posts, IReadOnlyDictionary<Guid, PreviewPostSourceModel> sources,
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PreviewPostModel> posts, IReadOnlyDictionary<Guid, PreviewContentSourceModel> sources,
         CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
@@ -134,7 +134,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         if (posts.Count == 0) return links;
 
         await using var command = connection.Command(transaction, """
-            SELECT post_id,id,post_source_id,url FROM scfd.post_links
+            SELECT post_id,id,content_source_id,url FROM scfd.post_links
             WHERE post_id = ANY(@ids) AND retired_at IS NULL
             ORDER BY post_id,first_seen_at,id
             """, ("ids", posts.Select(post => post.Id).ToArray()));
@@ -142,9 +142,9 @@ internal static class PostgresSubscriptionPreviewReadRepository
         while (await reader.ReadAsync(ct))
         {
             var postId = reader.GetGuid(0);
-            var postSourceId = reader.GetGuid(2);
+            var contentSourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, sources.GetValueOrDefault(postSourceId)?.PostPublisherId ?? Guid.Empty, reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), contentSourceId, sources.GetValueOrDefault(contentSourceId)?.ContentPublisherId ?? Guid.Empty, reader.GetString(3)));
         }
 
         return links;

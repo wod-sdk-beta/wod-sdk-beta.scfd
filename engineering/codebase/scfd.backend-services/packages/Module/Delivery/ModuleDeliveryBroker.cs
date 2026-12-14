@@ -187,7 +187,7 @@ internal sealed class ModuleDeliveryBroker(
 
             considered++;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, schema, context);
+                selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, schema, context);
 
             if (evaluation.VerdictType == SelectorVerdictType.Pending) { pending++; continue; }
 
@@ -292,7 +292,7 @@ internal sealed class ModuleDeliveryBroker(
                 {
                     considered++;
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                        selector, PostgresSelectorRepository.Facts(post, scope.PostPublishers), scope.Sections, declaration.Schema, declaration.Context);
+                        selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, declaration.Schema, declaration.Context);
                     if (evaluation.VerdictType == SelectorVerdictType.Pending) pending++;
                     else if (evaluation.VerdictType == SelectorVerdictType.Match)
                         events.Add(new DeliveryBackfillEvent(post, PostgresSelectorRepository.Matched(1, evaluation)));

@@ -29,7 +29,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class RentalTermsProcessingTests
 {
     private const string Model = "fixture-chat";
@@ -44,9 +44,9 @@ public sealed class RentalTermsProcessingTests
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
-        var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
+            Spec = ContentSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
             IsAiAllowed = true,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
@@ -70,7 +70,7 @@ public sealed class RentalTermsProcessingTests
     }
 
     [Fact]
-    public async Task Process_ShouldRunRentalTermsOnAHavenPostSource_OnlyAfterSetupAllowsAi()
+    public async Task Process_ShouldRunRentalTermsOnAHavenContentSource_OnlyAfterSetupAllowsAi()
     {
         await using var host = await StartAsync();
         await using var scope = host.Provider.CreateAsyncScope();
@@ -79,10 +79,10 @@ public sealed class RentalTermsProcessingTests
         var setup = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
         var imports = setup.Searches.Single(search => search.Key == "domtut-apartments-rent");
-        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).IsAiAllowed.Should().BeFalse("collected sources start closed to models");
+        Value(await registry.GetContentSourceAsync(apartments.ContentSourceId)).IsAiAllowed.Should().BeFalse("collected sources start closed to models");
         const string listing = "https://www.olx.uz/d/obyavlenie/fixture-flat-ID00001.html";
-        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(apartments.PostSourceId, listing)));
-        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.PostSourceId, listing);
+        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(apartments.ContentSourceId, listing)));
+        var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.ContentSourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var blocked = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
@@ -94,17 +94,17 @@ public sealed class RentalTermsProcessingTests
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true));
         Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
-        Value(await registry.GetPostSourceAsync(apartments.PostSourceId)).IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
-        Value(await registry.GetPostSourceAsync(imports.PostSourceId)).IsAiAllowed.Should().BeFalse("imports keep their consent posture");
+        Value(await registry.GetContentSourceAsync(apartments.ContentSourceId)).IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
+        Value(await registry.GetContentSourceAsync(imports.ContentSourceId)).IsAiAllowed.Should().BeFalse("imports keep their consent posture");
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
 
         await ExpectTermsAsync(host.Connection, capture);
     }
 
-    private static PipelineDeclaration ProcessPipeline(Guid postSourceId, string? url) => new()
+    private static PipelineDeclaration ProcessPipeline(Guid contentSourceId, string? url) => new()
     {
-        PostSourceId = postSourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
+        ContentSourceId = contentSourceId, Name = "Fixture rental terms", Scope = new() { Url = url },
         Schedules = [new()
         {
             Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
@@ -112,10 +112,10 @@ public sealed class RentalTermsProcessingTests
         }],
     };
 
-    private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid postSourceId, string url)
+    private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid contentSourceId, string url)
     {
         var posts = services.GetRequiredService<IPostBroker>();
-        var saved = Value(await posts.SaveCaptureAsync(postSourceId, null, new Capture
+        var saved = Value(await posts.SaveCaptureAsync(contentSourceId, null, new Capture
         {
             ExternalKey = "one", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
             Body = "listing fixture"u8.ToArray(), ContentProjection = "listing fixture",
@@ -166,7 +166,7 @@ public sealed class RentalTermsProcessingTests
 
     private static async Task<Host> StartAsync()
     {
-        string connection = await PostSourcePostgres.NewDatabaseAsync();
+        string connection = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var chat = new ScriptedChatClient();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -175,7 +175,7 @@ public sealed class RentalTermsProcessingTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddScfdListingPostSources().UseEveryMarketplaceSite();
+        services.AddScfdListingContentSources().UseEveryMarketplaceSite();
         services.AddKeyedSingleton<IChatClient>(Model, chat);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("rental-terms-fixture");

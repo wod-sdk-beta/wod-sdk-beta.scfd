@@ -21,7 +21,7 @@ public sealed class AfishaCaptureReaderTests
     {
         var adapter = new AfishaSourceAdapter();
         var now = new DateTimeOffset(2026, 11, 20, 19, 0, 0, TimeSpan.Zero);
-        var post = new PostSourcePostModel
+        var post = new ContentSourcePostModel
         {
             PostId = Guid.NewGuid(),
             Type = PostType.Event,
@@ -34,12 +34,12 @@ public sealed class AfishaCaptureReaderTests
             EndsAt = "2026-11-21",
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
-        adapter.ReadPostFilter(PostSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
-        PostSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTimingType.Upcoming);
-        PostSourcePostDates.Timing(post, now).Should().Be(EventTimingType.Ongoing);
-        PostSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTimingType.Finished);
-        PostSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be(EventTimingType.EndUnknown);
-        PostSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be(EventTimingType.Undated);
+        adapter.ReadPostFilter(ContentSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
+        ContentSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTimingType.Upcoming);
+        ContentSourcePostDates.Timing(post, now).Should().Be(EventTimingType.Ongoing);
+        ContentSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTimingType.Finished);
+        ContentSourcePostDates.Timing(post with { EndsAt = null }, now).Should().Be(EventTimingType.EndUnknown);
+        ContentSourcePostDates.Timing(post with { StartsAt = null, EndsAt = null }, now).Should().Be(EventTimingType.Undated);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class AfishaCaptureReaderTests
     }
 
     [Fact]
-    public async Task Read_ShouldUseDayPrecision_WhenThePostSourceSaysItsTimeIsNotExact()
+    public async Task Read_ShouldUseDayPrecision_WhenTheContentSourceSaysItsTimeIsNotExact()
     {
         string html = Page("", new
         {

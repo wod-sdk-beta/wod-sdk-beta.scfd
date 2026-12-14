@@ -65,7 +65,7 @@ public sealed class ListingExtractionTests
     }
 
     [Fact]
-    public async Task SubjectPostSource_ShouldResolveTheListingInputsExactlyAsThePassBuildsThem_AndNothingMoreForAnEvent()
+    public async Task SubjectContentSource_ShouldResolveTheListingInputsExactlyAsThePassBuildsThem_AndNothingMoreForAnEvent()
     {
         await using var host = await StartAsync();
         var saved = await SaveAdAsync(host);
@@ -132,10 +132,10 @@ public sealed class ListingExtractionTests
     /// <summary>Saves the OLX ad through a pipeline run on an OLX source, so the post has its section.</summary>
     private static async Task<CaptureSaveResult> SaveAdAsync(TagsHost host)
     {
-        var olx = await host.PostSourceAsync("olx.uz");
+        var olx = await host.ContentSourceAsync("olx.uz");
         var pipeline = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
+            ContentSourceId = olx, Scope = new PipelineScope { Url = SearchUrl }, Name = PipelineName,
         })).ValueOrThrow();
         var run = Guid.CreateVersion7(host.Clock.GetUtcNow());
         await host.ScalarAsync<long>("""
@@ -214,19 +214,19 @@ public sealed class ListingExtractionTests
         Regex.Replace(template, @"\{\{\s*(?<name>[A-Za-z0-9_.\-]+)\s*\}\}", match => variables[match.Groups["name"].Value] ?? "");
 
     /// <summary>Stands in for the OLX adapter: serves <c>olx.uz</c> and declares its three catalog sections.</summary>
-    private sealed class OlxCatalog : ISourceAdapter, IPostSourceSectionCatalog
+    private sealed class OlxCatalog : ISourceAdapter, IContentSourceSectionCatalog
     {
         public string Key => "olx_uz_website";
 
 
-        public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
+        public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url.IdnHost == "olx.uz";
 
-        public AdapterDescriptor Describe(PostSourceModel source) => new()
+        public AdapterDescriptor Describe(ContentSourceModel source) => new()
         {
             SourceUrl = "https://www.olx.uz/", HostKey = "www.olx.uz", Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>(),
         };
 
-        public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [
             new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
             new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc", "und")

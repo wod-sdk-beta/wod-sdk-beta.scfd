@@ -11,7 +11,7 @@ The SCFD test kit:
 - `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes.
 - `FakeRunBroker` and `RunBrokerConformance` — queue controls and reading paces without source network calls, and the
   shared run contract.
-- `FakePostSourceOverviewBroker` and `PostSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,
+- `FakeContentSourceOverviewBroker` and `ContentSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,
   by the module's rules; `FakeRegistrationBroker.SetNextDue` stands in for the scheduler's due times.
 - `FakeSubjectsBroker` and `SubjectsBrokerConformance` — the subject reads and change feed over the registry and post
   fakes; `Seed(SubjectSeed)` stands in for resolution and `Append` adds a change event of the test's own.
@@ -30,20 +30,20 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 
 ## Declarations and seeds
 
-- `IPostSourceDeclarer` declares publishers and sources as the host's code does; no contract member or route registers a
+- `IContentSourceDeclarer` declares publishers and sources as the host's code does; no contract member or route registers a
   source, so each implementation reaches its own declaration — the module's tests wrap its internal declarations, the
   client's tests the in-process service host's, and `FakeRegistrationBroker` implements it.
-- `DeclarePostPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
+- `DeclareContentPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
   in any case, and answers `Validation` for a blank or long name, a missing or malformed key or a long description.
-- `DeclarePostSourceAsync` answers `Validation` for a missing publisher, a malformed handle, an authority outside 0–100,
+- `DeclareContentSourceAsync` answers `Validation` for a missing publisher, a malformed handle, an authority outside 0–100,
   an unknown retention class or check policy or a malformed capability policy, `NotFound` for a publisher no code
   declared and `Conflict` for a taken handle.
-- `PostSourceKeys.PublisherKey` keeps lowercase letters and digits joined by single underscores, cut to the key limit,
+- `ContentSourceKeys.PublisherKey` keeps lowercase letters and digits joined by single underscores, cut to the key limit,
   and throws `InvalidOperationException` when none is left; `SourceKey` is that key, an underscore and `source`, cut to
   the source key limit.
 - `PublisherIdAsync` and `PublisherKeyAsync` return the same publisher for the same key; they throw
   `InvalidOperationException` when nothing is left to declare with or the declaration fails.
-- `PostSourceSpecs.Web` is `https://{host}/`, keyed by `PostSourceKeys` from the host; `Telegram` is
+- `ContentSourceSpecs.Web` is `https://{host}/`, keyed by `ContentSourceKeys` from the host; `Telegram` is
   `https://t.me/{channel}`, read as a page, the `tg:` prefix optional; `Instagram` is `https://www.instagram.com/{account}/`,
   read through the API; `Platform` covers X, Facebook, WhatsApp, YouTube, Threads and TikTok at the platform's exact
   address, read by the one method its type allows, a leading `@` optional.
@@ -76,7 +76,7 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   the title's link when the selector's sources admit it, else the first admitted one, and a post with none joins no row.
 - `FakeSubjectsBroker` search scores by shared words of the name and aliases, where the module uses trigram similarity;
   both keep a hit at 0.35 or more.
-- `FakePostSourceOverviewBroker` has no adapters, so it stands in the module's generic ones: Post FollowUp Capture runs
+- `FakeContentSourceOverviewBroker` has no adapters, so it stands in the module's generic ones: Post FollowUp Capture runs
   on the page, structured, site, feed and link families, discovery on a whole-site section (its sitemap catalog),
   processing everywhere; a section runs a stage when its source is readable and its pipeline active.
 - `SeedHostPause` shows only while the pause lasts, and every source on the host reports it; `SeedHostFailures` shows the
@@ -93,7 +93,7 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   Capture row walks its catalog and paces its requests; both read back as saved, while a Post FollowUp Capture every
   14 seconds and a Post Preview Capture every 15 seconds are refused.
 - Registry: a whole-site pipeline reads back with its rows; an address is refused, never rewritten, and stores nothing.
-- Registry: a post source files under the publisher its specification's key names, whatever its handle; the key alone
+- Registry: a content source files under the publisher its specification's key names, whatever its handle; the key alone
   resolves it, so a key no declared publisher holds is refused and the refusal names it, and none is derived from a handle.
 - Registry: a declaration sets a source's pause and model mode; declaring a held key again overwrites both and keeps the source.
 - Registry: `isAiAllowed` reads true unless the processing mode is off; the older switch maps to auto or off.
@@ -177,7 +177,7 @@ dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease
 - the engine picks the last registered adapter that serves a source, so a later adapter that also serves one of this adapter's samples shadows it; the suite fails that
 - the engine runs the last broker registered for an adapter's key and step key (`WorkExecutor`); with none the run is unavailable, with several the earlier ones are shadowed
 - the engine starts a Post Preview Capture run from an Enumerate step and runs a Post Follow-Up Capture through a non-optional Detail step, so a plan the adapter offers must name them
-- the descriptor's source address and host key must give a request origin before a run starts (`PostSourceAddress.Resolve`); the suite reports why one does not
+- the descriptor's source address and host key must give a request origin before a run starts (`ContentSourceAddress.Resolve`); the suite reports why one does not
 - the engine freezes one description and later readers describe the source again, so two `Describe` calls must agree on each step's key, role, optionality, lane and requirements, the source address, the host key and the plans
 - the host resolves a processor by its key and takes the last one registered (`CaptureProcessors.Resolve`) while the console lists the first (`PublicLabels`), so a repeated key silently shadows a processor
 - a stage setting holds a processor key of at most 100 characters, so a longer key can never be selected

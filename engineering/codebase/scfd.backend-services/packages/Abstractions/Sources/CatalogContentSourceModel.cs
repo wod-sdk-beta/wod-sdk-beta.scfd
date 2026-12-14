@@ -1,0 +1,68 @@
+namespace WoD.Sdk.Beta.Be.Scfd.Sources;
+
+/// <summary>Represents a source catalog entry and its configured sources.</summary>
+public sealed record CatalogContentSourceModel
+{
+    /// <summary>Gets the entry's key: <c>ocharo.{contentPublisherId}</c> or <c>marketplace.{siteKey}</c>.</summary>
+    public required string Key { get; init; }
+
+    /// <summary>Gets the key of the catalog the entry belongs to.</summary>
+    public required string Catalog { get; init; }
+
+    /// <summary>Gets the name the console shows: a publisher or a site.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Gets a short description, when the catalog has one.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>Gets what the entry collects.</summary>
+    public required CatalogType Type { get; init; }
+
+    /// <summary>Gets the hosts the entry's sources read.</summary>
+    public required IReadOnlyList<CatalogHost> Hosts { get; init; }
+
+    /// <summary>Gets how many channels or searches turn on and off with the entry.</summary>
+    public required int Channels { get; init; }
+
+    /// <summary>Gets where the entry stands on this instance.</summary>
+    public required CatalogStatus Status { get; init; }
+
+    /// <summary>Gets when the entry's record last changed (UTC); null when the entry has no record.</summary>
+    public DateTimeOffset? UpdatedAtUtc { get; init; }
+
+    /// <summary>Gets who changed it: an Identity subject or a system actor; null with no record.</summary>
+    public string? UpdatedBy { get; init; }
+
+    /// <summary>Gets the sources the entry set up on this instance, across containers.</summary>
+    public required IReadOnlyList<CatalogContentSourceRef> ContentSources { get; init; }
+}
+
+/// <summary>Refers to where a catalog entry stands on an instance.</summary>
+public enum CatalogStatus
+{
+    /// <summary>No record and no source set up: the entry is listed as available.</summary>
+    New,
+
+    /// <summary>Turned on: its sources run as their own settings say.</summary>
+    On,
+
+    /// <summary>Turned off: its sources never schedule, capture, process or deliver, and nothing is deleted.</summary>
+    Off,
+}
+
+/// <summary>Represents a reference to a catalog entry's source.</summary>
+public sealed record CatalogContentSourceRef
+{
+    /// <summary>Gets the source.</summary>
+    public required Guid ContentSourceId { get; init; }
+
+    /// <summary>Gets the source's display name, else its handle.</summary>
+    public required string Name { get; init; }
+}
+
+/// <summary>Represents a request to turn a catalog entry on or off.</summary>
+public sealed record CatalogSwitchRequest
+{
+    /// <summary>Gets whether the entry is turned on.</summary>
+    public required bool IsTurnedOn { get; init; }
+}

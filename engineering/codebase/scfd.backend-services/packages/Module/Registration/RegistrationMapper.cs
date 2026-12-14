@@ -4,8 +4,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Entities;
@@ -43,18 +43,18 @@ internal static class RegistrationMapper
 
 
     /// <summary>Maps a source row; <paramref name="isTurnedOn"/> is false when the catalog turned it off.</summary>
-    public static PostSourceModel ToModel(this PostSourceEntity row, bool isTurnedOn = true) => ToModel(row,
-        row.ContentSource ?? throw new InvalidOperationException($"The post source {row.Id} was read without its content source."), isTurnedOn);
+    public static ContentSourceModel ToModel(this ContentSourceSettingsEntity row, bool isTurnedOn = true) => ToModel(row,
+        row.ContentSource ?? throw new InvalidOperationException($"The content source {row.ContentSourceId} was read without its content source."), isTurnedOn);
 
-    private static PostSourceModel ToModel(PostSourceEntity row, ContentSourceEntity source, bool isTurnedOn) => new()
+    private static ContentSourceModel ToModel(ContentSourceSettingsEntity row, ContentSourceEntity source, bool isTurnedOn) => new()
     {
-        Id = row.Id,
+        Id = row.ContentSourceId,
         Key = source.Key.Value,
         PlatformInstanceType = source.PlatformInstanceType,
         Url = source.Url,
         ReadMethod = source.ReadMethod,
         Name = source.Name,
-        PostPublisherId = source.ContentPublisherId,
+        ContentPublisherId = source.ContentPublisherId,
         ModelProcessingModeType = row.ModelProcessingModeType,
         RobotsPolicyType = row.RobotsPolicyType,
         RetentionClass = row.RetentionClass,
@@ -66,7 +66,7 @@ internal static class RegistrationMapper
         CreatedAtUtc = row.CreatedAt,
     };
 
-    public static PostPublisherModel ToModel(this ContentPublisherEntity publisher) => new()
+    public static ContentPublisherModel ToModel(this ContentPublisherEntity publisher) => new()
     {
         Id = publisher.Id,
         Key = publisher.Key.Value,
@@ -82,7 +82,7 @@ internal static class RegistrationMapper
     {
         Id = row.Id,
         
-        PostSourceId = row.PostSourceId,
+        ContentSourceId = row.ContentSourceId,
         ScopeKey = row.ScopeKey,
         Scope = StoreJson.Read(row.Scope, new PipelineScope()),
         Name = row.Name,

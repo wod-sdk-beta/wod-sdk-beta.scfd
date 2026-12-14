@@ -7,13 +7,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 internal static class PostSearchQueryMapping
 {
     internal static bool HasInitialSearchInputs(string? searchText, PostSearchModeType? mode, PostSearchType? kind,
-        string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter postSourceFilter) =>
+        string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter contentSourceFilter) =>
         searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
-        || postSourceFilter is not
+        || contentSourceFilter is not
         {
-            IncludePostSourceIds.Count: 0,
-            ExcludePostSourceIds.Count: 0,
-            IncludePostPublisherIds.Count: 0,
-            ExcludePostPublisherIds.Count: 0,
+            IncludeContentSourceIds.Count: 0,
+            ExcludeContentSourceIds.Count: 0,
+            IncludeContentPublisherIds.Count: 0,
+            ExcludeContentPublisherIds.Count: 0,
         };
 }

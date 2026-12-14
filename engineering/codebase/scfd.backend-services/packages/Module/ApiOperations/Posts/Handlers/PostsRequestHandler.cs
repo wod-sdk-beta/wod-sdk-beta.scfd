@@ -43,7 +43,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
     {
         var request = message.Request;
 
-        return (await posts.SaveCaptureAsync(request.PostSourceId, request.RunId,
+        return (await posts.SaveCaptureAsync(request.ContentSourceId, request.RunId,
             request.Capture, request.Envelope, ct)).ToAppResult();
     }
 
@@ -52,7 +52,7 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
     {
         var request = message.Request;
 
-        return (await posts.ObserveLinkAsync(request.PostSourceId, request.Observation,
+        return (await posts.ObserveLinkAsync(request.ContentSourceId, request.Observation,
             request.RunId, ct)).ToAppResult();
     }
 

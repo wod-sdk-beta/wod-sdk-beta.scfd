@@ -38,23 +38,23 @@ public sealed class StoreBootTests
 
         await using var scope = host.Services.CreateAsyncScope();
         var broker = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var registered = (await broker.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var registered = (await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("enums.example") with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("enums.example") },
+            Spec = ContentSourceSpecs.Web("enums.example") with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("enums.example") },
         })).ValueOrThrow();
         // A multi-word enum label is written to the row directly.
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         await using (var update = dataSource.CreateCommand($"UPDATE scfd.content_sources SET platform_instance_type = 'you_tube' WHERE id = '{registered.Id}'"))
             await update.ExecuteNonQueryAsync();
-        var read = (await broker.GetPostSourceAsync(registered.Id)).ValueOrThrow();
-        (read.PlatformInstanceType, read.ReadMethod, read.Status).Should().Be((PlatformInstanceType.YouTube, ContentSourceReadMethod.Page, PostSourceStatus.Active));
+        var read = (await broker.GetContentSourceAsync(registered.Id)).ValueOrThrow();
+        (read.PlatformInstanceType, read.ReadMethod, read.Status).Should().Be((PlatformInstanceType.YouTube, ContentSourceReadMethod.Page, ContentSourceStatus.Active));
 
-        await using var command = dataSource.CreateCommand("SELECT c.platform_instance_type, s.status, c.read_method::text FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id = s.id WHERE c.platform_instance_type = $1");
+        await using var command = dataSource.CreateCommand("SELECT c.platform_instance_type, s.status, c.read_method::text FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id = s.content_source_id WHERE c.platform_instance_type = $1");
         command.Parameters.Add(new NpgsqlParameter<PlatformInstanceType> { TypedValue = PlatformInstanceType.YouTube });
         await using var reader = await command.ExecuteReaderAsync();
         (await reader.ReadAsync()).Should().BeTrue();
         reader.GetFieldValue<PlatformInstanceType>(0).Should().Be(PlatformInstanceType.YouTube);
-        reader.GetFieldValue<PostSourceStatus>(1).Should().Be(PostSourceStatus.Active);
+        reader.GetFieldValue<ContentSourceStatus>(1).Should().Be(ContentSourceStatus.Active);
         reader.GetString(2).Should().Be("page");
     }
 
@@ -109,11 +109,11 @@ public sealed class StoreBootTests
                      platform_instance_type, url, read_method, is_registered, created_at, updated_at)
                             VALUES (gen_random_uuid(), 'mstar_uz_website', 'mstar.uz', (SELECT id FROM publisher), 'mstar_uz',
                      'other', 'https://mstar.uz/', 'sitemap', true, now(), now()) RETURNING id),
-                 source AS (INSERT INTO scfd.post_sources (id, state_since, created_at, updated_at,
+                 source AS (INSERT INTO scfd.content_source_settings (id, content_source_id, state_since, created_at, updated_at,
                      robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type)
-                            VALUES ((SELECT id FROM content_source), now(), now(), now(),
-                     'obey', 'standard', jsonb_build_object(), 'active', 'off') RETURNING id),
-                 capture AS (INSERT INTO scfd.captures (id, post_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
+                            VALUES (uuidv7(), (SELECT id FROM content_source), now(), now(), now(),
+                     'obey', 'standard', jsonb_build_object(), 'active', 'off') RETURNING content_source_id AS id),
+                 capture AS (INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
                              SELECT gen_random_uuid(), id, now(), 'https://mstar.uz/e/1', 'https://mstar.uz/e/1',
                                     sha256('raw'), sha256('content'), 'standard' FROM source RETURNING tableoid)
             SELECT tableoid::regclass::text FROM capture

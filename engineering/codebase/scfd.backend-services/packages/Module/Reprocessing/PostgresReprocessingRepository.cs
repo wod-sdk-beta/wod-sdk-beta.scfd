@@ -6,17 +6,17 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Represents which posts a re-run or sample reads: named posts, listed sources or all sources.</summary>
-internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? PostSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
+internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? ContentSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
 {
     /// <summary>Gets whether an operator named the posts: extraction takes any post tagged with its type.</summary>
     internal bool IsNamed => PostIds is { Count: > 0 };
 
     /// <summary>Gets whether an operator named the posts or sources: a <c>manual</c> source's posts run.</summary>
-    internal bool IsExplicit => IsNamed || PostSourceIds is { Count: > 0 };
+    internal bool IsExplicit => IsNamed || ContentSourceIds is { Count: > 0 };
 
     /// <summary>Gets the scope's name: <c>posts</c>, <c>sources</c> or <c>all</c>.</summary>
     internal string Name => IsNamed ? PostReprocessingConstants.PostsScope
-        : PostSourceIds is { Count: > 0 } ? PostReprocessingConstants.PostSourcesScope : PostReprocessingConstants.AllScope;
+        : ContentSourceIds is { Count: > 0 } ? PostReprocessingConstants.ContentSourcesScope : PostReprocessingConstants.AllScope;
 }
 
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
@@ -40,9 +40,9 @@ internal static class PostgresReprocessingRepository
     internal static Task InsertRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, IReadOnlyList<string> useCases,
         RerunScope scope, string? requestedBy, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.processing_runs(id,use_cases,scope,post_source_ids,post_ids,since,prompt_before,requested_by,created_at)
+            INSERT INTO scfd.processing_runs(id,use_cases,scope,content_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
-            """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.PostSourceIds ?? []).ToArray()),
+            """, ct, ("run", runId), ("useCases", useCases.ToArray()), ("scope", scope.Name), ("sources", (scope.ContentSourceIds ?? []).ToArray()),
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
 
     /// <summary>Stores the counts a run queued with.</summary>
@@ -60,7 +60,7 @@ internal static class PostgresReprocessingRepository
         var parameters = new List<(string, object?)>
         {
             ("run", runId), ("kind", useCase), ("now", now), ("explicit", scope.IsExplicit), ("since", scope.SinceUtc),
-            ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.PostSourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
+            ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.ContentSourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
             ("before", scope.PromptBefore),
         };
         string join = "", demand = "", follows = "", before;
@@ -103,7 +103,7 @@ internal static class PostgresReprocessingRepository
                   AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
                   AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
                   AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                       WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
+                       WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
                   AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
                   {demand} {before} {follows}),
             eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
@@ -187,14 +187,14 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Draws a seeded sample of current posts for an eval set; the same seed draws the same sample.</summary>
-    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> postSourceIds,
+    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> contentSourceIds,
         DateTimeOffset? since, int sample, int seed, bool current, CancellationToken ct)
     {
         string hash = PostTagsContent.SqlHash("p.base");
         bool tagging = useCase == PostTagsConstants.UseCase;
         var parameters = new List<(string, object?)>
         {
-            ("sources", postSourceIds.Count > 0 ? postSourceIds.ToArray() : null), ("since", since), ("sample", sample), ("seed", seed.ToString("D")),
+            ("sources", contentSourceIds.Count > 0 ? contentSourceIds.ToArray() : null), ("since", since), ("sample", sample), ("seed", seed.ToString("D")),
         };
         string join, expected;
         if (tagging)
@@ -227,7 +227,7 @@ internal static class PostgresReprocessingRepository
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND {PostgresPostTagsRepository.ModeSql}<>'off'
               AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                   WHERE l.post_id=p.id AND l.post_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
+                   WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               {(current ? "AND c.post_id IS NOT NULL" : "")}
             ORDER BY md5(@seed || p.id::text),p.id LIMIT @sample

@@ -51,7 +51,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     }
 
     /// <summary>Reads one keyset page of a visible source's runs across its pipelines, newest queued first.</summary>
-    /// <param name="postSourceId">The source.</param>
+    /// <param name="contentSourceId">The source.</param>
     /// <param name="pipelineId">The pipeline whose runs to keep; none keeps every pipeline of the source.</param>
     /// <param name="isAttentionNeeded"><c>true</c> keeps runs needing attention, <c>false</c> the others.</param>
     /// <param name="from">Keep the runs that finished at or after this ISO-8601 moment.</param>
@@ -59,22 +59,22 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <param name="pageToken">The <c>nextPageToken</c> of the previous page; none reads the first page.</param>
     /// <param name="pageSize">The page size, clamped to 1–100; none takes 30.</param>
     /// <param name="ct">The token that cancels the request.</param>
-    [HttpGet("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Runs)]
+    [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Runs)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    [ProducesResponseType<ApiResponse<PostSourceRunPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListByPostSource(Guid postSourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? isAttentionNeeded,
+    [ProducesResponseType<ApiResponse<ContentSourceRunPage>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListByContentSource(Guid contentSourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? isAttentionNeeded,
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? pageToken, [FromQuery] int? pageSize,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var query = new PostSourceRunQuery
+        var query = new ContentSourceRunQuery
         {
             PipelineId = pipelineId, IsAttentionNeeded = isAttentionNeeded, From = from, To = to, PageToken = pageToken, PageSize = pageSize,
         };
-        var result = await sender.SendAsync(new ListPostSourceRunsQuery(postSourceId, query, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListContentSourceRunsQuery(contentSourceId, query, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<PostSourceRunPage>.Ok(success.Data)),
+            success => Ok(ApiResponse<ContentSourceRunPage>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 
@@ -145,14 +145,14 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     }
 
     /// <summary>Sets the reading pace of a source's host, shared by every source on it (operator only).</summary>
-    [HttpPut("/" + RegistrationRouteConstants.PostSources + "/{postSourceId:guid}/" + PostSourceRouteConstants.Reading)]
-    [Authorize(Policy = AccessPolicies.ManagePostSources)]
-    public async Task<IActionResult> SetReadingPace(Guid postSourceId, [FromBody] SetReadingPaceRequest request, CancellationToken ct)
+    [HttpPut("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Reading)]
+    [Authorize(Policy = AccessPolicies.ManageContentSources)]
+    public async Task<IActionResult> SetReadingPace(Guid contentSourceId, [FromBody] SetReadingPaceRequest request, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new SetPostSourceReadingPaceCommand(postSourceId, request.MinDelayMs), ct);
+        var result = await sender.SendAsync(new SetContentSourceReadingPaceCommand(contentSourceId, request.MinDelayMs), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<PostSourceHealthModel>.Ok(success.Data)),
+            success => Ok(ApiResponse<ContentSourceHealthModel>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 }

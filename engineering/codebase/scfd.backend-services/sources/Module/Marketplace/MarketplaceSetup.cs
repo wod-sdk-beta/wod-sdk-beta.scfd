@@ -17,12 +17,12 @@ public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyLi
 /// <summary>Represents the registered pipeline and subscription for one marketplace search.</summary>
 /// <param name="Key">The search's key in the profile.</param>
 /// <param name="Url">The search URL the pipeline starts from.</param>
-/// <param name="PostSourceId">The site's source the pipeline reads.</param>
+/// <param name="ContentSourceId">The site's source the pipeline reads.</param>
 /// <param name="PipelineId">The search's pipeline.</param>
 /// <param name="SubscriptionId">The <c>wod.post.v1</c> subscription the consumer pulls.</param>
 /// <param name="IsImportOnly">Whether the pipeline receives submitted listings.</param>
 /// <param name="CanCapture">Whether the source and pipeline are active for scheduled or manual fetching.</param>
-public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid PostSourceId, Guid PipelineId, Guid SubscriptionId, bool IsImportOnly,
+public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid ContentSourceId, Guid PipelineId, Guid SubscriptionId, bool IsImportOnly,
     bool CanCapture = false);
 
 /// <summary>Represents a marketplace consumer's tenant API key.</summary>

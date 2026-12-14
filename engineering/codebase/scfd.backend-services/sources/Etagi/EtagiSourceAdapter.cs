@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
 
 /// <summary>Declares Etagi Tashkent's public apartment sale and rent catalogs.</summary>
-public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class EtagiSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public Etagi Tashkent host.</summary>
     public const string Host = "tashkent.etagi.com";
@@ -24,25 +24,25 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     public string Key => "etagi-tashkent";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Etagi",
             Message = "Reads the public Tashkent apartment sale and rent catalogs and their ad details.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = EtagiSourceFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
         return
         [
@@ -64,7 +64,7 @@ public sealed class EtagiSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

@@ -28,7 +28,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
 
     /// <summary>Declares a site source under a publisher named after its handle and returns its id.</summary>
     /// <param name="handle">The source's host name.</param>
-    public async Task<string> DeclarePostSourceAsync(string handle)
+    public async Task<string> DeclareContentSourceAsync(string handle)
     {
         var source = await new HostSourceDeclarer(Host.Services).DeclareSiteAsync(handle);
 

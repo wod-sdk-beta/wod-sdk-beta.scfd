@@ -693,10 +693,10 @@ them away and drops the demo client and its data.
   counts the queued and the failed items together, as the service does.
 - `needsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or
   item limit. A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is attention.
-- Runs answer `GET api/post-sources/{id}/runs`: newest queued first, the id breaking a tie; filtered by pipeline,
+- Runs answer `GET api/content-sources/{id}/runs`: newest queued first, the id breaking a tie; filtered by pipeline,
   attention and a finished-time range `[from, to)` that drops the active runs; with the source's counts per pipeline over
   the whole history. The page token is base64url of the run's queue time and id, as the service's keyset tokens are.
-- Summary answers `GET api/post-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health, as
+- Summary answers `GET api/content-sources/{id}/summary` from the demo's own runs, schedules, backlog and host health, as
   the service does: each available section's three stages, what needs the operator, and the days with any run or new
   post.
 - Catalog: turning on a `new` entry sets it up first -- one source per address, no sections and no schedules, as the

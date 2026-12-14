@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Hata;
 
 /// <summary>Declares HATA's public Tashkent long-term apartment rental search.</summary>
-public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed partial class HataSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public HATA listing host.</summary>
     public const string Host = "hata.uz";
@@ -20,24 +20,24 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfi
     public string Key => "hata-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "HATA",
             Message = "Reads the public Tashkent long-term apartment rental catalog and its listing details.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
         return [new("Tashkent apartment rentals", RentCatalog, "ru")
         {
@@ -49,7 +49,7 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IPostSourceConfi
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

@@ -19,7 +19,7 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
     }
 
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
     public void Dispose() => scope.Dispose();
@@ -28,7 +28,7 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
 public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBrokerConformance, IClassFixture<RunClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
+    protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
 }
@@ -38,7 +38,7 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
     private readonly FakeRegistrationBroker registry = new();
     private FakeRunBroker? runs;
     protected override IRegistrationBroker Registry => registry;
-    protected override IPostSourceDeclarer Declarer => registry;
+    protected override IContentSourceDeclarer Declarer => registry;
     protected override IRunBroker Runs => runs ??= new FakeRunBroker(registry);
 
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)

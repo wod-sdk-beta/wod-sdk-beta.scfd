@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.PostPublishers;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ContentPublishers;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -21,9 +21,9 @@ public sealed class MarketplaceProvisioner
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
     private readonly IRegistrationBroker registry;
-    private readonly IPostSourceDeclarations declarations;
+    private readonly IContentSourceDeclarations declarations;
     private readonly IDeliveryBroker delivery;
-    private readonly IPostSourceCatalogRecords? records;
+    private readonly IContentSourceCatalogRecords? records;
     private readonly MarketplaceRegisteredSites registered;
 
     /// <summary>Composes setup over the registry, the host's declarations, delivery and the catalog records.</summary>
@@ -32,8 +32,8 @@ public sealed class MarketplaceProvisioner
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
-    internal MarketplaceProvisioner(IRegistrationBroker registry, IPostSourceDeclarations declarations, IDeliveryBroker delivery,
-        IPostSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
+    internal MarketplaceProvisioner(IRegistrationBroker registry, IContentSourceDeclarations declarations, IDeliveryBroker delivery,
+        IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
     {
         this.registry = registry;
         this.declarations = declarations;
@@ -84,8 +84,8 @@ public sealed class MarketplaceProvisioner
         {
             // A whole-profile setup never turns a site the operator deliberately turned off back on.
             var off = await records.OffKeysAsync(cancellationToken);
-            var held = offered.Where(search => off.Contains(MarketplacePostSourceCatalog.EntryKey(search.Site.Key))).ToArray();
-            foreach (string key in held.Select(search => MarketplacePostSourceCatalog.EntryKey(search.Site.Key)).Distinct(StringComparer.Ordinal))
+            var held = offered.Where(search => off.Contains(MarketplaceContentSourceCatalog.EntryKey(search.Site.Key))).ToArray();
+            foreach (string key in held.Select(search => MarketplaceContentSourceCatalog.EntryKey(search.Site.Key)).Distinct(StringComparer.Ordinal))
                 skipped.Add(key);
             selected = [.. offered.Except(held)];
         }
@@ -98,17 +98,17 @@ public sealed class MarketplaceProvisioner
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new() { Slug = profile.TenantSlug, Name = profile.TenantName, IsPlatformCredentialsAllowed = false }, cancellationToken));
 
-            var sources = new Dictionary<MarketplaceSite, PostSourceModel>();
+            var sources = new Dictionary<MarketplaceSite, ContentSourceModel>();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<MarketplaceSearchRegistration>();
             foreach (MarketplaceSearch search in selected)
             {
                 if (!sources.TryGetValue(search.Site, out var source))
-                    sources[search.Site] = source = await EnsurePostSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
-                bool canCapture = !search.Site.IsImportOnly && source.Status == PostSourceStatus.Active;
+                    sources[search.Site] = source = await EnsureContentSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
+                bool canCapture = !search.Site.IsImportOnly && source.Status == ContentSourceStatus.Active;
                 var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
-                PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.PostSourceId == source.Id && item.Scope.Url == search.Url);
+                PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.ContentSourceId == source.Id && item.Scope.Url == search.Url);
                 if (pipeline is not null && enableSchedules && canCapture
                     && ScheduleProvisioning.EnabledCadence(pipeline, schedules) is { } cadence)
                 {
@@ -122,7 +122,7 @@ public sealed class MarketplaceProvisioner
                 {
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
-                        PostSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
+                        ContentSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
                         AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
@@ -152,7 +152,7 @@ public sealed class MarketplaceProvisioner
 
             if (records is not null && recordCatalog)
                 foreach (var entry in sources.GroupBy(pair => pair.Key.Key, StringComparer.Ordinal))
-                    await records.RecordSetUpAsync(MarketplacePostSourceCatalog.EntryKey(entry.Key), [.. entry.Select(pair => pair.Value.Id).Distinct()],
+                    await records.RecordSetUpAsync(MarketplaceContentSourceCatalog.EntryKey(entry.Key), [.. entry.Select(pair => pair.Value.Id).Distinct()],
                         overrideOff: siteKey is not null, cancellationToken);
 
             MarketplaceConsumerKey? key = await EnsureKeyAsync(tenant.Id, profile.Consumer, keys, cancellationToken);
@@ -181,12 +181,12 @@ public sealed class MarketplaceProvisioner
                     $"Tenant {profile.TenantSlug} does not exist yet; run marketplace setup first."));
 
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
-            var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
+            var sources = Value(await registry.ListContentSourcesAsync(cancellationToken));
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
             var rows = profile.Searches.Select(search =>
             {
-                var source = FindPostSource(sources, search.Site);
-                PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.PostSourceId == source?.Id && item.Scope.Url == search.Url);
+                var source = FindContentSource(sources, search.Site);
+                PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.ContentSourceId == source?.Id && item.Scope.Url == search.Url);
                 Guid? subscription = pipeline is null ? null : subscriptions.FirstOrDefault(item => item.PipelineId == pipeline.Id
                     && item.FilterKey == MarketplaceListingFilter.FilterKey && item.Status == SubscriptionStatus.Active)?.Id;
                 return new MarketplaceSearchStatus(search.Key, pipeline, subscription);
@@ -200,48 +200,48 @@ public sealed class MarketplaceProvisioner
     }
 
     /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console.</summary>
-    private async Task<PostSourceModel> EnsurePostSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
+    private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
-        var sources = Value(await registry.ListPostSourcesAsync(cancellationToken));
-        var source = FindPostSource(sources, site);
+        var sources = Value(await registry.ListContentSourcesAsync(cancellationToken));
+        var source = FindContentSource(sources, site);
         var spec = SpecOf(site);
 
         ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
 
         if (source is null)
         {
-            var publishers = Value(await registry.ListPostPublishersAsync(cancellationToken));
+            var publishers = Value(await registry.ListContentPublishersAsync(cancellationToken));
             _ = publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await declarations.DeclarePostPublisherAsync(new()
+                ?? Value(await declarations.DeclareContentPublisherAsync(new()
                 {
                     Key = new OrganizationKey(site.Key),
-                    Name = site.PostPublisher,
+                    Name = site.ContentPublisher,
                     Description = site.Description,
-                    Logo = PostPublisherLogoResources.Load(site.Key),
+                    Logo = ContentPublisherLogoResources.Load(site.Key),
                 }, cancellationToken));
             source = await DeclareAsync(spec, site, requested ?? ModelProcessingModeType.Off, isPaused: false, cancellationToken);
         }
 
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
-                $"The existing {site.Name} post source has a different AI or robots posture. Review it before applying this profile."));
+                $"The existing {site.Name} content source has a different AI or robots posture. Review it before applying this profile."));
         if (site.IsImportOnly != IsImport(source))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(site.IsImportOnly
-                ? $"The existing {site.Name} post source is not the import source."
-                : $"The existing {site.Name} post source is the import source."));
+                ? $"The existing {site.Name} content source is not the import source."
+                : $"The existing {site.Name} content source is the import source."));
 
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
         return setsMode && source.Key == spec.Key.Value
-            ? await DeclareAsync(spec, site, requested!.Value, source.Status == PostSourceStatus.Paused, cancellationToken)
+            ? await DeclareAsync(spec, site, requested!.Value, source.Status == ContentSourceStatus.Paused, cancellationToken)
             : source;
     }
 
-    private async Task<PostSourceModel> DeclareAsync(ContentSourceSpec spec, MarketplaceSite site, ModelProcessingModeType mode, bool isPaused,
+    private async Task<ContentSourceModel> DeclareAsync(ContentSourceSpec spec, MarketplaceSite site, ModelProcessingModeType mode, bool isPaused,
         CancellationToken cancellationToken) =>
-        Value(await declarations.DeclarePostSourceAsync(new()
+        Value(await declarations.DeclareContentSourceAsync(new()
         {
             Spec = spec,
             ModelProcessingModeType = mode,
@@ -253,9 +253,9 @@ public sealed class MarketplaceProvisioner
     /// <param name="sources">The stored sources.</param>
     /// <param name="site">The marketplace site.</param>
     /// <returns>The source, or none when the site has none yet.</returns>
-    internal static PostSourceModel? FindPostSource(IEnumerable<PostSourceModel> sources, MarketplaceSite site)
+    internal static ContentSourceModel? FindContentSource(IEnumerable<ContentSourceModel> sources, MarketplaceSite site)
     {
-        var all = sources as IReadOnlyCollection<PostSourceModel> ?? [.. sources];
+        var all = sources as IReadOnlyCollection<ContentSourceModel> ?? [.. sources];
         var spec = SpecOf(site);
 
         return all.FirstOrDefault(item => item.Key == spec.Key.Value)
@@ -265,7 +265,7 @@ public sealed class MarketplaceProvisioner
 
     /// <summary>Checks whether a source is an import-only site's source, which sits at <c>/import</c>.</summary>
     /// <param name="source">The stored source.</param>
-    internal static bool IsImport(PostSourceModel source) => source.Url is not null && PostSourceImportConstants.IsImport(source);
+    internal static bool IsImport(ContentSourceModel source) => source.Url is not null && ContentSourceImportConstants.IsImport(source);
 
     /// <summary>Builds a site's source spec: a web source at its root, or <c>/import</c> if import-only.</summary>
     /// <param name="site">The marketplace site.</param>
@@ -275,7 +275,7 @@ public sealed class MarketplaceProvisioner
         ContentPublisherKey = new OrganizationKey(site.Key),
         Name = site.Name,
         PlatformInstanceType = PlatformInstanceType.Other,
-        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{PostSourceImportConstants.Path}" : $"https://{site.Host}/"),
+        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
         ReadMethod = site.ReadMethod,
     };
 

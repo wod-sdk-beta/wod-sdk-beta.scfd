@@ -9,7 +9,7 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 
 ## Model processing per source
 
-A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the source's package declaration (`PostSourceRegistration`);
+A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the source's package declaration (`ContentSourceRegistration`);
 a run's own choice is the pipeline's AI mode:
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
@@ -96,7 +96,7 @@ Both are operator only (`harvest:manage-storage`: operator only, no scope), as i
 spend on model calls and rewrite stored answers across containers; a tenant key gets `403`. Each route is mirrored by a
 `processing` verb, and tests answer every provider with a scripted caller.
 
-- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `postSourceIds` (`--sources`, at most 100) or `shouldIncludeAllPostSources`
+- **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `contentSourceIds` (`--sources`, at most 100) or `shouldIncludeAllContentSources`
   (`--all-sources`).
 - **Filters**: `sinceUtc` (`--since`) keeps posts whose last change is that late; `promptBefore` (`--prompt-before`)
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`

@@ -91,17 +91,17 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var subjects = scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
         var search = new PostgresPostSearchRepository(database, scope.ServiceProvider.GetRequiredService<ListingFieldMaps>());
-        var catalog = new PostgresPostSourceCatalogRepository(database, TimeProvider.System);
-        var images = new PostgresPostSourceImagePolicyRepository(database);
+        var catalog = new PostgresContentSourceCatalogRepository(database, TimeProvider.System);
+        var images = new PostgresContentSourceImagePolicyRepository(database);
 
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            ContentSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
@@ -180,9 +180,9 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             "subscription_selectors.updated_by":"old-operator","subscriptions.is_ai_wanted":true,"taxonomy_nodes.is_extension":true}
             """);
 
-        // Registry: tenants, post sources, pipelines and their schedules.
+        // Registry: tenants, content sources, pipelines and their schedules.
         (await registry.GetTenantAsync(tenant.Id)).ValueOrThrow().IsPlatformCredentialsAllowed.Should().BeTrue();
-        (await registry.ListPostSourcesAsync()).ValueOrThrow().Single().IsTurnedOn.Should().BeFalse();
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Single().IsTurnedOn.Should().BeFalse();
         var listed = (await registry.ListPipelinesAsync()).ValueOrThrow().Single();
         listed.IsPinned.Should().BeTrue();
         listed.Scope!.IsRestrictedToPath.Should().BeTrue();
@@ -261,8 +261,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         frozen.Pipeline.Steps["detail"].IsEnabled.Should().BeFalse();
         frozen.Stage!.IsDisabled.Should().BeTrue();
         frozen.Adapter.Steps[0].IsOptional.Should().BeTrue();
-        frozen.PostSource.IsTurnedOn.Should().BeFalse();
-        frozen.PostSource.IsAiAllowed.Should().BeTrue();
+        frozen.ContentSource.IsTurnedOn.Should().BeFalse();
+        frozen.ContentSource.IsAiAllowed.Should().BeTrue();
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var reverted = applied.Reverse();
         var provider = await StartAsync(collection =>
         {
-            collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources();
+            collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
             collection.AddScfdFetching();
             collection.AddScfdEngine();
             collection.AddScfdSubjectReads();
@@ -284,17 +284,17 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var subjects = scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
-        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
         var processing = scope.ServiceProvider.GetRequiredService<IPostProcessingBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            ContentSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
@@ -420,7 +420,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         (await runner.RollbackAsync(targetOrdinal: 69, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
         var restored = await DocumentsAsync();
-        Lines(restored).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded names revert");
+        Lines(restored).Should().BeEquivalentTo(Lines(old).Concat(await At089Async(added)), "only the recorded names revert");
 
         // The claim reads the run's frozen settings and the work item's plan, and writes, so it follows the rollback.
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
@@ -434,24 +434,24 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     {
         var applied = ScfdTestMigrations.Names.Skip(73);
         var reverted = applied.Reverse();
-        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
+        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
 
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
-        var other = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var other = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("other.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("other.uz") },
+            Spec = ContentSourceSpecs.Web("other.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("other.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            ContentSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
@@ -516,7 +516,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         added.Should().NotBeEmpty();
 
         (await runner.RollbackAsync(targetOrdinal: 73, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
-        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded keys revert");
+        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(await At089Async(added)), "only the recorded keys revert");
     }
 
     [Fact]
@@ -526,7 +526,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var reverted = applied.Reverse();
         string[] newKeys = ["isReviewRequired", "wasEdited"];
         string[] oldKeys = ["priceNegotiable", "timeConflict", "requiresReview", "edited"];
-        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdPostSources());
+        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -534,13 +534,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
 
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
+            Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
         var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
+            ContentSourceId = source.Id, Scope = new PipelineScope { Url = "https://mstar.uz/sitemap.xml" },
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4 } }],
         })).ValueOrThrow();
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
@@ -650,7 +650,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         added.Should().NotBeEmpty();
 
         (await runner.RollbackAsync(targetOrdinal: 74, CancellationToken.None)).ValueOrThrow().Should().Equal(reverted);
-        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(added), "only the recorded keys revert");
+        Lines(await DocumentsAsync()).Should().BeEquivalentTo(Lines(old).Concat(await At089Async(added)), "only the recorded keys revert");
         (await ScalarAsync("SELECT (to_regclass('scfd.opengraph_key_rewrites') IS NULL)::text")).Should().Be("true");
     }
 
@@ -659,7 +659,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     public async Task ApplyPending_ShouldFillTheDeclaredDescriptions076Names_ForTheAppsReads_AndRollbackShouldRevertOnlyTheRecordedPublishers()
     {
         var applied = ScfdTestMigrations.Names.Skip(75);
-        var provider = await StartAsync(collection => collection.AddScfdPostSources());
+        var provider = await StartAsync(collection => collection.AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -678,15 +678,15 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         (await ScalarAsync(Records)).Should().Be("olx:null,teplo:null");
 
         async Task<Dictionary<string, string>> DescriptionsAsync() =>
-            (await registry.ListPostPublishersAsync()).ValueOrThrow().ToDictionary(publisher => publisher.Key, publisher => publisher.Description);
+            (await registry.ListContentPublishersAsync()).ValueOrThrow().ToDictionary(publisher => publisher.Key, publisher => publisher.Description);
 
         var read = await DescriptionsAsync();
         read["teplo"].Should().StartWith("Teplo Store, ").And.Be(read["teplo"].Trim());
         read["olx_uz"].Should().StartWith("OLX Uzbekistan, ");
-        var declarations = scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>();
-        var legacy = (await declarations.DeclarePostPublisherAsync(new()
+        var declarations = scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
+        var legacy = (await declarations.DeclareContentPublisherAsync(new()
         {
-            Logo = PostPublisherTestLogo.Svg,
+            Logo = ContentPublisherTestLogo.Svg,
             Key = new OrganizationKey("olx_uz"), Name = "OLX", Description = read["olx_uz"],
         })).ValueOrThrow();
         legacy.Id.Should().Be(Guid.Parse("ab4865b4-04c1-4493-9751-cdc1b7d8b6c4"));
@@ -734,7 +734,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     [Fact]
     public async Task ApplyPending_ShouldStopNamingTheKey_WhenAPublisherWithoutADescriptionHasNoDeclaration()
     {
-        var provider = await StartAsync(collection => collection.AddScfdPostSources());
+        var provider = await StartAsync(collection => collection.AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
 
         (await runner.RollbackAsync(targetOrdinal: 75, CancellationToken.None)).ValueOrThrow().Should().Equal(ScfdTestMigrations.Names.Skip(75).Reverse());
@@ -758,7 +758,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         static string Nullable(string table) =>
             $"SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'scfd' AND table_name = '{table}' AND column_name = 'logo_file_id'";
         // No logo-filling trigger here: it would give 'no_logo' a logo and the guard would have nothing to stop.
-        var provider = await StartAsync(collection => collection.AddScfdPostSources(), fillLogos: false);
+        var provider = await StartAsync(collection => collection.AddScfdContentSources(), fillLogos: false);
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
 
         (await ScalarAsync("SELECT count(*)::text FROM pg_event_trigger")).Should().Be("0", "the guard test's database has no logo-filling trigger");
@@ -993,6 +993,29 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         """);
 
     private static string[] Lines(string documents) => documents.Split('\n');
+
+    /// <summary>Gives the delivered and run lines as 090's rollback leaves them, under 089's key names.</summary>
+    private async Task<List<string>> At089Async(IEnumerable<string> lines)
+    {
+        var restored = new List<string>();
+        foreach (var line in lines)
+        {
+            var start = line.IndexOf('{');
+            if (start < 0 || !(line.StartsWith("delivered ") || line.StartsWith("runs ")))
+            {
+                restored.Add(line);
+                continue;
+            }
+
+            var json = line[start..].Replace("'", "''");
+            restored.Add(line[..start] + await ScalarAsync($$"""
+                SELECT regexp_replace(regexp_replace('{{json}}', '"content(Source|Publisher)(\w*)":', '"post\1\2":', 'g'),
+                    '"(\w+)Content(Source|Publisher)(\w*)":', '"\1Post\2\3":', 'g')::jsonb::text
+                """));
+        }
+
+        return restored;
+    }
 
     private static string ReapplySql() => string.Join('\n', new[] { "071-post-update-and-result-names", "072-saved-reading-listing-names" }
         .Select(name =>

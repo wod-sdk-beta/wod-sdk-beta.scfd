@@ -9,18 +9,18 @@ internal static class CatalogEntrySeedWriter
 
     /// <summary>Files a source under the entry and records the entry as off.</summary>
     /// <param name="connectionString">The database's connection string.</param>
-    /// <param name="postSourceId">The source the entry covers.</param>
-    internal static async Task TurnOffAsync(string connectionString, Guid postSourceId)
+    /// <param name="contentSourceId">The source the entry covers.</param>
+    internal static async Task TurnOffAsync(string connectionString, Guid contentSourceId)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
-            UPDATE scfd.post_sources SET catalog_key=@key WHERE id=@id;
+            UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id;
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,false,'conformance')
             ON CONFLICT(key) DO UPDATE SET is_turned_on=false
             """, connection);
         command.Parameters.AddWithValue("key", EntryKey);
-        command.Parameters.AddWithValue("id", postSourceId);
+        command.Parameters.AddWithValue("id", contentSourceId);
         await command.ExecuteNonQueryAsync();
     }
 }

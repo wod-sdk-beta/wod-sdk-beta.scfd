@@ -99,7 +99,7 @@ public static class MarketplaceSetupVerb
             {
                 key = search.Key,
                 url = search.Url,
-                postSourceId = search.PostSourceId,
+                contentSourceId = search.ContentSourceId,
                 pipelineId = search.PipelineId,
                 subscriptionId = search.SubscriptionId,
                 isImportOnly = search.IsImportOnly,

@@ -99,16 +99,16 @@ public sealed class InferenceLogReadTests
         await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
         await host.ConfigureAsync();
         await using var scope = host.Services.CreateAsyncScope();
-        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
 
-        var page = (await overview.QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
+        var page = (await overview.QueryContentSourceProcessedAsync(tagged.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
 
         var answer = page.Items.Should().ContainSingle().Which.Tags.Answer;
         answer.Should().Match<ProcessedAnswerModel>(value => value.Provider == "anthropic" && value.CostMicroUsd == row.CostMicroUsd
             && value.LatencyMs == LatencyMs && value.InputTokens == 10_000 && value.OutputTokens == 2_000);
         row.CostMicroUsd.Should().BePositive("the log priced the call");
 
-        var details = (await overview.GetPostSourceProcessedPostAsync(tagged.PostSourceId, tagged.PostId)).ValueOrThrow();
+        var details = (await overview.GetContentSourceProcessedPostAsync(tagged.ContentSourceId, tagged.PostId)).ValueOrThrow();
 
         var pass = details.Passes.Should().ContainSingle().Subject;
         pass.InferenceId.Should().Be(tagged.InferenceId);
@@ -131,14 +131,14 @@ public sealed class InferenceLogReadTests
 
         (await ScalarAsync<long>(database, "SELECT count(*) FROM ai.ai_inferences")).Should().Be(0, "the boot applied the log's set");
         await using var scope = host.Services.CreateAsyncScope();
-        var overview = scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>();
+        var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
 
-        var page = (await overview.QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
+        var page = (await overview.QueryContentSourceProcessedAsync(tagged.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.CostMicroUsd == null && answer.LatencyMs == null && answer.InputTokens == null);
 
-        var pass = (await overview.GetPostSourceProcessedPostAsync(tagged.PostSourceId, tagged.PostId)).ValueOrThrow().Passes.Single();
+        var pass = (await overview.GetContentSourceProcessedPostAsync(tagged.ContentSourceId, tagged.PostId)).ValueOrThrow().Passes.Single();
 
         pass.InferenceId.Should().Be(tagged.InferenceId);
         pass.Attempts.Should().BeEmpty();
@@ -164,8 +164,8 @@ public sealed class InferenceLogReadTests
         (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
         (await ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
         await using var scope = host.Services.CreateAsyncScope();
-        var page = (await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>()
-            .QueryPostSourceProcessedAsync(tagged.PostSourceId, new PostSourceProcessedQuery())).ValueOrThrow();
+        var page = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>()
+            .QueryContentSourceProcessedAsync(tagged.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Tags.Answer.CostMicroUsd.Should().Be(row.CostMicroUsd);
     }
@@ -187,7 +187,7 @@ public sealed class InferenceLogReadTests
     }
 
     /// <summary>Tags one post on a scripted shared-AI host, then stops it; the answer and its log row remain.</summary>
-    private static async Task<(Guid PostSourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
+    private static async Task<(Guid ContentSourceId, Guid PostId, Guid InferenceId)> TagOnePostWithSharedAiAsync(string database)
     {
         var caller = new ScriptedAiModelCaller();
         var builder = Compose(new Dictionary<string, string?>
@@ -202,7 +202,7 @@ public sealed class InferenceLogReadTests
         await host.ConfigureAsync();
 
         (await TagsVerbAsync(host.Services, ["prompt", "--file", "-", "--by", "operator"], Draft())).Exit.Should().Be(0);
-        var (postSourceId, postId) = await SeedPostAsync(host.Services);
+        var (contentSourceId, postId) = await SeedPostAsync(host.Services);
         caller.Enqueue(ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = "style-fashion", primary = true } }, topics = new[] { "fashion-week" },
@@ -215,16 +215,16 @@ public sealed class InferenceLogReadTests
         run.Exit.Should().Be(0, run.Error);
         Guid inferenceId = await ScalarAsync<Guid>(database, "SELECT inference_id FROM scfd.post_tags WHERE post_id=@post AND status='done'",
             ("post", postId));
-        return (postSourceId, postId, inferenceId);
+        return (contentSourceId, postId, inferenceId);
     }
 
-    private static async Task<(Guid PostSourceId, Guid PostId)> SeedPostAsync(IServiceProvider services)
+    private static async Task<(Guid ContentSourceId, Guid PostId)> SeedPostAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = ContentSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
         })).ValueOrThrow();
         var capture = new Capture
         {

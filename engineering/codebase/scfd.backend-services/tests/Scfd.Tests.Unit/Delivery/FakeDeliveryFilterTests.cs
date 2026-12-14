@@ -45,9 +45,9 @@ public sealed class FakeDeliveryFilterTests
         var host = await CreateAsync(new TitleFilter());
         Value(await SaveAsync(host, "concert", "Concert"));
         var capture = Capture(host, "fashion", "Fashion market");
-        var saved = Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, capture, Envelope("Fashion market")));
+        var saved = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
         var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var repeated = Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, capture, Envelope("Fashion market")));
+        var repeated = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
 
         var page = Value(await host.Delivery.PullAsync(subscription.Id));
 
@@ -81,14 +81,14 @@ public sealed class FakeDeliveryFilterTests
         var host = await CreateAsync(new TitleFilter());
         var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
         var capture = Capture(host, "known", "Fashion market");
-        var known = Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, capture, Envelope("Fashion market")));
+        var known = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = capture with { ContentProjection = "Concert instead", CapturedAtUtc = host.Clock.GetUtcNow() };
-        Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, changed, Envelope("Concert")));
-        Value(await host.Posts.ObserveLinkAsync(host.PostSource,
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed, Envelope("Concert")));
+        Value(await host.Posts.ObserveLinkAsync(host.ContentSource,
             new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
         host.Clock.Advance(TimeSpan.FromHours(1));
-        Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Concert")));
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Concert")));
         var survivor = Value(await SaveAsync(host, "survivor", "Another concert"));
         Value(await host.Posts.MergeAsync(survivor.Post.Id, known.Post.Id));
 
@@ -132,7 +132,7 @@ public sealed class FakeDeliveryFilterTests
                 }),
             },
         };
-        Value(await host.Posts.SaveCaptureAsync(host.PostSource, null, capture, envelope));
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, envelope));
 
         var payload = Value(await host.Delivery.PullAsync(subscription.Id)).Data.Single().Data!.Value;
 
@@ -146,13 +146,13 @@ public sealed class FakeDeliveryFilterTests
         var clock = new Clock();
         var registry = new FakeRegistrationBroker(clock);
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await registry.DeclarePostSourceAsync(new PostSourceRegistration
+        var source = Value(await registry.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fixture.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("fixture.example") },
+            Spec = ContentSourceSpecs.Web("fixture.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("fixture.example") },
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = source.Id,
+            ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         }));
         var posts = new FakePostBroker(registry, clock);
@@ -160,7 +160,7 @@ public sealed class FakeDeliveryFilterTests
     }
 
     private static Task<Result<CaptureSaveResult>> SaveAsync(Context host, string key, string title) =>
-        host.Posts.SaveCaptureAsync(host.PostSource, null, Capture(host, key, title), Envelope(title));
+        host.Posts.SaveCaptureAsync(host.ContentSource, null, Capture(host, key, title), Envelope(title));
 
     private static Capture Capture(Context host, string key, string text) => new()
     {
@@ -178,7 +178,7 @@ public sealed class FakeDeliveryFilterTests
     };
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
-    private sealed record Context(Guid Tenant, Guid PostSource, Guid Pipeline, Clock Clock, FakePostBroker Posts, FakeDeliveryBroker Delivery);
+    private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline, Clock Clock, FakePostBroker Posts, FakeDeliveryBroker Delivery);
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);

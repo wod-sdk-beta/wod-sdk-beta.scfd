@@ -70,7 +70,7 @@ public static class ProcessingVerb
 
         var result = await reprocessing.RerunAsync(new PostRerunRequest
         {
-            PostIds = posts, PostSourceIds = sources, ShouldIncludeAllPostSources = options.ContainsKey("all-sources"),
+            PostIds = posts, ContentSourceIds = sources, ShouldIncludeAllContentSources = options.ContainsKey("all-sources"),
             UseCases = VerbArguments.List(options, "use-case"), SinceUtc = since, PromptBefore = before,
             IsDryRun = options.ContainsKey("dry-run"), RequestedBy = options.GetValueOrDefault("by") ?? "verb",
         }, ct);
@@ -121,7 +121,7 @@ public static class ProcessingVerb
 
         var result = await reprocessing.BuildEvalSetAsync(new PostEvalSetRequest
         {
-            Set = set, UseCase = useCase, PostSourceIds = sources, Sample = sample, Seed = seed, SinceUtc = since,
+            Set = set, UseCase = useCase, ContentSourceIds = sources, Sample = sample, Seed = seed, SinceUtc = since,
             Expected = options.GetValueOrDefault("expected") ?? PostReprocessingConstants.ExpectedEmpty,
             ScoreFields = VerbArguments.List(options, "score-fields"), Note = options.GetValueOrDefault("note"),
         }, ct);

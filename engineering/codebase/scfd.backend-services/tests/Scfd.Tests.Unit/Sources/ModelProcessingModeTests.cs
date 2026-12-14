@@ -20,21 +20,21 @@ public sealed class ModelProcessingModeTests
     [InlineData("""{"modelProcessingModeType":"manual","isAiAllowed":true}""", ModelProcessingModeType.Manual)]
     [InlineData("""{"modelProcessingModeType":"off","isAiAllowed":false}""", ModelProcessingModeType.Off)]
     [InlineData("{}", ModelProcessingModeType.Off)]
-    public void PostSource_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingModeType expected)
+    public void ContentSource_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingModeType expected)
     {
         var stored = JsonSerializer.SerializeToNode(Manual(), JsonOptionsConstants.Default)!.AsObject();
         stored.Remove("isAiAllowed");
         stored.Remove("modelProcessingModeType");
         foreach (var (name, value) in JsonNode.Parse(json)!.AsObject())
             stored[name] = value?.DeepClone();
-        var source = stored.Deserialize<PostSourceModel>(JsonOptionsConstants.Default)!;
+        var source = stored.Deserialize<ContentSourceModel>(JsonOptionsConstants.Default)!;
 
         source.ModelProcessingModeType.Should().Be(expected);
         source.IsAiAllowed.Should().Be(expected != ModelProcessingModeType.Off);
     }
 
     [Fact]
-    public void PostSource_ShouldWriteBothSwitches_SoOlderReadersKeepTheirs()
+    public void ContentSource_ShouldWriteBothSwitches_SoOlderReadersKeepTheirs()
     {
         var json = JsonSerializer.Serialize(Manual(), JsonOptionsConstants.Default);
 
@@ -43,24 +43,24 @@ public sealed class ModelProcessingModeTests
         document.RootElement.GetProperty("modelProcessingModeType").GetString().Should().Be("manual");
     }
 
-    private static PostSourceModel Manual() => new()
+    private static ContentSourceModel Manual() => new()
     {
         Key = "test_source", Name = "Test source", ReadMethod = ContentSourceReadMethod.Page, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
-        PostPublisherId = Guid.CreateVersion7(),
+        ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.Empty,
         ModelProcessingModeType = ModelProcessingModeType.Manual, RobotsPolicyType = RobotsPolicyType.Obey,
-        RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), Status = PostSourceStatus.Active,
+        RetentionClass = "standard", CapabilityPolicy = new CapabilityPolicy(), Status = ContentSourceStatus.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 
     [Fact]
     public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
     {
-        new PostSourceRegistration {
-            Spec = PostSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
+        new ContentSourceRegistration {
+            Spec = ContentSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
-        new PostSourceRegistration {
-            Spec = PostSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
+        new ContentSourceRegistration {
+            Spec = ContentSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
             IsAiAllowed = false,
         }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }

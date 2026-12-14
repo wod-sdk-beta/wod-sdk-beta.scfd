@@ -39,7 +39,7 @@ public sealed class SubscriptionOperationsTests
     private static readonly SubscriptionSelector Sports = new() { SubjectTypes = [SubjectType.Event], Domains = [new SelectorDomain { Key = "sports" }] };
 
     /// <summary>Ocharo's selector in miniature: style-fashion, the apparel industry and clothing topics.</summary>
-    private static SubscriptionSelector OcharoLike(Guid postSourceId) => new()
+    private static SubscriptionSelector OcharoLike(Guid contentSourceId) => new()
     {
         SubjectTypes = [SubjectType.Event],
         Domains =
@@ -48,7 +48,7 @@ public sealed class SubscriptionOperationsTests
             new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
         ],
         Topics = ["fashion-show", "textile"],
-        PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = postSourceId }] },
+        ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = contentSourceId }] },
     };
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var second = await host.PostSourceAsync("second.uz");
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.PostSourceId))));
+        var second = await host.ContentSourceAsync("second.uz");
+        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.ContentSourceId))));
 
         var week = await SaveAsync(host, scope, "week", "Tashkent Fashion Week", "A fashion week.", FashionTags);
         var build = await SaveAsync(host, scope, "build", "Build & Co", "Стройматериалы, аксессуары для дома: аксессуар к каждому заказу.",
@@ -89,7 +89,7 @@ public sealed class SubscriptionOperationsTests
         caex.SelectorVerdictType.Should().Be(SelectorVerdictType.NoMatch);
         caex.Clauses.Should().Equal("no-subject");
         caex.Title.Should().Be("Build & Co");
-        caex.PostSource.Should().Be("mstar_uz_source");
+        caex.ContentSource.Should().Be("mstar_uz_source");
         caex.SubjectType.Should().Be("event");
         caex.Domains.Should().Equal("business-and-finance");
         caex.Topics.Should().Equal("building-materials");
@@ -197,9 +197,9 @@ public sealed class SubscriptionOperationsTests
         var publisherId = await host.Registry.Declarer().PublisherIdAsync("afisha");
         var selector = Fashion with
         {
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
-                Include = [new SelectorPostSourceRef { PostPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorContentSourceRef { ContentPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
         var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, selector)));
@@ -322,7 +322,7 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.PostSourceId,
+        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
             new LinkObservation { ExternalKey = "b", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         (await host.ScalarAsync<string>("SELECT status FROM scfd.posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
@@ -413,8 +413,8 @@ public sealed class SubscriptionOperationsTests
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
-        Guid? postSourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, PostStoreTests.Capture(host, key, text, domain),
+        Guid? contentSourceId = null, string domain = "mstar.uz") =>
+        PostHost.Value(await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged(title, text, tags ?? [])));
 
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)

@@ -19,7 +19,7 @@ public sealed class GenericSourceAdapterTests
         var adapter = new GenericSourceAdapter(readMethod);
 
         adapter.CanServe(Source("https://mstar.uz/", readMethod)).Should().BeTrue();
-        adapter.CanServe(Source($"https://mstar.uz{PostSourceImportConstants.Path}", readMethod)).Should().BeFalse("an import source has nothing to read");
+        adapter.CanServe(Source($"https://mstar.uz{ContentSourceImportConstants.Path}", readMethod)).Should().BeFalse("an import source has nothing to read");
     }
 
     [Fact]
@@ -31,11 +31,11 @@ public sealed class GenericSourceAdapterTests
         adapter.CanServe(Source("https://t.me/anons", ContentSourceReadMethod.Sitemap, PlatformInstanceType.Telegram)).Should().BeFalse();
     }
 
-    private static PostSourceModel Source(string url, ContentSourceReadMethod readMethod, PlatformInstanceType platformInstanceType = PlatformInstanceType.Other) => new()
+    private static ContentSourceModel Source(string url, ContentSourceReadMethod readMethod, PlatformInstanceType platformInstanceType = PlatformInstanceType.Other) => new()
     {
-        Id = Guid.NewGuid(), Key = "mstar_uz", Name = "mstar.uz", PostPublisherId = Guid.CreateVersion7(),
+        Id = Guid.NewGuid(), Key = "mstar_uz", Name = "mstar.uz", ContentPublisherId = Guid.CreateVersion7(),
         PlatformInstanceType = platformInstanceType, Url = new Uri(url), ReadMethod = readMethod,
-        RobotsPolicyType = RobotsPolicyType.Obey, RetentionClass = "standard", CapabilityPolicy = new(), Status = PostSourceStatus.Active,
+        RobotsPolicyType = RobotsPolicyType.Obey, RetentionClass = "standard", CapabilityPolicy = new(), Status = ContentSourceStatus.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

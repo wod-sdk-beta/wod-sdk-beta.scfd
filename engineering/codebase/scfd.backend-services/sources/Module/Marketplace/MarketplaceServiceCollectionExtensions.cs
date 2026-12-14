@@ -19,7 +19,7 @@ public static class MarketplaceServiceCollectionExtensions
 {
     /// <summary>Registers OLX's website broker, listing filter, provisioner, site catalog and category entity.</summary>
     /// <remarks>Register a <see cref="MarketplaceRegisteredSites"/> singleton to compose another set.</remarks>
-    public static IServiceCollection AddScfdListingPostSources(this IServiceCollection services)
+    public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
         services.AddScfdContentSourceCategories<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey));
@@ -28,9 +28,9 @@ public static class MarketplaceServiceCollectionExtensions
         services.AddOptions<RentalTermsOptions>();
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsV2Processor>(RentalTermsDefinition.ProcessorKey);
         services.TryAddScoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
-            provider.GetRequiredService<IPostSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
-            provider.GetService<IPostSourceCatalogRecords>(), provider.GetService<MarketplaceRegisteredSites>()));
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPostSourceCatalog, MarketplacePostSourceCatalog>());
+            provider.GetRequiredService<IContentSourceDeclarations>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), provider.GetService<MarketplaceRegisteredSites>()));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentSourceCatalog, MarketplaceContentSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();
         return services;
     }

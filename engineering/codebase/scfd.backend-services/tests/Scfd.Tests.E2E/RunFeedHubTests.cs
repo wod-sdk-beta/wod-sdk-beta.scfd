@@ -24,8 +24,8 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
     public async Task Hub_ShouldPushRunChanged_ToAKeyedClient_ForARunItStarts()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await fixture.DeclarePostSourceAsync("feed-" + Unique() + ".example");
-        var pipeline = await DataAsync(await PostAsync(operatorClient, "/api/pipelines", new { postSourceId }));
+        var contentSourceId = await fixture.DeclareContentSourceAsync("feed-" + Unique() + ".example");
+        var pipeline = await DataAsync(await PostAsync(operatorClient, "/api/pipelines", new { contentSourceId }));
         var pipelineId = pipeline.GetProperty("id").GetString()!;
         // A run queued before the listener holds its LISTEN would announce nothing.
         await fixture.Host.Services.GetRequiredService<PostgresRunChangeFeed>().Listening.WaitAsync(Within);
@@ -39,7 +39,7 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
 
         message.GetProperty("runId").GetGuid().Should().Be(run.GetProperty("id").GetGuid());
         message.GetProperty("pipelineId").GetString().Should().Be(pipelineId);
-        message.GetProperty("postSourceId").GetString().Should().Be(postSourceId);
+        message.GetProperty("contentSourceId").GetString().Should().Be(contentSourceId);
         message.GetProperty("status").GetString().Should().BeEquivalentTo("queued");
     }
 
@@ -47,8 +47,8 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
     public async Task Hub_ShouldSendARunsFirstChangeAtOnce_AndItsNextChangeWhenTheWindowCloses()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var postSourceId = await fixture.DeclarePostSourceAsync("feed-" + Unique() + ".example");
-        var pipeline = await DataAsync(await PostAsync(operatorClient, "/api/pipelines", new { postSourceId }));
+        var contentSourceId = await fixture.DeclareContentSourceAsync("feed-" + Unique() + ".example");
+        var pipeline = await DataAsync(await PostAsync(operatorClient, "/api/pipelines", new { contentSourceId }));
         var pipelineId = pipeline.GetProperty("id").GetString()!;
         await fixture.Host.Services.GetRequiredService<PostgresRunChangeFeed>().Listening.WaitAsync(Within);
         var messages = Channel.CreateUnbounded<JsonElement>();

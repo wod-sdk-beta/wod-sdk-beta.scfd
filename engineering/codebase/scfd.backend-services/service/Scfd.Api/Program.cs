@@ -33,8 +33,8 @@ public partial class Program
             SubjectsVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(ProcessingVerb.Name, (services, verb, ct) =>
             ProcessingVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
-        .Add(PostSourcesVerb.Name, (services, verb, ct) =>
-            PostSourcesVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
+        .Add(ContentSourcesVerb.Name, (services, verb, ct) =>
+            ContentSourcesVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(PipelinesVerb.Name, (services, verb, ct) =>
             PipelinesVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(SubscriptionsVerb.Name, (services, verb, ct) =>

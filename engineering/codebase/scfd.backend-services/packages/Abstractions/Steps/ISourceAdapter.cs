@@ -12,10 +12,10 @@ public interface ISourceAdapter
     /// <summary>Tells whether the adapter serves a source.</summary>
     /// <param name="source">The registered source.</param>
     /// <returns><c>true</c> when the adapter can read the source.</returns>
-    bool CanServe(PostSourceModel source);
+    bool CanServe(ContentSourceModel source);
 
     /// <summary>Declares the adapter's steps and plans for a source.</summary>
     /// <param name="source">The registered source, with its capability policy.</param>
     /// <returns>The steps and plans, before the source's and the pipeline's layers.</returns>
-    AdapterDescriptor Describe(PostSourceModel source);
+    AdapterDescriptor Describe(ContentSourceModel source);
 }

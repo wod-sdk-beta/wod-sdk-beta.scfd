@@ -77,7 +77,7 @@ public sealed record SelectorDiffItem
 
     /// <summary>Gets the source of the post's context link, or null when unknown.</summary>
     /// <remarks>The source is represented by its key.</remarks>
-    public string? PostSource { get; init; }
+    public string? ContentSource { get; init; }
 
     /// <summary>Gets a redacted excerpt of the post's title.</summary>
     public string? Title { get; init; }

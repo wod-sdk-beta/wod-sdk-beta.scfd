@@ -14,7 +14,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, its strictest source mode and the section hint.</summary>
-internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingModeType ModeType, string? Section, string? SectionUrl = null, Guid? PostSourceId = null)
+internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingModeType ModeType, string? Section, string? SectionUrl = null, Guid? ContentSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
     internal bool IsAutomatic => ModeType == ModelProcessingModeType.Auto;
@@ -35,16 +35,16 @@ internal static class PostgresPostTagsRepository
     /// <summary>The condition, over alias <c>p</c>, that every source of the title and text is <c>auto</c>.</summary>
     internal const string AutoSql = $"""
         EXISTS(SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
-        AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+        AND NOT EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
             WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text')
-              AND (s.model_processing_mode_type<>'auto' OR {CatalogGate.PostSourceOff}))
+              AND (s.model_processing_mode_type<>'auto' OR {CatalogGate.ContentSourceOff}))
         """;
 
     /// <summary>The strictest mode, over alias <c>p</c>, of the sources supplying the title and text.</summary>
     internal const string ModeSql = $"""
-        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing_mode_type='off' OR {CatalogGate.PostSourceOff}) THEN 'off'
+        (SELECT CASE WHEN count(*)=0 OR bool_or(s.model_processing_mode_type='off' OR {CatalogGate.ContentSourceOff}) THEN 'off'
                      WHEN bool_or(s.model_processing_mode_type='manual') THEN 'manual' ELSE 'auto' END
-         FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+         FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
          WHERE l.post_id=p.id AND l.id::text IN (p.field_prov->>'title',p.field_prov->>'text'))
         """;
 
@@ -81,12 +81,12 @@ internal static class PostgresPostTagsRepository
         bool current;
         ModelProcessingModeType mode;
         string? section, sectionUrl;
-        Guid? postSourceId;
+        Guid? contentSourceId;
         await using (var command = connection.Command(null, $"""
-                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.post_source_id
+                         SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{ModeSql},section.name,section.url,section.content_source_id
                          FROM scfd.posts p
                          LEFT JOIN LATERAL (
-                             SELECT pl.name,pl.scope->>'url' AS url,l.post_source_id FROM scfd.post_links l
+                             SELECT pl.name,pl.scope->>'url' AS url,l.content_source_id FROM scfd.post_links l
                              JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                              JOIN scfd.runs r ON r.id=c.run_id
                              JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
@@ -104,11 +104,11 @@ internal static class PostgresPostTagsRepository
             mode = ParseMode(reader.GetString(1));
             section = reader.IsDBNull(2) ? null : reader.GetString(2);
             sectionUrl = reader.IsDBNull(3) ? null : reader.GetString(3);
-            postSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
+            contentSourceId = reader.IsDBNull(4) ? null : reader.GetGuid(4);
         }
         var post = await PostgresPostRepository.ReadPostAsync(maps, connection, null, postId, ct);
 
-        return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, postSourceId);
+        return post is null ? null : new PostTagsSubject(post, current, mode, section, sectionUrl, contentSourceId);
     }
 
     /// <summary>Reads the base of a post revision from a delivered snapshot; null when none was delivered.</summary>
@@ -156,7 +156,7 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? postSourceId,
+    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? contentSourceId,
         DateTimeOffset now, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -169,14 +169,14 @@ internal static class PostgresPostTagsRepository
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
               AND (CAST(@source AS uuid) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                   WHERE l.post_id=p.id AND l.post_source_id=@source AND l.retired_at IS NULL))
+                   WHERE l.post_id=p.id AND l.content_source_id=@source AND l.retired_at IS NULL))
               AND {AutoSql}
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
             ORDER BY p.last_updated_at DESC,p.id LIMIT @limit
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.lease_owner IS NULL
-            """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", postSourceId), ("limit", limit));
+            """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", contentSourceId), ("limit", limit));
     }
 
     /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer, not a rule.</summary>

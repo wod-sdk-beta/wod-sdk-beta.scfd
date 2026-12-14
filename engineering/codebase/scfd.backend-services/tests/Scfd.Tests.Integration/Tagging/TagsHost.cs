@@ -46,7 +46,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostTagsBroker Tags => scope.ServiceProvider.GetRequiredService<IPostTagsBroker>();
     internal IServiceProvider Scoped => scope.ServiceProvider;
     internal Guid TenantId { get; private set; }
-    internal Guid PostSourceId { get; private set; }
+    internal Guid ContentSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }
 
     /// <summary>Starts a host over a fresh database.</summary>
@@ -84,10 +84,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
 
         var host = new TagsHost(provider, provider.CreateAsyncScope(), connectionString, clock, caller);
         host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
-        host.PostSourceId = await host.PostSourceAsync("mstar.uz");
+        host.ContentSourceId = await host.ContentSourceAsync("mstar.uz");
         host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
-            PostSourceId = host.PostSourceId,
+            ContentSourceId = host.ContentSourceId,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
         })).Id;
         if (ai && register)
@@ -96,10 +96,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
         return host;
     }
 
-    internal async Task<Guid> PostSourceAsync(string handle) =>
-        PostHost.Value(await Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+    internal async Task<Guid> ContentSourceAsync(string handle) =>
+        PostHost.Value(await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
+            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
         })).Id;
 
     internal async Task RegisterPromptAsync()
@@ -117,7 +117,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
-    internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? postSourceId = null, string domain = "mstar.uz",
+    internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
         PostEnvelope? envelope = null)
     {
         var capture = new Capture
@@ -127,7 +127,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             HttpStatus = 200, ContentType = "text/html",
         };
 
-        return PostHost.Value(await Posts.SaveCaptureAsync(postSourceId ?? PostSourceId, null, capture,
+        return PostHost.Value(await Posts.SaveCaptureAsync(contentSourceId ?? ContentSourceId, null, capture,
             envelope ?? PostStoreTests.Envelope(title, text)));
     }
 

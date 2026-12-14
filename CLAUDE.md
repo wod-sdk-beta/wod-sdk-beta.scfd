@@ -49,7 +49,7 @@ engineering/             ← the HOW
   can't unblock turns off after repeated failures, or an operator turns it off by hand (developer, 2026-12-08).
 - Management screens ship in `fe-scfd`'s `./admin` export; `apps/web`'s console composes them and builds none itself.
 - Standalone UI work uses `pnpm dev:demo` with synthetic client data. `VITE_API_TARGET` selects a local API key host.
-- Source capability discovery returns declarative metadata through `IPostSourceConfigurationProvider`; no reader
+- Source capability discovery returns declarative metadata through `IContentSourceConfigurationProvider`; no reader
   implementation or credential enters the UI package. See `engineering/architecture/composition.md`.
 - Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` runs only by hand. When it runs, versions come from tags (`be-v*` NuGet, `fe-v*` npm); never commit a version,
   never create a GitHub Release for a package tag. The image version comes from the version track (`v*`).

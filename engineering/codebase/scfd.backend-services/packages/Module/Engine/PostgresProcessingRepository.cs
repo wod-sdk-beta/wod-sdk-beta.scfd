@@ -21,7 +21,7 @@ internal static class PostgresProcessingRepository
         JOIN scfd.captures capture ON capture.captured_at=reading.captured_at AND capture.id=reading.capture_id
         LEFT JOIN scfd.runs origin ON origin.id=capture.run_id
         LEFT JOIN scfd.processing_results result ON result.capture_id=reading.capture_id AND result.processor=@processor
-        WHERE link.post_source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
+        WHERE link.content_source_id=@source AND link.retired_at IS NULL AND post.purged_at IS NULL
           AND (@whole OR origin.pipeline_id=@pipeline OR link.url=@url OR EXISTS (
             SELECT 1 FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
             WHERE d.link_id=link.id AND s.pipeline_id=@pipeline))
@@ -33,7 +33,7 @@ internal static class PostgresProcessingRepository
 
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now.</summary>
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        PostSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
+        ContentSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT 1 {DueReadings} LIMIT 1",
             DueParameters(pipeline, source, stage, now));
@@ -41,7 +41,7 @@ internal static class PostgresProcessingRepository
         return await command.ExecuteScalarAsync(ct) is not null;
     }
 
-    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, PostSourceModel source, PipelineStageOptions stage,
+    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, ContentSourceModel source, PipelineStageOptions stage,
         DateTimeOffset now) =>
     [
         ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
@@ -58,7 +58,7 @@ internal static class PostgresProcessingRepository
         string processor = CaptureProcessors.ResultKey(frozen.Stage);
         await using (var command = connection.Command(transaction,
             $"SELECT reading.capture_id,link.id,link.url {DueReadings} ORDER BY reading.captured_at,reading.capture_id LIMIT @batch",
-            [.. DueParameters(frozen.Pipeline, frozen.PostSource, stage, now), ("batch", stage.BatchSize)]))
+            [.. DueParameters(frozen.Pipeline, frozen.ContentSource, stage, now), ("batch", stage.BatchSize)]))
         await using (var reader = await command.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))

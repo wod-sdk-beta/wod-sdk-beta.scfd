@@ -10,7 +10,7 @@ internal sealed class PipelineEntity
     public required Guid Id { get; set; }
 
 
-    public required Guid PostSourceId { get; set; }
+    public required Guid ContentSourceId { get; set; }
 
     public required string ScopeKey { get; set; }
 

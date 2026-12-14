@@ -28,7 +28,7 @@ namespace ScfdSources.Tests.E2E;
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
-        OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
+        OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal),
         Enum.GetValues<PlatformInstanceType>().ToHashSet());
 
     private static readonly MarketplaceRegisteredSites Marketplace = new(

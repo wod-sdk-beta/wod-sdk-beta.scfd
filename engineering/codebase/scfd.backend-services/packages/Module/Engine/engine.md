@@ -86,7 +86,7 @@ calls the adapter's brokers.
 - a schedule's `last_queued_at` moves only when its slot inserted a run; a slot that finds the pipeline's run still
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
-- `PostSourceRunPagesTests` fixture: five runs share each queue time, so ties fall within a pipeline as well as across them;
+- `ContentSourceRunPagesTests` fixture: five runs share each queue time, so ties fall within a pipeline as well as across them;
   every seventh run failed, every eleventh stopped partway, at its page limit (no attention) or its request budget (attention)
 - `StageTuningTests` fixtures: one shared pool holds one source per site and its ads
   - two runs are two pipelines over the one catalog, the second scoped to its entry page, and the second queues the five ads
@@ -164,9 +164,9 @@ calls the adapter's brokers.
 ## Run feed
 
 - `084-run-change-notify` adds a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) that calls `pg_notify('scfd_run_changed', …)` with
-  `runId`, `pipelineId`, `postSourceId` and `status`. It changes no data, and Postgres delivers the notification only when the writing
+  `runId`, `pipelineId`, `contentSourceId` and `status`. It changes no data, and Postgres delivers the notification only when the writing
   transaction commits, so a rollback sends nothing. Run counters live on the same row, so progress rides on the same channel.
-- `IRunChangeFeed.SubscribeAsync` (Module-public, not in the contract) streams `RunChange` (`RunId`, `PipelineId`, `PostSourceId`,
+- `IRunChangeFeed.SubscribeAsync` (Module-public, not in the contract) streams `RunChange` (`RunId`, `PipelineId`, `ContentSourceId`,
   `Status` as `RunStatus`, `IsResync`). It subscribes at the call, not at the first read, into a bounded buffer of
   `ScfdRunChangeFeedOptions.SubscriberCapacity` (256) that drops its oldest change and lives until the enumeration ends or the token passed
   to `SubscribeAsync` is cancelled (a caller that never enumerates cancels it). A subscriber whose buffer dropped a change reads one
@@ -186,7 +186,7 @@ calls the adapter's brokers.
 
 ## Stage reads and processing
 
-- an import source (`PostSourceImportConstants.IsImport`, the path `/import`) takes submitted listings and queues no run of any kind
+- an import source (`ContentSourceImportConstants.IsImport`, the path `/import`) takes submitted listings and queues no run of any kind
 - a section can run a stage when its source is readable and its pipeline active, the adapter plans the stage's steps and discovery
   has a published catalog for it; the stage list and the source summary share the check
 - a section counts its Post FollowUp Capture items as `Pending` (the queued ones) and `Failed` (the failed ones, the parked included)

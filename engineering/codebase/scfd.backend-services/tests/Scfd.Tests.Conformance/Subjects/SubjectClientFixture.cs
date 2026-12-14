@@ -20,7 +20,7 @@ public sealed class SubjectClientFixture : IAsyncLifetime
     private WebApiTestHost<Program> host = null!;
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
-    public IPostSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
+    public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
     public TimeProvider Clock => host.Clock;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;

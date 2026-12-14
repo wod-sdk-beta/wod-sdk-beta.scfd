@@ -30,7 +30,7 @@ internal static class CaptureProcessingService
         // Source opt-out applies to already queued work too; the frozen run is provenance, not the current switch.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
-        if (await registry.GetPostSourceAsync(frozen.PostSource.Id, ct) is not Result<PostSourceModel>.Success { Value: var source })
+        if (await registry.GetContentSourceAsync(frozen.ContentSource.Id, ct) is not Result<ContentSourceModel>.Success { Value: var source })
             return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The source is unavailable." });
 
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.

@@ -33,13 +33,13 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
-            return Result<RunModel>.Fail(RegistrationErrors.PostSourceNotFound(pipeline.PostSourceId));
+        if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
+            return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
         if (pipeline.Status != PipelineStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
         if (!source.IsTurnedOn)
-            return Result<RunModel>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (source.Status != PostSourceStatus.Active)
+            return Result<RunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
+        if (source.Status != ContentSourceStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
 
         lock (gate)
@@ -106,26 +106,26 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceRunPage>> ListByPostSourceAsync(Guid postSourceId, PostSourceRunQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(query);
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
-            return Result<PostSourceRunPage>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+        if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
+            return Result<ContentSourceRunPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
         if (!string.IsNullOrWhiteSpace(query.PageToken)
             && !PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out _))
-            return Result<PostSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
         if (RunErrors.IsRangeInvalid(query))
-            return Result<PostSourceRunPage>.Fail(RunErrors.RangeInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid());
 
         Guid[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
-            ? [.. all.Where(pipeline => pipeline.PostSourceId == postSourceId).Select(pipeline => pipeline.Id).Order()]
+            ? [.. all.Where(pipeline => pipeline.ContentSourceId == contentSourceId).Select(pipeline => pipeline.Id).Order()]
             : [];
         RunModel[] history;
         lock (gate)
             history = [.. runs.Values.Where(run => pipelines.Contains(run.PipelineId))];
 
-        var counts = PostSourceRunCounts.Of([.. pipelines.Select(pipeline => new PostSourceRunPipelineCount(pipeline,
+        var counts = ContentSourceRunCounts.Of([.. pipelines.Select(pipeline => new ContentSourceRunPipelineCount(pipeline,
             history.Count(run => run.PipelineId == pipeline), history.Count(run => run.PipelineId == pipeline && run.IsAttentionNeeded)))]);
         // A range keeps the runs that finished in [From, To), as the summary's activity grid counts its days.
         bool ranged = query.From is not null || query.To is not null;
@@ -136,11 +136,11 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         var request = new TokenPageApiRequest
         {
             PageToken = query.PageToken,
-            PageSize = PageSizeMapper.Clamp(query.PageSize ?? PostSourceRunQuery.DefaultPageSize, PostSourceRunQuery.MaxPageSize),
+            PageSize = PageSizeMapper.Clamp(query.PageSize ?? ContentSourceRunQuery.DefaultPageSize, ContentSourceRunQuery.MaxPageSize),
         };
-        var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: PostSourceRunQuery.MaxPageSize);
+        var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: ContentSourceRunQuery.MaxPageSize);
 
-        return Result<PostSourceRunPage>.Ok(new PostSourceRunPage(page.Items, page.PageSize, page.NextPageToken,
+        return Result<ContentSourceRunPage>.Ok(new ContentSourceRunPage(page.Items, page.PageSize, page.NextPageToken,
             ranged ? matching.Count : counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
@@ -181,13 +181,13 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
-        var source = await registry.GetPostSourceAsync(pipeline.PostSourceId, cancellationToken);
+        var source = await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken);
 
-        if (!isPaused && source is Result<PostSourceModel>.Success { Value.IsTurnedOn: false })
-            return Result<PipelineModel>.Fail(PostSourceCatalogConstants.TurnedOff());
+        if (!isPaused && source is Result<ContentSourceModel>.Success { Value.IsTurnedOn: false })
+            return Result<PipelineModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (pipeline.Status is not (PipelineStatus.Active or PipelineStatus.Paused)
             || pipeline.Status == PipelineStatus.Paused && pipeline.PauseReasonType != PipelinePauseReasonType.Operator
-            || !isPaused && source is not Result<PostSourceModel>.Success { Value.Status: PostSourceStatus.Active })
+            || !isPaused && source is not Result<ContentSourceModel>.Success { Value.Status: ContentSourceStatus.Active })
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
 
         return registry.SetPipelineState(pipelineId, isPaused ? PipelineStatus.Paused : PipelineStatus.Active,
@@ -210,19 +210,19 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostSourceHealthModel>> SetReadingPaceAsync(Guid postSourceId, int minDelayMs, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
-            return Result<PostSourceHealthModel>.Fail(AppErrorFactory.Validation(
+            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation(
                 $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success { Value: var source })
-            return Result<PostSourceHealthModel>.Fail(RegistrationErrors.PostSourceNotFound(postSourceId));
+        if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
+            return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         lock (gate)
             paces[source.Url.IdnHost] = minDelayMs;
 
-        return Result<PostSourceHealthModel>.Ok(await HealthAsync(source, cancellationToken));
+        return Result<ContentSourceHealthModel>.Ok(await HealthAsync(source, cancellationToken));
     }
 
     /// <summary>Gets every run the fake holds.</summary>
@@ -233,10 +233,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <summary>Builds a source's host health; the fake's hosts never pause or fail.</summary>
-    internal async Task<PostSourceHealthModel> HealthAsync(PostSourceModel source, CancellationToken cancellationToken)
+    internal async Task<ContentSourceHealthModel> HealthAsync(ContentSourceModel source, CancellationToken cancellationToken)
     {
         var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
-            ? all.Where(pipeline => pipeline.PostSourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()
+            ? all.Where(pipeline => pipeline.ContentSourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()
             : [];
 
         lock (gate)
@@ -244,12 +244,12 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             var refused = runs.Values
                 .Where(run => pipelines.Contains(run.PipelineId) && run.FetchOutcomeType is { } outcome && Refusals.Contains(outcome))
                 .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).FirstOrDefault();
-            return new PostSourceHealthModel
+            return new ContentSourceHealthModel
             {
                 HostKey = source.Url.IdnHost,
                 MinDelayMs = paces.GetValueOrDefault(source.Url.IdnHost, ReadingPaceConstants.DefaultDelayMs),
                 ConsecutiveFailures = 0,
-                LastRefusal = refused is null ? null : new PostSourceRefusalModel
+                LastRefusal = refused is null ? null : new ContentSourceRefusalModel
                 {
                     At = refused.FinishedAtUtc ?? refused.QueuedAtUtc, OutcomeType = refused.FetchOutcomeType!.Value, Message = refused.Message,
                 },

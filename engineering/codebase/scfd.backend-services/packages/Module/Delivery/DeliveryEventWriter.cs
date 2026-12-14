@@ -19,10 +19,10 @@ internal static class DeliveryEventWriter
     /// <remarks>Every subscriber reads the whole pool; its filter alone decides its feed.</remarks>
     internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
-        var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid PostSourceId, PipelineScope Scope, string? Received)>();
+        var subscriptions = new List<(Guid Id, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched, Guid ContentSourceId, PipelineScope Scope, string? Received)>();
         await using (var command = connection.Command(transaction, """
                          SELECT s.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'status',COALESCE(revision.type='post.unmatched',false),
-                             p.post_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
+                             p.content_source_id,p.scope::text,CASE WHEN CAST(@changed AS boolean) THEN previous.payload->>'base' END
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
                              WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
@@ -32,7 +32,7 @@ internal static class DeliveryEventWriter
                          WHERE s.status='active' AND (
                              (CAST(@run AS uuid) IS NOT NULL AND p.id=(SELECT pipeline_id FROM scfd.runs WHERE id=@run))
                              OR (CAST(@run AS uuid) IS NULL AND EXISTS(SELECT 1 FROM scfd.post_links l WHERE
-                                 (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.post_source_id=p.post_source_id AND l.retired_at IS NULL))
+                                 (l.post_id=@post OR l.post_id=CAST(@merged AS uuid)) AND l.content_source_id=p.content_source_id AND l.retired_at IS NULL))
                              OR previous.id IS NOT NULL)
                          """, ("run", runId), ("post", post.Id), ("merged", post.MergedInto),
                          ("changed", type == DeliveryEventType.PostChanged)))
@@ -45,7 +45,7 @@ internal static class DeliveryEventWriter
             foreach (var subscription in subscriptions)
             {
                 bool withinSection = !subscription.Scope.IsRestrictedToPath
-                    || tenant.Links.Any(link => link.PostSourceId == subscription.PostSourceId && subscription.Scope.HasUrl(link.Url));
+                    || tenant.Links.Any(link => link.ContentSourceId == subscription.ContentSourceId && subscription.Scope.HasUrl(link.Url));
                 var verdict = withinSection ? filters.IsPassing(subscription.FilterKey, tenant.Base) : false;
                 bool isStateUpdated = subscription.State != post.Status.ToString().ToLowerInvariant();
 
@@ -70,9 +70,9 @@ internal static class DeliveryEventWriter
                 Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [extrasKey] = extras },
             },
         };
-        var holders = new List<(Guid Id, string? FilterKey, Guid PostSourceId, PipelineScope Scope)>();
+        var holders = new List<(Guid Id, string? FilterKey, Guid ContentSourceId, PipelineScope Scope)>();
         await using (var command = connection.Command(transaction, """
-                         SELECT s.id,s.filter_key,p.post_source_id,p.scope::text
+                         SELECT s.id,s.filter_key,p.content_source_id,p.scope::text
                          FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
                          WHERE s.status='active' AND EXISTS(
                              SELECT 1 FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
@@ -87,7 +87,7 @@ internal static class DeliveryEventWriter
             foreach (var holder in holders)
             {
                 bool withinSection = !holder.Scope.IsRestrictedToPath
-                    || tenant.Links.Any(link => link.PostSourceId == holder.PostSourceId && holder.Scope.HasUrl(link.Url));
+                    || tenant.Links.Any(link => link.ContentSourceId == holder.ContentSourceId && holder.Scope.HasUrl(link.Url));
                 if (withinSection && filters.IsPassing(holder.FilterKey, tenant.Base) == true)
                     await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
                         itemSuffix: itemSuffix);
@@ -107,7 +107,7 @@ internal static class DeliveryEventWriter
 
         var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, selectors.Select(selector => selector.Selector), ct);
 
-        var facts = PostgresSelectorRepository.Facts(post, scope.PostPublishers);
+        var facts = PostgresSelectorRepository.Facts(post, scope.ContentPublishers);
         string state = post.Status.ToString().ToLowerInvariant();
         foreach (var selector in selectors)
         {

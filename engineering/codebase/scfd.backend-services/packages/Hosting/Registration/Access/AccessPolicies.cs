@@ -16,5 +16,5 @@ public static class AccessPolicies
     public const string ManageStorage = "harvest:manage-storage";
 
     /// <summary>Holds the operator policy for the console's source writes: publishers, names, reading pace.</summary>
-    public const string ManagePostSources = "harvest:manage-sources";
+    public const string ManageContentSources = "harvest:manage-sources";
 }

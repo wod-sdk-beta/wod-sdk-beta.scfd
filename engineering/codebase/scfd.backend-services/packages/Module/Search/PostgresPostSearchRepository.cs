@@ -25,11 +25,11 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     private const string LinkAllowed = $"""
         l.retired_at IS NULL AND l.status IN ('live', 'relisted')
         AND l.url ~* '^https?://[^/?#[:space:]]+[^[:space:]]*$'
-        AND s.status <> 'retired' AND NOT {CatalogGate.PostSourceOff}
+        AND s.status <> 'retired' AND NOT {CatalogGate.ContentSourceOff}
         AND (NOT @modelOnly OR s.model_processing_mode_type = 'auto' OR (@allowManual AND s.model_processing_mode_type = 'manual'))
-        AND (cardinality(@includePostSources) = 0 OR s.id = ANY(@includePostSources))
+        AND (cardinality(@includeContentSources) = 0 OR s.content_source_id = ANY(@includeContentSources))
         AND (cardinality(@includePublishers) = 0 OR cs.content_publisher_id = ANY(@includePublishers))
-        AND s.id <> ALL(@excludePostSources)
+        AND s.content_source_id <> ALL(@excludeContentSources)
         AND cs.content_publisher_id <> ALL(@excludePublishers)
         """;
 
@@ -58,10 +58,10 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         FROM scfd.posts p
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
         JOIN LATERAL (
-            SELECT l.id, l.post_source_id, l.url
+            SELECT l.id, l.content_source_id, l.url
             FROM scfd.post_links l
-            JOIN scfd.post_sources s ON s.id = l.post_source_id
-            JOIN scfd.content_sources cs ON cs.id = s.id
+            JOIN scfd.content_source_settings s ON s.content_source_id = l.content_source_id
+            JOIN scfd.content_sources cs ON cs.id = s.content_source_id
             WHERE l.post_id = p.id AND ({LinkAllowed})
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
@@ -85,8 +85,8 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
               AND NOT EXISTS(
                   SELECT 1 FROM scfd.post_links l
-                  JOIN scfd.post_sources s ON s.id = l.post_source_id
-                  JOIN scfd.content_sources cs ON cs.id = s.id
+                  JOIN scfd.content_source_settings s ON s.content_source_id = l.content_source_id
+                  JOIN scfd.content_sources cs ON cs.id = s.content_source_id
                   WHERE l.post_id = p.id
                     AND l.id::text = f.value AND ({LinkAllowed})
               )
@@ -100,7 +100,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         """;
 
     private const string HitFields = $"""
-        p.id, p.revision, link.post_source_id, link.url,
+        p.id, p.revision, link.content_source_id, link.url,
         CASE WHEN @listingType IS NOT NULL THEN 'listing'
              WHEN t.subject_type IN ('event', 'listing') THEN t.subject_type ELSE p.kind END,
         p.base::text, t.about, p.published_at,
@@ -264,10 +264,10 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("modelOnly", modelOnly);
         command.Parameters.AddWithValue("allowManual", allowManual);
-        command.Parameters.AddWithValue("includePostSources", query.IncludePostSourceIds.ToArray());
-        command.Parameters.AddWithValue("excludePostSources", query.ExcludePostSourceIds.ToArray());
-        command.Parameters.AddWithValue("includePublishers", query.IncludePostPublisherIds.ToArray());
-        command.Parameters.AddWithValue("excludePublishers", query.ExcludePostPublisherIds.ToArray());
+        command.Parameters.AddWithValue("includeContentSources", query.IncludeContentSourceIds.ToArray());
+        command.Parameters.AddWithValue("excludeContentSources", query.ExcludeContentSourceIds.ToArray());
+        command.Parameters.AddWithValue("includePublishers", query.IncludeContentPublisherIds.ToArray());
+        command.Parameters.AddWithValue("excludePublishers", query.ExcludeContentPublisherIds.ToArray());
         command.Parameters.AddWithValue("kind", NpgsqlDbType.Text, (object?)query.Kind ?? DBNull.Value);
         command.Parameters.AddWithValue("tag", NpgsqlDbType.Text, (object?)query.Tag ?? DBNull.Value);
         AddRealEstateParameters(command, query.RealEstate);

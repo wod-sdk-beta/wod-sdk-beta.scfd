@@ -11,14 +11,14 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Meta;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace ScfdSources.Tests.E2E;
@@ -36,7 +36,7 @@ public sealed class OcharoSetupVerbTests
         first.Exit.Should().Be(0, first.Error);
         var result = JsonDocument.Parse(first.Output.TrimEnd().Split('\n')[^1]).RootElement;
         var subscriptions = result.GetProperty("subscriptions").EnumerateArray().ToArray();
-        subscriptions.Should().NotBeEmpty().And.OnlyContain(item => item.GetProperty("postPublisherId").GetString() == "afisha");
+        subscriptions.Should().NotBeEmpty().And.OnlyContain(item => item.GetProperty("contentPublisherId").GetString() == "afisha");
         result.GetProperty("runs").GetArrayLength().Should().Be(subscriptions.Length, "--run queues one capture per pipeline");
         again.Exit.Should().Be(0, again.Error);
         var repeated = JsonDocument.Parse(again.Output.TrimEnd().Split('\n')[^1]).RootElement;
@@ -61,7 +61,7 @@ public sealed class OcharoSetupVerbTests
         using var firstJson = JsonDocument.Parse(first.Output.TrimEnd().Split('\n')[^1]);
         using var againJson = JsonDocument.Parse(again.Output.TrimEnd().Split('\n')[^1]);
         var subscriptions = firstJson.RootElement.GetProperty("subscriptions").EnumerateArray().ToArray();
-        subscriptions.Should().HaveCount(3).And.OnlyContain(item => item.GetProperty("postPublisherId").GetString() == "teplo");
+        subscriptions.Should().HaveCount(3).And.OnlyContain(item => item.GetProperty("contentPublisherId").GetString() == "teplo");
         firstJson.RootElement.GetProperty("runs").GetArrayLength().Should().Be(3);
         againJson.RootElement.GetProperty("runs").GetArrayLength().Should().Be(0);
         againJson.RootElement.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("pipelineId").GetGuid())
@@ -98,7 +98,7 @@ public sealed class OcharoSetupVerbTests
 
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Guid pipelineId = registered.Single(row => row.GetProperty("postPublisherId").GetString() == "art_time").GetProperty("pipelineId").GetGuid();
+        Guid pipelineId = registered.Single(row => row.GetProperty("contentPublisherId").GetString() == "art_time").GetProperty("pipelineId").GetGuid();
         var pipeline = Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value;
 
         pipeline.Limits.MaxItems.Should().Be(50);
@@ -112,10 +112,10 @@ public sealed class OcharoSetupVerbTests
         Assert.IsType<Result<PipelineModel>.Success>(await registry.GetPipelineAsync(pipelineId)).Value.Schedules
             .Should().OnlyContain(schedule => !schedule.IsEnabled);
 
-        var postSourceRows = Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(
-            await registry.ListPostSourcesAsync()).Value;
+        var contentSourceRows = Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(
+            await registry.ListContentSourcesAsync()).Value;
 
-        postSourceRows.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off,
+        contentSourceRows.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off,
             "setup takes no model option, so each source keeps the declared mode");
     }
 
@@ -301,10 +301,10 @@ public sealed class OcharoSetupVerbTests
         stored.Context.Should().Equal(new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" });
         stored.Selector!.SubjectTypes.Should().Equal(SubjectType.Event);
         stored.Selector.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past);
-        var include = stored.Selector.PostSources.Include;
-        include.Select(reference => reference.Context["postPublisher"]).Should().Equal(SelectorPublishers);
-        include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
-        (await PublisherNamesAsync(host, include.Select(reference => reference.PostPublisherId!.Value))).Should()
+        var include = stored.Selector.ContentSources.Include;
+        include.Select(reference => reference.Context["contentPublisher"]).Should().Equal(SelectorPublishers);
+        include.Single(reference => reference.Context["contentPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
+        (await PublisherNamesAsync(host, include.Select(reference => reference.ContentPublisherId!.Value))).Should()
             .Equal("Afisha Uzbekistan", "ANONS Uzbekistan", "CAEx Uzbekistan", "Uzexpocentre");
         reused.GetProperty("subscriptions").GetArrayLength().Should().BePositive("the per-pipeline filter subscriptions keep being created");
     }
@@ -379,17 +379,17 @@ public sealed class OcharoSetupVerbTests
 
         var stored = Assert.Single(await SelectorSubscriptionsAsync(host));
 
-        stored.Selector!.PostSources.Include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha");
+        stored.Selector!.ContentSources.Include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("afisha");
 
         var more = await Run(host.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
 
         more.Exit.Should().Be(0, more.Error);
         Last(more.Output).GetProperty("selectorVersion").GetInt32().Should().Be(2);
 
-        var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.PostSources.Include;
+        var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.ContentSources.Include;
 
-        include.Select(reference => reference.Context["postPublisher"]).Should().Equal("afisha", "anons", "caex");
-        include.Single(reference => reference.Context["postPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
+        include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("afisha", "anons", "caex");
+        include.Single(reference => reference.Context["contentPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
     }
 
     private static string[] SelectorSetup() => ["setup", .. SelectorPublishers.SelectMany(publisher => new[] { "--publisher", publisher }), "--selector"];
@@ -412,7 +412,7 @@ public sealed class OcharoSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var publishers = Assert.IsType<Result<IReadOnlyList<PostPublisherModel>>.Success>(await registry.ListPostPublishersAsync()).Value;
+        var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherModel>>.Success>(await registry.ListContentPublishersAsync()).Value;
 
         return [.. ids.Select(id => publishers.Single(publisher => publisher.Id == id).Name)];
     }
@@ -421,14 +421,14 @@ public sealed class OcharoSetupVerbTests
     {
         using var scope = host.Services.CreateScope();
 
-        return (await PostSourcesAsync(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>())).Select(source => source.ModelProcessingModeType).ToList();
+        return (await ContentSourcesAsync(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>())).Select(source => source.ModelProcessingModeType).ToList();
     }
 
-    private static async Task<List<PostSourceModel>> PostSourcesAsync(IRegistrationBroker registry)
+    private static async Task<List<ContentSourceModel>> ContentSourcesAsync(IRegistrationBroker registry)
     {
         var tenants = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value;
-        var sources = new List<PostSourceModel>();
-                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<PostSourceModel>>.Success>(await registry.ListPostSourcesAsync()).Value);
+        var sources = new List<ContentSourceModel>();
+                    sources.AddRange(Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.ListContentSourcesAsync()).Value);
 
         return sources;
     }
@@ -473,7 +473,7 @@ public sealed class OcharoSetupVerbTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = "hv_OcharoSetupVerbTestOperator00000",
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

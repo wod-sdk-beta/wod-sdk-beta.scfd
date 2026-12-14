@@ -52,8 +52,8 @@ public sealed class MarketplaceHostTests
 
         await RunAsync(operatorClient, host.Services, apartments.GetProperty("pipelineId").GetString()!);
 
-        var postSourceId = apartments.GetProperty("postSourceId").GetGuid();
-        var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/post-sources/{postSourceId}/posts/query",
+        var contentSourceId = apartments.GetProperty("contentSourceId").GetGuid();
+        var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/content-sources/{contentSourceId}/posts/query",
             new { filters = new { rooms = new[] { "2" } } }));
 
         filtered.GetProperty("ignored").EnumerateArray().Select(key => key.GetString()).Should().Equal(["rooms"], "rooms is not a post filter key");
@@ -147,8 +147,8 @@ public sealed class MarketplaceHostTests
         collection.GetProperty("canCapture").GetBoolean().Should().BeTrue();
         fetcher.Requests.Should().BeEmpty();
 
-        var postSourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("postSourceId").GetGuid();
-        var capabilities = await Data(await admin.GetAsync($"/api/post-sources/{postSourceId}/capabilities"));
+        var contentSourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("contentSourceId").GetGuid();
+        var capabilities = await Data(await admin.GetAsync($"/api/content-sources/{contentSourceId}/capabilities"));
 
         capabilities.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("configurationRequired");
         capabilities.GetProperty("workTypes").GetArrayLength().Should().Be(0);
@@ -240,7 +240,7 @@ public sealed class MarketplaceHostTests
         using var admin = host.GetTestClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
 
-        var sources = await Data(await admin.GetAsync("/api/post-sources/catalog"));
+        var sources = await Data(await admin.GetAsync("/api/content-sources/catalog"));
 
         sources.EnumerateArray().Select(row => row.GetProperty("key").GetString()).Should().Equal(["ocharo.afisha", "marketplace.olx_uz"],
             "SalomUy is not registered, so the catalog does not offer it; this host registers its reader itself");
@@ -281,7 +281,7 @@ public sealed class MarketplaceHostTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

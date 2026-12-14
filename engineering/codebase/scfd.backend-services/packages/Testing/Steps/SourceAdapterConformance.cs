@@ -20,7 +20,7 @@ public abstract class SourceAdapterConformance
     protected abstract IReadOnlyList<IStepBroker> Brokers { get; }
 
     /// <summary>Gets one or more registered sources the adapter serves.</summary>
-    protected abstract IReadOnlyList<PostSourceModel> Samples { get; }
+    protected abstract IReadOnlyList<ContentSourceModel> Samples { get; }
 
     /// <summary>Gets every adapter the host registers; the adapter under test alone unless overridden.</summary>
     protected virtual IReadOnlyList<ISourceAdapter> RegisteredAdapters => [Adapter];
@@ -33,7 +33,7 @@ public abstract class SourceAdapterConformance
     [Fact]
     public virtual void CanServe_ShouldBeTrue_ForEachSample()
     {
-        foreach (PostSourceModel sample in Samples)
+        foreach (ContentSourceModel sample in Samples)
             Adapter.CanServe(sample).Should().BeTrue($"'{sample.Url}' is a sample the adapter '{Adapter.Key}' serves");
     }
 
@@ -41,7 +41,7 @@ public abstract class SourceAdapterConformance
     [Fact]
     public virtual void CanServe_ShouldMakeTheAdapterTheOneTheEngineSelects_ForEachSample()
     {
-        foreach (PostSourceModel sample in Samples)
+        foreach (ContentSourceModel sample in Samples)
         {
             ISourceAdapter? selected = RegisteredAdapters.LastOrDefault(candidate => candidate.CanServe(sample));
 
@@ -117,7 +117,7 @@ public abstract class SourceAdapterConformance
     [Fact]
     public virtual void Describe_ShouldDeclareAValidSourceAddress_ForEachSample()
     {
-        foreach (PostSourceModel sample in Samples)
+        foreach (ContentSourceModel sample in Samples)
             AddressError(sample, Adapter.Describe(sample)).Should().BeNull(
                 $"the engine refuses a run of '{sample.Url}' whose adapter address is invalid");
     }
@@ -141,7 +141,7 @@ public abstract class SourceAdapterConformance
     [Fact]
     public virtual void Describe_ShouldAnswerTheSameDeclaration_OnEachCall()
     {
-        foreach (PostSourceModel sample in Samples)
+        foreach (ContentSourceModel sample in Samples)
         {
             AdapterDescriptor first = Adapter.Describe(sample);
             AdapterDescriptor second = Adapter.Describe(sample);
@@ -160,7 +160,7 @@ public abstract class SourceAdapterConformance
     private List<AdapterDescriptor> Describe() => [.. Samples.Select(Adapter.Describe)];
 
     /// <summary>Names why the descriptor's address gives no request origin, or null when it does.</summary>
-    private static string? AddressError(PostSourceModel source, AdapterDescriptor descriptor)
+    private static string? AddressError(ContentSourceModel source, AdapterDescriptor descriptor)
     {
         Uri? origin = null;
 

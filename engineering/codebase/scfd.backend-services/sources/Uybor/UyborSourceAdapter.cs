@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
 /// <summary>Declares Uybor's public Tashkent apartment rent and sale catalogs, read from its listing API.</summary>
-public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class UyborSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public host serving the JSON catalog.</summary>
     public const string Host = "api.uybor.uz";
@@ -29,26 +29,26 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     public string Key => "uybor-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Uybor",
             Message = "Reads the public Tashkent apartment rent and sale catalogs from Uybor's listing API.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = UyborSourceFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
     /// <remarks>Each catalog implies <c>listing</c> and <c>real-estate/apartments</c>, tagged in code.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
         return
         [
@@ -70,7 +70,7 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IPostSourceConfiguratio
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()

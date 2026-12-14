@@ -1,0 +1,18 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
+
+/// <summary>Registers the module's read side of the console's Sources area.</summary>
+public static class ScfdContentSourcesServiceCollectionExtensions
+{
+    /// <summary>Adds <see cref="IContentSourceOverviewBroker"/> and the source catalog to an SCFD module.</summary>
+    public static IServiceCollection AddScfdContentSources(this IServiceCollection services)
+    {
+        services.TryAddScoped<IContentSourceOverviewBroker, ModuleContentSourceOverviewBroker>();
+        services.AddScfdContentSourceCatalog();
+        return services;
+    }
+}

@@ -14,13 +14,13 @@ public sealed class PipelineStageBacklogTests
     [Fact]
     public async Task Backlog_ShouldReportQueuedAndFailedDetailsApart_OnTheStageListAndTheSummary()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
         var registration = await host.RegisterAsync();
         var other = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/other" });
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
+        var source = EngineHost.Data(await registry.GetContentSourceAsync(pipeline.ContentSourceId));
         var elsewhere = EngineHost.Data(await registry.GetPipelineAsync(other.PipelineId));
         // Three queued, two failed (one parked), one captured, one gone; another section's item counts only there.
         await SeedAsync(host, pipeline, ("pending", false), ("pending", false), ("pending", false), ("failed", false), ("failed", true),
@@ -33,11 +33,11 @@ public sealed class PipelineStageBacklogTests
             .Match<PipelineStageModel>(stage => stage.Pending == 3 && stage.Failed == 2);
         stages.Where(stage => stage.Type != WorkType.PostFollowUpCapture).Should().OnlyContain(stage => stage.Failed == null);
 
-        var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostSourceOverviewBroker>().GetSummaryAsync(source.Id));
+        var summary = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().GetSummaryAsync(source.Id));
 
         summary.Sections.Single(section => section.PipelineId == registration.PipelineId).Stages.Single(stage => stage.Type == WorkType.PostFollowUpCapture).Should()
-            .Match<PostSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
-        summary.Attention.Should().ContainSingle(item => item.Type == PostSourceAttentionType.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
+            .Match<ContentSourceStageSummaryModel>(stage => stage.Pending == 3 && stage.Failed == 2);
+        summary.Attention.Should().ContainSingle(item => item.Type == ContentSourceAttentionType.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
     private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool IsParked)[] rows)
@@ -45,13 +45,13 @@ public sealed class PipelineStageBacklogTests
         foreach (var (state, isParked) in rows)
             await host.ExecuteAsync("""
                 WITH saved AS (
-                    INSERT INTO scfd.discoveries(id,post_source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
+                    INSERT INTO scfd.discoveries(id,content_source_id,external_key,url,first_seen_at,last_seen_at,detail_state,next_detail_at)
                     VALUES (gen_random_uuid(),@source,@key,'https://mstar.uz/events/'||@key,now(),now(),@state,
                         CASE WHEN @parked THEN 'infinity'::timestamptz ELSE now() END)
                     RETURNING id)
                 INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
                 SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
-                """, ("source", pipeline.PostSourceId), ("pipeline", pipeline.Id),
+                """, ("source", pipeline.ContentSourceId), ("pipeline", pipeline.Id),
                 ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", isParked));
     }
 }

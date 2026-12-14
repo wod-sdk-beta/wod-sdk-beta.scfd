@@ -8,17 +8,17 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static class PostgresRunRepository
 {
     /// <summary>Holds one keyset page of a source's runs: <c>@take</c> rows plus one that marks a next page.</summary>
-    internal static readonly string PostSourceRunPageSql = PostSourceRunPage(ranged: false);
+    internal static readonly string ContentSourceRunPageSql = ContentSourceRunPage(ranged: false);
 
     /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.</summary>
-    internal static readonly string PostSourceRunRangePageSql = PostSourceRunPage(ranged: true);
+    internal static readonly string ContentSourceRunRangePageSql = ContentSourceRunPage(ranged: true);
 
     /// <summary>Holds the <c>finished_at</c> range of the query's From and To; an active run drops out.</summary>
     private const string RunRangeSql =
         "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
 
     /// <summary>Counts a ranged page's total: runs finished in <c>[@from, @to)</c> under its filters.</summary>
-    internal static readonly string PostSourceRunRangeCountSql = $"""
+    internal static readonly string ContentSourceRunRangeCountSql = $"""
         SELECT coalesce(sum(c.n), 0)::int
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -26,10 +26,10 @@ internal static class PostgresRunRepository
             FROM scfd.runs
             WHERE pipeline_id = p.id AND {RunRangeSql}
               AND (@attention::boolean IS NULL OR {RunSqlConstants.NeedsAttention} = @attention::boolean)) c
-        WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         """;
 
-    private static string PostSourceRunPage(bool ranged) => $"""
+    private static string ContentSourceRunPage(bool ranged) => $"""
         SELECT r.*
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
@@ -40,19 +40,19 @@ internal static class PostgresRunRepository
               AND (@queued::timestamptz IS NULL OR (queued_at, id) < (@queued::timestamptz, @after::uuid))
             ORDER BY queued_at DESC, id DESC
             LIMIT @take) r
-        WHERE p.post_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
+        WHERE p.content_source_id = @source AND (@pipeline::uuid IS NULL OR p.id = @pipeline::uuid)
         ORDER BY r.queued_at DESC, r.id DESC
         LIMIT @take
         """;
 
     /// <summary>Holds the source's runs counted per pipeline over the whole history; none counts zero.</summary>
-    internal static readonly string PostSourceRunCountsSql = $"""
+    internal static readonly string ContentSourceRunCountsSql = $"""
         SELECT p.id, c.total, c.attention
         FROM scfd.pipelines p
         CROSS JOIN LATERAL (
             SELECT count(*)::int AS total, (count(*) FILTER (WHERE {RunSqlConstants.NeedsAttention}))::int AS attention
             FROM scfd.runs WHERE pipeline_id = p.id) c
-        WHERE p.post_source_id = @source
+        WHERE p.content_source_id = @source
         ORDER BY p.id
         """;
 
@@ -87,25 +87,25 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Reads the source's runs counted per pipeline over the whole history.</summary>
-    internal static async Task<List<PostSourceRunPipelineCount>> ReadPostSourceCountsAsync(NpgsqlConnection connection, Guid postSourceId,
+    internal static async Task<List<ContentSourceRunPipelineCount>> ReadContentSourceCountsAsync(NpgsqlConnection connection, Guid contentSourceId,
         CancellationToken ct)
     {
-        var pipelines = new List<PostSourceRunPipelineCount>();
-        await using NpgsqlCommand command = connection.Command(null, PostSourceRunCountsSql, ("source", postSourceId));
+        var pipelines = new List<ContentSourceRunPipelineCount>();
+        await using NpgsqlCommand command = connection.Command(null, ContentSourceRunCountsSql, ("source", contentSourceId));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            pipelines.Add(new PostSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
+            pipelines.Add(new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
 
         return pipelines;
     }
 
     /// <summary>Reads one keyset page of a source's runs, optionally those finished in <c>[from, to)</c>.</summary>
-    internal static async Task<List<RunModel>> ReadPostSourcePageAsync(NpgsqlConnection connection, Guid postSourceId, PostSourceRunQuery query,
+    internal static async Task<List<RunModel>> ReadContentSourcePageAsync(NpgsqlConnection connection, Guid contentSourceId, ContentSourceRunQuery query,
         bool ranged, (DateTimeOffset QueuedAt, Guid Id)? after, int take, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
         var runs = new List<RunModel>(take);
-        await using NpgsqlCommand command = connection.Command(null, ranged ? PostSourceRunRangePageSql : PostSourceRunPageSql,
-            ("source", postSourceId), ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded),
+        await using NpgsqlCommand command = connection.Command(null, ranged ? ContentSourceRunRangePageSql : ContentSourceRunPageSql,
+            ("source", contentSourceId), ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded),
             ("queued", after?.QueuedAt), ("after", after?.Id), ("take", take), ("from", from), ("to", to));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -115,10 +115,10 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Counts a source's runs finished in <c>[from, to)</c> under the query's filters.</summary>
-    internal static async Task<int> CountPostSourceRangeAsync(NpgsqlConnection connection, Guid postSourceId, PostSourceRunQuery query,
+    internal static async Task<int> CountContentSourceRangeAsync(NpgsqlConnection connection, Guid contentSourceId, ContentSourceRunQuery query,
         DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
-        await using NpgsqlCommand command = connection.Command(null, PostSourceRunRangeCountSql, ("source", postSourceId),
+        await using NpgsqlCommand command = connection.Command(null, ContentSourceRunRangeCountSql, ("source", contentSourceId),
             ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded), ("from", from), ("to", to));
 
         return (int)(await command.ExecuteScalarAsync(ct))!;
@@ -129,11 +129,11 @@ internal static class PostgresRunRepository
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
     /// <summary>Reads whether the run belongs to a pipeline of the source.</summary>
-    internal static async Task<bool> IsRunOfPostSourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid postSourceId,
+    internal static async Task<bool> IsRunOfContentSourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid contentSourceId,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
-            "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.post_source_id=@source", ct,
-            ("run", runId), ("source", postSourceId)) is not null;
+            "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.content_source_id=@source", ct,
+            ("run", runId), ("source", contentSourceId)) is not null;
 
     /// <summary>Cancels an unfinished run, blocks its queued and running work and closes its open attempts.</summary>
     internal static async Task CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,

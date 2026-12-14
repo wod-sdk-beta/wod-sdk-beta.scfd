@@ -4,7 +4,7 @@ The `pipelines` host verb (`PipelinesVerb`): a platform job sets a host's readin
 and resumes a pipeline, sets a schedule's cadence or switch, sets the auto-off count, reads a pipeline's state and the host
 lanes' pauses and lifts a host's pause, from the deployed host with no operator token (`dotnet Scfd.Api.dll pipelines …`).
 
-- the verb forms of `PUT api/post-sources/{id}/reading`, `POST api/runs`, `POST api/runs/{id}/cancel`,
+- the verb forms of `PUT api/content-sources/{id}/reading`, `POST api/runs`, `POST api/runs/{id}/cancel`,
   `POST api/pipelines/{id}/pause`, `PUT api/pipelines/{id}`, `PUT api/pipelines/{id}/stages`, `GET api/pipelines/{id}`
   and `GET api/hosts`
 - `PostgresPipelineReportRepository` holds the read SQL of `active`, `hosts` and `show`'s last 24 hours (`scfd.runs`,
@@ -84,7 +84,7 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 - `pipelines pace --source <id|key> --ms <1000-60000>` sets the least gap between two requests to the source's host, which
   every source on that host shares
 - a source is named as `sources processing` names it
-- last line: `{"postSourceId","host","minDelayMs"}`
+- last line: `{"contentSourceId","host","minDelayMs"}`
 
 ## schedule
 

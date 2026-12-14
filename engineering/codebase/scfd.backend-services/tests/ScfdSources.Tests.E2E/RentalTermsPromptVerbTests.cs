@@ -83,7 +83,7 @@ public sealed class RentalTermsPromptVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
         var checks = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
@@ -141,7 +141,7 @@ public sealed class RentalTermsPromptVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
         await using var scope = host.Services.CreateAsyncScope();

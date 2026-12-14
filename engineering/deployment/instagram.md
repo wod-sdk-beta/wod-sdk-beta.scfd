@@ -39,7 +39,7 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
 
 ```json
 {
-  "postSourceId": "<instagram-source-id>",
+  "contentSourceId": "<instagram-source-id>",
   "name": "Instagram test publisher",
   "scope": { "url": "https://www.instagram.com/teplofest/", "isRestrictedToPath": false },
   "limits": { "maxItems": 1 },
@@ -69,7 +69,7 @@ using that field as a tenant access boundary.
 
 1. Verify the connection is ready and the test source/pipeline is unpaused. Leave schedules empty/disabled.
 2. Set Posts per run to one, then use Capture now, or `POST /api/runs` with the saved `pipelineId`.
-3. Inspect the run and `GET /api/post-sources/{postSourceId}/posts?limit=1`. Confirm a stored post has its publisher,
+3. Inspect the run and `GET /api/content-sources/{contentSourceId}/posts?limit=1`. Confirm a stored post has its publisher,
    permalink, caption, media and original publication time. A successful fixture or health check is not this test.
 4. Rerun only when testing deduplication; unchanged posts should keep their existing identity/revision.
 5. Pause the test pipeline when finished, or keep it available for explicit manual captures without enabling a schedule.

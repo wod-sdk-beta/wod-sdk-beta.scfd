@@ -16,7 +16,7 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_ShouldImplyAListingAndTheMostSpecificRealEstateNodeThatExists()
     {
-        var sections = new OlxSourceAdapter().Sections(PostSource("www.olx.uz")).ToDictionary(section => section.Key!);
+        var sections = new OlxSourceAdapter().Sections(ContentSource("www.olx.uz")).ToDictionary(section => section.Key!);
 
         sections.Keys.Should().Equal("apartments-rent", "houses-rent", "daily-rent",
             "apartments-sale", "houses-sale", "commercial-rent", "commercial-sale");
@@ -35,8 +35,8 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_OfJoymeeAndBirBir_ShouldImplyTheSameListingAndApartmentsNodeAsOlxApartments()
     {
-        var joymee = new JoymeeSourceAdapter().Sections(PostSource("api.joymee.uz")).Should().ContainSingle().Subject;
-        var birbir = new BirBirSourceAdapter().Sections(PostSource("birbir.uz")).Should().ContainSingle().Subject;
+        var joymee = new JoymeeSourceAdapter().Sections(ContentSource("api.joymee.uz")).Should().ContainSingle().Subject;
+        var birbir = new BirBirSourceAdapter().Sections(ContentSource("birbir.uz")).Should().ContainSingle().Subject;
 
         joymee.Key.Should().Be("apartments-rent");
         joymee.ImpliedTags.Should().Be(new SectionImpliedTags("listing", "real-estate/apartments"));
@@ -47,15 +47,15 @@ public sealed class OlxSectionImpliedTagsTests
     [Fact]
     public void Sections_OfOtherReaders_ShouldImplyNothing_SoTheirPostsKeepTheModelPath()
     {
-        new AfishaSourceAdapter().Sections(PostSource("afisha.uz")).Should().OnlyContain(section => section.ImpliedTags == null);
+        new AfishaSourceAdapter().Sections(ContentSource("afisha.uz")).Should().OnlyContain(section => section.ImpliedTags == null);
     }
 
-    private static PostSourceModel PostSource(string handle) => new()
+    private static ContentSourceModel ContentSource(string handle) => new()
     {
-        PostPublisherId = Guid.CreateVersion7(),
+        ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
         RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

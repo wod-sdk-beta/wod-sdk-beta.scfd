@@ -71,7 +71,7 @@ never writes the post and never calls a model.
     sample: one gap counts ⅔, two ⅘, more approach 1
   - the prediction is the last start plus the period in calendar units (a year, six months, three months, a month),
     keeping the last run's length
-- Listings: the same post or the same `(post_source_id, external_key)` is an `update` on its listing; otherwise
+- Listings: the same post or the same `(content_source_id, external_key)` is an `update` on its listing; otherwise
   `ListingIdentity` scores item identity against the container's open listings of the same offer type and city (where
   both are known), most recently seen first, the same author (a hash of the post's author url, handle or name on its
   source) adding 0.2.

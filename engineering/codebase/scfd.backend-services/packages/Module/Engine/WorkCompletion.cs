@@ -74,7 +74,7 @@ internal sealed class WorkCompletion(
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
             {
-                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.PostSourceId,
+                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.ContentSourceId,
                     claim.Item.RunId, capture, envelope, ct);
 
                 if (saved is Result<CaptureSaveResult>.Failure failure)
@@ -104,7 +104,7 @@ internal sealed class WorkCompletion(
                 if (result.OutcomeType == FetchOutcomeType.Gone && (claim.Item.Payload is null || claim.Frozen.Type == WorkType.PostFollowUpCapture))
                     continue;
 
-                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.PostSourceId,
+                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContentSourceId,
                     observation, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)

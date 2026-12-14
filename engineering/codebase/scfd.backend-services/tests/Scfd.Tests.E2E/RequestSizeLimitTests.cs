@@ -29,13 +29,13 @@ public sealed class KestrelApiFixture : IAsyncLifetime
 [Collection(ScfdApiCollection.Name)]
 public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFixture<KestrelApiFixture>
 {
-    private const string PostSource = "00000000-0000-0000-0000-000000000001";
+    private const string ContentSource = "00000000-0000-0000-0000-000000000001";
     private const int QueryLimit = 16_384;
     private const int ListingLimit = 131_072;
 
     [Theory]
-    [InlineData("/api/post-sources/" + PostSource + "/posts/query", QueryLimit)]
-    [InlineData("/api/post-sources/" + PostSource + "/processed/query", QueryLimit)]
+    [InlineData("/api/content-sources/" + ContentSource + "/posts/query", QueryLimit)]
+    [InlineData("/api/content-sources/" + ContentSource + "/processed/query", QueryLimit)]
     [InlineData("/api/marketplace/olx/searches/rentals/listings", ListingLimit)]
     public async Task Post_ShouldRefuseTheBody_WhenItIsOneByteOverTheLimit(string path, int limit)
     {
@@ -48,8 +48,8 @@ public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFix
     }
 
     [Theory]
-    [InlineData("/api/post-sources/" + PostSource + "/posts/query", QueryLimit, HttpStatusCode.NotFound)]
-    [InlineData("/api/post-sources/" + PostSource + "/processed/query", QueryLimit, HttpStatusCode.NotFound)]
+    [InlineData("/api/content-sources/" + ContentSource + "/posts/query", QueryLimit, HttpStatusCode.NotFound)]
+    [InlineData("/api/content-sources/" + ContentSource + "/processed/query", QueryLimit, HttpStatusCode.NotFound)]
     [InlineData("/api/marketplace/olx/searches/rentals/listings", ListingLimit, HttpStatusCode.BadRequest)]
     public async Task Post_ShouldReachTheAction_WhenTheBodyIsExactlyAtTheLimit(string path, int limit, HttpStatusCode usual)
     {

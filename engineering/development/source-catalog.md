@@ -7,7 +7,7 @@ registry, the marketplace sites); the instance's own database records which of t
 Sources page lists only turned-on sources, and Available lists the rest. Turning a source off disables it on that
 instance: its rows, posts, captures, runs and settings stay, and it can be turned on again.
 
-Code: the seam `IPostSourceCatalog` in `packages/Abstractions/Sources/`; the record, the gate fragment and the broker in
+Code: the seam `IContentSourceCatalog` in `packages/Abstractions/Sources/`; the record, the gate fragment and the broker in
 `packages/Module/Catalog/` (lead doc `catalog.md`); the routes in `packages/Hosting/Sources/`; the catalogs in
 `sources/Module/Ocharo/` and `sources/Module/Marketplace/`; the `sources catalog` verb in
 `service/Scfd.Api/Sources/`. Developer, 2026-11-21: "instance itself will be able to configure which sources
@@ -22,13 +22,13 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
 
 | Catalog | Registered set | Lives in |
 |---|---|---|
-| Ocharo | publisher `afisha`, channel type `Web` | `OcharoRegisteredSources.Current` (`sources/Module/Ocharo/`), read through `OcharoPostSourceRegistry.RegisteredRoutes` |
+| Ocharo | publisher `afisha`, channel type `Web` | `OcharoRegisteredSources.Current` (`sources/Module/Ocharo/`), read through `OcharoContentSourceRegistry.RegisteredRoutes` |
 | Marketplace | site `olx_uz` | `MarketplaceRegisteredSites.Current` (`sources/Module/Marketplace/`) |
 
-- Each catalog (entries, find, set-up) and each provisioner (setup) reads only its registered set. `OcharoPostSourceRegistry.Routes`
+- Each catalog (entries, find, set-up) and each provisioner (setup) reads only its registered set. `OcharoContentSourceRegistry.Routes`
   and `MarketplaceProfiles` keep declaring every route and site, so the registry data checks and the reader, pipeline and
   registry-rule tests still cover them all.
-- To register a source again: add its broker in `AddOcharoEventPostSources` or `AddScfdListingPostSources`
+- To register a source again: add its broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources`
   (`services.AddScfdWebBroker<...>()`), and add its publisher ID (and channel type) or site key to the set. Nothing else changes.
 - A host that composes another set registers an `OcharoRegisteredSources` or `MarketplaceRegisteredSites` singleton, as the host
   tests do; the deployed host registers none and gets `Current`. The registration extensions perform no I/O.
@@ -39,7 +39,7 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
 
 | Catalog | Entry | Key | 2026-11-21 |
 |---|---|---|---|
-| Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{postPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
+| Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{contentPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
 | Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx_uz` | 4 entries (BirBir's import and collection sites share `birbir_uz`) |
 
 The 2026-11-21 counts are history: since 2026-12-09 only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`)
@@ -61,7 +61,7 @@ are offered.
   with nothing left out, in the integration tier a host with every source's provisioners.
 - A marketplace import for a site whose entry is turned off is refused with `source-turned-off` and writes no capture,
   post or link; turning the entry on lets the same import through.
-- A source row links to its entry through `scfd.post_sources.catalog_key`. A source with no key (one declared outside a
+- A source row links to its entry through `scfd.content_source_settings.catalog_key`. A source with no key (one declared outside a
   catalog entry) stays outside the
   catalog and is listed and run as before.
 
@@ -71,27 +71,27 @@ Developer, 2026-11-25: every source has a publisher, a lone source included.
 
 A **post publisher** is the organization or brand that publishes the material SCFD collects. A **post source** is a
 site, channel, or feed from which SCFD collects that material. OLX is the publisher with the registry key `olx_uz`.
-`www.olx.uz` is a source. The publisher row has a UUID `id` that sources reference through `post_publisher_id`.
+`www.olx.uz` is a source. The publisher row has a UUID `id` that sources reference through `content_publisher_id`.
 
-- **Rule.** Every source belongs to a post publisher (`scfd.post_sources.post_publisher_id` is NOT NULL). A publisher's
+- **Rule.** Every source belongs to a post publisher (`scfd.content_source_settings.content_publisher_id` is NOT NULL). A publisher's
   lone source still has one, named after the publisher's brand (`OLX`, `BirBir`, `Joymee`, `Domtut`).
 - **Why.** The console's trail, the source header and the Sources list are built on `publisher > source`.
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
   (`ocharo-event-sources.json` supplies the name and description). A marketplace profile's search names its
-  `MarketplaceSite`, and the site's `PostPublisher` and `Description` are the publisher of the source it sets up and what it says it is. A new registry channel or
+  `MarketplaceSite`, and the site's `ContentPublisher` and `Description` are the publisher of the source it sets up and what it says it is. A new registry channel or
   site declares its publisher in the same record; setup declares the publisher and then the source under it. An
   existing source keeps its publisher, as it keeps its name.
 - **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
-  publisher at all"). `PostSourceRegistration.Spec`'s `ContentPublisherKey` is required: the Module-internal declare
-  (`IPostSourceDeclarations.DeclarePostSourceAsync`) fails with a validation error when none is named and with not found
+  publisher at all"). `ContentSourceRegistration.Spec`'s `ContentPublisherKey` is required: the Module-internal declare
+  (`IContentSourceDeclarations.DeclareContentSourceAsync`) fails with a validation error when none is named and with not found
   when that publisher is not declared, and no publisher is derived from a URL. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
 - **Key.** The publisher's logical registry identity, an organization's `OrganizationKey`. The registry supplies up to
   `OrganizationKey.MaxLength` (64) characters in lowercase snake_case. SCFD validates the supplied key. Publisher keys are unique across the SCFD database.
 - **Name.** The publisher's display label. The current database also enforces case-insensitive name uniqueness.
-- **Enforced** by `OcharoPostPublisherRuleTests` and `MarketplacePostPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
+- **Enforced** by `OcharoContentPublisherRuleTests` and `MarketplaceContentPublisherRuleTests` in `ScfdAdapters.Tests.Unit`: they
   load every registry route, preset seed and marketplace profile, run setup against the fake registry and fail naming a
   source filed under no known publisher.
 - **`Other`.** The console's `Other` bucket is only a safety net for a source whose publisher the list does not return.
@@ -100,7 +100,7 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 
 A registry groups each source under its owning publisher. `ContentSourceSpec` carries, in order, the source's `Key`,
 `ContentPublisherKey`, `Name`, `Type`, `Url` and `ReadMethod`. The host resolves the publisher's UUID and puts it in
-`PostSourceRegistration` along with the declaration and host policy.
+`ContentSourceRegistration` along with the declaration and host policy.
 
 | Field | Holds |
 |---|---|
@@ -135,7 +135,7 @@ it does not look at the read method. So Uybor and Joymee state `Api`, the other 
 site states `Sitemap`, Telegram states `Page` (the public `t.me/s` preview) and Instagram states `Api` (Business
 Discovery).
 
-In SCFD, `scfd.post_sources.id` is the source's UUID and `post_publisher_id` is required. The stored source carries the
+In SCFD, `scfd.content_source_settings.id` is the source's UUID and `content_publisher_id` is required. The stored source carries the
 spec's fields: `key` (unique), `name` (required), `type`, `url` (the canonical absolute URI) and `read_method`. The unique
 `(type, url)` pair identifies the address across the host, so two sources cannot read the same address. The EF mapping
 widths come from `ContentSourceConstants` and `ContentSourceKey.MaxLength`, which the spec validator and the entity share. SCFD's own wire models keep the keys as plain strings; the typed keys end at the ECA boundary.
@@ -145,7 +145,7 @@ absolute http or https, no fragment, the string equals its `AbsoluteUri`, at mos
 `https://t.me/{channel}` with a lowercase 4-32 `[a-z0-9_]` channel; Instagram exactly `https://www.instagram.com/{account}/`)
 and validates the supplied name and host settings before writing. It stages the source and its passive sections in one unit of work. A repeated key produces a conflict
 that names the key, and a repeated type and URL produces a conflict that names the address.
-`PostSourceModel` carries the registered source and its host state to SCFD clients.
+`ContentSourceModel` carries the registered source and its host state to SCFD clients.
 
 An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
 until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").
@@ -165,14 +165,14 @@ page while reading it.
 
 ![Current publisher registration flow from registry setup to the source's publisher reference](../architecture/flows/publisher-registration.png)
 
-- The setup paths and declaration contract. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoPostSourceProvisioner.cs) ·
+- The setup paths and declaration contract. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoContentSourceProvisioner.cs) ·
   [Marketplace setup](../codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProvisioner.cs) ·
   [ContentPublisherSpec](../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/ContentPublishers/Models/ContentPublisherSpec.cs)
 - The host registration and field checks. [AddScfd](../codebase/scfd.backend-services/packages/Module/ScfdModuleServiceCollectionExtensions.cs) ·
-  [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IPostPublisherDeclarations.cs) ·
+  [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IContentPublisherDeclarations.cs) ·
   [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
   [Registration rules](../codebase/scfd.backend-services/packages/Module/Registration/RegistrationRules.cs)
-- The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/PostPublishers/PostgresPostPublisherRepository.cs) ·
+- The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/PostgresContentPublisherRepository.cs) ·
   [Name index](../codebase/scfd.backend-services/packages/Module/Migrations/042-drop-containers/Apply.sql) ·
   [Key index](../codebase/scfd.backend-services/packages/Module/Migrations/050-post-publisher-key/Apply.sql)
 
@@ -194,8 +194,8 @@ page while reading it.
 
 ### Publisher registry sync design
 
-Today, both provisioners create missing publishers through `IPostSourceDeclarations`, which inherits the
-publisher operation from `IPostPublisherDeclarations`. Tests resolve the publisher-only interface directly.
+Today, both provisioners create missing publishers through `IContentSourceDeclarations`, which inherits the
+publisher operation from `IContentPublisherDeclarations`. Tests resolve the publisher-only interface directly.
 When host sync owns publisher writes, provisioners can look up the saved publisher and the publisher declaration
 interface can be retired.
 
@@ -224,7 +224,7 @@ the `FileContentSpec` to FSS and assigns the returned file's GUID to `ContentPub
 Use the publisher key and content fingerprint for the upload's idempotency key so retries
 return the same file. Today the field is nullable and the publisher insert omits it. Before making the column required,
 decide how SCFD hosts with FSS disabled can serve the registry-supplied assets.
-[Publisher repository](../codebase/scfd.backend-services/packages/Module/PostPublishers/PostgresPostPublisherRepository.cs)
+[Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/PostgresContentPublisherRepository.cs)
 
 Files currently delivers uploaded SVG originals as attachments. The logo delivery work covers serving verified
 static SVG originals by URL so consumers can display them as images at any size.
@@ -243,7 +243,7 @@ Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint re
 
 - `scfd.catalog_sources`: `key text primary key`, `is_turned_on boolean not null`, `updated_at timestamptz not null`,
   `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing` or `unregistered`)
-- `scfd.post_sources.catalog_key text null`, indexed
+- `scfd.content_source_settings.catalog_key text null`, indexed
 - the rollback drops both
 
 The record belongs to the instance, not to a tenant: Haven's instance and Ocharo's `harvest-dev` each keep
@@ -261,9 +261,9 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
 | AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostgresPostTagsRepository.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
-| Image copies | the source-asset worker (`PostgresPostSourceAssetRepository`) | leaves its queued copies queued and unfetched |
+| Image copies | the source-asset worker (`PostgresContentSourceAssetRepository`) | leaves its queued copies queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
-| Section staging at boot | `ReconcileScfdPostSourceSectionsAsync` | is skipped |
+| Section staging at boot | `ReconcileScfdContentSourceSectionsAsync` | is skipped |
 
 - Turning off takes the scheduler lock the master pause takes; a step already in flight may finish.
 - Turning on again resumes the source as it was: neither switch changes its pause, schedules, sections or
@@ -286,7 +286,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 ## Who switches
 
 - Platform operators only: `Scfd:Console:OperatorSubjectIds`, the operator API key and operator service clients.
-  The switch needs the `ManagePostSources` policy; the catalog read needs the operator too, since it lists the whole
+  The switch needs the `ManageContentSources` policy; the catalog read needs the operator too, since it lists the whole
   registry, not one tenant's sources.
 - A tenant caller sees neither the catalog nor Available; its Sources page leaves off sources out as well.
 
@@ -294,11 +294,11 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 | Route | Policy | Does |
 |---|---|---|
-| `GET api/post-sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
-| `PUT api/post-sources/catalog/{key}` `{ "isTurnedOn": true }` | `ManagePostSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
-| `PUT api/post-sources/catalog/{key}` `{ "isTurnedOn": false }` | `ManagePostSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
-| `GET api/post-sources/overview` | as before | leaves off sources out |
-| `GET api/post-sources`, `GET api/post-sources/{id}` | as before | carry `catalogKey` and `isTurnedOn`; an off source still answers, so its page opens from Available |
+| `GET api/content-sources/catalog` | operator | lists every entry: key, catalog, name, hosts, channel count, state, changed at and by, and the sources it set up (id, name) |
+| `PUT api/content-sources/catalog/{key}` `{ "isTurnedOn": true }` | `ManageContentSources` | turns the entry on; a `new` entry is [set up first](#setting-up-on-turn-on) |
+| `PUT api/content-sources/catalog/{key}` `{ "isTurnedOn": false }` | `ManageContentSources` | turns the entry off; a `new` entry gets an off record and nothing is set up |
+| `GET api/content-sources/overview` | as before | leaves off sources out |
+| `GET api/content-sources`, `GET api/content-sources/{id}` | as before | carry `catalogKey` and `isTurnedOn`; an off source still answers, so its page opens from Available |
 
 - An unknown key answers 404. A set-up that fails answers 409 with its reason, and the record stays as it was.
 - The verb `sources catalog [--state new|on|off]`, `sources catalog on <key>` and `sources catalog off <key>` does the
@@ -320,7 +320,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 - A bulk setup (`ocharo setup` with no `--publisher`, `marketplace setup --profile`) skips an `off` entry and lists it under
   `skipped`, so it never turns an operator's deliberate off back on.
 - `ocharo setup --publisher <id>` names the entry, so it turns that publisher on even when it was off.
-- `POST api/ocharo/post-sources/setup` and `POST api/marketplace/{profile}/setup` follow the same rules.
+- `POST api/ocharo/content-sources/setup` and `POST api/marketplace/{profile}/setup` follow the same rules.
 
 ## Console
 
@@ -343,6 +343,6 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Stored source lookup
 
-- `IPostSourceCatalog` finds the stored sources of its entries by key, else by type and address
+- `IContentSourceCatalog` finds the stored sources of its entries by key, else by type and address
 - the marketplace catalog finds a site's source by its source key, else by host, read method and mode
 - the Ocharo catalog finds a source by key, address or shared site host

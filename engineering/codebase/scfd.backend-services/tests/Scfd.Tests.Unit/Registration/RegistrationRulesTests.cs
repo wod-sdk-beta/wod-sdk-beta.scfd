@@ -41,7 +41,7 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void CanonicalScopeKey_ShouldBeTheWholePostSourceKey_WhenTheScopeIsEmpty()
+    public void CanonicalScopeKey_ShouldBeTheWholeContentSourceKey_WhenTheScopeIsEmpty()
     {
         RegistrationRules.CanonicalScopeKey(null).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
         RegistrationRules.CanonicalScopeKey(new PipelineScope()).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
@@ -156,7 +156,7 @@ public sealed class RegistrationRulesTests
     {
         var declaration = new PipelineDeclaration
         {
-            PostSourceId = Guid.NewGuid(),
+            ContentSourceId = Guid.NewGuid(),
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 0 31 4 *", TimeZone = "UTC" }],
         };
 
@@ -171,7 +171,7 @@ public sealed class RegistrationRulesTests
             [new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual,
                 Stage = new() { BatchSize = 1, CatalogUrl = "https://catalog.example.test/alternate" } }]);
 
-        (error?.Message).Should().Be("Discovery entry points come from the post source catalog.");
+        (error?.Message).Should().Be("Discovery entry points come from the content source catalog.");
     }
 
     [Theory]
@@ -397,12 +397,12 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void PublisherNotDeclared_ShouldNameThePostSourceTheRuleAndTheKey()
+    public void PublisherNotDeclared_ShouldNameTheContentSourceTheRuleAndTheKey()
     {
         var error = RegistrationRules.PublisherNotDeclared("anons_telegram", "anons");
 
         error.Type.Should().Be(AppErrorType.NotFound);
-        error.Message.Should().Contain("post source 'anons_telegram'").And.Contain("'publisher-naming'").And.Contain("the key 'anons'");
+        error.Message.Should().Contain("content source 'anons_telegram'").And.Contain("'publisher-naming'").And.Contain("the key 'anons'");
     }
 
     [Fact]

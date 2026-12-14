@@ -64,14 +64,14 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
-    /// <param name="key">The declared post source's key.</param>
-    /// <param name="postPublisherKey">The key no publisher holds.</param>
-    public static AppError PublisherNotDeclared(string key, string postPublisherKey) =>
+    /// <param name="key">The declared content source's key.</param>
+    /// <param name="contentPublisherKey">The key no publisher holds.</param>
+    public static AppError PublisherNotDeclared(string key, string contentPublisherKey) =>
         AppErrorFactory.NotFound(BreaksRule(key, PublisherNamingRule,
-            $"No publisher declared in code has the key '{postPublisherKey}'."));
+            $"No publisher declared in code has the key '{contentPublisherKey}'."));
 
     private static string BreaksRule(string sourceKey, string rule, string reason) =>
-        $"The post source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
+        $"The content source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
 
     /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
@@ -103,7 +103,7 @@ internal static partial class RegistrationRules
             if (schedule.Stage is { } stage)
             {
                 if (stage.CatalogUrl is not null)
-                    return RegistrationErrors.Invalid("Discovery entry points come from the post source catalog.");
+                    return RegistrationErrors.Invalid("Discovery entry points come from the content source catalog.");
                 if (schedule.Type == WorkType.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
                     return RegistrationErrors.Invalid($"The Post FollowUp Capture batch size must be 1–{PipelineConstants.MaxPostFollowUpCaptureBatch}.");
                 if (schedule.Type == WorkType.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)

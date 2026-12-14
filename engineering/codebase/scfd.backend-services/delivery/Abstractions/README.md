@@ -7,7 +7,7 @@ nothing yet and holds no SCFD engine type; a Delivery package may reference only
 |---|---|
 | `Posts.Constants` | `PostQueryConstants` — `DefaultPostsLimit` and `MaxPostsLimit`, the page size a post query returns and may return, and `OverviewDays`, the UTC days a post overview counts new posts over |
 
-Sources do not define how much a query returns: the limits belong to the query, so they live here and not in the post source
+Sources do not define how much a query returns: the limits belong to the query, so they live here and not in the content source
 constants.
 
 ```bash

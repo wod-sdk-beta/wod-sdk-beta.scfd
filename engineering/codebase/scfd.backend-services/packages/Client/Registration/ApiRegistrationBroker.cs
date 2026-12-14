@@ -5,8 +5,8 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -46,16 +46,16 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<ApiKeyModel>(HttpMethod.Delete, $"{TenantKeys(tenantId)}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default) =>
-        SendAsync<PostSourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.PostSources}/{postSourceId}", null, cancellationToken);
+    public Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
+        SendAsync<ContentSourceModel>(HttpMethod.Get, $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<PostSourceModel>>(HttpMethod.Get, RegistrationRouteConstants.PostSources, null, cancellationToken);
+    public Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<ContentSourceModel>>(HttpMethod.Get, RegistrationRouteConstants.ContentSources, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<PostPublisherModel>>(HttpMethod.Get, PostSourceRouteConstants.PostPublishers, null, cancellationToken);
+    public Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<ContentPublisherModel>>(HttpMethod.Get, ContentSourceRouteConstants.ContentPublishers, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default) =>

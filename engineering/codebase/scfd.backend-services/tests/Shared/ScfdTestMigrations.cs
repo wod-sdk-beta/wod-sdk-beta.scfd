@@ -95,6 +95,7 @@ public static class ScfdTestMigrations
         "087-content-source-category-member-identity",
         "088-entity-updates",
         "089-content-sources",
+        "090-content-source-rename",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
@@ -106,7 +107,7 @@ public static class ScfdTestMigrations
         "scfd.pipelines", "scfd.post_links", "scfd.content_publishers", "scfd.post_texts",
         "scfd.posts", "scfd.post_duplicates", "scfd.post_merges", "scfd.post_keep_apart",
         "scfd.search_snapshots", "scfd.search_matches", "scfd.post_revisions", "scfd.retention_policies",
-        "scfd.runs", "scfd.schedules", "scfd.source_assets", "scfd.post_sources",
+        "scfd.runs", "scfd.schedules", "scfd.source_assets", "scfd.content_source_settings",
         "scfd.subscription_event", "scfd.subscriptions", "scfd.tenants", "scfd.resource_usage",
         "scfd.work_item", "scfd.discoveries", "scfd.discovery_scopes", "scfd.catalog_pages",
         "scfd.processing_results", "scfd.step_attempts", "scfd.taxonomy_nodes", "scfd.post_tags",

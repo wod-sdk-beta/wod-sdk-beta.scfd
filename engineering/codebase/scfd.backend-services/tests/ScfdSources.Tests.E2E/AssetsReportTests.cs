@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace ScfdSources.Tests.E2E;
 
 /// <summary>The copier records attempt outcomes and copy sizes; <c>assets report</c> reads only counts.</summary>
-public sealed partial class PostSourceAssetsTests
+public sealed partial class ContentSourceAssetsTests
 {
     private const string SellerPhone = "+998901234567";
     private const string SellerEmail = "seller@example.test";
@@ -21,7 +21,7 @@ public sealed partial class PostSourceAssetsTests
     public async Task A_successful_copy_records_copied_the_bytes_uploaded_and_when_it_finished()
     {
         await using var fixture = await Fixture.CreateAsync();
-        var lane = await fixture.PostSourceAsync("site", "web.example.test", "ownFetch");
+        var lane = await fixture.ContentSourceAsync("site", "web.example.test", "ownFetch");
         await fixture.CaptureAsync(lane, "https://web.example.test/post.png");
         await fixture.QueueAssetsAsync();
 
@@ -39,7 +39,7 @@ public sealed partial class PostSourceAssetsTests
     public async Task A_failed_attempt_records_why_it_did_not_copy_and_keeps_the_wait_it_always_had()
     {
         await using var fixture = await Fixture.CreateAsync();
-        var lane = await fixture.PostSourceAsync("site", "web.example.test", "ownFetch");
+        var lane = await fixture.ContentSourceAsync("site", "web.example.test", "ownFetch");
 
         // outcome|bytes|copied|minutes until the next attempt
         (await AttemptAsync(fixture, await JobAsync(fixture, lane, "https://other.example.test/a.png"))).Should().Be("rejected|-|false|10080");
@@ -70,11 +70,11 @@ public sealed partial class PostSourceAssetsTests
     public async Task Assets_report_counts_copies_by_state_outcome_and_bytes_and_live_posts_by_contact_and_prints_no_row_data()
     {
         await using var fixture = await Fixture.CreateAsync();
-        var shop = await fixture.PostSourceAsync("site", "shop.example.test", "ownFetch");
-        var otherLane = shop with { PostSource = await fixture.DeclarePostSourceAsync("site", "other.example.test", "ownFetch") };
-        var quiet = await fixture.PostSourceAsync("site", "quiet.example.test", "ownFetch");
-        var empty = await fixture.PostSourceAsync("site", "empty.example.test", "ownFetch");
-        var paused = await fixture.PostSourceAsync("site", "paused.example.test", "ownFetch");
+        var shop = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
+        var otherLane = shop with { ContentSource = await fixture.DeclareContentSourceAsync("site", "other.example.test", "ownFetch") };
+        var quiet = await fixture.ContentSourceAsync("site", "quiet.example.test", "ownFetch");
+        var empty = await fixture.ContentSourceAsync("site", "empty.example.test", "ownFetch");
+        var paused = await fixture.ContentSourceAsync("site", "paused.example.test", "ownFetch");
         // every value the report must not print: contacts, origin URLs, file ids (hyphenated or not), post URLs
         var leaks = new List<string> { SellerPhone, SellerPhone[1..], SellerEmail, SellerHandle, "https://", "instagram" };
 
@@ -92,9 +92,9 @@ public sealed partial class PostSourceAssetsTests
         await fixture.ExecuteAsync($"UPDATE scfd.posts SET merged_into='{first}' WHERE id='{merged}'");
         await fixture.ExecuteAsync($"UPDATE scfd.post_links SET retired_at=now(),retired_reason='moved' WHERE post_id='{retired}'");
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
-            SELECT gen_random_uuid(),'{otherLane.PostSource}',post_id,'second-link',url || '/second',url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability
-            FROM scfd.post_links WHERE post_source_id='{shop.PostSource}' AND post_id='{shared}'
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),'{otherLane.ContentSource}',post_id,'second-link',url || '/second',url_key,origin_key,role_type,state_since,first_seen_at,last_updated_at,check_capability
+            FROM scfd.post_links WHERE content_source_id='{shop.ContentSource}' AND post_id='{shared}'
             """);
         await PostAsync(fixture, otherLane, ("phone", SellerPhone));
         await PostAsync(fixture, otherLane);
@@ -116,7 +116,7 @@ public sealed partial class PostSourceAssetsTests
         await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", "now() - interval '1 minute'");
         await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", "now() - interval '1 minute'");
         leaks.Add(await SeedCopyAsync(fixture, paused, "image", "https://paused.example.test/img/1.png", 100, "copied"));
-        await fixture.ExecuteAsync($"UPDATE scfd.post_sources SET status='paused' WHERE id='{paused.PostSource}'");
+        await fixture.ExecuteAsync($"UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id='{paused.ContentSource}'");
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM scfd.source_assets")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(url, ',') FROM scfd.post_links")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(file_id::text, ',') FROM scfd.source_assets")).Split(',').Select(id => id.Replace("-", "")));
@@ -132,43 +132,43 @@ public sealed partial class PostSourceAssetsTests
         using var document = JsonDocument.Parse(report.Output);
         var root = document.RootElement;
         DateTimeOffset.Parse(root.GetProperty("generatedAt").GetString()!).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
+        root.GetProperty("contentSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
             .Should().Equal("other_example_test_source", "quiet_example_test_source", "shop_example_test_source");
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("type").GetString()).Should().OnlyContain(type => type == "other");
+        root.GetProperty("contentSources").EnumerateArray().Select(source => source.GetProperty("type").GetString()).Should().OnlyContain(type => type == "other");
 
-        var shopReport = PostSourceOf(root, shop.PostSource);
+        var shopReport = ContentSourceOf(root, shop.ContentSource);
         shopReport.GetProperty("key").GetString().Should().Be("shop_example_test_source");
         Same(shopReport.GetProperty("images"), """{"jobs":7,"copied":4,"due":2,"deferred":1,"byOutcome":{"copied":3,"fetch_gone":1,"too_large":1,"unrecorded":2}}""");
         Same(shopReport.GetProperty("bytes"), """{"sized":3,"unsized":1,"total":6000,"min":1000,"median":2000,"max":3000}""");
         Same(shopReport.GetProperty("favicon"), """{"isCopied":true}""");
         Same(shopReport.GetProperty("posts"), """{"total":6,"withContact":5,"withPhone":3,"withEmail":2}""");
-        var otherReport = PostSourceOf(root, otherLane.PostSource);
+        var otherReport = ContentSourceOf(root, otherLane.ContentSource);
         Same(otherReport.GetProperty("images"), """{"jobs":2,"copied":1,"due":1,"deferred":0,"byOutcome":{"copied":1,"files_declined":1}}""");
         Same(otherReport.GetProperty("bytes"), """{"sized":1,"unsized":0,"total":500,"min":500,"median":500,"max":500}""");
         Same(otherReport.GetProperty("favicon"), """{"isCopied":false}""");
         Same(otherReport.GetProperty("posts"), """{"total":3,"withContact":2,"withPhone":2,"withEmail":0}""");
-        var quietReport = PostSourceOf(root, quiet.PostSource);
+        var quietReport = ContentSourceOf(root, quiet.ContentSource);
         Same(quietReport.GetProperty("images"), """{"jobs":0,"copied":0,"due":0,"deferred":0,"byOutcome":{}}""");
         Same(quietReport.GetProperty("bytes"), """{"sized":0,"unsized":0,"total":null,"min":null,"median":null,"max":null}""");
         Same(quietReport.GetProperty("favicon"), """{"isCopied":null}""");
         Same(quietReport.GetProperty("posts"), """{"total":1,"withContact":0,"withPhone":0,"withEmail":0}""");
-        root.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("postSourceId").GetString())
-            .Should().NotContain(new[] { empty.PostSource, paused.PostSource }, "a source with no job and no post, and a paused one, are not listed");
+        root.GetProperty("contentSources").EnumerateArray().Select(source => source.GetProperty("contentSourceId").GetString())
+            .Should().NotContain(new[] { empty.ContentSource, paused.ContentSource }, "a source with no job and no post, and a paused one, are not listed");
 
         var totals = root.GetProperty("totals");
-        totals.GetProperty("postSources").GetInt32().Should().Be(3);
+        totals.GetProperty("contentSources").GetInt32().Should().Be(3);
         Same(totals.GetProperty("images"), """{"jobs":9,"copied":5,"due":3,"deferred":1,"byOutcome":{"copied":4,"fetch_gone":1,"files_declined":1,"too_large":1,"unrecorded":2}}""");
         Same(totals.GetProperty("bytes"), """{"sized":4,"unsized":1,"total":6500,"min":500,"median":1000,"max":3000}""");
         Same(totals.GetProperty("posts"), """{"total":9,"withContact":6,"withPhone":4,"withEmail":2}""");
 
-        var limited = await ReportAsync(fixture, "report", "--sources", $"{otherLane.PostSource},{quiet.PostSource},{Guid.NewGuid()}");
+        var limited = await ReportAsync(fixture, "report", "--sources", $"{otherLane.ContentSource},{quiet.ContentSource},{Guid.NewGuid()}");
 
         limited.Exit.Should().Be(0, limited.Error);
         using var limitedDocument = JsonDocument.Parse(limited.Output);
-        limitedDocument.RootElement.GetProperty("postSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
+        limitedDocument.RootElement.GetProperty("contentSources").EnumerateArray().Select(source => source.GetProperty("key").GetString())
             .Should().Equal("other_example_test_source", "quiet_example_test_source");
         Same(limitedDocument.RootElement.GetProperty("totals"), """
-            {"postSources":2,"images":{"jobs":2,"copied":1,"due":1,"deferred":0,"byOutcome":{"copied":1,"files_declined":1}},
+            {"contentSources":2,"images":{"jobs":2,"copied":1,"due":1,"deferred":0,"byOutcome":{"copied":1,"files_declined":1}},
              "bytes":{"sized":1,"unsized":0,"total":500,"min":500,"median":500,"max":500},
              "posts":{"total":4,"withContact":2,"withPhone":2,"withEmail":0}}
             """);
@@ -206,17 +206,17 @@ public sealed partial class PostSourceAssetsTests
         $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
 
     /// <summary>Queues one image job by hand, for an attempt the claim query would not hand out.</summary>
-    private static async Task<PostSourceAsset> JobAsync(Fixture fixture, Lane lane, string url)
+    private static async Task<ContentSourceAsset> JobAsync(Fixture fixture, Lane lane, string url)
     {
         Guid id = Guid.NewGuid();
-        await fixture.ExecuteAsync($"INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url) VALUES('{id}','{lane.PostSource}','image','{url}')");
+        await fixture.ExecuteAsync($"INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url) VALUES('{id}','{lane.ContentSource}','image','{url}')");
 
-        return new PostSourceAsset(id, Guid.Parse(lane.PostSource), false, url, "web.example.test", false);
+        return new ContentSourceAsset(id, Guid.Parse(lane.ContentSource), false, url, "web.example.test", false);
     }
 
     /// <summary>Runs one attempt against a fetch and a Files that the arguments configure.</summary>
     /// <returns>The job's record as <c>outcome|bytes|copied|minutes until the next attempt</c>.</returns>
-    private static async Task<string> AttemptAsync(Fixture fixture, PostSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
+    private static async Task<string> AttemptAsync(Fixture fixture, ContentSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
     {
         fixture.Fetcher.OutcomeType = FetchOutcomeType.Ok;
         fixture.Fetcher.ContentType = "image/png";
@@ -239,8 +239,8 @@ public sealed partial class PostSourceAssetsTests
         Guid file = Guid.NewGuid();
         string size = bytes?.ToString() ?? "NULL", recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
-            VALUES(gen_random_uuid(),'{lane.PostSource}','{kind}','{url}','{file}',{size},{recorded},{finished})
+            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,file_id,bytes,outcome,finished_at)
+            VALUES(gen_random_uuid(),'{lane.ContentSource}','{kind}','{url}','{file}',{size},{recorded},{finished})
             """);
 
         return file.ToString("D");
@@ -251,8 +251,8 @@ public sealed partial class PostSourceAssetsTests
     {
         string recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
-            INSERT INTO scfd.source_assets(id,post_source_id,kind,origin_url,retry_at,outcome,finished_at)
-            VALUES(gen_random_uuid(),'{lane.PostSource}','{kind}','{url}',{retry},{recorded},{finished})
+            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at,outcome,finished_at)
+            VALUES(gen_random_uuid(),'{lane.ContentSource}','{kind}','{url}',{retry},{recorded},{finished})
             """);
     }
 
@@ -262,7 +262,7 @@ public sealed partial class PostSourceAssetsTests
         string url = "https://www.instagram.com/p/" + Guid.NewGuid().ToString("N") + "/";
         await DataAsync(await fixture.Client.PostAsJsonAsync("/api/posts/captures", new
         {
-            postSourceId = lane.PostSource,
+            contentSourceId = lane.ContentSource,
             capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                 body = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
             envelope = new { schema = "wod.post.v1", type = "other", title = url, text = url,
@@ -270,7 +270,7 @@ public sealed partial class PostSourceAssetsTests
                 extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
         }));
 
-        return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM scfd.post_links WHERE post_source_id='{lane.PostSource}' AND external_key='{url}'"));
+        return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM scfd.post_links WHERE content_source_id='{lane.ContentSource}' AND external_key='{url}'"));
     }
 
     private static async Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments)
@@ -282,8 +282,8 @@ public sealed partial class PostSourceAssetsTests
         return (exit, output.ToString(), error.ToString());
     }
 
-    private static JsonElement PostSourceOf(JsonElement root, string postSourceId) =>
-        root.GetProperty("postSources").EnumerateArray().Single(source => source.GetProperty("postSourceId").GetString() == postSourceId);
+    private static JsonElement ContentSourceOf(JsonElement root, string contentSourceId) =>
+        root.GetProperty("contentSources").EnumerateArray().Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);
 
     private static void Same(JsonElement actual, string expected)
     {

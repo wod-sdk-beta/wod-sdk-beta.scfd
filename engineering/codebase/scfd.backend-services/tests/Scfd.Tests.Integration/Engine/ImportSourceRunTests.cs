@@ -26,7 +26,7 @@ public sealed class ImportSourceRunTests
     [InlineData(WorkType.Check)]
     public async Task ImportSource_ShouldRefuseAManualRun_AndQueueNothing(WorkType kind)
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
         using var scope = host.Services.CreateScope();
         var pipeline = await DeclareAsync(scope, "mstar.uz/import");
 
@@ -39,7 +39,7 @@ public sealed class ImportSourceRunTests
     [Fact]
     public async Task ImportSource_ShouldQueueNoScheduledRun_WhileTheCollectionSourceOfTheSameSiteDoes()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSources());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
         using var scope = host.Services.CreateScope();
         await DeclareAsync(scope, "mstar.uz/import", [Hourly]);
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -56,17 +56,17 @@ public sealed class ImportSourceRunTests
     {
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var host = site.Split('/')[0];
-        var spec = PostSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with
+        var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with
         {
             ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host),
             Key = new ContentSourceKey($"{host.Replace('.', '_')}_{(site.Contains('/') ? "import" : "collection")}"),
             Url = new Uri($"https://{site}{(site.Contains('/') ? "" : "/")}"),
         };
-        var source = EngineHost.Data(await registry.Declarer().DeclarePostSourceAsync(new() { Spec = spec }));
+        var source = EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(new() { Spec = spec }));
 
         return EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id, Name = "Fixture", Schedules = schedules ?? [],
+            ContentSourceId = source.Id, Name = "Fixture", Schedules = schedules ?? [],
         }));
     }
 }

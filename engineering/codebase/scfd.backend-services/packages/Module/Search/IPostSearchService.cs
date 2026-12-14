@@ -15,5 +15,5 @@ internal interface IPostSearchService
     Task<Result<PostSearchResult>> ReadSavedPageAsync(PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken);
 
     /// <summary>Lists every source of the pool that is on, not retired and not denied.</summary>
-    Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken);
+    Task<Result<PostSearchSources>> GetAllContentSources(CancellationToken cancellationToken);
 }

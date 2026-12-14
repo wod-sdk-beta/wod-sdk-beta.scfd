@@ -11,7 +11,7 @@
 |---|---|---|---|
 | `OrganizationKey` | an organization's key: a lowercase snake_case string of at most 64 characters, typed so no other key passes for it | `ContentPublisherSpec.Key`, `ContentSourceSpec.ContentPublisherKey` | `Value`, `MaxLength`, `Pattern`, `IsValid` |
 | `IOrganization` | a legal entity, which can own other organizations | -- | `Key` (an `OrganizationKey`) |
-| `IBrand` | the public name an organization carries | `PostPublisher` | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
+| `IBrand` | the public name an organization carries | `ContentPublisher` | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
 | `OrganizationSpec` | an organization a package declares in code | -- | `Key`, `Name` |
 | `BrandSpec` | a brand a package declares in code | -- | `Key`, `Name`, `Description`, `Logo`, `OrganizationKey` |
 

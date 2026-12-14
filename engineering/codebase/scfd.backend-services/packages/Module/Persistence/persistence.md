@@ -6,7 +6,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 | Maps (`Entities/`) | Table |
 |---|---|
-| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PostSourceEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `post_sources` · `pipelines` · `schedules` (`001-baseline`) |
+| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `ContentSourceSettingsEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `content_source_settings` · `pipelines` · `schedules` (`001-baseline`) |
 | `ContentPublisherEntity` (the `Sources.Aggregates` entity, not one of `Entities/`) | `scfd.content_publishers` (`006-source-groups`, renamed by `088`); `ScfdDbContext` maps its `OrganizationKey` to the text `key` column with a value converter and `OrganizationKey.MaxLength`, so no migration |
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 | `ContentSourceCategoryEntity` and its closed generics (`Eca.Aggregates`), one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
@@ -15,11 +15,11 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
-- The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`PostSourceEntity`,
+- The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`ContentSourceSettingsEntity`,
   `ContentPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
   (`ContentPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
   and a SQL insert of a publisher states both times.
-- Source categories are composed in, not fixed: a host calls `AddScfdContentSourceCategories<TExternal>(source)` (`AddScfdListingPostSources` does it
+- Source categories are composed in, not fixed: a host calls `AddScfdContentSourceCategories<TExternal>(source)` (`AddScfdListingContentSources` does it
   for OLX), which registers an `IScfdModelContribution`; `ScfdDbContext` takes them all and, when there is one (with none nothing is mapped: an abstract root with no derived type cannot be materialized), maps the abstract
   `ContentSourceCategoryEntity` root (`ToTable`, key, `ContentSourceKey` converter, the discriminator) and applies each
   (`ContentSourceCategoryEntityConfiguration<TExternal>`: `External` to `external_key` through `ScfdValueConverters.Text`;

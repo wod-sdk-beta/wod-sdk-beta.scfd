@@ -23,9 +23,9 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.DeclarePostSourceAsync(await PostSource(world, "ports.example"), CancellationToken.None));
+        var source = Value(await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "ports.example"), CancellationToken.None));
 
-        PipelineDeclaration At(string url) => new() { PostSourceId = source.Id, Scope = new() { Url = url } };
+        PipelineDeclaration At(string url) => new() { ContentSourceId = source.Id, Scope = new() { Url = url } };
 
         Error(await handler.HandleAsync(new DeclarePipelineCommand(At("https://ports.example:8443/events"), world.Tenant), CancellationToken.None))
             .Should().Be(AppErrorType.Forbidden);
@@ -44,9 +44,9 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.DeclarePostSourceAsync(await PostSource(world, "kept.example"), CancellationToken.None));
+        var source = Value(await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "kept.example"), CancellationToken.None));
         var operators = Data(await handler.HandleAsync(new DeclarePipelineCommand(
-            new() { PostSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
+            new() { ContentSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
             world.Operator), CancellationToken.None));
 
         PipelineUpdate To(string url) => new() { Scope = new() { Url = url }, Schedules = [] };
@@ -57,7 +57,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Should().Be(AppErrorType.Forbidden);
 
         var tenants = Data(await handler.HandleAsync(new DeclarePipelineCommand(
-            new() { PostSourceId = source.Id, Scope = new() { Url = "https://kept.example/events" } },
+            new() { ContentSourceId = source.Id, Scope = new() { Url = "https://kept.example/events" } },
             world.Tenant), CancellationToken.None));
 
         Error(await handler.HandleAsync(new UpdatePipelineCommand(tenants.Id, To("https://kept.example:8443/events"), world.Tenant),
@@ -66,7 +66,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/events");
     }
 
-    private static PostSourcesRequestHandler PostSources(World world) => new(world.Registry, new PostSourceCapabilitiesResolver([]));
+    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver([]));
 
     // The routes under test never reach the stage store.
     private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!);
@@ -81,9 +81,9 @@ public sealed class TenantRouteGuardTests
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));
     }
 
-    private static async Task<PostSourceRegistration> PostSource(World world, string handle) => new()
+    private static async Task<ContentSourceRegistration> ContentSource(World world, string handle) => new()
     {
-        Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
+        Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
     };
 
     private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;

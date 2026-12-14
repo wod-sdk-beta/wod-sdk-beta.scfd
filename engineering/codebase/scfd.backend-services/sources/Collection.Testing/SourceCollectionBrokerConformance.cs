@@ -37,9 +37,9 @@ public abstract class SourceCollectionBrokerConformance
     /// <param name="retryAfter">The host's wait, for a rate limit.</param>
     protected abstract void AnswerEveryRead(FetchOutcomeType outcome, TimeSpan? retryAfter = null);
 
-    /// <summary>The key is a valid post source key and the mode is defined.</summary>
+    /// <summary>The key is a valid content source key and the mode is defined.</summary>
     [Fact]
-    public void Broker_ShouldNameAPostSourceKeyAndADefinedMode()
+    public void Broker_ShouldNameAContentSourceKeyAndADefinedMode()
     {
         StringKeys.IsValid<ContentSourceKey>(Broker.SourceKey).Should().BeTrue($"'{Broker.SourceKey}' is the DI key");
         Enum.IsDefined(Broker.ModeType).Should().BeTrue();

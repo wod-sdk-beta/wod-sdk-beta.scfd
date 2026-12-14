@@ -14,11 +14,11 @@ internal static class PostgresPostProcessingReadRepository
     /// <param name="dataSource">The store.</param>
     /// <param name="postId">The post.</param>
     /// <param name="limit">The most results to read.</param>
-    /// <param name="postSourceId">The source to read, or null for all.</param>
+    /// <param name="contentSourceId">The source to read, or null for all.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The newest results, or null when the post is absent or purged.</returns>
     internal static async Task<List<PostProcessingModel>?> ReadSnapshotAsync(NpgsqlDataSource dataSource, Guid postId, int limit,
-        Guid? postSourceId, CancellationToken ct)
+        Guid? contentSourceId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -27,7 +27,7 @@ internal static class PostgresPostProcessingReadRepository
         if (!await IsPostPresentAsync(connection, transaction, postId, ct))
             return null;
 
-        var results = await ReadAsync(connection, transaction, postId, limit, postSourceId, ct);
+        var results = await ReadAsync(connection, transaction, postId, limit, contentSourceId, ct);
 
         await transaction.CommitAsync(ct);
 
@@ -41,10 +41,10 @@ internal static class PostgresPostProcessingReadRepository
 
     /// <summary>Reads the newest processor results of the post's live links, up to <paramref name="limit"/>.</summary>
     private static async Task<List<PostProcessingModel>> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, int limit,
-        Guid? postSourceId, CancellationToken ct)
+        Guid? contentSourceId, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
-            SELECT result.capture_id,link.post_source_id,result.link_id,result.run_id,result.processor,
+            SELECT result.capture_id,link.content_source_id,result.link_id,result.run_id,result.processor,
                    COALESCE(reading.capture_id=result.capture_id,false),result.processed_at,run.status,result.result::text,
                    result.result IS NULL AND result.next_ready_at='infinity'::timestamptz
             FROM scfd.processing_results result
@@ -52,10 +52,10 @@ internal static class PostgresPostProcessingReadRepository
             JOIN scfd.runs run ON run.id=result.run_id
             LEFT JOIN scfd.link_readings reading ON reading.link_id=link.id
             WHERE link.post_id=@post AND link.retired_at IS NULL
-              AND (@source::uuid IS NULL OR link.post_source_id=@source)
+              AND (@source::uuid IS NULL OR link.content_source_id=@source)
             ORDER BY COALESCE(result.processed_at,run.queued_at) DESC,result.capture_id,result.processor
             LIMIT @limit
-            """, ("post", postId), ("limit", limit), ("source", postSourceId));
+            """, ("post", postId), ("limit", limit), ("source", contentSourceId));
         var results = new List<PostProcessingModel>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -68,7 +68,7 @@ internal static class PostgresPostProcessingReadRepository
             }
             results.Add(new()
             {
-                CaptureId = reader.GetGuid(0), PostSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
+                CaptureId = reader.GetGuid(0), ContentSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),
                 RunId = reader.GetGuid(3), Processor = reader.GetString(4), IsCurrent = reader.GetBoolean(5),
                 ProcessedAtUtc = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
                 RunStatus = SnakeCaseEnum<RunStatus>.Parse(reader.GetString(7)), Output = output, IsReviewRequired = reader.GetBoolean(9),

@@ -24,35 +24,35 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
     private readonly HashSet<Guid> keptApart = [];
     private readonly HashSet<(Guid Link, Guid Run)> observed = [];
-    private readonly Dictionary<Guid, (Guid PostSource, Guid Pipeline)> runs = [];
+    private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline)> runs = [];
     private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
     internal object Gate { get; } = new();
     internal event Action<PostModel, DeliveryEventType, Guid?, Guid?>? Updated;
 
     /// <summary>Registers a fake run so capture and observation calls can validate their run reference.</summary>
-    public void RegisterRun(Guid runId, Guid postSourceId, Guid pipelineId)
+    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId)
     {
-        lock (Gate) runs[runId] = (postSourceId, pipelineId);
+        lock (Gate) runs[runId] = (contentSourceId, pipelineId);
     }
 
     /// <inheritdoc />
-    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
+    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null || string.IsNullOrWhiteSpace(capture.ExternalKey)
             || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero)
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
-        if (await registry.GetPostSourceAsync(postSourceId, cancellationToken) is not Result<PostSourceModel>.Success)
+        if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
             return Missing<CaptureSaveResult>("Source not found.");
         var hasCheckSchedule = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines }
-            && pipelines.Any(pipeline => pipeline.PostSourceId == postSourceId && pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
+            && pipelines.Any(pipeline => pipeline.ContentSourceId == contentSourceId && pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
         lock (Gate)
         {
-            if (!IsValidRun(runId, postSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
+            if (!IsValidRun(runId, contentSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
 
             var now = time.GetUtcNow();
-            var entry = links.Values.SingleOrDefault(link => link.PostSourceId == postSourceId && link.Key == capture.ExternalKey);
+            var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == capture.ExternalKey);
             var isNew = entry is null;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection)));
             var isNewPost = false;
@@ -68,7 +68,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 if (isNewPost)
                     posts[postId] = new PostModel { Id = postId, Status = PostStatus.Live, Revision = 1,
                         Base = envelope, FirstSeenAtUtc = now, LastUpdatedAtUtc = now };
-                entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, PostSourceId = postSourceId, Key = capture.ExternalKey,
+                entry = new LinkEntry { Id = Guid.CreateVersion7(now), PostId = postId, ContentSourceId = contentSourceId, Key = capture.ExternalKey,
                     Url = capture.Url, Status = LinkStatus.Live, StateSince = now, RoleType = capture.RoleType, Envelope = envelope, IsCheckable = hasCheckSchedule,
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
@@ -102,20 +102,20 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostModel>> ObserveLinkAsync(Guid postSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)) return Invalid<PostModel>("Invalid observation.");
 
-        var postSourceResult = await registry.GetPostSourceAsync(postSourceId, cancellationToken);
+        var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
 
         lock (Gate)
         {
-            var entry = links.Values.SingleOrDefault(link => link.PostSourceId == postSourceId && link.Key == observation.ExternalKey);
+            var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == observation.ExternalKey);
 
             if (entry is null) return Missing<PostModel>("Link not found in the source.");
-            if (!IsValidRun(runId, postSourceId)) return Invalid<PostModel>("The run must belong to its source.");
-            if (observation.SignalType != LinkSignalType.Present && (!entry.IsCheckable || postSourceResult is not Result<PostSourceModel>.Success { Value.Status: PostSourceStatus.Active }))
+            if (!IsValidRun(runId, contentSourceId)) return Invalid<PostModel>("The run must belong to its source.");
+            if (observation.SignalType != LinkSignalType.Present && (!entry.IsCheckable || contentSourceResult is not Result<ContentSourceModel>.Success { Value.Status: ContentSourceStatus.Active }))
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
@@ -212,7 +212,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
     internal IReadOnlyList<LinkView> Links() => [.. links.Values
-        .Select(link => new LinkView(link.Id, link.PostId, link.PostSourceId, link.Url, link.FirstSeen, link.FirstRun,
+        .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun,
             link.Status == LinkStatus.Gone ? link.StateSince : null))];
 
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
@@ -226,7 +226,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
     private PostModel Read(Guid id) => posts[id] with { Links = links.Values.Where(link => link.PostId == id).Select(link => new PostLinkModel
     {
-        Id = link.Id, PostSourceId = link.PostSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
+        Id = link.Id, ContentSourceId = link.ContentSourceId, ExternalKey = link.Key, Url = link.Url, Status = link.Status, RoleType = link.RoleType, CaptureId = link.CaptureId, CapturedAtUtc = link.At,
         LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
         LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
         LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
@@ -295,7 +295,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         Record(postId, bump ? before : null);
     }
 
-    private bool IsValidRun(Guid? runId, Guid postSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.PostSource == postSourceId;
+    private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
@@ -303,7 +303,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private static readonly HashSet<string> Reasons = ["direct_410", "direct_404", "named_redirect", "soft_404", "node_vanished", "absent_from_enumeration", "embed_not_found", "mtproto_empty", "delete_update", "provider_error_item", "compliance_delete", "api_missing", "seen_again", "manual"];
     private sealed class LinkEntry
     {
-        internal required Guid Id, PostSourceId;
+        internal required Guid Id, ContentSourceId;
         internal Guid PostId;
         internal required string Key, Url;
         internal string? Hash, Origin;
@@ -325,6 +325,6 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     }
 
     /// <summary>Represents a link as the fake overview reads it.</summary>
-    internal sealed record LinkView(Guid Id, Guid PostId, Guid PostSourceId, string Url, DateTimeOffset FirstSeen, Guid? FirstRun,
+    internal sealed record LinkView(Guid Id, Guid PostId, Guid ContentSourceId, string Url, DateTimeOffset FirstSeen, Guid? FirstRun,
         DateTimeOffset? GoneAt = null);
 }

@@ -19,17 +19,17 @@ public class PostSearchParameters
     /// <inheritdoc cref="PostSearchQuery.ModeType"/>
     public PostSearchModeType? ModeType { get; set; }
 
-    /// <inheritdoc cref="PostSearchSourceFilter.IncludePostSourceIds"/>
-    public Guid[] IncludePostSourceIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.IncludeContentSourceIds"/>
+    public Guid[] IncludeContentSourceIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.ExcludePostSourceIds"/>
-    public Guid[] ExcludePostSourceIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.ExcludeContentSourceIds"/>
+    public Guid[] ExcludeContentSourceIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.IncludePostPublisherIds"/>
-    public Guid[] IncludePostPublisherIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.IncludeContentPublisherIds"/>
+    public Guid[] IncludeContentPublisherIds { get; set; } = [];
 
-    /// <inheritdoc cref="PostSearchSourceFilter.ExcludePostPublisherIds"/>
-    public Guid[] ExcludePostPublisherIds { get; set; } = [];
+    /// <inheritdoc cref="PostSearchSourceFilter.ExcludeContentPublisherIds"/>
+    public Guid[] ExcludeContentPublisherIds { get; set; } = [];
 
     /// <inheritdoc cref="PostSearchQuery.Tag"/>
     public string? Tag { get; set; }
@@ -59,12 +59,12 @@ internal static class PostSearchParametersExtensions
         PostSearchType? kind = null,
         RealEstateSearchFilter? realEstate = null)
     {
-        var postSourceFilter = new PostSearchSourceFilter
+        var contentSourceFilter = new PostSearchSourceFilter
         {
-            IncludePostSourceIds = parameters.IncludePostSourceIds,
-            ExcludePostSourceIds = parameters.ExcludePostSourceIds,
-            IncludePostPublisherIds = parameters.IncludePostPublisherIds,
-            ExcludePostPublisherIds = parameters.ExcludePostPublisherIds,
+            IncludeContentSourceIds = parameters.IncludeContentSourceIds,
+            ExcludeContentSourceIds = parameters.ExcludeContentSourceIds,
+            IncludeContentPublisherIds = parameters.IncludeContentPublisherIds,
+            ExcludeContentPublisherIds = parameters.ExcludeContentPublisherIds,
         };
 
         var pageToken = parameters.PageToken ?? PaginationConstants.FirstPageIndex;
@@ -80,7 +80,7 @@ internal static class PostSearchParametersExtensions
                 ListingType = realEstate?.Type,
                 Caller = caller,
                 HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
-                    parameters.ModeType, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, postSourceFilter)
+                    parameters.ModeType, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, contentSourceFilter)
                     || realEstate?.TransactionType is not null || realEstate?.PropertyUseType is not null,
                 HasRepeatedDateFields = hasRepeatedDateFields,
             };
@@ -91,7 +91,7 @@ internal static class PostSearchParametersExtensions
             
             SearchText = parameters.SearchText ?? string.Empty,
             ModeType = parameters.ModeType ?? PostSearchModeType.Text,
-            PostSourceFilter = postSourceFilter,
+            ContentSourceFilter = contentSourceFilter,
             Type = kind,
             Tag = parameters.Tag,
             DateFilter = parameters.DateFilter,

@@ -1,32 +1,32 @@
 # Sources
 
-`Entities/PostSourceEntity` maps to `scfd.post_sources`. `Repositories/PostgresPostSourceRepository` owns its
+`Entities/ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. `Repositories/PostgresContentSourceRepository` owns its
 registration reads and row lock. The registration broker validates the declaration and saves the source with its
-passive sections. See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).
+passive sections. See the [declaration and storage contract](../../../../../development/source-catalog.md#content-source-declaration-and-storage).
 
-The read side of the console's Sources area. `IPostSourceOverviewBroker` answers one overview per registered source of a
-container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdPostSources()` registers the PostgreSQL
-implementation. Post publishers and display names are the registry's (`Registration/`), the reading pace the engine's
+The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source of a
+container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdContentSources()` registers the PostgreSQL
+implementation. Content publishers and display names are the registry's (`Registration/`), the reading pace the engine's
 (`IRunBroker.SetReadingPaceAsync`).
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.IPostSourceOverviewBroker` → `PostSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `PostSourcePostModel`, `PostSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
+| `Sources.IContentSourceOverviewBroker` → `ContentSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - The overview reads the lanes' tables for all registered sources.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention
-  (`PostSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a late
+  (`ContentSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a late
   schedule does not count); else `healthy` when a section collects; else `idle`
-  (`PostSourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
+  (`ContentSourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
   read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
 - A section collects when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
   are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section collects.
 - `lastPostFollowUpCapture` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
   kind; `at` is `finished_at`, else `queued_at`; `reason` is the stored snake_case `completion_reason`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
-- Summary (`ModulePostSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `PostSourceSummaryRules`
+- Summary (`ModuleContentSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `ContentSourceSummaryRules`
   (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
   four queries whatever the section count: each stage's last finished and active run, each section's pending and
   subscribers, the 7-day runs needing attention (`RunSqlConstants.NeedsAttention`) with the last successful details run,
@@ -42,14 +42,14 @@ implementation. Post publishers and display names are the registry's (`Registrat
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.
 - The pace is per host, so setting it for one source paces every source and container on that host.
-- Processed (`ModulePostSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
+- Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
   `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
   newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
   `extract-listing` row of the tagged type about the same hash; no relevance verdict is read or shown. Filters and the
-  `(first_seen_at, id)` cursor follow `PostSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
+  `(first_seen_at, id)` cursor follow `ContentSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
   and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name
   (subject `scfd:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.
-- Processed post (`ModulePostSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
+- Processed post (`ModuleContentSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
   (`@only`), so a post another source holds or one with no tags row is not found. `EvidenceOf` reads the quotes from the
   stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and
   `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty (a repaired or dropped one)
@@ -60,15 +60,15 @@ implementation. Post publishers and display names are the registry's (`Registrat
   `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query; `SectionCountsAsync` counts a
   section's backlog (queued and failed) by the stage list's own count.
 - `LastPostFollowUpCapturesAsync` takes each source's newest run of the kinds across its pipelines, with `successful`
-  the newest completed or partial one (`PostSourceCollectionSelection.IsSuccessful`); `SummaryRunsAsync` reads the runs
+  the newest completed or partial one (`ContentSourceCollectionSelection.IsSuccessful`); `SummaryRunsAsync` reads the runs
   needing attention in the window by `RunAttention.IsMatch`, as the store repeats it, and the last successful details
   run, the overview's `lastSuccessfulPostFollowUpCapture`; `RunReadProjection.Captured` prefers the new-post count to
   the capture count.
-- `PostSourceOverviewRules.SeriesStart` is midnight UTC `OverviewDays` − 1 days before today; `DailySeries` drops days
+- `ContentSourceOverviewRules.SeriesStart` is midnight UTC `OverviewDays` − 1 days before today; `DailySeries` drops days
   outside the window and counts a missing day zero; a host's pause that has ended reads as none, its stored pause reason
   reads in snake_case or in the member name an older writer left, and a lane backs off only for a challenge it recorded.
 - Post list reads: a scan of every post (no ids, no exact post, no media) starts from the source's links
-  (`PostSourceLinksStart`: each post's first link by `first_seen_at`, then id, the row `PostsStart`'s lateral join
+  (`ContentSourceLinksStart`: each post's first link by `first_seen_at`, then id, the row `PostsStart`'s lateral join
   picks, so both starts select the same posts with the same link); a newest-first list, named posts and one exact post
   start from the posts; without media the event dates, images and places are left out. A filtered page reads over one
   repeatable-read snapshot: a scan of every post feeds the selection, which settles the page, and the page's posts are

@@ -7,7 +7,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 public sealed record SaveCaptureRequest
 {
     /// <summary>Gets the registered source.</summary>
-    public required Guid PostSourceId { get; init; }
+    public required Guid ContentSourceId { get; init; }
     /// <summary>Gets the run that made the capture, when one exists.</summary>
     public Guid? RunId { get; init; }
     /// <summary>Gets the capture to store.</summary>

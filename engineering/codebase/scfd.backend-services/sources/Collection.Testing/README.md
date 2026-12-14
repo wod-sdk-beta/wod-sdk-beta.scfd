@@ -29,4 +29,4 @@ public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 - `FakePageFetcher` honours the request's destination policy and records every request; it applies no robots and no pace. A page with status `404` or `410` answers `Gone`, another non-success status `HttpError`.
 - Derive one test class per broker over fixtures: a `FakePageFetcher` for a static broker, a gate and `FakeBrowserRenderer` for a rendered one. xUnit makes a new instance per case, so build the fakes per instance; `AnswerEveryRead` then changes only the case that calls it.
 - `AnswerEveryRead(outcome, retryAfter)` answers every later read with one outcome; `retryAfter` is the host's wait for a rate limit.
-- The key check: a post source key is lowercase snake_case within the key length.
+- The key check: a content source key is lowercase snake_case within the key length.

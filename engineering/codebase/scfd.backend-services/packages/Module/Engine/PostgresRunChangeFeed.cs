@@ -114,7 +114,7 @@ internal sealed class PostgresRunChangeFeed(
             using var document = JsonDocument.Parse(payload);
             var root = document.RootElement;
             Publish(new RunChange(root.GetProperty("runId").GetGuid(), root.GetProperty("pipelineId").GetGuid(),
-                root.GetProperty("postSourceId").GetGuid(), SnakeCaseEnum<RunStatus>.Parse(root.GetProperty("status").GetString()!)));
+                root.GetProperty("contentSourceId").GetGuid(), SnakeCaseEnum<RunStatus>.Parse(root.GetProperty("status").GetString()!)));
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

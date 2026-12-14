@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
@@ -57,20 +57,20 @@ public interface IRegistrationBroker
     Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a source.</summary>
-    /// <param name="postSourceId">The source's identifier.</param>
+    /// <param name="contentSourceId">The source's identifier.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The source; <c>NotFound</c> when no source has the identifier.</returns>
-    Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default);
+    Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists a container's sources, by family and handle.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
-    Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the post publishers, by name.</summary>
+    /// <summary>Lists the content publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publishers.</returns>
-    Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline for a source.</summary>
     /// <remarks>Omit the scope to collect the whole source; supply at most one schedule per work kind.</remarks>

@@ -15,7 +15,7 @@ public sealed record PipelineStageModel(WorkType Type, bool IsAvailable, Schedul
     PipelineStageOptions Options, long? Pending, long? Failed, IReadOnlyList<RunModel> Runs)
 {
     /// <summary>Gets the published entry link for discovery.</summary>
-    public PostSourceSectionDefinition? Catalog { get; init; }
+    public ContentSourceSectionDefinition? Catalog { get; init; }
 
     /// <summary>Gets the configured processor choices for a Post Content Processing stage.</summary>
     public IReadOnlyList<string> ProcessorKeys { get; init; } = [];

@@ -8,7 +8,7 @@ namespace Scfd.Tests.Unit.Configurations;
 public sealed class PipelineStageConfigurationTests
 {
     [Fact]
-    public void StageSeed_ShouldBindTheSourceKey_ToThePostSource()
+    public void StageSeed_ShouldBindTheSourceKey_ToTheContentSource()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Scfd:PipelineStages:0:Source"] = "www.olx.uz" })
@@ -16,6 +16,6 @@ public sealed class PipelineStageConfigurationTests
 
         var seeds = configuration.GetSection("Scfd:PipelineStages").Get<PipelineStageConfiguration.StageSeed[]>();
 
-        seeds.Should().ContainSingle().Which.PostSource.Should().Be("www.olx.uz");
+        seeds.Should().ContainSingle().Which.ContentSource.Should().Be("www.olx.uz");
     }
 }

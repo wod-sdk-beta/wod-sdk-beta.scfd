@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 
 /// <summary>Declares Joymee's public Tashkent apartment rental search.</summary>
-public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public host serving the JSON catalog and listings.</summary>
     public const string Host = "api.joymee.uz";
@@ -17,20 +17,20 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
     /// <inheritdoc />
     public string Key => "joymee-uz";
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "Joymee",
         Message = "Reads the public Tashkent long-term apartment rental catalog.",
-        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = JoymeeSourceFields.JsonSchema,
     };
 
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Tashkent apartment rentals", RentCatalog, "und")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
@@ -38,7 +38,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IPostSourceCon
             }];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(3) };
         return new()

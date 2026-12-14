@@ -1,0 +1,319 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using AwesomeAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Scfd.Tests.E2E;
+
+/// <summary>The console's Sources routes on the wire: JSON shapes, reads, and writes for the operator only.</summary>
+[Collection(ScfdApiCollection.Name)]
+public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
+{
+    [Theory]
+    [InlineData("GET", "/api/content-sources/overview")]
+    [InlineData("GET", "/api/content-publishers")]
+    [InlineData("PUT", "/api/content-sources/00000000-0000-0000-0000-000000000001/reading")]
+    [InlineData("GET", "/api/content-sources/00000000-0000-0000-0000-000000000001/posts")]
+    [InlineData("POST", "/api/content-sources/00000000-0000-0000-0000-000000000001/posts/query")]
+    [InlineData("GET", "/api/content-sources/00000000-0000-0000-0000-000000000001/processed")]
+    [InlineData("GET", "/api/content-sources/00000000-0000-0000-0000-000000000001/processed/00000000-0000-0000-0000-000000000002")]
+    [InlineData("GET", "/api/posts/00000000-0000-0000-0000-000000000001/revisions")]
+    public async Task ContentSourceRoutes_ShouldRequireAnAuthenticatedCaller(string method, string path)
+    {
+        using var client = fixture.CreateClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = Json(new { }) };
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Operator_ShouldFileNamePaceAndReadAContentSource_InTheContractShape()
+    {
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var lane = await LaneAsync(admin);
+
+        // No route declares a publisher: the package declares it with its source, and the console reads it back.
+        var contentPublisherId = (await DataAsync(await admin.GetAsync($"/api/content-sources/{lane.ContentSourceId}"))).GetProperty("contentPublisherId").GetString()!;
+        var listed = (await DataAsync(await admin.GetAsync($"/api/content-publishers"))).EnumerateArray().ToList();
+
+        listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(contentPublisherId);
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == contentPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "logoFileId", "isRegistered", "createdAt", "updatedAt");
+
+        var health = await DataAsync(await admin.PutAsJsonAsync($"/api/content-sources/{lane.ContentSourceId}/reading", new { minDelayMs = 5000 }));
+
+        health.GetProperty("hostKey").GetString().Should().Be(lane.Host);
+        health.GetProperty("minDelayMs").GetInt32().Should().Be(5000);
+
+        await ExpectAsync(admin.PutAsJsonAsync($"/api/content-sources/{lane.ContentSourceId}/reading", new { minDelayMs = 999 }), HttpStatusCode.BadRequest);
+        var limited = await DataAsync(await admin.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", Edit(lane, new { maxPages = 7 })));
+
+        limited.GetProperty("limits").GetProperty("maxPages").GetInt32().Should().Be(7);
+
+        await ExpectAsync(admin.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", Edit(lane, new { maxPages = 51 })), HttpStatusCode.BadRequest);
+
+        var overview = (await DataAsync(await admin.GetAsync($"/api/content-sources/overview"))).EnumerateArray()
+            .Single(source => source.GetProperty("contentSourceId").GetString() == lane.ContentSourceId);
+
+        Keys(overview).Should().BeEquivalentTo("contentSourceId", "name", "key", "platformInstanceType", "url", "readMethod", "contentPublisherId", "status", "contentSourceStatus", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        overview.GetProperty("name").GetString().Should().Be(lane.Host);
+        overview.GetProperty("contentPublisherId").GetString().Should().Be(contentPublisherId);
+        overview.GetProperty("platformInstanceType").GetString().Should().Be("other");
+        overview.GetProperty("status").GetString().Should().Be("healthy");
+        overview.GetProperty("newPostsDaily").EnumerateArray().Select(day => day.GetInt32()).Should().HaveCount(14).And.OnlyContain(day => day == 0);
+        var section = overview.GetProperty("sections").EnumerateArray().Single();
+        Keys(section).Should().BeEquivalentTo("pipelineId", "name", "url", "isCollecting", "isPaused", "postFollowUpCaptureType", "captureEvery", "checkEvery", "maxPages",
+            "posts", "subscribers");
+        section.GetProperty("captureEvery").GetString().Should().Be("PT6H");
+        section.GetProperty("checkEvery").GetString().Should().Be("P1D");
+        section.GetProperty("maxPages").GetInt32().Should().Be(7);
+        Keys(overview.GetProperty("health")).Should().BeEquivalentTo("hostKey", "minDelayMs", "consecutiveFailures");
+        overview.GetProperty("health").GetProperty("minDelayMs").GetInt32().Should().Be(5000, "invalid pacing leaves the setting unchanged");
+
+        var post = await CaptureAsync(admin, lane, "Concert");
+        var counted = (await DataAsync(await admin.GetAsync($"/api/content-sources/overview"))).EnumerateArray()
+            .Single(source => source.GetProperty("contentSourceId").GetString() == lane.ContentSourceId);
+
+        counted.GetProperty("postCount").GetInt32().Should().Be(1);
+        counted.GetProperty("processedCount").GetInt32().Should().Be(0);
+
+        var posts = (await DataAsync(await admin.GetAsync($"/api/content-sources/{lane.ContentSourceId}/posts?limit=10"))).EnumerateArray().Single();
+
+        Keys(posts).Should().BeEquivalentTo("postId", "title", "type", "status", "revision", "firstSeenAt", "lastUpdatedAt", "url", "imageUrls", "captureFlags");
+        posts.GetProperty("type").GetString().Should().Be("event");
+
+        await ExpectAsync(admin.GetAsync($"/api/content-sources/{lane.ContentSourceId}/posts?limit=0"), HttpStatusCode.BadRequest);
+        var revision = (await DataAsync(await admin.GetAsync($"/api/posts/{post}/revisions"))).EnumerateArray().Single();
+
+        Keys(revision).Should().BeEquivalentTo("revision", "at", "updatedFields");
+        revision.GetProperty("updatedFields").EnumerateArray().Select(name => name.GetString()).Should().Equal("created");
+
+        await ExpectAsync(admin.GetAsync($"/api/posts/{Guid.NewGuid()}/revisions"), HttpStatusCode.NotFound);
+
+        var poster = $"https://{lane.Host}/poster.jpg";
+        var pictured = await CaptureAsync(admin, lane, "Exhibition", [new { type = "video", url = $"https://{lane.Host}/clip.mp4" },
+            new { type = "image", url = poster, fileRef = "files://stored/poster" }], new
+            {
+                mentions = new[] { new { text = "Union Hall", type = "venue" }, new { text = "Tashkent", type = "city" } },
+            });
+        var picturedPost = (await DataAsync(await admin.GetAsync($"/api/content-sources/{lane.ContentSourceId}/posts"))).EnumerateArray()
+            .Single(value => value.GetProperty("postId").GetString() == pictured);
+
+        picturedPost.GetProperty("imageUrl").GetString().Should().Be(poster);
+        picturedPost.GetProperty("venue").GetString().Should().Be("Union Hall");
+        picturedPost.GetProperty("city").GetString().Should().Be("Tashkent");
+    }
+
+    [Fact]
+    public async Task TenantKey_ShouldBeRefusedTheWrites_AndReadOnlyItsOwnContentSources()
+    {
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var own = await LaneAsync(admin);
+        var other = await LaneAsync(admin);
+        var otherPost = await CaptureAsync(admin, other, "Foreign");
+        var ownPost = await CaptureAsync(admin, own, "Own");
+        using var client = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "pipelines:read", "pipelines:manage", "posts:read"));
+        using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
+
+        var reading = $"/api/content-sources/{own.ContentSourceId}/reading";
+        await ExpectAsync(admin.PutAsJsonAsync(reading, new { minDelayMs = 5000 }), HttpStatusCode.OK);
+        await ExpectAsync(client.PutAsJsonAsync(reading, new { minDelayMs = 1000 }), HttpStatusCode.Forbidden);
+        using var view = await admin.GetAsync("/api/content-sources/overview");
+        var source = (await DataAsync(view)).EnumerateArray().Single(row => row.GetProperty("contentSourceId").GetString() == own.ContentSourceId);
+        source.GetProperty("health").GetProperty("minDelayMs").GetInt32().Should().Be(5000, "a denied write leaves the setting unchanged");
+        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
+        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);
+
+        await ExpectAsync(client.GetAsync($"/api/content-sources/overview"), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/content-publishers"), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/content-sources/{own.ContentSourceId}/posts"), HttpStatusCode.OK);
+        await ExpectAsync(client.PostAsJsonAsync($"/api/content-sources/{own.ContentSourceId}/posts/query", new { search = "Concert" }), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/posts/{ownPost}/revisions"), HttpStatusCode.OK);
+        await ExpectAsync(client.GetAsync($"/api/posts/{otherPost}/revisions"), HttpStatusCode.OK);
+        await ExpectAsync(narrow.GetAsync($"/api/content-sources/overview"), HttpStatusCode.Forbidden);
+        await ExpectAsync(narrow.GetAsync($"/api/content-sources/{own.ContentSourceId}/posts"), HttpStatusCode.Forbidden);
+        await ExpectAsync(narrow.PostAsJsonAsync($"/api/content-sources/{own.ContentSourceId}/posts/query", new { }), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ProcessedPost_ShouldServeATaggedPostInTheContractShape_AndRefuseWhatTheListDoesNotShow()
+    {
+        using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var own = await LaneAsync(admin);
+        var other = await LaneAsync(admin);
+        var tagged = await CaptureAsync(admin, own, "Tashkent Fashion Week");
+        var untagged = await CaptureAsync(admin, own, "Not tagged yet");
+        var foreign = await CaptureAsync(admin, other, "Foreign exhibition");
+        await SeedAnswersAsync(tagged, withExtraction: true);
+        await SeedAnswersAsync(foreign, withExtraction: false);
+        using var reader = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "posts:read"));
+        using var narrow = fixture.CreateClient(await KeyAsync(admin, own.TenantId, "events:read"));
+        using var anonymous = fixture.CreateClient();
+        var path = $"/api/content-sources/{own.ContentSourceId}/processed/{tagged}";
+
+        await ExpectAsync(anonymous.GetAsync(path), HttpStatusCode.Unauthorized);
+        await ExpectAsync(narrow.GetAsync(path), HttpStatusCode.Forbidden);
+        await ExpectAsync(reader.GetAsync($"/api/content-sources/{other.ContentSourceId}/processed/{foreign}"), HttpStatusCode.OK);
+        await ExpectAsync(reader.GetAsync($"/api/content-sources/{own.ContentSourceId}/processed/{foreign}"), HttpStatusCode.NotFound);
+        await ExpectAsync(reader.GetAsync($"/api/content-sources/{own.ContentSourceId}/processed/{untagged}"), HttpStatusCode.NotFound);
+        await ExpectAsync(reader.GetAsync($"/api/content-sources/{own.ContentSourceId}/processed/{Guid.NewGuid()}"), HttpStatusCode.NotFound);
+        await ExpectAsync(reader.GetAsync($"/api/content-sources/{Guid.NewGuid()}/processed/{tagged}"), HttpStatusCode.NotFound);
+        await ExpectAsync(admin.GetAsync($"/api/content-sources/{other.ContentSourceId}/processed/{foreign}"), HttpStatusCode.OK);
+
+        var data = await DataAsync(await reader.GetAsync(path));
+
+        Keys(data).Should().BeEquivalentTo("post", "evidence", "passes");
+        var post = data.GetProperty("post");
+        post.GetProperty("postId").GetString().Should().Be(tagged);
+        post.GetProperty("title").GetString().Should().Be("Tashkent Fashion Week");
+        post.GetProperty("tags").GetProperty("status").GetString().Should().Be("done");
+        post.GetProperty("tags").GetProperty("domains").EnumerateArray().Single().GetProperty("isPrimary").GetBoolean().Should().BeTrue();
+        post.GetProperty("extraction").GetProperty("useCaseType").GetString().Should().Be("extract-event");
+        var quotes = data.GetProperty("evidence").EnumerateArray().ToArray();
+        var evidence = quotes.Single(row => row.GetProperty("field").GetString() == "occurrences[0]");
+        Keys(evidence).Should().BeEquivalentTo("field", "certaintyType", "quotes");
+        evidence.GetProperty("field").GetString().Should().Be("occurrences[0]");
+        evidence.GetProperty("certaintyType").GetString().Should().Be("stated");
+        evidence.GetProperty("quotes").EnumerateArray().Select(quote => quote.GetString()).Should().Equal("held on 21 November");
+        quotes.Single(row => row.GetProperty("field").GetString() == "name")
+            .GetProperty("quotes").EnumerateArray().Select(quote => quote.GetString()).Should().Equal("Tashkent Fashion Week");
+        var passes = data.GetProperty("passes").EnumerateArray().ToList();
+        passes.Select(pass => pass.GetProperty("passType").GetString()).Should().Equal("post-tags", "extract-event");
+        passes.Should().OnlyContain(pass => pass.GetProperty("status").GetString() == "done"
+            && pass.GetProperty("answer").GetProperty("provider").GetString() == "anthropic");
+    }
+
+    /// <summary>Writes the tags answer, and optionally an extraction with one quoted date, as a pass does.</summary>
+    private async Task SeedAnswersAsync(string postId, bool withExtraction)
+    {
+        const string hash = "sha256(convert_to(COALESCE(p.base->>'title','') || chr(31) || COALESCE(p.base->>'text',''),'UTF8'))";
+        var configuration = fixture.Host.Services.GetRequiredService<IConfiguration>();
+        await using var connection = new NpgsqlConnection(configuration["DatabaseSettings:ConnectionString"]);
+        await connection.OpenAsync();
+        await using (var tags = new NpgsqlCommand($$"""
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,topics,about,
+                timeframe_type,confidence,title_en,flags,status,created_at)
+            SELECT p.id,{{hash}},p.revision,1,'anthropic/claude-haiku-5-5','event',
+                '[{"node":"style-fashion/womens-fashion","primary":true}]'::jsonb,ARRAY['fashion-week']::text[],'a fashion week',
+                'upcoming',0.9,'Tashkent Fashion Week','[]'::jsonb,'done',now()
+            FROM scfd.posts p WHERE p.id=@post
+            """, connection))
+        {
+            tags.Parameters.AddWithValue("post", Guid.Parse(postId));
+            (await tags.ExecuteNonQueryAsync()).Should().Be(1);
+        }
+
+        if (!withExtraction)
+            return;
+
+        await using var extraction = new NpgsqlCommand($"""
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,model,role,answer,flags,
+                status,created_at,updated_at)
+            SELECT p.id,{hash},'extract-event',p.revision,2,'anthropic/claude-haiku-5-5','announcement',@answer,'[]'::jsonb,
+                'done',now(),now()
+            FROM scfd.posts p WHERE p.id=@post
+            """, connection);
+        extraction.Parameters.AddWithValue("post", Guid.Parse(postId));
+        extraction.Parameters.AddWithValue("answer", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(new
+        {
+            name = new { en = "Tashkent Fashion Week", original = (string?)null },
+            occurrences = new[] { new { starts = "2026-11-21", ends = (string?)null, precisionLevel = "day", certaintyType = "stated", evidence = "held on 21 November" } },
+            place = new { venue = (string?)null, city = "Tashkent", country = (string?)null },
+            prices = Array.Empty<object>(),
+            registration = new { opens = (object?)null, deadline = (object?)null, link = (string?)null },
+            fieldEvidence = new { name = "Tashkent Fashion Week" },
+        }));
+        (await extraction.ExecuteNonQueryAsync()).Should().Be(1);
+    }
+
+    private static object Edit(Lane lane, object? limits) => new
+    {
+        name = "Fashion", scope = new { url = $"https://{lane.Host}/ru/fashion" }, limits,
+        schedules = new object[]
+        {
+            new { type = "capture", modeType = "interval", every = "PT6H" },
+            new { type = "check", modeType = "interval", every = "P1D" },
+        },
+    };
+
+    private async Task<Lane> LaneAsync(HttpClient client)
+    {
+        var tenant = await DataAsync(await client.PostAsync("/api/tenants", Json(new { slug = "sources-" + Unique(), name = "Sources" })));
+        var tenantId = tenant.GetProperty("id").GetString()!;
+        var host = "www." + Unique() + ".example";
+        var contentSourceId = await fixture.DeclareContentSourceAsync(host);
+        var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", Json(new
+        {
+            contentSourceId, name = "Fashion", scope = new { url = $"https://{host}/ru/fashion" }, limits = new { maxPages = 5 },
+            schedules = new object[]
+            {
+                new { type = "capture", modeType = "interval", every = "PT6H" },
+                new { type = "check", modeType = "interval", every = "P1D" },
+            },
+        })));
+
+        return new Lane(tenantId, contentSourceId, pipeline.GetProperty("id").GetString()!, host);
+    }
+
+    private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
+    {
+        var issued = await DataAsync(await client.PostAsync($"/api/tenants/{tenant}/api-keys", Json(new { name = "sources", scopes })));
+
+        return issued.GetProperty("secret").GetString()!;
+    }
+
+    private static async Task<string> CaptureAsync(HttpClient client, Lane lane, string title, object[]? media = null, object? location = null)
+    {
+        var url = $"https://{lane.Host}/{Unique()}";
+        var result = await DataAsync(await client.PostAsync("/api/posts/captures", Json(new
+        {
+            contentSourceId = lane.ContentSourceId,
+            capture = new
+            {
+                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
+                body = Convert.ToBase64String(Encoding.UTF8.GetBytes(title)), contentProjection = title, contentType = "text/plain",
+            },
+            envelope = new
+            {
+                schema = "wod.post.v1", type = "event", title, text = title, media = media ?? [],
+                location,
+                extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" },
+            },
+        })));
+
+        return result.GetProperty("post").GetProperty("id").GetString()!;
+    }
+
+    private static IEnumerable<string> Keys(JsonElement value) => value.EnumerateObject().Select(property => property.Name);
+
+    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+
+    private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
+    {
+        using var response = await request;
+
+        response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+
+            response.IsSuccessStatusCode.Should().BeTrue(content);
+            using var json = JsonDocument.Parse(content);
+            return json.RootElement.GetProperty("data").Clone();
+        }
+    }
+
+    private static string Unique() => Guid.NewGuid().ToString("N")[..12];
+
+    private sealed record Lane(string TenantId, string ContentSourceId, string PipelineId, string Host);
+}

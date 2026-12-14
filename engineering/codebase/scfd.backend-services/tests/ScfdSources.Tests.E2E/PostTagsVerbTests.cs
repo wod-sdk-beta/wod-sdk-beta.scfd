@@ -75,7 +75,7 @@ public sealed class PostTagsVerbTests
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
         });
         await host.ConfigureAsync();
 
@@ -116,7 +116,7 @@ public sealed class PostTagsVerbTests
     public async Task Run_backfill_and_report_drive_the_pass_with_a_scripted_model()
     {
         var caller = new ScriptedAiModelCaller();
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
@@ -181,9 +181,9 @@ public sealed class PostTagsVerbTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var source = (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = ContentSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
         })).ValueOrThrow();
         var capture = new Capture
         {

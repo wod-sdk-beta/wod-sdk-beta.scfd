@@ -202,7 +202,7 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "never", "A marathon.", SportsTags);
 
         foreach (var key in new[] { "held", "never" })
-            PostHost.Value(await host.Posts.ObserveLinkAsync(host.PostSourceId,
+            PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
                 new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
@@ -213,18 +213,18 @@ public sealed class SelectorDeliveryTests
     }
 
     [Fact]
-    public async Task Write_ShouldJudgePostSourcesPerLink_AndLetExcludeWin()
+    public async Task Write_ShouldJudgeContentSourcesPerLink_AndLetExcludeWin()
     {
         await using var host = await PostHost.StartAsync(publisher: "publishers");
-        var second = await host.PostSourceAsync("second.uz", "publishers");
-        var third = await host.PostSourceAsync("third.uz");
+        var second = await host.ContentSourceAsync("second.uz", "publishers");
+        var third = await host.ContentSourceAsync("third.uz");
         var publisherId = await host.Registry.Declarer().PublisherIdAsync("publishers");
         var selector = Fashion with
         {
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
-                Include = [new SelectorPostSourceRef { PostPublisherId = publisherId }],
-                Exclude = [new SelectorPostSourceRef { PostSourceId = second }],
+                Include = [new SelectorContentSourceRef { ContentPublisherId = publisherId }],
+                Exclude = [new SelectorContentSourceRef { ContentSourceId = second }],
             },
         };
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, selector)));
@@ -375,7 +375,7 @@ public sealed class SelectorDeliveryTests
         await ExpectFailureAsync(host, Declaration(host, Fashion with { ExcludeDomains = ["no-such-domain"] }), AppErrorType.Validation);
         await ExpectFailureAsync(host, Declaration(host, Fashion with
         {
-            PostSources = new SelectorPostSources { Include = [new SelectorPostSourceRef { PostSourceId = Guid.NewGuid() }] },
+            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }] },
         }), AppErrorType.Validation);
         // An active node passes in each of the three places a domain key can sit.
         PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion with
@@ -432,13 +432,13 @@ public sealed class SelectorDeliveryTests
         var publisherId = await host.Registry.Declarer().PublisherIdAsync("afisha");
         var selector = Fashion with
         {
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
                 Include =
                 [
-                    new SelectorPostSourceRef { PostPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
-                    new SelectorPostSourceRef { PostSourceId = host.PostSourceId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
-                    new SelectorPostSourceRef { PipelineId = host.PipelineId, Context = new Dictionary<string, string> { ["section"] = "main" } },
+                    new SelectorContentSourceRef { ContentPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition", ["region"] = "tashkent" } },
+                    new SelectorContentSourceRef { ContentSourceId = host.ContentSourceId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } },
+                    new SelectorContentSourceRef { PipelineId = host.PipelineId, Context = new Dictionary<string, string> { ["section"] = "main" } },
                 ],
             },
         };
@@ -515,8 +515,8 @@ public sealed class SelectorDeliveryTests
     };
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
-    private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? postSourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await host.Posts.SaveCaptureAsync(postSourceId ?? host.PostSourceId, null, PostStoreTests.Capture(host, key, text, domain),
+    private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? contentSourceId = null, string domain = "mstar.uz") =>
+        PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged($"Title of {key}", text, tags ?? [])));
 
     /// <summary>Saves a later, different capture of the same link, which raises the post's revision.</summary>

@@ -22,22 +22,22 @@ became `Scfd.Collection.{same}`.
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
 | `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` (the post source type and read method), `WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract` (`OrganizationKey`) and `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` (the URL helpers) | `ContentPublishers` (`Models/ContentPublisherSpec`, `ContentPublisherConstants`) · `ContentSources` (`Models/ContentSourceKey`, `Models/ContentSourceSpec`, `ContentSourceConstants`, family and posture vocabularies) · `ContentSourceCategories`; no collection, reader, fetching, challenge or rendering seam |
-| `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.post_publishers`). Entities with their repositories and validators; no repository or validator yet |
+| `WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract` | `to-extract/eca/packages/Aggregates` | aggregates | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Data.Abstractions` | `ContentPublishers.Entities` (`ContentPublisherEntity`, keyed by an `OrganizationKey`; `Scfd.Module` maps it to `scfd.content_publishers`). Entities with their repositories and validators; no repository or validator yet |
 | `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.
 - `Scfd.Module`, `Scfd.Sources.Olx` and `ScfdAdapters.Integrations` reference `Scfd.Collection`.
 - `Scfd.Module` references `Eca.Aggregates` and holds the entities' EF mapping and migrations.
-  Its `PostgresPostPublisherRepository` owns publisher storage.
+  Its `PostgresContentPublisherRepository` owns publisher storage.
 - `Scfd.Testing` and every source package's tests run the spec checks of `Eca.Testing`.
 - `Scfd.Abstractions` references `Eca.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
   the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
   `Challenges` and `Rendering` namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the types unqualified.
-- `PostPublisherModel` is not in the family: it lives in `Scfd.Abstractions`
-  (`WoD.Sdk.Beta.Be.Scfd.PostPublishers`) until a later layering analysis (developer, 2026-12-06).
-- `Scfd.Abstractions` owns `PostSourceRegistration` and `PostSourceModel` for hosts. `Scfd.Module` owns
-  `PostSourceEntity` and its repository because the source row carries SCFD's catalog, retention and processing state.
+- `ContentPublisherModel` is not in the family: it lives in `Scfd.Abstractions`
+  (`WoD.Sdk.Beta.Be.Scfd.ContentPublishers`) until a later layering analysis (developer, 2026-12-06).
+- `Scfd.Abstractions` owns `ContentSourceRegistration` and `ContentSourceModel` for hosts. `Scfd.Module` owns
+  `ContentSourceSettingsEntity` and its repository because the source row carries SCFD's catalog, retention and processing state.
 
 ## Collection family
 

@@ -12,15 +12,15 @@ namespace Scfd.Tests.Unit.Sources;
 public sealed class ConsoleQueryEnumTests
 {
     [Theory]
-    [InlineData("posted", PostSourcePostSortType.Posted)]
-    [InlineData("collected", PostSourcePostSortType.Collected)]
-    [InlineData("deleted", PostSourcePostSortType.Deleted)]
-    public void Sort_ShouldKeepItsWireName(string wire, PostSourcePostSortType sort)
+    [InlineData("posted", ContentSourcePostSortType.Posted)]
+    [InlineData("collected", ContentSourcePostSortType.Collected)]
+    [InlineData("deleted", ContentSourcePostSortType.Deleted)]
+    public void Sort_ShouldKeepItsWireName(string wire, ContentSourcePostSortType sort)
     {
-        var json = JsonSerializer.Serialize(new PostSourcePostQuery { SortType = sort }, JsonOptionsConstants.Default);
+        var json = JsonSerializer.Serialize(new ContentSourcePostQuery { SortType = sort }, JsonOptionsConstants.Default);
 
         json.Should().Contain($"\"sortType\":\"{wire}\"");
-        JsonSerializer.Deserialize<PostSourceProcessedQuery>($"{{\"sortType\":\"{wire}\"}}", JsonOptionsConstants.Default)!.SortType.Should().Be(sort);
+        JsonSerializer.Deserialize<ContentSourceProcessedQuery>($"{{\"sortType\":\"{wire}\"}}", JsonOptionsConstants.Default)!.SortType.Should().Be(sort);
     }
 
     [Theory]
@@ -28,8 +28,8 @@ public sealed class ConsoleQueryEnumTests
     [InlineData("""{"sortType":1}""")]
     public void Sort_ShouldRefuseAnUnknownValue(string json)
     {
-        var posts = () => JsonSerializer.Deserialize<PostSourcePostQuery>(json, JsonOptionsConstants.Default);
-        var processed = () => JsonSerializer.Deserialize<PostSourceProcessedQuery>(json, JsonOptionsConstants.Default);
+        var posts = () => JsonSerializer.Deserialize<ContentSourcePostQuery>(json, JsonOptionsConstants.Default);
+        var processed = () => JsonSerializer.Deserialize<ContentSourceProcessedQuery>(json, JsonOptionsConstants.Default);
 
         posts.Should().Throw<JsonException>();
         processed.Should().Throw<JsonException>();

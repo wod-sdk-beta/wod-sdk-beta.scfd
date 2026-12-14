@@ -40,7 +40,7 @@ public sealed class ProcessingRoutesTests
         var postId = await SeedAsync(host.Services);
         using var reader = Client(host, await TenantKeyAsync(client));
 
-        (await reader.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, isDryRun = true })).StatusCode
+        (await reader.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllContentSources = true, isDryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Forbidden);
         (await reader.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await reader.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
@@ -49,7 +49,7 @@ public sealed class ProcessingRoutesTests
         using (var anonymous = host.GetTestClient())
             (await anonymous.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, useCases = new[] { "post-tags" }, isDryRun = true });
+        var dry = await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllContentSources = true, useCases = new[] { "post-tags" }, isDryRun = true });
 
         dry.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -71,7 +71,7 @@ public sealed class ProcessingRoutesTests
         status.GetProperty("remaining").GetProperty("post-tags").GetProperty("waiting").GetInt64().Should().Be(1);
         status.GetProperty("isDone").GetBoolean().Should().BeFalse();
         (await client.GetAsync($"/api/processing/reruns/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, postIds = new[] { postId } })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllContentSources = true, postIds = new[] { postId } })).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
 
         var verbStatus = await VerbAsync(host.Services, "status", "--run", runId);
@@ -114,7 +114,7 @@ public sealed class ProcessingRoutesTests
         using var client = Client(host, OperatorKey);
 
         (await client.GetAsync("/api/ai/usecases")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllPostSources = true, isDryRun = true })).StatusCode
+        (await client.PostAsJsonAsync("/api/processing/reruns", new { shouldIncludeAllContentSources = true, isDryRun = true })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);
         (await client.PostAsJsonAsync("/api/processing/eval-sets", new { set = "x", useCase = "post-tags" })).StatusCode
             .Should().Be(HttpStatusCode.Conflict);
@@ -129,7 +129,7 @@ public sealed class ProcessingRoutesTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DB_CONNECTION"] = await PostSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -183,12 +183,12 @@ public sealed class ProcessingRoutesTests
     {
         await using var scope = services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var declaration = new PostSourceRegistration
+        var declaration = new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
+            Spec = ContentSourceSpecs.Web("fashion.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("fashion.example") },
             ModelProcessingModeType = ModelProcessingModeType.Manual,
         };
-        var source = (await registry.Declarer().DeclarePostSourceAsync(declaration)).ValueOrThrow();
+        var source = (await registry.Declarer().DeclareContentSourceAsync(declaration)).ValueOrThrow();
         const string text = "Moda haftaligi dekabrda bo'ladi.";
         var capture = new Capture
         {
@@ -203,7 +203,7 @@ public sealed class ProcessingRoutesTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await registry.Declarer().DeclarePostSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
+        (await registry.Declarer().DeclareContentSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
 
         return saved.Post.Id;
     }

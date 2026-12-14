@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoContentSourceRegistry;
 
 namespace Scfd.Api.Configurations;
 
@@ -28,10 +28,10 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Registers only Afisha's (Ocharo) and OLX's (Haven) websites as private sources.</summary>
-    private static WebApplicationBuilder AddPostSources(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddContentSources(this WebApplicationBuilder builder)
     {
-        builder.Services.AddOcharoEventPostSources();
-        builder.Services.AddScfdListingPostSources();
+        builder.Services.AddOcharoEventContentSources();
+        builder.Services.AddScfdListingContentSources();
         return builder;
     }
 
@@ -44,10 +44,10 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Registers the source-management endpoints in the shared HTTP host.</summary>
-    private static WebApplicationBuilder AddPostSourceControllers(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddContentSourceControllers(this WebApplicationBuilder builder)
     {
-        var infrastructure = typeof(PostSourceAssetWorker).Assembly;
-        var sources = typeof(OcharoPostSourceRegistry).Assembly;
+        var infrastructure = typeof(ContentSourceAssetWorker).Assembly;
+        var sources = typeof(OcharoContentSourceRegistry).Assembly;
 
         builder.Services
             .AddMediator(options => options.ExceptionToResult = false, infrastructure, sources)
@@ -59,26 +59,26 @@ public static partial class HostConfiguration
 
     /// <summary>Enables the private source asset worker when a Files service is configured.</summary>
     /// <remarks>The worker's delays and deadline must be positive.</remarks>
-    private static WebApplicationBuilder AddPostSourceAssets(this WebApplicationBuilder builder)
+    private static WebApplicationBuilder AddContentSourceAssets(this WebApplicationBuilder builder)
     {
-        builder.Services.AddSingleton<IPostSourceImagePolicyRepository, PostgresPostSourceImagePolicyRepository>();
+        builder.Services.AddSingleton<IContentSourceImagePolicyRepository, PostgresContentSourceImagePolicyRepository>();
         var configuration = builder.Configuration.GetSection("Scfd:Assets:Files");
 
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
             return builder;
 
-        builder.Services.AddSingleton<PostSourceMediaRules>();
-        builder.Services.AddValidatedOptions<PostSourceAssetWorkerOptions>(null, rules => rules
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.ScanInterval), "range", options => options.ScanInterval > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.IdleDelay), "range", options => options.IdleDelay > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FailureDelay), "range", options => options.FailureDelay > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.CopyDeadline), "range", options => options.CopyDeadline > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.RejectedWait), "range", options => options.RejectedWait > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.RefusedWait), "range", options => options.RefusedWait > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FetchRetryWait), "range", options => options.FetchRetryWait > TimeSpan.Zero, "must be greater than zero")
-            .ValidateSetting(nameof(PostSourceAssetWorkerOptions.FilesDeclinedWait), "range", options => options.FilesDeclinedWait > TimeSpan.Zero, "must be greater than zero"));
-        builder.Services.AddSingleton<IPostSourceAssetRepository, PostgresPostSourceAssetRepository>();
-        builder.Services.AddHostedService<PostSourceAssetWorker>();
+        builder.Services.AddSingleton<ContentSourceMediaRules>();
+        builder.Services.AddValidatedOptions<ContentSourceAssetWorkerOptions>(null, rules => rules
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.ScanInterval), "range", options => options.ScanInterval > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.IdleDelay), "range", options => options.IdleDelay > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.FailureDelay), "range", options => options.FailureDelay > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.CopyDeadline), "range", options => options.CopyDeadline > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.RejectedWait), "range", options => options.RejectedWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.RefusedWait), "range", options => options.RefusedWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.FetchRetryWait), "range", options => options.FetchRetryWait > TimeSpan.Zero, "must be greater than zero")
+            .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.FilesDeclinedWait), "range", options => options.FilesDeclinedWait > TimeSpan.Zero, "must be greater than zero"));
+        builder.Services.AddSingleton<IContentSourceAssetRepository, PostgresContentSourceAssetRepository>();
+        builder.Services.AddHostedService<ContentSourceAssetWorker>();
         return builder;
     }
 }

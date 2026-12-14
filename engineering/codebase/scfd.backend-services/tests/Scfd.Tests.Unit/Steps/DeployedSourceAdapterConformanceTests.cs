@@ -35,7 +35,7 @@ public abstract class DeployedSourceAdapterConformanceTests(DeployedHost host) :
     /// <summary>Gets a registered web source at an address, read by a method.</summary>
     /// <param name="url">The source's address.</param>
     /// <param name="readMethod">How the source is read.</param>
-    protected static PostSourceModel Web(string url, ContentSourceReadMethod readMethod) => new()
+    protected static ContentSourceModel Web(string url, ContentSourceReadMethod readMethod) => new()
     {
         Id = Guid.CreateVersion7(),
         Key = "conformance_sample",
@@ -43,12 +43,12 @@ public abstract class DeployedSourceAdapterConformanceTests(DeployedHost host) :
         Url = new Uri(url),
         ReadMethod = readMethod,
         Name = "Conformance sample",
-        PostPublisherId = Guid.CreateVersion7(),
+        ContentPublisherId = Guid.CreateVersion7(),
 
         RobotsPolicyType = WoD.Sdk.Beta.Be.Scfd.Collection.Fetching.RobotsPolicyType.Obey,
         RetentionClass = "standard",
         CapabilityPolicy = new CapabilityPolicy(),
-        Status = PostSourceStatus.Active,
+        Status = ContentSourceStatus.Active,
         StateSinceUtc = DateTimeOffset.UnixEpoch,
         CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
@@ -59,7 +59,7 @@ public abstract class DeployedSourceAdapterConformanceTests(DeployedHost host) :
 public sealed class GenericPageAdapterConformanceTests(DeployedHost host) : DeployedSourceAdapterConformanceTests(host)
 {
     /// <inheritdoc />
-    protected override IReadOnlyList<PostSourceModel> Samples { get; } = [Web("https://news.example.org/", ContentSourceReadMethod.Page)];
+    protected override IReadOnlyList<ContentSourceModel> Samples { get; } = [Web("https://news.example.org/", ContentSourceReadMethod.Page)];
 }
 
 /// <summary>Runs the suite over the generic sitemap adapter.</summary>
@@ -67,7 +67,7 @@ public sealed class GenericPageAdapterConformanceTests(DeployedHost host) : Depl
 public sealed class GenericSiteAdapterConformanceTests(DeployedHost host) : DeployedSourceAdapterConformanceTests(host)
 {
     /// <inheritdoc />
-    protected override IReadOnlyList<PostSourceModel> Samples { get; } = [Web("https://news.example.org/", ContentSourceReadMethod.Sitemap)];
+    protected override IReadOnlyList<ContentSourceModel> Samples { get; } = [Web("https://news.example.org/", ContentSourceReadMethod.Sitemap)];
 }
 
 /// <summary>Runs the suite over the generic feed adapter.</summary>
@@ -75,7 +75,7 @@ public sealed class GenericSiteAdapterConformanceTests(DeployedHost host) : Depl
 public sealed class GenericFeedAdapterConformanceTests(DeployedHost host) : DeployedSourceAdapterConformanceTests(host)
 {
     /// <inheritdoc />
-    protected override IReadOnlyList<PostSourceModel> Samples { get; } = [Web("https://news.example.org/feed.xml", ContentSourceReadMethod.Feed)];
+    protected override IReadOnlyList<ContentSourceModel> Samples { get; } = [Web("https://news.example.org/feed.xml", ContentSourceReadMethod.Feed)];
 }
 
 /// <summary>Runs the suite over the Afisha adapter.</summary>
@@ -83,7 +83,7 @@ public sealed class GenericFeedAdapterConformanceTests(DeployedHost host) : Depl
 public sealed class AfishaAdapterConformanceTests(DeployedHost host) : DeployedSourceAdapterConformanceTests(host)
 {
     /// <inheritdoc />
-    protected override IReadOnlyList<PostSourceModel> Samples { get; } = [Web("https://www.afisha.uz/", ContentSourceReadMethod.Page)];
+    protected override IReadOnlyList<ContentSourceModel> Samples { get; } = [Web("https://www.afisha.uz/", ContentSourceReadMethod.Page)];
 }
 
 /// <summary>Runs the suite over the OLX adapter.</summary>
@@ -91,6 +91,6 @@ public sealed class AfishaAdapterConformanceTests(DeployedHost host) : DeployedS
 public sealed class OlxAdapterConformanceTests(DeployedHost host) : DeployedSourceAdapterConformanceTests(host)
 {
     /// <inheritdoc />
-    protected override IReadOnlyList<PostSourceModel> Samples { get; } =
+    protected override IReadOnlyList<ContentSourceModel> Samples { get; } =
         [Web("https://www.olx.uz/", ContentSourceReadMethod.Page), Web("https://www.olx.uz/nedvizhimost/", ContentSourceReadMethod.Page)];
 }

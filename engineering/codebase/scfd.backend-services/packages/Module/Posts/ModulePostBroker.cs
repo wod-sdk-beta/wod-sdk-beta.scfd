@@ -36,7 +36,7 @@ internal sealed partial class ModulePostBroker(
     private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
 
     /// <inheritdoc />
-    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid postSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
+    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
             return Invalid<CaptureSaveResult>("A capture and an envelope with its extraction stamp are required.");
@@ -50,18 +50,18 @@ internal sealed partial class ModulePostBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
-        var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, postSourceId, cancellationToken);
+        var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, contentSourceId, cancellationToken);
 
         if (available is null)
             return Missing<CaptureSaveResult>("Source not found in the container.");
         if (available is false)
-            return Result<CaptureSaveResult>.Fail(PostSourceCatalogConstants.TurnedOff());
-        if (runId is { } run && !await PostgresRunRepository.IsRunOfPostSourceAsync(connection, transaction, run, postSourceId, cancellationToken))
+            return Result<CaptureSaveResult>.Fail(ContentSourceCatalogConstants.TurnedOff());
+        if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
 
         var now = Now();
         var contentHash = SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection));
-        var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, postSourceId, capture.ExternalKey, cancellationToken);
+        var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, capture.ExternalKey, cancellationToken);
         var isNewPost = false;
         var newLink = link is null;
         if (link is null)
@@ -74,7 +74,7 @@ internal sealed partial class ModulePostBroker(
                 await PostgresPostRepository.InsertAsync(connection, transaction, postId.Value, Kind(envelope), now, envelope, capture.PublishedAtUtc, cancellationToken);
             }
             var linkId = Guid.CreateVersion7(now);
-            await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, postSourceId, postId.Value, capture, UrlKey(capture), now, cancellationToken);
+            await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
             link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live, StateSinceUtc = now };
         }
@@ -94,7 +94,7 @@ internal sealed partial class ModulePostBroker(
         if (changed)
         {
             captureId = Guid.CreateVersion7(now);
-            await PostgresLinkRepository.InsertCaptureAsync(connection, transaction, captureId.Value, postSourceId, link.Id, runId, capture, contentHash, cancellationToken);
+            await PostgresLinkRepository.InsertCaptureAsync(connection, transaction, captureId.Value, contentSourceId, link.Id, runId, capture, contentHash, cancellationToken);
             await PostgresLinkRepository.WriteReadingAsync(connection, transaction, link.Id, captureId.Value, capture, UrlKey(capture), contentHash, envelope, now, cancellationToken);
         }
         if (!changed)

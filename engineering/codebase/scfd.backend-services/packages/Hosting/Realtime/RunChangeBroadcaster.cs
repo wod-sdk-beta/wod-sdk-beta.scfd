@@ -167,5 +167,5 @@ internal sealed class RunChangeBroadcaster(
     }
 
     private async Task SendAsync(RunChange change) =>
-        await hub.Clients.All.RunChanged(new RunChangedMessage(change.RunId, change.PipelineId, change.PostSourceId, change.Status));
+        await hub.Clients.All.RunChanged(new RunChangedMessage(change.RunId, change.PipelineId, change.ContentSourceId, change.Status));
 }

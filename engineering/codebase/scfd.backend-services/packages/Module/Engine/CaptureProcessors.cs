@@ -33,10 +33,10 @@ internal static class CaptureProcessors
     /// <param name="source">The source as it stands now.</param>
     /// <param name="options">The stage settings.</param>
     /// <param name="automatic">Whether a schedule, not a person, started the work.</param>
-    internal static AppError? Preflight(ICaptureProcessor? processor, PostSourceModel source, PipelineStageOptions options, bool automatic = false) =>
-        PostSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
+    internal static AppError? Preflight(ICaptureProcessor? processor, ContentSourceModel source, PipelineStageOptions options, bool automatic = false) =>
+        ContentSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
 
-    private static AppError? PostSourceError(ICaptureProcessor? processor, PostSourceModel source, bool automatic) =>
+    private static AppError? ContentSourceError(ICaptureProcessor? processor, ContentSourceModel source, bool automatic) =>
         processor is null ? AppErrorFactory.Conflict("The capture processor is unavailable.")
         : !processor.CanServe(source) ? AppErrorFactory.Validation("This processor does not support the selected source.")
         : processor.IsAiRequired && source.ModelProcessingModeType == ModelProcessingModeType.Off
@@ -45,12 +45,12 @@ internal static class CaptureProcessors
             ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Post Content Processing stage by hand.")
         : null;
 
-    internal static async Task<AppError?> PreflightAsync(ICaptureProcessor? processor, PostSourceModel source,
+    internal static async Task<AppError?> PreflightAsync(ICaptureProcessor? processor, ContentSourceModel source,
         PipelineStageOptions options, CancellationToken ct, bool automatic = false) =>
-        PostSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
+        ContentSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
 
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>
-    internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, PostSourceModel source) =>
+    internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, ContentSourceModel source) =>
         new SortedDictionary<string, string>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
             .Where(processor => processor.CanServe(source))
             .DistinctBy(processor => processor.Key, StringComparer.Ordinal)

@@ -27,8 +27,8 @@ public sealed class RunChangeFeedTests
         await lane.Host.ExecuteAsync("UPDATE scfd.runs SET status = 'running', started_at = now() WHERE id = @id", ("id", runId));
         var running = await lane.Collector.WaitForAsync(change => change.RunId == runId && change.Status == RunStatus.Running, Within);
 
-        queued.Should().Be(new RunChange(runId, lane.PipelineId, lane.PostSourceId, RunStatus.Queued));
-        running.Should().Be(new RunChange(runId, lane.PipelineId, lane.PostSourceId, RunStatus.Running));
+        queued.Should().Be(new RunChange(runId, lane.PipelineId, lane.ContentSourceId, RunStatus.Queued));
+        running.Should().Be(new RunChange(runId, lane.PipelineId, lane.ContentSourceId, RunStatus.Running));
     }
 
     [Fact]
@@ -163,18 +163,18 @@ public sealed class RunChangeFeedTests
     {
         private readonly PostgresRunChangeFeed feed;
 
-        private Lane(EngineHost host, PostgresRunChangeFeed feed, Guid pipelineId, Guid postSourceId, Collector collector)
+        private Lane(EngineHost host, PostgresRunChangeFeed feed, Guid pipelineId, Guid contentSourceId, Collector collector)
         {
             Host = host;
             this.feed = feed;
             PipelineId = pipelineId;
-            PostSourceId = postSourceId;
+            ContentSourceId = contentSourceId;
             Collector = collector;
         }
 
         internal EngineHost Host { get; }
         internal Guid PipelineId { get; }
-        internal Guid PostSourceId { get; }
+        internal Guid ContentSourceId { get; }
         internal Collector Collector { get; }
         internal IRunChangeFeed Feed => feed;
         internal int SubscriberCount => feed.SubscriberCount;
@@ -194,7 +194,7 @@ public sealed class RunChangeFeedTests
             await feed.StartAsync(CancellationToken.None);
             await feed.Listening.WaitAsync(Within);
             // The registration queued no run, so the collector starts clean.
-            return new Lane(host, feed, pipelineId, pipeline.PostSourceId, new Collector(feed));
+            return new Lane(host, feed, pipelineId, pipeline.ContentSourceId, new Collector(feed));
         }
 
         public async ValueTask DisposeAsync()

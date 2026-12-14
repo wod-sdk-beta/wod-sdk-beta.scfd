@@ -20,7 +20,7 @@ public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPrev
         this.fixture = fixture; scope = fixture.Services.CreateAsyncScope();
     }
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -31,7 +31,7 @@ public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPrev
 public sealed class ClientSubscriptionPreviewConformanceTests(PostClientFixture fixture) : SubscriptionPreviewConformance, IClassFixture<PostClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
+    protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => fixture.Services.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -44,7 +44,7 @@ public sealed class FakeSubscriptionPreviewConformanceTests : SubscriptionPrevie
     private static readonly FakePostBroker PostStore = new(Registration);
     private static readonly FakeSubscriptionPreviewBroker PreviewStore = new(PostStore, Registration);
     protected override IRegistrationBroker Registry => Registration;
-    protected override IPostSourceDeclarer Declarer => Registration;
+    protected override IContentSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;
     protected override ISubscriptionPreviewBroker Preview => PreviewStore;
     protected override TimeProvider Clock => TimeProvider.System;

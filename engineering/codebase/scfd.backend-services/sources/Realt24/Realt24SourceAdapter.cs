@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
 /// <summary>Declares Realt24's public Tashkent apartment rent and sale catalogs.</summary>
-public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class Realt24SourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the public Realt24 host.</summary>
     public const string Host = "realt24.uz";
@@ -24,25 +24,25 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurat
     public string Key => "realt24-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Realt24",
             Message = "Reads the public Tashkent apartment rent and sale catalogs and their ad details.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = Realt24SourceFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
         return
         [
@@ -64,7 +64,7 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IPostSourceConfigurat
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var requirements = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
         return new()

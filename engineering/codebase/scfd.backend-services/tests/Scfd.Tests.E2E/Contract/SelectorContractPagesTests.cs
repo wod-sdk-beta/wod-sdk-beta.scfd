@@ -31,7 +31,7 @@ public sealed class SelectorContractPagesTests
 {
     private const string WriteSwitch = "SCFD_WRITE_CONTRACT";
     private const string Schema = "wod.event.v1";
-    private const string PostSourceHost = "selector.example.test";
+    private const string ContentSourceHost = "selector.example.test";
     private const string Name = "ocharo-events";
     private const string Folder = "selector";
     private static readonly DateTimeOffset Start = new(2026, 11, 20, 9, 0, 0, TimeSpan.Zero);
@@ -59,12 +59,12 @@ public sealed class SelectorContractPagesTests
         // One container, one publisher and one source in it; the selector follows the publisher.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
-        var postPublisher = (await declarer.DeclarePostPublisherAsync(new ContentPublisherSpec
-            { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("example_publisher"), Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
-        string postPublisherId = postPublisher.Id.ToString();
-        string postSourceId = (await declarer.DeclarePostSourceAsync(new PostSourceRegistration
+        var contentPublisher = (await declarer.DeclareContentPublisherAsync(new ContentPublisherSpec
+            { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("example_publisher"), Name = "Example publisher", Description = "An example publisher." })).ValueOrThrow();
+        string contentPublisherId = contentPublisher.Id.ToString();
+        string contentSourceId = (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web(PostSourceHost, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = new OrganizationKey(postPublisher.Key) },
+            Spec = ContentSourceSpecs.Web(ContentSourceHost, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = new OrganizationKey(contentPublisher.Key) },
         })).ValueOrThrow().Id.ToString();
 
         // The subscription every page comes from: Ocharo's schema and catalog over the publisher's fashion events.
@@ -77,7 +77,7 @@ public sealed class SelectorContractPagesTests
             {
                 subjectTypes = new[] { "event" },
                 domains = new[] { new { key = "style-fashion" } },
-                postSources = new { include = new[] { new { postPublisherId, context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } } } },
+                contentSources = new { include = new[] { new { contentPublisherId, context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } } } },
             },
         });
         var subscription = Data(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"));
@@ -90,7 +90,7 @@ public sealed class SelectorContractPagesTests
 
         files.Add(new("subscription.json", ["subscription"], normalizer.Normalize(await GetAsync(client, $"/api/subscriptions/{subscriptionId}"))));
 
-        var source = Guid.Parse(postSourceId);
+        var source = Guid.Parse(contentSourceId);
         await using var scope = host.Services.CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var extractor = scope.ServiceProvider.GetRequiredService<IPostExtractor>();
@@ -147,9 +147,9 @@ public sealed class SelectorContractPagesTests
                 SubjectTypes = [SubjectType.Event],
                 Domains = [new SelectorDomain { Key = "style-fashion" }],
                 ExcludeDomains = ["style-fashion/high-fashion"],
-                PostSources = new SelectorPostSources
+                ContentSources = new SelectorContentSources
                 {
-                    Include = [new SelectorPostSourceRef { PostPublisherId = Guid.Parse(postPublisherId), Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                    Include = [new SelectorContentSourceRef { ContentPublisherId = Guid.Parse(contentPublisherId), Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
                 },
             },
             UpdatedBy = "contract",
@@ -183,7 +183,7 @@ public sealed class SelectorContractPagesTests
     private static Capture Show(DateTimeOffset at)
     {
         const string Slug = "young-designers-show";
-        string url = $"https://{PostSourceHost}/events/{Slug}";
+        string url = $"https://{ContentSourceHost}/events/{Slug}";
         string schemaOrg = """
             {"@context":"https://schema.org","@type":"Event","name":"Young designers fashion show","description":"Designers show their collections. Entry by registration.","startDate":"2026-12-05T19:00:00+05:00","endDate":"2026-12-06","inLanguage":"en","location":{"@type":"Place","name":"Example exhibition hall","address":{"@type":"PostalAddress","addressLocality":"Tashkent","streetAddress":"Example street, 1"}}}
             """;

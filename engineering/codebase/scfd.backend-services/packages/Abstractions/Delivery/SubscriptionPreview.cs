@@ -45,7 +45,7 @@ public sealed record SubscriptionPreviewModel
     public bool IsTruncated { get; init; }
 
     /// <summary>Gets the counts per source of each post's context link.</summary>
-    public IReadOnlyList<PreviewPostSourceCount> PostSources { get; init; } = [];
+    public IReadOnlyList<PreviewContentSourceCount> ContentSources { get; init; } = [];
 
     /// <summary>Gets what each clause adds or removes.</summary>
     public IReadOnlyList<PreviewClauseCount> Clauses { get; init; } = [];
@@ -58,16 +58,16 @@ public sealed record SubscriptionPreviewModel
 }
 
 /// <summary>Represents a source's share of a preview.</summary>
-public sealed record PreviewPostSourceCount
+public sealed record PreviewContentSourceCount
 {
     /// <summary>Gets the source.</summary>
-    public required Guid PostSourceId { get; init; }
+    public required Guid ContentSourceId { get; init; }
 
     /// <summary>Gets the source's display name.</summary>
     public string? Name { get; init; }
 
     /// <summary>Gets the source's publisher.</summary>
-    public Guid? PostPublisherId { get; init; }
+    public Guid? ContentPublisherId { get; init; }
 
     /// <summary>Gets how many posts came through this source.</summary>
     public int Considered { get; init; }

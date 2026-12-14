@@ -91,7 +91,7 @@ internal static class PostgresSubscriptionRepository
         var rows = new List<(Guid PostId, string Url)>();
         await using var command = connection.Command(transaction, """
             SELECT DISTINCT p.id,l.url FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-            JOIN scfd.pipelines q ON q.post_source_id=l.post_source_id
+            JOIN scfd.pipelines q ON q.content_source_id=l.content_source_id
             WHERE q.id=@pipeline AND p.merged_into IS NULL AND p.status='live'
               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.id

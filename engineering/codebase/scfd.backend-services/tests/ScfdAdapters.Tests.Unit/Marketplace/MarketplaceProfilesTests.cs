@@ -16,7 +16,7 @@ namespace ScfdAdapters.Tests.Unit.Marketplace;
 
 public sealed class MarketplaceProfilesTests
 {
-    /// <summary>Every marketplace site states a publisher description, which a post publisher always has.</summary>
+    /// <summary>Every marketplace site states a publisher description, which a content publisher always has.</summary>
     [Fact]
     public void Sites_ShouldStateADescriptionThatFitsThePublisherColumn()
     {
@@ -100,10 +100,10 @@ public sealed class MarketplaceProfilesTests
     }
 
     [Fact]
-    public void Sites_ShouldNameTheirPostSources_SoOlxShowsAsOlxAndTheOtherMarketplacesKeepTheirNames()
+    public void Sites_ShouldNameTheirContentSources_SoOlxShowsAsOlxAndTheOtherMarketplacesKeepTheirNames()
     {
         MarketplaceSite.Olx.Name.Should().Be("OLX");
-        MarketplaceSite.Olx.PostPublisher.Should().Be("OLX");
+        MarketplaceSite.Olx.ContentPublisher.Should().Be("OLX");
         MarketplaceSite.BirBir.Name.Should().Be("BirBir");
         MarketplaceSite.Joymee.Name.Should().Be("Joymee");
     }

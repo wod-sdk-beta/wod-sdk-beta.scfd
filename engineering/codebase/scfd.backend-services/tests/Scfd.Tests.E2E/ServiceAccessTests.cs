@@ -125,8 +125,8 @@ public sealed class ServiceAccessTests
     private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(HttpClient client, IServiceProvider services, string slug)
     {
         string tenantId = await RegisterAsync("/api/tenants", new { slug, name = slug });
-        string postSourceId = (await new HostSourceDeclarer(services).DeclareSiteAsync(slug + ".example.test")).Id.ToString();
-        string pipelineId = await RegisterAsync("/api/pipelines", new { postSourceId });
+        string contentSourceId = (await new HostSourceDeclarer(services).DeclareSiteAsync(slug + ".example.test")).Id.ToString();
+        string pipelineId = await RegisterAsync("/api/pipelines", new { contentSourceId });
 
         return (tenantId, await RegisterAsync("/api/subscriptions", new { tenantId, pipelineId, backfill = "none" }));
 

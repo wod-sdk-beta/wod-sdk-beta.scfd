@@ -22,7 +22,7 @@ public sealed class PostClientFixture : IAsyncLifetime
     public string ConnectionString { get; private set; } = null!;
 
     /// <summary>Gets the in-process host's declarations; a running host has none, so a seeding case skips.</summary>
-    public IPostSourceDeclarer Declarer => host is { } inProcess
+    public IContentSourceDeclarer Declarer => host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
         : throw new ImageRunSkipException();
     async Task IAsyncLifetime.InitializeAsync()

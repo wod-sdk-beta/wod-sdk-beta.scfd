@@ -13,8 +13,8 @@ public sealed record PostSearchQuery : IIndexedPagination
     /// <summary>Gets the ranking mode for a new search.</summary>
     public PostSearchModeType? ModeType { get; init; }
 
-    /// <summary>Gets the source and post publisher restrictions.</summary>
-    public PostSearchSourceFilter PostSourceFilter { get; init; } = new();
+    /// <summary>Gets the source and content publisher restrictions.</summary>
+    public PostSearchSourceFilter ContentSourceFilter { get; init; } = new();
 
     /// <summary>Gets the optional post kind or tagged type, such as <c>event</c> or <c>listing</c>.</summary>
     public PostSearchType? Type { get; init; }

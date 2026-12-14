@@ -430,7 +430,7 @@ public sealed class RentalTermsV2Tests
     private static ServiceProvider BuildHost(ScriptedRunner model, ScriptedPrompts prompts, IProcessingBudget? budget = null)
     {
         var services = new ServiceCollection();
-        services.AddScfdListingPostSources();
+        services.AddScfdListingContentSources();
         if (budget is not null)
             services.AddSingleton(budget);
         services.Configure<RentalTermsOptions>(options => options.Models = [Route]);
@@ -441,13 +441,13 @@ public sealed class RentalTermsV2Tests
 
     private static CaptureProcessInput Input(string text, ICaptureProcessTrace? trace = null)
     {
-        var source = new PostSourceModel
+        var source = new ContentSourceModel
         {
-            PostPublisherId = Guid.CreateVersion7(),
+            ContentPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://www.olx.uz/"), ReadMethod = ContentSourceReadMethod.Sitemap,
             IsAiAllowed = true, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "standard", CapabilityPolicy = new(),
-            Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
         };
         return new(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, text, null,
             new Dictionary<string, JsonElement>(), Route, trace ?? new DirectTrace(), PromptVersion);

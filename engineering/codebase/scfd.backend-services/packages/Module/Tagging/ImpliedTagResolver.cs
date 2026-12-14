@@ -31,14 +31,14 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         if (linkIds.Count == 0 || services.GetService<ScfdDbContext>() is not { } db)
             return null;
 
-        var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is IPostSourceSectionCatalog).ToArray();
+        var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is IContentSourceSectionCatalog).ToArray();
 
         if (adapters.Length == 0)
             return null;
 
-        var addresses = new List<(Guid PostSourceId, string? Address)>();
+        var addresses = new List<(Guid ContentSourceId, string? Address)>();
         await using (var command = connection.Command(transaction, """
-                         SELECT l.post_source_id,pl.scope->>'url'
+                         SELECT l.content_source_id,pl.scope->>'url'
                          FROM scfd.post_links l
                          JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
                          JOIN scfd.runs r ON r.id=c.run_id
@@ -53,14 +53,14 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             return null;
 
         var declared = new List<SectionImpliedTags>();
-        foreach (var (postSourceId, address) in addresses)
+        foreach (var (contentSourceId, address) in addresses)
         {
-            if (await db.PostSources.AsNoTracking().FirstOrDefaultAsync(source => source.Id == postSourceId, ct) is not { } row)
+            if (await db.ContentSourceSettings.AsNoTracking().FirstOrDefaultAsync(source => source.ContentSourceId == contentSourceId, ct) is not { } row)
                 return null;
 
             var source = row.ToModel();
 
-            if (adapters.LastOrDefault(adapter => adapter.CanServe(source)) is not IPostSourceSectionCatalog catalog
+            if (adapters.LastOrDefault(adapter => adapter.CanServe(source)) is not IContentSourceSectionCatalog catalog
                 || catalog.Sections(source).FirstOrDefault(section => PostSections.IsSameSection(section.Url, address))?.ImpliedTags is not { } implied)
                 return null;
 

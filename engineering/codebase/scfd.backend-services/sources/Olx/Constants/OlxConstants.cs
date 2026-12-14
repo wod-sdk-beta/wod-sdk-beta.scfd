@@ -6,7 +6,7 @@ public static class OlxConstants
     /// <summary>Holds the key of OLX.uz's organization, brand and publisher.</summary>
     public const string OrganizationKey = "olx_uz";
 
-    /// <summary>Holds the key of the post source for OLX.uz's website.</summary>
+    /// <summary>Holds the key of the content source for OLX.uz's website.</summary>
     public const string SourceKey = "olx_uz_website";
 
     /// <summary>Holds the URL of OLX.uz's website, which <see cref="SourceKey"/> is read from.</summary>

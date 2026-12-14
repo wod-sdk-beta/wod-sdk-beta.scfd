@@ -25,41 +25,41 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Ocharo;
 
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class OcharoPipelineTests
 {
     [Fact]
     public async Task Instagram_flows_through_the_engine_into_review_delivery_without_turning_post_time_into_event_time()
     {
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventPostSources().UseEveryOcharoSource();
+        services.AddOcharoEventContentSources().UseEveryOcharoSource();
         services.AddScfdInstagram();
         services.AddSingleton<IInstagramMediaBroker, InstagramFixtureClient>();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("instagram-fixture");
         await using var scope = provider.CreateAsyncScope();
-        var provisioner = scope.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>();
+        var provisioner = scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>();
         OcharoSetup setup = Value(await provisioner.EnsureAsync(includeInstagram: true));
 
         Value(await provisioner.EnsureAsync(includeInstagram: true)).Should().BeEquivalentTo(setup);
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var fest = setup.PostSources.Single(item => item.ChannelId == "fest");
-        var store = setup.PostSources.Single(item => item.ChannelId == "store-pop-ups-and-reposts");
-        fest.PostSourceId.Should().NotBe(store.PostSourceId);
+        var fest = setup.ContentSources.Single(item => item.ChannelId == "fest");
+        var store = setup.ContentSources.Single(item => item.ChannelId == "store-pop-ups-and-reposts");
+        fest.ContentSourceId.Should().NotBe(store.ContentSourceId);
 
-        var festPostSource = Value(await registry.GetPostSourceAsync(fest.PostSourceId));
-        var storePostSource = Value(await registry.GetPostSourceAsync(store.PostSourceId));
+        var festContentSource = Value(await registry.GetContentSourceAsync(fest.ContentSourceId));
+        var storeContentSource = Value(await registry.GetContentSourceAsync(store.ContentSourceId));
 
-        (festPostSource.Url.AbsolutePath.Trim('/'), festPostSource.Name).Should().Be(("teplofest", "Teplo Fest"));
-        (storePostSource.Url.AbsolutePath.Trim('/'), storePostSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
-        storePostSource.PostPublisherId.Should().Be(festPostSource.PostPublisherId);
-        Value(await registry.ListPostPublishersAsync()).Single(publisher => publisher.Id == festPostSource.PostPublisherId)
+        (festContentSource.Url.AbsolutePath.Trim('/'), festContentSource.Name).Should().Be(("teplofest", "Teplo Fest"));
+        (storeContentSource.Url.AbsolutePath.Trim('/'), storeContentSource.Name).Should().Be(("teplostore_2022", "Teplo Store"));
+        storeContentSource.ContentPublisherId.Should().Be(festContentSource.ContentPublisherId);
+        Value(await registry.ListContentPublishersAsync()).Single(publisher => publisher.Id == festContentSource.ContentPublisherId)
             .Name.Should().Be("Teplo Store");
 
         var festPipeline = Value(await registry.GetPipelineAsync(fest.PipelineId));
@@ -75,11 +75,11 @@ public sealed class OcharoPipelineTests
         Value(await registry.GetPipelineAsync(fest.PipelineId)).Should().BeEquivalentTo(festPipeline);
         (await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = store.PostSourceId, Scope = festPipeline.Scope,
+            ContentSourceId = store.ContentSourceId, Scope = festPipeline.Scope,
         })).IsSuccess.Should().BeFalse();
         Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().GetSubscriptionAsync(store.SubscriptionId))
             .Context.Should().NotContainKey("eventFamily");
-        var route = setup.PostSources.First(item => item.Seed == "https://www.instagram.com/fwtashkent/");
+        var route = setup.ContentSources.First(item => item.Seed == "https://www.instagram.com/fwtashkent/");
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var run = Value(await runs.StartAsync(route.PipelineId));
 
@@ -100,22 +100,22 @@ public sealed class OcharoPipelineTests
     public async Task Afisha_flows_through_public_engine_into_filtered_durable_delivery()
     {
         var fetcher = new FixtureFetcher();
-        string connectionString = await PostSourcePostgres.NewDatabaseAsync();
+        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventPostSources();
+        services.AddOcharoEventContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("ocharo-fixture");
         await using var scope = provider.CreateAsyncScope();
-        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoPostSourceProvisioner>().EnsureAsync());
-        OcharoPostSourceRegistration route = setup.PostSources.First(item => item.PostSourceKey == "afisha-uz");
+        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
+        OcharoContentSourceRegistration route = setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz");
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var sections = Value(await registry.ListPipelinesAsync()).Where(row => row.PostSourceId == route.PostSourceId);
+        var sections = Value(await registry.ListPipelinesAsync()).Where(row => row.ContentSourceId == route.ContentSourceId);
 
         sections.Should().HaveCount(3).And.OnlyContain(row => row.Scope.Url != null
             && row.Scope.Url.StartsWith("https://www.afisha.uz/ru/", StringComparison.Ordinal)

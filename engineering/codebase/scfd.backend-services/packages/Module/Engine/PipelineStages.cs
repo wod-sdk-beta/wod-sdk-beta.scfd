@@ -31,9 +31,9 @@ public sealed class PipelineStages(
     /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
     /// <param name="catalog">The section's discovery catalog (<see cref="RunPlanner.DiscoverySection"/>).</param>
     /// <param name="kind">The stage.</param>
-    internal static bool IsAvailable(PipelineModel pipeline, PostSourceModel source, AdapterDescriptor descriptor,
-        PostSourceSectionDefinition? catalog, WorkType kind) =>
-        pipeline.Status == PipelineStatus.Active && PostSourceCollectionSelection.CanRead(source)
+    internal static bool IsAvailable(PipelineModel pipeline, ContentSourceModel source, AdapterDescriptor descriptor,
+        ContentSourceSectionDefinition? catalog, WorkType kind) =>
+        pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.CanRead(source)
         && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
     /// <summary>Returns the SQL counting a section's items waiting for a details capture: pending and failed.</summary>
@@ -48,7 +48,7 @@ public sealed class PipelineStages(
     /// <summary>Returns an adapter's descriptor for a source, or an empty one when no adapter serves it.</summary>
     /// <param name="adapter">The serving adapter.</param>
     /// <param name="source">The source.</param>
-    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, PostSourceModel source) => adapter?.Describe(source)
+    internal static AdapterDescriptor Describe(ISourceAdapter? adapter, ContentSourceModel source) => adapter?.Describe(source)
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its source key and section url.</summary>
@@ -59,7 +59,7 @@ public sealed class PipelineStages(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
-            SELECT p.id FROM scfd.pipelines p JOIN scfd.content_sources s ON s.id=p.post_source_id
+            SELECT p.id FROM scfd.pipelines p JOIN scfd.content_sources s ON s.id=p.content_source_id
             WHERE s.key=@source AND (p.scope->>'url') IS NOT DISTINCT FROM @url::text
             LIMIT 2
             """, ("source", source), ("url", sectionUrl));
@@ -74,7 +74,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>
-    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, PostSourceModel source, CancellationToken ct)
+    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, ContentSourceModel source, CancellationToken ct)
     {
         var adapter = adapters.LastOrDefault(item => item.CanServe(source));
         var descriptor = Describe(adapter, source);
@@ -159,7 +159,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Saves one stage without replacing any other schedule on its section.</summary>
-    public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, PostSourceModel source, ScheduleDeclaration schedule,
+    public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, ContentSourceModel source, ScheduleDeclaration schedule,
         bool seedOnly, CancellationToken ct)
     {
         if (!Types.Contains(schedule.Type) || schedule.Stage is null)

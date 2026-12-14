@@ -36,7 +36,7 @@ public sealed class SellerPhonesExtractionTests
     [InlineData("90-123-45-67", "+998901234567")]
     [InlineData("(90) 123 45 67", "+998901234567")]
     [InlineData("93 765 43 21", "+998937654321")]
-    public async Task Extract_ShouldReadALocalNumberInTheSellerName_ForAnUzbekPostSource(string seller, string expected)
+    public async Task Extract_ShouldReadALocalNumberInTheSellerName_ForAnUzbekContentSource(string seller, string expected)
     {
         var post = await Extract(Olx(seller));
 
@@ -143,7 +143,7 @@ public sealed class SellerPhonesExtractionTests
     }
 
     [Fact]
-    public async Task Extract_ShouldNotAddTheUzbekLocalRule_ToAnAuthorNameOnAnotherPostSource()
+    public async Task Extract_ShouldNotAddTheUzbekLocalRule_ToAnAuthorNameOnAnotherContentSource()
     {
         var post = await Extract(Olx("90 123 45 67", url: OtherAd));
 

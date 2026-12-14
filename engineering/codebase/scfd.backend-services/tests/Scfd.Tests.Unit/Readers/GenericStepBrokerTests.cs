@@ -21,7 +21,7 @@ namespace Scfd.Tests.Unit.Readers;
 public sealed class GenericStepBrokerTests
 {
     [Fact]
-    public async Task Check_ShouldDeferSuccessfulHttpResponsesToThePostSourceReader()
+    public async Task Check_ShouldDeferSuccessfulHttpResponsesToTheContentSourceReader()
     {
         var document = CaptureReaderTests.Document("<h1>Unavailable</h1>");
         var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = document });
@@ -37,7 +37,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Check_ShouldKeepAnUnrecognizedPostSourceResponseInconclusive()
+    public async Task Check_ShouldKeepAnUnrecognizedContentSourceResponseInconclusive()
     {
         var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Unknown</h1>") });
 
@@ -235,7 +235,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageThePostSourceMarksRemoved()
+    public async Task Detail_ShouldMarkTheItemGone_WhenTheReaderRefusesAPageTheContentSourceMarksRemoved()
     {
         var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };
         var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Removed</h1>") });
@@ -357,7 +357,7 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
-    public async Task Check_ShouldLetThePostSourceReaderJudgeACached304Replay()
+    public async Task Check_ShouldLetTheContentSourceReaderJudgeACached304Replay()
     {
         var fetcher = new Fetcher(new()
         {
@@ -432,7 +432,7 @@ public sealed class GenericStepBrokerTests
     private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
-        PostSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
+        ContentSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
         Payload = JsonSerializer.SerializeToElement(new { externalKey }),
     };
 
@@ -457,10 +457,10 @@ public sealed class GenericStepBrokerTests
             return value;
         }
         public ResolvedPlan Plan { get; } = new() { StepKey = "check", Lane = "default", HostKey = "example.com", Requirements = new() };
-        public PostSourceModel PostSource { get; } = new()
+        public ContentSourceModel ContentSource { get; } = new()
         {
         Key = "test_source", Name = "Test source", ReadMethod = readMethod, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://example.com/"),
-            PostPublisherId = Guid.CreateVersion7(),
+            ContentPublisherId = Guid.CreateVersion7(),
             Id = Guid.NewGuid(),
             IsAiAllowed = false, RobotsPolicyType = RobotsPolicyType.Obey,
             RetentionClass = "default", CapabilityPolicy = new(), Status = default,

@@ -18,7 +18,7 @@ public sealed class CaptureScrubTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "scrub", "A source post whose body expires after sixty days.");
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
             PostStoreTests.Envelope("Scrub", capture.ContentProjection)));
         await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
         var expiry = capture.CapturedAtUtc.AddDays(60);
@@ -39,7 +39,7 @@ public sealed class CaptureScrubTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "bodyless", "A source post whose policy keeps no body of it.");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
             PostStoreTests.Envelope("Bodyless", capture.ContentProjection)));
         await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
         await using (var clear = dataSource.CreateCommand("UPDATE scfd.captures SET body_inline = NULL"))
@@ -57,7 +57,7 @@ public sealed class CaptureScrubTests
         foreach (var key in new[] { "first", "second", "third" })
         {
             var capture = PostStoreTests.Capture(host, key, $"The {key} source post, long enough to stand apart from the others.");
-            PostHost.Value(await host.Posts.SaveCaptureAsync(host.PostSourceId, null, capture,
+            PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
                 PostStoreTests.Envelope(key, capture.ContentProjection)));
             host.Clock.Advance(TimeSpan.FromMinutes(1));
         }

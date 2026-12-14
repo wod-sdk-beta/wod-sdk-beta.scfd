@@ -8,29 +8,29 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Declares Afisha's public category, article and known-link check steps.</summary>
-public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class AfishaSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Afisha Uzbekistan",
             Message = "The source adapter is installed. Remote access is evaluated during each run.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             PostView = new() { ShouldShowSourceText = true },
             PostFilters =
             [
-                new(PostSourcePostFilterKeys.PublisherCategory, "Publisher category",
-                    [.. AfishaUrls.Sections.Select(section => new PostSourcePostFilterOption(section.Key, section.Value))]),
+                new(ContentSourcePostFilterKeys.PublisherCategory, "Publisher category",
+                    [.. AfishaUrls.Sections.Select(section => new ContentSourcePostFilterOption(section.Key, section.Value))]),
             ],
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [.. from section in AfishaUrls.Sections
-            select new PostSourceSectionDefinition(section.Value,
+            select new ContentSourceSectionDefinition(section.Value,
                 $"https://{source.Url?.IdnHost}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
                 Key = section.Key,
@@ -39,9 +39,9 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
             }];
 
     /// <inheritdoc />
-    public string? ReadPostFilter(string key, PostSourcePostModel post, DateTimeOffset asOf)
+    public string? ReadPostFilter(string key, ContentSourcePostModel post, DateTimeOffset asOf)
     {
-        if (key == PostSourcePostFilterKeys.PublisherCategory && Uri.TryCreate(post.Url, UriKind.Absolute, out var url)
+        if (key == ContentSourcePostFilterKeys.PublisherCategory && Uri.TryCreate(post.Url, UriKind.Absolute, out var url)
             && AfishaUrls.IsArticle(url) && url.Segments.Length >= 7)
         {
             string category = url.Segments[2].TrimEnd('/');
@@ -55,13 +55,13 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IPostSourceConfigurati
     public string Key => "afisha-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source)
+    public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && AfishaUrls.IsHost(url.IdnHost);
     }
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
 

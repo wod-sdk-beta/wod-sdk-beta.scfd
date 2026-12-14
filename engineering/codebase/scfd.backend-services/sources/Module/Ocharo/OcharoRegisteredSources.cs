@@ -4,9 +4,9 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Names the Ocharo publishers and channel types this instance registers.</summary>
 /// <remarks>To register a source again, add its broker to the Ocharo composition and its ID and type here.</remarks>
-/// <param name="PostPublisherIds">The registry's publisher IDs whose channels are registered.</param>
+/// <param name="ContentPublisherIds">The registry's publisher IDs whose channels are registered.</param>
 /// <param name="ChannelTypes">The types of channel that are registered, for every registered publisher.</param>
-public sealed record OcharoRegisteredSources(IReadOnlySet<string> PostPublisherIds, IReadOnlySet<PlatformInstanceType> ChannelTypes)
+public sealed record OcharoRegisteredSources(IReadOnlySet<string> ContentPublisherIds, IReadOnlySet<PlatformInstanceType> ChannelTypes)
 {
     /// <summary>Gets the registered set: Afisha's website, <c>afisha</c>.</summary>
     public static OcharoRegisteredSources Current { get; } = new(
@@ -15,6 +15,6 @@ public sealed record OcharoRegisteredSources(IReadOnlySet<string> PostPublisherI
 
     /// <summary>Returns whether a registry route is registered: its publisher and channel type both are.</summary>
     /// <param name="route">The registry route.</param>
-    internal bool Includes(OcharoPostSourceRegistry.CollectionRoute route) =>
-        PostPublisherIds.Contains(route.PostPublisher.Id) && ChannelTypes.Contains(route.Profile.PlatformInstanceType);
+    internal bool Includes(OcharoContentSourceRegistry.CollectionRoute route) =>
+        ContentPublisherIds.Contains(route.ContentPublisher.Id) && ChannelTypes.Contains(route.Profile.PlatformInstanceType);
 }

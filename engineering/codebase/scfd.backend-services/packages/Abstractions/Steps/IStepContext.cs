@@ -13,7 +13,7 @@ public interface IStepContext
     ResolvedPlan Plan { get; }
 
     /// <summary>Gets the source the step reads.</summary>
-    PostSourceModel PostSource { get; }
+    ContentSourceModel ContentSource { get; }
 
     /// <summary>Gets the pipeline's saved publisher or filter scope, frozen when the run was queued.</summary>
     PipelineScope Scope => new();
@@ -39,11 +39,11 @@ public interface IStepContext
     /// <summary>Reserves a provider request under the host's pace, for calls outside <see cref="Http"/>.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
     /// <returns>The lease, held through the response; send only on <see cref="FetchOutcomeType.Ok"/>.</returns>
-    Task<IPostSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
+    Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         => throw new NotSupportedException("This step context does not provide durable request pacing.");
 
     /// <summary>Reserves a provider request with a minimum gap.</summary>
-    Task<IPostSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
+    Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
         => AcquireRequestAsync(cancellationToken);
 
     /// <summary>Runs a named operation and lets the host record its timing and result.</summary>

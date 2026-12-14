@@ -25,7 +25,7 @@ public static partial class HostConfiguration
         builder.Services.AddScfdPostReprocessing();
         return builder.Configuration["Scfd:Sources:Audience"] switch
         {
-            null or "internal" => builder.AddPostSources().AddProviderSettings().AddPostSourceAssets().AddPostSourceControllers(),
+            null or "internal" => builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers(),
             "public" => builder.AddPublicCatalog(),
             _ => throw new InvalidOperationException("Scfd:Sources:Audience must be internal or public."),
         };
@@ -38,8 +38,8 @@ public static partial class HostConfiguration
     {
         await global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
         await app.MigrateRentalTermsAiLocallyAsync(app.Lifetime.ApplicationStopping);
-        await app.Services.ReconcileScfdPostSourceCatalogAsync(app.Lifetime.ApplicationStopping);
-        await app.Services.ReconcileScfdPostSourceSectionsAsync(app.Lifetime.ApplicationStopping);
+        await app.Services.ReconcileScfdContentSourceCatalogAsync(app.Lifetime.ApplicationStopping);
+        await app.Services.ReconcileScfdContentSourceSectionsAsync(app.Lifetime.ApplicationStopping);
         await app.SeedPipelineStagesAsync(app.Lifetime.ApplicationStopping);
         app.MapAiApiForOperators();
         return app;

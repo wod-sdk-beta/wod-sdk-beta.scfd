@@ -19,9 +19,9 @@ internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSe
     IReadOnlyDictionary<string, string> Context, bool WasSeen, string? State, bool IsUnmatched);
 
 /// <summary>Represents what a selector needs of the store to judge a post: publishers and section pipelines.</summary>
-/// <param name="PostPublishers">The post publisher of each source of the container, null for none.</param>
+/// <param name="ContentPublishers">The content publisher of each source of the container, null for none.</param>
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> PostPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
+internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
 /// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
 /// <param name="PostId">The post.</param>
@@ -94,7 +94,7 @@ internal static class PostgresSelectorRepository
     internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
     {
         var publishers = new Dictionary<Guid, Guid>();
-        await using (var command = connection.Command(transaction, "SELECT s.id,c.content_publisher_id FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id"))
+        await using (var command = connection.Command(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id"))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
                 publishers[reader.GetGuid(0)] = reader.GetGuid(1);
@@ -105,7 +105,7 @@ internal static class PostgresSelectorRepository
         if (pipelines.Length > 0)
         {
             await using var command = connection.Command(transaction,
-                "SELECT id,post_source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
+                "SELECT id,content_source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
                 ("ids", pipelines));
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -120,7 +120,7 @@ internal static class PostgresSelectorRepository
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()
     {
         Envelope = post.Base,
-        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.PostSourceId, publishers.GetValueOrDefault(link.PostSourceId), link.Url))],
+        Links = [.. post.Links.Select(link => new SelectorLink(link.Id, link.ContentSourceId, publishers.GetValueOrDefault(link.ContentSourceId), link.Url))],
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
@@ -152,8 +152,8 @@ internal static class PostgresSelectorRepository
         var refs = Refs(selector).ToList();
         foreach (var (table, label, ids) in new[]
                  {
-                     ("scfd.content_publishers", "Post publisher", refs.Where(reference => reference.PostPublisherId.HasValue).Select(reference => reference.PostPublisherId!.Value)),
-                     ("scfd.post_sources", "Source", refs.Where(reference => reference.PostSourceId.HasValue).Select(reference => reference.PostSourceId!.Value)),
+                     ("scfd.content_publishers", "Content publisher", refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value)),
+                     ("scfd.content_sources", "Source", refs.Where(reference => reference.ContentSourceId.HasValue).Select(reference => reference.ContentSourceId!.Value)),
                      ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })
         {
@@ -179,8 +179,8 @@ internal static class PostgresSelectorRepository
     /// <summary>Reads a stored selector.</summary>
     internal static SubscriptionSelector ReadSelector(string json) => StoreJson.Read(json, new SubscriptionSelector());
 
-    private static IEnumerable<SelectorPostSourceRef> Refs(SubscriptionSelector selector) =>
-        (selector.PostSources?.Include ?? []).Concat(selector.PostSources?.Exclude ?? []);
+    private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
+        (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
     internal static async Task<long> CountWindowPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset since,
@@ -206,11 +206,11 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads each source of the container by its key.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, string>> ReadPostSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<IReadOnlyDictionary<Guid, string>> ReadContentSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
-        await using var command = connection.Command(transaction, "SELECT s.id,c.key FROM scfd.post_sources s JOIN scfd.content_sources c ON c.id=s.id");
+        await using var command = connection.Command(transaction, "SELECT s.content_source_id,c.key FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id");
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             names[reader.GetGuid(0)] = reader.GetString(1);
@@ -224,7 +224,7 @@ internal static class PostgresSelectorRepository
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = connection.Command(transaction, """
-            SELECT l.post_id,l.id,l.post_source_id,l.url FROM scfd.post_links l
+            SELECT l.post_id,l.id,l.content_source_id,l.url FROM scfd.post_links l
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE l.retired_at IS NULL AND p.merged_into IS NULL AND p.purged_at IS NULL AND p.last_updated_at>=@since
             ORDER BY l.post_id,l.first_seen_at,l.id
@@ -233,9 +233,9 @@ internal static class PostgresSelectorRepository
         while (await reader.ReadAsync(ct))
         {
             var postId = reader.GetGuid(0);
-            var postSourceId = reader.GetGuid(2);
+            var contentSourceId = reader.GetGuid(2);
             if (!links.TryGetValue(postId, out var list)) links[postId] = list = [];
-            list.Add(new SelectorLink(reader.GetGuid(1), postSourceId, publishers.GetValueOrDefault(postSourceId), reader.GetString(3)));
+            list.Add(new SelectorLink(reader.GetGuid(1), contentSourceId, publishers.GetValueOrDefault(contentSourceId), reader.GetString(3)));
         }
 
         return links;

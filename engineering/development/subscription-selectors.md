@@ -108,8 +108,8 @@ Counts what the saved selector would deliver over the pool's live posts that cha
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
 tenant and judges each post as delivery does.
 
-- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, isTruncated, postSources, clauses, samples, nearMisses }`.
-  `tagged` over `considered` is the coverage; `postSources` counts per source of each post's context link, so a post no
+- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, isTruncated, contentSources, clauses, samples, nearMisses }`.
+  `tagged` over `considered` is the coverage; `contentSources` counts per source of each post's context link, so a post no
   source clause admits is in `considered` and in no source row.
 - `clauses`: per subject term (`domain:…`, `topic:…`) the matched posts that stop matching without it (`adds`), per
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
@@ -141,7 +141,7 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
   `--counts-only` lists none and excludes `--limit` and `--pending`.
 - A bad window or limit, an unregistered filter, a subscription that is not a selector and a window of more than 10,000
   posts are refused (validation); a missing subscription is not found. The window is bounded by `SelectorRules.MaxWindowDays`.
-- An item carries `postId`, `postSource` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
+- An item carries `postId`, `contentSource` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
   140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selector`
   (`match` · `noMatch` · `pending`), the `clauses` behind it, `subjectType`, the most specific `domains`, `topics` and the
   `timeframe` of the Layer 1 answer. stderr lists the same disagreements without titles.
@@ -187,9 +187,9 @@ Test fixtures:
 Ocharo's selector is `ocharo setup … --selector` (`deployment.md` § Provisioning Ocharo on a target); `--selector-reset`
 puts the shipped file back after a client's edit. The file, `ocharo-selector.json` (format `ocharo-selector@1`), sets
 `followRegistry: true` (optional, false by default): setup binds the post publisher of every registry publisher the
-instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `postPublisher` and `sourceName` in its context. Its `postSources[]`
+instance provisions, matched by its `key` (the registry's publisher id), in registry rank order, each with `contentPublisher` and `sourceName` in its context. Its `contentSources[]`
 entries then only override a publisher's context (CAEx and Uzexpocentre keep `defaultKind`), and a listed publisher that
-is not provisioned is skipped; an instance with no registry publisher refuses, and `postSources` may be empty only with the
+is not provisioned is skipped; an instance with no registry publisher refuses, and `contentSources` may be empty only with the
 flag. Without it the file lists the publishers it binds and refuses one that is missing. `ocharo-selector.json` lists CAEx's calendar, a selected channel the default setup lacks. A consumer's cutover to
 a selector subscription runs in this order:
 

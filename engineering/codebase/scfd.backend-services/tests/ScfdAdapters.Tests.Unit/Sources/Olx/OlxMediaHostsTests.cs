@@ -13,7 +13,7 @@ public sealed class OlxMediaHostsTests
     [Fact]
     public void Describe_ShouldDeclareTheOlxCdnWithTheFirstSixImagesAndATwoSecondGap()
     {
-        var media = new OlxSourceAdapter().Describe(PostSource("www.olx.uz")).Media;
+        var media = new OlxSourceAdapter().Describe(ContentSource("www.olx.uz")).Media;
 
         media.Should().NotBeNull();
         media!.Domains.Should().Equal("olxcdn.com");
@@ -24,15 +24,15 @@ public sealed class OlxMediaHostsTests
     [Fact]
     public void Describe_OfOtherReaders_ShouldDeclareNoMedia_SoTheyCopyOnlyTheirOwnHost()
     {
-        new AfishaSourceAdapter().Describe(PostSource("afisha.uz")).Media.Should().BeNull();
+        new AfishaSourceAdapter().Describe(ContentSource("afisha.uz")).Media.Should().BeNull();
     }
 
-    private static PostSourceModel PostSource(string handle) => new()
+    private static ContentSourceModel ContentSource(string handle) => new()
     {
-        PostPublisherId = Guid.CreateVersion7(),
+        ContentPublisherId = Guid.CreateVersion7(),
         Id = Guid.NewGuid(), Key = "test_source", Name = "Test source", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri($"https://{handle}/"), ReadMethod = ContentSourceReadMethod.Sitemap,
         RobotsPolicyType = RobotsPolicyType.Obey,
         RetentionClass = "standard", CapabilityPolicy = new(),
-        Status = PostSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        Status = ContentSourceStatus.Active, StateSinceUtc = DateTimeOffset.UnixEpoch, CreatedAtUtc = DateTimeOffset.UnixEpoch,
     };
 }

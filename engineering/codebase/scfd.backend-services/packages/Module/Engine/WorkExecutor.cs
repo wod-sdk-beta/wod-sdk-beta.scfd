@@ -41,7 +41,7 @@ internal sealed class WorkExecutor(
         }
 
         using HttpClient http = clients.CreateClient();
-        var context = new EngineStepContext(claim.Plan, claim.Frozen.PostSource, http, challenges, clock,
+        var context = new EngineStepContext(claim.Plan, claim.Frozen.ContentSource, http, challenges, clock,
             renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
             Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,

@@ -8,13 +8,13 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Queries;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Commands;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using OcharoPostSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoPostSourceRegistry;
+using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoContentSourceRegistry;
 
 namespace Scfd.Api.Ocharo;
 
 /// <summary>Applies the reviewed private source preset under the operator's authority.</summary>
 [ApiController]
-[Route("api/ocharo/post-sources")]
+[Route("api/ocharo/content-sources")]
 [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
 public sealed class OcharoController(ISender sender) : ControllerBase
 {
@@ -22,10 +22,10 @@ public sealed class OcharoController(ISender sender) : ControllerBase
     [HttpGet("presets")]
     public async Task<IActionResult> Presets(CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ListOcharoPostSourcePresetsQuery(), ct);
+        var result = await sender.SendAsync(new ListOcharoContentSourcePresetsQuery(), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<IReadOnlyList<OcharoPostSourcePreset>>.Ok(success.Data)),
+            success => Ok(ApiResponse<IReadOnlyList<OcharoContentSourcePreset>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 
@@ -33,10 +33,10 @@ public sealed class OcharoController(ISender sender) : ControllerBase
     [HttpGet("registry")]
     public async Task<IActionResult> Registry(CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ReadOcharoPostSourceRegistryQuery(), ct);
+        var result = await sender.SendAsync(new ReadOcharoContentSourceRegistryQuery(), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<OcharoPostSourceRegistry>.Ok(success.Data)),
+            success => Ok(ApiResponse<OcharoContentSourceRegistry>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 
@@ -44,7 +44,7 @@ public sealed class OcharoController(ISender sender) : ControllerBase
     [HttpPost("setup")]
     public async Task<IActionResult> Setup([FromBody] OcharoSetupRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.SendAsync(new SetUpOcharoPostSourcesCommand(request), cancellationToken);
+        var result = await sender.SendAsync(new SetUpOcharoContentSourcesCommand(request), cancellationToken);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<OcharoSetup>.Ok(success.Data)),

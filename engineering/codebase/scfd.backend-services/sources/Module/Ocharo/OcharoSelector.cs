@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -32,44 +32,44 @@ public sealed record OcharoSelector
     public bool FollowRegistry { get; init; }
 
     /// <summary>Gets the publisher selections and their context overrides.</summary>
-    public required IReadOnlyList<OcharoSelectorPostSource> PostSources { get; init; }
+    public required IReadOnlyList<OcharoSelectorContentSource> ContentSources { get; init; }
 
     /// <summary>Gets the selector compiled into this version of the private source host.</summary>
     public static OcharoSelector Current { get; } = Load();
 
-    /// <summary>Resolves the selector against the provisioned post publishers.</summary>
-    /// <param name="publishers">The container's post publishers, matched by key, never by name.</param>
+    /// <summary>Resolves the selector against the provisioned content publishers.</summary>
+    /// <param name="publishers">The container's content publishers, matched by key, never by name.</param>
     /// <returns>The selector to subscribe with, or a validation error naming a publisher the container lacks.</returns>
-    public Result<SubscriptionSelector> Resolve(IReadOnlyList<PostPublisherModel> publishers)
+    public Result<SubscriptionSelector> Resolve(IReadOnlyList<ContentPublisherModel> publishers)
     {
         ArgumentNullException.ThrowIfNull(publishers);
 
         return FollowRegistry ? ResolveRegistry(publishers) : ResolveListed(publishers);
     }
 
-    private Result<SubscriptionSelector> ResolveListed(IReadOnlyList<PostPublisherModel> publishers)
+    private Result<SubscriptionSelector> ResolveListed(IReadOnlyList<ContentPublisherModel> publishers)
     {
-        var include = new List<SelectorPostSourceRef>();
-        foreach (var source in PostSources)
+        var include = new List<SelectorContentSourceRef>();
+        foreach (var source in ContentSources)
         {
-            var publisher = OcharoPostSourceRegistry.Current.PostPublishers.Single(publisher => publisher.Id == source.PostPublisher);
+            var publisher = OcharoContentSourceRegistry.Current.ContentPublishers.Single(publisher => publisher.Id == source.ContentPublisher);
             var stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
 
             if (stored is null)
                 return Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
-                    $"Publisher {source.PostPublisher} is not provisioned in the Ocharo container; run setup with --publisher {source.PostPublisher}."));
+                    $"Publisher {source.ContentPublisher} is not provisioned in the Ocharo container; run setup with --publisher {source.ContentPublisher}."));
 
             include.Add(Bind(stored, publisher, source.Context));
         }
 
-        return Result<SubscriptionSelector>.Ok(Selector with { PostSources = new SelectorPostSources { Include = include } });
+        return Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
-    private Result<SubscriptionSelector> ResolveRegistry(IReadOnlyList<PostPublisherModel> publishers)
+    private Result<SubscriptionSelector> ResolveRegistry(IReadOnlyList<ContentPublisherModel> publishers)
     {
-        var overrides = PostSources.ToDictionary(source => source.PostPublisher, source => source.Context, StringComparer.Ordinal);
-        var include = new List<SelectorPostSourceRef>();
-        foreach (var publisher in OcharoPostSourceRegistry.Current.PostPublishers.OrderBy(publisher => publisher.Rank))
+        var overrides = ContentSources.ToDictionary(source => source.ContentPublisher, source => source.Context, StringComparer.Ordinal);
+        var include = new List<SelectorContentSourceRef>();
+        foreach (var publisher in OcharoContentSourceRegistry.Current.ContentPublishers.OrderBy(publisher => publisher.Rank))
         {
             var stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
             if (stored is not null)
@@ -79,16 +79,16 @@ public sealed record OcharoSelector
         return include.Count == 0
             ? Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
                 "No registry publisher is provisioned in the Ocharo container; run setup."))
-            : Result<SubscriptionSelector>.Ok(Selector with { PostSources = new SelectorPostSources { Include = include } });
+            : Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
-    private static SelectorPostSourceRef Bind(PostPublisherModel stored, OcharoPostPublisher publisher, IReadOnlyDictionary<string, string>? context) =>
+    private static SelectorContentSourceRef Bind(ContentPublisherModel stored, OcharoContentPublisher publisher, IReadOnlyDictionary<string, string>? context) =>
         new()
         {
-            PostPublisherId = stored.Id,
+            ContentPublisherId = stored.Id,
             Context = new Dictionary<string, string>(context ?? new Dictionary<string, string>(), StringComparer.Ordinal)
             {
-                ["postPublisher"] = publisher.Id,
+                ["contentPublisher"] = publisher.Id,
                 ["sourceName"] = publisher.Name,
             },
         };
@@ -109,12 +109,12 @@ public sealed record OcharoSelector
 
     internal void Validate()
     {
-        var postPublisherIds = OcharoPostSourceRegistry.Current.PostPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
+        var contentPublisherIds = OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
 
         if (Format != FormatName || !SelectorRules.IsName(Name) || Schema != PostEnvelopeConstants.EventSchema
-            || Selector.PostSources.Include.Count > 0 || Selector.PostSources.Exclude.Count > 0
-            || (PostSources.Count == 0 && !FollowRegistry) || PostSources.Select(source => source.PostPublisher).Distinct(StringComparer.Ordinal).Count() != PostSources.Count
-            || PostSources.Any(source => !postPublisherIds.Contains(source.PostPublisher)))
+            || Selector.ContentSources.Include.Count > 0 || Selector.ContentSources.Exclude.Count > 0
+            || (ContentSources.Count == 0 && !FollowRegistry) || ContentSources.Select(source => source.ContentPublisher).Distinct(StringComparer.Ordinal).Count() != ContentSources.Count
+            || ContentSources.Any(source => !contentPublisherIds.Contains(source.ContentPublisher)))
             throw new InvalidOperationException("The Ocharo selector format, name, schema or publishers are invalid.");
         if (SelectorRules.Validate(Selector) is { } problem)
             throw new InvalidOperationException("The Ocharo selector is invalid: " + problem);
@@ -122,10 +122,10 @@ public sealed record OcharoSelector
 }
 
 /// <summary>Represents a selector's publisher reference and context overrides.</summary>
-public sealed record OcharoSelectorPostSource
+public sealed record OcharoSelectorContentSource
 {
     /// <summary>Gets the registry's publisher id, such as <c>afisha</c>.</summary>
-    public required string PostPublisher { get; init; }
+    public required string ContentPublisher { get; init; }
 
     /// <summary>Gets the publisher's event context defaults, such as <c>defaultKind</c>.</summary>
     public IReadOnlyDictionary<string, string> Context { get; init; } = new Dictionary<string, string>();

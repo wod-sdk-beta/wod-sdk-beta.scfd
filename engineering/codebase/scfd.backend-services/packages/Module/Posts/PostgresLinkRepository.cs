@@ -14,7 +14,7 @@ internal static class PostgresLinkRepository
     /// <summary>Reads whether the link can be checked: it is live, checkable and its source is active.</summary>
     internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
-            SELECT 1 FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+            SELECT 1 FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
             WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active'
             """, ct, ("link", linkId)) is not null;
 
@@ -88,7 +88,7 @@ internal static class PostgresLinkRepository
 
             WITH candidate AS (
                 SELECT l.id,r.fields->'media' AS media
-                FROM scfd.post_links l JOIN scfd.post_sources s ON s.id=l.post_source_id
+                FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
                 JOIN scfd.link_readings r ON r.link_id=l.id
                 WHERE @has_media AND l.post_id=@post AND l.retired_at IS NULL
                     AND jsonb_typeof(r.fields->'media')='array' AND r.fields->'media'<>'[]'::jsonb
@@ -107,12 +107,12 @@ internal static class PostgresLinkRepository
             ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("at", capturedAt), ("now", now));
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
-    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postSourceId, string externalKey,
+    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, string externalKey,
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
-            "SELECT id,post_id,latest_content_hash,status,latest_captured_at,state_since FROM scfd.post_links WHERE post_source_id=@source AND external_key=@key",
-            ("source", postSourceId), ("key", externalKey));
+            "SELECT id,post_id,latest_content_hash,status,latest_captured_at,state_since FROM scfd.post_links WHERE content_source_id=@source AND external_key=@key",
+            ("source", contentSourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)
@@ -126,15 +126,15 @@ internal static class PostgresLinkRepository
     }
 
     /// <summary>Inserts a link of a post for a capture, with a check capability of full or none.</summary>
-    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid postSourceId, Guid postId,
+    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid contentSourceId, Guid postId,
         Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.post_links(id,post_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
                 CASE WHEN EXISTS (SELECT 1 FROM scfd.pipelines p JOIN scfd.schedules sc ON sc.pipeline_id=p.id
-                                  WHERE p.post_source_id=s.id AND sc.type='check') THEN 'full' ELSE 'none' END
-            FROM scfd.post_sources s WHERE s.id=@source
-            """, ct, ("id", linkId), ("source", postSourceId),
+                                  WHERE p.content_source_id=s.content_source_id AND sc.type='check') THEN 'full' ELSE 'none' END
+            FROM scfd.content_source_settings s WHERE s.content_source_id=@source
+            """, ct, ("id", linkId), ("source", contentSourceId),
             ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
             ("key", urlKey),
             ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
@@ -147,16 +147,16 @@ internal static class PostgresLinkRepository
             ("id", linkId), ("next", capturedAtUtc.AddHours(6)), ("now", capturedAtUtc));
 
     /// <summary>Inserts an immutable capture of the link, with the retention its source's class gives.</summary>
-    internal static Task<int> InsertCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid captureId, Guid postSourceId, Guid linkId,
+    internal static Task<int> InsertCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid captureId, Guid contentSourceId, Guid linkId,
         Guid? runId, Capture capture, byte[] contentHash, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.captures(id,post_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,
+            INSERT INTO scfd.captures(id,content_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,
                 raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
             SELECT @id,@source,@link,@run,@at,@request,@final,@status,'static',
                 @raw,@hash,CASE WHEN r.raw_ttl=interval '0' THEN NULL ELSE @body END,@bytes,@type,s.retention_class,
                 CASE WHEN r.raw_ttl IS NULL THEN NULL ELSE @at+r.raw_ttl END,CAST(@warnings AS jsonb)
-            FROM scfd.post_sources s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.id=@source
-            """, ct, ("id", captureId), ("source", postSourceId), ("link", linkId),
+            FROM scfd.content_source_settings s JOIN scfd.retention_policies r ON r.key=s.retention_class WHERE s.content_source_id=@source
+            """, ct, ("id", captureId), ("source", contentSourceId), ("link", linkId),
             ("run", runId), ("at", capture.CapturedAtUtc), ("request", capture.RequestUrl), ("final", capture.FinalUrl),
             ("status", capture.HttpStatus is { } status ? (short)status : null), ("raw", SHA256.HashData(capture.Body.Span)),
             ("hash", contentHash), ("body", capture.Body.ToArray()), ("bytes", capture.Body.Length), ("type", capture.ContentType),

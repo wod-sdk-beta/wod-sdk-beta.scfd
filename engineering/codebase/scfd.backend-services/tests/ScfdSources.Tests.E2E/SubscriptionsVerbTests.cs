@@ -229,7 +229,7 @@ public sealed class SubscriptionsVerbTests
         (show.GetProperty("filter").GetString(), show.GetProperty("selectorVerdictType").GetString()).Should().Be(("no", "match"));
         Texts(show.GetProperty("clauses")).Should().Equal("type:event", "topic:fashion-show");
         show.GetProperty("title").GetString().Should().Be("Beauty expo");
-        show.GetProperty("postSource").GetString().Should().Be("afisha_example_source");
+        show.GetProperty("contentSource").GetString().Should().Be("afisha_example_source");
         var build = items.Single(item => item.GetProperty("postId").GetGuid() == posts.Build);
         (build.GetProperty("filter").GetString(), build.GetProperty("selectorVerdictType").GetString()).Should().Be(("yes", "noMatch"));
         Texts(build.GetProperty("clauses")).Should().Equal("no-subject");
@@ -348,7 +348,7 @@ public sealed class SubscriptionsVerbTests
     }
 
     [Fact]
-    public async Task Preview_ShouldPrintCountsPerClauseAndPostSource_WithScrubbedTitles()
+    public async Task Preview_ShouldPrintCountsPerClauseAndContentSource_WithScrubbedTitles()
     {
         await using var world = await World.StartAsync();
         await world.SelectorAsync();
@@ -367,7 +367,7 @@ public sealed class SubscriptionsVerbTests
         var clauses = result.GetProperty("clauses").EnumerateArray().ToDictionary(clause => clause.GetProperty("clause").GetString()!);
         clauses["except:style-fashion/beauty"].GetProperty("removes").GetInt32().Should().Be(1, "dropping the beauty exception admits the beauty expo");
         clauses["topic:fashion-show"].GetProperty("adds").GetInt32().Should().Be(1, "the beauty expo with a show passes only on its topic");
-        var sources = result.GetProperty("postSources").EnumerateArray().ToArray();
+        var sources = result.GetProperty("contentSources").EnumerateArray().ToArray();
         var afisha = sources.Should().ContainSingle("a post no source clause admits has no context link, so no source row counts it").Which;
         (afisha.GetProperty("considered").GetInt32(), afisha.GetProperty("matched").GetInt32(), afisha.GetProperty("pending").GetInt32()).Should().Be((8, 4, 1));
         var samples = result.GetProperty("samples").EnumerateArray().ToArray();
@@ -453,31 +453,31 @@ public sealed class SubscriptionsVerbTests
 
     private sealed class World : IAsyncDisposable
     {
-        private readonly Guid postSourceId;
-        private readonly Guid secondPostSourceId;
+        private readonly Guid contentSourceId;
+        private readonly Guid secondContentSourceId;
         private readonly Guid pipelineId;
         private Guid? channelId;
 
-        private World(WebApplication host, string connectionString, TenantModel tenant, Guid postPublisherId, Guid postSourceId, Guid secondPostSourceId, Guid pipelineId)
+        private World(WebApplication host, string connectionString, TenantModel tenant, Guid contentPublisherId, Guid contentSourceId, Guid secondContentSourceId, Guid pipelineId)
         {
             Host = host;
             ConnectionString = connectionString;
             Tenant = tenant;
-            PostPublisherId = postPublisherId;
-            this.postSourceId = postSourceId;
-            this.secondPostSourceId = secondPostSourceId;
+            ContentPublisherId = contentPublisherId;
+            this.contentSourceId = contentSourceId;
+            this.secondContentSourceId = secondContentSourceId;
             this.pipelineId = pipelineId;
         }
 
         internal WebApplication Host { get; }
         internal string ConnectionString { get; }
         internal TenantModel Tenant { get; }
-        internal Guid PostPublisherId { get; }
+        internal Guid ContentPublisherId { get; }
         internal Guid ChannelId => channelId ?? throw new InvalidOperationException("No channel subscription was made.");
 
         internal static async Task<World> StartAsync()
         {
-            string database = await PostSourcePostgres.NewDatabaseAsync();
+            string database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ApplicationName = typeof(Program).Assembly.GetName().Name,
@@ -500,16 +500,16 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var publisher = (await scope.ServiceProvider.GetRequiredService<IPostPublisherDeclarations>().DeclarePostPublisherAsync(new ContentPublisherSpec { Logo = PostPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
+            var publisher = (await scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>().DeclareContentPublisherAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
 
-            async Task<PostSourceModel> PostSourceAsync(string handle, OrganizationKey? publisherKey = null) => (await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+            async Task<ContentSourceModel> ContentSourceAsync(string handle, OrganizationKey? publisherKey = null) => (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
             {
-                Spec = PostSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(handle) },
+                Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await registry.Declarer().PublisherKeyAsync(handle) },
             })).ValueOrThrow();
 
-            var source = await PostSourceAsync("afisha.example", new OrganizationKey(publisher.Key));
-            var second = await PostSourceAsync("second.example");
-            var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { PostSourceId = source.Id })).ValueOrThrow();
+            var source = await ContentSourceAsync("afisha.example", new OrganizationKey(publisher.Key));
+            var second = await ContentSourceAsync("second.example");
+            var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id })).ValueOrThrow();
 
             return new World(host, database, tenant, publisher.Id, source.Id, second.Id, pipeline.Id);
         }
@@ -524,9 +524,9 @@ public sealed class SubscriptionsVerbTests
                 new SelectorDomain { Key = "business-and-finance/industries/apparel-industry" },
             ],
             Topics = ["fashion-show", "textile"],
-            PostSources = new SelectorPostSources
+            ContentSources = new SelectorContentSources
             {
-                Include = [new SelectorPostSourceRef { PostPublisherId = PostPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
+                Include = [new SelectorContentSourceRef { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
 
@@ -576,7 +576,7 @@ public sealed class SubscriptionsVerbTests
             Texworld: await SaveAsync("texworld", "Texworld", "A textile trade fair.", TradeTags),
             Marathon: await SaveAsync("marathon", "City marathon", "A marathon through the old town.", SportsTags),
             Waiting: await SaveAsync("waiting", "Fashion news", "A fashion show next week.", null),
-            Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, secondPostSourceId));
+            Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, secondContentSourceId));
 
         internal async Task<Guid> SaveAsync(string key, string title, string text, string[]? tags, Guid? from = null)
         {
@@ -593,7 +593,7 @@ public sealed class SubscriptionsVerbTests
                 Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             };
 
-            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? postSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
+            return (await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(from ?? contentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
         }
 
         internal Task<long> EventCountAsync(Guid subscriptionId) =>

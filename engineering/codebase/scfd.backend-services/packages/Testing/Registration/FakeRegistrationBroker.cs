@@ -7,8 +7,8 @@ using System.Globalization;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers;
-using WoD.Sdk.Beta.Be.Scfd.PostPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -23,7 +23,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IPostSourceDeclarer
+public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IContentSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -33,8 +33,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
-    private readonly List<PostSourceModel> sources = [];
-    private readonly List<PostPublisherModel> publishers = [];
+    private readonly List<ContentSourceModel> sources = [];
+    private readonly List<ContentPublisherModel> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
@@ -163,16 +163,16 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> DeclarePostSourceAsync(PostSourceRegistration registration, CancellationToken cancellationToken = default)
+    public Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         var spec = registration.Spec;
         if (!SeededRetentionClasses.Contains(registration.RetentionClass))
-            return Fail<PostSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
+            return Fail<ContentSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
 
         lock (gate)
         {
             if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
-                return Fail<PostSourceModel>(RegistrationErrors.PostPublisherKeyNotFound(spec.ContentPublisherKey.Value));
+                return Fail<ContentSourceModel>(RegistrationErrors.ContentPublisherKeyNotFound(spec.ContentPublisherKey.Value));
 
             var platformInstanceType = spec.PlatformInstanceType;
             var held = sources.FindIndex(source => source.Key == spec.Key.Value);
@@ -181,10 +181,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return Redeclare(held, registration, platformInstanceType, publisher.Id);
 
             if (sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
-                return Fail<PostSourceModel>(RegistrationErrors.PostSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
+                return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
             var now = Clock.GetUtcNow();
-            var source = new PostSourceModel
+            var source = new ContentSourceModel
             {
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key.Value,
@@ -192,12 +192,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
                 Name = spec.Name,
-                PostPublisherId = publisher.Id,
+                ContentPublisherId = publisher.Id,
                 ModelProcessingModeType = registration.ModelProcessingModeType,
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
-                Status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active,
+                Status = registration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active,
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
@@ -207,34 +207,34 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<PostSourceModel>> GetPostSourceAsync(Guid postSourceId, CancellationToken cancellationToken = default)
+    public Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default)
     {
         lock (gate)
-            return sources.FirstOrDefault(source => source.Id == postSourceId) is { } source
+            return sources.FirstOrDefault(source => source.Id == contentSourceId) is { } source
                 ? Ok(source)
-                : Fail<PostSourceModel>(RegistrationErrors.PostSourceNotFound(postSourceId));
+                : Fail<ContentSourceModel>(RegistrationErrors.ContentSourceNotFound(contentSourceId));
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostSourceModel>>> ListPostSourcesAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            return Ok<IReadOnlyList<PostSourceModel>>([.. sources
+            return Ok<IReadOnlyList<ContentSourceModel>>([.. sources
                 .OrderBy(source => source.Key, StringComparer.Ordinal)]);
         }
     }
 
-    private Task<Result<PostSourceModel>> Redeclare(int held, PostSourceRegistration registration, PlatformInstanceType platformInstanceType, Guid publisherId)
+    private Task<Result<ContentSourceModel>> Redeclare(int held, ContentSourceRegistration registration, PlatformInstanceType platformInstanceType, Guid publisherId)
     {
         var source = sources[held];
 
-        if (source.PlatformInstanceType != platformInstanceType || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.PostPublisherId != publisherId)
-            return Fail<PostSourceModel>(RegistrationErrors.PostSourceExists(registration.Spec.Key.Value));
+        if (source.PlatformInstanceType != platformInstanceType || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
+            return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceExists(registration.Spec.Key.Value));
 
-        var status = registration.IsPaused ? PostSourceStatus.Paused : PostSourceStatus.Active;
+        var status = registration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active;
 
-        if (source.Status is PostSourceStatus.Active or PostSourceStatus.Paused && source.Status != status)
+        if (source.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && source.Status != status)
             source = source with { Status = status, StateSinceUtc = Clock.GetUtcNow() };
         source = source with { ModelProcessingModeType = registration.ModelProcessingModeType };
         sources[held] = source;
@@ -243,7 +243,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<PostPublisherModel>> DeclarePostPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
+    public Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -253,10 +253,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (existing is not null)
                 return existing.Key == spec.Key.Value
                     ? Ok(existing)
-                    : Fail<PostPublisherModel>(RegistrationErrors.PostPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
+                    : Fail<ContentPublisherModel>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
 
             var now = Clock.GetUtcNow();
-            var publisher = new PostPublisherModel
+            var publisher = new ContentPublisherModel
             {
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key.Value,
@@ -273,11 +273,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<PostPublisherModel>>> ListPostPublishersAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            return Ok<IReadOnlyList<PostPublisherModel>>([.. publishers
+            return Ok<IReadOnlyList<ContentPublisherModel>>([.. publishers
                 .OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)]);
         }
     }
@@ -285,15 +285,15 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        PostSourceModel? source;
+        ContentSourceModel? source;
 
         lock (gate)
         {
-            source = sources.FirstOrDefault(candidate => candidate.Id == declaration.PostSourceId);
+            source = sources.FirstOrDefault(candidate => candidate.Id == declaration.ContentSourceId);
         }
 
         if (source is null)
-            return Fail<PipelineModel>(RegistrationErrors.PostSourceNotFound(declaration.PostSourceId));
+            return Fail<PipelineModel>(RegistrationErrors.ContentSourceNotFound(declaration.ContentSourceId));
 
         var scopeKey = ScopeKey(declaration.Scope);
 
@@ -304,7 +304,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         lock (gate)
         {
-            if (pipelines.Any(pipeline => pipeline.PostSourceId == declaration.PostSourceId && pipeline.ScopeKey == scopeKey))
+            if (pipelines.Any(pipeline => pipeline.ContentSourceId == declaration.ContentSourceId && pipeline.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var now = Clock.GetUtcNow();
@@ -312,7 +312,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             {
                 Id = Guid.CreateVersion7(now),
                 
-                PostSourceId = declaration.PostSourceId,
+                ContentSourceId = declaration.ContentSourceId,
                 ScopeKey = scopeKey,
                 Scope = declaration.Scope ?? new PipelineScope(),
                 Name = declaration.Name?.Trim(),
@@ -352,7 +352,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return Fail<PipelineModel>(RegistrationErrors.PipelineNotFound(pipelineId));
 
             var pipeline = pipelines[index];
-            var source = sources.Single(candidate => candidate.Id == pipeline.PostSourceId);
+            var source = sources.Single(candidate => candidate.Id == pipeline.ContentSourceId);
             var scopeKey = ScopeKey(update.Scope);
 
             if (update.Scope is null || update.Schedules is null || scopeKey is null
@@ -375,7 +375,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId
-                    && candidate.PostSourceId == pipeline.PostSourceId && candidate.ScopeKey == scopeKey))
+                    && candidate.ContentSourceId == pipeline.ContentSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
             var schedules = pipeline.Schedules.ToDictionary(row => row.Type);

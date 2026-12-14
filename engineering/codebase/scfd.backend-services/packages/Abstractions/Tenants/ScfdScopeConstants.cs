@@ -7,7 +7,7 @@ public static class ScfdScopeConstants
     public const string TenantsManage = "tenants:manage";
 
     /// <summary>Holds the scope that registers sources (operator).</summary>
-    public const string PostSourcesManage = "sources:manage";
+    public const string ContentSourcesManage = "sources:manage";
 
     /// <summary>Holds the scope that reads pipelines.</summary>
     public const string PipelinesRead = "pipelines:read";
@@ -34,7 +34,7 @@ public static class ScfdScopeConstants
     public const string PostsRead = "posts:read";
 
     /// <summary>Gets the scopes only the operator key holds; a tenant key never grants one.</summary>
-    public static IReadOnlyList<string> OperatorScopes { get; } = [TenantsManage, PostSourcesManage];
+    public static IReadOnlyList<string> OperatorScopes { get; } = [TenantsManage, ContentSourcesManage];
 
     /// <summary>Gets the scopes a tenant key may grant.</summary>
     public static IReadOnlyList<string> TenantScopes { get; } =

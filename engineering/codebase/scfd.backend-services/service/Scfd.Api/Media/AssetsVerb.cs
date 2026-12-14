@@ -64,7 +64,7 @@ public static class AssetsVerb
     private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IReadOnlyList<Guid> only, CancellationToken ct)
     {
         var read = await PostgresAssetsReportRepository.ReadAsync(dataSource, only, ct);
-        var sources = read.Sources.Select(source => new PostSourceReport(source.PostSourceId, source.Key, source.Type, ImagesOf(source.Assets),
+        var sources = read.Sources.Select(source => new ContentSourceReport(source.ContentSourceId, source.Key, source.Type, ImagesOf(source.Assets),
             Sizes(source.Assets), new Favicon(source.Assets.IsFaviconCopied), Counts(source.Assets))).ToArray();
 
         return new Report(new DateTimeOffset(read.ReadAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
@@ -91,11 +91,11 @@ public static class AssetsVerb
 
     private static Posts Counts(AssetsModel assets) => new(assets.Posts, assets.PostsWithContact, assets.PostsWithPhone, assets.PostsWithEmail);
 
-    private sealed record Report(string GeneratedAt, IReadOnlyList<PostSourceReport> PostSources, Totals Totals);
+    private sealed record Report(string GeneratedAt, IReadOnlyList<ContentSourceReport> ContentSources, Totals Totals);
 
-    private sealed record PostSourceReport(Guid PostSourceId, string Key, string Type, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
+    private sealed record ContentSourceReport(Guid ContentSourceId, string Key, string Type, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
 
-    private sealed record Totals(int PostSources, Images Images, Bytes Bytes, Posts Posts);
+    private sealed record Totals(int ContentSources, Images Images, Bytes Bytes, Posts Posts);
 
     private sealed record Images(long Jobs, long Copied, long Due, long Deferred, SortedDictionary<string, long> ByOutcome);
 

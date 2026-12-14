@@ -34,14 +34,14 @@ public sealed class ReprocessingTests
     private const string WorkCount = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
-    public async Task Workers_ShouldSkipManualAndOffPostSources_WhileANamedRunStillServesManual()
+    public async Task Workers_ShouldSkipManualAndOffContentSources_WhileANamedRunStillServesManual()
     {
         await using var host = await StartAsync();
         var queued = await host.SaveAsync("queued", Title, Text);
 
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(1, "the source is automatic");
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Manual);
+        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, queued.Post.Id, "post-tags")).Should().Be(0, "the worker reads the mode now and drops the row");
@@ -55,7 +55,7 @@ public sealed class ReprocessingTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.RunAsync(later.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "an operator names the post");
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Off);
+        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Off);
 
         (await host.Tags.RunAsync(later.Post.Id)).Should().BeOfType<Result<PostTagsRunModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Forbidden);
@@ -71,15 +71,15 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldRunNamedPostsAndListedPostSourcesUnderManual_RefuseOff_AndLeaveManualOutOfAllPostSources()
+    public async Task Rerun_ShouldRunNamedPostsAndListedContentSourcesUnderManual_RefuseOff_AndLeaveManualOutOfAllContentSources()
     {
         await using var host = await StartAsync();
-        var manualPostSource = await host.PostSourceAsync("manual.example");
-        var offPostSource = await host.PostSourceAsync("off.example");
-        await ModeAsync(host, manualPostSource, ModelProcessingModeType.Manual);
-        await ModeAsync(host, offPostSource, ModelProcessingModeType.Off);
-        var manual = await host.SaveAsync("m", Title, Text, manualPostSource, "manual.example");
-        var off = await host.SaveAsync("o", "Bridal show", "Kelinlik liboslari ko'rgazmasi.", offPostSource, "off.example");
+        var manualContentSource = await host.ContentSourceAsync("manual.example");
+        var offContentSource = await host.ContentSourceAsync("off.example");
+        await ModeAsync(host, manualContentSource, ModelProcessingModeType.Manual);
+        await ModeAsync(host, offContentSource, ModelProcessingModeType.Off);
+        var manual = await host.SaveAsync("m", Title, Text, manualContentSource, "manual.example");
+        var off = await host.SaveAsync("o", "Bridal show", "Kelinlik liboslari ko'rgazmasi.", offContentSource, "off.example");
 
         var named = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
@@ -98,23 +98,23 @@ public sealed class ReprocessingTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
-        var byPostSource = (await Reruns(host).RerunAsync(new PostRerunRequest
+        var byContentSource = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            PostSourceIds = [manualPostSource, offPostSource], UseCases = [PostTagsConstants.UseCase],
+            ContentSourceIds = [manualContentSource, offContentSource], UseCases = [PostTagsConstants.UseCase],
         })).ValueOrThrow();
 
-        byPostSource.Scope.Should().Be("sources");
-        byPostSource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
-        byPostSource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
-        byPostSource.Refused.Should().Be(1, "an off source is refused whatever the scope");
+        byContentSource.Scope.Should().Be("sources");
+        byContentSource.Queued.Should().Be(1, "listing a manual source is an explicit choice, like naming its posts");
+        byContentSource.ByUseCase[PostTagsConstants.UseCase].Manual.Should().Be(0);
+        byContentSource.Refused.Should().Be(1, "an off source is refused whatever the scope");
         (await host.ScalarAsync<string>("SELECT run_id::text || '|' || is_explicit FROM scfd.post_work WHERE post_id=@post",
-            ("post", manual.Post.Id))).Should().Be($"{byPostSource.RunId:D}|true");
+            ("post", manual.Post.Id))).Should().Be($"{byContentSource.RunId:D}|true");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, manual.Post.Id, "post-tags")).Should().Be(0, "the worker runs the listed source's explicit row");
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", manual.Post.Id))).Should().Be("done");
 
-        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase] }))
+        var everything = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = [PostTagsConstants.UseCase] }))
             .ValueOrThrow();
 
         everything.Scope.Should().Be("all");
@@ -148,14 +148,14 @@ public sealed class ReprocessingTests
 
         var older = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, IsDryRun = true,
+            ShouldIncludeAllContentSources = true, UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, IsDryRun = true,
         })).ValueOrThrow();
 
         older.Queued.Should().Be(2, "the third post's answer already comes from version 2");
 
         var recent = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            PostSourceIds = [host.PostSourceId], UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, SinceUtc = cutoff, IsDryRun = true,
+            ContentSourceIds = [host.ContentSourceId], UseCases = [PostTagsConstants.UseCase], PromptBefore = 2, SinceUtc = cutoff, IsDryRun = true,
         })).ValueOrThrow();
 
         recent.Queued.Should().Be(1, "only the second post changed since the cutoff and holds a version 1 answer");
@@ -184,7 +184,7 @@ public sealed class ReprocessingTests
 
         var dry = (await Reruns(host).RerunAsync(new PostRerunRequest
         {
-            ShouldIncludeAllPostSources = true, UseCases = [PostTagsConstants.UseCase], IsDryRun = true,
+            ShouldIncludeAllContentSources = true, UseCases = [PostTagsConstants.UseCase], IsDryRun = true,
         })).ValueOrThrow();
 
         dry.IsDryRun.Should().BeTrue();
@@ -262,9 +262,9 @@ public sealed class ReprocessingTests
     {
         var demand = new SwitchableDemand();
         await using var host = await StartAsync(demand);
-        var tenantPostSource = PostHost.Value(await host.Registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var tenantContentSource = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Web("other.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
+            Spec = ContentSourceSpecs.Web("other.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
         })).Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture
@@ -273,12 +273,12 @@ public sealed class ReprocessingTests
             CapturedAtUtc = host.Clock.GetUtcNow(), Body = System.Text.Encoding.UTF8.GetBytes($"{Title} two\n{Text} two"),
             ContentProjection = $"{Title} two\n{Text} two", HttpStatus = 200, ContentType = "text/html",
         };
-        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantPostSource, null, capture, PostStoreTests.Envelope($"{Title} two", $"{Text} two")));
+        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantContentSource, null, capture, PostStoreTests.Envelope($"{Title} two", $"{Text} two")));
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
 
         demand.Wanted = [PostExtractionTests.Want("event", "style-fashion")];
-        var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+        var configured = (await Reruns(host).RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
             .ValueOrThrow();
 
         configured.Queued.Should().Be(2, "a wanted pair applies to every source");
@@ -294,9 +294,9 @@ public sealed class ReprocessingTests
         foreach (var request in new[]
                  {
                      new PostRerunRequest(),
-                     new PostRerunRequest { ShouldIncludeAllPostSources = true, PostSourceIds = [host.PostSourceId] },
-                     new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = ["rental-terms"] },
-                     new PostRerunRequest { ShouldIncludeAllPostSources = true, PromptBefore = 0 },
+                     new PostRerunRequest { ShouldIncludeAllContentSources = true, ContentSourceIds = [host.ContentSourceId] },
+                     new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = ["rental-terms"] },
+                     new PostRerunRequest { ShouldIncludeAllContentSources = true, PromptBefore = 0 },
                      new PostRerunRequest { PostIds = [.. Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid())] },
                  })
             (await reruns.RerunAsync(request)).Should().BeOfType<Result<PostRerunModel>.Failure>()
@@ -306,14 +306,14 @@ public sealed class ReprocessingTests
 
         await using var off = await StartAsync(enabled: false);
 
-        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true })).Should().BeOfType<Result<PostRerunModel>.Failure>()
+        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true })).Should().BeOfType<Result<PostRerunModel>.Failure>()
             .Which.Error.Message.Should().Contain("Tagging is off");
-        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllPostSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
+        (await Reruns(off).RerunAsync(new PostRerunRequest { ShouldIncludeAllContentSources = true, UseCases = [PostExtractionConstants.EventUseCase] }))
             .Should().BeOfType<Result<PostRerunModel>.Success>("an extraction re-run needs no tagging");
     }
 
     [Fact]
-    public async Task SubjectPostSource_ShouldResolveTheExtractionInputsExactlyAsThePassBuildsThem()
+    public async Task SubjectContentSource_ShouldResolveTheExtractionInputsExactlyAsThePassBuildsThem()
     {
         await using var host = await StartAsync(subjects: false, PostExtractionTests.Want("event", "style-fashion"));
         var saved = await host.SaveAsync("fw", Title, Text);
@@ -335,11 +335,11 @@ public sealed class ReprocessingTests
             .Should().BeNull("the post is tagged an event");
         (await source.ResolveAsync(PostTagsConstants.UseCase, $"scfd:post:{saved.Post.Id:D}"))!["title"].Should().Be(Title);
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Manual);
+        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
 
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().NotBeNull();
 
-        await ModeAsync(host, host.PostSourceId, ModelProcessingModeType.Off);
+        await ModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Off);
 
         (await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}")).Should().BeNull();
     }
@@ -432,8 +432,8 @@ public sealed class ReprocessingTests
             UseCase = useCase, SystemTemplate = system, UserTemplate = user, By = "test",
         })).ValueOrThrow();
 
-    private static async Task ModeAsync(TagsHost host, Guid postSourceId, ModelProcessingModeType mode) =>
-        PostHost.Value(await PostSourceRunControls.SetAsync(host.Scoped, postSourceId, mode: mode)).ModelProcessingModeType.Should().Be(mode);
+    private static async Task ModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
+        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ModelProcessingModeType.Should().Be(mode);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 

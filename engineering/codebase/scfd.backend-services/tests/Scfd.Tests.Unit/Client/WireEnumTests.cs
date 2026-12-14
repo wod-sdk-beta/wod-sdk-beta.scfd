@@ -158,5 +158,5 @@ public sealed class WireEnumTests
     }
 
     private static string Link(string field) =>
-        """{"id":"00000000-0000-0000-0000-000000000001","postSourceId":"00000000-0000-0000-0000-000000000002","externalKey":"a","url":"https://a.example","status":"live","roleType":"primary",""" + field[1..];
+        """{"id":"00000000-0000-0000-0000-000000000001","contentSourceId":"00000000-0000-0000-0000-000000000002","externalKey":"a","url":"https://a.example","status":"live","roleType":"primary",""" + field[1..];
 }

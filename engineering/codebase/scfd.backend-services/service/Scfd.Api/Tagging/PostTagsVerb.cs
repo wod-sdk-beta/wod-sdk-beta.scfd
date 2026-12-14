@@ -161,7 +161,7 @@ public static class PostTagsVerb
 
             source = parsed;
         }
-        var result = await tags.BackfillAsync(new PostTagsBackfillRequest { SinceUtc = since, Limit = limit, PostSourceId = source }, ct);
+        var result = await tags.BackfillAsync(new PostTagsBackfillRequest { SinceUtc = since, Limit = limit, ContentSourceId = source }, ct);
 
         if (result is not Result<int>.Success { Value: var queued })
             return await VerbArguments.RefusedAsync(error, result);

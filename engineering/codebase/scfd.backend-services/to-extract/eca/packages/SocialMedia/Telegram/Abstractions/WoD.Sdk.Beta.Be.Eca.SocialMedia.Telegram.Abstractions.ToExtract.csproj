@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The Telegram contracts for a post source: its address host and the network facts besides its address shape, which the Platforms
+    The Telegram contracts for a content source: its address host and the network facts besides its address shape, which the Platforms
     contracts hold. Bound for the social media repository, one project per platform, so it lives under
     to-extract/eca/packages/SocialMedia/Telegram/ shaped as that repo will be; SocialMedia.Abstractions references it as a class
     library until it ships as a package. It references only the Platforms contracts (wod-ws conventions/development/repo/structure/domain-structure.md
@@ -8,7 +8,7 @@
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram</RootNamespace>
-    <Description>Contracts for Telegram post sources: the address host and the network facts besides the address shape.</Description>
+    <Description>Contracts for Telegram content sources: the address host and the network facts besides the address shape.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>

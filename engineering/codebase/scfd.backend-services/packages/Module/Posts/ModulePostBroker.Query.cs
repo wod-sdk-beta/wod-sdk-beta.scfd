@@ -114,8 +114,8 @@ internal sealed partial class ModulePostBroker
                 if (field.Name is not "schema" and not "extraction" and not "fieldSources") provenance.Add(field.Name, linkId);
                 if (envelope.FieldSources.TryGetValue(field.Name, out var extractionSource)) extractionSources[field.Name] = extractionSource;
                 foreach (var (qualifier, qualified) in QualifiedFields)
-                    if (field.Name == qualified && envelope.FieldSources.TryGetValue(qualifier, out var qualifierPostSource))
-                        extractionSources[qualifier] = qualifierPostSource;
+                    if (field.Name == qualified && envelope.FieldSources.TryGetValue(qualifier, out var qualifierContentSource))
+                        extractionSources[qualifier] = qualifierContentSource;
             }
         }
         values["fieldSources"] = JsonSerializer.SerializeToElement(extractionSources, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);

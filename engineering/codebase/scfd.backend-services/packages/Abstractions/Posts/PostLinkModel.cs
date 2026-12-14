@@ -12,7 +12,7 @@ public sealed record PostLinkModel
     /// <summary>Gets the link identifier.</summary>
     public required Guid Id { get; init; }
     /// <summary>Gets the source identifier.</summary>
-    public required Guid PostSourceId { get; init; }
+    public required Guid ContentSourceId { get; init; }
     /// <summary>Gets the source-local identity.</summary>
     public required string ExternalKey { get; init; }
     /// <summary>Gets the public URL.</summary>

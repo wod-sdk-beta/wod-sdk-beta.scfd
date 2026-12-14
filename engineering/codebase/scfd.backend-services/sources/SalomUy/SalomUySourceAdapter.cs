@@ -6,10 +6,10 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 
 /// <summary>Declares SalomUy's public Tashkent resale apartment catalog.</summary>
-public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed partial class SalomUySourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <summary>Holds the adapter's stable key.</summary>
-    public const string PostSourceKey = "salomuy-uz";
+    public const string ContentSourceKey = "salomuy-uz";
 
     /// <summary>Holds the host of SalomUy's resale market.</summary>
     public const string Host = "ikkilamchi.salomuy.uz";
@@ -21,25 +21,25 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
     public const string SaleCatalog = "https://" + Host + CatalogPath;
 
     /// <inheritdoc />
-    public string Key => PostSourceKey;
+    public string Key => ContentSourceKey;
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
+    public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source)
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "SalomUy",
             Message = "Reads the public Tashkent resale apartment catalog and listing details.",
-            ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+            ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = SalomUyListingFields.JsonSchema,
         };
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
     [
         new("Tashkent resale apartments", SaleCatalog, "ru")
         {
@@ -51,7 +51,7 @@ public sealed partial class SalomUySourceAdapter : ISourceAdapter, IPostSourceCo
     ];
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         var pacing = new StepRequirements { MinDelay = TimeSpan.FromSeconds(5) };
 

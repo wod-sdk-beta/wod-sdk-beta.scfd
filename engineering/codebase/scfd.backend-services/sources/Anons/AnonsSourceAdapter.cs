@@ -6,30 +6,30 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 /// <summary>Declares ANONS's public listing, event detail and known-link check steps.</summary>
-public sealed class AnonsSourceAdapter : ISourceAdapter, IPostSourceConfigurationProvider, IPostSourceSectionCatalog
+public sealed class AnonsSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
-    public PostSourceConfigurationModel DescribeConfiguration(PostSourceModel source) => new()
+    public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "ANONS Uzbekistan",
         Message = "The source adapter is installed. Remote access is evaluated during each run.",
-        ScopeSchema = PostSourceScopeSchemas.Catalog(Sections(source)),
+        ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
-    public IReadOnlyList<PostSourceSectionDefinition> Sections(PostSourceModel source) =>
-        [.. new[] { "ru", "uz" }.Select(locale => new PostSourceSectionDefinition("Events", $"https://{source.Url?.IdnHost}/{locale}/events", locale)
+    public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
+        [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition("Events", $"https://{source.Url?.IdnHost}/{locale}/events", locale)
             { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false })];
 
     /// <inheritdoc />
     public string Key => "anons-uz";
 
     /// <inheritdoc />
-    public bool CanServe(PostSourceModel source) =>
+    public bool CanServe(ContentSourceModel source) =>
         source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && AnonsUrls.IsHost(url.IdnHost);
 
     /// <inheritdoc />
-    public AdapterDescriptor Describe(PostSourceModel source)
+    public AdapterDescriptor Describe(ContentSourceModel source)
     {
         ArgumentNullException.ThrowIfNull(source);
 

@@ -19,12 +19,12 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
         const string Named = """{"schema":"wod.listing.v1","property":{"type":"apartment"},"unit":{"rooms":2}}""";
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var host = $"listing-{Guid.NewGuid():N}.example";
-        var postSourceId = await fixture.DeclarePostSourceAsync(host);
+        var contentSourceId = await fixture.DeclareContentSourceAsync(host);
         var url = $"https://{host}/flat";
 
         object Capture(string listing) => new
         {
-            postSourceId,
+            contentSourceId,
             capture = new
             {
                 externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,

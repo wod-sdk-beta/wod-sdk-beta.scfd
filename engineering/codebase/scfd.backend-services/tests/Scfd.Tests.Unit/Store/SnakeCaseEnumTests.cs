@@ -12,7 +12,7 @@ public sealed class SnakeCaseEnumTests
 {
     [Theory]
     [InlineData(PlatformInstanceType.YouTube, "you_tube")]
-    [InlineData(PostSourceStatus.PreviewUnavailable, "preview_unavailable")]
+    [InlineData(ContentSourceStatus.PreviewUnavailable, "preview_unavailable")]
     [InlineData(PlatformInstanceType.WhatsApp, "whats_app")]
     [InlineData(PlatformInstanceType.TikTok, "tik_tok")]
     public void ToText_ShouldWriteSnakeCase_WhenTheNameHasSeveralWords(Enum value, string expected)
@@ -20,7 +20,7 @@ public sealed class SnakeCaseEnumTests
         var text = value switch
         {
             PlatformInstanceType type => SnakeCaseEnum<PlatformInstanceType>.ToText(type),
-            PostSourceStatus state => SnakeCaseEnum<PostSourceStatus>.ToText(state),
+            ContentSourceStatus state => SnakeCaseEnum<ContentSourceStatus>.ToText(state),
             _ => throw new ArgumentOutOfRangeException(nameof(value)),
         };
 

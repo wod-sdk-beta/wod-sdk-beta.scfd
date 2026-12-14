@@ -15,10 +15,10 @@ internal static class PostSearchQueryRoute
         var route = new StringBuilder(RealEstateSearchRoutes.ForType(filter.Type));
         Add(nameof(PostSearchQuery.SearchText), query.SearchText);
         Add(nameof(PostSearchQuery.ModeType), WireEnum(query.ModeType));
-        AddIds(nameof(PostSearchSourceFilter.IncludePostSourceIds), query.PostSourceFilter.IncludePostSourceIds);
-        AddIds(nameof(PostSearchSourceFilter.ExcludePostSourceIds), query.PostSourceFilter.ExcludePostSourceIds);
-        AddIds(nameof(PostSearchSourceFilter.IncludePostPublisherIds), query.PostSourceFilter.IncludePostPublisherIds);
-        AddIds(nameof(PostSearchSourceFilter.ExcludePostPublisherIds), query.PostSourceFilter.ExcludePostPublisherIds);
+        AddIds(nameof(PostSearchSourceFilter.IncludeContentSourceIds), query.ContentSourceFilter.IncludeContentSourceIds);
+        AddIds(nameof(PostSearchSourceFilter.ExcludeContentSourceIds), query.ContentSourceFilter.ExcludeContentSourceIds);
+        AddIds(nameof(PostSearchSourceFilter.IncludeContentPublisherIds), query.ContentSourceFilter.IncludeContentPublisherIds);
+        AddIds(nameof(PostSearchSourceFilter.ExcludeContentPublisherIds), query.ContentSourceFilter.ExcludeContentPublisherIds);
         Add(nameof(RealEstateSearchFilter.TransactionType), WireEnum(filter.TransactionType));
         Add(nameof(RealEstateSearchFilter.PropertyUseType), WireEnum(filter.PropertyUseType));
         Add(nameof(PostSearchQuery.Tag), query.Tag);

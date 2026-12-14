@@ -87,7 +87,7 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
+        var source = EngineHost.Data(await registry.GetContentSourceAsync(pipeline.ContentSourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -130,7 +130,7 @@ public sealed class ScfdEngineTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var source = EngineHost.Data(await registry.GetPostSourceAsync(pipeline.PostSourceId));
+        var source = EngineHost.Data(await registry.GetContentSourceAsync(pipeline.ContentSourceId));
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
 
         Task<Result<bool>> Save(ScheduleDeclaration setting, bool seedOnly = false) =>
@@ -546,7 +546,7 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
-    public async Task Scheduler_ShouldRejectAMismatchedPostSourceHostWithoutCreatingAnOrphanRun()
+    public async Task Scheduler_ShouldRejectAMismatchedContentSourceHostWithoutCreatingAnOrphanRun()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(pipelineScope: new() { Url = "https://other.example/sitemap.xml" }, schedules:

@@ -14,10 +14,10 @@ internal sealed record PostSearchCriteria
     public PostSearchModeType? ModeType { get; init; }
 
     // Snapshot JSON keeps these keys flat so existing rankings can still be read.
-    public IReadOnlyList<Guid> IncludePostSourceIds { get; init; } = [];
-    public IReadOnlyList<Guid> ExcludePostSourceIds { get; init; } = [];
-    public IReadOnlyList<Guid> IncludePostPublisherIds { get; init; } = [];
-    public IReadOnlyList<Guid> ExcludePostPublisherIds { get; init; } = [];
+    public IReadOnlyList<Guid> IncludeContentSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> ExcludeContentSourceIds { get; init; } = [];
+    public IReadOnlyList<Guid> IncludeContentPublisherIds { get; init; } = [];
+    public IReadOnlyList<Guid> ExcludeContentPublisherIds { get; init; } = [];
 
     public string? Kind { get; init; }
     public string? Tag { get; init; }

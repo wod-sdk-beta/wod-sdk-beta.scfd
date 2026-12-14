@@ -6,7 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 public sealed record LinkObservationRequest
 {
     /// <summary>Gets the registered source.</summary>
-    public required Guid PostSourceId { get; init; }
+    public required Guid ContentSourceId { get; init; }
     /// <summary>Gets the run that made the observation, when one exists.</summary>
     public Guid? RunId { get; init; }
     /// <summary>Gets the link evidence.</summary>

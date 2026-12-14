@@ -19,8 +19,8 @@
 | `IssueApiKeyAsync(tenantId, ApiKeyIssue)` | `IssuedApiKeyModel`: the secret once, `hv_` + 32; only its SHA-256 is kept | `NotFound` tenant · `Validation` name, operator or unknown scope, past expiry |
 | `GetApiKeyAsync(keyId)` · `ListApiKeysAsync(tenantId)` | metadata and prefix, never the secret | `NotFound` |
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
-| `GetPostSourceAsync(id)` · `ListPostSourcesAsync()` | one · by key | `NotFound` |
-| `ListPostPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
+| `GetContentSourceAsync(id)` · `ListContentSourcesAsync()` | one · by key | `NotFound` |
+| `ListContentPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
@@ -30,13 +30,13 @@
 - Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
-  source. The Module-internal `IPostSourceDeclarations.DeclarePostSourceAsync(PostSourceRegistration)` (the Ocharo and
-  marketplace provisioners call it) files the source under the code-declared publisher it names (`PostSourceRegistration.Spec`'s `ContentPublisherKey`,
+  source. The Module-internal `IContentSourceDeclarations.DeclareContentSourceAsync(ContentSourceRegistration)` (the Ocharo and
+  marketplace provisioners call it) files the source under the code-declared publisher it names (`ContentSourceRegistration.Spec`'s `ContentPublisherKey`,
   required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
   the key, URL, read method, retention class and capability policy checks of the old registration still apply. A post source names no check policy (decided 2026-12-09).
-  Tests seed through the Testing package's `IPostSourceDeclarer` (below).
-- `PostSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
-- Every source has a publisher: `PostSourceModel.postPublisherId` is always set and no update clears it. There is no placeholder
+  Tests seed through the Testing package's `IContentSourceDeclarer` (below).
+- `ContentSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
+- Every source has a publisher: `ContentSourceModel.contentPublisherId` is always set and no update clears it. There is no placeholder
   or site publisher derived from a URL: a declaration names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
 - The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredPostSource`):
@@ -49,11 +49,11 @@
   catalogs reach them through their provisioners.
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
-  every write and lets scheduled Post Content Processing stages run. `PostSourceModel.isAiAllowed` stays on the wire, true unless the mode is
+  every write and lets scheduled Post Content Processing stages run. `ContentSourceModel.isAiAllowed` stays on the wire, true unless the mode is
   `off`; on a declaration `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
   older callers that send only the switch read as `auto` or `off`.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
-- `isPaused: true` persists `PostSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
+- `isPaused: true` persists `ContentSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. Declaring a held source shares the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
@@ -91,16 +91,16 @@
 | Route | Policy | A tenant key sees |
 |---|---|---|
 | `api/tenants` · `api/tenants/{id}/api-keys` · `api/api-keys/{id}` | `tenants:manage` | nothing (403) |
-| `GET api/post-sources` | any live key | the one shared pool (no route registers a source: `POST api/post-sources` answers 404) |
+| `GET api/content-sources` | any live key | the one shared pool (no route registers a source: `POST api/content-sources` answers 404) |
 | `POST api/pipelines` | operator only | a tenant key is 403 even with `pipelines:manage`; it still reads pipelines and updates one with `PUT` |
 | `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
 | `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
-| `PUT api/post-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
-| `GET api/post-sources/overview` · `GET api/post-publishers` · `GET api/post-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
-| `GET api/post-sources/{id}/posts` · `POST api/post-sources/{id}/processed/query` · `GET api/post-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
+| `PUT api/content-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
+| `GET api/content-sources/overview` · `GET api/content-publishers` · `GET api/content-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
+| `GET api/content-sources/{id}/posts` · `POST api/content-sources/{id}/processed/query` · `GET api/content-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
-| `GET api/post-sources/available` | `posts:read` | available registered sources and their publishers |
+| `GET api/content-sources/available` | `posts:read` | available registered sources and their publishers |
 | `GET api/posts/{postId}` | `posts:read` | the canonical post and its links |
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions (a preview names the caller's own tenant); another tenant's subscription is 404 |
 
@@ -127,8 +127,8 @@ the step contract. Every type references the BCL and the kernel only.
 
 | Seam | Namespace | Implemented by | Called by |
 |---|---|---|---|
-| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `PostSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic adapters) · `sources/*` (named sources) | Engine |
-| `IPostSourceConfigurationProvider` → `PostSourceConfigurationModel` | `Sources` | Optional adapter metadata: scope schema and local readiness | Authorized source-capabilities API and shared UI |
+| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `ContentSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic adapters) · `sources/*` (named sources) | Engine |
+| `IContentSourceConfigurationProvider` → `ContentSourceConfigurationModel` | `Sources` | Optional adapter metadata: scope schema and local readiness | Authorized source-capabilities API and shared UI |
 | `IStepBroker.ExecuteAsync(StepItem, IStepContext)` → `StepResult` | `Steps` | the same adapters, one broker per step | Engine |
 | `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | Engine lane (iteration 3) | step brokers |
 | `StepRequirements` (`RenderNeedType`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
@@ -153,7 +153,7 @@ the step contract. Every type references the BCL and the kernel only.
   robots once. The direct factory remains the default.
 - The renderer serves pages that show their content only through JavaScript, never a challenge.
 - The schema in the SQL migrations is the shared seam between lanes: `001-baseline`, `002-drop-escalation` (no
-  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (publisher groups, later `post_publishers`, display
+  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (publisher groups, later `content_publishers`, display
   names, the post revision log), through `011-taxonomy` (the IAB 3.1 category tree), `012-post-tags` (tagging answers
   and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (subjects,
   occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind) and `015-entity-events`
@@ -204,7 +204,7 @@ the step contract. Every type references the BCL and the kernel only.
   no processor, so a processor's `CanServe` and configuration validation are not covered. `tests/Scfd.Tests.Unit/Steps`
   runs them over the deployed host's registrations, and `DeployedStepCoverageTests` fails when a registered adapter or
   processor has no case.
-- `PostSourceMediaHosts`: a source that declares none copies only the images served from its own host. A declared set
+- `ContentSourceMediaHosts`: a source that declares none copies only the images served from its own host. A declared set
   copies a post's whole image list at a two-second gap unless the adapter narrows it; it widens where a copy may come
   from and never relaxes the scheme, port, credential, public-address, redirect or size checks. Domains are registrable,
   lower-case, no scheme, no leading dot, and match the host or any subdomain.
@@ -233,20 +233,20 @@ the step contract. Every type references the BCL and the kernel only.
 
 ## Runs, posts and pull delivery
 
-- `IRunBroker`: `StartAsync`, `GetAsync`, `ListAsync`, `ListByPostSourceAsync`, `CancelAsync`, `SetPausedAsync`,
-  `HostsAsync`, `SetReadingPaceAsync(postSourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its
-  `PostSourceHealthModel`). Routes: `api/runs`, `GET api/post-sources/{id}/runs`, `api/runs/{id}/cancel`,
-  `api/pipelines/{id}/pause`, `api/hosts`, `PUT api/post-sources/{id}/reading`.
+- `IRunBroker`: `StartAsync`, `GetAsync`, `ListAsync`, `ListByContentSourceAsync`, `CancelAsync`, `SetPausedAsync`,
+  `HostsAsync`, `SetReadingPaceAsync(contentSourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its
+  `ContentSourceHealthModel`). Routes: `api/runs`, `GET api/content-sources/{id}/runs`, `api/runs/{id}/cancel`,
+  `api/pipelines/{id}/pause`, `api/hosts`, `PUT api/content-sources/{id}/reading`.
 - `ListAsync` (`GET api/runs?pipelineId&limit`) returns one pipeline's newest runs (default 50) and takes no `before`
   cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
-  `ListByPostSourceAsync`.
-- `ListByPostSourceAsync` (`GET api/post-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
+  `ListByContentSourceAsync`.
+- `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
   half-open range `[from, to)`, either end open when left out; a range keeps the runs whose `finished_at` falls in it —
   the column the summary's `days` bucket stage runs by, so `from` and `to` a UTC day apart list the runs a grid day
   counts, plus the day's capture, check and refresh runs, which belong to no stage — and so drops active runs. `from`
-  not before `to` is 400 `Validation`. `PostSourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last
+  not before `to` is 400 `Validation`. `ContentSourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last
   page), `totalCount` for the filters, the range included, and `counts` over the source's whole history (`all`,
   `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
   404. `RunModel.isAttentionNeeded` is
@@ -311,9 +311,9 @@ the step contract. Every type references the BCL and the kernel only.
   cursor, or one of another subscription, is rejected
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
-`AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllPostSources` and `GetPostById`.
+`AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllContentSources` and `GetPostById`.
 `Client.Runs.AddScfdRunClient`, `Client.Delivery.AddScfdDataClient` and
-`Client.Sources.AddScfdPostSourceClient` add operational HTTP brokers under the same endpoint and credential.
+`Client.Sources.AddScfdContentSourceClient` add operational HTTP brokers under the same endpoint and credential.
 The module's `Module.*` registration extensions likewise opt each capability in separately.
 
 `AddScfdRealEstateClient` registers `IRealEstateSearchBroker` against the separate
@@ -325,14 +325,14 @@ route requires `posts:read` and scopes search pages to that category and the cal
 ### Run feed
 
 - Channel: Postgres `scfd_run_changed`, notified by the `AFTER INSERT OR UPDATE` row trigger of `scfd.runs` (`084-run-change-notify`) with
-  `{ runId, pipelineId, postSourceId, status }`; delivery waits for the commit. The module reads it through `IRunChangeFeed`, which is
+  `{ runId, pipelineId, contentSourceId, status }`; delivery waits for the commit. The module reads it through `IRunChangeFeed`, which is
   Module-public and not part of this contract yet.
 - Hub: SignalR `/hubs/scfd` on `Scfd.Api`, authenticated like `/api` (the console session cookie, or the API key in the `X-Api-Key`
   header, which a service client sets on the WebSocket; a key is never read from the URL query) and authorized by `pipelines:read`.
   A client calls nothing.
-- Messages: `RunChanged({ runId, pipelineId, postSourceId, status })` and `RunsResync()`. A run's first change in a 500 ms window is sent
+- Messages: `RunChanged({ runId, pipelineId, contentSourceId, status })` and `RunsResync()`. A run's first change in a 500 ms window is sent
   at once; its later changes in that window coalesce to the latest, sent when the window closes. Each is a hint to read the run over REST
-  (`GET api/runs/{id}`, `GET api/post-sources/{id}/runs`); the counters are not in it.
+  (`GET api/runs/{id}`, `GET api/content-sources/{id}/runs`); the counters are not in it.
 - Visibility: every connection receives every run, as any caller with `pipelines:read` may read any existing pipeline's runs over REST.
 - Resync: the listener's connection drops and returns, a subscriber's buffer overflows and drops a change, or the broadcaster restarts,
   and changes are lost; the hub sends `RunsResync()` ahead of the window's changes, and a client reads its runs again, as it does after
@@ -372,9 +372,9 @@ camelCase, enums as labels, nulls omitted (§ Wire):
   "excludeDomains": [],                              // veto
   "excludeTopics": [],                               // veto
   "excludeTimeframes": [],                           // veto on the `timeframe:` tag (upcoming|ongoing|past|evergreen|unsure); absent tag → no effect
-  "postSources": {
-    "include": [ { "postPublisherId": "…", "context": { "defaultKind": "trade-fair" } } ],  // exactly one of postPublisherId | postSourceId | pipelineId
-    "exclude": [ { "postSourceId": "…" } ]                                             // no context on exclude refs
+  "contentSources": {
+    "include": [ { "contentPublisherId": "…", "context": { "defaultKind": "trade-fair" } } ],  // exactly one of contentPublisherId | contentSourceId | pipelineId
+    "exclude": [ { "contentSourceId": "…" } ]                                             // no context on exclude refs
   }
 }
 ```
@@ -406,17 +406,17 @@ a verdict (`match`, `noMatch`, `pending`), the clauses that decided it and the m
 decides ends it:
 
 ```text
-input: selector, post facts (envelope, links [linkId, postSourceId, postPublisherId, url], primaryLinkId),
-       sections (pipelineId → postSourceId, PipelineScope), schema, subscription context
+input: selector, post facts (envelope, links [linkId, contentSourceId, contentPublisherId, url], primaryLinkId),
+       sections (pipelineId → contentSourceId, PipelineScope), schema, subscription context
 1  schema == "wod.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
-2  ref matches link: publisher = link.postPublisherId | source = link.postSourceId
-                     | section: section.postSourceId = link.postSourceId and section.scope.HasUrl(link.url)
+2  ref matches link: publisher = link.contentPublisherId | source = link.contentSourceId
+                     | section: section.contentSourceId = link.contentSourceId and section.scope.HasUrl(link.url)
    eligible = links where (include empty or some include ref matches) and no exclude ref matches
-   eligible empty                                                → noMatch [no-post-source]
+   eligible empty                                                → noMatch [no-content-source]
 3  context link = primaryLinkId if eligible, else first eligible link (post.Links order)
    context = subscription context, then contexts of include refs matching the context link,
              publisher refs, then source refs, then section refs, each in list order; later keys win
-4  no tag clause (subjectTypes, domains, topics, excludeDomains, excludeTopics, excludeTimeframes all empty) → match [postSources]
+4  no tag clause (subjectTypes, domains, topics, excludeDomains, excludeTopics, excludeTimeframes all empty) → match [contentSources]
 5  small = envelope.Tags where Tier ∈ {SmallModel, Rules}; small empty → pending [untagged]
 6  type = value of the "type:" tag or null
    subjectTypes set: type null → pending [unsure-type]; type ∉ subjectTypes → noMatch [no-type:{type}]
@@ -445,8 +445,8 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
 - A `wod.event.v1` selector needs `Base.Kind == Event`, else `noMatch` (`no-schema`).
 - `excludeTimeframes` reads a `timeframe:` tag on the envelope; a post without one is never vetoed and never pending.
   The tag comes from the Layer 1 overlay when it writes one; until then the clause has no effect.
-- Clauses: `type:{type}` · `domain:{key}` · `topic:{term}` · `postSources` for a match; `except:{key}` ·
-  `exclude-domain:{key}` · `exclude-topic:{term}` · `exclude-timeframe:{value}` · `no-type:{type}` · `no-post-source` ·
+- Clauses: `type:{type}` · `domain:{key}` · `topic:{term}` · `contentSources` for a match; `except:{key}` ·
+  `exclude-domain:{key}` · `exclude-topic:{term}` · `exclude-timeframe:{value}` · `no-type:{type}` · `no-content-source` ·
   `no-schema` · `no-subject` for a `noMatch`; `untagged` · `unsure-type` for a `pending`.
 
 ### Deliverability
@@ -597,23 +597,23 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 ## Sources overview
 
-`IPostSourceOverviewBroker` (`Sources`) — the console's Sources area, read-only over the registry, run, post and delivery
+`IContentSourceOverviewBroker` (`Sources`) — the console's Sources area, read-only over the registry, run, post and delivery
 stores. Publishers and display names are `IRegistrationBroker`'s; the reading pace is `IRunBroker`'s.
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync()` | one `PostSourceOverviewModel` per registered source, by name: operational `state`, persisted `postSourceState`, `permission`, `lastPostFollowUpCapture` with its work `kind` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | |
-| `GetSummaryAsync(postSourceId)` | `PostSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
-| `ListPostSourcePostsAsync(postSourceId, limit = 200)` | `PostSourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
-| `QueryPostSourcePostsAsync(postSourceId, query)` | `PostSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `QueryPostSourceProcessedAsync(postSourceId, query)` | `PostSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `GetPostSourceProcessedPostAsync(postSourceId, postId)` | `PostSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `PostSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`PostSourceProcessedQueryRules.PostNotFound`) |
+| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source, by name: operational `state`, persisted `postSourceState`, `permission`, `lastPostFollowUpCapture` with its work `kind` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline), `health` | |
+| `GetSummaryAsync(contentSourceId)` | `ContentSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
+| `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, kind, state, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
+| `QueryContentSourcePostsAsync(contentSourceId, query)` | `ContentSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a `post-tags` answer — the post's card fields (`kind`, `state`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post from before `006` | `NotFound` post |
 
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
   even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
-  needs attention as the summary judges it (`PostSourceSummaryRules.IsAttentionNeeded`): the stage's `lastRun` failed — the
+  needs attention as the summary judges it (`ContentSourceSummaryRules.IsAttentionNeeded`): the stage's `lastRun` failed — the
   `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
   section has automatic work; else `idle`. The module reads every listed
   source's stage runs in one query, the summary's own. A master-paused source is
@@ -622,7 +622,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 - A section's `isCollecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkKind` identify the
   earliest such due schedule.
-- `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture` (`PostSourceCollectionSelection.DetailsKinds`),
+- `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture` (`ContentSourceCollectionSelection.DetailsKinds`),
   whatever its outcome, and `lastPostFollowUpCapture.kind` says which; `lastSuccessfulPostFollowUpCapture` is the newest of them that completed
   or ended partial, even with 0 new posts. Only a details run covers the source's posts: a `postPreviewCapture` run pages
   through the listing without the details and a `postContentProcessing` run works on stored posts, so neither moves the two fields,
@@ -644,7 +644,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   answer stores a quote only behind a date, a price, a registration date and a rental term, so no other field has one;
   `inferenceId` is the stored `inference_id` of each answer, present with or without the inference log, absent in the
   fake.
-- Summary (`GetSummaryAsync`, `PostSourceSummaryRules`, shared by every form):
+- Summary (`GetSummaryAsync`, `ContentSourceSummaryRules`, shared by every form):
   - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
     steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.isDisabled`). Stages keep the console order
     Post Preview Capture, Post FollowUp Capture, Post Content Processing; a run belongs to the stage of its own work kind (`PipelineStageKinds.StageOf`), so
@@ -676,23 +676,23 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   - Module: the registry's source and pipelines, then four queries whatever the section count — each stage's last
     and active run, each section's pending and subscribers, the attention runs with the last successful Post FollowUp Capture, and
     the days. The overview's two health reads follow, and `031-run-finished-index` serves the finished-time ranges.
-- Routes: `GET api/post-sources/overview`, `GET api/post-sources/{id}/summary`, `GET api/post-sources/{id}/posts?limit`,
-  `POST api/post-sources/{id}/processed/query` (the Posts query's body, `PostSourceProcessedQuery`),
-  `GET api/post-sources/{id}/processed/{postId}`,
+- Routes: `GET api/content-sources/overview`, `GET api/content-sources/{id}/summary`, `GET api/content-sources/{id}/posts?limit`,
+  `POST api/content-sources/{id}/processed/query` (the Posts query's body, `ContentSourceProcessedQuery`),
+  `GET api/content-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
-  and the registry's `GET api/post-publishers`.
+  and the registry's `GET api/content-publishers`.
   The publisher list carries `logoFileId` when the publisher has a Files logo.
   No route or broker member declares a publisher or a source: only the Module's code does, through the source provisioners,
   and every declared source names its publisher.
 
 | Form | Implementation | Registration |
 |---|---|---|
-| 1 | `ModulePostSourceOverviewBroker` (Module, `Sources/`) | `AddScfdPostSources()` |
-| 2/3 | `ApiPostSourceOverviewBroker` (Client) | `AddScfdPostSourceClient()` after `AddScfdClient` |
-| fake | `FakePostSourceOverviewBroker` (Testing) over the registry, run, post and delivery fakes | constructed |
+| 1 | `ModuleContentSourceOverviewBroker` (Module, `Sources/`) | `AddScfdContentSources()` |
+| 2/3 | `ApiContentSourceOverviewBroker` (Client) | `AddScfdContentSourceClient()` after `AddScfdClient` |
+| fake | `FakeContentSourceOverviewBroker` (Testing) over the registry, run, post and delivery fakes | constructed |
 | fe | `createScfdClient` (`fe-scfd/kit`): `listPostSourceOverview`, `queryPostSourcePosts`, `queryPostSourceProcessed`, `getPostSourceProcessedPost` | the console's Sources pages |
 
-- Conformance: `PostSourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
+- Conformance: `ContentSourceOverviewBrokerConformance` runs against all three, seeding answers through `SeedAnswersAsync`
   (`ProcessedAnswerSeed`, its `Evidence` written into the answers' own shape for the module and client, kept as given in the fake: SQL rows for the module and client, `SeedAnswers` for the fake); publishers, names and `maxPages` join
   `RegistrationBrokerConformance`, the reading pace `RunBrokerConformance`. The summary cases finish, refuse and
   schedule through store hooks (`FinishRunAsync`, `RefuseRunAsync`, `SetNextDueAsync`, `FailHostAsync`). The fake
@@ -708,10 +708,10 @@ the standard `data` envelope.
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
 | `PUT /api/pipelines/{id}/stages` | `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
-| `GET /api/post-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `PostSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
+| `GET /api/content-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `ContentSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
-| `POST /api/post-sources/{id}/posts/query` | `posts:read` | `PostSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `PostSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
-| `POST /api/post-sources/{id}/processed/query` | `posts:read` | `PostSourceProcessedQuery`, the same body without the post ID. `PostSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
+| `POST /api/content-sources/{id}/posts/query` | `posts:read` | `ContentSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `ContentSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
+| `POST /api/content-sources/{id}/processed/query` | `posts:read` | `ContentSourceProcessedQuery`, the same body without the post ID. `ContentSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 
 - `WorkType.PostPreviewCapture` writes the post addresses to the frontier; a preview is partial on paginated sources and
   full on feed sources.
@@ -728,13 +728,13 @@ the standard `data` envelope.
 - `PipelineModel.AutoOff` is the turn-off in force: the schedules a failure streak turned off and what ended it; null
   when there is none.
 
-The general filter set (`PostSourcePostQuerySelection`, `PostSourceProcessedQuerySelection`) is one set for every source and
+The general filter set (`ContentSourcePostQuerySelection`, `ContentSourceProcessedQuerySelection`) is one set for every source and
 both tabs. Source- or domain-specific filters (rooms, price, event timing, extraction) belong to a product's thin
 wrapper, not SCFD. No relevance filter exists: relevance is a subscriber's call from the tags (§ Source host).
 
 - `search` (200 characters at most) finds text in the title (the link when untitled) or the post text, case-insensitively.
 - `filters` maps a key to a list: values in one key are any-of, keys combine with AND; an empty list or a missing key
-  is no filter. Keys (`PostSourcePostFilterKeys`): `type` (the post kind on Posts: `event`, `listing`, `offer`, `news`,
+  is no filter. Keys (`ContentSourcePostFilterKeys`): `type` (the post kind on Posts: `event`, `listing`, `offer`, `news`,
   `promo`, `discussion`, `other`; the tags' subject type on Processed, which adds `none` and `unsure`), `section` (the
   Post FollowUp Capture section, or the publisher category where the adapter declares `publisherCategory`), `language`,
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
@@ -759,17 +759,17 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 
 | Method | Route | Policy | Result |
 |---|---|---|---|
-| GET | `/api/ocharo/post-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds |
-| GET | `/api/ocharo/post-sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, postPublishers }`; a read neither provisions nor fetches |
-| POST | `/api/ocharo/post-sources/setup` | operator `tenants:manage` | `{ tenantId, postSources: [{ postSourceKey, seed, postPublisherId, channelId, eventFamily?, postSourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
+| GET | `/api/ocharo/content-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds |
+| GET | `/api/ocharo/content-sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, contentPublishers }`; a read neither provisions nor fetches |
+| POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
 
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))
   lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
   measures relevance, not readiness; only owned channels with an installed collector can be provisioned.
-- Setup takes `{ shouldEnableSchedules: false, shouldIncludeInstagram: false, postPublisherIds?: string[], shouldSetSelector: false, shouldResetSelector: false }`;
+- Setup takes `{ shouldEnableSchedules: false, shouldIncludeInstagram: false, contentPublisherIds?: string[], shouldSetSelector: false, shouldResetSelector: false }`;
   `selector` provisions the one `ocharo-events` selector subscription (`sources/Module/Ocharo/ocharo-selector.json`) and
-  keeps a client's edits, `shouldResetSelector` also writes the file's selector over it, and a reset without `selector` is refused. Without `postPublisherIds` it keeps
+  keeps a client's edits, `shouldResetSelector` also writes the file's selector over it, and a reset without `selector` is refused. Without `contentPublisherIds` it keeps
   the original five website scopes and, when asked, the registry's default Instagram routes; explicit IDs select every eligible
   channel of those publishers. An unknown publisher, or one with no eligible channel, fails before any row is written.
   CAEx is selectable explicitly and has no link-check schedule. Instagram accounts have separate publisher sources
@@ -780,7 +780,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   AI/robots settings need operator review. The host verb `ocharo setup|status`:
   `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
 - Subscriptions request `wod.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
-  `postPublisher`, `postSourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
+  `contentPublisher`, `contentSourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
   setup response maps them to publishers. Each observed event keeps its own source link; publishers never auto-merge
   editions.
 - `ocharo setup --selector [--selector-reset]` (and `shouldSetSelector` / `shouldResetSelector` on the setup route) ensures the tenant's one
@@ -846,7 +846,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 
 ### Marketplace sources
 
-- `AddScfdListingPostSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
+- `AddScfdListingContentSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
   and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
   `tags`, `eventKind`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
@@ -858,7 +858,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | Method | Route | Policy | Result |
 |---|---|---|---|
 | GET | `/api/marketplace/profiles` | operator `tenants:manage` | the reviewed profiles; a read neither provisions nor fetches |
-| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, postSourceId, pipelineId, subscriptionId }], consumerKey? }` |
+| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, contentSourceId, pipelineId, subscriptionId }], consumerKey? }` |
 | GET | `/api/marketplace/{profile}/status` | operator `tenants:manage` | each search's pipeline with its schedules, its subscription and the active key count |
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
 

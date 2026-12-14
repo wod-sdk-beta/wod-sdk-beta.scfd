@@ -344,6 +344,21 @@ pair; a change takes the next free number. Source readers add no schema.
     renames made. Both are recorded; rollback reverts a context only when its publisher's key reverts.
   - Rollback drops the rewrite records after use. It preserves filled update times. Removed categories and sources
     created without SCFD settings cannot be recovered by rolling back.
+- `090-content-source-rename` names SCFD's source by the ECA word (developer, 2026-12-14): a post is something posted,
+  a content source can be anything. `scfd.post_sources` becomes `scfd.content_source_settings` with an `id` of its own
+  (UUID v7); `content_source_id` keeps the old id as one unique foreign key to `scfd.content_sources (id)`, so a content
+  source keeps one settings row.
+  - Every `post_source_id` (`captures`, `discoveries`, `enumerations`, `pipelines`, `post_links`, `source_assets`)
+    becomes `content_source_id` and references `scfd.content_sources (id)`, values kept; `processing_runs.post_source_ids`
+    becomes `content_source_ids`. The types `post_source_status` and `post_source_read_method` become `content_source_*`.
+  - Constraint and index names follow, and `notify_run_changed` sends `contentSourceId`.
+  - The stored JSON the code reads back, the documents 052 renamed (`subscriptions.selector` and `.context`,
+    `subscription_selectors.selector`, `subscription_event.matched` and `.payload`, `runs.frozen`,
+    `search_snapshots.criteria`, `subject_relations.offer`), turns every `postSource*`, `postPublisher*`,
+    `{x}PostSource*` and `{x}PostPublisher*` key into `contentSource*`, `contentPublisher*` and `{x}Content*`; the
+    match clauses `postSources` and `no-post-source` become `contentSources` and `no-content-source`. Its rollback
+    turns every such content key back, rows written since 090 included.
+  - Rollback restores 089's schema exactly; the settings rows lose their own id.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

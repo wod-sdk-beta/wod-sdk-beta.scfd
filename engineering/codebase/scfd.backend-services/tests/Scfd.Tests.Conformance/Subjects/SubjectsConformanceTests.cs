@@ -22,7 +22,7 @@ public sealed class ModuleSubjectsConformanceTests : SubjectsBrokerConformance, 
     }
 
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
+    protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubjectsBroker Subjects => scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -34,7 +34,7 @@ public sealed class ModuleSubjectsConformanceTests : SubjectsBrokerConformance, 
 public sealed class ClientSubjectsConformanceTests(SubjectClientFixture fixture) : SubjectsBrokerConformance, IClassFixture<SubjectClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
-    protected override IPostSourceDeclarer Declarer => fixture.Declarer;
+    protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubjectsBroker Subjects => fixture.Services.GetRequiredService<ISubjectsBroker>();
     protected override TimeProvider Clock => fixture.Clock;
@@ -55,7 +55,7 @@ public sealed class FakeSubjectsConformanceTests : SubjectsBrokerConformance
     }
 
     protected override IRegistrationBroker Registry => registry;
-    protected override IPostSourceDeclarer Declarer => registry;
+    protected override IContentSourceDeclarer Declarer => registry;
     protected override IPostBroker Posts => posts;
     protected override ISubjectsBroker Subjects => subjects;
     protected override TimeProvider Clock => TimeProvider.System;

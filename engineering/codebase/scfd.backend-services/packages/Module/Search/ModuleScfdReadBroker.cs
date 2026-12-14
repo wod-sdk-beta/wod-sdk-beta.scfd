@@ -9,8 +9,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 internal sealed class ModuleScfdReadBroker(IPostSearchService search, IPostBroker posts) : IScfdReadBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchSources>> GetAllPostSources(CancellationToken cancellationToken = default) =>
-        search.GetAllPostSources(cancellationToken);
+    public Task<Result<PostSearchSources>> GetAllContentSources(CancellationToken cancellationToken = default) =>
+        search.GetAllContentSources(cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PostModel>> GetPostById(Guid postId, CancellationToken cancellationToken = default) =>

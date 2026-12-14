@@ -14,7 +14,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 
 namespace ScfdAdapters.Tests.Integration.Instagram;
 
-[Collection(PostSourceDeliveryCollection.Name)]
+[Collection(ContentSourceDeliveryCollection.Name)]
 public sealed class InstagramRegistrationTests
 {
     [Theory]
@@ -24,7 +24,7 @@ public sealed class InstagramRegistrationTests
     {
         var providerCalls = new NoCollectionBroker();
         var services = new ServiceCollection().AddLogging();
-        string database = await PostSourcePostgres.NewDatabaseAsync();
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdInstagram();
@@ -34,9 +34,9 @@ public sealed class InstagramRegistrationTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
-        var source = Value(await registry.Declarer().DeclarePostSourceAsync(new PostSourceRegistration
+        var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = PostSourceSpecs.Instagram(host) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
+            Spec = ContentSourceSpecs.Instagram(host) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             IsAiAllowed = false,
         }));
 
@@ -44,7 +44,7 @@ public sealed class InstagramRegistrationTests
 
         var first = Value(await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id, Name = "Saved publisher",
+            ContentSourceId = source.Id, Name = "Saved publisher",
             Scope = new() { Url = $"https://{host}/custom_publisher/" },
             Limits = new() { PageSize = 5, MaxPages = 3 },
         }));
@@ -61,14 +61,14 @@ public sealed class InstagramRegistrationTests
             Limits = new() { PageSize = 7, MaxPages = 2 },
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
         }));
-        await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);
-        await provider.ReconcileScfdPostSourceSectionsAsync(CancellationToken.None);
+        await provider.ReconcileScfdContentSourceSectionsAsync(CancellationToken.None);
+        await provider.ReconcileScfdContentSourceSectionsAsync(CancellationToken.None);
 
         Value(await registry.ListPipelinesAsync()).Should().ContainSingle();
 
         Value(await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id,
+            ContentSourceId = source.Id,
             Scope = new() { Url = $"https://{host}/another.publisher/" },
             Limits = new() { PageSize = 11, MaxPages = 4 },
         }));
@@ -85,12 +85,12 @@ public sealed class InstagramRegistrationTests
 
         (await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id,
+            ContentSourceId = source.Id,
             Scope = new() { Url = $"https://{host}/third.publisher/" }, Limits = new() { PageSize = 51 },
         })).IsSuccess.Should().BeFalse();
         (await registry.DeclarePipelineAsync(new()
         {
-            PostSourceId = source.Id, Scope = new() { Url = $"https://{host}/p/Post123/" },
+            ContentSourceId = source.Id, Scope = new() { Url = $"https://{host}/p/Post123/" },
         })).IsSuccess.Should().BeFalse();
         (await registry.UpdatePipelineAsync(first.Id, new()
         {

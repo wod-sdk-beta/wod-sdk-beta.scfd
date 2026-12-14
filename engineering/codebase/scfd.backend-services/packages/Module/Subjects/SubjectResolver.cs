@@ -216,7 +216,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         var bindings = await PostgresSubjectRepository.ReadBindingsAsync(connection, transaction, post.PostId, ListingUseCase, ct);
         var bound = bindings.Select(binding => binding.SubjectId).ToHashSet();
         Guid? linked = bindings.FirstOrDefault()?.SubjectId
-            ?? await PostgresSubjectRepository.ReadListingByLinkAsync(connection, transaction, post.PostSourceId, post.ExternalKey, post.PostId, ct);
+            ?? await PostgresSubjectRepository.ReadListingByLinkAsync(connection, transaction, post.ContentSourceId, post.ExternalKey, post.PostId, ct);
 
         SubjectEntity? subject = null;
         bool created = false, sameAuthor = false;
@@ -655,8 +655,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         ["authorKey"] = post.AuthorKey,
         ["price"] = Price(answer.Price),
         ["link"] = post.Url,
-        ["postSourceId"] = post.PostSourceId?.ToString("D"),
-        ["postSource"] = post.PostSource,
+        ["contentSourceId"] = post.ContentSourceId?.ToString("D"),
+        ["contentSource"] = post.ContentSource,
         ["externalKey"] = post.ExternalKey,
         ["firstSeenAt"] = post.FirstSeenAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
     };
