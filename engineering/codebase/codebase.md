@@ -7,7 +7,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `Scfd.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
 - `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
-  `Registration`, `Tenants`, `Containers`, `Sources`, `PostPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
+  `Registration`, `Tenants`, `Containers`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
   `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
   `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
@@ -55,7 +55,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
   `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
   source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). The database tiers run
-  `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/PostSourcePostgres.cs`
+  `postgres:18-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/ContentSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
 - `tools/verify-olx-live.py`: a separately requested, bounded capture against a local source host (default
@@ -66,6 +66,18 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 
 The tiers are in § Backend; below are the facts a test name or a one-line summary cannot carry.
 
+### Backend checks
+
+- The [image workflow](../../.github/workflows/publish-docker-image.yml) runs five independent backend jobs.
+  Unit builds the solution and runs unit and architecture tests. Integration and Migrations each have a job.
+  Adapters run with Conformance. The two E2E projects share the hosts job.
+- From `scfd.backend-services/`, run `python3 tools/run-backend-tests.py tests/Scfd.Tests.E2E tests/ScfdSources.Tests.E2E`
+  to reproduce the hosts job. Keep `engineering/deployment/deploy.yml` in the checkout for host filtering.
+- The [runner](scfd.backend-services/tools/run-backend-tests.py) restores and builds once per job. It runs each selected
+  project with `--no-build` and a five-minute hang timeout, then fails the job if any suite failed, aborted,
+  passed no tests or produced an incomplete report. Each invocation has its own directory under `TestResults/`.
+  GitHub summaries show timings, totals and failed method names. Raw TRX files and hang dumps stay on the runner.
+
 ### Shared helpers and database tiers
 
 - `tests/Shared/PostgresServer.cs`: one throwaway server per test assembly, a fresh database per fixture, so suites run in
@@ -73,15 +85,24 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
   with the test process; every tier that needs a database references it.
 - `PostgresServer.CreateDatabaseAsync(prefix, encoding)` creates a database with an explicit encoding and the C locale, such
   as `SQL_ASCII`; `NewDatabase(prefix)` only names one that does not exist yet, and SCFD's boot creates it.
+- [ScfdTestDatabase.CreateMigratedAsync](scfd.backend-services/tests/Shared/ScfdTestDatabase.cs) migrates one template per
+  assembly on first use. Integration, adapter and source fixtures that need the current schema clone it, run normal
+  startup checks and seed their own data. Close only the fixture's connection pool during cleanup.
+- Use a fresh database for creation, encoding, migration, rollback and schema ownership tests. `ModuleHost.CreateAsync()`
+  starts with a missing database. `ModuleHost.StartAsync()` starts with a migrated clone.
+- Append each migration label to [ScfdTestMigrations.Names](scfd.backend-services/tests/Shared/ScfdTestMigrations.cs)
+  and update `Tables` when the schema changes. Cold startup and the migration suite check both lists independently
+  of the production migration registry. Derive partial upgrades and rollbacks from the same ordered labels.
 - PostgreSQL's snapshot horizon spans the cluster: a feed or pull shows an event only once no older transaction of the
   server is open, which another parallel test's transaction may be, so a concurrent test can briefly hide a committed event.
   - Tests that read a feed wait for it: `SectionImpliedTagsTests` pulls for up to five seconds, `MigratedRowReadTests` polls
     the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events.
-  - `Delivery/PostDeliveryCollection` isolates the test that holds a transaction open on purpose.
-- `tests/Shared/ModuleSourceDeclarer.cs`: `PostSourceDeclarations.Declarer(registry)` reaches a registry's code declarations
+  - Keep `Delivery/PostDeliveryCollection` serialized. A deliberately open transaction affects even separate databases
+    on the same server.
+- `tests/Shared/ModuleSourceDeclarer.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's code declarations
   the way the test kit's suites do.
-  - The fake declares for itself (`IPostSourceDeclarer`); the module declares through its internal
-    `IPostSourceDeclarations`, wrapped by `ModuleSourceDeclarer`.
+  - The fake declares for itself (`IContentSourceDeclarer`); the module declares through its internal
+    `IContentSourceDeclarations`, wrapped by `ModuleSourceDeclarer`.
   - `HostSourceDeclarer` declares through an in-process service host, one scope per call; the host's module declares for it.
 - `Engine/ScfdWorkerTests` helpers: the wait helper waits in real time; a worker clock passed in lets one poll interval pass
   for each check that finds the work undone, so no claim waits on a poll that stands still.
@@ -109,9 +130,9 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     `BadHttpRequestException` to its status; a removed or raised limit lets the body reach the action, which answers its
     usual status, so the case turns red.
   - The usual answer to a body at the limit: both source queries bind the padding to a query of defaults
-    (`PostSourcePostQuery` and `PostSourceProcessedQuery` have no required member, and the SDK's wire options ignore an
-    unknown property) and the unknown source is `RegistrationErrors.PostSourceNotFound`, a 404
-    (`PostSourceOverviewRequestHandler`); the listing import is refused with 400 by `[ApiController]` on
+    (`ContentSourcePostQuery` and `ContentSourceProcessedQuery` have no required member, and the SDK's wire options ignore an
+    unknown property) and the unknown source is `RegistrationErrors.ContentSourceNotFound`, a 404
+    (`ContentSourceOverviewRequestHandler`); the listing import is refused with 400 by `[ApiController]` on
     `MarketplaceController` before the action, since `MarketplaceListingImport`'s non-nullable `ExternalId`, `Url` and
     `Title` are absent.
 - `ScfdApiFixture` settings go in as host configuration, so the host's composition reads them while it builds; the host
@@ -132,7 +153,7 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
   PostgreSQL database; with `CONFORMANCE_BASE_URL` and `CONFORMANCE_API_KEY` set the client calls that running host or image
   on the real clock. The in-process operator key is a test value, never a deployed one.
   - A running host or image declares its own sources in code and no route seeds one, so a case that declares a source
-    through `IPostSourceDeclarer` raises `ImageRunSkipException` and is reported skipped, until the startup registry sync is
+    through `IContentSourceDeclarer` raises `ImageRunSkipException` and is reported skipped, until the startup registry sync is
     designed.
   - xunit 2 has no skip from inside a running case, so `SkippingTestFramework`'s executor sink turns that one failure into a
     skip, and the framework otherwise runs the cases as xunit does.
@@ -156,7 +177,7 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
   - A capture run plans no Post Content Processing item, so a test copies it as a Post Content Processing run with one queued
     item in the process lane; the claim judges the run's kind and only claimable items, so finished capture items hold
     nothing and the host's pause holds no item left.
-- `PostSourceAssetsTests` declares a source by family: `instagram` an Instagram account, `site` a sitemap-read website,
+- `ContentSourceAssetsTests` declares a source by family: `instagram` an Instagram account, `site` a sitemap-read website,
   anything else a website read as a page; the posture a caller states is no longer stored.
 - `AssetsReportTests`: a copy made before the release has no recorded bytes or outcome; the report prints counts only.
 - `ListingRouteTests` and `MarketplaceHostTests` ads carry the key in the title so two ads never read as one post; OLX's step
