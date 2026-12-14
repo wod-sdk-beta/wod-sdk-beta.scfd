@@ -14,6 +14,7 @@ public sealed class EcaSeparationTests
     private const string AggregatesName = "WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract";
     private const string DomainName = "WoD.Sdk.Beta.Be.Eca.Domain.ToExtract";
     private const string PersistenceName = "WoD.Sdk.Beta.Be.Eca.Persistence.ToExtract";
+    private const string RegistrationName = "WoD.Sdk.Beta.Be.Eca.Registration.ToExtract";
     // The be sdk's data packages and EF Core: the persistence alone takes them, with the validator provider and DI.
     private const string SdkName = "WoD.Sdk.Beta.Be";
     private static readonly string[] PersistenceFrameworkNames =
@@ -43,7 +44,7 @@ public sealed class EcaSeparationTests
     [Fact]
     public void Family_ShouldIncludeTheAggregatesAndTheContract()
     {
-        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName, PersistenceName]);
+        FamilyAssemblies().Select(assembly => assembly.GetName().Name).Should().Contain([AggregatesName, ContractName, PersistenceName, RegistrationName]);
         typeof(ContentPublisherSpec).Assembly.GetName().Name.Should().Be(ContractName);
     }
 
@@ -110,6 +111,20 @@ public sealed class EcaSeparationTests
             .Select(reference => reference.Name ?? "")
             .Where(name => name.StartsWith(SocialMediaPrefix, StringComparison.Ordinal))
             .Should().BeEmpty("the ECA persistence maps the aggregates alone");
+
+    [Fact]
+    public void Registration_ShouldReferenceTheEcaPackagesTheirFoundationsTheSdkDataPackagesAndDiAlone() =>
+        OtherReferences(RegistrationName, [AggregatesName, ContractName, DomainName, KernelName, DataAbstractionsName, PlatformsAbstractionsName,
+                OmdAbstractionsName, PendingKernelName, SdkName, FilesAbstractionsName, "Microsoft.Extensions.DependencyInjection.Abstractions"])
+            .Should().BeEmpty("the ECA registration takes the ECA packages, the be sdk's data packages and DI, and nothing of SCFD");
+
+    [Fact]
+    public void Registration_ShouldReferenceNoSocialMediaAssembly() =>
+        FamilyAssemblies().Single(assembly => assembly.GetName().Name == RegistrationName)
+            .GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? "")
+            .Where(name => name.StartsWith(SocialMediaPrefix, StringComparison.Ordinal))
+            .Should().BeEmpty("the ECA registration syncs the aggregates alone");
 
     [Fact]
     public void Contract_ShouldReferenceOnlyTheDomainTheKernelItsPendingPiecesTheFilesAbstractionsThePlatformsAbstractionsTheOmdAbstractionsAndTheRuntime() =>

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -31,6 +32,8 @@ public static class OcharoSetupVerb
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
+        // The setup reads the synced publishers and sources, so the same sync as the serving startup runs first.
+        await services.SyncScfdContentPackagesAsync(ct);
         if (arguments is ["status", ..])
             return await StatusAsync(services, arguments, output, error, ct);
         if (!TryParse(arguments, out var publishers, out var tenant, out var schedules, out var includeInstagram, out var kinds,

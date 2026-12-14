@@ -1,3 +1,6 @@
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
@@ -23,6 +26,10 @@ public static partial class HostConfiguration
         builder.AddSubjects();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();
+        builder.Services.AddOlxContentPackage().AddAfishaContentPackage();
+        builder.Services.AddOptions<ScfdContentSourceOptions>().BindConfiguration(ScfdContentSourceOptions.SectionName)
+            .Validate(options => Enum.IsDefined(options.DefaultModelProcessingMode), "Scfd:ContentSources:DefaultModelProcessingMode must be Off, Manual or Auto.")
+            .ValidateOnStart();
         return builder.Configuration["Scfd:Sources:Audience"] switch
         {
             null or "internal" => builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers(),
@@ -38,6 +45,7 @@ public static partial class HostConfiguration
     {
         await global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
         await app.MigrateRentalTermsAiLocallyAsync(app.Lifetime.ApplicationStopping);
+        await app.Services.SyncScfdContentPackagesAsync(app.Lifetime.ApplicationStopping);
         await app.Services.ReconcileScfdContentSourceCatalogAsync(app.Lifetime.ApplicationStopping);
         await app.Services.ReconcileScfdContentSourceSectionsAsync(app.Lifetime.ApplicationStopping);
         await app.SeedPipelineStagesAsync(app.Lifetime.ApplicationStopping);

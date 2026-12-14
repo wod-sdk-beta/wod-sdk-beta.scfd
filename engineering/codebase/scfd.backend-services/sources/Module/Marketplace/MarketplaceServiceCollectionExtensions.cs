@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
@@ -22,7 +23,7 @@ public static class MarketplaceServiceCollectionExtensions
     public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
-        services.AddScfdContentSourceCategories<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey));
+        services.AddOlxContentPackage();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);
         services.AddOptions<RentalTermsOptions>();

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Eca;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,12 +19,15 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 /// <remarks>Internal: consumers reach the store through the contract's brokers, never its tables.</remarks>
 /// <param name="options">The context options, configured by <c>AddScfd</c>.</param>
 /// <param name="contributions">The entity types hosts compose in; none when the host composes none.</param>
-internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEnumerable<IScfdModelContribution> contributions) : DbContext(options)
+/// <param name="declarations">The registered content packages, whose category bindings add contributions.</param>
+internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEnumerable<IScfdModelContribution> contributions,
+    IEnumerable<ContentPackageDeclaration>? declarations = null) : DbContext(options)
 {
     /// <summary>Holds the Postgres schema every SCFD table lives in.</summary>
     public const string Schema = "scfd";
 
-    private readonly IScfdModelContribution[] modelContributions = [.. contributions
+    private readonly IScfdModelContribution[] modelContributions = [.. contributions.Concat(ScfdModelContributions.FromBindings(declarations ?? []))
+        .DistinctBy(contribution => (contribution.Key, contribution.ExternalType))
         .OrderBy(contribution => contribution.Key, StringComparer.Ordinal).ThenBy(contribution => contribution.ExternalType.AssemblyQualifiedName, StringComparer.Ordinal)];
 
     /// <summary>Gets the source keys and enums of the contributions the model holds, sorted and joined.</summary>

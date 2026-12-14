@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
     <ProjectReference Include="..\..\sources\OlxAdapter\WoD.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
+    <ProjectReference Include="..\..\sources\Afisha\WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 

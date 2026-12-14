@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The ECA registration: the sync that writes the declared content packages into the ECA store through the ECA
+    repositories. It references Eca.Abstractions, Eca.Aggregates and the be sdk's data packages alone: no SCFD project
+    (Directory.Build.targets checks the isolation).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WoD.Sdk.Beta.Be.Eca</RootNamespace>
+    <Description>ECA registration: syncs the declared content publishers, sources and categories into the ECA store.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <ProjectReference Include="../Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="../Aggregates/WoD.Sdk.Beta.Be.Eca.Aggregates.ToExtract.csproj" />
+  </ItemGroup>
+
+  <!-- The be sdk brings Microsoft.AspNetCore.OpenApi, whose XML comment generator would emit OpenAPI code here. -->
+  <Target Name="RemoveOpenApiSourceGenerator" AfterTargets="ResolveLockFileAnalyzers">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

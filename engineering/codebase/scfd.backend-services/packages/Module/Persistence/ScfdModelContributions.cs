@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 /// <summary>Checks that a host's model contributions name each source and each enum once.</summary>
@@ -26,4 +28,11 @@ internal static class ScfdModelContributions
                 throw new InvalidOperationException($"The enum {external.Key.FullName} is composed under two content sources, '{keys[0]}' and '{keys[1]}'; an enum belongs to one source.");
         }
     }
+
+    /// <summary>Builds a contribution for each category binding the registered packages declare.</summary>
+    /// <param name="declarations">The registered content packages.</param>
+    /// <returns>One contribution per binding.</returns>
+    public static IEnumerable<IScfdModelContribution> FromBindings(IEnumerable<ContentPackageDeclaration> declarations) =>
+        declarations.SelectMany(declaration => declaration.CategoryBindings).Select(binding => (IScfdModelContribution)Activator.CreateInstance(
+            typeof(ContentSourceCategoryContribution<>).MakeGenericType(binding.ExternalCategoryType), binding.ContentSourceKey)!);
 }

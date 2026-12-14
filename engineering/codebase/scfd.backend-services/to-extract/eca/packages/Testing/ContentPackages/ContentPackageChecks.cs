@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.Testing.Brands;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentPublishers;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 using WoD.Sdk.Beta.Be.Eca.Testing.Logos;
@@ -22,7 +23,8 @@ public static class ContentPackageChecks
     {
         var all = Declared.Of(declarations);
 
-        return [.. SpecsValid(all), .. KeysUnique(all), .. SourceAddressesUnique(all), .. ReferencesResolve(all), .. LogosValid(all)];
+        return [.. SpecsValid(all), .. KeysUnique(all), .. SourceAddressesUnique(all), .. ReferencesResolve(all), .. LogosValid(all),
+            .. CategoryBindingsResolve(all), .. CategoryRoutesDeclared(all)];
     }
 
     /// <summary>Checks every organization, brand, publisher and source specification.</summary>
@@ -49,6 +51,16 @@ public static class ContentPackageChecks
     /// <param name="declarations">The registered packages' declarations.</param>
     /// <returns>One failure per bad logo, each led by its specification's key.</returns>
     public static IReadOnlyList<string> LogosValid(IEnumerable<ContentPackageDeclaration> declarations) => LogosValid(Declared.Of(declarations));
+
+    /// <summary>Checks that each category binding names a declared content source.</summary>
+    /// <param name="declarations">The package declarations to check together.</param>
+    /// <returns>One message per binding whose source no package declares.</returns>
+    public static IReadOnlyList<string> CategoryBindingsResolve(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsResolve(Declared.Of(declarations));
+
+    /// <summary>Checks that each binding names an enum and that every member of it carries a route.</summary>
+    /// <param name="declarations">The package declarations to check together.</param>
+    /// <returns>One message per binding that is no enum and per member without a route.</returns>
+    public static IReadOnlyList<string> CategoryRoutesDeclared(IEnumerable<ContentPackageDeclaration> declarations) => CategoryRoutesDeclared(Declared.Of(declarations));
 
     private static IReadOnlyList<string> SpecsValid(Declared all) =>
     [
@@ -97,13 +109,39 @@ public static class ContentPackageChecks
             .Where(item => item.Failure is not null).Select(item => $"{item.Key}: {nameof(ContentPublisherSpec.Logo)}: {item.Failure}"),
     ];
 
+    private static IReadOnlyList<string> CategoryBindingsResolve(Declared all)
+    {
+        var sources = all.ContentSources.OfType<ContentSourceSpec>().Select(spec => spec.Key.Value).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. all.CategoryBindings.OfType<ContentSourceCategoryBinding>().Where(binding => !sources.Contains(binding.ContentSourceKey.Value))
+                .Select(binding => $"{binding.ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ContentSourceKey)}: Declare content source {binding.ContentSourceKey.Value} for the category binding."),
+        ];
+    }
+
+    private static IReadOnlyList<string> CategoryRoutesDeclared(Declared all) =>
+    [
+        .. all.CategoryBindings.OfType<ContentSourceCategoryBinding>().SelectMany(binding => RouteFailures(binding)
+            .Select(failure => $"{binding.ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ExternalCategoryType)}: {failure}")),
+    ];
+
+    private static IEnumerable<string> RouteFailures(ContentSourceCategoryBinding binding)
+    {
+        if (binding.ExternalCategoryType is not { IsEnum: true } type)
+            return [$"Bind an enum, not {binding.ExternalCategoryType?.Name ?? "nothing"}."];
+        var routeOf = typeof(EnumRoutes<>).MakeGenericType(type).GetMethod(nameof(EnumRoutes<DayOfWeek>.RouteOf))!;
+        return [.. Enum.GetValues(type).Cast<object>().Where(member => routeOf.Invoke(null, [member]) is not string)
+            .Select(member => $"Give {type.Name}.{member} a route.")];
+    }
+
     private static IEnumerable<string> Led(string? key, IReadOnlyList<string> failures) => failures.Select(failure => $"{key}: {failure}");
 
     private static IEnumerable<string> Repeated(string kind, IEnumerable<string> keys) =>
         keys.GroupBy(key => key, StringComparer.Ordinal).Where(group => group.Count() > 1)
             .Select(group => $"{group.Key}: Key: Declare {kind} key {group.Key} once, not {group.Count()} times.");
 
-    private sealed record Declared(OrganizationSpec?[] Organizations, BrandSpec?[] Brands, ContentPublisherSpec?[] ContentPublishers, ContentSourceSpec?[] ContentSources)
+    private sealed record Declared(OrganizationSpec?[] Organizations, BrandSpec?[] Brands, ContentPublisherSpec?[] ContentPublishers, ContentSourceSpec?[] ContentSources,
+        ContentSourceCategoryBinding?[] CategoryBindings)
     {
         public static Declared Of(IEnumerable<ContentPackageDeclaration> declarations)
         {
@@ -118,7 +156,8 @@ public static class ContentPackageChecks
                 [.. all.SelectMany(declaration => declaration.Organizations)],
                 [.. all.SelectMany(declaration => declaration.Brands)],
                 [.. all.SelectMany(declaration => declaration.ContentPublishers)],
-                [.. all.SelectMany(declaration => declaration.ContentSources)]);
+                [.. all.SelectMany(declaration => declaration.ContentSources)],
+                [.. all.SelectMany(declaration => declaration.CategoryBindings ?? [])]);
         }
     }
 }

@@ -1,3 +1,6 @@
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Services;
+using WoD.Sdk.Beta.Be.Data.Sessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +58,11 @@ public static class ScfdModuleServiceCollectionExtensions
             migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
         services.AddEcaPersistence<ScfdDbContext>();
+        services.AddEcaRegistration();
+        if (!services.Any(descriptor => descriptor.ServiceType == typeof(IDataSession)))
+            services.AddDataSession<ScfdDbContext>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentPackageSyncHook, ScfdContentPackageSyncHook>());
+        services.AddOptions<ScfdContentSourceOptions>();
         services.AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly);
         services.AddScoped<IContentSourceSettingsRepository, EfContentSourceSettingsRepository>();
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();

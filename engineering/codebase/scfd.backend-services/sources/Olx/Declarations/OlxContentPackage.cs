@@ -48,6 +48,7 @@ public static class OlxContentPackage
                     ReadMethod = ContentSourceReadMethod.Page,
                 },
             ],
+            CategoryBindings = [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey))],
         };
     }
 
