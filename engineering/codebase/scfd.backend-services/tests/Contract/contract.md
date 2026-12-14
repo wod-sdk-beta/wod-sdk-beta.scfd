@@ -14,7 +14,9 @@ Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{
   passes the filter, and a concert saved before `01` shows a rejected post never appears.
 - Pages chain: each pull sends the previous page's `next`; `04-empty` returns the cursor it was sent. No `02` exists;
   S17's `10-estimated` is `11-estimated`, since `10-unmatched` took the number first.
-- Stable values: a fixed clock (`2026-11-10T09:00Z`, one minute per write); every Guid becomes
+- Stable values: a fixed clock (`2026-11-10T09:00Z`, one minute per write), set through `CreateHost(startAt:)` before the
+  host starts, since a jump from the fake clock's 2000 start replays every periodic timer tick of a started host
+  (the run feed's 500 ms window is 1.7 billion ticks); every Guid becomes
   `00000000-0000-7000-8000-0000000000NN` by first appearance, one numbering across the folder in file order;
   `itemId` is recomputed by the writer's rule `sha256("{postId:N}:{revision}:{type}")`; a cursor keeps
   `base64("{subscription:N}:{tx}:{row}")` with the transaction id as its ordinal, its row id as served, and equal cursors

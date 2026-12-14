@@ -49,27 +49,37 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     /// <param name="connectionString">The database.</param>
     /// <param name="settings">Further settings over the test target's, such as the shared AI switch.</param>
     /// <param name="services">Further registrations after the host's, such as a scripted model caller.</param>
+    /// <param name="startAt">The fake clock's first reading, set before the host starts.</param>
     public static WebApiTestHost<Program> CreateHost(string connectionString, IReadOnlyDictionary<string, string?>? settings = null,
-        Action<IServiceCollection>? services = null) => new()
+        Action<IServiceCollection>? services = null, DateTimeOffset? startAt = null)
     {
-        ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var host = new WebApiTestHost<Program>
         {
-            ["DatabaseSettings:ConnectionString"] = connectionString,
-            [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
-            ["AllowedHosts"] = PublicHost + ";localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-            ["Scfd:Worker:Enabled"] = "false",
-        }),
-        ConfigureHostHook = settings is null ? null
-            : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),
-        ConfigureServicesHook = collection =>
-        {
-            collection.AddFakeFiles();
-            collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
-            collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
-            services?.Invoke(collection);
-        },
-    };
+            ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DatabaseSettings:ConnectionString"] = connectionString,
+                [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
+                ["AllowedHosts"] = PublicHost + ";localhost",
+                ["Logging:LogLevel:Default"] = "Warning",
+                ["Scfd:Worker:Enabled"] = "false",
+            }),
+            ConfigureHostHook = settings is null ? null
+                : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),
+            ConfigureServicesHook = collection =>
+            {
+                collection.AddFakeFiles();
+                collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
+                collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
+                services?.Invoke(collection);
+            },
+        };
+
+        // A started host holds periodic timers, and a later jump from 2000 would replay every tick.
+        if (startAt is { } start)
+            host.Clock.SetUtcNow(start);
+
+        return host;
+    }
 
     async Task IAsyncLifetime.InitializeAsync()
     {

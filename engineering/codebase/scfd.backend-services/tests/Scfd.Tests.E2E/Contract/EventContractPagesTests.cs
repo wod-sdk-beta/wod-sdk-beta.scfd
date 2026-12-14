@@ -48,12 +48,11 @@ public sealed class EventContractPagesTests
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
             [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
-        }, services => services.AddSingleton<IAiModelCaller>(caller));
+        }, services => services.AddSingleton<IAiModelCaller>(caller), Start);
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, ScfdApiFixture.OperatorKey);
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var clock = host.Clock;
-        clock.SetUtcNow(Start);
 
         DateTimeOffset Tick()
         {
