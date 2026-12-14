@@ -11,7 +11,7 @@ namespace WoD.Sdk.Beta.Be.Eca.Repositories;
 /// <typeparam name="TEntity">A retained content row.</typeparam>
 /// <param name="context">The consumer's context.</param>
 /// <param name="validator">The row validator.</param>
-public abstract class EfContentRepository<TEntity>(DbContext context, IValidator<TEntity> validator)
+public abstract class PostgresContentRepository<TEntity>(DbContext context, IValidator<TEntity> validator)
     : IReadRepository<TEntity, Guid>, ICreateRepository<TEntity>
     where TEntity : class, IEntityWithId<Guid>
 {

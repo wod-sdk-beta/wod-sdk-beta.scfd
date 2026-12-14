@@ -10,8 +10,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 /// <summary>Accesses content source settings in the module's store.</summary>
 /// <param name="context">The module's context.</param>
 /// <param name="validator">The settings' validator, which guards every create and update.</param>
-internal sealed class EfContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
-    : EfContentRepository<ContentSourceSettingsEntity>(context, validator), IContentSourceSettingsRepository
+internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
+    : PostgresContentRepository<ContentSourceSettingsEntity>(context, validator), IContentSourceSettingsRepository
 {
     /// <inheritdoc />
     public Task<ContentSourceSettingsEntity?> GetByContentSourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>

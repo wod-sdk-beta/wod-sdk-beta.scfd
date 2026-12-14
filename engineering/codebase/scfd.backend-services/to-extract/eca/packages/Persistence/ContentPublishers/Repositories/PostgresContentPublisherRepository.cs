@@ -10,8 +10,8 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentPublishers.Repositories;
 /// <summary>Accesses content publishers in the consumer's context.</summary>
 /// <param name="context">The consumer's context, which maps the publishers.</param>
 /// <param name="validator">The publisher's validator, which guards every create and update.</param>
-internal sealed class EfContentPublisherRepository(DbContext context, IValidator<ContentPublisherEntity> validator)
-    : EfContentRepository<ContentPublisherEntity>(context, validator), IContentPublisherRepository
+internal sealed class PostgresContentPublisherRepository(DbContext context, IValidator<ContentPublisherEntity> validator)
+    : PostgresContentRepository<ContentPublisherEntity>(context, validator), IContentPublisherRepository
 {
     /// <inheritdoc />
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>

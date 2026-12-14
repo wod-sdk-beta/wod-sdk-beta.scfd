@@ -10,8 +10,8 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Repositories;
 /// <summary>Accesses content source categories in the consumer's context.</summary>
 /// <param name="context">The consumer's context, which maps the category root and each source's closed type.</param>
 /// <param name="validator">The category's validator, which guards every create and update.</param>
-internal sealed class EfContentSourceCategoryRepository(DbContext context, IValidator<ContentSourceCategoryEntity> validator)
-    : EfContentRepository<ContentSourceCategoryEntity>(context, validator), IContentSourceCategoryRepository
+internal sealed class PostgresContentSourceCategoryRepository(DbContext context, IValidator<ContentSourceCategoryEntity> validator)
+    : PostgresContentRepository<ContentSourceCategoryEntity>(context, validator), IContentSourceCategoryRepository
 {
     private readonly Dictionary<Type, ContentSourceKey> sources = context.Model.FindEntityType(typeof(ContentSourceCategoryEntity))?
         .GetDerivedTypes().ToDictionary(type => type.ClrType, type => (ContentSourceKey)type.GetDiscriminatorValue()!) ?? [];

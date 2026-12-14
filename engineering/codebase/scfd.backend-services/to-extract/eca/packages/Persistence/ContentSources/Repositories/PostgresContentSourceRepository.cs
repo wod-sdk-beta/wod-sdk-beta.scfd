@@ -10,8 +10,8 @@ namespace WoD.Sdk.Beta.Be.Eca.ContentSources.Repositories;
 /// <summary>Accesses content sources in the consumer's context.</summary>
 /// <param name="context">The consumer's context, which maps the sources.</param>
 /// <param name="validator">The source's validator, which guards every create and update.</param>
-internal sealed class EfContentSourceRepository(DbContext context, IValidator<ContentSourceEntity> validator)
-    : EfContentRepository<ContentSourceEntity>(context, validator), IContentSourceRepository
+internal sealed class PostgresContentSourceRepository(DbContext context, IValidator<ContentSourceEntity> validator)
+    : PostgresContentRepository<ContentSourceEntity>(context, validator), IContentSourceRepository
 {
     /// <inheritdoc />
     public Task<ContentSourceEntity?> GetByKeyAsync(ContentSourceKey key, CancellationToken cancellationToken = default) =>
