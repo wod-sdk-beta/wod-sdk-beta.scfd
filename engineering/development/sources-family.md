@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-16*
 
 `WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -32,10 +32,11 @@ became `Scfd.Collection.{same}`.
 - `Scfd.Abstractions` references `Eca.Abstractions` and `Scfd.Collection.Abstractions`; every SCFD-side project gets
   the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
   `Challenges` and `Rendering` namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the types unqualified.
-- `ContentPublisherModel` is not in the family: it lives in `Scfd.Abstractions`
-  (`WoD.Sdk.Beta.Be.Scfd.ContentPublishers`) until a later layering analysis (developer, 2026-12-06).
-- `Scfd.Abstractions` owns `ContentSourceRegistration` and `ContentSourceModel` for hosts. `Scfd.Module` owns
-  `ContentSourceSettingsEntity` and its repository because the source row carries SCFD's catalog, retention and processing state.
+- [SourceCollection.Abstractions](../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
+  owns `ContentPublisherModel`, `ContentSourceModel`, source status and policies. `Scfd.Abstractions` references it
+  and retains the host's `ContentSourceRegistration`. Public namespaces are unchanged.
+- [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
+  keeps the source and its optional settings together with the publisher and category entities.
 
 ## Collection family
 
@@ -91,7 +92,8 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   The contract has no dependency on Collection or a store.
 - must keep `Scfd.Collection.Abstractions` to `Eca.Abstractions` and the kernel: no framework reference, third-party package
   or SCFD project.
-- must keep entities, their validators and repositories, EF mappings, migrations and sync services in `Scfd.Module`.
+- must keep the source collection entities, validators and repository interfaces in `Scfd.SourceCollection.Aggregates`.
+  Keep implementations, EF mappings, migrations, registration and sync in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
 - must give no `InternalsVisibleTo` from an `Eca.*` project to anything but `Eca.Tests.*`, nor from a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` project to anything but `Scfd.Collection.Tests.*`.
 - must release `Scfd.Sources.Olx`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.

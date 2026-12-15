@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd.Module</RootNamespace>
+    <Description>SCFD entities, repository contracts and validators for publishers, sources, settings and categories.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <ProjectReference Include="../SourceCollection.Abstractions/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions.csproj" />
+    <ProjectReference Include="../../to-extract/be/packages/Data.Abstractions/WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Module" />
+    <InternalsVisibleTo Include="Scfd.Tests.Architecture" />
+    <InternalsVisibleTo Include="Scfd.Tests.Integration" />
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+  </ItemGroup>
+</Project>

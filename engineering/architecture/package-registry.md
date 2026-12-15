@@ -1,6 +1,6 @@
 # wod-sdk-beta.scfd — Package registry
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-16*
 
 > Every package this repo packs (publishing paused 2026-12-11, manual dispatch only), one version line per registry, then the source readers that ship only inside the
 > image. Layer rules: wod-ws/conventions/development/repo/structure/domain-structure.md § Layers.
@@ -8,8 +8,10 @@
 | Package | Layer | References | Heavy deps | Forms | Consumers |
 |---|---|---|---|---|---|
 | `WoD.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
-| `WoD.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, `Eca.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions` | contract | Kernel, `Eca.Abstractions`, `Scfd.Collection.Abstractions` | none | all | SCFD Abstractions and SourceCollection.Aggregates |
+| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` | stored model | SourceCollection.Abstractions, core, staged Data.Abstractions | core validation | 1 | SCFD Module |
+| `WoD.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, SourceCollection.Abstractions, `Eca.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
+| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, SourceCollection.Aggregates, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoD.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoD.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoD.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Eca.Testing`, `WoD.Sdk.Beta.Be.Testing`; declared exception: core `WoD.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
@@ -28,9 +30,11 @@
 Every `*.ToExtract` row is a to-extract project: named for the package it becomes plus `.ToExtract` (developer, 2026-12-14), `IsPackable` false, used as a project library until the repo is refined and the pieces are pushed; `verify-release-packages.sh` rejects a packed package whose nuspec depends on one. The Collection family and the Delivery family release on the same `be-v*` line. [Family layout](../development/sources-family.md)
 
 [ECA](../codebase/scfd.backend-services/to-extract/eca/eca.md) owns portable declarations and conformance tests.
+[SourceCollection.Abstractions](../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
+exposes the public models. [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
+owns publisher, source, settings and category entities, repository contracts and validators.
 [Scfd.Module](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns the
-publisher, source and category entities, repository contracts, PostgreSQL implementations and startup sync.
-The move uses the existing SCFD tables and migration history.
+PostgreSQL implementations and startup sync. The existing SCFD tables and migration history stay in place.
 
 `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` opens the Delivery family, the feed-delivery and querying side listed after Sources and
 Collection: it lives in `delivery/Abstractions` and holds `PostQueryConstants` (`DefaultPostsLimit`, `MaxPostsLimit`,

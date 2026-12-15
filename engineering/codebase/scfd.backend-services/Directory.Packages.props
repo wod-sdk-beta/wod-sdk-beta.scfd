@@ -35,6 +35,7 @@
   <!-- The be SDK packages move together. The ECA contract takes the kernel and the Files content contract. -->
   <ItemGroup>
     <PackageVersion Include="WoD.Sdk.Beta.Be.Abstractions" Version="$(BackendSdkVersion)" />
+    <PackageVersion Include="WoD.Sdk.Beta.Be.Data.Abstractions" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="WoD.Sdk.Beta.Be" Version="$(BackendSdkVersion)" />
     <PackageVersion Include="Npgsql" Version="11.0.0" Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.ToExtract'" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Testing" Version="$(BackendSdkVersion)" />

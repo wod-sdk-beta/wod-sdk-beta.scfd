@@ -60,7 +60,8 @@ public static class ScfdModuleServiceCollectionExtensions
             migrations.Version = MigrationVersionMapper.ToVersion(typeof(ScfdModuleAssembly).Assembly);
             migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
-        services.AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly);
+        services.AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly,
+            typeof(IContentPublisherRepository).Assembly);
         services.TryAddScoped<IContentPublisherRepository, PostgresContentPublisherRepository>();
         services.TryAddScoped<IContentSourceRepository, PostgresContentSourceRepository>();
         services.TryAddScoped<IContentSourceCategoryRepository, PostgresContentSourceCategoryRepository>();

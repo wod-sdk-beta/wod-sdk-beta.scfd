@@ -144,6 +144,9 @@ pack "WoD.Sdk.Beta.Be.Platforms.Abstractions=$version"
 rejects 'the pure domain package must use the BCL alone' 'the ECA domain on the Platforms contract is rejected'
 
 setup packages/Abstractions WoD.Sdk.Beta.Be.Scfd.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version"
+accepts 'the SCFD contract can use the source models'
+
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
 accepts 'the SCFD contract on the kernel, its Domain and the ECA contract is accepted'
@@ -163,6 +166,41 @@ accepts 'the SCFD contract on the kernel, its Domain, the ECA contract and the D
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Domain=$version" \
   "WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'a mismatched Delivery dependency is rejected'
+
+setup packages/SourceCollection.Abstractions WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions
+pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions=$version"
+accepts 'the source contract can use portable declarations and collection policies'
+
+pack "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
+rejects 'the contract depends on more than its allowed contracts' 'the source contract cannot depend on SCFD wiring'
+
+setup packages/SourceCollection.Aggregates WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version"
+accepts 'source aggregates may use the SDK and source contract'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
+  "Cronos=0.10.0" "Microsoft.AspNetCore.SignalR.StackExchangeRedis=11.0.0" "Microsoft.Extensions.AI.Abstractions=10.8.3"
+accepts 'source aggregates accept centrally pinned dependencies promoted by NuGet'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Data.Abstractions=11.0.0-beta"
+rejects "be sdk floor is not the pin $core" 'a promoted data contract must match the SDK pin'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=11.0.0-beta"
+rejects "a family dependency is not at $version" 'source aggregates must match the source contract release'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract=$version"
+rejects 'depends on a project that does not pack' 'staged data contracts still block an aggregate release'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
+  "WoD.Sdk.Beta.Be.Scfd.Module=$version"
+rejects 'unexpected source aggregate dependency' 'source aggregates must stay independent of the host module'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" "Microsoft.EntityFrameworkCore=11.0.0"
+rejects 'unexpected source aggregate dependency' 'an unrelated package cannot pose as a promoted pin'
 
 setup delivery/Abstractions WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions
 pack

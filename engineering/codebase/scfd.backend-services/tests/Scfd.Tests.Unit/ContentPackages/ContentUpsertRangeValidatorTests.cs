@@ -1,0 +1,227 @@
+using System.Collections;
+using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Ranges;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Validators;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
+
+namespace Scfd.Tests.Unit.ContentPackages;
+
+/// <summary>Checks the input positions and field errors retained by content range validation.</summary>
+public sealed class ContentUpsertRangeValidatorTests
+{
+    private static readonly UpsertRangeOptions PerItem =
+        new() { ValidationProcessingMethod = RangeProcessingMethod.PerItem };
+    private static readonly FluentValidationAdapter<ContentPublisherEntity> Publishers =
+        new([new ContentPublisherValidator()]);
+    private static readonly FluentValidationAdapter<ContentSourceEntity> Sources = new([new ContentSourceValidator()]);
+    private static readonly FluentValidationAdapter<ContentSourceCategoryEntity> Categories =
+        new([new ContentSourceCategoryValidator()]);
+
+    [Fact]
+    public void Validate_ShouldKeepEveryIndex_WhenTheRangeIsValid()
+    {
+        var result = ContentUpsertRangeValidator.Validate([Publisher("north"), Publisher("south")], Publishers);
+
+        result.ValidIndices.Should().Equal(0, 1);
+        result.Failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_ShouldAcceptAnEmptyRange()
+    {
+        var result = ContentUpsertRangeValidator.Validate([], Publishers);
+
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectTheWholeRangeByDefault_AndKeepAllFieldErrorsAndNullItems()
+    {
+        var invalid = Publisher("broken") with { Name = "", Description = "", LogoFileId = Guid.Empty };
+
+        var result = ContentUpsertRangeValidator.Validate(
+            [Publisher("north"), null!, invalid, Publisher("south")], Publishers);
+
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(1, 2);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Code.Should().Be("MissingItem");
+        Fields(result.Failures[1]).Select(field => field.Property).Should()
+            .BeEquivalentTo(["Name", "Description", "LogoFileId"]);
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectEveryDuplicateIncludingTheFirst_WhenAnInvalidPublisherRepeatsBothIdAndKey()
+    {
+        var first = Publisher("north");
+        var second = Publisher("south");
+        var invalid = first with { Id = second.Id, Name = "" };
+
+        var result = ContentUpsertRangeValidator.Validate(
+            [first, Publisher("east"), second, null!, invalid, Publisher("west"), Publisher("north")],
+            Publishers, PerItem);
+
+        result.ValidIndices.Should().Equal(1, 5);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 2, 3, 4, 6);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Code.Should().Be("DuplicateKey");
+        Fields(result.Failures[1]).Should().ContainSingle().Which.Code.Should().Be("DuplicateId");
+        Fields(result.Failures[2]).Should().ContainSingle().Which.Code.Should().Be("MissingItem");
+        Fields(result.Failures[3]).Select(field => field.Property).Should().BeEquivalentTo(["Name", "Id", "Key"]);
+        Fields(result.Failures[4]).Should().ContainSingle().Which.Code.Should().Be("DuplicateKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldReportMissingIdsOnlyOnce_WhenEveryRowHasAnEmptyId()
+    {
+        var first = Publisher("north") with { Id = Guid.Empty };
+        var second = Publisher("south") with { Id = Guid.Empty };
+
+        var result = ContentUpsertRangeValidator.Validate([first, second], Publishers, PerItem);
+
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 1);
+        foreach (var failure in result.Failures)
+            Fields(failure).Should().ContainSingle().Which.Property.Should().Be("Id");
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectSourcesByKey_EvenWhenThePublisherAndUrlDiffer()
+    {
+        var first = Source("north");
+        var other = Source("north") with
+        {
+            Url = new Uri("https://other.example/"), ContentPublisherKey = new OrganizationKey("other"),
+        };
+
+        var result = ContentUpsertRangeValidator.Validate([first, Source("south"), other], Sources, PerItem);
+
+        result.ValidIndices.Should().Equal(1);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 2);
+        foreach (var failure in result.Failures)
+            Fields(failure).Should().ContainSingle().Which.Property.Should().Be("Key");
+    }
+
+    [Fact]
+    public void Validate_ShouldGroupCategoriesBySourceKeyAndExternalMember_EvenWhenTheSourceIdsDiffer()
+    {
+        var source = Source("north");
+        var first = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit);
+        var otherMember = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls);
+        var otherSource = new ContentSourceCategoryEntity<SyncCategoryType>(Source("south"), SyncCategoryType.Fruit);
+        var duplicate = new ContentSourceCategoryEntity<SyncCategoryType>(Source("north"), SyncCategoryType.Fruit)
+        {
+            Route = "/new/",
+        };
+
+        var result = ContentUpsertRangeValidator.Validate(
+            [first, otherMember, otherSource, duplicate], Categories, PerItem);
+
+        result.ValidIndices.Should().Equal(1, 2);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 3);
+        foreach (var failure in result.Failures)
+            Fields(failure).Should().ContainSingle().Which.Property.Should().Be("ExternalKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldAcceptTheSameSnakeCaseExternalKey_WhenTheSourceKeysDiffer()
+    {
+        var north = new ContentSourceCategoryEntity<NorthCategoryType>(Source("north"), NorthCategoryType.FreshFruit);
+        var south = new ContentSourceCategoryEntity<SouthCategoryType>(Source("south"), SouthCategoryType.FreshFruit);
+
+        var result = ContentUpsertRangeValidator.Validate([north, south], Categories);
+
+        north.ExternalKey.Should().Be("fresh_fruit");
+        south.ExternalKey.Should().Be("fresh_fruit");
+        result.ValidIndices.Should().Equal(0, 1);
+        result.Failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectIndependentWrites_BeforeInspectingEvenAnEmptyRange()
+    {
+        var options = PerItem with { WriteProcessingMethod = RangeProcessingMethod.PerItem };
+
+        Assert.Throws<NotSupportedException>(() =>
+            ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, options));
+        Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Publishers, options));
+        Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Sources, options));
+        Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Categories, options));
+    }
+
+    [Theory]
+    [InlineData((RangeProcessingMethod)42, RangeProcessingMethod.Atomic)]
+    [InlineData(RangeProcessingMethod.Atomic, (RangeProcessingMethod)42)]
+    public void Validate_ShouldRejectAnUnknownMethod_BeforeInspectingTheInput(
+        RangeProcessingMethod validation, RangeProcessingMethod write)
+    {
+        var options = new UpsertRangeOptions { ValidationProcessingMethod = validation, WriteProcessingMethod = write };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, options));
+    }
+
+    [Fact]
+    public void Validate_ShouldHonorCancellation_BeforeInspectingTheInput()
+    {
+        var token = new CancellationToken(canceled: true);
+
+        Assert.Throws<OperationCanceledException>(() =>
+            ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, cancellationToken: token));
+    }
+
+    private static IReadOnlyList<FieldError> Fields(RangeWriteFailureModel failure)
+    {
+        failure.Type.Should().Be(RangeWriteFailureType.Validation);
+        return failure.Error.Should().BeOfType<ValidationError>().Which.Failures;
+    }
+
+    private static ContentPublisherEntity Publisher(string key) => new()
+    {
+        Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A publisher.",
+        LogoFileId = Guid.CreateVersion7(), IsRegistered = true,
+    };
+
+    private static ContentSourceEntity Source(string key) => new()
+    {
+        Id = Guid.CreateVersion7(), Key = new ContentSourceKey(key), Name = key,
+        ContentPublisherId = Guid.CreateVersion7(),
+        ContentPublisherKey = new OrganizationKey("market"), Url = new Uri($"https://{key}.example/"),
+        PlatformInstanceType = PlatformInstanceType.Other, ReadMethod = ContentSourceReadMethod.Page,
+        IsRegistered = true,
+    };
+
+    [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
+    private enum NorthCategoryType
+    {
+        [EnumRoute("/fruit/")]
+        FreshFruit = 1,
+    }
+
+    [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
+    private enum SouthCategoryType
+    {
+        [EnumRoute("/produce/fruit/")]
+        FreshFruit = 7,
+    }
+
+    private sealed class UnreadableList : IReadOnlyList<ContentPublisherEntity>
+    {
+        public int Count => throw new InvalidOperationException();
+        public ContentPublisherEntity this[int index] => throw new InvalidOperationException();
+        public IEnumerator<ContentPublisherEntity> GetEnumerator() => throw new InvalidOperationException();
+        IEnumerator IEnumerable.GetEnumerator() => throw new InvalidOperationException();
+    }
+}

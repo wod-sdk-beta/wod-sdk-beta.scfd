@@ -1,4 +1,5 @@
 using System.Reflection;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Testing.Architecture;
 
@@ -10,5 +11,6 @@ public sealed class EntityNamingTests : EntityNamingTestBase
     protected override IEnumerable<Assembly> Assemblies =>
     [
         typeof(ScfdDbContext).Assembly,
+        typeof(ContentPublisherEntity).Assembly,
     ];
 }

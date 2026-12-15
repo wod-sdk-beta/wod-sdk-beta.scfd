@@ -1,8 +1,11 @@
 using System.Reflection;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Architecture.Relationships;
 
@@ -23,7 +26,7 @@ public sealed class EntityRelationshipTests
     };
 
     [Fact]
-    public void StoredContent_ShouldBelongToTheModuleAndStayInternal()
+    public void StoredContent_ShouldStayInternalInSourceCollectionAggregates()
     {
         Type[] entities =
         [
@@ -31,11 +34,26 @@ public sealed class EntityRelationshipTests
             typeof(ContentSourceCategoryEntity), typeof(ContentSourceCategoryEntity<>),
         ];
 
+        var aggregates = typeof(IContentPublisherRepository).Assembly;
+        Assert.Equal("WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates", aggregates.GetName().Name);
+        Assert.NotSame(typeof(ScfdDbContext).Assembly, aggregates);
         foreach (var entity in entities)
         {
-            Assert.Same(typeof(ScfdDbContext).Assembly, entity.Assembly);
+            Assert.Same(aggregates, entity.Assembly);
             Assert.True(entity.IsNotPublic, entity.FullName);
         }
+    }
+
+    [Fact]
+    public void SourceContracts_ShouldBeIndependentOfTheStore()
+    {
+        var contracts = typeof(ContentPublisherModel).Assembly;
+        Assert.Equal("WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions", contracts.GetName().Name);
+        Assert.Same(contracts, typeof(ContentSourceModel).Assembly);
+        Assert.Same(contracts, typeof(CapabilityPolicy).Assembly);
+        Assert.DoesNotContain(contracts.GetReferencedAssemblies(), reference =>
+            reference.Name is "WoD.Sdk.Beta.Be.Scfd.Module" or "WoD.Sdk.Beta.Be.Scfd.Abstractions"
+                or "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates" or "Microsoft.EntityFrameworkCore");
     }
 
     [Theory]

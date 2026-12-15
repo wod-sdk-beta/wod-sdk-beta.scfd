@@ -2,6 +2,8 @@
 
 [ECA](../../../to-extract/eca/eca.md) supplies the portable `ContentPackageDeclaration`. Each package declares
 publishers, sources and optional `ContentSourceCategoryBinding` entries. SCFD owns the store and synchronization.
+[SourceCollection.Aggregates](../../SourceCollection.Aggregates/README.md) defines the stored rows, repository
+interfaces and validators. The Module implements the repositories and coordinates the transaction.
 
 ## Startup
 

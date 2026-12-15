@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Data.Abstractions</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Description>Provider-independent range write contracts for the backend SDK.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Data.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
@@ -33,6 +34,9 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
 
     /// <summary>Gets the external member, which identifies the row within its source.</summary>
     public TExternal External { get; private init; }
+
+    /// <inheritdoc />
+    internal override string ExternalKey => EnumSnakeCaseNames<TExternal>.Names[External];
 
     /// <inheritdoc />
     public override bool HasSameMember(ContentSourceCategoryEntity other) =>

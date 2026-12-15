@@ -1,6 +1,7 @@
 # Content publishers
 
-`ContentPublisherEntity` maps to `scfd.content_publishers`. The Module's `IContentPublisherRepository` and
+[`ContentPublisherEntity`](../../SourceCollection.Aggregates/ContentPublishers/Entities/ContentPublisherEntity.cs)
+maps to `scfd.content_publishers`. Its [repository interface](../../SourceCollection.Aggregates/ContentPublishers/Repositories/IContentPublisherRepository.cs) and
 [PostgreSQL implementation](Repositories/PostgresContentPublisherRepository.cs) serve both [startup sync](../ContentPackages/content-packages.md)
 and the registration broker. The publisher keeps its `OrganizationKey` and ID. Sync can change its name,
 description, logo and registration status. PostgreSQL enforces unique keys and case-insensitive names.

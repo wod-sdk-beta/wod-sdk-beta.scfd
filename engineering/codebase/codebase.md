@@ -27,11 +27,12 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   entities, which EF does not map). `Client/Subjects/`,
   `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
 - [ECA](scfd.backend-services/to-extract/eca/eca.md) supplies `Domain`, `Abstractions`, `Testing` and the social media
-  contracts. [SCFD Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns the publisher,
-  source and category entities, repositories, validation and startup sync.
-- `to-extract/be/` holds the pieces bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions`: the project
-  `Abstractions` (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`, the enum display names) and its tier `Be.Abstractions.Pending.Tests.Unit`
-  (lead doc `to-extract/be/be.md`).
+  contracts. Under `Packages/SourceCollection`, [Abstractions](scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
+  exposes public read models and [Aggregates](scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
+  owns entities, validators and repository interfaces. [Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
+  provides the PostgreSQL implementations and startup sync.
+- [Shared backend packages](scfd.backend-services/to-extract/be/be.md) stage kernel, data, runtime and testing code
+  for extraction into the backend SDK, including the range write contracts.
 - `sources/` holds the packable OLX source `Olx` (`WoD.Sdk.Beta.Be.Scfd.Sources.Olx`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
   (`WoD.Sdk.Beta.Be.Scfd.Collection[.*]`; `engineering/development/sources-family.md`), the 17 named source readers
   `sources/{Source}` (the list: `engineering/architecture/package-registry.md` § Source readers), the opt-in

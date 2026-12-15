@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd</RootNamespace>
+    <Description>SCFD publisher and source models, source status and collection policies.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+    <ProjectReference Include="../../to-extract/eca/packages/Abstractions/WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="../../sources/Collection.Abstractions/WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

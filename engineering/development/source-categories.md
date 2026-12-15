@@ -1,6 +1,6 @@
 # Source categories
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-16*
 
 How SCFD names a content source's categories in code. The data rules — C# declarations as an enum, English member names,
 the registry's codes only in the member's attributes (the route), stable names — are the w2 convention
@@ -250,7 +250,9 @@ An internal tree only maps externals and keeps queries short, so it changes free
 ## The category entity
 
 - [SCFD Module](../codebase/scfd.backend-services/packages/Module/ContentSourceCategories/content-source-categories.md)
-  stores one row per external member of a source. Two records describe a category.
+  stores one row per external member of a source. Two records in
+  [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/ContentSourceCategories/Entities)
+  describe a category. The collection validator uses the same snake_case member key as the database mapping.
   - `ContentSourceCategoryEntity`, the abstract base record, holds `Id`, `ContentSourceId`, `ContentSourceKey`, `Route`,
     the two audit times and the `ContentSource` navigation. Migration 089 links each row to its source by ID and key.
   - `ContentSourceCategoryEntity<TExternal>`, a sealed generic record, owns the source's external member, `External`. The closed generic type

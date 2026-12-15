@@ -66,6 +66,36 @@
            Text="$(MSBuildProjectName): the Collection contract carries no framework reference: %(FrameworkReference.Identity)." />
   </Target>
 
+  <!-- Check direct references before the SDK adds transitive projects and NuGet promotes central pins on pack. -->
+  <Target Name="CheckSourceCollectionContractReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions'"
+           Text="$(MSBuildProjectName) can reference only the ECA and Collection contracts. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions'"
+           Text="$(MSBuildProjectName) can reference only the SDK kernel package. Found %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName) cannot reference a host framework. Found %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckSourceCollectionAggregateReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the source and staged data contracts. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'"
+           Text="$(MSBuildProjectName) can reference only the backend SDK package. Found %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'
+                      And '%(FrameworkReference.IsTransitiveFrameworkReference)' != 'true'"
+           Text="$(MSBuildProjectName) cannot directly reference a host framework. Found %(FrameworkReference.Identity)." />
+  </Target>
+
   <!--
     The to-extract rules (wod-ws conventions/development/repo/structure/domain-structure.md § To extract), checked
     before any reference resolves: a package under to-extract/{target}/ references the SDK and its own target's
@@ -164,6 +194,18 @@
            Text="$(MSBuildProjectName): a core kernel piece is BCL-only and references no package, not %(PackageReference.Identity) (domain-structure.md § To extract, § Kernel)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
            Text="$(MSBuildProjectName): a core kernel piece carries no framework reference: %(FrameworkReference.Identity) (domain-structure.md § To extract, § Kernel)." />
+  </Target>
+
+  <!-- The temporary data contracts extend the published data package with staged kernel policies. -->
+  <Target Name="CheckBeDataContracts"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Abstractions.ToExtract'"
+           Text="The staged data contracts can reference only the staged kernel. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Data.Abstractions'"
+           Text="The staged data contracts extend the published data contracts only. Found %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="The staged data contracts must stay independent of any host framework." />
   </Target>
 
   <!--

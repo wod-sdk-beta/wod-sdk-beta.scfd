@@ -16,8 +16,8 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 | `Tenants` · `Containers` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
-| `Sources` | `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions — and content publishers |
-| `ContentPublishers` | `ContentPublisherModel` — a stored content publisher; its spec and bounds come from `Sources.Abstractions` |
+| `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, and the host's `ContentSourceRegistration` |
+| `Sources`, `ContentPublishers.Models` | [SourceCollection.Abstractions](../SourceCollection.Abstractions/README.md) supplies the source and publisher models, status and policies |
 | `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page |
 | `Subjects` | `ISubjectsBroker` — subjects searched with their years, a subject's occurrences by year, its posts per year, the calendar and the subject change feed — its routes, rules and errors |
 

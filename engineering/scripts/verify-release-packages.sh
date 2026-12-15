@@ -100,7 +100,7 @@ for project in "${projects[@]}"; do
       fail "$id: the pure domain package must use the BCL alone"
     fi
   elif [[ "$id" == WoD.Sdk.Beta.Be.Eca.* ]]; then
-    # Scfd.Module owns the registry. Keep ECA declarations and test helpers independent of its storage.
+    # Keep ECA declarations and test helpers independent of SCFD's source store.
     engine=$(grep -oiE 'dependency id="(WoD\.Sdk\.Beta\.Be\.)?Scfd[^"]*"' <<< "$nuspec" || true)
     [ -z "$engine" ] || fail "$id: an ECA package depends on an SCFD package: $engine"
     storage=$(grep -oiE 'dependency id="(WoD\.Sdk\.Beta\.Be(\.(Testing\.)?Data(\.[^"]+)?)?|Microsoft\.EntityFrameworkCore(\.[^"]+)?|Npgsql(\.[^"]+)?)"' <<< "$nuspec" || true)
@@ -131,6 +131,10 @@ for project in "${projects[@]}"; do
       allowed='^dependency id="(WoD\.Sdk\.Beta\.Be\.Abstractions|WoD\.Sdk\.Beta\.Be\.Eca\.Abstractions)"$'
     elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions ]]; then
       allowed='^dependency id="(WoD\.Sdk\.Beta\.Be\.Abstractions|WoD\.Sdk\.Beta\.Be\.Eca\.Abstractions)"$'
+    elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions ]]; then
+      allowed='^dependency id="WoD\.Sdk\.Beta\.Be\.(Abstractions|Eca\.Abstractions|Scfd\.Collection\.Abstractions)"$'
+    elif [[ "$id" == WoD.Sdk.Beta.Be.Scfd.Abstractions ]]; then
+      allowed='^dependency id="WoD\.Sdk\.Beta\.Be\.(Abstractions|Ai\.Abstractions|Scfd\.Domain|Scfd\.(SourceCollection|Collection|Delivery)\.Abstractions|Eca\.Abstractions)"$'
     elif [[ "$id" == WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions ]]; then
       allowed='^dependency id="WoD\.Sdk\.Beta\.Be\.Abstractions"$'
     else
@@ -139,6 +143,14 @@ for project in "${projects[@]}"; do
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" | grep -vE "$allowed" || true)
     [ -z "$others" ] || fail "$id: the contract depends on more than its allowed contracts: $others"
     if grep -q 'frameworkReference' <<< "$nuspec"; then fail "$id: the contract carries a framework reference"; fi
+  fi
+  if [[ "$id" == WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates ]]; then
+    # CheckSourceCollectionAggregateReferences restricts direct references. NuGet also promotes centrally
+    # pinned dependencies into this nuspec. The shared checks above enforce SDK and family versions.
+    others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
+      | grep -vE '^dependency id="WoD\.Sdk\.Beta\.Be(\.Scfd\.SourceCollection\.Abstractions|\.Abstractions|\.Data\.Abstractions)?"$' \
+      | grep -vE '^dependency id="(Cronos|Microsoft\.AspNetCore\.SignalR\.StackExchangeRedis|Microsoft\.Extensions\.AI\.Abstractions)"$' || true)
+    [ -z "$others" ] || fail "$id: unexpected source aggregate dependency: $others"
   fi
   if [[ "$id" != *.Testing ]] && grep -Eq 'dependency id="(xunit|Microsoft.NET.Test.Sdk|AwesomeAssertions)' <<< "$nuspec"; then
     fail "$id: a production package depends on a test framework"
