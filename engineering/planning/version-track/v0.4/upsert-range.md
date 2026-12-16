@@ -83,20 +83,52 @@ two-command upsert inside SCFD's transaction.
 
 #### Startup failure path
 
-The current [coordinator][sync] returns a failed result on an upload, repository or settings failure.
+The [source planner][source-plan] records a missing publisher or a change of publisher, platform or URL in
+`ContentSourceSyncPlan.Conflicts`. It skips the proposed source write but still counts the key as declared.
+The [coordinator][sync] copies those conflicts into a successful summary. The [category planner][category-plan]
+looks up the key again and can update categories on the old source. A conflict exists in memory for that run.
+There is no stored rejection state. `IsRegistered` records membership and pipeline switches control collection.
+
+Separately, the coordinator can return a failure on an upload, repository or settings operation.
 [The startup extension][startup] logs and returns it. [API startup][host], [Marketplace setup][marketplace]
-and [Ocharo setup][ocharo] currently discard the result. A returned failure does not throw. A source conflict
-can also appear in a successful summary. The following behavior belongs to the services pass.
+and [Ocharo setup][ocharo] currently discard it. A returned failure does not throw.
 
-| Event | Required behavior |
-|---|---|
-| Files operation fails before the transaction | Stop. Log a pre-write failure once. Do not claim a database rollback. |
-| Entity or range rejected, or a known atomic write fails | Propagate the typed failure. Dispose the uncommitted unit, abort startup before reconciliation and exit setup with a nonzero code. |
-| Stored identity mismatch | Fail the sync. A rejected source must never supply an ID to category or settings writes. |
-| Exception or cancellation | Propagate. Do not fabricate an indexed rejection. If a commit acknowledgement is lost, report an unknown outcome. |
+**Required for the services pass.** Startup requires a successful commit (developer 2026-12-16).
 
-The sync boundary owns the terminal event. Use safe codes, stage and proven input positions, omit raw error text
-and avoid duplicate logging at the host. Verify the complete sequence through the host and both setup verbs.
+1. Run sync with atomic validation and writes. Fail a conflicting plan before applying it, even when
+   `IsEmpty` is true. Require an accepted, registered publisher for each declared source and an accepted,
+   registered source for each binding. Never satisfy a missing parent with a stale row or skip the binding.
+2. On any plan, repository or settings failure, stop immediately. Dispose the uncommitted transaction,
+   including earlier publisher writes. Do not run later stages or report committed counts. A failure before
+   the transaction needs no rollback. Database rollback cannot undo an external Files upload.
+3. The API must consume the result and abort before catalog or section reconciliation, pipeline seeding and
+   readiness. Both setup verbs must parse arguments first, skip sync for read-only commands and exit nonzero
+   without provisioning if sync fails. Stopping the host after a successful partial commit is too late.
+4. Propagate cancellation and exceptions. Report lost commit acknowledgement as unknown. Never retry startup
+   automatically. The sync boundary emits the terminal event once using safe codes, stage and proven positions.
+   Keep raw error text out of logs and avoid a second event at the host.
+
+**Reproduction on PostgreSQL 19.0.** A disposable database with fake Files and real SCFD sync seeded one OLX
+publisher, one source and 917 categories. After changing the stored URL, publisher description and one route,
+sync returned success with one conflict. It committed the publisher and route updates and kept the old URL
+and `IsRegistered = true`. Running sync with zero packages then retired both the publisher and the source.
+After restoring the matching URL and declaring the source without its publisher, sync reported zero conflicts
+and restored the source under the retired publisher. The foreign key still matched the publisher's ID and key.
+
+#### Package composition before retirement (proposal)
+
+An empty repository call writes nothing. An empty package set can ask the planner to retire every row.
+Before Files or writes, compare the loaded packages to the set the host intends to reconcile. An incomplete
+set must stop startup even if it contains some packages. A deliberate removal changes the expected set and
+can retire rows. Exercise explicit removal and restoration separately from a missing registration. Keep the
+expected set independent of the enumeration being checked. Leave spec validation in the registry tests.
+
+Test the composed packages before any planner calls `DistinctBy`. Each source can bind at most one external
+enum and each enum belongs to one source. [ContentPackageChecks.Valid][checks] accepted OLX with two different
+enums for the same source in either order. [EF model construction][contributions] already rejected both
+orders in the probe. Add the missing check to package tests. Cover both directions within and across
+packages. Repeating an identical binding is harmless. Calling `AddOlxContentPackage` twice contributes one
+declaration. If two declarations with the same keys reach the composed set, the package tests must fail.
 
 ---
 
@@ -148,8 +180,8 @@ insert-or-get. It cannot also perform the conditional update.
 ### Binding the options
 
 Read `IRangeWriteOptions.WriteProcessingMethod` separately from `IRangeValidationOptions.ValidationProcessingMethod`.
-Both default to `RangeProcessingMethod.Atomic`. Check both values at entry. In the shared adapter below, `items`
-contains only validated inputs. Preserve their original positions when merging the writer's results.
+Both default to `RangeProcessingMethod.Atomic`. Check both values at entry. The example selects a low-level
+writer for validated inputs. Its counts cannot supply `UpsertOutcomeModel`. Keep the original positions.
 
 ```csharp
 return options.WriteProcessingMethod switch
@@ -159,6 +191,10 @@ return options.WriteProcessingMethod switch
     _ => throw new ArgumentOutOfRangeException(nameof(options))
 };
 ```
+
+For a future independent upsert, prove the action and stored value within the same independent unit per item.
+Do not split one item's write and readback across error barriers. Keep that mode unsupported for upserts
+until both projections can distinguish inserts, updates and unchanged rows reliably.
 
 The three SCFD repositories will check the option at entry and run the set-based atomic path in the sync's
 transaction. An unsupported choice must fail even when the input is empty or accessing its count would throw.
@@ -259,6 +295,11 @@ Keep the concrete helper local while the API is under review.
   IDs. Both take `UpsertRangeOptions`. The result qualifier describes the payload and makes no promise about
   SQL syntax or the number of queries.
 
+**Naming review, 2026-12-16.** Identity pairs `FindLiveAsync` with `FindLiveWithUserAsync` to add a user to
+the session. AI pairs `ResolveAsync` with `ResolveInputAsync` for richer input. Neither is an equivalent write.
+Here the ID replaces the entity in `StoredValue`. `ReturningIds` makes that direction explicit. The local WoD
+rule for methods differing only in result introduces this spelling for range writes.
+
 ### 3. Return shape
 
 #### Confirmed success contract
@@ -285,6 +326,19 @@ A candidate ID is only a proposed insert ID. A conflict can resolve to a differe
 
 Use an ordered, materialized `IReadOnlyList` for completed ranges. Keep the backing collection private.
 All repository range writes share one failure model. The proposed fields and carrier below remain under review.
+
+#### One failure at the sync boundary (proposal)
+
+Keep `Result<ContentPackageSyncSummary>`. On an expected failure, return one SCFD error derived from
+`AppError` with the failed stage and its cause. For a failed range retain the typed diagnostics below.
+An atomic failure for `[A, B, C]` with invalid B contains B's field errors at index 1. A and C receive no
+individual failure or success. A plan conflict can identify a source by key before any range exists.
+A deferred commit failure can span several ranges. Neither needs a fabricated repository index.
+
+Keep the ordered item results in the shared repository where partial completion is supported. A single
+error with just one nullable index loses information when two items fail validation, or when validation
+and a write fail together. Group all field errors for one input. A successful atomic sync has no conflicts.
+Do not copy internal diagnostics to public error metadata or log unreviewed values.
 
 #### Draft signatures and fields
 
@@ -376,6 +430,10 @@ sync change a route without changing the row ID or losing its history.
   Use PostgreSQL `lower(name)` with the index's collation in one set query. Reject another key's name even if
   the owner is giving it up in this call. Reject swaps in both input orders, including across chunks. Keep the
   unique index as the final guard against races. Future transfer support is on the WoD Data backlog.
+- **Source addresses.** Check the submitted and stored `(platform_instance_type, url)` pairs together,
+  using the [stored URL representation][url] and the [address constraint][addresses]. A distinct key
+  cannot reuse a retired source's address. The original key can restore its own address. Check this
+  separately from duplicate source keys and immutable changes under the same key.
 - **Category routes.** Within one source, A moving from `/old` to `/new` and B taking `/old` is a transfer.
   A and B exchanging their routes is a swap. Retirement alone preserves the row and does not release its route.
   [Migration 091][routes] permits temporary duplicates inside one transaction. Routes must be unique at commit.
@@ -437,8 +495,9 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
   must fail the atomic operation before dependent rows are planned. Fail startup on a failed sync result,
   cancellation or exception. No automatic retries. A lost commit acknowledgement leaves the outcome unknown.
 - Use stored IDs to link children, including after concurrent inserts. Derive added, changed and unchanged
-  counts from returned actions. Classify retirement and restoration from the previous and stored registration
-  states, once per changed row. Publish committed totals only after the final commit succeeds.
+  counts from returned actions. Use the locked previous registration state and the applied state to distinguish
+  retirements and restorations from ordinary updates. Count each transition once. An ID and `Updated` alone
+  cannot establish a transition. Publish committed totals only after the final commit succeeds.
 
 ### 11. Tracking and audit timestamps (decided)
 
@@ -499,17 +558,32 @@ Review their final home and the reusable test kit after both projections work. K
 - Cover all four paths in the [processing rules](#processing-rules) where supported. Check empty and all-invalid
   ranges, duplicate keys across groups, filtered ordinals, mixed failures and SCFD's pre-enumeration guard.
 - Run two syncs against one database. Verify the second plans from committed rows. Race the setup path against
-  sync, verify one identity per key and preserve operator settings. Use actual inserted source IDs for
-  `AddedContentSourceIds` in [package sync][sync]. Link dependent rows using stored IDs even after a conflict.
+  sync, verify one identity per key and preserve operator settings. Include only stored IDs from `Inserted`
+  in `AddedContentSourceIds`. Resolve accepted parents even if unchanged or absent from a changes-only range.
+  Use an existing ID after a concurrent insert only when the stored identity matches.
+- Reproduce the [startup cases](#startup-failure-path) with an unchanged source plan except for a conflict.
+  Verify rollback of publisher changes, untouched categories and settings, stable membership, no pipeline
+  writes and one failure event. Check missing and retired parents and a missing source for a category binding.
+  Test a returned failure separately from an exception through API startup and both setup verbs.
+- Verify the [single failure](#one-failure-at-the-sync-boundary-proposal) retains multiple field errors and
+  input positions. Reject empty failure lists, missing slots, duplicate or out-of-bounds positions, mismatched
+  slot indices and provisional successes after rollback. Cover a commit failure without a single responsible row.
 - Force a deferred category failure at commit. Verify all three ranges roll back, earlier validation details
   survive where applicable, and telemetry reports no committed writes or fabricated item blame.
 - Exercise an unused publisher rename, case-only rename, retired holder, swap, release and transfer, and
   duplicate submitted names in both orders. Include a split across chunks and a competing writer.
+- Exercise two source keys claiming the same address across chunks, a retired owner and a valid restoration.
+  Verify the conflict is caught before a write and the final constraint still covers a concurrent claim.
 - Write A, then skip B on an immutable mismatch in the last chunk. Assert zero committed changes for both
   projections with a local transaction and with SCFD's coordinator. Exercise failure returned without an exception.
 
 [broker]: ../../../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs
 [sync]: ../../../codebase/scfd.backend-services/packages/Module/ContentPackages/Services/ContentPackageSyncService.cs
+[source-plan]: ../../../codebase/scfd.backend-services/packages/Module/Sources/Services/ContentSourceSyncService.cs
+[category-plan]: ../../../codebase/scfd.backend-services/packages/Module/ContentSourceCategories/Services/ContentSourceCategorySyncService.cs
+[contributions]: ../../../codebase/scfd.backend-services/packages/Module/Persistence/ScfdModelContributions.cs
+[url]: ../../../codebase/scfd.backend-services/packages/Module/Persistence/Configurations/ContentSourceEntityConfiguration.cs
+[addresses]: ../../../codebase/scfd.backend-services/packages/Module/Migrations/089-content-sources/Apply.sql
 [models]: ../../../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md
 [aggregates]: ../../../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md
 [range]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs
