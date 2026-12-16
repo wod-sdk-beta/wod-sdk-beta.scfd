@@ -435,7 +435,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         if (refs.Count == 0) return null;
 
-        var publishers = await registry.ListContentPublishersAsync(ct) is Result<IReadOnlyList<ContentPublisherModel>>.Success { Value: var listed }
+        var publishers = await registry.ListContentPublishersAsync(ct) is Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var listed }
             ? listed.Select(publisher => publisher.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value).Distinct())
             if (!publishers.Contains(id)) return $"Content publisher {id} does not exist.";

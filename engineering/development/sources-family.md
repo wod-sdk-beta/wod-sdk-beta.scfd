@@ -33,7 +33,7 @@ became `Scfd.Collection.{same}`.
   the `WoD.Sdk.Beta.Be.Eca` `ContentSourceCategories` and `ContentPublishers` namespaces and the `Scfd.Collection` `Readers`, `Fetching`,
   `Challenges` and `Rendering` namespaces as global usings (`B/Directory.Build.props`), so SCFD code reads the types unqualified.
 - [SourceCollection.Abstractions](../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
-  owns `ContentPublisherModel`, `ContentSourceModel`, source status and policies. `Scfd.Abstractions` references it
+  owns `ContentPublisherDto`, `ContentSourceModel`, source status and policies. `Scfd.Abstractions` references it
   and retains the host's `ContentSourceRegistration`. Public namespaces are unchanged.
 - [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
   keeps the source and its optional settings together with the publisher and category entities.

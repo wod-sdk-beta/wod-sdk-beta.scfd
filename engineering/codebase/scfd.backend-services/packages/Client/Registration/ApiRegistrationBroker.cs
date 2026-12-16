@@ -54,8 +54,8 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         SendAsync<IReadOnlyList<ContentSourceModel>>(HttpMethod.Get, RegistrationRouteConstants.ContentSources, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<ContentPublisherModel>>(HttpMethod.Get, ContentSourceRouteConstants.ContentPublishers, null, cancellationToken);
+    public Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<ContentPublisherDto>>(HttpMethod.Get, ContentSourceRouteConstants.ContentPublishers, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> DeclarePipelineAsync(PipelineDeclaration declaration, CancellationToken cancellationToken = default) =>

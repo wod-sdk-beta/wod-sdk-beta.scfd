@@ -18,7 +18,7 @@ internal sealed class FakeContentSourceDeclarations(FakeRegistrationBroker regis
     internal Func<ContentSourceRegistration, ContentSourceRegistration>? Rewrite { get; init; }
 
     /// <inheritdoc />
-    public Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
+    public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
         registry.DeclareContentPublisherAsync(spec, cancellationToken);
 
     /// <inheritdoc />
@@ -26,7 +26,7 @@ internal sealed class FakeContentSourceDeclarations(FakeRegistrationBroker regis
     {
         declaration = Rewrite?.Invoke(declaration) ?? declaration;
 
-        if (await registry.ListContentPublishersAsync(cancellationToken) is Result<IReadOnlyList<ContentPublisherModel>>.Success { Value: var publishers }
+        if (await registry.ListContentPublishersAsync(cancellationToken) is Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var publishers }
             && !publishers.Any(publisher => publisher.Key == declaration.Spec.ContentPublisherKey.Value))
             return Result<ContentSourceModel>.Fail(RegistrationRules.PublisherNotDeclared(declaration.Spec.Key.Value, declaration.Spec.ContentPublisherKey.Value));
 

@@ -37,7 +37,7 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
         new(services.GetRequiredService<IContentSourceDeclarations>());
 
     /// <inheritdoc />
-    public Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
+    public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
         declarations.DeclareContentPublisherAsync(spec, cancellationToken);
 
     /// <inheritdoc />
@@ -62,7 +62,7 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IContentSour
     public Task<ContentSourceModel> DeclareSiteAsync(string handle) => DeclareAsync(ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap), handle);
 
     /// <inheritdoc />
-    public async Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
 

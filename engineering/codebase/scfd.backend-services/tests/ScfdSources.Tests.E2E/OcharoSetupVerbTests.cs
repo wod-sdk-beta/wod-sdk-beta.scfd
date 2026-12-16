@@ -412,7 +412,7 @@ public sealed class OcharoSetupVerbTests
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "ocharo");
-        var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherModel>>.Success>(await registry.ListContentPublishersAsync()).Value;
+        var publishers = Assert.IsType<Result<IReadOnlyList<ContentPublisherDto>>.Success>(await registry.ListContentPublishersAsync()).Value;
 
         return [.. ids.Select(id => publishers.Single(publisher => publisher.Id == id).Name)];
     }

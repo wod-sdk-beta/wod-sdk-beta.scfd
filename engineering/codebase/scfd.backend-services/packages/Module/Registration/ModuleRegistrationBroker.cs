@@ -327,7 +327,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         // A publisher that exists keeps its logo: change detection is a separate analysis, so there is no re-upload.
         if (await FindPublisherAsync(spec, cancellationToken) is { } existing)
@@ -345,7 +345,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         }, cancellationToken);
 
         if (uploaded is Result<FileModel>.Failure failure)
-            return Result<ContentPublisherModel>.Fail(failure.Error);
+            return Result<ContentPublisherDto>.Fail(failure.Error);
 
         var logoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value;
         var now = Now();
@@ -363,7 +363,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         try
         {
             if (await publishers.CreateAsync(publisher, cancellationToken) is Result<ContentPublisherEntity>.Failure invalid)
-                return Result<ContentPublisherModel>.Fail(invalid.Error);
+                return Result<ContentPublisherDto>.Fail(invalid.Error);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
         {
@@ -383,19 +383,19 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             .FirstOrDefault(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Answers with the publisher that holds the key, or refuses a name another key holds.</summary>
-    private static Result<ContentPublisherModel> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
+    private static Result<ContentPublisherDto> HeldBy(ContentPublisherEntity holder, ContentPublisherSpec spec) =>
         holder.Key == spec.Key
-            ? Result<ContentPublisherModel>.Ok(holder.ToModel())
-            : Result<ContentPublisherModel>.Fail(RegistrationErrors.ContentPublisherNameTaken(spec.Name, holder.Key.Value, spec.Key.Value));
+            ? Result<ContentPublisherDto>.Ok(holder.ToDto())
+            : Result<ContentPublisherDto>.Fail(RegistrationErrors.ContentPublisherNameTaken(spec.Name, holder.Key.Value, spec.Key.Value));
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         var rows = await publishers.GetAllAsync(cancellationToken);
-        return Result<IReadOnlyList<ContentPublisherModel>>.Ok([.. rows
+        return Result<IReadOnlyList<ContentPublisherDto>>.Ok([.. rows
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Id)
-            .Select(row => row.ToModel())]);
+            .Select(row => row.ToDto())]);
     }
 
     /// <inheritdoc />

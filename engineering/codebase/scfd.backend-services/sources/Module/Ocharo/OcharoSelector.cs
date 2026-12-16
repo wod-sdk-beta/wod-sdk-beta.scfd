@@ -40,14 +40,14 @@ public sealed record OcharoSelector
     /// <summary>Resolves the selector against the provisioned content publishers.</summary>
     /// <param name="publishers">The container's content publishers, matched by key, never by name.</param>
     /// <returns>The selector to subscribe with, or a validation error naming a publisher the container lacks.</returns>
-    public Result<SubscriptionSelector> Resolve(IReadOnlyList<ContentPublisherModel> publishers)
+    public Result<SubscriptionSelector> Resolve(IReadOnlyList<ContentPublisherDto> publishers)
     {
         ArgumentNullException.ThrowIfNull(publishers);
 
         return FollowRegistry ? ResolveRegistry(publishers) : ResolveListed(publishers);
     }
 
-    private Result<SubscriptionSelector> ResolveListed(IReadOnlyList<ContentPublisherModel> publishers)
+    private Result<SubscriptionSelector> ResolveListed(IReadOnlyList<ContentPublisherDto> publishers)
     {
         var include = new List<SelectorContentSourceRef>();
         foreach (var source in ContentSources)
@@ -65,7 +65,7 @@ public sealed record OcharoSelector
         return Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
-    private Result<SubscriptionSelector> ResolveRegistry(IReadOnlyList<ContentPublisherModel> publishers)
+    private Result<SubscriptionSelector> ResolveRegistry(IReadOnlyList<ContentPublisherDto> publishers)
     {
         var overrides = ContentSources.ToDictionary(source => source.ContentPublisher, source => source.Context, StringComparer.Ordinal);
         var include = new List<SelectorContentSourceRef>();
@@ -82,7 +82,7 @@ public sealed record OcharoSelector
             : Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
-    private static SelectorContentSourceRef Bind(ContentPublisherModel stored, OcharoContentPublisher publisher, IReadOnlyDictionary<string, string>? context) =>
+    private static SelectorContentSourceRef Bind(ContentPublisherDto stored, OcharoContentPublisher publisher, IReadOnlyDictionary<string, string>? context) =>
         new()
         {
             ContentPublisherId = stored.Id,

@@ -34,7 +34,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
     private readonly List<ContentSourceModel> sources = [];
-    private readonly List<ContentPublisherModel> publishers = [];
+    private readonly List<ContentPublisherDto> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
@@ -243,7 +243,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
+    public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -253,10 +253,10 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (existing is not null)
                 return existing.Key == spec.Key.Value
                     ? Ok(existing)
-                    : Fail<ContentPublisherModel>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
+                    : Fail<ContentPublisherDto>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
 
             var now = Clock.GetUtcNow();
-            var publisher = new ContentPublisherModel
+            var publisher = new ContentPublisherDto
             {
                 Id = Guid.CreateVersion7(now),
                 Key = spec.Key.Value,
@@ -273,11 +273,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
-            return Ok<IReadOnlyList<ContentPublisherModel>>([.. publishers
+            return Ok<IReadOnlyList<ContentPublisherDto>>([.. publishers
                 .OrderBy(publisher => publisher.Name, StringComparer.OrdinalIgnoreCase).ThenBy(publisher => publisher.Id)]);
         }
     }

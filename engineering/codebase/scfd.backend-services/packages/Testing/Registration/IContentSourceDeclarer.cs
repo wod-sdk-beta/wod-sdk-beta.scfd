@@ -14,7 +14,7 @@ public interface IContentSourceDeclarer
     /// <param name="spec">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher, or a <c>Validation</c> failure for a bad name, key or description.</returns>
-    Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default);
+    Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default);
 
     /// <summary>Declares a source under a handle unique in its family, filed under the publisher it names.</summary>
     /// <param name="registration">The source to declare.</param>

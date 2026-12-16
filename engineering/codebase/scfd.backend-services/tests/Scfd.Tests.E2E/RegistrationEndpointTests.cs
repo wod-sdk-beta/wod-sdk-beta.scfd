@@ -3,11 +3,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -73,24 +75,28 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task GetContentPublishers_ShouldReturnTheFilesLogoId_OfTheLogoTheDeclareUploaded()
+    public async Task GetContentPublishers_ShouldReturnTheDeclaredPublisherWithItsUploadedLogo()
     {
         var declarer = new HostSourceDeclarer(fixture.Host.Services);
-        var publisherId = await declarer.PublisherIdAsync($"publisher_{Unique()}");
-        Guid logoFileId;
-        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        var key = new OrganizationKey($"publisher_{Unique()}");
+        var declared = (await declarer.DeclareContentPublisherAsync(new ContentPublisherSpec
         {
-            var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-            logoFileId = (await db.ContentPublishers.AsNoTracking().SingleAsync(row => row.Id == publisherId)).LogoFileId;
-            logoFileId.Should().NotBeEmpty("the declare uploads the logo to Files before it inserts the publisher");
-        }
+            Key = key, Name = key.Value, Description = "A publisher with a logo.", Logo = ContentPublisherTestLogo.Svg,
+        })).ValueOrThrow();
 
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var response = await client.GetAsync("/api/content-publishers");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var publisherJson = (await DataAsync(response)).EnumerateArray()
-            .Single(row => row.GetProperty("id").GetGuid() == publisherId);
-        publisherJson.GetProperty("logoFileId").GetGuid().Should().Be(logoFileId);
+        var publisher = (await DataAsync(response)).EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == declared.Id)
+            .Deserialize<ContentPublisherDto>(JsonSerializerOptions.Web)!;
+        publisher.Should().Be(declared);
+
+        await using var scope = fixture.Host.Services.CreateAsyncScope();
+        var files = scope.ServiceProvider.GetRequiredService<IFileStoreBroker>();
+        var logo = (await files.GetAsync(new FileId(publisher.LogoFileId))).ValueOrThrow();
+        logo.Sha256.Should().Be(Convert.ToHexStringLower(
+            System.Security.Cryptography.SHA256.HashData(ContentPublisherTestLogo.Svg.Content.Span)));
     }
 
     [Fact]

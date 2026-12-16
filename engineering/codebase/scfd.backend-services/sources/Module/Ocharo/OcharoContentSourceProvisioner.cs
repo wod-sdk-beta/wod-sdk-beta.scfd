@@ -114,7 +114,7 @@ public sealed class OcharoContentSourceProvisioner
             var sources = Value(await registry.ListContentSourcesAsync(cancellationToken)).ToList();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
-            List<ContentPublisherModel>? publishers = null;
+            List<ContentPublisherDto>? publishers = null;
             var rows = new List<OcharoContentSourceRegistration>();
             foreach (var (publisher, channel, profile) in routes)
             {

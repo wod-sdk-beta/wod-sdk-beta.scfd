@@ -30,9 +30,9 @@ Files client from `Scfd:Assets:Files` (Hosting's store setup); a test host calls
 `WoD.Sdk.Beta.Be.Files.Testing`. `MigrateScfdOnStartupAsync` and `VerifyScfdStoreAsync` refuse a host that binds none,
 with a message that names the setting.
 
-Ocharo and marketplace supply publisher specs to the in-process declaration interface. The API serves
-`ContentPublisherModel` through `GET api/content-publishers`; its `logoFileId` is the Files identifier of the logo and is
-never null. Queued: an id-to-URL mapping with no per-request Files call.
+Ocharo and marketplace supply publisher specs to the in-process declaration interface. The registration broker
+maps each stored publisher to `ContentPublisherDto`. The API returns that same shape from `GET api/content-publishers`.
+Its `logoFileId` is the required Files identifier. An ID-to-URL mapping without a per-request Files call is pending.
 
 See [the publisher concept and registration flow](../../../../../development/source-catalog.md#publisher-registration-today)
 for the current wiring and the publisher ownership and logo designs.

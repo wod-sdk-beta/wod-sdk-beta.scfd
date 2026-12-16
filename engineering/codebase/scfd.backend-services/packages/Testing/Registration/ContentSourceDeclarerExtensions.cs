@@ -27,12 +27,12 @@ public static class ContentSourceDeclarerExtensions
     public static async Task<OrganizationKey> PublisherKeyAsync(this IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
         new OrganizationKey((await DeclarePublisherAsync(declarer, key, cancellationToken)).Key);
 
-    private static async Task<ContentPublisherModel> DeclarePublisherAsync(IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken)
+    private static async Task<ContentPublisherDto> DeclarePublisherAsync(IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken)
     {
         var slug = ContentSourceKeys.PublisherKey(key);
 
         return await declarer.DeclareContentPublisherAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = slug, Name = slug.Value, Description = $"The publisher {slug}." }, cancellationToken)
-            is Result<ContentPublisherModel>.Success { Value: var publisher }
+            is Result<ContentPublisherDto>.Success { Value: var publisher }
             ? publisher
             : throw new InvalidOperationException($"The publisher '{slug}' was not declared.");
     }

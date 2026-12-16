@@ -70,7 +70,7 @@ public interface IRegistrationBroker
     /// <summary>Lists the content publishers, by name.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publishers.</returns>
-    Task<Result<IReadOnlyList<ContentPublisherModel>>> ListContentPublishersAsync(CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<ContentPublisherDto>>> ListContentPublishersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Declares a pipeline for a source.</summary>
     /// <remarks>Omit the scope to collect the whole source; supply at most one schedule per work kind.</remarks>

@@ -19,8 +19,8 @@ public sealed class OcharoSelectorTests
     private static readonly Guid Container = Guid.Parse("00000000-0000-7000-8000-000000000001");
 
     /// <summary>Holds the container publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
-    private static readonly IReadOnlyDictionary<string, ContentPublisherModel> ContentPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
-        .Select((id, index) => (Id: id, ContentPublisher: new ContentPublisherModel
+    private static readonly IReadOnlyDictionary<string, ContentPublisherDto> ContentPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
+        .Select((id, index) => (Id: id, ContentPublisher: new ContentPublisherDto
         {
             Id = Guid.Parse($"00000000-0000-7000-8000-0000000001{index:D2}"), Key = id,
             Name = OcharoContentSourceRegistry.Current.ContentPublishers.Single(publisher => publisher.Id == id).Name,
@@ -99,7 +99,7 @@ public sealed class OcharoSelectorTests
     public void Resolve_WithFollowRegistry_ShouldBindEveryProvisionedPublisher_InRegistryRankOrder_KeepingTheOverrides()
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
-        var stranger = new ContentPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        var stranger = new ContentPublisherDto { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
         var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
         var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
@@ -159,9 +159,9 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
     {
-        var stranger = new ContentPublisherModel { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        var stranger = new ContentPublisherDto { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
 
-        foreach (IReadOnlyList<ContentPublisherModel> container in new IReadOnlyList<ContentPublisherModel>[] { [], [stranger] })
+        foreach (IReadOnlyList<ContentPublisherDto> container in new IReadOnlyList<ContentPublisherDto>[] { [], [stranger] })
         {
             var failure = OcharoSelector.Current.Resolve(container).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
             failure.Error.Message.Should().Be("No registry publisher is provisioned in the Ocharo container; run setup.");
@@ -364,10 +364,10 @@ public sealed class OcharoSelectorTests
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
 
     /// <summary>The container's publisher for a registry publisher, keyed and named as the registry has it.</summary>
-    private static ContentPublisherModel GroupOf(string id)
+    private static ContentPublisherDto GroupOf(string id)
     {
         var publisher = OcharoContentSourceRegistry.Current.ContentPublishers.Single(publisher => publisher.Id == id);
-        return new ContentPublisherModel { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        return new ContentPublisherDto { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), IsRegistered = true, CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
     }
 
     private static SelectorPostFacts Post(string publisher, PostType kind, IReadOnlyList<PostTag> tags)

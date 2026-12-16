@@ -1,7 +1,7 @@
 namespace WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 
 /// <summary>Represents a content publisher.</summary>
-public sealed record ContentPublisherModel
+public sealed record ContentPublisherDto
 {
     /// <summary>Gets the publisher's identifier.</summary>
     public required Guid Id { get; init; }

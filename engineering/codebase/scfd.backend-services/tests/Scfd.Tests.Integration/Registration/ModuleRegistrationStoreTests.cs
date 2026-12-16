@@ -44,8 +44,8 @@ public sealed class ModuleRegistrationStoreTests
             first.DeclareContentPublisherAsync(spec),
             second.DeclareContentPublisherAsync(spec with { Key = new OrganizationKey("example_uz"), Name = "EXAMPLE", Description = "The second description." }));
 
-        results.Should().ContainSingle(result => result is Result<ContentPublisherModel>.Success);
-        results.Where(result => result is Result<ContentPublisherModel>.Failure).Select(result => Error(result)).Should().ContainSingle().Which.Type.Should().Be(AppErrorType.Conflict);
+        results.Should().ContainSingle(result => result is Result<ContentPublisherDto>.Success);
+        results.Where(result => result is Result<ContentPublisherDto>.Failure).Select(result => Error(result)).Should().ContainSingle().Which.Type.Should().Be(AppErrorType.Conflict);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_publishers WHERE lower(name) = 'example'")).Should().Be(1);
     }
 

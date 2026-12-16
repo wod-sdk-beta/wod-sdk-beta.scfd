@@ -15,16 +15,16 @@ using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class ContentSourcesRequestHandler(IRegistrationBroker broker, ContentSourceCapabilitiesResolver capabilities)
-    : IQueryHandler<ListContentPublishersQuery, AppResult<IReadOnlyList<ContentPublisherModel>>>,
+    : IQueryHandler<ListContentPublishersQuery, AppResult<IReadOnlyList<ContentPublisherDto>>>,
         IQueryHandler<GetContentSourceQuery, AppResult<ContentSourceModel>>,
         IQueryHandler<GetContentSourceCapabilitiesQuery, AppResult<ContentSourceCapabilitiesModel>>,
         IQueryHandler<ListContentSourcesQuery, AppResult<IReadOnlyList<ContentSourceModel>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ContentPublisherModel>>> HandleAsync(ListContentPublishersQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<ContentPublisherDto>>> HandleAsync(ListContentPublishersQuery message, CancellationToken ct)
     {
         if (message.Caller is null)
-            return AppResult<IReadOnlyList<ContentPublisherModel>>.Fail(AppErrorFactory.Unauthorized());
+            return AppResult<IReadOnlyList<ContentPublisherDto>>.Fail(AppErrorFactory.Unauthorized());
 
         return (await broker.ListContentPublishersAsync(ct)).ToAppResult();
     }

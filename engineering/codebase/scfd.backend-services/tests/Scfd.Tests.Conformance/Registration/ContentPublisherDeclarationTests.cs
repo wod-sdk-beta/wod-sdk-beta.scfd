@@ -20,7 +20,7 @@ public abstract class ContentPublisherDeclarationRules
     protected abstract IRegistrationBroker Broker { get; }
 
     /// <summary>Declares a publisher through the form under test.</summary>
-    protected abstract Task<Result<ContentPublisherModel>> DeclareAsync(ContentPublisherSpec spec);
+    protected abstract Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec);
 
     /// <summary>A publisher's name is unique whatever its case, so another key declaring it is refused.</summary>
     [Fact]
@@ -39,7 +39,7 @@ public abstract class ContentPublisherDeclarationRules
             Description = "Another description.",
         }));
 
-        publisher.Should().Match<ContentPublisherModel>(value => value.Name == $"Afisha {unique}"
+        publisher.Should().Match<ContentPublisherDto>(value => value.Name == $"Afisha {unique}"
             && value.Description == "Tashkent's listings" && value.IsRegistered && value.UpdatedAt == value.CreatedAt);
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain($"'AFISHA {unique}'".ToUpperInvariant()).And.Contain($"'afisha_{unique}'").And.Contain($"'other_{unique}'");
@@ -93,7 +93,7 @@ public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDec
 
     protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
-    protected override Task<Result<ContentPublisherModel>> DeclareAsync(ContentPublisherSpec spec) =>
+    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) =>
         scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>().DeclareContentPublisherAsync(spec);
 
     public void Dispose() => scope.Dispose();
@@ -106,5 +106,5 @@ public sealed class FakeContentPublisherDeclarationTests : ContentPublisherDecla
 
     protected override IRegistrationBroker Broker => registry;
 
-    protected override Task<Result<ContentPublisherModel>> DeclareAsync(ContentPublisherSpec spec) => registry.DeclareContentPublisherAsync(spec);
+    protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) => registry.DeclareContentPublisherAsync(spec);
 }

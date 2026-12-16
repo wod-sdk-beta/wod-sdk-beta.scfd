@@ -564,7 +564,7 @@ public abstract class RegistrationBrokerConformance
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
         }));
         Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId)
-            .Should().Match<ContentPublisherModel>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
+            .Should().Match<ContentPublisherDto>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
         var siteKey = new OrganizationKey(Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId).Key);
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];

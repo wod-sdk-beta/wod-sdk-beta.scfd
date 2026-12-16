@@ -47,7 +47,7 @@ public sealed class EntityRelationshipTests
     [Fact]
     public void SourceContracts_ShouldBeIndependentOfTheStore()
     {
-        var contracts = typeof(ContentPublisherModel).Assembly;
+        var contracts = typeof(ContentPublisherDto).Assembly;
         Assert.Equal("WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions", contracts.GetName().Name);
         Assert.Same(contracts, typeof(ContentSourceModel).Assembly);
         Assert.Same(contracts, typeof(CapabilityPolicy).Assembly);

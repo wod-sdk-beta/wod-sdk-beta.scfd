@@ -24,14 +24,14 @@ public sealed class ContentPublishersController(ISender sender, CallerResolver c
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    [ProducesResponseType<ApiResponse<IReadOnlyList<ContentPublisherModel>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<IReadOnlyList<ContentPublisherDto>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListContentPublishersQuery(resolvedCaller), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<IReadOnlyList<ContentPublisherModel>>.Ok(success.Data)),
+            success => Ok(ApiResponse<IReadOnlyList<ContentPublisherDto>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 }

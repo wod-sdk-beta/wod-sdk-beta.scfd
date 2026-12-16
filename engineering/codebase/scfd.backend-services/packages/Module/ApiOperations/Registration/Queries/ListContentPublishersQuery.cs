@@ -7,4 +7,4 @@ using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
-internal sealed record ListContentPublishersQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<ContentPublisherModel>>>;
+internal sealed record ListContentPublishersQuery(Caller? Caller) : IQuery<AppResult<IReadOnlyList<ContentPublisherDto>>>;

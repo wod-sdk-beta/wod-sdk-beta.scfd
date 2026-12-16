@@ -13,5 +13,5 @@ internal interface IContentPublisherDeclarations
     /// <param name="spec">The publisher to declare.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher, or <c>Validation</c> if its name, key or description is missing or malformed.</returns>
-    Task<Result<ContentPublisherModel>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default);
+    Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default);
 }
