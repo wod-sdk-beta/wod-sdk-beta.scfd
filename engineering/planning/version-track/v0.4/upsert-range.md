@@ -35,7 +35,7 @@ upsert inside the caller's transaction.
 1. **Shared behavior.** Use the staged [contract](#3-return-shape) and [tests][contracts]. Update WoD's
    repository and validation rules for partial validation, audit and typed failures. Add a shared result
    assembler and validation helper to the staged runtime. Exercise both output types without a database.
-2. **Ownership.** Resolve [registry ownership](#registry-ownership) and migration of existing keys before
+2. **Ownership.** Enforce [registry ownership](#registry-ownership) and migrate existing keys before
    enabling writes. Update the [aggregate reference check](#12-placement) with the first capability.
 3. **Publishers.** Add `IUpsertRangeRepository<ContentPublisherEntity, Guid>` to `IContentPublisherRepository`
    and implement it in `PostgresContentPublisherRepository`. Prove [SQL](#atomic-writes), ownership,
@@ -164,13 +164,11 @@ keeps existing switches on conflict. This probe called the two services directly
 | B returns | Read back the same IDs. Preserve settings and operator switches. | Apply B's current declarations and existing switches. |
 | A claims B's key or category binding | Fail the operation, even if B is absent or the row is identical. | Startup fails before scheduling. |
 
-**Open question for SCFD.** The [catalog][catalog] and [ECA test][references] allow a package to refer to
-another package's publisher. A separately distributed Telegram package might supply an optional OLX feed
-to partner hosts, on its own release cycle. It could reference `olx_uz` when both registries are loaded,
-owning only its source and categories. Neither [OLX][olx] nor [Afisha][afisha] needs that split today.
-Prefer declaring all sources in the publisher's registry and shipping adapters independently. Confirm
-this SCFD restriction before changing the catalog. Preserve ECA's generic cross-package resolution.
-In either design, a parent must be present in this sync and a reference never grants write access.
+**SCFD ownership confirmed (2026-12-16).** Each [publisher registry][catalog] declares its publisher,
+all of its sources and their category bindings, as in [OLX][olx] and [Afisha][afisha]. Adapters can
+ship separately. Reject a source referring to a publisher in another registry, even if both registries
+are loaded. Check ownership before flattening declarations or calling Files. Never use a stored publisher
+to satisfy a missing declaration. Preserve [ECA's generic cross-package resolution][references].
 
 **Implementation proposal.**
 
@@ -707,6 +705,8 @@ sync in [SCFD integration tests][sync-tests]. Review the reusable conformance ki
   [ContentPackageSyncTests][sync-tests]. Remove OLX on a separate restart. Compare every category row directly
   in PostgreSQL while the enum mapping is absent. Preserve IDs, routes, timestamps and settings on return.
   Seed an explicit owner in the existing pre-inserted publisher test. Reject attempts to adopt unassigned rows.
+- Test a source in A referencing B's publisher with both loaded, in both orders, and with only A loaded
+  while B's row is stored. SCFD must fail before Files or writes. Keep the cross-package ECA test green.
 - Test [owner isolation][ownership], empty input and two hosts with different packages. Reject foreign writes,
   identical foreign claims, foreign category bindings and competing claims. Fail the old skipped-binding
   case when the parent is missing. Check a manual start, queued work and an expired lease for an absent source.

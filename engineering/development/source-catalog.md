@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-16*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -178,11 +178,14 @@ in-process declarations use the same SCFD repositories. The following registry o
 - Each publisher has its own registry package, which declares the publisher and every source it runs: the OLX.uz
   package holds `olx_uz`, its site, Telegram and Instagram sources and its category trees. Ocharo's 125 and
   Marketplace's 11 publishers each get a package. Hosts compose those packages.
-- Each publisher key identifies one row across the SCFD database. A source from another registry can reference it.
-- Registries supply final values. The host validates the key's syntax and the name and description's bounds and
-  whitespace exactly as supplied.
-- The host sync validates the combined declarations before writing any rows. A key claimed by two registries
-  produces a validation error that identifies the key and both registries.
+- Each publisher key identifies one row across the SCFD database. SCFD requires a source, its publisher and
+  its category bindings in the same registry. Adapters can ship separately. ECA allows cross-package references
+  for other consumers.
+- Registry tests check the supplied key syntax, name and description bounds and whitespace. Repositories
+  validate the entities and input ranges.
+- [SCFD sync](../planning/version-track/v0.4/upsert-range.md#registry-ownership) checks ownership before
+  calling Files or writing rows. Reject competing claims and references to another registry's publisher
+  even when both registries are loaded. Identify the conflicting key and both registries in the error.
 - Sync upserts by key for the owning registry, preserving the publisher ID and its source links on repeat sync. Store the
   owner with the publisher and enforce the same-owner condition on the write to cover concurrent syncs.
 - Registry tests validate their real declaration data and local uniqueness. The host composition test loads
