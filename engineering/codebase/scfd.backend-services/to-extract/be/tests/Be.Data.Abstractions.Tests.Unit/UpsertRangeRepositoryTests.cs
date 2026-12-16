@@ -17,16 +17,18 @@ public sealed class UpsertRangeRepositoryTests
         CheckSignature<SampleEntity>(repository =>
             repository.UpsertRangeAsync(Array.Empty<SampleEntity>(), default, default));
         CheckSignature<Guid>(repository =>
-            repository.UpsertRangeReturningIdsAsync(Array.Empty<SampleEntity>(), default, default));
+            repository.UpsertRangeAsync(Array.Empty<SampleEntity>(), default, default));
     }
 
-    private static void CheckSignature<TValue>(
-        Expression<Func<IUpsertRangeRepository<SampleEntity, Guid>,
-            Task<Result<IReadOnlyList<Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>>,
-                IReadOnlyList<RangeWriteFailureModel>>>>> call) where TValue : notnull
+    private static void CheckSignature<TStored>(
+        Expression<Func<IUpsertRangeRepository<SampleEntity, TStored>,
+            Task<Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
+                IReadOnlyList<RangeWriteFailureModel>>>>> call) where TStored : notnull
     {
-        var parameters = ((MethodCallExpression)call.Body).Method.GetParameters();
+        var method = ((MethodCallExpression)call.Body).Method;
+        var parameters = method.GetParameters();
 
+        typeof(IUpsertRangeRepository<SampleEntity, TStored>).GetMethods().Should().Equal(method);
         parameters.Select(parameter => parameter.ParameterType).Should().Equal(
             typeof(IReadOnlyList<SampleEntity>), typeof(UpsertRangeOptions), typeof(CancellationToken));
         parameters.Select(parameter => parameter.IsOptional).Should().Equal(false, true, true);
@@ -49,15 +51,15 @@ public sealed class UpsertRangeRepositoryTests
     {
         var invalid = RangeWriteFailureModel.Validation(1, InvalidFields());
         var rejected = RangeWriteFailureModel.Write(DuplicateName(), inputIndex: 3);
-        var result = Result<IReadOnlyList<Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>>,
+        var result = Result<IReadOnlyList<Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>>,
             IReadOnlyList<RangeWriteFailureModel>>.Ok(
             [
-                Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>.Ok(
+                Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>.Ok(
                     new() { ActionType = UpsertActionType.Inserted, StoredValue = first }),
-                Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>.Fail(invalid),
-                Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>.Ok(
+                Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>.Fail(invalid),
+                Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>.Ok(
                     new() { ActionType = action, StoredValue = third }),
-                Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>.Fail(rejected),
+                Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>.Fail(rejected),
             ]);
 
         var items = result.Match(values => values, _ => throw new InvalidOperationException());
@@ -66,7 +68,7 @@ public sealed class UpsertRangeRepositoryTests
             .Should().Equal(UpsertActionType.Inserted, null, action, null);
         items.Select(item => item.Match<int?>(_ => null, error => error.InputIndex))
             .Should().Equal(null, 1, null, 3);
-        items.OfType<Result<UpsertOutcomeModel<TValue>, RangeWriteFailureModel>.Success>()
+        items.OfType<Result<UpsertOutcomeModel<TValue>, IndexedRangeWriteFailureModel>.Success>()
             .Select(item => item.Value.StoredValue).Should().Equal(first, third);
     }
 
@@ -75,7 +77,7 @@ public sealed class UpsertRangeRepositoryTests
     {
         var invalid = InvalidFields();
         var duplicate = DuplicateName();
-        var result = Result<IReadOnlyList<Result<UpsertOutcomeModel<Guid>, RangeWriteFailureModel>>,
+        var result = Result<IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
             IReadOnlyList<RangeWriteFailureModel>>.Fail(
             [
                 RangeWriteFailureModel.Validation(1, invalid),
@@ -86,11 +88,11 @@ public sealed class UpsertRangeRepositoryTests
 
         failures.Select(failure => failure.Type).Should().Equal(
             RangeWriteFailureType.Validation, RangeWriteFailureType.Write);
-        failures[0].InputIndex.Should().Be(1);
+        failures[0].Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(1);
         failures[0].Error.Should().BeSameAs(invalid);
         failures[0].Error.Should().BeOfType<ValidationError>().Which.Failures
             .Select(field => field.Property).Should().Equal("Key", "Name");
-        failures[1].InputIndex.Should().BeNull();
+        failures[1].Should().BeOfType<RangeWriteFailureModel>();
         failures[1].Error.Should().BeSameAs(duplicate);
     }
 

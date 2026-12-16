@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<RangeWriteFailureModel> Failures);
+using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Validates the complete set of proposed content upserts before filtering or grouping.</summary>
 /// <remarks>Indices refer to the original input. The store checks persisted identities and constraints.</remarks>
@@ -102,7 +102,7 @@ internal static class ContentUpsertRangeValidator
             Property = keyProperty, Code = "DuplicateKey", Message = "Supply each content upsert key once.",
         };
         List<int> validIndices = [];
-        List<RangeWriteFailureModel> failures = [];
+        List<IndexedRangeWriteFailureModel> failures = [];
         for (var index = 0; index < checks.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();

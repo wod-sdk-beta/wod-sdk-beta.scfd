@@ -181,6 +181,21 @@ public sealed class ContentUpsertRangeValidatorTests
     }
 
     [Fact]
+    public void Validate_ShouldLeaveNoEligibleRows_WhenEveryItemFailsPerItemValidation()
+    {
+        var result = ContentUpsertRangeValidator.Validate(
+            [Publisher("north") with { Name = "" }, null!, Publisher("south") with { LogoFileId = Guid.Empty }],
+            Publishers, PerItem);
+
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Select(issue => issue.InputIndex).Should().Equal(0, 1, 2);
+        result.Failures.Should().OnlyContain(issue => issue.Type == RangeWriteFailureType.Validation);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Property.Should().Be("Name");
+        Fields(result.Failures[1]).Should().ContainSingle().Which.Code.Should().Be("MissingItem");
+        Fields(result.Failures[2]).Should().ContainSingle().Which.Property.Should().Be("LogoFileId");
+    }
+
+    [Fact]
     public void Validate_ShouldRejectIndependentWrites_BeforeInspectingEvenAnEmptyRange()
     {
         var options = PerItem with { WriteProcessingMethod = RangeProcessingMethod.PerItem };
@@ -213,7 +228,7 @@ public sealed class ContentUpsertRangeValidatorTests
             ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, cancellationToken: token));
     }
 
-    private static IReadOnlyList<FieldError> Fields(RangeWriteFailureModel failure)
+    private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {
         failure.Type.Should().Be(RangeWriteFailureType.Validation);
         return failure.Error.Should().BeOfType<ValidationError>().Which.Failures;

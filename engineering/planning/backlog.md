@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-12*
+*Last updated: 2026-12-16*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wod-ws/conventions/planning/version-track/version-track.md
@@ -373,6 +373,7 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 
 | Item | Type | Notes |
 |---|---|---|
+| Archive and clean up data from unregistered source packages | design | Define retention and restoration per registry. Preview affected rows, preserve shared references and history, and require an explicit cleanup operation. [Startup](version-track/v0.4/upsert-range.md#registry-ownership) leaves stored data untouched when a package is absent. |
 | Shared company catalog | design | Give companies a separate repository for stable identities, websites, metadata and brand assets. SCFD registries draw logos from it. Other products can consume the company records directly. |
 | Storage-neutral publisher entities | design | Analyze a shared publisher interface for consumers that need common entity behavior. Each consumer can map the publisher spec to its own entity and choose how to store or reference the logo. SCFD uses its file ID in v0.4. |
 | ANONS JavaScript challenge | engineering | 2026-11-20 08:28 UTC, at 6 pages and a 30 s pace, 1 of 6 requests read as `javascript_interstitial` (`fetch_outcome` challenge); the lane paused 15 min as designed and 2 new posts were captured. First check whether it is a real challenge or the detector's false positive (as with Craftfair's complete 200 listing), then measure a week's rate and lower pages or pace if it repeats; never solve or bypass a challenge |
