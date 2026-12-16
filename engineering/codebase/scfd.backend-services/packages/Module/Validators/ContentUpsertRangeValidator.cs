@@ -10,7 +10,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<RangeWriteFailureModel> Failures);
 
 /// <summary>Validates the complete set of proposed content upserts before filtering or grouping.</summary>
-/// <remarks>Accepted indices identify eligible inputs. The store still checks identities and constraints.</remarks>
+/// <remarks>Indices refer to the original input. The store checks persisted identities and constraints.</remarks>
 internal static class ContentUpsertRangeValidator
 {
     private static readonly FieldError MissingItem = new()

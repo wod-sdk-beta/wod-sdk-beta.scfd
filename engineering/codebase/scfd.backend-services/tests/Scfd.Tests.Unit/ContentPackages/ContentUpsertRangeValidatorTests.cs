@@ -48,6 +48,37 @@ public sealed class ContentUpsertRangeValidatorTests
         result.Failures.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("", "NotEmptyValidator")]
+    [InlineData("   ", "NotEmptyValidator")]
+    [InlineData("Invalid-key", "RegularExpressionValidator")]
+    public void Validate_ShouldKeepTheKeyRuleFailureForEachEntity(string key, string code)
+    {
+        var publisher = Publisher("valid") with { Key = new OrganizationKey(key) };
+        var source = Source("valid") with { Key = new ContentSourceKey(key) };
+        var category = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit);
+
+        var publisherFailure = ContentUpsertRangeValidator.Validate([publisher], Publishers).Failures.Single();
+        var sourceFailure = ContentUpsertRangeValidator.Validate([source], Sources).Failures.Single();
+        var categoryFailure = ContentUpsertRangeValidator.Validate([category], Categories).Failures.Single();
+
+        foreach (var failure in new[] { publisherFailure, sourceFailure, categoryFailure })
+            Fields(failure).Should().ContainSingle().Which.Code.Should().Be(code);
+    }
+
+    [Fact]
+    public void Validate_ShouldApplyTheDeclaredKeyLimitBeforeThePattern()
+    {
+        var key = new string('a', OrganizationKey.MaxLength);
+        var valid = Publisher("first") with { Key = new OrganizationKey(key) };
+        var invalid = Publisher("second") with { Key = new OrganizationKey(key + "!") };
+
+        var result = ContentUpsertRangeValidator.Validate([valid, invalid], Publishers, PerItem);
+
+        result.ValidIndices.Should().Equal(0);
+        Fields(result.Failures.Single()).Should().ContainSingle().Which.Code.Should().Be("MaximumLengthValidator");
+    }
+
     [Fact]
     public void Validate_ShouldRejectTheWholeRangeByDefault_AndKeepAllFieldErrorsAndNullItems()
     {

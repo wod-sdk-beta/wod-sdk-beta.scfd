@@ -13,11 +13,8 @@ The module supplies the PostgreSQL repositories, EF mappings and startup sync.
 The source and settings entities expose both ends of their relationship. Each category uses its source's
 external enum and retains its identity when its route changes.
 
-The draft [collection validator](Validators/ContentUpsertRangeValidator.cs) runs the row validators and
-rejects every occurrence of a repeated candidate ID or conflict key across the full input. Category keys
-combine the source key with the stored snake_case member. The validator retains the original indices and all
-field errors. Publisher name ownership and immutable identity checks need database state and run separately.
-The live repositories still use their existing write methods.
+The row validators share the [SDK key rule](../../to-extract/be/packages/Core/Foundation/Validation/Formats/KeyValidationExtensions.cs).
+The Module owns the draft [range validator](../Module/Validators/ContentUpsertRangeValidator.cs).
 
 Consumers read the public models from `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions`.
 The aggregate types remain internal to SCFD and its test suites.

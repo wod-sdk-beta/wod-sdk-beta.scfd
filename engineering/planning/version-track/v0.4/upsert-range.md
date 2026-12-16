@@ -7,13 +7,24 @@ Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/t
 A repository write that inserts or updates a range of entities by their unique key and reports what happened to each.
 SCFD's publisher sync is the first consumer, followed by sources and categories. ECA supplies portable
 declarations and access models. [SourceCollection.Abstractions][models] holds SCFD's public read models.
-[SourceCollection.Aggregates][aggregates] holds the stored model, repository interfaces and validators.
-`Scfd.Module` supplies the PostgreSQL implementations, EF mappings, transaction and startup sync.
+[SourceCollection.Aggregates][aggregates] holds the stored model, repository interfaces and entity validators.
+`Scfd.Module` supplies the PostgreSQL implementations, EF mappings, transaction, range validation and startup sync.
 
 **Review scope, 2026-12-16.** The [range interface][range], [failure model][failure], [options][options] and
-[collection validator][validator] are ready for review. The three live repositories still use their existing
+[collection validator][validator] are ready for review. The three repositories in this checkout use their existing
 write paths. The shared PostgreSQL writer has its own connection and reports counts. It cannot replace the
 two-command upsert inside SCFD's transaction.
+
+### When implementation starts
+
+- [ ] Claude sends the following request to the **ai setup** chat and records the handoff in v0.4.
+
+  > For substantial redesigns, iterate on a design in the active version folder before replacing working code.
+  > Separate confirmed decisions from proposals. Walk representative callers, failure cases and ownership
+  > boundaries. Test uncertain assumptions with small probes. Agree the contracts, acceptance tests and
+  > implementation order, then build from that versioned design. Use SCFD v0.4 range upserts as the example.
+- [ ] Add the [audit timestamp rules](#11-tracking-and-audit-timestamps-decided) to WoD's repository convention
+  for range writes. Cover EF `SaveChanges`, direct SQL, no-ops and one timestamp across all chunks.
 
 ---
 
@@ -22,9 +33,15 @@ two-command upsert inside SCFD's transaction.
 - The repository validates every item before writing. With atomic validation, any rejection prevents all writes.
   With per-item validation, keep each rejection at its original index and send only valid items to either database
   mode. If none qualify, issue no SQL (developer 2026-12-15). See [processing rules](#processing-rules).
-- rules that span entities stay in the service: duplicate keys across a package, references that must resolve
-  (`ContentPackageChecks`). The repository also checks for repeated conflict keys within a single write.
-- Validators live beside their entities in `Scfd.SourceCollection.Aggregates`.
+- Registry test projects run [ContentPackageChecks][checks] over the shipped specs, declaration keys, references,
+  logo contents and category bindings. Production sync consumes these declarations without running spec validators.
+- Repositories validate the **entities** and each entire input range. The sync plan resolves stored parents
+  and ownership under the lock. SQL enforces the final identities and constraints. These checks depend on database
+  state or on the assembled write set and remain necessary after package tests pass.
+- Entity validators live in `Scfd.SourceCollection.Aggregates`. Their [shared key rule][key-rule] comes from
+  the staged backend SDK. Keep the draft [SCFD range validator][validator] in `Scfd.Module` during review.
+- Both projections accept `IReadOnlyList<TEntity>`. Its count and indexer define the original position of each
+  failure. An `ICollection<TEntity>` alone supplies no indexer. Keep the inputs stable for the call.
 - the repository never deletes: retire and restore flip `IsRegistered`, and the sync service classifies
   added / updated / retired / restored / unchanged
 - Each successful item returns `UpsertOutcomeModel<TValue>` with `ActionType` and `StoredValue`. The action is
@@ -63,6 +80,23 @@ two-command upsert inside SCFD's transaction.
   [`PostgresContentRepository.cs`](../../../codebase/scfd.backend-services/packages/Module/Persistence/Repositories/PostgresContentRepository.cs)
   (code-health `B-C1`)
 - `content_publishers` holds a second unique index on `lower(name)` that no validator knows (code-health `A-C2`)
+
+#### Startup failure path
+
+The current [coordinator][sync] returns a failed result on an upload, repository or settings failure.
+[The startup extension][startup] logs and returns it. [API startup][host], [Marketplace setup][marketplace]
+and [Ocharo setup][ocharo] currently discard the result. A returned failure does not throw. A source conflict
+can also appear in a successful summary. The following behavior belongs to the services pass.
+
+| Event | Required behavior |
+|---|---|
+| Files operation fails before the transaction | Stop. Log a pre-write failure once. Do not claim a database rollback. |
+| Entity or range rejected, or a known atomic write fails | Propagate the typed failure. Dispose the uncommitted unit, abort startup before reconciliation and exit setup with a nonzero code. |
+| Stored identity mismatch | Fail the sync. A rejected source must never supply an ID to category or settings writes. |
+| Exception or cancellation | Propagate. Do not fabricate an indexed rejection. If a commit acknowledgement is lost, report an unknown outcome. |
+
+The sync boundary owns the terminal event. Use safe codes, stage and proven input positions, omit raw error text
+and avoid duplicate logging at the host. Verify the complete sequence through the host and both setup verbs.
 
 ---
 
@@ -199,13 +233,31 @@ SCFD accepts only `Atomic` database writes. The shared writer also supports inde
 default to `Atomic`. Reject invalid options and unsupported modes even when the input is empty.
 
 Before implementing, update the WoD repository and validation rules to describe the explicit per-item exception
-to the atomic guard and the typed range result. Document that both projections share the same per-call options.
-Keep existing single-item contracts intact.
+to the atomic guard and the typed range result. Keep existing single-item contracts intact.
+
+#### Reusable validation design (proposal)
+
+The [draft][validator] has three domain overloads and one shared pass. Extract the reusable work into the
+SDK runtime under `Data/Validation` when implementing the common range guard. Keep Data.Abstractions independent
+of concrete validators and provider code.
+
+| SDK runtime | SCFD adapter |
+|---|---|
+| Walk an indexed list, observe cancellation, handle null items and invoke the supplied row validator once. | Supply the publisher, source or category entity validator. Reject unsupported write modes before inspecting the list. |
+| Group repeated values across the entire input using supplied selectors and equality. Mark the first occurrence too. | Choose candidate IDs to check, skip empty IDs already reported by the entity validator and define each conflict key, including composite category keys. |
+| Merge field errors by original index, retain all indexed failures and return eligible indices in order for the validation policy. | Supply field names and domain errors. Keep SQL preflight, parent resolution, database collation and transactions outside this helper. |
+
+Use a second, synthetic entity with a non-Guid ID and a composite key to prove the shared logic. Check cancellation,
+interleaved duplicates, multiple errors on the same row and a repeated key whose first item is otherwise invalid.
+Keep the concrete helper local while the API is under review.
 
 ### 2. Outcome without the entity (decided)
 
 - Support both projections. Success carries the action and either the stored entity or its ID.
 - Use the same input order, action semantics and failure information in both. No action-only variant.
+- The conventional entity projection keeps `UpsertRangeAsync`. Use `UpsertRangeReturningIdsAsync` for stored
+  IDs. Both take `UpsertRangeOptions`. The result qualifier describes the payload and makes no promise about
+  SQL syntax or the number of queries.
 
 ### 3. Return shape
 
@@ -276,6 +328,16 @@ Filtering, grouping and SQL ordering never renumber it. An atomic failure return
 positions in the error list cannot identify the original inputs. Use `null` when no single input is proven.
 An index is local to one repository call. Use the stored ID for references between calls.
 
+**Invariant for both projections.** Each completed item occupies exactly one slot. Its error always has that
+slot's non-null index. The outer failure list can contain indexed errors and an unindexed failure of the whole
+range. Check bounds, uniqueness and slot agreement at assembly time. Never use `-1`, blame all rolled-back
+inputs or guess which input failed from the order of returned rows.
+
+A disposable PostgreSQL 19.0 test moved the same conflicting name from index 0 to index 2 in an `UNNEST`
+insert. Both runs produced the same `23505` and constraint name with no input ordinal. A separate deferred
+route collision returned both members and failed at commit, leaving zero rows. The database remained available.
+Preflight can prove many conflicts by joining with ordinality. Final constraints still cover races after that read.
+
 Example with inputs `[A, B, C, D]` and invalid `B`. Per-item validation sends only `[A, C, D]` with original
 indices `[0, 2, 3]`. If the database rejects the set, return `[Validation(1), Write(null)]` with both
 errors intact. Report zero committed writes. A single multi-row statement cannot establish that `D` caused it.
@@ -290,7 +352,7 @@ covered the in-memory contract only.
 
 Compare before writing. An unchanged row reports `Unchanged` and keeps its `UpdatedAt` without an update.
 
-### 5. Columns an upsert writes (proposal)
+### 5. Columns an upsert writes (decided)
 
 Keep each row's ID, identity and creation time on conflict. Compare only the mutable fields below. Advance
 `UpdatedAt` only for an actual change. Keep operator settings out of declaration writes.
@@ -299,12 +361,13 @@ Keep each row's ID, identity and creation time on conflict. Compare only the mut
 |---|---|---|
 | Publisher | `Name`, `Description`, `LogoFileId`, `IsRegistered` | Match organization key |
 | Source | `Name`, `ReadMethod`, `IsRegistered` | Preserve publisher ID and key, platform instance type and URL |
-| Category | `Route` under the current sync policy | Preserve source ID and key and external member |
+| Category | `Route` | Preserve source ID, source key and the stored `external_key` derived from the member |
 
 Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in SQL as well as
 in the plan. Command 2 must verify the stored identity before classifying a skipped update as `Unchanged`.
 The ID projection can use a SQL equality flag for this check. If the check fails, roll back the write set.
-Package policy determines whether a route change is allowed.
+Keep `external_key` even when no callers display it. Matching on `(content_source_key, external_key)` lets
+sync change a route without changing the row ID or losing its history.
 
 #### Ownership checks
 
@@ -370,8 +433,8 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
   The coordinator exits without committing on failure. A repository never commits the caller's transaction.
   If a future caller needs to continue after a failed range, require a savepoint before the first chunk and
   roll back to it before returning failure. SCFD stops the entire operation.
-- The current planner can report skipped declarations in a successful summary. Keep that policy distinct from
-  a repository failure. Never write dependants of a rejected identity. Fail startup on a failed sync result,
+- The current planner can report skipped declarations in a successful summary. A stored identity mismatch
+  must fail the atomic operation before dependent rows are planned. Fail startup on a failed sync result,
   cancellation or exception. No automatic retries. A lost commit acknowledgement leaves the outcome unknown.
 - Use stored IDs to link children, including after concurrent inserts. Derive added, changed and unchanged
   counts from returned actions. Classify retirement and restoration from the previous and stored registration
@@ -397,7 +460,7 @@ On a no-op preserve both. Return database values at stored precision, without mu
 1. Stage `UpsertActionType` and `UpsertOutcomeModel<TValue>` in `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract`
    under `to-extract/be/packages/Data.Abstractions/`, with the final Core namespace. After extraction the
    Core data contract package depends only on the BCL and SDK kernel. Keep `RangeProcessingMethod` in the kernel.
-2. [SourceCollection.Aggregates][aggregates] references the staged data contracts. The draft uses published
+2. `Scfd.Module` references the staged data contracts for the draft validator. The draft uses published
    `Data.Abstractions` for `IEntityWithId<TId>` and the staged kernel for the enum. Keep ECA independent of the
    store. Keep EF Core, Npgsql and the full SDK out of the contract assembly.
 3. At extraction, move the shared types into Core's `src/Data/Abstractions/`. Replace EF's `UpsertAction` and
@@ -452,7 +515,13 @@ Review their final home and the reusable test kit after both projections work. K
 [range]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs
 [failure]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Models/RangeWriteFailureModel.cs
 [options]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/UpsertRangeOptions.cs
-[validator]: ../../../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/Validators/ContentUpsertRangeValidator.cs
+[validator]: ../../../codebase/scfd.backend-services/packages/Module/Validators/ContentUpsertRangeValidator.cs
+[checks]: ../../../codebase/scfd.backend-services/to-extract/eca/packages/Testing/ContentPackages/ContentPackageChecks.cs
+[key-rule]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Core/Foundation/Validation/Formats/KeyValidationExtensions.cs
+[startup]: ../../../codebase/scfd.backend-services/packages/Module/Registration/ScfdContentPackageSyncStartupExtensions.cs
+[host]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Configurations/HostConfiguration.cs
+[marketplace]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Marketplace/MarketplaceSetupVerb.cs
+[ocharo]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Ocharo/OcharoSetupVerb.cs
 [contracts]: ../../../codebase/scfd.backend-services/to-extract/be/tests/Be.Data.Abstractions.Tests.Unit
 [policy]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Unit/ContentPackages/ContentUpsertRangeValidatorTests.cs
 [routes]: ../../../codebase/scfd.backend-services/packages/Module/Migrations/091-category-route-transfers/Apply.sql

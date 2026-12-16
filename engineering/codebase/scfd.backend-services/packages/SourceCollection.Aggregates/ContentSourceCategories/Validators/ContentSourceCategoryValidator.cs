@@ -1,8 +1,8 @@
 using FluentValidation;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Validators;
 

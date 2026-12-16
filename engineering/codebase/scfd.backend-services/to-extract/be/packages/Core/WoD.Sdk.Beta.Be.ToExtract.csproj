@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be</RootNamespace>
-    <Description>PostgreSQL range execution for the backend SDK.</Description>
+    <Description>Key validation and PostgreSQL range execution for the backend SDK.</Description>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="FluentValidation" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
   </ItemGroup>

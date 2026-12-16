@@ -92,8 +92,8 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   The contract has no dependency on Collection or a store.
 - must keep `Scfd.Collection.Abstractions` to `Eca.Abstractions` and the kernel: no framework reference, third-party package
   or SCFD project.
-- must keep the source collection entities, validators and repository interfaces in `Scfd.SourceCollection.Aggregates`.
-  Keep implementations, EF mappings, migrations, registration and sync in `Scfd.Module`.
+- must keep source collection entities, entity validators and repository interfaces in `Scfd.SourceCollection.Aggregates`.
+  Keep implementations, the draft range validator, EF mappings, migrations, registration and sync in `Scfd.Module`.
 - must keep a static broker free of `IBrowserRenderer`; only a `BrowserRendered` broker takes it.
 - must give no `InternalsVisibleTo` from an `Eca.*` project to anything but `Eca.Tests.*`, nor from a `Scfd.Sources.Olx` or `Scfd.Collection[.*]` project to anything but `Scfd.Collection.Tests.*`.
 - must release `Scfd.Sources.Olx`, `Scfd.Collection[.*]` and `Scfd.Delivery.*` on SCFD's `be-v*` line beside `Scfd.*`: one repository, one version line.

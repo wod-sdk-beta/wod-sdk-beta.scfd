@@ -44,6 +44,7 @@
     <Project Path="packages/Domain/WoD.Sdk.Beta.Be.Scfd.Domain.csproj" />
     <Project Path="packages/Hosting/WoD.Sdk.Beta.Be.Scfd.Hosting.csproj" />
     <Project Path="packages/Module/WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <Project Path="packages/SourceCollection.Abstractions/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions.csproj" />
     <Project Path="packages/Testing/WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
   </Folder>
   <Folder Name="/Packages/Scfd/Tests/">
@@ -55,7 +56,6 @@
     <Project Path="tests/Scfd.Tests.Unit/Scfd.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Packages/SourceCollection/">
-    <Project Path="packages/SourceCollection.Abstractions/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions.csproj" />
     <Project Path="packages/SourceCollection.Aggregates/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates.csproj" />
   </Folder>
   <Folder Name="/Services/Scfd/">

@@ -5,6 +5,10 @@ publishers, sources and optional `ContentSourceCategoryBinding` entries. SCFD ow
 [SourceCollection.Aggregates](../../SourceCollection.Aggregates/README.md) defines the stored rows, repository
 interfaces and validators. The Module implements the repositories and coordinates the transaction.
 
+The draft [range validator](../Validators/ContentUpsertRangeValidator.cs) runs the entity validators over
+the original list. It rejects every occurrence of a repeated candidate ID or conflict key and retains the
+input positions. The three current repositories still use their existing write methods.
+
 ## Startup
 
 `AddScfd()` registers the scoped repositories, validators, sync services and `ScfdContentPackageSyncHook`.

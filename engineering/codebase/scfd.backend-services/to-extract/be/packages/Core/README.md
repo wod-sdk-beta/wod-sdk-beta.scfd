@@ -1,7 +1,17 @@
-# PostgreSQL range writes
+# Backend SDK additions
 
-`WoD.Sdk.Beta.Be.ToExtract` stages the PostgreSQL execution code for the core package's
-`src/Data/Postgres/Ranges/`. It has no SCFD, ECA, Dapper or EF dependency.
+`WoD.Sdk.Beta.Be.ToExtract` stages two additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
+
+## Key validation
+
+`KeyValidationExtensions` belongs in Core's `src/Foundation/Validation/Formats/`. Import
+`WoD.Sdk.Beta.Be.Foundation.Validation.Formats` and call `MustBeKey(maxLength, pattern)` on a FluentValidation
+string rule. The key type supplies its length limit and pattern. The rule applies `NotEmpty`, `MaximumLength`
+and `Matches` in that order.
+
+## PostgreSQL range writes
+
+`PostgresRangeWriter` belongs in Core's `src/Data/Postgres/Ranges/`.
 
 Use one parameterized DML statement per independent input. Bind positional parameters on a fresh command.
 Each returned `Result<int>` corresponds to the input at the same position. The number is the affected row count.

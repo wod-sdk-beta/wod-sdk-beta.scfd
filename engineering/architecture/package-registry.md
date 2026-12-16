@@ -9,9 +9,9 @@
 |---|---|---|---|---|---|
 | `WoD.Sdk.Beta.Be.Scfd.Domain` | domain | BCL | none | all | SCFD Abstractions and its consumers |
 | `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions` | contract | Kernel, `Eca.Abstractions`, `Scfd.Collection.Abstractions` | none | all | SCFD Abstractions and SourceCollection.Aggregates |
-| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` | stored model | SourceCollection.Abstractions, core, staged Data.Abstractions | core validation | 1 | SCFD Module |
+| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` | stored model | SourceCollection.Abstractions, core, staged Core | key validation | 1 | SCFD Module |
 | `WoD.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, SourceCollection.Abstractions, `Eca.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, SourceCollection.Aggregates, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, SourceCollection.Aggregates, staged Data.Abstractions, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoD.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoD.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api` |
 | `WoD.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Eca.Testing`, `WoD.Sdk.Beta.Be.Testing`; declared exception: core `WoD.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
@@ -32,7 +32,7 @@ Every `*.ToExtract` row is a to-extract project: named for the package it become
 [ECA](../codebase/scfd.backend-services/to-extract/eca/eca.md) owns portable declarations and conformance tests.
 [SourceCollection.Abstractions](../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
 exposes the public models. [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
-owns publisher, source, settings and category entities, repository contracts and validators.
+owns publisher, source, settings and category entities, repository contracts and entity validators.
 [Scfd.Module](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns the
 PostgreSQL implementations and startup sync. The existing SCFD tables and migration history stay in place.
 
