@@ -9,6 +9,13 @@ The draft [range validator](../Validators/ContentUpsertRangeValidator.cs) runs t
 the original list. It rejects every occurrence of a repeated candidate ID or conflict key and retains the
 input positions. The three current repositories still use their existing write methods.
 
+The [composition rules](Validators/ContentPackageCompositionRules.cs) check the registered declarations as one
+set and run before flattening, Files or any write. One `ValidationError` lists every problem. Each declaration
+declares exactly one publisher, its sources name that publisher and its bindings name its own sources. Two
+distinct declarations never claim one publisher key or declare one source key, even with identical values.
+A source binds at most one enum and an enum belongs to one source. The same declaration instance registered
+twice counts once. Package tests keep the spec, logo, URL and enum-route checks.
+
 ## Startup
 
 `AddScfd()` registers the scoped repositories, validators, sync services and `ScfdContentPackageSyncHook`.

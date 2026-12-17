@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentPackages;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 
@@ -183,11 +185,123 @@ public sealed class ContentPackageChecksTests
     }
 
     [Fact]
+    public void CategoryBindingsUnique_ShouldPass_OneEnumPerSourceAndOneSourcePerEnum()
+    {
+        var first = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"));
+        var second = Bound(Beta, Binding<OtherExternalCategoryType>("beta_website"));
+
+        ContentPackageChecks.CategoryBindingsUnique([first, second]).Should().BeEmpty();
+        ContentPackageChecks.Valid([first, second]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldPass_AnIdenticalBindingRepeated_WithinAndAcrossPackages()
+    {
+        var repeated = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), Binding<SampleExternalCategoryType>("alpha_website"));
+        var again = Bound(Beta, Binding<SampleExternalCategoryType>("alpha_website"));
+
+        ContentPackageChecks.CategoryBindingsUnique([repeated]).Should().BeEmpty();
+        ContentPackageChecks.CategoryBindingsUnique([repeated, again]).Should().BeEmpty();
+        ContentPackageChecks.CategoryBindingsUnique([again, repeated]).Should().BeEmpty();
+        ContentPackageChecks.Valid([repeated]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldFail_ASourceThatBindsTwoEnums_WithinOnePackage()
+    {
+        var broken = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), Binding<OtherExternalCategoryType>("alpha_website"));
+
+        var failures = ContentPackageChecks.CategoryBindingsUnique([broken]);
+
+        failures.Should().ContainSingle().Which.Should().StartWith("alpha_website: ExternalCategoryType: Bind one enum to content source alpha_website")
+            .And.Contain(nameof(SampleExternalCategoryType)).And.Contain(nameof(OtherExternalCategoryType));
+        ContentPackageChecks.Valid([broken]).Should().BeEquivalentTo(failures);
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldFail_ASourceThatBindsTwoEnums_AcrossPackages_InBothOrders()
+    {
+        var first = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"));
+        var second = Bound(Beta, Binding<OtherExternalCategoryType>("alpha_website"));
+
+        foreach (var set in new[] { new[] { first, second }, new[] { second, first } })
+        {
+            var failures = ContentPackageChecks.CategoryBindingsUnique(set);
+
+            failures.Should().ContainSingle().Which.Should().StartWith("alpha_website: ExternalCategoryType: ")
+                .And.Contain(nameof(SampleExternalCategoryType)).And.Contain(nameof(OtherExternalCategoryType));
+            ContentPackageChecks.Valid(set).Should().BeEquivalentTo(failures);
+        }
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldFail_AnEnumBoundToTwoSources_WithinOnePackage()
+    {
+        var broken = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), Binding<SampleExternalCategoryType>("other_website"));
+
+        ContentPackageChecks.CategoryBindingsUnique([broken]).Should().ContainSingle().Which.Should()
+            .StartWith("alpha_website: ContentSourceKey: Bind enum ").And.Contain(nameof(SampleExternalCategoryType)).And.EndWith("not alpha_website, other_website.");
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldFail_AnEnumBoundToTwoSources_AcrossPackages_InBothOrders()
+    {
+        var first = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"));
+        var second = Bound(Beta, Binding<SampleExternalCategoryType>("beta_website"));
+
+        ContentPackageChecks.CategoryBindingsUnique([first, second]).Should().ContainSingle().Which.Should()
+            .StartWith("alpha_website: ContentSourceKey: ").And.EndWith("not alpha_website, beta_website.");
+        ContentPackageChecks.CategoryBindingsUnique([second, first]).Should().ContainSingle().Which.Should()
+            .StartWith("beta_website: ContentSourceKey: ").And.EndWith("not beta_website, alpha_website.");
+        ContentPackageChecks.Valid([first, second]).Should().ContainSingle().Which.Should().Contain("Bind enum ");
+        ContentPackageChecks.Valid([second, first]).Should().ContainSingle().Which.Should().Contain("Bind enum ");
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldReportEachConflict_InOnePass()
+    {
+        var broken = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), Binding<OtherExternalCategoryType>("alpha_website"),
+            Binding<SampleExternalCategoryType>("other_website"));
+
+        ContentPackageChecks.CategoryBindingsUnique([broken]).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void CategoryBindingsUnique_ShouldIgnore_ANullBinding_AndAMissingBindingList()
+    {
+        var withNull = Alpha with { CategoryBindings = [null!, Binding<SampleExternalCategoryType>("alpha_website")] };
+        var withoutList = Beta with { CategoryBindings = null! };
+
+        ContentPackageChecks.CategoryBindingsUnique([withNull, withoutList]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CategoryBindingsResolve_ShouldStillResolve_ABindingToAnotherPackagesSource()
+    {
+        var foreign = Bound(Beta, Binding<SampleExternalCategoryType>("alpha_website"));
+
+        ContentPackageChecks.CategoryBindingsResolve([Alpha, foreign]).Should().BeEmpty();
+    }
+
+    [Fact]
     public void LogosValid_ShouldLeaveAnEmptyLogoToItsSpecCheck()
     {
         var broken = Alpha with { Brands = [Alpha.Brands[0] with { Logo = SampleDeclarations.Logo("") }] };
 
         ContentPackageChecks.LogosValid([broken]).Should().BeEmpty();
         ContentPackageChecks.SpecsValid([broken]).Should().ContainSingle().Which.Should().StartWith("alpha: Logo.Content: ");
+    }
+
+    private static ContentPackageDeclaration Bound(ContentPackageDeclaration package, params ContentSourceCategoryBinding[] bindings) =>
+        package with { CategoryBindings = bindings };
+
+    private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum =>
+        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source));
+
+    [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
+    private enum OtherExternalCategoryType
+    {
+        [EnumRoute("/pets/")]
+        Pets,
     }
 }

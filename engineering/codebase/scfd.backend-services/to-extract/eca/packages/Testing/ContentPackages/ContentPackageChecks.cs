@@ -24,7 +24,7 @@ public static class ContentPackageChecks
         var all = Declared.Of(declarations);
 
         return [.. SpecsValid(all), .. KeysUnique(all), .. SourceAddressesUnique(all), .. ReferencesResolve(all), .. LogosValid(all),
-            .. CategoryBindingsResolve(all), .. CategoryRoutesDeclared(all)];
+            .. CategoryBindingsResolve(all), .. CategoryBindingsUnique(all), .. CategoryRoutesDeclared(all)];
     }
 
     /// <summary>Checks every organization, brand, publisher and source specification.</summary>
@@ -56,6 +56,11 @@ public static class ContentPackageChecks
     /// <param name="declarations">The package declarations to check together.</param>
     /// <returns>One message per binding whose source no package declares.</returns>
     public static IReadOnlyList<string> CategoryBindingsResolve(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsResolve(Declared.Of(declarations));
+
+    /// <summary>Checks that each source binds at most one enum and each enum belongs to one source.</summary>
+    /// <param name="declarations">The package declarations to check together.</param>
+    /// <returns>One message per source with several enums and per enum with several sources.</returns>
+    public static IReadOnlyList<string> CategoryBindingsUnique(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsUnique(Declared.Of(declarations));
 
     /// <summary>Checks that each binding names an enum and that every member of it carries a route.</summary>
     /// <param name="declarations">The package declarations to check together.</param>
@@ -116,6 +121,20 @@ public static class ContentPackageChecks
         [
             .. all.CategoryBindings.OfType<ContentSourceCategoryBinding>().Where(binding => !sources.Contains(binding.ContentSourceKey.Value))
                 .Select(binding => $"{binding.ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ContentSourceKey)}: Declare content source {binding.ContentSourceKey.Value} for the category binding."),
+        ];
+    }
+
+    private static IReadOnlyList<string> CategoryBindingsUnique(Declared all)
+    {
+        // One identical binding repeated for the same source and enum is harmless, so it counts once.
+        var bindings = all.CategoryBindings.OfType<ContentSourceCategoryBinding>().Where(binding => binding.ExternalCategoryType is not null)
+            .DistinctBy(binding => (binding.ContentSourceKey.Value, binding.ExternalCategoryType)).ToArray();
+        return
+        [
+            .. bindings.GroupBy(binding => binding.ContentSourceKey.Value, StringComparer.Ordinal).Where(group => group.Count() > 1)
+                .Select(group => $"{group.Key}: {nameof(ContentSourceCategoryBinding.ExternalCategoryType)}: Bind one enum to content source {group.Key}, not {string.Join(", ", group.Select(binding => binding.ExternalCategoryType.FullName ?? binding.ExternalCategoryType.Name))}."),
+            .. bindings.GroupBy(binding => binding.ExternalCategoryType).Where(group => group.Count() > 1)
+                .Select(group => $"{group.First().ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ContentSourceKey)}: Bind enum {group.Key.FullName ?? group.Key.Name} to one content source, not {string.Join(", ", group.Select(binding => binding.ContentSourceKey.Value))}."),
         ];
     }
 

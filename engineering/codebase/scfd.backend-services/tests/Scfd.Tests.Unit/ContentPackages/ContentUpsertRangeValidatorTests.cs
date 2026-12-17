@@ -29,6 +29,7 @@ public sealed class ContentUpsertRangeValidatorTests
     private static readonly FluentValidationAdapter<ContentSourceEntity> Sources = new([new ContentSourceValidator()]);
     private static readonly FluentValidationAdapter<ContentSourceCategoryEntity> Categories =
         new([new ContentSourceCategoryValidator()]);
+    private static readonly Func<ContentSourceCategoryEntity, bool> AllMapped = static _ => true;
 
     [Fact]
     public void Validate_ShouldKeepEveryIndex_WhenTheRangeIsValid()
@@ -60,7 +61,7 @@ public sealed class ContentUpsertRangeValidatorTests
 
         var publisherFailure = ContentUpsertRangeValidator.Validate([publisher], Publishers).Failures.Single();
         var sourceFailure = ContentUpsertRangeValidator.Validate([source], Sources).Failures.Single();
-        var categoryFailure = ContentUpsertRangeValidator.Validate([category], Categories).Failures.Single();
+        var categoryFailure = ContentUpsertRangeValidator.Validate([category], Categories, AllMapped).Failures.Single();
 
         foreach (var failure in new[] { publisherFailure, sourceFailure, categoryFailure })
             Fields(failure).Should().ContainSingle().Which.Code.Should().Be(code);
@@ -158,7 +159,7 @@ public sealed class ContentUpsertRangeValidatorTests
         };
 
         var result = ContentUpsertRangeValidator.Validate(
-            [first, otherMember, otherSource, duplicate], Categories, PerItem);
+            [first, otherMember, otherSource, duplicate], Categories, AllMapped, PerItem);
 
         result.ValidIndices.Should().Equal(1, 2);
         result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 3);
@@ -172,7 +173,7 @@ public sealed class ContentUpsertRangeValidatorTests
         var north = new ContentSourceCategoryEntity<NorthCategoryType>(Source("north"), NorthCategoryType.FreshFruit);
         var south = new ContentSourceCategoryEntity<SouthCategoryType>(Source("south"), SouthCategoryType.FreshFruit);
 
-        var result = ContentUpsertRangeValidator.Validate([north, south], Categories);
+        var result = ContentUpsertRangeValidator.Validate([north, south], Categories, AllMapped);
 
         north.ExternalKey.Should().Be("fresh_fruit");
         south.ExternalKey.Should().Be("fresh_fruit");
@@ -204,7 +205,7 @@ public sealed class ContentUpsertRangeValidatorTests
             ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, options));
         Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Publishers, options));
         Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Sources, options));
-        Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Categories, options));
+        Assert.Throws<NotSupportedException>(() => ContentUpsertRangeValidator.Validate([], Categories, AllMapped, options));
     }
 
     [Theory]
@@ -227,6 +228,153 @@ public sealed class ContentUpsertRangeValidatorTests
         Assert.Throws<OperationCanceledException>(() =>
             ContentUpsertRangeValidator.Validate(new UnreadableList(), Publishers, cancellationToken: token));
     }
+
+    [Fact]
+    public void Validate_ShouldRejectAnUnmappedCategoryAtItsPosition_WithOneUnmappedCategoryField()
+    {
+        var row = Category(Source("north"), SyncCategoryType.Fruit);
+
+        var result = ContentUpsertRangeValidator.Validate([row], Categories, Except(row));
+
+        result.ValidIndices.Should().BeEmpty();
+        var failure = result.Failures.Should().ContainSingle().Which;
+        failure.InputIndex.Should().Be(0);
+        var field = Fields(failure).Should().ContainSingle().Which;
+        field.Code.Should().Be("UnmappedCategory");
+        field.Property.Should().Be("ContentSourceKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldKeepTheMappedRowsBesideAnUnmappedOne_WhenValidationIsPerItem()
+    {
+        var source = Source("north");
+        var first = Category(source, SyncCategoryType.Fruit);
+        var unmapped = Category(source, SyncCategoryType.Stalls);
+        var last = Category(Source("south"), SyncCategoryType.Fruit);
+
+        var result = ContentUpsertRangeValidator.Validate([first, unmapped, last], Categories, Except(unmapped), PerItem);
+
+        result.ValidIndices.Should().Equal(0, 2);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(1);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Code.Should().Be("UnmappedCategory");
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectOnlyTheUnmappedRow_WhenValidationIsAtomic()
+    {
+        var source = Source("north");
+        var first = Category(source, SyncCategoryType.Fruit);
+        var unmapped = Category(source, SyncCategoryType.Stalls);
+        var last = Category(Source("south"), SyncCategoryType.Fruit);
+
+        var result = ContentUpsertRangeValidator.Validate([first, unmapped, last], Categories, Except(unmapped));
+
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(1);
+    }
+
+    [Fact]
+    public void Validate_ShouldCountAnUnmappedRowInItsDuplicateGroup_AndSendOnlyTheOtherRowToWrite()
+    {
+        var source = Source("north");
+        var first = Category(source, SyncCategoryType.Fruit);
+        var unmapped = Category(Source("north"), SyncCategoryType.Fruit);
+        var other = Category(source, SyncCategoryType.Stalls);
+
+        var result = ContentUpsertRangeValidator.Validate([first, unmapped, other], Categories, Except(unmapped), PerItem);
+
+        result.ValidIndices.Should().Equal(2);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 1);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Code.Should().Be("DuplicateKey");
+        Fields(result.Failures[1]).Select(field => field.Code).Should().Equal("UnmappedCategory", "DuplicateKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldCountAnUnmappedFirstRowInItsDuplicateGroup()
+    {
+        var first = Category(Source("north"), SyncCategoryType.Fruit);
+        var second = Category(Source("north"), SyncCategoryType.Fruit);
+        var other = Category(Source("north"), SyncCategoryType.Stalls);
+
+        var result = ContentUpsertRangeValidator.Validate([first, second, other], Categories, Except(first), PerItem);
+
+        result.ValidIndices.Should().Equal(2);
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 1);
+        Fields(result.Failures[0]).Select(field => field.Code).Should().Equal("UnmappedCategory", "DuplicateKey");
+        Fields(result.Failures[1]).Should().ContainSingle().Which.Code.Should().Be("DuplicateKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldMergeTheUnmappedFieldWithTheFieldErrorsOfOneRow()
+    {
+        var invalid = Category(Source("north") with { Key = new ContentSourceKey("Invalid-key") }, SyncCategoryType.Fruit);
+
+        var result = ContentUpsertRangeValidator.Validate([invalid], Categories, Except(invalid), PerItem);
+
+        result.ValidIndices.Should().BeEmpty();
+        var fields = Fields(result.Failures.Should().ContainSingle().Which);
+        fields.Select(field => field.Code).Should().Equal("RegularExpressionValidator", "UnmappedCategory");
+    }
+
+    [Fact]
+    public void Validate_ShouldGiveEachRowOneDiagnosticWithEveryErrorItHas()
+    {
+        var source = Source("north");
+        var both = Category(source with { Key = new ContentSourceKey("Invalid-key") }, SyncCategoryType.Fruit);
+        var twin = Category(source with { Key = new ContentSourceKey("Invalid-key") }, SyncCategoryType.Fruit);
+
+        var result = ContentUpsertRangeValidator.Validate([both, twin], Categories, Except(both), PerItem);
+
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 1);
+        Fields(result.Failures[0]).Select(field => field.Code).Should()
+            .Equal("RegularExpressionValidator", "UnmappedCategory", "DuplicateKey");
+        Fields(result.Failures[1]).Select(field => field.Code).Should().Equal("RegularExpressionValidator", "DuplicateKey");
+    }
+
+    [Fact]
+    public void Validate_ShouldAskTheMappingOncePerNonNullRow_AtItsOriginalPosition()
+    {
+        var source = Source("north");
+        var first = Category(source, SyncCategoryType.Fruit);
+        var twin = Category(source, SyncCategoryType.Fruit);
+        var unmapped = Category(source, SyncCategoryType.Stalls);
+        List<ContentSourceCategoryEntity> asked = [];
+
+        var result = ContentUpsertRangeValidator.Validate(
+            [null!, first, twin, null!, unmapped], Categories, row => { asked.Add(row); return !ReferenceEquals(row, unmapped); }, PerItem);
+
+        asked.Should().HaveCount(3).And.ContainInOrder(first, twin, unmapped);
+        result.ValidIndices.Should().BeEmpty();
+        result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 1, 2, 3, 4);
+        Fields(result.Failures[0]).Should().ContainSingle().Which.Code.Should().Be("MissingItem");
+        Fields(result.Failures[4]).Should().ContainSingle().Which.Code.Should().Be("UnmappedCategory");
+    }
+
+    [Fact]
+    public void Validate_ShouldAcceptAMappedRange_AndAnEmptyCategoryRange()
+    {
+        var row = Category(Source("north"), SyncCategoryType.Fruit);
+
+        var mapped = ContentUpsertRangeValidator.Validate([row], Categories, AllMapped);
+        var empty = ContentUpsertRangeValidator.Validate([], Categories, static _ => false);
+
+        mapped.ValidIndices.Should().Equal(0);
+        mapped.Failures.Should().BeEmpty();
+        empty.ValidIndices.Should().BeEmpty();
+        empty.Failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_ShouldRejectAMissingMapping()
+    {
+        Assert.Throws<ArgumentNullException>(() => ContentUpsertRangeValidator.Validate([], Categories, null!));
+    }
+
+    private static Func<ContentSourceCategoryEntity, bool> Except(ContentSourceCategoryEntity unmapped) =>
+        row => !ReferenceEquals(row, unmapped);
+
+    private static ContentSourceCategoryEntity<SyncCategoryType> Category(ContentSourceEntity source, SyncCategoryType member) =>
+        new(source, member);
 
     private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {

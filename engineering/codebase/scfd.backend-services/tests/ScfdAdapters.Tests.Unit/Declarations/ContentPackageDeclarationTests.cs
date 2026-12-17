@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentPackages;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
@@ -35,6 +36,31 @@ public sealed class ContentPackageDeclarationTests
         ContentPackageChecks.SourceAddressesUnique(both).Should().BeEmpty();
         ContentPackageChecks.ReferencesResolve(both).Should().BeEmpty();
         ContentPackageChecks.LogosValid(both).Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Packages))]
+    public void Declaration_ShouldPassTheCompositionRules_Alone(string package, ContentPackageDeclaration declaration)
+    {
+        package.Should().NotBeEmpty();
+        ContentPackageCompositionRules.Validate([declaration]).Should().BeNull();
+    }
+
+    [Fact]
+    public void Declarations_ShouldPassTheCompositionRules_TogetherInEitherOrder()
+    {
+        ContentPackageCompositionRules.Validate([OlxContentPackage.Declaration, AfishaContentPackage.Declaration]).Should().BeNull();
+        ContentPackageCompositionRules.Validate([AfishaContentPackage.Declaration, OlxContentPackage.Declaration]).Should().BeNull();
+    }
+
+    [Fact]
+    public void Declarations_ShouldPassTheCompositionRules_WhenEachPackageIsRegisteredTwice()
+    {
+        var services = new ServiceCollection().AddOlxContentPackage().AddAfishaContentPackage().AddOlxContentPackage().AddAfishaContentPackage();
+
+        using var provider = services.BuildServiceProvider();
+
+        ContentPackageCompositionRules.Validate(provider.GetServices<ContentPackageDeclaration>().ToArray()).Should().BeNull();
     }
 
     [Fact]
