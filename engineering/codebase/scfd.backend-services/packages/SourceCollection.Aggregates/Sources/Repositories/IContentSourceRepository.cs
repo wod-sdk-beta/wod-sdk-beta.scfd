@@ -5,8 +5,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 /// <summary>Accesses content sources. Deregistration keeps the row and its identity.</summary>
+/// <remarks>Writes only through <c>UpsertRangeAsync</c>.</remarks>
 internal interface IContentSourceRepository : IReadRepository<ContentSourceEntity, Guid>,
-    ICreateRepository<ContentSourceEntity>, IUpdateRepository<ContentSourceEntity>,
     IUpsertRangeRepository<ContentSourceEntity, Guid>
 {
     /// <summary>Gets the source that holds a key.</summary>

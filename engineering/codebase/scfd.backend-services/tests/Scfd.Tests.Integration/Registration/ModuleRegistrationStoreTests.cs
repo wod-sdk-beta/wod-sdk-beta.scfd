@@ -36,8 +36,8 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         using var firstScope = host.Services.CreateScope();
         using var secondScope = host.Services.CreateScope();
-        var first = firstScope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
-        var second = secondScope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
+        var first = ModuleSourceDeclarer.From(firstScope.ServiceProvider);
+        var second = ModuleSourceDeclarer.From(secondScope.ServiceProvider);
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("example"), Name = "Example", Description = "The first description." };
 
         var results = await Task.WhenAll(
@@ -53,7 +53,7 @@ public sealed class ModuleRegistrationStoreTests
     public async Task DeclareContentPublisher_ShouldRefuseANewKeyUnderAHeldName_NamingTheNameAndTheHolder()
     {
         await using var host = await ModuleHost.StartAsync();
-        var declarations = host.Services.CreateScope().ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
+        var declarations = ModuleSourceDeclarer.From(host.Services.CreateScope().ServiceProvider);
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("example"), Name = "Example", Description = "The first description." };
         Value(await declarations.DeclareContentPublisherAsync(spec));
 

@@ -184,7 +184,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   how its sources are read, one pill for what their last collections found and their 14-day chart. The whole card is
   one button that scrolls to the publisher's sources below; a publisher has no page of its own.
 - `ContentPublishersDialog` lists the publishers whose channels or branches are sources, with how many sources each holds.
-  It is read-only: setup declares publishers and files each source under one.
+  It is read-only: the startup sync stores publishers and files each source under one.
 - `ContentSourceCard` draws a source as Wheelhouse draws a product: how it is read, its name and state, one pill for the
   last collection -- when it ran and what it found -- and the 14-day chart of new posts at the bottom right. The whole
   card opens the source through its name's stretched link.

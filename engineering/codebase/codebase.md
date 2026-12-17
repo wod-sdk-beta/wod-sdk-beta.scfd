@@ -102,11 +102,11 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events.
   - Keep `Delivery/PostDeliveryCollection` serialized. A deliberately open transaction affects even separate databases
     on the same server.
-- `tests/Shared/ModuleSourceDeclarer.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's code declarations
+- `tests/Shared/ModuleSourceDeclarer.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's test seeding
   the way the test kit's suites do.
-  - The fake declares for itself (`IContentSourceDeclarer`); the module declares through its internal
-    `IContentSourceDeclarations`, wrapped by `ModuleSourceDeclarer`.
-  - `HostSourceDeclarer` declares through an in-process service host, one scope per call; the host's module declares for it.
+  - The fake seeds for itself (`IContentSourceDeclarer`); `ModuleSourceDeclarer` writes the module's store through the
+    repositories' `UpsertRangeAsync` and the settings repository, and makes the source eligible on its host.
+  - `HostSourceDeclarer` seeds through an in-process service host, one scope per call; the host's module writes for it.
 - `Engine/ScfdWorkerTests` helpers: the wait helper waits in real time; a worker clock passed in lets one poll interval pass
   for each check that finds the work undone, so no claim waits on a poll that stands still.
   - The fake clock counts the timers it hands out, one per wait on the worker's poll interval; the scope counter counts one
@@ -155,9 +155,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 - `Scfd.Tests.Conformance` `ServiceFixture`: by default the host runs in process (`WebApplicationFactory`) over a fresh
   PostgreSQL database; with `CONFORMANCE_BASE_URL` and `CONFORMANCE_API_KEY` set the client calls that running host or image
   on the real clock. The in-process operator key is a test value, never a deployed one.
-  - A running host or image declares its own sources in code and no route seeds one, so a case that declares a source
-    through `IContentSourceDeclarer` raises `ImageRunSkipException` and is reported skipped, until the startup registry sync is
-    designed.
+  - A running host or image holds only the sources its packages sync and no route seeds one, so a case that seeds a source
+    through `IContentSourceDeclarer` raises `ImageRunSkipException` and is reported skipped.
   - xunit 2 has no skip from inside a running case, so `SkippingTestFramework`'s executor sink turns that one failure into a
     skip, and the framework otherwise runs the cases as xunit does.
   - Subjects are seeded straight into the host's database, so `SubjectClientFixture` never targets a running image.

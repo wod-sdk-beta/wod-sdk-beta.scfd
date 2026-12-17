@@ -144,7 +144,7 @@ database, API audience and operator credentials.
 
 - `internal` (default; the dev SCFD): the named sources, provider settings and the Ocharo routes and verb.
 - `public`: the generic engine and API only — no named source, provider setting or Ocharo route.
-- A shared pool: code declares the approved publishers and sources, and operators set section, cadence and run budgets; one collection
+- A shared pool: the content packages a host loads supply the approved publishers and sources through its startup sync, and operators set section, cadence and run budgets; one collection
   pipeline per section serves any number of subscribing tenants, each with its own tenant holding
   `subscriptions:manage` and `events:read`; `filterKey: "tag:<tag>"` filters a subscription. Confirm bounded
   runs before enabling a pool's schedules.
@@ -311,7 +311,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - It creates or reuses tenant `haven`, sources by marketplace and intake mode, and
   one pipeline per saved search. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
   Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
-  rental category and setup declares the public site source with open permission. BirBir and Domtut also accept
+  rental category and setup uses the public site source with open permission. BirBir and Domtut also accept
   authorized rental imports.
   Each pipeline gets one `wod.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating

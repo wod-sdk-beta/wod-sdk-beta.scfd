@@ -26,7 +26,7 @@ await provisioner.EnsureAsync(selector: true);
 ```
 
 `MarketplaceProvisioner.EnsureAsync` takes the collected sources' model-processing mode (`off|manual|auto`; `allowAi` is the alias that opens `off` sources to
-`auto`) and declares it with them; the setup verb and route pass none; import-only sources stay `off`.
+`auto`) and sets it on them; the setup verb and route pass none; import-only sources stay `off`.
 
 `selector: true` creates `ocharo-events` once and keeps it as it is afterwards, so a client's edits survive;
 `shouldResetSelector: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
@@ -36,10 +36,12 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 ## Ocharo setup
 
-- `OcharoContentSourceProvisioner.EnsureAsync` creates missing registry rows and filtered subscriptions; repeat calls reuse
-  identities. Run it through one operator host at a time: the registry rejects conflicting creates.
-- DI builds the provisioner (internal, since publishers are declared inside the host only) from the registry, the host's
-  `IContentSourceDeclarations`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
+- `OcharoContentSourceProvisioner.EnsureAsync` writes no publisher, source or category: it creates missing pipelines, the
+  tenant and filtered subscriptions on the sources the startup sync stored; repeat calls reuse identities. It looks each
+  selected source up by key among the sources this host's last sync accepted, before any write, and answers `Conflict` naming the key
+  when one is not stored or its package is not loaded on this host. Run it through one operator host at a time.
+- DI builds the provisioner (internal) from the registry, the host's `EligibleContentSources`, the internal
+  `IContentSourceModeService`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
   `OcharoRegisteredSources` (or `Current`).
 - Cadences start disabled unless `enableSchedules`; a request also switches on the registry cadences of pipelines that
   already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
@@ -48,9 +50,9 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   name gets one; a publisher or name an operator set is kept.
 - `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
   same shared pool, such as an isolation probe.
-- `modelProcessing` sets the mode of every selected source: a new source is declared with it and an existing one is
-  declared again with it. Without it a new source is declared `Off` and an existing source keeps its mode, so a source an operator
-  switched to `manual` or `auto` never makes a later setup refuse.
+- `modelProcessing` sets the mode of every selected source, through `IContentSourceModeService`, which updates the mode and
+  `updated_at` of its settings row and nothing else. Without it a source keeps its stored mode (the sync seeds a new one with
+  the configured default), so a source an operator switched to `manual` or `auto` never makes a later setup refuse.
 - `selector` binds the shipped selector file to the instance's content publishers and creates the tenant's `ocharo-events`
   subscription over it, live from now on; one that exists, whatever its state short of archived, is kept as it is so a
   client's edits survive. A file that lists its publishers needs every one to have a content publisher, so a selected setup
@@ -104,12 +106,12 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 ## Marketplace setup
 
 - `MarketplaceProvisioner.EnsureAsync` creates what the profile names and is missing, for the registered sites only: a search
-  on a site outside the set is left alone. Schedules start disabled unless requested; a request also switches on the
+  on a site outside the set is left alone. It writes no source: each site's source is looked up by key among the sources this
+  host's last sync accepted, and a source not stored or not accepted answers `Conflict` naming the key. Schedules start disabled unless requested; a request also switches on the
   profile's cadences of pipelines that already exist, keeping an operator-tuned interval.
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
-- Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source, new or
-  existing, as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
+- Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
   the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
   `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their submitter-consent posture and mode.
 - `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and

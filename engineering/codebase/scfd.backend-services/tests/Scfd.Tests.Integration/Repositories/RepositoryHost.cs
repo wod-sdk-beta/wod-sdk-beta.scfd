@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -12,6 +13,10 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 namespace Scfd.Tests.Integration.Repositories;
+
+using RangeResult = Result<
+    IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
+    IReadOnlyList<RangeWriteFailureModel>>;
 
 /// <summary>The module over a fresh migrated database, composed with the test source's categories.</summary>
 internal sealed class RepositoryHost : IAsyncDisposable
@@ -29,6 +34,9 @@ internal sealed class RepositoryHost : IAsyncDisposable
 
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; }
+
+    /// <summary>Gets the connection string of the host's database.</summary>
+    public string ConnectionString => connectionString;
 
     /// <summary>Gets the clock that stamps the host's rows.</summary>
     public FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
@@ -63,16 +71,24 @@ internal sealed class RepositoryHost : IAsyncDisposable
         return await call(scope.ServiceProvider.GetRequiredService<TRepository>());
     }
 
-    /// <summary>Stores a publisher and one of its sources, and returns the source.</summary>
+    /// <summary>Upserts a range through a repository resolved in a scope of its own.</summary>
+    /// <typeparam name="TRepository">The repository's contract.</typeparam>
+    /// <typeparam name="TEntity">The repository's row.</typeparam>
+    /// <param name="range">The proposed rows.</param>
+    /// <param name="options">The range's policies.</param>
+    public Task<RangeResult> UpsertAsync<TRepository, TEntity>(IReadOnlyList<TEntity> range, UpsertRangeOptions options = default)
+        where TRepository : class, IUpsertRangeRepository<TEntity, Guid>
+        where TEntity : class, IEntityWithId<Guid> =>
+        RunAsync<TRepository, RangeResult>(repository => repository.UpsertRangeAsync(range, options));
+
+    /// <summary>Stores a publisher and one of its sources, and returns the rows as proposed.</summary>
     /// <param name="key">The source's key.</param>
     public async Task<ContentSourceEntity> SeedSourceAsync(ContentSourceKey key)
     {
         var publisher = RepositoryRows.Publisher($"{key.Value}_publisher");
         var source = RepositoryRows.Source(publisher, key.Value);
-        (await RunAsync<IContentPublisherRepository, Result<ContentPublisherEntity>>(publishers => publishers.CreateAsync(publisher)))
-            .Should().BeOfType<Result<ContentPublisherEntity>.Success>();
-        (await RunAsync<IContentSourceRepository, Result<ContentSourceEntity>>(sources => sources.CreateAsync(source)))
-            .Should().BeOfType<Result<ContentSourceEntity>.Success>();
+        (await UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([publisher])).Outcomes().Should().ContainSingle();
+        (await UpsertAsync<IContentSourceRepository, ContentSourceEntity>([source])).Outcomes().Should().ContainSingle();
         return source;
     }
 

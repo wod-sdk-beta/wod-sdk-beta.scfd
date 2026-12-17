@@ -96,7 +96,7 @@ lifecycle, limits, step overrides, schedule IDs and run history; queued runs kee
 
 Ocharo's sources are provisioned explicitly: `POST /api/ocharo/content-sources/setup` or the host verb
 `ocharo setup --publisher <id>` creates or reuses the tenant, pipelines and filtered `wod.event.v1`
-subscriptions, schedules off unless asked. [Provisioning](engineering/deployment/deployment.md#provisioning-ocharo-on-a-target)
+subscriptions over the sources the host's startup sync stored, schedules off unless asked. [Provisioning](engineering/deployment/deployment.md#provisioning-ocharo-on-a-target)
 
 ## Layout
 

@@ -1,9 +1,8 @@
-using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
@@ -15,152 +14,170 @@ using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.O
 
 namespace ScfdAdapters.Tests.Unit;
 
-/// <summary>The gates a code declaration passes, for every registry the host declares sources from.</summary>
+/// <summary>The specs setup looks its sources up by, and its refusal of a source this host did not accept.</summary>
 public sealed class DeclaredContentSourceGateTests
 {
     [Fact]
-    public async Task Every_declaration_of_the_ocharo_registry_passes_the_gates()
+    public void Every_spec_of_the_ocharo_registry_passes_the_declaration_checks()
     {
-        var registry = new FakeRegistrationBroker();
-        var declarations = new FakeContentSourceDeclarations(registry);
-        var data = OcharoContentSourceRegistry.Current;
+        var specs = OcharoSpecs(includeInstagram: true, OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id));
 
-        Value(await NewOcharo(registry, declarations).EnsureAsync(includeInstagram: true, contentPublisherIds: OcharoPublisherIds(data)));
-
-        var sources = Value(await registry.ListContentSourcesAsync());
-
-        declarations.Declared
-            .Select(declaration => declaration.Spec.PlatformInstanceType).Distinct()
+        specs.Select(spec => spec.PlatformInstanceType).Distinct()
             .Should().Contain([PlatformInstanceType.Other, PlatformInstanceType.Telegram, PlatformInstanceType.Instagram]);
-        declarations.Declared.Should().HaveCount(sources.Count, "every source the registry set up came through the gates");
-        PassTheGates(declarations.Declared);
+        PassTheChecks(specs);
     }
 
     [Fact]
-    public async Task The_teplo_fest_and_store_instagram_sources_are_declared_by_code_under_the_teplo_publisher_and_pass_the_gates()
+    public void The_teplo_fest_and_store_instagram_specs_are_keyed_under_the_teplo_publisher_and_pass_the_checks()
     {
-        var registry = new FakeRegistrationBroker();
-        var declarations = new FakeContentSourceDeclarations(registry);
-
-        Value(await NewOcharo(registry, declarations).EnsureAsync(includeInstagram: true, contentPublisherIds: ["teplo"]));
-
-        var publisher = Value(await registry.ListContentPublishersAsync()).Should().ContainSingle(item => item.Key == "teplo").Subject;
-        var sources = Value(await registry.ListContentSourcesAsync());
+        var specs = OcharoSpecs(includeInstagram: true, ["teplo"]);
 
         foreach (string handle in new[] { "teplofest", "teplostore_2022" })
         {
-            var declaration = declarations.Declared.Should().ContainSingle(item => item.Spec.Url.AbsolutePath.Trim('/') == handle).Subject;
+            var spec = specs.Should().ContainSingle(item => item.Url.AbsolutePath.Trim('/') == handle).Subject;
 
-            declaration.Spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Instagram);
-            declaration.RobotsPolicyType.Should().Be(RobotsPolicyType.Obey);
-            declaration.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-            declaration.Spec.ContentPublisherKey.Value.Should().Be(publisher.Key);
-            sources.Should().ContainSingle(source => source.PlatformInstanceType == PlatformInstanceType.Instagram && source.Url.AbsolutePath.Trim('/') == handle);
+            spec.PlatformInstanceType.Should().Be(PlatformInstanceType.Instagram);
+            spec.ContentPublisherKey.Value.Should().Be("teplo");
         }
 
-        PassTheGates(declarations.Declared);
+        PassTheChecks(specs);
     }
 
     [Fact]
-    public async Task Instagram_sources_are_declared_only_when_the_setup_asks_for_instagram()
+    public void Instagram_specs_come_only_when_the_setup_asks_for_instagram()
     {
-        var withoutInstagram = new FakeRegistrationBroker();
-        var withoutDeclarations = new FakeContentSourceDeclarations(withoutInstagram);
+        var withoutInstagram = OcharoSpecs(includeInstagram: false, OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id));
+        var withInstagram = OcharoSpecs(includeInstagram: true, OcharoContentSourceRegistry.Current.ContentPublishers.Select(publisher => publisher.Id));
 
-        Value(await NewOcharo(withoutInstagram, withoutDeclarations).EnsureAsync());
-
-        withoutDeclarations.Declared.Should().NotBeEmpty().And.NotContain(declaration => declaration.Spec.PlatformInstanceType == PlatformInstanceType.Instagram);
-
-        var withInstagram = new FakeRegistrationBroker();
-        var declarations = new FakeContentSourceDeclarations(withInstagram);
-
-        Value(await NewOcharo(withInstagram, declarations).EnsureAsync(includeInstagram: true));
-
-        declarations.Declared.Where(declaration => declaration.Spec.PlatformInstanceType == PlatformInstanceType.Instagram).Select(declaration => declaration.Spec.Url.AbsolutePath.Trim('/'))
-            .Should().Contain(["teplofest", "teplostore_2022"], "Teplo Fest and Teplo Store are in the default Instagram set")
-            .And.NotContain("teplomarket_", "Teplo Market is selected by its publisher alone");
-        PassTheGates(declarations.Declared);
+        withoutInstagram.Should().NotBeEmpty().And.NotContain(spec => spec.PlatformInstanceType == PlatformInstanceType.Instagram);
+        withInstagram.Where(spec => spec.PlatformInstanceType == PlatformInstanceType.Instagram).Select(spec => spec.Url.AbsolutePath.Trim('/'))
+            .Should().Contain(["teplofest", "teplostore_2022"]);
     }
 
     [Fact]
-    public async Task Every_declaration_of_every_marketplace_profile_passes_the_gates()
+    public void Every_spec_of_every_marketplace_profile_passes_the_declaration_checks()
     {
         MarketplaceProfiles.All.Should().NotBeEmpty();
 
         foreach (MarketplaceProfile profile in MarketplaceProfiles.All)
         {
-            var registry = new FakeRegistrationBroker();
-            var declarations = new FakeContentSourceDeclarations(registry);
+            var specs = profile.Searches.Select(search => MarketplaceProvisioner.SpecOf(search.Site)).DistinctBy(spec => spec.Key).ToArray();
 
-            Value(await NewMarketplace(registry, declarations).EnsureAsync(profile));
-
-            var sources = Value(await registry.ListContentSourcesAsync());
-
-            declarations.Declared.Should().NotBeEmpty(profile.Key);
-            declarations.Declared.Should().HaveCount(sources.Count, $"every source the {profile.Key} profile set up came through the gates");
-            PassTheGates(declarations.Declared);
+            specs.Should().NotBeEmpty(profile.Key);
+            PassTheChecks(specs);
         }
     }
 
-    [Theory]
-    [InlineData("publisher-naming")]
-    public async Task Ocharo_setup_fails_naming_the_source_and_the_rule_when_a_declaration_breaks_a_gate(string rule)
+    [Fact]
+    public async Task Ocharo_setup_fails_naming_the_key_when_its_source_is_not_stored()
     {
         var registry = new FakeRegistrationBroker();
-        var declarations = new FakeContentSourceDeclarations(registry) { Rewrite = declaration => Break(rule, declaration) };
-        var data = OcharoContentSourceRegistry.Current;
-        var route = data.Routes(includeInstagram: false, new HashSet<string> { "afisha" }).First();
-        var spec = OcharoContentSourceProvisioner.SpecOf(route)!;
+        var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
 
-        var failure = Error(await NewOcharo(registry, declarations).EnsureAsync(contentPublisherIds: ["afisha"]));
+        var failure = Error(await new SyncedSources(registry).Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
 
-        failure.Type.Should().Be(rule == "publisher-naming" ? AppErrorType.NotFound : AppErrorType.Validation);
-        failure.Message.Should().Contain($"'{spec.Key}'").And.Contain($"'{rule}'");
-        declarations.Declared.Should().BeEmpty();
-        Value(await registry.ListContentSourcesAsync()).Should().BeEmpty("a refused declaration writes nothing");
+        failure.Type.Should().Be(AppErrorType.Conflict);
+        failure.Message.Should().Contain($"'{spec.Key.Value}'").And.Contain("package is not loaded");
+        await NothingWrittenAsync(registry);
     }
 
-    [Theory]
-    [InlineData("publisher-naming")]
-    public async Task Marketplace_setup_fails_naming_the_source_and_the_rule_when_a_declaration_breaks_a_gate(string rule)
+    [Fact]
+    public async Task Ocharo_setup_fails_naming_the_key_when_its_source_is_stored_but_this_host_did_not_accept_it()
     {
         var registry = new FakeRegistrationBroker();
-        var declarations = new FakeContentSourceDeclarations(registry) { Rewrite = declaration => Break(rule, declaration) };
-        MarketplaceSite site = MarketplaceProfiles.Haven.Searches[0].Site;
-        var spec = MarketplaceProvisioner.SpecOf(site);
-        string key = spec.Key.Value;
+        var synced = new SyncedSources(registry);
+        await synced.SyncOcharoAsync(OcharoRegisteredSources.Current);
+        synced.Eligible.Publish([]);
+        var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
 
-        var failure = Error(await NewMarketplace(registry, declarations).EnsureAsync(MarketplaceProfiles.Haven));
+        var failure = Error(await synced.Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
 
-        failure.Type.Should().Be(rule == "publisher-naming" ? AppErrorType.NotFound : AppErrorType.Validation);
-        failure.Message.Should().Contain($"'{key}'").And.Contain($"'{rule}'");
-        declarations.Declared.Should().BeEmpty();
-        Value(await registry.ListContentSourcesAsync()).Should().BeEmpty("a refused declaration writes nothing");
+        failure.Type.Should().Be(AppErrorType.Conflict);
+        failure.Message.Should().Contain($"'{spec.Key.Value}'").And.Contain("package is not loaded");
+        Value(await registry.ListContentSourcesAsync()).Should().ContainSingle("the stored source is untouched");
+        Value(await registry.ListTenantsAsync()).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
     }
 
-    /// <summary>Stands in for a registry whose code declares a source that breaks the rule.</summary>
-    private static ContentSourceRegistration Break(string rule, ContentSourceRegistration declaration) => rule switch
+    [Fact]
+    public async Task Marketplace_setup_fails_naming_the_key_when_its_source_is_not_stored()
     {
-        "publisher-naming" => declaration with { Spec = declaration.Spec with { ContentPublisherKey = new OrganizationKey("undeclared_publisher") } },
-        _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Not a declaration rule."),
-    };
+        var registry = new FakeRegistrationBroker();
+        string key = MarketplaceProvisioner.SpecOf(MarketplaceProfiles.Haven.Searches[0].Site).Key.Value;
 
-    private static void PassTheGates(IReadOnlyList<ContentSourceRegistration> declared)
-    {
-        ContentSourceRegistrationChecks.DeclarationsValid(declared).Should().BeEmpty();
+        var failure = Error(await new SyncedSources(registry).Marketplace(MarketplaceDelivery(registry), registered: EverySource.Marketplace)
+            .EnsureAsync(MarketplaceProfiles.Haven));
+
+        failure.Type.Should().Be(AppErrorType.Conflict);
+        failure.Message.Should().Contain($"'{key}'").And.Contain("package is not loaded");
+        await NothingWrittenAsync(registry);
     }
 
-    private static string[] OcharoPublisherIds(OcharoContentSourceRegistry data) =>
-    [
-        .. data.Routes(includeInstagram: true, data.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal))
-            .Select(route => route.ContentPublisher.Id).Distinct(),
-    ];
+    [Fact]
+    public async Task Marketplace_setup_fails_naming_the_key_when_its_source_is_stored_but_this_host_did_not_accept_it()
+    {
+        var registry = new FakeRegistrationBroker();
+        var synced = new SyncedSources(registry);
+        await synced.SyncMarketplaceAsync(EverySource.Marketplace);
+        synced.Eligible.Publish([]);
+        string key = MarketplaceProvisioner.SpecOf(MarketplaceProfiles.Haven.Searches[0].Site).Key.Value;
 
-    private static OcharoContentSourceProvisioner NewOcharo(FakeRegistrationBroker registry, FakeContentSourceDeclarations declarations) =>
-        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), registered: EverySource.Ocharo);
+        var failure = Error(await synced.Marketplace(MarketplaceDelivery(registry), registered: EverySource.Marketplace).EnsureAsync(MarketplaceProfiles.Haven));
 
-    private static MarketplaceProvisioner NewMarketplace(FakeRegistrationBroker registry, FakeContentSourceDeclarations declarations) =>
-        new(registry, declarations, new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), registered: EverySource.Marketplace);
+        failure.Type.Should().Be(AppErrorType.Conflict);
+        failure.Message.Should().Contain($"'{key}'").And.Contain("package is not loaded");
+        Value(await registry.ListTenantsAsync()).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Setup_looks_a_source_up_by_its_key_and_never_by_its_address()
+    {
+        var registry = new FakeRegistrationBroker();
+        var synced = new SyncedSources(registry);
+        var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
+        var publisher = await registry.PublisherKeyAsync("afisha");
+        var legacy = Value(await registry.DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = spec with { Key = new ContentSourceKey("afisha_legacy"), ContentPublisherKey = publisher },
+        }));
+        synced.Eligible.Publish([legacy.Id]);
+
+        var failure = Error(await synced.Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
+
+        failure.Message.Should().Contain($"'{spec.Key.Value}'", "an accepted source at the same address under another key is no substitute");
+        Value(await registry.ListTenantsAsync()).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+    }
+
+    private static async Task NothingWrittenAsync(FakeRegistrationBroker registry)
+    {
+        Value(await registry.ListContentSourcesAsync()).Should().BeEmpty("a refused setup stores no source");
+        Value(await registry.ListContentPublishersAsync()).Should().BeEmpty("a refused setup stores no publisher");
+        Value(await registry.ListTenantsAsync()).Should().BeEmpty("a refused setup registers no tenant");
+        Value(await registry.ListPipelinesAsync()).Should().BeEmpty("a refused setup declares no pipeline");
+    }
+
+    private static ContentSourceSpec[] OcharoSpecs(bool includeInstagram, IEnumerable<string> publisherIds)
+    {
+        var catalog = OcharoContentSourceRegistry.Current;
+
+        return
+        [
+            .. catalog.Routes(includeInstagram, publisherIds.ToHashSet(StringComparer.Ordinal))
+                .Select(route => OcharoContentSourceProvisioner.SpecOf(route)!)
+                .DistinctBy(spec => spec.Key),
+        ];
+    }
+
+    private static void PassTheChecks(IEnumerable<ContentSourceSpec> specs) =>
+        ContentSourceRegistrationChecks.DeclarationsValid(specs.Select(spec => new ContentSourceRegistration { Spec = spec })).Should().BeEmpty();
+
+    private static FakeDeliveryBroker OcharoDelivery(FakeRegistrationBroker registry) =>
+        new(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+
+    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
+        new(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

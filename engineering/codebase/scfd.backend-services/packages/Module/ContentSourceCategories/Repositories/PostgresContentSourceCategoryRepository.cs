@@ -100,28 +100,6 @@ internal sealed class PostgresContentSourceCategoryRepository(
             : [];
 
     /// <inheritdoc />
-    public Task<Result> UpdateRangeAsync(IEnumerable<ContentSourceCategoryEntity> categories, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(categories);
-        return ApplyAsync(categories as IReadOnlyList<ContentSourceCategoryEntity> ?? [.. categories], cancellationToken);
-    }
-
-    protected override string? ChangedIdentity(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity candidate)
-    {
-        if (stored.ContentSourceId != candidate.ContentSourceId)
-            return nameof(candidate.ContentSourceId);
-        if (stored.ContentSourceKey != candidate.ContentSourceKey)
-            return nameof(candidate.ContentSourceKey);
-        return stored.HasSameMember(candidate) ? null : "External";
-    }
-
-    protected override void ApplyChanges(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity candidate)
-    {
-        stored.Route = candidate.Route;
-        stored.UpdatedAt = candidate.UpdatedAt;
-    }
-
-    /// <inheritdoc />
     protected override RangeValidation ValidateRange(
         IReadOnlyList<ContentSourceCategoryEntity> entities,
         IValidator<ContentSourceCategoryEntity> validator,

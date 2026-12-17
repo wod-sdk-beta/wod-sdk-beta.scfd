@@ -59,7 +59,7 @@ public sealed class OcharoContentSourcesTests
         var registry = new FakeRegistrationBroker();
         var posts = new FakePostBroker(registry);
         var delivery = new FakeDeliveryBroker(posts, registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
         OcharoSetup first = Value(await provisioner.EnsureAsync());
         OcharoSetup second = Value(await provisioner.EnsureAsync());
 
@@ -89,7 +89,7 @@ public sealed class OcharoContentSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        OcharoSetup setup = Value(await new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo).EnsureAsync(enableSchedules: true));
+        OcharoSetup setup = Value(await (await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo)).EnsureAsync(enableSchedules: true));
         var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.IsEnabled));
@@ -100,7 +100,7 @@ public sealed class OcharoContentSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha", "teplo"], includeInstagram: true);
 
         OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
         OcharoSetup scheduled = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, contentPublisherIds: ["afisha", "teplo"]));
@@ -129,7 +129,7 @@ public sealed class OcharoContentSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
         OcharoSetup earlier = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
         var (sixHours, bare) = (earlier.ContentSources[0].PipelineId, earlier.ContentSources[1].PipelineId);
         foreach (var (id, schedules) in new (Guid, List<ScheduleDeclaration>)[]
@@ -158,7 +158,7 @@ public sealed class OcharoContentSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
         OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
         PipelineModel tuned = Value(await registry.GetPipelineAsync(manual.ContentSources[0].PipelineId));
         Value(await registry.UpdatePipelineAsync(tuned.Id, new()
@@ -185,11 +185,11 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_names_each_source_and_files_it_under_its_publisher()
+    public async Task Setup_keeps_each_source_name_and_its_publisher_as_the_sync_stored_them()
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha"]);
         OcharoSetup setup = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
 
         var source = Value(await registry.GetContentSourceAsync(setup.ContentSources[0].ContentSourceId));
@@ -206,12 +206,12 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_names_the_sources_and_leaves_every_publisher_name_as_reviewed()
+    public async Task Setup_leaves_the_synced_source_and_publisher_names_as_reviewed()
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
         string[] ids = ["afisha", "anons", "caex", "uzexpocentre"];
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ids);
 
         OcharoSetup setup = Value(await provisioner.EnsureAsync(contentPublisherIds: ids));
 
@@ -229,7 +229,7 @@ public sealed class OcharoContentSourcesTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha"]);
 
         OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Manual));
 

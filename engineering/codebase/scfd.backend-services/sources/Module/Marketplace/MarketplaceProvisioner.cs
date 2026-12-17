@@ -3,14 +3,13 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ContentPublishers;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -21,29 +20,32 @@ public sealed class MarketplaceProvisioner
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
     private readonly IRegistrationBroker registry;
-    private readonly IContentSourceDeclarations declarations;
+    private readonly EligibleContentSources eligible;
+    private readonly IContentSourceModeService modes;
     private readonly IDeliveryBroker delivery;
     private readonly IContentSourceCatalogRecords? records;
     private readonly MarketplaceRegisteredSites registered;
 
-    /// <summary>Composes setup over the registry, the host's declarations, delivery and the catalog records.</summary>
+    /// <summary>Composes setup over the registry, the host's accepted sources, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
-    /// <param name="declarations">The host's publisher and source declarations.</param>
+    /// <param name="eligible">The sources this host's sync accepted.</param>
+    /// <param name="modes">The operator's change of a source's model processing mode.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
-    internal MarketplaceProvisioner(IRegistrationBroker registry, IContentSourceDeclarations declarations, IDeliveryBroker delivery,
-        IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
+    internal MarketplaceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
+        IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
     {
         this.registry = registry;
-        this.declarations = declarations;
+        this.eligible = eligible;
+        this.modes = modes;
         this.delivery = delivery;
         this.records = records;
         this.registered = registered ?? MarketplaceRegisteredSites.Current;
     }
 
     /// <summary>Creates what the profile names and is missing, for the registered sites only.</summary>
-    /// <remarks>Repeat calls reuse identities and issue no key unless <paramref name="keys"/> asks.</remarks>
+    /// <remarks>Finds each site's source by key among the accepted ones; repeat calls reuse identities.</remarks>
     /// <param name="profile">The profile to apply.</param>
     /// <param name="enableSchedules">Whether the capture and check cadences run.</param>
     /// <param name="keys">Whether to issue or rotate the consumer's key.</param>
@@ -94,6 +96,11 @@ public sealed class MarketplaceProvisioner
 
         try
         {
+            // A source this host did not accept stops setup before it writes anything.
+            var stored = Value(await registry.ListContentSourcesAsync(cancellationToken));
+            foreach (MarketplaceSite site in selected.Select(search => search.Site).Distinct())
+                Value(AcceptedContentSources.Find(stored, SpecOf(site).Key, eligible));
+
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new() { Slug = profile.TenantSlug, Name = profile.TenantName, IsPlatformCredentialsAllowed = false }, cancellationToken));
@@ -199,29 +206,13 @@ public sealed class MarketplaceProvisioner
         catch (ProvisioningFailure failure) { return Result<MarketplaceStatus>.Fail(failure.Error); }
     }
 
-    /// <summary>Creates or reuses the source for a marketplace site, named and grouped for the console.</summary>
+    /// <summary>Finds the accepted source of a marketplace site and applies the requested model processing mode.</summary>
     private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
         bool opensOnly, CancellationToken cancellationToken)
     {
-        var sources = Value(await registry.ListContentSourcesAsync(cancellationToken));
-        var source = FindContentSource(sources, site);
-        var spec = SpecOf(site);
+        var source = Value(AcceptedContentSources.Find(Value(await registry.ListContentSourcesAsync(cancellationToken)), SpecOf(site).Key, eligible));
 
         ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
-
-        if (source is null)
-        {
-            var publishers = Value(await registry.ListContentPublishersAsync(cancellationToken));
-            _ = publishers.FirstOrDefault(item => item.Key == site.Key)
-                ?? Value(await declarations.DeclareContentPublisherAsync(new()
-                {
-                    Key = new OrganizationKey(site.Key),
-                    Name = site.ContentPublisher,
-                    Description = site.Description,
-                    Logo = ContentPublisherLogoResources.Load(site.Key),
-                }, cancellationToken));
-            source = await DeclareAsync(spec, site, requested ?? ModelProcessingModeType.Off, isPaused: false, cancellationToken);
-        }
 
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
             throw new ProvisioningFailure(AppErrorFactory.Conflict(
@@ -234,22 +225,16 @@ public sealed class MarketplaceProvisioner
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
 
-        return setsMode && source.Key == spec.Key.Value
-            ? await DeclareAsync(spec, site, requested!.Value, source.Status == ContentSourceStatus.Paused, cancellationToken)
-            : source;
+        if (!setsMode)
+            return source;
+
+        Require(await modes.UpdateModelProcessingModeAsync(source.Id, requested!.Value, cancellationToken));
+
+        return Value(await registry.GetContentSourceAsync(source.Id, cancellationToken));
     }
 
-    private async Task<ContentSourceModel> DeclareAsync(ContentSourceSpec spec, MarketplaceSite site, ModelProcessingModeType mode, bool isPaused,
-        CancellationToken cancellationToken) =>
-        Value(await declarations.DeclareContentSourceAsync(new()
-        {
-            Spec = spec,
-            ModelProcessingModeType = mode,
-            IsPaused = isPaused,
-            RobotsPolicyType = RobotsPolicyType.Obey,
-        }, cancellationToken));
-
-    /// <summary>Finds the stored source of a marketplace site.</summary>
+    /// <summary>Finds the stored source of a marketplace site by key, else by address, for status and catalog reads.</summary>
+    /// <remarks>Setup does not use it: it takes a source by key among the accepted ones, never by address.</remarks>
     /// <param name="sources">The stored sources.</param>
     /// <param name="site">The marketplace site.</param>
     /// <returns>The source, or none when the site has none yet.</returns>
@@ -318,6 +303,12 @@ public sealed class MarketplaceProvisioner
             schedules.Add(new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = profile.CheckEvery, TimeZone = profile.TimeZone, IsEnabled = isEnabled });
 
         return schedules;
+    }
+
+    private static void Require(Result result)
+    {
+        if (result is Result.Failure failure)
+            throw new ProvisioningFailure(failure.Error);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch

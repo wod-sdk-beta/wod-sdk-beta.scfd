@@ -83,7 +83,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 - `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
   Ocharo routes; `public` hosts the generic engine and API only.
 - `OcharoContentSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,
-  pipelines and filtered subscriptions. Setup calls serialize within one process, so multiple replicas need one
+  pipelines and filtered subscriptions over the sources the host's startup sync accepted, and refuses a source whose
+  package the host does not load. Setup calls serialize within one process, so multiple replicas need one
   setup-owning host. Store conflicts stay visible and a partial setup can be retried.
 - `IDeliveryPostFilter` is a host seam. `OcharoFashionFilter` requires an event plus multilingual subject or
   opportunity evidence. An unknown or throwing predicate fails closed for new candidates; raw captures and post

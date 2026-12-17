@@ -50,23 +50,36 @@ Collection depends on the installation's Meta connection and publisher eligibili
 
 ## Startup sync
 
-A host syncs exactly the packages it loads into the store, in one transaction, before it serves. The
-[package lead doc](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) holds the steps.
+Only the startup sync writes publishers, sources and categories, through range upserts, in one transaction. A host
+syncs exactly the packages it loads. The [package lead doc](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
+holds the steps and counts. The host runs them after the store migration and verification:
 
-- A package registry writes only its own publisher, sources and category rows. A registry the host does not load
-  stays as stored: rows, timestamps, settings and switches. Its return reuses its ids and settings.
-- A host with no package syncs nothing and runs no pipeline. The sync publishes the accepted source ids as the
-  host's eligible set only after the commit; a failed sync leaves the previous set.
+1. Check the loaded packages as one set; a broken composition rule stops the sync before Files or any SQL.
+2. Upload or reuse each publisher's logo in Files, outside the transaction.
+3. Begin the transaction and take the scheduler lock, then upsert publishers, sources and categories in that order.
+4. Seed default settings for each inserted source and check that every accepted source has a settings row.
+5. Commit, then publish the accepted source ids as the host's eligible set.
+6. Reconcile the catalog and the source sections, then seed the pipeline stages, over the accepted sources only.
+
+- An absent package writes nothing. A registry the host does not load stays as stored: rows, registration flag,
+  timestamps, settings and switches. Its sources are not accepted, so this host runs no pipeline for them and a setup
+  verb naming one answers `Conflict` naming the key. The registry's return reuses its ids and settings.
+- A host with no package syncs nothing and runs no pipeline. The eligible set starts empty and a failed sync leaves the
+  previous one; the planner, the scheduler and the work claimer read only that set, so a host collects only for the sources
+  its last sync accepted.
+- Setup verbs look sources up by key among the accepted ones and never write one. `ocharo setup`, `marketplace setup` and
+  `pipelines run` run the sync first (`ContentPackageSyncVerbExtensions.TrySyncContentPackagesAsync`); on a failure
+  they write one line with the error type and stop before provisioning or starting a run.
 - Logos go to Files before the transaction. A lookup outage or a failed upload stops the sync before any write; only a
   file Files reports as missing is uploaded again.
-- A changed publisher, platform or URL on a stored source, a parent the store does not hold, a name or address
-  another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole sync.
-  It rolls back and the host does not start.
-- One log event reports the outcome, from the sync boundary: `2102` `Information` with the insert, update and restore
-  counts of each vector, `2103` `Error` with the `Phase` (the failed stage), the source and publisher key when known,
-  the `ErrorType` and at most ten failures as position, kind, type and field codes. It carries no error text and no
-  value. `2104` `Error` reports a commit whose acknowledgement was lost; reconcile the stored rows by key before the
-  next start. These ids sit in the `2100` range with the repositories' `2101` range summary.
+- A broken composition rule, a changed publisher, platform or URL on a stored source, a parent the store does not hold, a
+  name or address another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole
+  sync. It rolls back and the serving host does not start: startup throws before the catalog and pipeline steps.
+- Events: `2102` `Information` reports the insert, update and restore counts of each vector. `2103` `Error` reports a failed
+  sync with the `Phase` (the failed stage), the source and publisher key when known, the `ErrorType` and at most ten
+  failures as position, kind, type and field codes; it carries no error text and no value. `2104` `Error` reports a commit
+  whose acknowledgement was lost; reconcile the stored rows by key before the next start. `2101`, the repositories'
+  per-range `Debug` summary, shares the `2100` range.
 
 ## Planned Haven additions
 

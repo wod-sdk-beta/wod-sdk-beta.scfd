@@ -14,7 +14,6 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Posts;
@@ -26,7 +25,6 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    internal IContentPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
     internal Guid TenantId { get; private set; }
     internal Guid ContentSourceId { get; private set; }
     internal Guid PipelineId { get; private set; }

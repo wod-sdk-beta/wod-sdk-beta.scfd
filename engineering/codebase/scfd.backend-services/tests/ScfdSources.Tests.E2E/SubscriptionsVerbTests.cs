@@ -500,7 +500,7 @@ public sealed class SubscriptionsVerbTests
             await using var scope = host.Services.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow();
-            var publisher = (await scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>().DeclareContentPublisherAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
+            var publisher = (await registry.Declarer().DeclareContentPublisherAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Afisha", Description = "Event listings." })).ValueOrThrow();
 
             async Task<ContentSourceModel> ContentSourceAsync(string handle, OrganizationKey? publisherKey = null) => (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
             {

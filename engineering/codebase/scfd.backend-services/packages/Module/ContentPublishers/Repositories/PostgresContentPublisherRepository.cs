@@ -81,22 +81,6 @@ internal sealed class PostgresContentPublisherRepository(
         Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result> UpdateAsync(ContentPublisherEntity entity, CancellationToken cancellationToken = default) =>
-        ApplyAsync([entity], cancellationToken);
-
-    protected override string? ChangedIdentity(ContentPublisherEntity stored, ContentPublisherEntity candidate) =>
-        stored.Key != candidate.Key ? nameof(candidate.Key) : null;
-
-    protected override void ApplyChanges(ContentPublisherEntity stored, ContentPublisherEntity candidate)
-    {
-        stored.Name = candidate.Name;
-        stored.Description = candidate.Description;
-        stored.LogoFileId = candidate.LogoFileId;
-        stored.IsRegistered = candidate.IsRegistered;
-        stored.UpdatedAt = candidate.UpdatedAt;
-    }
-
-    /// <inheritdoc />
     protected override RangeValidation ValidateRange(
         IReadOnlyList<ContentPublisherEntity> entities,
         IValidator<ContentPublisherEntity> validator,

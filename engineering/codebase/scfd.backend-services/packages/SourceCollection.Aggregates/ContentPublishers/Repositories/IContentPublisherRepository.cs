@@ -5,9 +5,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 
 /// <summary>Accesses content publishers. Deregistration keeps the row and its identity.</summary>
-/// <remarks>Use <c>CreateAsync</c> to insert one publisher or <c>CreateRangeAsync</c> to insert a batch.</remarks>
+/// <remarks>Writes only through <c>UpsertRangeAsync</c>.</remarks>
 internal interface IContentPublisherRepository : IReadRepository<ContentPublisherEntity, Guid>,
-    ICreateRepository<ContentPublisherEntity>, IUpdateRepository<ContentPublisherEntity>,
     IUpsertRangeRepository<ContentPublisherEntity, Guid>
 {
     /// <summary>Gets the publisher that holds a key.</summary>

@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Scfd.Tests.Integration.Repositories;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
@@ -255,8 +257,9 @@ public sealed class ContentSourceCategoryStoreTests
         (await repository.GetByIdAsync(otherId)).Should().BeNull();
         (await repository.GetBySourceIdAsync(StageId)).Should().BeEmpty();
         var other = Staged(StageExternalType.Theatre);
-        (await repository.CreateAsync(other)).Should().BeOfType<Result<ContentSourceCategoryEntity>.Failure>();
-        (await repository.UpdateRangeAsync([other with { Id = otherId }])).Should().BeOfType<Result.Failure>();
+        (await repository.UpsertRangeAsync([other])).Causes().Positions().Should().Equal((RangeWriteFailureType.Validation, 0));
+        (await repository.UpsertRangeAsync([other with { Id = otherId }])).Causes().Positions()
+            .Should().Equal((RangeWriteFailureType.Validation, 0));
         (await host.RowsAsync()).Should().HaveCount(2);
     }
 
@@ -273,10 +276,9 @@ public sealed class ContentSourceCategoryStoreTests
         (await repository.GetByIdAsync(Guid.NewGuid())).Should().BeNull();
         (await repository.CountAsync()).Should().Be(0);
         (await repository.ExistsAsync(Guid.NewGuid())).Should().BeFalse();
-        (await repository.CreateRangeAsync([])).IsSuccess.Should().BeTrue();
-        (await repository.UpdateRangeAsync([])).IsSuccess.Should().BeTrue();
-        var attempt = await repository.CreateRangeAsync([Staged(StageExternalType.Concerts)]);
-        attempt.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>();
+        (await repository.UpsertRangeAsync([])).Items().Should().BeEmpty();
+        var attempt = await repository.UpsertRangeAsync([Staged(StageExternalType.Concerts)]);
+        attempt.Causes().Should().ContainSingle().Which.Error.Should().BeOfType<ValidationError>();
     }
 
     private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>

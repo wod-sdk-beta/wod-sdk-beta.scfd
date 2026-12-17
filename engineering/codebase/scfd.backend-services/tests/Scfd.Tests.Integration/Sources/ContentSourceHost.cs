@@ -18,7 +18,6 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 namespace Scfd.Tests.Integration.Sources;
 
@@ -28,7 +27,6 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
     internal FakeTimeProvider Clock { get; } = clock;
     internal IServiceProvider Services => services;
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-    internal IContentPublisherDeclarations Publishers => scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     internal IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();

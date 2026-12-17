@@ -14,9 +14,11 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -32,8 +34,10 @@ public sealed class ContentSourceCatalogSetupTests
         await using var host = await StartAsync();
         var setup = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync());
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NULL")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NULL")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be("ocharo.afisha");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%' AND catalog_key IS NOT NULL"))
+            .Should().Be(0, "the sync stored the OLX source, and an Ocharo setup leaves it alone");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources WHERE is_turned_on AND updated_by='setup'"))
             .Should().Be(setup.ContentSources.Select(row => row.ContentPublisherId).Distinct().Count(), "one on record per entry setup set up");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().BeLessThan(57, "an entry nothing of which setup ran has no record");
@@ -55,7 +59,9 @@ public sealed class ContentSourceCatalogSetupTests
 
         bulk.Skipped.Should().Equal("ocharo.afisha");
         bulk.ContentSources.Should().NotContain(row => row.ContentPublisherId == "afisha");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NOT NULL"))
+            .Should().Be(0, "the sync stored the source, and a bulk setup that skips its entry stamps nothing");
+        Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).Should().BeEmpty("a skipped entry gets no pipeline");
         (await host.ScalarAsync<bool>("SELECT is_turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
         var named = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync(contentPublisherIds: ["afisha"]));
@@ -71,7 +77,9 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         var scope = host.Scope;
-        var before = new OcharoContentSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), scope.ServiceProvider.GetRequiredService<IContentSourceDeclarations>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
+        var before = new OcharoContentSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(),
+            scope.ServiceProvider.GetRequiredService<EligibleContentSources>(), scope.ServiceProvider.GetRequiredService<IContentSourceModeService>(),
+            scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
         Value(await before.EnsureAsync());
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");
@@ -81,7 +89,8 @@ public sealed class ContentSourceCatalogSetupTests
 
         await host.Provider.ReconcileScfdContentSourceCatalogAsync(accepted, CancellationToken.None);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NULL")).Should().Be(0, "every collectible channel's host in the tenant's container is matched");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NULL")).Should().Be(0, "every collectible channel's host in the tenant's container is matched");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%' AND catalog_key IS NOT NULL")).Should().Be(0, "no tenant's container holds OLX");
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be("ocharo.afisha");
         (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:existing");
         (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.anons'")).Should().Be("false:subject-1",
@@ -120,15 +129,18 @@ public sealed class ContentSourceCatalogSetupTests
         var registry = host.Scoped<IRegistrationBroker>();
         var sources = Value(await registry.ListContentSourcesAsync());
 
-        sources.Select(source => source.Url.AbsoluteUri).Should().BeEquivalentTo(new[] { "https://www.afisha.uz/" }, "Afisha's Instagram channel is not registered");
-        sources.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
+        var stamped = sources.Where(source => source.CatalogKey is not null).ToArray();
+
+        stamped.Select(source => source.Url.AbsoluteUri).Should().BeEquivalentTo(new[] { "https://www.afisha.uz/" }, "Afisha's Instagram channel is not registered");
+        stamped.Should().OnlyContain(source => source.CatalogKey == "ocharo.afisha" && source.IsTurnedOn
             && source.ModelProcessingModeType == ModelProcessingModeType.Off);
+        sources.Single(source => source.Url.AbsoluteUri == "https://www.olx.uz/").CatalogKey.Should().BeNull("the sync stored the OLX source, and this entry leaves it alone");
 
         var pipelines = Value(await registry.ListPipelinesAsync());
 
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled, "the source reads Manual until its schedules are switched on");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings")).Should().Be(1, "only the entry's own registered hosts are set up");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(1, "only the entry's own registered hosts are set up");
     }
 
     [Fact]
@@ -182,7 +194,8 @@ public sealed class ContentSourceCatalogSetupTests
 
         setup.Skipped.Should().Equal("marketplace.olx_uz");
         setup.Searches.Should().NotContain(search => search.Key.EndsWith("-rent", StringComparison.Ordinal) && search.Url.Contains("olx.uz", StringComparison.Ordinal));
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%'")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%' AND catalog_key IS NOT NULL"))
+            .Should().Be(0, "the sync stored the OLX source, and a profile setup that skips its site stamps nothing");
         (await host.ScalarAsync<string>("SELECT string_agg(catalog_key, ',' ORDER BY catalog_key) FROM scfd.content_source_settings"))
             .Should().Be("marketplace.birbir_uz,marketplace.birbir_uz,marketplace.domtut_uz,marketplace.joymee_uz");
         (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
@@ -199,12 +212,12 @@ public sealed class ContentSourceCatalogSetupTests
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
         services.AddScfdContentSources();
-        services.AddOcharoEventContentSources();
+        services.AddOcharoEventContentSources().AddAfishaContentPackage();
         services.AddScfdListingContentSources();
         if (everyMarketplaceSite)
             services.UseEveryMarketplaceSite();
         var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("catalog-fixture");
+        await provider.MigrateAndSyncAsync("catalog-fixture");
 
         return new CatalogHost(provider, provider.CreateAsyncScope(), connectionString);
     }

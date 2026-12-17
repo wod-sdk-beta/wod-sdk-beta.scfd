@@ -103,31 +103,6 @@ internal sealed class PostgresContentSourceRepository(
             .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result> UpdateAsync(ContentSourceEntity entity, CancellationToken cancellationToken = default) =>
-        ApplyAsync([entity], cancellationToken);
-
-    protected override string? ChangedIdentity(ContentSourceEntity stored, ContentSourceEntity candidate)
-    {
-        if (stored.Key != candidate.Key)
-            return nameof(candidate.Key);
-        if (stored.ContentPublisherId != candidate.ContentPublisherId)
-            return nameof(candidate.ContentPublisherId);
-        if (stored.ContentPublisherKey != candidate.ContentPublisherKey)
-            return nameof(candidate.ContentPublisherKey);
-        if (stored.PlatformInstanceType != candidate.PlatformInstanceType)
-            return nameof(candidate.PlatformInstanceType);
-        return stored.Url.AbsoluteUri != candidate.Url.AbsoluteUri ? nameof(candidate.Url) : null;
-    }
-
-    protected override void ApplyChanges(ContentSourceEntity stored, ContentSourceEntity candidate)
-    {
-        stored.Name = candidate.Name;
-        stored.ReadMethod = candidate.ReadMethod;
-        stored.IsRegistered = candidate.IsRegistered;
-        stored.UpdatedAt = candidate.UpdatedAt;
-    }
-
-    /// <inheritdoc />
     protected override RangeValidation ValidateRange(
         IReadOnlyList<ContentSourceEntity> entities,
         IValidator<ContentSourceEntity> validator,

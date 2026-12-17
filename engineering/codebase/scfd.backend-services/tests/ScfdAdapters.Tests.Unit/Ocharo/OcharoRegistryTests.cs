@@ -206,7 +206,7 @@ public sealed class OcharoRegistryTests
     public async Task Invalid_or_unsupported_selection_fails_before_writing(string contentPublisherId)
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
         (await provisioner.EnsureAsync(contentPublisherIds: ["afisha", contentPublisherId])).Should().BeOfType<Result<OcharoSetup>.Failure>();
         Value(await registry.ListTenantsAsync()).Should().BeEmpty();
     }
@@ -216,7 +216,7 @@ public sealed class OcharoRegistryTests
     {
         var registry = new FakeRegistrationBroker();
         var delivery = Delivery(registry);
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery, registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["teplo"], includeInstagram: true);
 
         var setup = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, contentPublisherIds: ["teplo"]));
         var repeat = Value(await provisioner.EnsureAsync(includeInstagram: true, contentPublisherIds: ["teplo"]));
@@ -256,7 +256,7 @@ public sealed class OcharoRegistryTests
     public async Task Publisher_status_does_not_bind_to_a_legacy_domain_pipeline_with_the_same_profile_url()
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo, publisherIds: ["afisha", "teplo"], includeInstagram: true);
         var initial = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
         var legacy = Value(await registry.DeclareContentSourceAsync(new()
         {
@@ -284,7 +284,7 @@ public sealed class OcharoRegistryTests
     public async Task Unselected_status_lists_a_provisioned_selected_channel_beside_the_defaults()
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo, publisherIds: ["afisha", "caex"]);
         Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
 
         Value(await provisioner.ReadAsync()).Channels.Should().NotContain(channel => channel.ContentPublisherId == "caex" && channel.ChannelId == "calendar");
@@ -300,7 +300,7 @@ public sealed class OcharoRegistryTests
     public async Task Selected_calendar_uses_a_window_capture_and_never_probes_event_detail_links()
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
         var setup = Value(await provisioner.EnsureAsync(contentPublisherIds: ["caex"]));
 
         setup.ContentSources.Select(item => item.ChannelId).Should().BeEquivalentTo("calendar", "baraka-retail-fair");
@@ -436,7 +436,7 @@ public sealed class OcharoRegistryTests
     public async Task Default_setup_provisions_every_Wave_1_channel_as_its_own_source_with_the_capture_cron_and_the_profiles_check()
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
 
         var setup = Value(await provisioner.EnsureAsync(enableSchedules: true));
 
@@ -544,7 +544,7 @@ public sealed class OcharoRegistryTests
     public async Task Default_setup_provisions_each_Wave_2_channel_as_its_own_telegram_source_on_the_shared_lane()
     {
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
 
         var setup = Value(await provisioner.EnsureAsync(enableSchedules: true));
         var repeat = Value(await provisioner.EnsureAsync(enableSchedules: true));
@@ -650,7 +650,7 @@ public sealed class OcharoRegistryTests
             .Select(channel => channel.PipelineUrl).Should().OnlyHaveUniqueItems().And.OnlyContain(seed => seed.StartsWith("https://", StringComparison.Ordinal));
 
         var registry = new FakeRegistrationBroker();
-        var provisioner = new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), Delivery(registry), registered: EverySource.Ocharo);
+        var provisioner = await SyncedSources.OcharoAsync(registry, Delivery(registry), registered: EverySource.Ocharo);
         var setup = Value(await provisioner.EnsureAsync(enableSchedules: true));
         var repeat = Value(await provisioner.EnsureAsync(enableSchedules: true));
 

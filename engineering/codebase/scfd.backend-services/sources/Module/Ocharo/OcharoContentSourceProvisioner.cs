@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -12,8 +12,8 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ContentPublishers;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -25,22 +25,25 @@ public sealed class OcharoContentSourceProvisioner
     private static readonly SemaphoreSlim SetupGate = new(1, 1);
 
     private readonly IRegistrationBroker registry;
-    private readonly IContentSourceDeclarations declarations;
+    private readonly EligibleContentSources eligible;
+    private readonly IContentSourceModeService modes;
     private readonly IDeliveryBroker delivery;
     private readonly IContentSourceCatalogRecords? records;
     private readonly OcharoRegisteredSources registered;
 
-    /// <summary>Composes setup over the registry, the host's declarations, delivery and the catalog records.</summary>
+    /// <summary>Composes setup over the registry, the host's accepted sources, delivery and the catalog records.</summary>
     /// <param name="registry">The registry setup writes to.</param>
-    /// <param name="declarations">The host's publisher and source declarations.</param>
+    /// <param name="eligible">The sources this host's sync accepted.</param>
+    /// <param name="modes">The operator's change of a source's model processing mode.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
-    internal OcharoContentSourceProvisioner(IRegistrationBroker registry, IContentSourceDeclarations declarations, IDeliveryBroker delivery,
-        IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
+    internal OcharoContentSourceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
+        IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
     {
         this.registry = registry;
-        this.declarations = declarations;
+        this.eligible = eligible;
+        this.modes = modes;
         this.delivery = delivery;
         this.records = records;
         this.registered = registered ?? OcharoRegisteredSources.Current;
@@ -51,17 +54,8 @@ public sealed class OcharoContentSourceProvisioner
 
     private const string GenericSiteKey = "generic-site";
 
-    private async Task<ContentSourceModel> DeclareAsync(ContentSourceSpec spec, ModelProcessingModeType mode, bool isPaused, CancellationToken cancellationToken) =>
-        Value(await declarations.DeclareContentSourceAsync(new()
-        {
-            Spec = spec,
-            ModelProcessingModeType = mode,
-            IsPaused = isPaused,
-            RobotsPolicyType = RobotsPolicyType.Obey,
-        }, cancellationToken));
-
-    /// <summary>Creates missing registry rows and filtered subscriptions; cadences start off unless asked.</summary>
-    /// <remarks>Repeat calls reuse identities; call setup through one operator host at a time.</remarks>
+    /// <summary>Creates missing pipelines and filtered subscriptions on accepted sources; cadences start off.</summary>
+    /// <remarks>Finds each channel's source by key among the accepted ones; run it from one operator host.</remarks>
     public async Task<Result<OcharoSetup>> EnsureAsync(bool enableSchedules = false, CancellationToken cancellationToken = default,
         bool includeInstagram = false, IReadOnlyList<string>? contentPublisherIds = null, string tenantSlug = DefaultTenantSlug,
         ModelProcessingModeType? modelProcessing = null, bool selector = false, bool selectorReset = false, bool recordCatalog = true,
@@ -103,6 +97,11 @@ public sealed class OcharoContentSourceProvisioner
 
         try
         {
+            // A source this host did not accept stops setup before it writes anything.
+            var stored = Value(await registry.ListContentSourcesAsync(cancellationToken));
+            foreach (var route in routes.Where(route => SpecOf(route) is not null))
+                Value(AcceptedContentSources.Find(stored, SpecOf(route)!.Key, eligible));
+
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == tenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new()
@@ -114,7 +113,6 @@ public sealed class OcharoContentSourceProvisioner
             var sources = Value(await registry.ListContentSourcesAsync(cancellationToken)).ToList();
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
-            List<ContentPublisherDto>? publishers = null;
             var rows = new List<OcharoContentSourceRegistration>();
             foreach (var (publisher, channel, profile) in routes)
             {
@@ -128,32 +126,16 @@ public sealed class OcharoContentSourceProvisioner
                         : $"A Telegram registry channel needs the public preview URL of one channel, https://{TelegramConstants.Host}/s/{{username}}.");
 
                 var spec = SpecOf(publisher, channel, profile, address);
-                ContentSourceModel? source = FindContentSource(sources, spec);
-                if (source is null)
-                {
-                    publishers ??= Value(await registry.ListContentPublishersAsync(cancellationToken)).ToList();
-                    if (!publishers.Exists(item => item.Key == publisher.Id))
-                        publishers.Add(Value(await declarations.DeclareContentPublisherAsync(new()
-                        {
-                            Key = new OrganizationKey(publisher.Id),
-                            Name = publisher.Name,
-                            Description = publisher.Description,
-                            Logo = ContentPublisherLogoResources.Load(publisher.Id),
-                        }, cancellationToken)));
-
-                    source = await DeclareAsync(spec, modelProcessing ?? ModelProcessingModeType.Off, isPaused: false, cancellationToken);
-                    sources.Add(source);
-                    // The registry may have declared the adapter's passive sections with the source.
-                    pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
-                }
+                ContentSourceModel source = Value(AcceptedContentSources.Find(sources, spec.Key, eligible));
 
                 if (source.RobotsPolicyType != RobotsPolicyType.Obey)
                     return Conflict("An existing content source has a different robots posture. Review it before applying this registry.");
 
-                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode && source.Key == spec.Key.Value)
+                if (modelProcessing is { } mode && source.ModelProcessingModeType != mode)
                 {
+                    Require(await modes.UpdateModelProcessingModeAsync(source.Id, mode, cancellationToken));
                     int modeIndex = sources.IndexOf(source);
-                    source = await DeclareAsync(spec, mode, source.Status == ContentSourceStatus.Paused, cancellationToken);
+                    source = Value(await registry.GetContentSourceAsync(source.Id, cancellationToken));
                     sources[modeIndex] = source;
                 }
 
@@ -354,7 +336,8 @@ public sealed class OcharoContentSourceProvisioner
         };
     }
 
-    /// <summary>Builds the declaration specification of a channel's source from its profile and address.</summary>
+    /// <summary>Builds the specification of a channel's source from its profile and address.</summary>
+    /// <remarks>Afisha's website channels take the stored key of its package source, which they share.</remarks>
     /// <param name="publisher">The channel's publisher.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="profile">The channel's collection profile.</param>
@@ -362,7 +345,9 @@ public sealed class OcharoContentSourceProvisioner
     internal static ContentSourceSpec SpecOf(OcharoContentPublisher publisher, OcharoContentSourceChannel channel,
         OcharoContentSourceRegistry.CollectionProfile profile, Uri address) => new()
     {
-        Key = new ContentSourceKey($"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
+        Key = new ContentSourceKey(profile.PlatformInstanceType == PlatformInstanceType.Other && publisher.Id == AfishaContentPackage.OrganizationKey
+            ? AfishaContentPackage.SourceKey
+            : $"{publisher.Id}_{channel.Id.Replace('-', '_')}"),
         ContentPublisherKey = new OrganizationKey(publisher.Id),
         Name = channel.DisplayName ?? DisplayName(profile, address),
         PlatformInstanceType = profile.PlatformInstanceType,
@@ -377,7 +362,8 @@ public sealed class OcharoContentSourceProvisioner
         OcharoContentSourceRegistry.TryReadUrl(route.Profile, route.Channel.PipelineUrl, out Uri address)
             ? SpecOf(route.ContentPublisher, route.Channel, route.Profile, address) : null;
 
-    /// <summary>Finds the stored source of a specification.</summary>
+    /// <summary>Finds the stored source of a specification by key, else by address, for status and catalog reads.</summary>
+    /// <remarks>Setup does not use it: it takes a source by key among the accepted ones, never by address.</remarks>
     /// <param name="sources">The stored sources.</param>
     /// <param name="spec">The specification.</param>
     /// <returns>The source, or none when the registry has not declared it yet.</returns>
@@ -388,6 +374,12 @@ public sealed class OcharoContentSourceProvisioner
             ? sources.FirstOrDefault(item => item.PlatformInstanceType == PlatformInstanceType.Other && item.ReadMethod == spec.ReadMethod
                 && !MarketplaceProvisioner.IsImport(item) && item.Url?.IdnHost == spec.Url.IdnHost)
             : null);
+
+    private static void Require(Result result)
+    {
+        if (result is Result.Failure failure)
+            throw new ProvisioningFailure(failure.Error);
+    }
 
     private static T Value<T>(Result<T> result) where T : notnull => result switch
     {

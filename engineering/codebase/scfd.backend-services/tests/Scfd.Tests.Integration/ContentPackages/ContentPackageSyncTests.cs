@@ -121,8 +121,7 @@ public sealed class ContentPackageSyncTests
         var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var existing = RepositoryRows.Publisher(OlxConstants.OrganizationKey);
-        (await host.RunAsync<IContentPublisherRepository, Result<WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities.ContentPublisherEntity>>(
-            publishers => publishers.CreateAsync(existing))).IsSuccess.Should().BeTrue();
+        await host.StorePublisherAsync(existing);
 
         var summary = await host.SyncedAsync();
 

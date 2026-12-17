@@ -257,7 +257,7 @@ pair; a change takes the next free number. Source readers add no schema.
   longer holds the key, drops the table and keeps a key written since. Decided 2026-12-06.
 - A publisher always says what it is (`076-publisher-description-required`): `scfd.post_publishers.description` is NOT NULL,
   and `ck_post_publishers_description`, which was `description IS NULL OR btrim(description) <> ''`, is replaced by
-  `btrim(description) <> ''`. The host declares publishers after the migrations run, so Apply first fills each publisher
+  `btrim(description) <> ''`. The host's startup sync stores publishers after the migrations run, so Apply first fills each publisher
   with no description from a list written into it: the descriptions the code declares by key, the Ocharo registry's
   publishers (`sources/Module/Ocharo/ocharo-event-sources.json`) and the marketplace sites (`MarketplaceSite`).
   BirBir, HATA, Joymee and OLX can also match their legacy name-derived keys. Migration 076 retains their keys and IDs. It

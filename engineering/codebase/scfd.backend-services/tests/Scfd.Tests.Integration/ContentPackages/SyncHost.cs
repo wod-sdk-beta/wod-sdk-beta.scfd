@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Integration.Repositories;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
@@ -13,6 +15,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -20,6 +24,10 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 
 namespace Scfd.Tests.Integration.ContentPackages;
+
+using RangeResult = Result<
+    IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
+    IReadOnlyList<RangeWriteFailureModel>>;
 
 /// <summary>One boot of the module over a test database with chosen packages, as a host restart sees it.</summary>
 internal sealed class SyncHost : IAsyncDisposable
@@ -116,6 +124,12 @@ internal sealed class SyncHost : IAsyncDisposable
 
         return await call(scope.ServiceProvider.GetRequiredService<TService>());
     }
+
+    /// <summary>Stores a publisher through its range upsert, as a row the next sync finds.</summary>
+    /// <param name="publisher">The publisher.</param>
+    internal async Task StorePublisherAsync(ContentPublisherEntity publisher) =>
+        (await RunAsync<IContentPublisherRepository, RangeResult>(publishers => publishers.UpsertRangeAsync([publisher])))
+            .Outcomes().Should().ContainSingle();
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

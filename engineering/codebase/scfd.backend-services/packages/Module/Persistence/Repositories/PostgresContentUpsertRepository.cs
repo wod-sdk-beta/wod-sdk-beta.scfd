@@ -30,7 +30,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
     IValidator<TEntity> validator,
     TimeProvider clock,
     ILogger logger)
-    : PostgresContentRepository<TEntity>(context, validator), IUpsertRangeRepository<TEntity, Guid>
+    : PostgresContentRepository<TEntity>(context), IUpsertRangeRepository<TEntity, Guid>
     where TEntity : class, IEntityWithId<Guid>
     where TKey : notnull
 {

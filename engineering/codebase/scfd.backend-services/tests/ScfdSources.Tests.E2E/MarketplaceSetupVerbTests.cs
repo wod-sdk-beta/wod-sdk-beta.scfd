@@ -12,6 +12,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.Meta;
 
 namespace ScfdSources.Tests.E2E;
@@ -133,7 +134,6 @@ public sealed class MarketplaceSetupVerbTests
                 });
                 builder.Configure();
                 builder.Services.AddFakeFiles();
-                builder.Services.MakeDeclaredContentSourcesEligible();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -178,8 +178,7 @@ public sealed class MarketplaceSetupVerbTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        builder.Services.MakeDeclaredContentSourcesEligible();
-        builder.Services.AddEveryRegisteredSource(builder.Configuration);
+        builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(EverySource.MarketplaceSpecsOf(MarketplaceProfiles.Haven));
         var host = builder.Build();
         await host.ConfigureAsync();
 

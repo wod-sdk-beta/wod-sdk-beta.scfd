@@ -30,9 +30,10 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
 
 ## Declarations and seeds
 
-- `IContentSourceDeclarer` declares publishers and sources as the host's code does; no contract member or route registers a
-  source, so each implementation reaches its own declaration — the module's tests wrap its internal declarations, the
-  client's tests the in-process service host's, and `FakeRegistrationBroker` implements it.
+- `IContentSourceDeclarer` seeds publishers and sources; no contract member or route registers a source, so each
+  implementation reaches its own store — the module's tests write through the repositories' `UpsertRangeAsync` and make
+  the source eligible on their host, the client's tests do the same through the in-process service host, and
+  `FakeRegistrationBroker` implements it. Production writes them only in the startup sync.
 - `DeclareContentPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
   in any case, and answers `Validation` for a blank or long name, a missing or malformed key or a long description.
 - `DeclareContentSourceAsync` answers `Validation` for a missing publisher, a malformed handle, an authority outside 0–100,

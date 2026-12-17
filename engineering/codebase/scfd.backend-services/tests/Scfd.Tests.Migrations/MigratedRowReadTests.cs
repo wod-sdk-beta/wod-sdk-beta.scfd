@@ -95,7 +95,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var images = new PostgresContentSourceImagePolicyRepository(database);
 
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
-        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await registry.Declarer(scope.ServiceProvider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
@@ -288,7 +288,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var processing = scope.ServiceProvider.GetRequiredService<IPostProcessingBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
-        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await registry.Declarer(scope.ServiceProvider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("mstar.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("mstar.uz") },
         })).ValueOrThrow();
@@ -683,8 +683,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var read = await DescriptionsAsync();
         read["teplo"].Should().StartWith("Teplo Store, ").And.Be(read["teplo"].Trim());
         read["olx_uz"].Should().StartWith("OLX Uzbekistan, ");
-        var declarations = scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>();
-        var legacy = (await declarations.DeclareContentPublisherAsync(new()
+        var legacy = (await registry.Declarer().DeclareContentPublisherAsync(new()
         {
             Logo = ContentPublisherTestLogo.Svg,
             Key = new OrganizationKey("olx_uz"), Name = "OLX", Description = read["olx_uz"],

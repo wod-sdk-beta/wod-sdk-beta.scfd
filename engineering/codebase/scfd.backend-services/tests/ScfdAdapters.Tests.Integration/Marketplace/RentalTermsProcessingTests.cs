@@ -171,7 +171,6 @@ public sealed class RentalTermsProcessingTests
         var chat = new ScriptedChatClient();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connection);
-        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -179,7 +178,7 @@ public sealed class RentalTermsProcessingTests
         services.AddScfdListingContentSources().UseEveryMarketplaceSite();
         services.AddKeyedSingleton<IChatClient>(Model, chat);
         var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("rental-terms-fixture");
+        await provider.MigrateAndSyncAsync("rental-terms-fixture");
 
         return new(provider, connection, clock, chat);
     }

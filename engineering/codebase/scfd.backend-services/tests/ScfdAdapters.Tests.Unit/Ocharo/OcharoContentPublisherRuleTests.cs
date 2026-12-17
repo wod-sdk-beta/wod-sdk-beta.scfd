@@ -1,14 +1,6 @@
 using AwesomeAssertions;
-using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
-using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
-using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
-using OcharoFashionFilter = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoFashionFilter;
 using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoContentSourceRegistry;
 
 namespace ScfdAdapters.Tests.Unit.Ocharo;
@@ -56,72 +48,49 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public async Task Setup_gives_every_source_it_creates_a_publisher_the_container_holds()
+    public void Every_registry_route_builds_a_source_spec_under_a_publisher_the_registry_holds()
     {
-        var registry = new FakeRegistrationBroker();
-        var registryData = OcharoContentSourceRegistry.Current;
-        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true,
-            contentPublisherIds: [.. registryData.Routes(includeInstagram: true, AllPublisherIds(registryData)).Select(route => route.ContentPublisher.Id).Distinct()]));
+        var registry = OcharoContentSourceRegistry.Current;
+        var publishers = registry.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
+        var routes = registry.Routes(includeInstagram: true, AllPublisherIds(registry)).ToArray();
 
-        var sources = Value(await registry.ListContentSourcesAsync());
-        var publishers = Value(await registry.ListContentPublishersAsync()).Select(publisher => publisher.Id).ToHashSet();
-
-        sources.Should().NotBeEmpty();
-        sources.Where(source => !publishers.Contains(source.ContentPublisherId)).Select(Describe)
-            .Should().BeEmpty("every source setup creates must be in a publisher; these are not");
+        routes.Should().NotBeEmpty();
+        routes.Select(route => OcharoContentSourceProvisioner.SpecOf(route)).Should().OnlyContain(spec => spec != null
+            && publishers.Contains(spec.ContentPublisherKey.Value), "every source a setup looks up belongs to a publisher of the registry");
     }
 
     [Fact]
-    public async Task Each_lone_instagram_profile_is_a_publisher_of_one_that_setup_declares_by_its_name()
+    public void Each_lone_instagram_profile_is_a_publisher_of_one_whose_source_spec_carries_its_name()
     {
-        var registry = new FakeRegistrationBroker();
-        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, contentPublisherIds: ["sandiq_uz", "zanmakon", "gorod24_tashkent"]));
+        var registry = OcharoContentSourceRegistry.Current;
+        var routes = registry.Routes(includeInstagram: true, new HashSet<string> { "sandiq_uz", "zanmakon", "gorod24_tashkent" }).ToArray();
+        var specs = routes.Select(route => OcharoContentSourceProvisioner.SpecOf(route)!).ToArray();
 
-        var publishers = Value(await registry.ListContentPublishersAsync());
-        var sources = Value(await registry.ListContentSourcesAsync());
-
-        publishers.Select(publisher => publisher.Name).Should().BeEquivalentTo("SANDIQ concept store", "ZANMAKON cultural hub", "Gorod 24 Tashkent");
-        sources.Select(source => (source.PlatformInstanceType, source.Url.AbsolutePath.Trim('/'), source.Name)).Should().BeEquivalentTo(
+        routes.Select(route => route.ContentPublisher.Name).Should().BeEquivalentTo("SANDIQ concept store", "ZANMAKON cultural hub", "Gorod 24 Tashkent");
+        specs.Select(spec => (spec.PlatformInstanceType, spec.Url.AbsolutePath.Trim('/'), spec.Name)).Should().BeEquivalentTo(
         [
             (PlatformInstanceType.Instagram, "sandiq_uz", "SANDIQ concept store"), (PlatformInstanceType.Instagram, "zanmakon", "ZANMAKON cultural hub"),
             (PlatformInstanceType.Instagram, "gorod24_tashkent", "Gorod 24 Tashkent"),
         ]);
-        sources.Should().OnlyContain(source => publishers.Any(publisher => publisher.Id == source.ContentPublisherId));
-        sources.Select(source => source.ContentPublisherId).Distinct().Should().HaveCount(3, "each profile is a publisher of its own");
+        specs.Select(spec => spec.ContentPublisherKey).Distinct().Should().HaveCount(3, "each profile is a publisher of its own");
     }
 
     [Fact]
-    public async Task A_publisher_with_a_planned_website_and_an_instagram_profile_sets_up_the_profile_in_its_publisher()
+    public void A_publisher_with_a_planned_website_and_an_instagram_profile_looks_up_the_profile_in_its_publisher()
     {
-        var registry = new FakeRegistrationBroker();
-        var publisher = OcharoContentSourceRegistry.Current.ContentPublishers.Single(item => item.Id == "cca_tashkent");
+        var registry = OcharoContentSourceRegistry.Current;
+        var publisher = registry.ContentPublishers.Single(item => item.Id == "cca_tashkent");
 
         publisher.Channels.Should().HaveCount(2);
         publisher.Channels.Single(channel => channel.Primary).Mode.Should().Be("planned", "no reader serves the website yet, so it sets up nothing");
         publisher.Channels.Single(channel => channel.Mode == "provider").Setup.Should().Be("selected");
-        var setup = Value(await Provisioner(registry).EnsureAsync(includeInstagram: true, contentPublisherIds: ["cca_tashkent"]));
 
-        var publishers = Value(await registry.ListContentPublishersAsync());
-        var sources = Value(await registry.ListContentSourcesAsync());
+        var route = registry.Routes(includeInstagram: true, new HashSet<string> { "cca_tashkent" }).Should().ContainSingle().Subject;
+        var spec = OcharoContentSourceProvisioner.SpecOf(route)!;
 
-        var declared = publishers.Should().ContainSingle().Subject;
-        declared.Name.Should().Be("CCA Tashkent");
-        var source = sources.Should().ContainSingle().Subject;
-        (source.PlatformInstanceType, source.Url.AbsolutePath.Trim('/'), source.Name).Should().Be((PlatformInstanceType.Instagram, "cca_tashkent", "CCA Tashkent Instagram"));
-        source.ContentPublisherId.Should().Be(declared.Id);
-    }
-
-    [Fact]
-    public async Task Setup_keys_a_publisher_by_its_registry_id_and_reuses_the_key_under_any_name()
-    {
-        var registry = new FakeRegistrationBroker();
-        var kept = Value(await registry.DeclareContentPublisherAsync(new() { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("afisha"), Name = "Our Afisha", Description = "Our event listings." }));
-
-        Value(await Provisioner(registry).EnsureAsync(contentPublisherIds: ["afisha", "caex"]));
-
-        var publishers = Value(await registry.ListContentPublishersAsync());
-        publishers.Select(publisher => publisher.Key).Should().BeEquivalentTo("afisha", "caex");
-        Value(await registry.ListContentSourcesAsync()).Should().Contain(source => source.ContentPublisherId == kept.Id);
+        publisher.Name.Should().Be("CCA Tashkent");
+        (spec.PlatformInstanceType, spec.Url.AbsolutePath.Trim('/'), spec.Name, spec.ContentPublisherKey.Value)
+            .Should().Be((PlatformInstanceType.Instagram, "cca_tashkent", "CCA Tashkent Instagram", "cca_tashkent"));
     }
 
     private static IReadOnlySet<string> AllPublisherIds(OcharoContentSourceRegistry registry) => registry.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
@@ -133,12 +102,4 @@ public sealed class OcharoContentPublisherRuleTests
             .Where(route => string.IsNullOrWhiteSpace(route.ContentPublisher.Name) || route.ContentPublisher.Name.Trim().Length > 200)
             .Select(route => $"{route.ContentPublisher.Id}/{route.Channel.Id} ({route.Channel.PipelineUrl})"),
     ];
-
-    private static string Describe(ContentSourceModel source) => $"{source.PlatformInstanceType}/{source.Url.AbsolutePath.Trim('/')}";
-
-    private static OcharoContentSourceProvisioner Provisioner(FakeRegistrationBroker registry) =>
-        new(registry, new FakeContentSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), registered: EverySource.Ocharo);
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 }

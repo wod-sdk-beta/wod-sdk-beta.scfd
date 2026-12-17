@@ -168,7 +168,7 @@ public sealed partial class ContentSourcesVerbTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        builder.Services.AddEveryRegisteredSource(builder.Configuration);
+        builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(EverySource.OcharoDefaultSpecs);
         var host = builder.Build();
         await host.ConfigureAsync();
 

@@ -1,0 +1,142 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+
+namespace ScfdAdapters.Tests.Integration.Setup;
+
+/// <summary>The rules of Ocharo setup over a real store: a lookup over synced sources, no declaration.</summary>
+[Collection(ContentSourceDeliveryCollection.Name)]
+public sealed class OcharoSetupRulesTests
+{
+    private const string Key = "afisha_website";
+    private static readonly string[] Declared = ["content_publishers", "content_sources", "content_source_categories"];
+
+    [Fact]
+    public async Task Setup_ShouldFailNamingTheKeyAndChangeNoRow_WhenThePackageIsNotLoaded()
+    {
+        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), NotLoaded);
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM scfd.content_sources WHERE key = '{Key}'")).Should().Be(0, "no sync stored the source");
+        var before = await SchemaSnapshot.TakeAsync(host.ConnectionString);
+
+        var result = await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync());
+
+        AssertNotAvailable(result);
+        (await SchemaSnapshot.TakeAsync(host.ConnectionString)).Should().Equal(before, "no table changed: tenant, pipeline, subscription, key and catalog included");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldFailNamingTheKeyAndChangeNoRow_WhenTheSourceIsStoredButThisHostDidNotLoadItsPackage()
+    {
+        string connectionString = await SetupHost.NewDatabaseAsync();
+        var clock = SetupHost.NewClock();
+        await using (await SetupHost.StartAsync(connectionString, clock, Loaded))
+        {
+        }
+
+        await using var host = await SetupHost.StartAsync(connectionString, clock, NotLoaded);
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM scfd.content_sources WHERE key = '{Key}'")).Should().Be(1, "an earlier boot stored the source");
+        var before = await SchemaSnapshot.TakeAsync(host.ConnectionString);
+
+        var result = await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync());
+
+        AssertNotAvailable(result);
+        (await SchemaSnapshot.TakeAsync(host.ConnectionString)).Should().Equal(before, "no table changed: tenant, pipeline, subscription, key and catalog included");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldWriteNoPublisherSourceOrCategoryRow_WhenItRunsTwiceWithTheClockMovedOn()
+    {
+        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
+        var first = Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
+        var before = await SchemaSnapshot.TakeAsync(host.ConnectionString, Declared);
+        before["content_sources"].Should().NotStartWith("0:", "the sync stored sources, so the comparison reads rows");
+
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        var second = Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
+
+        second.Should().BeEquivalentTo(first, "the second setup finds what the first made");
+        (await SchemaSnapshot.TakeAsync(host.ConnectionString, Declared)).Should().Equal(before, "no row of the three tables was written, whatever its columns say");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldNeverChangeIsRegistered_ForTheSourceItProvisionsOrAnotherStoredOne()
+    {
+        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
+        await host.ExecuteAsync("UPDATE scfd.content_sources SET is_registered = false WHERE key IN ('afisha_website', 'unrelated_a')");
+        await host.ExecuteAsync("UPDATE scfd.content_publishers SET is_registered = false WHERE key IN ('afisha', 'unrelated')");
+        const string Flags = """
+            SELECT (SELECT string_agg(key || '=' || is_registered, ',' ORDER BY key) FROM scfd.content_sources)
+                || '|' || (SELECT string_agg(key || '=' || is_registered, ',' ORDER BY key) FROM scfd.content_publishers)
+            """;
+        string before = await host.ScalarAsync<string>(Flags);
+
+        before.Should().Be("afisha_website=false,unrelated_a=false,unrelated_b=true|afisha=false,unrelated=false");
+        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(contentPublisherIds: ["afisha"])));
+
+        (await host.ScalarAsync<string>(Flags)).Should().Be(before, "setup registers nothing and unregisters nothing");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldChangeOnlyTheModelProcessingModeAndUpdatedAtOfThatSourcesSettings_WhenAModeIsGiven()
+    {
+        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
+        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
+        var settings = await host.SettingsOfAsync(Key);
+        var rest = await RestOfSettingsAsync(host);
+        var rows = await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources");
+        host.Clock.Advance(TimeSpan.FromHours(6));
+
+        var result = Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(modelProcessing: ModelProcessingModeType.Manual)));
+
+        var changed = await host.SettingsOfAsync(Key);
+        SchemaSnapshot.ChangedColumns(settings, changed).Should().Equal("model_processing_mode_type", "updated_at");
+        changed["model_processing_mode_type"]!.GetValue<string>().Should().NotBe(settings["model_processing_mode_type"]!.GetValue<string>());
+        DateTimeOffset.Parse(changed["updated_at"]!.GetValue<string>()).Should().Be(host.Clock.GetUtcNow(), "the change is stamped with the moved-on clock");
+        (await RestOfSettingsAsync(host)).Should().Be(rest, "no other source's settings row was written");
+        (await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources")).Should().Equal(rows, "the source and publisher rows stay as they were");
+        result.ContentSources.Should().NotBeEmpty();
+        Value(await host.RunAsync<IRegistrationBroker, Result<ContentSourceModel>>(registry => registry.GetContentSourceAsync(result.ContentSources[0].ContentSourceId)))
+            .ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(modelProcessing: ModelProcessingModeType.Manual)));
+
+        SchemaSnapshot.ChangedColumns(changed, await host.SettingsOfAsync(Key)).Should().BeEmpty("a mode the source already has is not written again");
+    }
+
+    private static void Loaded(IServiceCollection services)
+    {
+        services.AddOcharoEventContentSources().AddAfishaContentPackage();
+        SetupHost.AddUnrelatedPackage(services);
+    }
+
+    private static void NotLoaded(IServiceCollection services)
+    {
+        services.AddOcharoEventContentSources();
+        SetupHost.AddUnrelatedPackage(services);
+    }
+
+    private static Task<string> RestOfSettingsAsync(SetupHost host) => host.ScalarAsync<string>($"""
+        SELECT coalesce(md5(string_agg(t.xmin::text || t::text, E'\n' ORDER BY t::text)), '-') FROM scfd.content_source_settings t
+        JOIN scfd.content_sources s ON s.id = t.content_source_id WHERE s.key <> '{Key}'
+        """);
+
+    private static void AssertNotAvailable(Result<OcharoSetup> result)
+    {
+        var failure = result.Should().BeOfType<Result<OcharoSetup>.Failure>().Subject;
+
+        failure.Error.Type.Should().Be(AppErrorType.Conflict);
+        failure.Error.Message.Should().Contain($"'{Key}'").And.Contain("not loaded");
+    }
+
+    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
+        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
+}

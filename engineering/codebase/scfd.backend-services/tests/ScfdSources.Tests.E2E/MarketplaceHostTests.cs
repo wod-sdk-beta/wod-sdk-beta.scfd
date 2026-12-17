@@ -290,7 +290,6 @@ public sealed class MarketplaceHostTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        builder.Services.MakeDeclaredContentSourcesEligible();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         builder.Services.RemoveAll<IPageFetcher>();
         builder.Services.AddSingleton<IPageFetcher>(fetcher);

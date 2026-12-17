@@ -9,11 +9,13 @@ using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
@@ -44,7 +46,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     public async Task RealEstateSearch_ShouldUseSeparateRoutesAndKeepPagesInTheirListingCategory()
     {
         string database = (await PostgresServer.SharedAsync()).NewDatabase("estate_search");
-        await using var collector = ScfdApiFixture.CreateHost(database);
+        // The deployed packages would store sources of their own; the directory below must hold only the test's.
+        await using var collector = ScfdApiFixture.CreateHost(database, services: services => services.RemoveAll<ContentPackageDeclaration>());
         using var collectorClient = collector.CreateClient();
         collectorClient.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = collector.Services.CreateScope();
@@ -455,7 +458,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     {
         using var scope = fixture.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
-        var publisher = (await services.GetRequiredService<IContentPublisherDeclarations>().DeclareContentPublisherAsync(new ContentPublisherSpec
+        var publisher = (await ModuleSourceDeclarer.From(services).DeclareContentPublisherAsync(new ContentPublisherSpec
             { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("arts_publisher"), Name = "Arts publisher", Description = "Arts events." })).ValueOrThrow();
         var publisherKey = new OrganizationKey(publisher.Key);
         var first = await RegisterAsync(services, publisherKey);

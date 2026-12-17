@@ -112,7 +112,7 @@ public sealed class ContentPackageSyncVerbTests
     [Fact]
     public async Task MarketplaceSetup_ShouldRunStatusWithoutASync_AndRefuseAPublicHostBeforeIt()
     {
-        var sync = new FakeContentPackageSync();
+        var sync = new FakeContentPackageSync { RunsHostSync = true };
         await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
         await using var publicHost = await SyncGateHost.BuildAsync(sync, null, "public", null, null);
         (await RunAsync(MarketplaceSetupVerb.RunAsync, host, "setup --profile haven")).Exit.Should().Be(0);
@@ -145,7 +145,7 @@ public sealed class ContentPackageSyncVerbTests
     [Fact]
     public async Task MarketplaceSetup_ShouldProvisionAfterASuccessfulSync()
     {
-        var sync = new FakeContentPackageSync();
+        var sync = new FakeContentPackageSync { RunsHostSync = true };
         await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
 
         var result = await RunAsync(MarketplaceSetupVerb.RunAsync, host, "setup --profile haven");
@@ -177,7 +177,7 @@ public sealed class ContentPackageSyncVerbTests
     [Fact]
     public async Task OcharoSetup_ShouldRunStatusWithoutASync_AndRefuseAPublicHostBeforeIt()
     {
-        var sync = new FakeContentPackageSync();
+        var sync = new FakeContentPackageSync { RunsHostSync = true };
         await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
         await using var publicHost = await SyncGateHost.BuildAsync(sync, null, "public", null, null);
         (await RunAsync(OcharoSetupVerb.RunAsync, host, "setup --publisher afisha")).Exit.Should().Be(0);
@@ -212,7 +212,7 @@ public sealed class ContentPackageSyncVerbTests
     [Fact]
     public async Task OcharoSetup_ShouldProvisionAfterASuccessfulSync()
     {
-        var sync = new FakeContentPackageSync();
+        var sync = new FakeContentPackageSync { RunsHostSync = true };
         await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
 
         var result = await RunAsync(OcharoSetupVerb.RunAsync, host, "setup --publisher afisha");

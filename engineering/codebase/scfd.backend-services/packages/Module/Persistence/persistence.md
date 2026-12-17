@@ -59,13 +59,20 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 ## Content repositories
 
 `ScfdModuleServiceCollectionExtensions.AddScfd` wires each feature's repository and validator to
-`ScfdDbContext`. The EF configurations live in `Persistence/Configurations`. The shared implementation
-is [`PostgresContentRepository<TEntity>`](Repositories/PostgresContentRepository.cs).
+`ScfdDbContext`. The EF configurations live in `Persistence/Configurations`. The shared read implementation is
+[`PostgresContentRepository<TEntity>`](Repositories/PostgresContentRepository.cs). The publisher, source and category
+repositories add [`PostgresContentUpsertRepository`](Repositories/PostgresContentUpsertRepository.cs); the settings
+repository keeps its own create and update.
 
-- Pass detached proposals and refer to related rows by foreign key. The repository saves changes immediately.
-  Finish unrelated tracked changes first. The caller owns the transaction for a multi-repository operation.
-- Validation checks the entire batch before applying changes. Invalid rows, repeated IDs, missing update
-  targets and identity changes fail validation. Updates copy only the fields the repository permits.
+- The publisher, source and category repositories write only through `UpsertRangeAsync`, which the
+  [startup sync](../ContentPackages/content-packages.md) alone calls. One call is one `NpgsqlBatch`: a conditional
+  `INSERT .. ON CONFLICT`, then a readback of every written key. It joins the caller's transaction, else opens its own.
+- Pass detached proposals and refer to related rows by foreign key. Finish unrelated tracked changes first; a
+  tracked row with a key of the range throws `InvalidOperationException`. The caller owns the transaction for a
+  multi-repository operation.
+- Validation checks the entire range before any write. An invalid, repeated or unmapped input and an identity
+  change fail it, each as an indexed failure. Each outcome is `Inserted`, `Updated` or `Unchanged`; an update copies
+  only the fields the repository permits, and an `Unchanged` row keeps its audit times.
 - A read returns detached rows. Source lists by publisher and category lists by source sort by creation time
   then ID. Registration changes preserve row IDs. The publisher, source and category repositories expose no delete.
 - [Repository conformance](../../../tests/Scfd.Tests.Integration/Repositories/ContentRepositoryConformance.cs)

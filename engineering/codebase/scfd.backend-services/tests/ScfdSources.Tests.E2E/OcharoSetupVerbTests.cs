@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -82,11 +83,15 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Selected_Instagram_publishers_switch_between_hourly_collection_and_manual_tests()
     {
-        await using var host = await StartAsync();
-        var original = await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules", "--selector"]);
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using (var deployed = await StartAsync(database, []))
+        {
+            var original = await Run(deployed.Services, ["setup", "--publisher", "afisha", "--schedules", "--selector"]);
 
-        original.Exit.Should().Be(0, original.Error);
+            original.Exit.Should().Be(0, original.Error);
+        }
 
+        await using var host = await StartAsync(database, EverySource.OcharoSpecsOf("afisha", "art_time"));
         var hourly = await Run(host.Services,
             ["setup", "--publisher", "afisha", "--publisher", "art_time", "--instagram-hourly", "--selector"]);
 
@@ -274,7 +279,7 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Setup_WithSelector_ShouldCreateOneSubscription_AndReuseIt()
     {
-        await using var host = await StartAsync();
+        await using var host = await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecsOf(SelectorPublishers));
 
         var first = await Run(host.Services, SelectorSetup());
         var again = await Run(host.Services, SelectorSetup());
@@ -368,25 +373,27 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_WithSelector_ShouldBindEachProvisionedPublisher_AndSkipTheOnesTheFileListsButSetupSkipped()
+    public async Task Setup_WithSelector_ShouldBindEachLoadedPublisher_AndSkipTheOnesTheFileListsButNoPackageLoads()
     {
-        await using var host = await StartAsync();
+        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var deployed = await StartAsync(database, []);
 
-        var first = await Run(host.Services, ["setup", "--publisher", "afisha", "--selector"]);
+        var first = await Run(deployed.Services, ["setup", "--publisher", "afisha", "--selector"]);
 
         first.Exit.Should().Be(0, first.Error);
         Last(first.Output).GetProperty("selectorVersion").GetInt32().Should().Be(1);
 
-        var stored = Assert.Single(await SelectorSubscriptionsAsync(host));
+        var stored = Assert.Single(await SelectorSubscriptionsAsync(deployed));
 
         stored.Selector!.ContentSources.Include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("afisha");
 
-        var more = await Run(host.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
+        await using var grown = await StartAsync(database, EverySource.OcharoSpecsOf("anons", "caex"));
+        var more = await Run(grown.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
 
         more.Exit.Should().Be(0, more.Error);
         Last(more.Output).GetProperty("selectorVersion").GetInt32().Should().Be(2);
 
-        var include = Assert.Single(await SelectorSubscriptionsAsync(host)).Selector!.ContentSources.Include;
+        var include = Assert.Single(await SelectorSubscriptionsAsync(grown)).Selector!.ContentSources.Include;
 
         include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("afisha", "anons", "caex");
         include.Single(reference => reference.Context["contentPublisher"] == "caex").Context["defaultKind"].Should().Be("exhibition");
@@ -452,7 +459,6 @@ public sealed class OcharoSetupVerbTests
                 });
                 builder.Configure();
                 builder.Services.AddFakeFiles();
-                builder.Services.MakeDeclaredContentSourcesEligible();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -465,7 +471,11 @@ public sealed class OcharoSetupVerbTests
         output.ToString().Should().BeEmpty();
     }
 
-    private static async Task<WebApplication> StartAsync()
+    private static async Task<WebApplication> StartAsync() =>
+        await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecs);
+
+    /// <summary>Starts a host over a database that loads the deployed packages and those of the given sources.</summary>
+    private static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -474,7 +484,7 @@ public sealed class OcharoSetupVerbTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = "hv_OcharoSetupVerbTestOperator00000",
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -483,8 +493,7 @@ public sealed class OcharoSetupVerbTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        builder.Services.MakeDeclaredContentSourcesEligible();
-        builder.Services.AddEveryRegisteredSource(builder.Configuration);
+        builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(packages);
         var host = builder.Build();
         await host.ConfigureAsync();
 

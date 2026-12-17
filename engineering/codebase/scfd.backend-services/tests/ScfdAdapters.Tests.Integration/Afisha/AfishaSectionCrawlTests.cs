@@ -19,6 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Afisha;
@@ -37,15 +38,14 @@ public sealed class AfishaSectionCrawlTests
         string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
-        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventContentSources();
+        services.AddOcharoEventContentSources().AddAfishaContentPackage();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("afisha-section-replay");
+        await provider.MigrateAndSyncAsync("afisha-section-replay");
         await using var scope = provider.CreateAsyncScope();
         OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
         OcharoContentSourceRegistration route = setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz");
@@ -173,15 +173,14 @@ public sealed class AfishaSectionCrawlTests
         string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging().AddSingleton(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
-        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventContentSources();
+        services.AddOcharoEventContentSources().AddAfishaContentPackage();
         services.AddSingleton<IPageFetcher>(fetcher);
         ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("afisha-section-replay");
+        await provider.MigrateAndSyncAsync("afisha-section-replay");
 
         return provider;
     }

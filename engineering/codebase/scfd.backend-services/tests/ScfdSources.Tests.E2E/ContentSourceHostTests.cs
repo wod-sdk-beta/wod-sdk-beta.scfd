@@ -102,7 +102,7 @@ public sealed class ContentSourceHostTests
             ConfigureServicesHook = services =>
             {
                 services.AddFakeFiles();
-                services.AddEveryRegisteredSource();
+                services.AddEveryRegisteredSourceWithoutPackages().AddSourcePackages(EverySource.OcharoDefaultSpecs);
             },
         };
         using HttpClient anonymous = host.CreateClient();

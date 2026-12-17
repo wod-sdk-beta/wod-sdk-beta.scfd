@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
@@ -6,6 +7,7 @@ using Scfd.Tests.Conformance.Skipping;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using Scfd.Api;
 using WoD.Sdk.Beta.Be.Scfd.Client;
@@ -48,7 +50,12 @@ public sealed class PostClientFixture : IAsyncLifetime
                     ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
-                ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
+                ConfigureServicesHook = services =>
+                {
+                    services.AddFakeFiles();
+                    // The startup sync would store the OLX and Afisha sources, which the source directory case does not expect.
+                    services.RemoveAll<ContentPackageDeclaration>();
+                },
             };
             var server = host.Server;
             services.AddScfdClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });

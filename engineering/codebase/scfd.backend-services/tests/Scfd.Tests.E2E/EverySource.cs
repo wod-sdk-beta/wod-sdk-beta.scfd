@@ -1,6 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
@@ -24,7 +29,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Registers the sources the deployed host leaves out.</summary>
+/// <summary>Registers the sources the deployed host leaves out, with a package for each marketplace site.</summary>
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
@@ -34,7 +39,10 @@ internal static class EverySource
     private static readonly MarketplaceRegisteredSites Marketplace = new(
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).ToHashSet(StringComparer.Ordinal));
 
-    /// <summary>Adds every reader the host leaves out, Instagram and every source's registered sets.</summary>
+    private static readonly ContentSourceSpec[] MarketplaceSpecs = [.. MarketplaceProfiles.All
+        .SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct().Select(SpecOf)];
+
+    /// <summary>Adds the readers the host leaves out, Instagram, the registered sets and each site's package.</summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configuration">The host's configuration that Instagram's settings come from, or none.</param>
     internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null)
@@ -60,6 +68,31 @@ internal static class EverySource
         services.AddSingleton(Ocharo);
         services.AddSingleton(Marketplace);
 
-        return services;
+        return services.AddMarketplacePackages();
     }
+
+    /// <summary>Loads a package for each marketplace site the host's own packages do not already declare.</summary>
+    /// <param name="services">The host's services, after its own packages were added.</param>
+    private static IServiceCollection AddMarketplacePackages(this IServiceCollection services)
+    {
+        ContentPackageDeclaration[] loaded = [.. services.Where(item => item.ServiceType == typeof(ContentPackageDeclaration))
+            .Select(item => (ContentPackageDeclaration)item.ImplementationInstance!)];
+        var sources = loaded.SelectMany(package => package.ContentSources).Select(spec => spec.Key).ToHashSet();
+        var publishers = loaded.SelectMany(package => package.ContentPublishers).Select(spec => spec.Key).ToHashSet();
+
+        return services.AddTestContentPackages(MarketplaceSpecs
+            .Where(spec => !sources.Contains(spec.Key) && !publishers.Contains(spec.ContentPublisherKey)));
+    }
+
+    /// <summary>Builds a site's source spec as the marketplace provisioner does.</summary>
+    /// <param name="site">The marketplace site.</param>
+    private static ContentSourceSpec SpecOf(MarketplaceSite site) => new()
+    {
+        Key = new ContentSourceKey($"{site.Key}_{site.SourceKeySuffix}"),
+        ContentPublisherKey = new OrganizationKey(site.Key),
+        Name = site.Name,
+        PlatformInstanceType = PlatformInstanceType.Other,
+        Url = new Uri(site.IsImportOnly ? $"https://{site.Host}{ContentSourceImportConstants.Path}" : $"https://{site.Host}/"),
+        ReadMethod = site.ReadMethod,
+    };
 }

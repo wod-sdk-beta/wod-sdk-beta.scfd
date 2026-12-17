@@ -52,7 +52,7 @@ public sealed class ContentSourceCatalogTests
     public async Task OcharoSetup_ShouldSkipAnOffEntryWhenItNamesNoPublisher_AndTurnItOnWhenItNamesIt()
     {
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
-        var provisioner = Provisioner(records);
+        var provisioner = await ProvisionerAsync(records);
 
         var bulk = Value(await provisioner.EnsureAsync());
 
@@ -72,7 +72,7 @@ public sealed class ContentSourceCatalogTests
     public async Task OcharoSetup_ShouldTurnOnTheRegisteredEntryOnly_AndRefuseAPublisherThatIsNotRegistered()
     {
         var records = new FakeRecords();
-        var provisioner = Provisioner(records);
+        var provisioner = await ProvisionerAsync(records);
 
         var bulk = Value(await provisioner.EnsureAsync(includeInstagram: true));
 
@@ -93,7 +93,7 @@ public sealed class ContentSourceCatalogTests
     {
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
 
-        var setup = Value(await Provisioner(records).EnsureAsync(contentPublisherIds: ["afisha"], recordCatalog: false));
+        var setup = Value(await (await ProvisionerAsync(records)).EnsureAsync(contentPublisherIds: ["afisha"], recordCatalog: false));
 
         records.SetUps.Should().BeEmpty("the catalog's own set-up stamps and records after every step succeeded");
         setup.ContentSources.Should().NotBeEmpty();
@@ -103,7 +103,7 @@ public sealed class ContentSourceCatalogTests
     public async Task MarketplaceSetup_ShouldSkipAnOffSiteForAProfile_AndSetUpOnlyTheNamedSiteForAnEntry()
     {
         var records = new FakeRecords { Off = { "marketplace.olx_uz" } };
-        var provisioner = MarketplaceProvisioner(records);
+        var provisioner = await MarketplaceProvisionerAsync(records);
 
         var bulk = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
@@ -123,7 +123,7 @@ public sealed class ContentSourceCatalogTests
     public async Task MarketplaceSetup_ShouldSetUpTheRegisteredSiteOnly_AndRefuseASiteThatIsNotRegistered()
     {
         var records = new FakeRecords();
-        var provisioner = MarketplaceProvisioner(records);
+        var provisioner = await MarketplaceProvisionerAsync(records);
 
         var bulk = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
@@ -141,27 +141,41 @@ public sealed class ContentSourceCatalogTests
         var registry = new FakeRegistrationBroker();
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
 
-        var setup = Value(await new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), delivery).EnsureAsync());
+        var setup = Value(await (await SyncedSources.OcharoAsync(registry, delivery)).EnsureAsync());
 
         setup.Skipped.Should().BeEmpty();
         setup.ContentSources.Should().HaveCount(2).And.OnlyContain(row => row.ContentPublisherId == "afisha");
     }
 
-    private static OcharoContentSourceCatalog Ocharo() => new(new FakeRegistrationBroker(), Provisioner(new FakeRecords()));
-
-    private static MarketplaceContentSourceCatalog Marketplace() => new(new FakeRegistrationBroker(), MarketplaceProvisioner(new FakeRecords()));
-
-    private static OcharoContentSourceProvisioner Provisioner(FakeRecords records)
+    private static OcharoContentSourceCatalog Ocharo()
     {
         var registry = new FakeRegistrationBroker();
-        return new OcharoContentSourceProvisioner(registry, new FakeContentSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]), records);
+        return new(registry, new SyncedSources(registry).Ocharo(Delivery(registry), new FakeRecords()));
     }
 
-    private static MarketplaceProvisioner MarketplaceProvisioner(FakeRecords records)
+    private static MarketplaceContentSourceCatalog Marketplace()
     {
         var registry = new FakeRegistrationBroker();
-        return new MarketplaceProvisioner(registry, new FakeContentSourceDeclarations(registry), new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]), records);
+        return new(registry, new SyncedSources(registry).Marketplace(MarketplaceDelivery(registry), new FakeRecords()));
     }
+
+    private static Task<OcharoContentSourceProvisioner> ProvisionerAsync(FakeRecords records)
+    {
+        var registry = new FakeRegistrationBroker();
+        return SyncedSources.OcharoAsync(registry, Delivery(registry), records);
+    }
+
+    private static Task<MarketplaceProvisioner> MarketplaceProvisionerAsync(FakeRecords records)
+    {
+        var registry = new FakeRegistrationBroker();
+        return SyncedSources.MarketplaceAsync(registry, MarketplaceDelivery(registry), records);
+    }
+
+    private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry) =>
+        new(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+
+    private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
+        new(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

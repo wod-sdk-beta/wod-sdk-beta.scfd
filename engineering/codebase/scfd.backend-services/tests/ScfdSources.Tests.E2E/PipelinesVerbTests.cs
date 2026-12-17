@@ -1318,7 +1318,6 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
                 });
                 builder.Configure();
                 builder.Services.AddFakeFiles();
-                builder.Services.MakeDeclaredContentSourcesEligible();
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
             verbs => verbs.AddHostVerb(PipelinesVerb.Name, (services, verb, ct) =>
@@ -1467,7 +1466,6 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        builder.Services.MakeDeclaredContentSourcesEligible();
         var host = builder.Build();
         await host.ConfigureAsync();
 

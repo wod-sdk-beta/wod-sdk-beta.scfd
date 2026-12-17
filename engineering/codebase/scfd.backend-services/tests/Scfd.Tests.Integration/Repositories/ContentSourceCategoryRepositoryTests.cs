@@ -1,11 +1,9 @@
 using AwesomeAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -13,11 +11,15 @@ using Category = WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities.Co
 
 namespace Scfd.Tests.Integration.Repositories;
 
-/// <summary>The content source category repository over the module's store: reads by source, validated batches.</summary>
+using RangeResult = Result<
+    IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
+    IReadOnlyList<RangeWriteFailureModel>>;
+
+/// <summary>The content source category repository over the module's store: reads by source, range upserts.</summary>
 public sealed class ContentSourceCategoryRepositoryTests
 {
     [Fact]
-    public Task CreateRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
+    public Task UpsertRangeAsync_ShouldRejectTheWholeBatchAndAllowRetryInTheSameScope() =>
         WithRowsAsync(ContentRepositoryConformance.RejectInvalidRangeAsync);
 
     [Fact]
@@ -36,39 +38,39 @@ public sealed class ContentSourceCategoryRepositoryTests
     }
 
     [Fact]
-    public async Task UpdateRangeAsync_ShouldRejectMemberReassignmentDuplicatesAndMissingRowsBeforeAnyChange()
+    public async Task UpsertRangeAsync_ShouldRejectReassignmentsDuplicatesAndUnknownSourcesBeforeAnyChange()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await using var scope = host.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
-        repository.Should().NotBeAssignableTo<IUpdateRepository<ContentSourceCategoryEntity>>();
-        var first = new Category(source, RepositoryCategoryType.Concerts);
-        var second = new Category(source, RepositoryCategoryType.Theatre);
-        (await repository.CreateAsync(first)).IsSuccess.Should().BeTrue();
-        (await repository.UpdateRangeAsync([second with { Id = first.Id }])).Should().BeOfType<Result.Failure>();
-        (await repository.CreateAsync(second)).IsSuccess.Should().BeTrue();
+        ContentSourceCategoryEntity first = new Category(source, RepositoryCategoryType.Concerts);
+        ContentSourceCategoryEntity second = new Category(source, RepositoryCategoryType.Theatre);
+        (await Upsert(host, [first])).Outcomes().Should().Equal((UpsertActionType.Inserted, first.Id));
+
+        var reuse = () => Upsert(host, [second with { Id = first.Id }]);
+        (await reuse.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("pk_content_source_categories");
+        (await Upsert(host, [second])).Outcomes().Should().Equal((UpsertActionType.Inserted, second.Id));
 
         var move = first with { Route = "/moved/" };
-        foreach (var invalid in new[]
-        {
-            first with { Route = "/duplicate/" },
-            second with { Id = Guid.NewGuid() },
-            second with { ContentSourceId = Guid.NewGuid() },
-            second with { ContentSourceKey = new("another") },
-            second with { Route = "bad" },
-        })
-            (await repository.UpdateRangeAsync([move, invalid])).Should().BeOfType<Result.Failure>()
-                .Which.Error.Should().BeOfType<ValidationError>();
+        (ContentSourceCategoryEntity Invalid, (RangeWriteFailureType, int?)[] Positions)[] refusals =
+        [
+            (first with { Route = "/duplicate/" }, [(RangeWriteFailureType.Validation, 0), (RangeWriteFailureType.Validation, 1)]),
+            (second with { ContentSourceId = Guid.NewGuid() }, [(RangeWriteFailureType.Write, 1)]),
+            (second with { ContentSourceKey = new("another") }, [(RangeWriteFailureType.Validation, 1)]),
+            (second with { Route = "bad" }, [(RangeWriteFailureType.Validation, 1)]),
+        ];
+        foreach (var (invalid, positions) in refusals)
+            (await Upsert(host, [move, invalid])).Causes().Positions().Should().Equal(positions);
 
-        (await repository.UpdateRangeAsync([second with { Route = "/changed/" }])).IsSuccess.Should().BeTrue();
-        var stored = (await repository.GetByIdAsync(first.Id)).Should().BeOfType<Category>().Subject;
+        (await Upsert(host, [second with { Id = Guid.NewGuid() }])).Outcomes().Should().Equal((UpsertActionType.Unchanged, second.Id));
+        (await Upsert(host, [second with { Route = "/changed/" }])).Outcomes().Should().Equal((UpsertActionType.Updated, second.Id));
+        var stored = (await host.RunAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity?>(r => r.GetByIdAsync(first.Id)))
+            .Should().BeOfType<Category>().Subject;
         stored.External.Should().Be(RepositoryCategoryType.Concerts);
         stored.Route.Should().Be("/concerts/");
     }
 
     [Fact]
-    public async Task UpdateRangeAsync_ShouldSwapRoutesWithoutChangingMembersOrCreationOrder()
+    public async Task UpsertRangeAsync_ShouldSwapRoutesWithoutChangingMembersOrCreationOrder()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
@@ -76,13 +78,13 @@ public sealed class ContentSourceCategoryRepositoryTests
         var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
         var first = new Category(source, RepositoryCategoryType.Concerts) { Id = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff") };
         var second = new Category(source, RepositoryCategoryType.Theatre);
-        (await repository.CreateAsync(first)).IsSuccess.Should().BeTrue();
+        (await repository.UpsertRangeAsync([first])).Outcomes().Should().ContainSingle();
         ((FakeTimeProvider)scope.ServiceProvider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromHours(1));
-        (await repository.CreateAsync(second)).IsSuccess.Should().BeTrue();
+        (await repository.UpsertRangeAsync([second])).Outcomes().Should().ContainSingle();
 
-        var swap = await repository.UpdateRangeAsync([first with { Route = second.Route }, second with { Route = first.Route }]);
+        var swap = await repository.UpsertRangeAsync([first with { Route = second.Route }, second with { Route = first.Route }]);
 
-        swap.IsSuccess.Should().BeTrue();
+        swap.Outcomes().Should().Equal((UpsertActionType.Updated, first.Id), (UpsertActionType.Updated, second.Id));
         (await repository.GetBySourceIdAsync(source.Id)).Cast<Category>().Select(row => (row.Id, row.External, row.Route))
             .Should().Equal((first.Id, first.External, "/theatre/"), (second.Id, second.External, "/concerts/"));
     }
@@ -96,12 +98,13 @@ public sealed class ContentSourceCategoryRepositoryTests
         var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
         var first = new Category(source, RepositoryCategoryType.Concerts) { Route = "/theatre/" };
         var second = new Category(source, RepositoryCategoryType.Theatre);
-        (await repository.CreateAsync(first)).IsSuccess.Should().BeTrue();
+        (await repository.UpsertRangeAsync([first])).Outcomes().Should().ContainSingle();
 
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        (await repository.CreateRangeAsync([second])).IsSuccess.Should().BeTrue();
-        (await repository.UpdateRangeAsync([first with { Route = "/concerts/" }])).IsSuccess.Should().BeTrue();
+        (await repository.UpsertRangeAsync([second])).Outcomes().Should().Equal((UpsertActionType.Inserted, second.Id));
+        (await repository.UpsertRangeAsync([first with { Route = "/concerts/" }])).Outcomes()
+            .Should().Equal((UpsertActionType.Updated, first.Id));
         await transaction.CommitAsync();
 
         (await repository.GetByIdAsync(first.Id))!.Route.Should().Be("/concerts/");
@@ -109,27 +112,7 @@ public sealed class ContentSourceCategoryRepositoryTests
     }
 
     [Fact]
-    public async Task Transaction_ShouldRejectDuplicateFinalRoutesAndKeepOriginalRows()
-    {
-        await using var host = await RepositoryHost.StartAsync();
-        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await using var scope = host.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
-        var first = new Category(source, RepositoryCategoryType.Concerts);
-        var second = new Category(source, RepositoryCategoryType.Theatre);
-        (await repository.CreateRangeAsync([first, second])).IsSuccess.Should().BeTrue();
-        var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        (await repository.UpdateRangeAsync([first with { Route = second.Route }])).IsSuccess.Should().BeTrue();
-
-        var commit = async () => await transaction.CommitAsync();
-        (await commit.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("ux_content_source_categories_source_route");
-        (await host.RunAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity?>(r => r.GetByIdAsync(first.Id)))!
-            .Route.Should().Be("/concerts/");
-    }
-
-    [Fact]
-    public async Task GetBySourceIdAsync_ShouldReadTheCreatedCategoriesAsTheirClosedType()
+    public async Task GetBySourceIdAsync_ShouldReadTheUpsertedCategoriesAsTheirClosedType()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
@@ -137,55 +120,54 @@ public sealed class ContentSourceCategoryRepositoryTests
             [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
              new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)];
 
-        var created = await host.RunAsync<IContentSourceCategoryRepository, Result>(repository => repository.CreateRangeAsync(categories));
+        var written = await Upsert(host, categories);
         var read = await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(repository => repository.GetBySourceIdAsync(source.Id));
 
-        created.Should().BeOfType<Result.Success>();
+        written.Outcomes().Should().OnlyContain(item => item.Action == UpsertActionType.Inserted);
         read.OfType<ContentSourceCategoryEntity<RepositoryCategoryType>>().Select(category => (category.External, category.Route))
             .Should().BeEquivalentTo([(RepositoryCategoryType.Concerts, "/concerts/"), (RepositoryCategoryType.Theatre, "/theatre/")]);
     }
 
     [Fact]
-    public async Task UpdateRangeAsync_ShouldWriteEveryCategory()
+    public async Task UpsertRangeAsync_ShouldWriteEveryCategory()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await host.RunAsync<IContentSourceCategoryRepository, Result>(repository => repository.CreateRangeAsync(
+        (await Upsert(host,
             [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
-             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)]));
+             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
 
-        var result = await host.RunAsync<IContentSourceCategoryRepository, Result>(async repository =>
+        var result = await host.RunAsync<IContentSourceCategoryRepository, RangeResult>(async repository =>
         {
             var stored = await repository.GetBySourceIdAsync(source.Id);
-            foreach (var category in stored)
-                category.Route = $"/moved{category.Route}";
-            return await repository.UpdateRangeAsync(stored);
+            return await repository.UpsertRangeAsync([.. stored.Select(category => category with { Route = $"/moved{category.Route}" })]);
         });
 
-        result.Should().BeOfType<Result.Success>();
+        result.Outcomes().Should().OnlyContain(item => item.Action == UpsertActionType.Updated);
         (await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(repository => repository.GetBySourceIdAsync(source.Id)))
             .Select(category => category.Route).Should().BeEquivalentTo(["/moved/concerts/", "/moved/theatre/"]);
     }
 
     [Fact]
-    public async Task UpdateRangeAsync_ShouldWriteNothing_WhenOneCategoryIsInvalid()
+    public async Task UpsertRangeAsync_ShouldWriteNothing_WhenOneCategoryIsInvalid()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        await host.RunAsync<IContentSourceCategoryRepository, Result>(repository => repository.CreateRangeAsync(
+        (await Upsert(host,
             [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
-             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)]));
+             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
 
-        var result = await host.RunAsync<IContentSourceCategoryRepository, Result>(async repository =>
+        var result = await host.RunAsync<IContentSourceCategoryRepository, RangeResult>(async repository =>
         {
             var stored = await repository.GetBySourceIdAsync(source.Id);
-            stored[0].Route = "/moved/concerts/";
-            stored[1].Route = "";
-            return await repository.UpdateRangeAsync(stored);
+            return await repository.UpsertRangeAsync([stored[0] with { Route = "/moved/concerts/" }, stored[1] with { Route = "" }]);
         });
 
-        result.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>();
+        result.Causes().Positions().Should().Equal((RangeWriteFailureType.Validation, 1));
         (await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(repository => repository.GetBySourceIdAsync(source.Id)))
             .Select(category => category.Route).Should().BeEquivalentTo(["/concerts/", "/theatre/"]);
     }
+
+    private static Task<RangeResult> Upsert(RepositoryHost host, IReadOnlyList<ContentSourceCategoryEntity> range) =>
+        host.UpsertAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity>(range);
 }

@@ -57,7 +57,7 @@ public sealed class ContentPackageSyncFailureTests
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         await host.SyncedAsync();
         var other = RepositoryRows.Publisher("other_publisher");
-        (await host.RunAsync<IContentPublisherRepository, Result<ContentPublisherEntity>>(publishers => publishers.CreateAsync(other))).IsSuccess.Should().BeTrue();
+        await host.StorePublisherAsync(other);
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "UPDATE scfd.content_sources SET content_publisher_id = @id, content_publisher_key = @key WHERE key = @source",
             ("id", other.Id), ("key", other.Key.Value), ("source", OlxConstants.SourceKey));

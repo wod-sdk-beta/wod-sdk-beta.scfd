@@ -5,24 +5,28 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../ContentPublishers/content-publishers.md) |
-| `IContentSourceDeclarations` (internal; adds `DeclareContentSourceAsync` to `IContentPublisherDeclarations`), the same class | the same tables, for code inside the host; each declaration names a publisher declared in code, and a breach fails the provisioner's setup naming the source key and the rule |
+| `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../ContentPublishers/content-publishers.md), for reads |
 
-- A source's pause and model mode are set by its declaration; declaring a held key again overwrites both, only for the publisher that filed it (another publisher gets `ContentSourceExists`; an unavailable or retired
-  source keeps its state) and no route updates them. A source row no declaration owns keeps what it holds.
+- A source's pause and model mode are not set here: the startup sync seeds a new source's settings with the configured default
+  mode, and an operator's mode change is `IContentSourceModeService`'s (below). A source row no loaded package names keeps
+  what it holds.
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
-  publishers come only from code in the host (the Ocharo and marketplace provisioners) through `IContentSourceDeclarations`,
-  and every declaration names a publisher declared in code; one that names none is refused. A source package's own tests check
-  its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and `ContentSourceRegistrationChecks`), so run
-  time keeps only the database-state rules: the publisher exists, the key and address are not held and the retention class is
-  seeded; the processing mode is checked in the package tests.
+  publishers come only from the [startup sync](../ContentPackages/content-packages.md) of the content packages the host loads,
+  through the repositories' `UpsertRangeAsync`; the Ocharo and marketplace provisioners look the stored source up by key among
+  the sources the host's last sync accepted (`EligibleContentSources`) and answer `Conflict` for one that is not. A source package's
+  own tests check its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and
+  `ContentSourceRegistrationChecks`), so the database-state rules are the sync's: the publisher is stored, the key and address are not held
+  and the retention class is seeded.
+- `IContentSourceModeService` (internal, `Sources/Services`) updates only a source's model processing mode and `updated_at`
+  under the scheduler lock, in one transaction; setup calls it when `modelProcessing` is asked, and a source without settings
+  answers `NotFound`.
 
-- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.content_source_settings`, `scfd.pipelines`, `scfd.schedules`
-  (migration `001-baseline`) and `scfd.content_publishers` (`006-source-groups`, renamed by `088`). Reads only: the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
+- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules`
+  (migration `001-baseline`). Reads only: `scfd.content_source_settings`, `scfd.content_publishers` (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
-  cadence edit cannot race a frozen run; declaring a held source takes it too, so a pause cannot race a new run.
+  cadence edit cannot race a frozen run; the startup sync and the mode change take it too.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources.
@@ -33,9 +37,9 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 
 - `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
   normalized and the registry stores the declared one.
-- Declaration gate: `publisher-naming` is held where the broker resolves the specification's publisher key
-  (`PublisherNotDeclared`). `ContentSourceRegistrationChecks` (package tests) checks the processing mode; the retention class is left to the store's retention policies: the
-  declaration path refuses an unseeded class when it writes the row.
+- Source gate: `ContentSourceRegistrationChecks` (package tests) checks the processing mode and the robots and capability
+  policies; the publisher is held by the source range (`PublisherNotStored`), and the retention class is left to the store's
+  retention policies: the sync fails when it seeds an unseeded class.
 - Pipeline rules: `ValidatePipeline` checks the display name, `ValidateSchedules`, `ValidateStepOverrides` and
   `ValidateLimits`; a schedule's first slot is computed from `now`, the system clock when null, and a disabled row is
   checked as if enabled. `ValidateSchedules` checks schedulable kinds, one row per kind, the spec each mode needs, a

@@ -29,32 +29,31 @@
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update.
-- No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): code declares every
-  source. The Module-internal `IContentSourceDeclarations.DeclareContentSourceAsync(ContentSourceRegistration)` (the Ocharo and
-  marketplace provisioners call it) files the source under the code-declared publisher it names (`ContentSourceRegistration.Spec`'s `ContentPublisherKey`,
-  required): `Validation` when none is named, `NotFound` when that publisher is not declared, `Conflict` on a taken key or a taken type and URL, and
-  the key, URL, read method, retention class and capability policy checks of the old registration still apply. A content source names no check policy (decided 2026-12-09).
-  Tests seed through the Testing package's `IContentSourceDeclarer` (below).
+- No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): only the startup sync
+  writes publishers, sources and categories, from the content packages the host loads, through the repositories'
+  `UpsertRangeAsync`. A source spec's `ContentPublisherKey` is required and the sync stores the source only under the
+  publisher its package stored in the same sync (`PublisherNotStored` otherwise); a changed publisher, platform or URL on a stored key
+  and an address another key holds fail the whole sync (`Conflict`). A content source names no check policy (decided 2026-12-09).
+  Setup verbs and routes look the stored source up by key among the sources the host's last sync accepted. Tests seed
+  through the Testing package's `IContentSourceDeclarer` (below).
 - `ContentSourceModel` carries the source's `key`, `name` (required), `type`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(type, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
 - Every source has a publisher: `ContentSourceModel.contentPublisherId` is always set and no update clears it. There is no placeholder
-  or site publisher derived from a URL: a declaration names its publisher
+  or site publisher derived from a URL: a package names its publisher
   (`../development/source-catalog.md` § Every source has a publisher).
-- The gates the removed registration handler ran are ported onto the declaration (`RegistrationRules.ValidateDeclaredContentSource`):
-  `robots-ignore` (every declaration must keep `RobotsPolicy` at Obey; no operator waives it), `capability-policy` (the shape
-  check of a declared capability policy), and `publisher-naming` (`Validation` when no publisher is named, `NotFound` when
-  the named one is not declared). The tenant-bound refusal has no meaning on a declaration: a declaration has no
-  caller and no tenant. A provisioner's setup (the boot path that declares a registry) fails on the first breach with the
-  source key and the rule: `The source 'olx_uz_website' breaks the declaration rule 'robots-ignore': ...`. The gates run
-  for every registry the host declares sources from, the Ocharo registry and the marketplace profiles; the instance
-  catalogs reach them through their provisioners.
+- The gates the removed registration handler ran run in the package's own tests, not at run time: the Testing package's
+  `ContentSourceRegistrationChecks` holds `robots-ignore` (every declaration keeps `RobotsPolicy` at Obey; no operator waives it),
+  `capability-policy` (the shape of a capability policy), `model-processing-mode` and `content-source-spec`, and each failure names the
+  source key and the rule: `The content source 'olx_uz_source' breaks the declaration rule 'robots-ignore': ...`. The sync's
+  range validators and the database keep the key, URL, read method and retention class checks. A sync seeds a new source's
+  settings with `robotsPolicy` obey, the standard retention class, an empty capability policy and the configured default mode.
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `ContentSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; on a declaration `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
+  `off`; a test declaration's `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
   older callers that send only the switch read as `auto` or `off`.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `ContentSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
-  individual pipeline states or schedule rows. Declaring a held source shares the scheduler transaction lock. Pausing is
+  individual pipeline states or schedule rows. The startup sync and the setup mode change share the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still
@@ -682,8 +681,8 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `GET api/posts/{id}/revisions`,
   and the registry's `GET api/content-publishers`.
   The publisher list carries `logoFileId` when the publisher has a Files logo.
-  No route or broker member declares a publisher or a source: only the Module's code does, through the source provisioners,
-  and every declared source names its publisher.
+  No route or broker member writes a publisher or a source: only the startup sync does, from the host's content packages,
+  and every stored source names its publisher.
 
 | Form | Implementation | Registration |
 |---|---|---|
@@ -863,7 +862,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
 
 - Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false }` and no model option: a new
-  collected source is declared `off` and a repeated setup keeps the mode a source holds; import-only sources stay `off`. The mode decides what
+  collected source is stored `off` by the sync and a repeated setup keeps the mode a source holds; import-only sources stay `off`. The mode decides what
   the AI passes do with Haven's ads (§ Listing delivery). One
   pipeline and one `wod.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
   `consumerKey.secret` is present only in the response that issued it. Haven's profile and target steps:
@@ -877,7 +876,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   `/404`, which robots.txt disallows, stays inconclusive. `sources/Domtut/domtut.md`
 - Haven's `birbir-collection` uses a separate site pipeline and private subscription with the BirBir collector.
   Its source capabilities declare `sourceFieldsSchema`, the JSON Schema for the `birbir.ad.v1` listing envelope.
-  Setup declares the public site source with open permission; the BirBir collection profile uses
+  Setup uses the public site source with open permission; the BirBir collection profile uses
   the open source path. [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
 - Haven's `birbir-apartments-rent` and `domtut-apartments-rent` searches are restricted to imports. Setup reports
   `isImportOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;

@@ -151,7 +151,6 @@ public sealed class RentalTermsReuseTests
         }));
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connection);
-        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -161,7 +160,7 @@ public sealed class RentalTermsReuseTests
         services.AddSingleton<IAiRunner>(runner);
         services.AddSingleton<IPromptsBroker>(new ScriptedPrompts());
         var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("rental-terms-reuse-fixture");
+        await provider.MigrateAndSyncAsync("rental-terms-reuse-fixture");
 
         return new(provider, connection, clock, runner);
     }

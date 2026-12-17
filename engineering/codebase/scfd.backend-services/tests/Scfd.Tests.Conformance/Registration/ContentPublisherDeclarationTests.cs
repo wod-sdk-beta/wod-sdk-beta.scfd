@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -84,7 +84,7 @@ public abstract class ContentPublisherDeclarationRules
     private static AppError Error<T>(Result<T> result) where T : notnull => result.Should().BeOfType<Result<T>.Failure>().Which.Error;
 }
 
-/// <summary>The declaration rules over the module's PostgreSQL store.</summary>
+/// <summary>The declaration rules over the module's PostgreSQL store, written through its range upsert.</summary>
 public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDeclarationRules, IClassFixture<ModuleFixture>, IDisposable
 {
     private readonly AsyncServiceScope scope;
@@ -94,7 +94,7 @@ public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDec
     protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
 
     protected override Task<Result<ContentPublisherDto>> DeclareAsync(ContentPublisherSpec spec) =>
-        scope.ServiceProvider.GetRequiredService<IContentPublisherDeclarations>().DeclareContentPublisherAsync(spec);
+        ModuleSourceDeclarer.From(scope.ServiceProvider).DeclareContentPublisherAsync(spec);
 
     public void Dispose() => scope.Dispose();
 }

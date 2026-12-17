@@ -62,7 +62,7 @@ public sealed class ContentSourceCatalogImportTests
         services.AddScfdContentSources();
         services.AddScfdListingContentSources().UseEveryMarketplaceSite();
         var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("catalog-import-fixture");
+        await provider.MigrateAndSyncAsync("catalog-import-fixture");
 
         return new ImportHost(provider, provider.CreateAsyncScope(), connectionString);
     }

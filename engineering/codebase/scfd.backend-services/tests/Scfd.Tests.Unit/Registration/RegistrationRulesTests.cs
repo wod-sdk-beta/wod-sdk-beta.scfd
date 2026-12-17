@@ -397,15 +397,6 @@ public sealed class RegistrationRulesTests
     }
 
     [Fact]
-    public void PublisherNotDeclared_ShouldNameTheContentSourceTheRuleAndTheKey()
-    {
-        var error = RegistrationRules.PublisherNotDeclared("anons_telegram", "anons");
-
-        error.Type.Should().Be(AppErrorType.NotFound);
-        error.Message.Should().Contain("content source 'anons_telegram'").And.Contain("'publisher-naming'").And.Contain("the key 'anons'");
-    }
-
-    [Fact]
     public void ValidateApiKeyIssue_ShouldAcceptEveryTenantScope_WhenNoOperatorScopeIsAsked()
     {
         RegistrationRules.ValidateApiKeyIssue(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }, Now).Should().BeNull();

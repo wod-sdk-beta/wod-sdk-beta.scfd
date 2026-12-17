@@ -65,7 +65,7 @@ are offered.
   with nothing left out, in the integration tier a host with every source's provisioners.
 - A marketplace import for a site whose entry is turned off is refused with `source-turned-off` and writes no capture,
   post or link; turning the entry on lets the same import through.
-- A source row links to its entry through `scfd.content_source_settings.catalog_key`. A source with no key (one declared outside a
+- A source row links to its entry through `scfd.content_source_settings.catalog_key`. A source with no key (one stored outside a
   catalog entry) stays outside the
   catalog and is listed and run as before.
 
@@ -83,13 +83,12 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 - **How a registry or profile declares it.** The Ocharo registry holds each channel under a publisher
   (`ocharo-event-sources.json` supplies the name and description). A marketplace profile's search names its
   `MarketplaceSite`, and the site's `ContentPublisher` and `Description` are the publisher of the source it sets up and what it says it is. A new registry channel or
-  site declares its publisher in the same record; setup declares the publisher and then the source under it. An
-  existing source keeps its publisher, as it keeps its name.
-- **No placeholder publisher.** Code declares every source (removed 2026-12-06, developer: "remove the logic to register a
+  site names its publisher in the same record; the startup sync stores the publisher and then the source under it from the
+  host's content package, and setup looks the stored source up. An existing source keeps its publisher, as it keeps its name.
+- **No placeholder publisher.** Code supplies every source (removed 2026-12-06, developer: "remove the logic to register a
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
-  publisher at all"). `ContentSourceRegistration.Spec`'s `ContentPublisherKey` is required: the Module-internal declare
-  (`IContentSourceDeclarations.DeclareContentSourceAsync`) fails with a validation error when none is named and with not found
-  when that publisher is not declared, and no publisher is derived from a URL. The old derivation (the handle as name,
+  publisher at all"). A source spec's `ContentPublisherKey` is required: the sync's source range stores a source only under
+  a publisher its own package stored in the same sync (`PublisherNotStored` otherwise), and no publisher is derived from a URL. The old derivation (the handle as name,
   its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
   that stood without a publisher under their site's publisher once, and stays applied.
 - **Key.** The publisher's logical registry identity, an organization's `OrganizationKey`. The registry supplies up to
@@ -154,9 +153,9 @@ A page that carries JSON-LD is declared as `ReadMethod.Page`. The generic reader
 source's read method, and the JSON-LD reader runs before the page reader, so a `Page` source reads JSON-LD when a page
 carries it.
 
-The Marketplace setup declares each site as a web source at `https://{site host}/` with the site's read method (`Api`
-for Joymee and Uybor, `Page` for the others); an import-only site registers with `Permission.Restricted`. The Ocharo
-setup declares each profile as a web source read by `Sitemap` for the `generic-site` profile and by `Page` for a named
+The Marketplace setup looks up each site's web source at `https://{site host}/` with the site's read method (`Api`
+for Joymee and Uybor, `Page` for the others); an import-only site's source is `Permission.Restricted`. The Ocharo
+setup looks up each profile's source: a web source read by `Sitemap` for the `generic-site` profile and by `Page` for a named
 reader, a Telegram source at `https://t.me/{name}` read by `Page` and an Instagram source at
 `https://www.instagram.com/{name}/` read by `Api`. `Render` has no specification because the reader finds a JavaScript-only
 page while reading it.
@@ -165,19 +164,20 @@ page while reading it.
 
 ![Current publisher registration flow from registry setup to the source's publisher reference](../architecture/flows/publisher-registration.png)
 
-- The setup paths and declaration contract. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoContentSourceProvisioner.cs) ·
+- The setup paths and the publisher spec. [Ocharo setup](../codebase/scfd.backend-services/sources/Module/Ocharo/OcharoContentSourceProvisioner.cs) ·
   [Marketplace setup](../codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProvisioner.cs) ·
   [ContentPublisherSpec](../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/ContentPublishers/Models/ContentPublisherSpec.cs)
 - The host registration and field checks. [AddScfd](../codebase/scfd.backend-services/packages/Module/ScfdModuleServiceCollectionExtensions.cs) ·
-  [Declaration interface](../codebase/scfd.backend-services/packages/Module/Registration/IContentPublisherDeclarations.cs) ·
+  [Sync service](../codebase/scfd.backend-services/packages/Module/ContentPackages/Services/ContentPackageSyncService.cs) ·
   [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
   [Registration rules](../codebase/scfd.backend-services/packages/Module/Registration/RegistrationRules.cs)
 - The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/Repositories/PostgresContentPublisherRepository.cs) ·
   [Name index](../codebase/scfd.backend-services/packages/Module/Migrations/042-drop-containers/Apply.sql) ·
   [Key index](../codebase/scfd.backend-services/packages/Module/Migrations/050-post-publisher-key/Apply.sql)
 
-[Startup sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) and
-in-process declarations use the same SCFD repositories. The following registry ownership rules are design goals.
+Only the [startup sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) writes
+publishers, sources and categories, through the repositories' `UpsertRangeAsync`. Setup looks sources up. The following
+registry ownership rules are design goals.
 
 ### Publisher registry convention
 
@@ -201,14 +201,13 @@ in-process declarations use the same SCFD repositories. The following registry o
 
 ### Publisher registry sync design
 
-Today, both provisioners create missing publishers through `IContentSourceDeclarations`, which inherits the
-publisher operation from `IContentPublisherDeclarations`. Tests resolve the publisher-only interface directly.
-When host sync owns publisher writes, provisioners can look up the saved publisher and the publisher declaration
-interface can be retired.
+Both provisioners write no publisher or source. Each looks its sources up by key among the ones this host's last sync
+accepted (`EligibleContentSources`) and refuses with `Conflict` naming the key when one is not stored or its package
+is not loaded; only the Afisha and OLX packages exist today, so setup of a source without a package refuses.
 
 `Eca.Abstractions` owns the publisher spec. `Eca.Testing` supplies `ContentPublisherSpecChecks` to registry tests.
-The Module's `ContentPublisherValidator` checks the row before writing. A declaration that matches an existing
-name under another key fails with a conflict. Database uniqueness covers concurrent inserts.
+The Module's `ContentPublisherValidator` checks the row before writing. A package publisher that matches an existing
+name under another key fails the sync with a conflict. Database uniqueness covers concurrent inserts.
 
 ### Publisher logo design
 
@@ -218,14 +217,14 @@ reads the resource once when building its declaration and supplies the bytes in 
 type of `image/svg+xml`. `ContentPublisherConstants` owns the size and type values.
 
 Ocharo and Marketplace bundle an SVG monogram for every publisher under their respective `PublisherLogos/` folders.
-Each filename uses its publisher key. Publisher declarations require the asset bytes before the host writes a
+Each filename uses its publisher key. The sync requires the asset bytes before the host writes a
 publisher. Review official artwork in v0.4.
 
 SCFD stores the required Files ID in `ContentPublisherEntity.LogoFileId`. Package sync reuses a matching logo
 or uploads the new bytes before its transaction, using the publisher key and SHA-256 for idempotency.
 The [publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/Repositories/PostgresContentPublisherRepository.cs)
-persists the ID. [Direct declarations](../codebase/scfd.backend-services/packages/Module/ContentPublishers/content-publishers.md)
-keep an existing publisher's logo.
+persists the ID. [The publisher doc](../codebase/scfd.backend-services/packages/Module/ContentPublishers/content-publishers.md)
+describes the upload.
 
 Files currently delivers uploaded SVG originals as attachments. The logo delivery work covers serving verified
 static SVG originals by URL so consumers can display them as images at any size.

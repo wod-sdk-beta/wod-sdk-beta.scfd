@@ -70,12 +70,11 @@ public static class ScfdModuleServiceCollectionExtensions
         services.TryAddScoped<IContentPublisherSyncService, ContentPublisherSyncService>();
         services.TryAddScoped<IContentSourceSyncService, ContentSourceSyncService>();
         services.TryAddScoped<IContentSourceCategorySyncService, ContentSourceCategorySyncService>();
+        services.TryAddScoped<IContentSourceModeService, ContentSourceModeService>();
         services.TryAddScoped<IContentPackageSyncService, ContentPackageSyncService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentPackageSyncHook, ScfdContentPackageSyncHook>());
         services.AddOptions<ScfdContentSourceOptions>();
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
-        services.AddScoped<IContentPublisherDeclarations, ModuleRegistrationBroker>();
-        services.AddScoped<IContentSourceDeclarations, ModuleRegistrationBroker>();
         services.AddScoped<ContentSourceSectionRegistration>();
         services.TryAddKeyedSingleton<ICaptureProcessor, SavedReadingProcessor>(ICaptureProcessor.DefaultKey);
         ListingFieldMaps.TryAddTo(services);

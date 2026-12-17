@@ -19,9 +19,6 @@ internal static partial class RegistrationRules
 {
     internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
 
-    /// <summary>Names the gate that keeps a source filed under a publisher code declared.</summary>
-    internal const string PublisherNamingRule = "publisher-naming";
-
 
     /// <summary>Normalizes a tenant slug: trimmed, lowercased, letters, digits and inner hyphens.</summary>
     public static (string? Slug, AppError? Error) NormalizeSlug(string? slug)
@@ -62,16 +59,6 @@ internal static partial class RegistrationRules
             ? RegistrationErrors.Invalid("An API key must expire in the future.")
             : null;
     }
-
-    /// <summary>Creates the error for a declaration that names a publisher no code declared.</summary>
-    /// <param name="key">The declared content source's key.</param>
-    /// <param name="contentPublisherKey">The key no publisher holds.</param>
-    public static AppError PublisherNotDeclared(string key, string contentPublisherKey) =>
-        AppErrorFactory.NotFound(BreaksRule(key, PublisherNamingRule,
-            $"No publisher declared in code has the key '{contentPublisherKey}'."));
-
-    private static string BreaksRule(string sourceKey, string rule, string reason) =>
-        $"The content source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
 
     /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
     public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
