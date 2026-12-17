@@ -109,6 +109,7 @@
     <Project Path="to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit/Be.Abstractions.Pending.Tests.Unit.csproj" />
     <Project Path="to-extract/be/tests/Be.Data.Abstractions.Tests.Unit/Be.Data.Abstractions.Tests.Unit.csproj" />
     <Project Path="to-extract/be/tests/Be.Data.Tests.Integration/Be.Data.Tests.Integration.csproj" />
+    <Project Path="to-extract/be/tests/Be.Data.Tests.Unit/Be.Data.Tests.Unit.csproj" />
     <Project Path="to-extract/be/tests/Be.Testing.Enums.Tests.Unit/Be.Testing.Enums.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Countries/Packages/">

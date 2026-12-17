@@ -9,4 +9,8 @@
     <PackageReference Include="Npgsql" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Data.Abstractions\WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
 </Project>

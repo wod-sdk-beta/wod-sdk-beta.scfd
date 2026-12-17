@@ -1,6 +1,6 @@
 # Backend SDK additions
 
-`WoD.Sdk.Beta.Be.ToExtract` stages two additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
+`WoD.Sdk.Beta.Be.ToExtract` stages three additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
 
 ## Key validation
 
@@ -31,3 +31,17 @@ Zero is a valid result. The caller owns validation, business keys and interpreta
 The repository owns upsert actions and stored payloads. For a set-based atomic upsert in an existing session, use
 the [two-command design](../../../../../../planning/version-track/v0.4/upsert-range.md#atomic-writes).
 The integration suite exercises a real server, including multiple failures in one group and transaction boundaries.
+
+## Range results
+
+`UpsertRangeResultFactory` belongs in Core's `src/Data/Ranges/`. A repository passes its outcomes and failures and gets
+the [result](../../../../../../planning/version-track/v0.4/upsert-range.md#result-assembler) of
+`IUpsertRangeRepository.UpsertRangeAsync`, for the entity and the ID projection alike.
+
+- `Complete` returns one result per input in input order. `outcomes` and `failures` each ascend strictly by input
+  index, may interleave freely, and together cover every index once. No inputs complete with an empty list.
+- `Fail` returns a nonempty list: indexed failures in ascending input order, then range-wide failures.
+- Both throw `ArgumentException`, `ArgumentOutOfRangeException` or `ArgumentNullException` with the parameter name,
+  never a failed result, for a negative count, an index out of bounds, repeated or out of order, a missing slot, an
+  empty failure list, an indexed failure after a range-wide one, a null item or error and an undefined kind.
+- Both return private read-only copies. Changing the caller's lists afterwards leaves the result untouched.
