@@ -97,6 +97,36 @@ public sealed class ContentPackageSyncFailureTests
         host.Eligible.Ids.Should().BeEquivalentTo(previous);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sync_ShouldFailAtTheCompositionStage_WhenASourceNamesAnotherPackagesPublisherThatIsAlreadyStored(bool isTheOwnerLoaded)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using (var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+            await earlier.SyncedAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: isTheOwnerLoaded, afisha: false, clock, configure: services =>
+            services.AddSingleton(PackageSamples.Package(
+                [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", OlxConstants.OrganizationKey)])));
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey)))
+            .Should().Be(1, "the publisher the foreign source names is stored");
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        host.Eligible.Publish([Guid.CreateVersion7()]);
+        var previous = host.Eligible.Ids.ToArray();
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Composition);
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.Cause.Should().BeOfType<WoD.Sdk.Beta.Be.Foundation.Validation.ValidationError>().Which.Failures.Should().ContainSingle()
+            .Which.Code.Should().Be("ForeignPublisher");
+        host.Parts.FileStore.Lookups.Should().Be(0);
+        host.Parts.FileUploads.Uploads.Should().Be(0);
+        host.Parts.Sql.Statements.Should().BeEmpty();
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        host.Eligible.Ids.Should().BeEquivalentTo(previous);
+    }
+
     [Fact]
     public async Task Sync_ShouldFailAtTheSettingsStage_WhenAStoredSourceHasNoSettings()
     {

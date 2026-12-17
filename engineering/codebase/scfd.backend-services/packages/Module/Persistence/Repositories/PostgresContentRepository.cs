@@ -31,9 +31,4 @@ internal abstract class PostgresContentRepository<TEntity>(ScfdDbContext context
     /// <inheritdoc />
     public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
         IsMapped ? Rows.CountAsync(cancellationToken) : Task.FromResult(0);
-
-    /// <summary>Checks whether this host maps the supplied row.</summary>
-    /// <param name="row">The candidate.</param>
-    /// <returns>Whether the row belongs to this host's model.</returns>
-    protected virtual bool Maps(TEntity row) => IsMapped;
 }

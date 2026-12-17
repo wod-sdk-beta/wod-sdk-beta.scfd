@@ -4,7 +4,6 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
@@ -89,7 +88,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
         }
     }
 
-    protected override bool Maps(ContentSourceCategoryEntity row) =>
+    private bool Maps(ContentSourceCategoryEntity row) =>
         sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey;
 
     /// <inheritdoc />

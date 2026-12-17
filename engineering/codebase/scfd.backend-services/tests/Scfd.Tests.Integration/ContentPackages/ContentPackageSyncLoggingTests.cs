@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 
@@ -51,16 +52,48 @@ public sealed class ContentPackageSyncLoggingTests
         var logged = host.Parts.Events.SyncEvents.Skip(eventsBefore).Should().ContainSingle().Subject;
         logged.Id.Should().Be(2103);
         logged.Level.Should().Be(LogLevel.Error);
-        logged.Properties["Phase"].ToString().Should().Be("Sources");
+        logged.Properties["Phase"].Should().Be(ContentPackageSyncStageType.Sources);
         logged.Properties["ContentSourceKey"].Should().Be(OlxConstants.SourceKey);
         logged.Properties["ContentPublisherKey"].Should().Be(OlxConstants.OrganizationKey);
-        logged.Properties["ErrorType"].ToString().Should().Be("Conflict");
+        logged.Properties["ErrorType"].Should().Be(AppErrorType.Conflict);
         logged.Properties["FailureCount"].Should().Be(1);
         logged.Properties["Failures"].Should().BeOfType<string>().Which.Should().MatchRegex("^\\d+:Write:Conflict:$");
         foreach (var failure in error.Failures)
             logged.Message.Should().NotContain(failure.Error.Message);
         logged.Message.Should().NotContain("moved.example").And.NotContain("declares a new");
         logged.Exception.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldLogExactlyOneCommitStageErrorWithNoRowValueAndNoSummary_WhenTwoRoutesCollideAtCommit()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        // A stale row under another member name keeps the route the declared member re-inserts.
+        await ContentStoreProbe.ExecuteAsync(connectionString,
+            "UPDATE scfd.content_source_categories SET external_key = 'retired_member' WHERE id = (SELECT id FROM scfd.content_source_categories ORDER BY id LIMIT 1)");
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = 'Old OLX name' WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET name = 'Old OLX source' WHERE key = @key", ("key", OlxConstants.SourceKey));
+        var route = await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT route FROM scfd.content_source_categories WHERE external_key = 'retired_member'");
+        var eventsBefore = host.Parts.Events.Events.Count;
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Commit);
+        var logged = host.Parts.Events.Events.Skip(eventsBefore).Where(item => item.Id is 2102 or 2103 or 2104).ToArray();
+        var failed = logged.Should().ContainSingle("the sync reports a failure once, and its summary or unknown outcome never").Subject;
+        failed.Id.Should().Be(2103);
+        failed.Level.Should().Be(LogLevel.Error);
+        failed.Properties["Phase"].Should().Be(ContentPackageSyncStageType.Commit);
+        failed.Properties["ErrorType"].Should().Be(AppErrorType.Conflict);
+        failed.Properties["FailureCount"].Should().Be(1);
+        failed.Properties["Failures"].Should().Be("-:Cause:Conflict:", "a deferred failure names no input and no field");
+        failed.Properties["ContentSourceKey"].Should().BeNull("a deferred failure names no row");
+        failed.Properties["ContentPublisherKey"].Should().BeNull();
+        failed.Exception.Should().BeNull();
+        var text = string.Join('\n', failed.Message, string.Join('\n', failed.Properties.Values.Select(value => value?.ToString())));
+        text.Should().NotContain(route).And.NotContain("retired_member").And.NotContain("Old OLX").And.NotContain("ux_content_source_categories");
     }
 
     [Fact]
@@ -73,7 +106,7 @@ public sealed class ContentPackageSyncLoggingTests
         (await host.SyncAsync()).ShouldFail();
 
         var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
-        logged.Properties["Phase"].ToString().Should().Be("Logos");
+        logged.Properties["Phase"].Should().Be(ContentPackageSyncStageType.Logos);
         logged.Properties["ContentPublisherKey"].Should().Be(OlxConstants.OrganizationKey);
         logged.Message.Should().NotContain("planted-marker-7f3a");
         logged.Properties.Values.Select(value => value?.ToString()).Should().NotContain(value => value != null && value.Contains("planted-marker-7f3a"));
@@ -89,7 +122,7 @@ public sealed class ContentPackageSyncLoggingTests
         (await host.SyncAsync()).ShouldFail();
 
         var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
-        logged.Properties["Phase"].ToString().Should().Be("Composition");
+        logged.Properties["Phase"].Should().Be(ContentPackageSyncStageType.Composition);
         logged.Properties["Failures"]!.ToString().Should().StartWith("-:Cause:Validation:").And.Contain("DuplicatePublisherKey");
     }
 
@@ -107,7 +140,7 @@ public sealed class ContentPackageSyncLoggingTests
 
         error.Failures.Should().HaveCount(12);
         var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
-        logged.Properties["Phase"].ToString().Should().Be("Publishers");
+        logged.Properties["Phase"].Should().Be(ContentPackageSyncStageType.Publishers);
         logged.Properties["FailureCount"].Should().Be(12);
         logged.Properties["Failures"]!.ToString()!.Split(';').Should().HaveCount(10);
         logged.Properties["ContentPublisherKey"].Should().Be("market_00");

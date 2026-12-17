@@ -35,6 +35,20 @@ public sealed class StartupSyncTests
     }
 
     [Fact]
+    public async Task Startup_ShouldStopOnAThrownSync_BeforeTheCatalogSectionAndStageSteps()
+    {
+        var world = await WorldAsync();
+        var sync = new FakeContentPackageSync { Thrown = new TimeoutException(RawText), Accepted = [world.Live.Id] };
+        await using var host = await StartAsync(world, sync);
+
+        var start = () => host.ConfigureAsync();
+
+        await start.Should().ThrowAsync<Exception>("an exception is no returned failure and no accepted set");
+        sync.Calls.Should().Be(1);
+        (await world.StateAsync()).Should().Be(world.Before, "no step ran after the sync threw");
+    }
+
+    [Fact]
     public async Task Startup_ShouldDoNothing_WhenTheSyncAcceptsNoSource()
     {
         var world = await WorldAsync();

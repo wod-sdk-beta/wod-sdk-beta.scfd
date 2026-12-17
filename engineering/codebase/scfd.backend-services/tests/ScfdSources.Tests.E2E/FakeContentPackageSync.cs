@@ -17,6 +17,9 @@ internal sealed class FakeContentPackageSync
     /// <summary>Gets or sets the raw error text of a failing sync; null makes the sync succeed.</summary>
     internal string? FailureText { get; set; }
 
+    /// <summary>Gets or sets the exception a sync throws after its work, as a lost acknowledgement does.</summary>
+    internal Exception? Thrown { get; set; }
+
     /// <summary>Gets or sets the sources a succeeding sync accepts and publishes as eligible.</summary>
     internal IReadOnlyList<Guid> Accepted { get; set; } = [];
 
@@ -43,19 +46,24 @@ internal sealed class FakeContentPackageSync
     private sealed class Service(FakeContentPackageSync script, EligibleContentSources eligible, Lazy<IContentPackageSyncService> host)
         : IContentPackageSyncService
     {
-        public Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default)
+        public async Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default)
         {
             script.Calls++;
 
-            if (script.FailureText is { } text)
-                return Task.FromResult(Result<ContentPackageSyncSummary>.Fail(AppErrorFactory.Conflict(text)));
+            if (script.Thrown is null && script.FailureText is { } text)
+                return Result<ContentPackageSyncSummary>.Fail(AppErrorFactory.Conflict(text));
 
+            Result<ContentPackageSyncSummary> result;
             if (script.RunsHostSync)
-                return host.Value.SyncAsync(cancellationToken);
+                result = await host.Value.SyncAsync(cancellationToken);
+            else
+            {
+                eligible.Publish(script.Accepted);
+                result = Result<ContentPackageSyncSummary>.Ok(new ContentPackageSyncSummary { AcceptedContentSourceIds = script.Accepted });
+            }
 
-            eligible.Publish(script.Accepted);
-
-            return Task.FromResult(Result<ContentPackageSyncSummary>.Ok(new ContentPackageSyncSummary { AcceptedContentSourceIds = script.Accepted }));
+            // The work stays done and published: a thrown sync is no proof that nothing was committed.
+            return script.Thrown is { } thrown ? throw thrown : result;
         }
     }
 }

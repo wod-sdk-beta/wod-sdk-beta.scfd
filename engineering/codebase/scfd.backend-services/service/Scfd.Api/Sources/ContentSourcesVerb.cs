@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Scfd.Api.Configurations;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -117,6 +118,10 @@ public static class ContentSourcesVerb
 
             return 0;
         }
+
+        // Turning an entry on sets its sources up from the loaded packages, which a fresh process knows only after the sync.
+        if (isTurnedOn is true && !await services.TrySyncContentPackagesAsync("sources catalog", "nothing was switched on", error, ct))
+            return 1;
 
         var result = await broker.SwitchAsync(key, isTurnedOn!.Value, ContentSourceCatalogConstants.UpdatedByOperatorKey, ct);
 

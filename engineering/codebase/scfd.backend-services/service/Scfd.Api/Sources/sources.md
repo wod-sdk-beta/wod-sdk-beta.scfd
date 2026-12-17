@@ -16,7 +16,8 @@ The catalog's gates: `engineering/development/source-catalog.md`.
 
 - `sources catalog [--state new|on|off]` lists the catalog's entries: key, catalog, name, kind, hosts, channels, state, who
   changed it and when, and the sources it set up
-- `sources catalog on <key>` turns an entry on, setting a `new` one up first with schedules and model processing off
+- `sources catalog on <key>` syncs the loaded packages, then turns the entry on, setting a `new` one up first with schedules
+  off; a failed sync exits `1` and switches nothing
 - `sources catalog off <key>` turns an entry off
 - each writes one JSON line to stdout: `{"entries":[…]}` for the list, `{"entry":{…}}` for a switch
 - a switch is recorded as changed by `operator-key`; an unknown key or a set-up that fails exits `1` with the reason on

@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
-using WoD.Sdk.Beta.Be.Data.Extensions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;

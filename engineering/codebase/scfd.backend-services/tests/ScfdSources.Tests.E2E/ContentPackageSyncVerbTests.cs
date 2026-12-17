@@ -1,9 +1,11 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Api.Marketplace;
 using Scfd.Api.Ocharo;
 using Scfd.Api.Pipelines;
+using Scfd.Api.Sources;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -222,10 +224,134 @@ public sealed class ContentPackageSyncVerbTests
         (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.pipelines")).Should().BePositive();
     }
 
+    [Fact]
+    public async Task SourcesCatalogOn_ShouldRunItsOwnSyncAndTurnOnAnEntryWhoseSourceOnlyThatSyncStores()
+    {
+        var sync = new FakeContentPackageSync { RunsHostSync = true };
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+        (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.content_sources")).Should().Be(0, "no startup ran on this host");
+
+        var result = await RunAsync(ContentSourcesVerb.RunAsync, host, "catalog on ocharo.afisha");
+
+        result.Exit.Should().Be(0, result.Error);
+        sync.Calls.Should().Be(1);
+        using var document = JsonDocument.Parse(result.Output.TrimEnd());
+        var entry = document.RootElement.GetProperty("entry");
+        entry.GetProperty("status").GetString().Should().Be("on");
+        entry.GetProperty("contentSources").GetArrayLength().Should().Be(1, "the entry set up its source from the package the sync stored");
+        (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.content_sources WHERE key = 'afisha_website'")).Should().Be(1);
+        (await SyncGateHost.ScalarAsync<bool>(host, "SELECT is_turned_on FROM scfd.catalog_sources WHERE key = 'ocharo.afisha'")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SourcesCatalogOn_ShouldExitOneWithOneLineAndChangeNoRow_WhenTheSyncFails()
+    {
+        var sync = new FakeContentPackageSync { FailureText = RawText };
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+        var before = await StoreSnapshot.TakeAsync(host);
+
+        var result = await RunAsync(ContentSourcesVerb.RunAsync, host, "catalog on ocharo.afisha");
+
+        result.Exit.Should().Be(1);
+        result.Output.Should().BeEmpty();
+        OneLine(result.Error).Should().StartWith("sources catalog: the content package sync failed (Conflict)").And.NotContain(RawText);
+        sync.Calls.Should().Be(1);
+        (await StoreSnapshot.TakeAsync(host)).ChangedSince(before).Should().BeEmpty("a failed sync switches nothing on and sets nothing up");
+    }
+
+    [Theory]
+    [InlineData("catalog", 0)]
+    [InlineData("catalog --state on", 0)]
+    [InlineData("catalog off marketplace.olx_uz", 0)]
+    [InlineData("catalog off ocharo.nothing", 1)]
+    [InlineData("catalog on", 2)]
+    [InlineData("catalog on --state", 2)]
+    [InlineData("catalog on ocharo.afisha ocharo.afisha", 2)]
+    [InlineData("catalog sideways ocharo.afisha", 2)]
+    [InlineData("catalog --state sometimes", 2)]
+    [InlineData("processing", 2)]
+    public async Task SourcesCatalog_ShouldNeverSync_ToListSwitchOffOrAnswerUsage(string commandLine, int expectedExit)
+    {
+        var sync = new FakeContentPackageSync { FailureText = RawText };
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+
+        var result = await RunAsync(ContentSourcesVerb.RunAsync, host, commandLine);
+
+        result.Exit.Should().Be(expectedExit, result.Error);
+        result.Error.Should().NotContain("content package sync");
+        sync.Calls.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("marketplace", "setup --profile haven --schedules --run")]
+    [InlineData("ocharo", "setup --publisher afisha --schedules --run")]
+    [InlineData("sources", "catalog on ocharo.afisha")]
+    public async Task Verb_ShouldNotReturnZeroAndProvisionNothing_WhenTheSyncThrowsAfterItStoredThePackages(string verb, string commandLine)
+    {
+        var sync = new FakeContentPackageSync { RunsHostSync = true, Thrown = new InvalidOperationException(RawText) };
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+        var before = await StoreSnapshot.TakeAsync(host);
+
+        var outcome = await TryRunAsync(VerbOf(verb), host, commandLine);
+
+        if (outcome.Thrown is null)
+            outcome.Exit.Should().NotBe(0, "a sync that threw is no sync that succeeded");
+        outcome.Output.Should().BeEmpty();
+        sync.Calls.Should().Be(1);
+        var changed = (await StoreSnapshot.TakeAsync(host)).ChangedSince(before);
+        changed.Should().BeEquivalentTo(["content_publishers", "content_sources", "content_source_categories", "content_source_settings"],
+            "the sync's own rows are committed and nothing is provisioned or switched on after it");
+    }
+
+    [Fact]
+    public async Task PipelinesRun_ShouldNotReturnZeroAndStartNoRun_WhenTheSyncThrowsAfterItAcceptedTheSource()
+    {
+        var sync = new FakeContentPackageSync();
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+        var accepted = await new HostSourceDeclarer(host.Services).DeclareSiteAsync("accepted.example");
+        using var scope = host.Services.CreateScope();
+        var pipeline = Value(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>()
+            .DeclarePipelineAsync(new() { ContentSourceId = accepted.Id, Name = "Accepted" }));
+        sync.Accepted = [accepted.Id];
+        sync.Thrown = new InvalidOperationException(RawText);
+
+        var outcome = await TryRunAsync(PipelinesVerb.RunAsync, host, $"run --pipeline {pipeline.Id:D}");
+
+        if (outcome.Thrown is null)
+            outcome.Exit.Should().NotBe(0, "a sync that threw is no sync that succeeded");
+        outcome.Output.Should().BeEmpty();
+        sync.Calls.Should().Be(1);
+        (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.runs")).Should().Be(0);
+    }
+
     private static async Task AssertNothingProvisionedAsync(WebApplication host)
     {
         foreach (string table in new[] { "tenants", "content_publishers", "content_sources", "pipelines", "schedules", "runs", "subscriptions" })
             (await SyncGateHost.ScalarAsync<long>(host, $"SELECT count(*) FROM scfd.{table}")).Should().Be(0, $"a failed sync provisions no {table}");
+    }
+
+    private static Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> VerbOf(string verb) => verb switch
+    {
+        "marketplace" => MarketplaceSetupVerb.RunAsync,
+        "ocharo" => OcharoSetupVerb.RunAsync,
+        "sources" => ContentSourcesVerb.RunAsync,
+        _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, "Name a verb that syncs."),
+    };
+
+    private static async Task<(int? Exit, string Output, Exception? Thrown)> TryRunAsync(
+        Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> verb,
+        WebApplication host, string commandLine)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        try
+        {
+            return (await verb(host.Services, commandLine.Split(' '), output, error, CancellationToken.None), output.ToString(), null);
+        }
+        catch (Exception thrown)
+        {
+            return (null, output.ToString(), thrown);
+        }
     }
 
     private static string OneLine(string error)

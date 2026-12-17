@@ -67,9 +67,10 @@ holds the steps and counts. The host runs them after the store migration and ver
 - A host with no package syncs nothing and runs no pipeline. The eligible set starts empty and a failed sync leaves the
   previous one; the planner, the scheduler and the work claimer read only that set, so a host collects only for the sources
   its last sync accepted.
-- Setup verbs look sources up by key among the accepted ones and never write one. `ocharo setup`, `marketplace setup` and
-  `pipelines run` run the sync first (`ContentPackageSyncVerbExtensions.TrySyncContentPackagesAsync`); on a failure
-  they write one line with the error type and stop before provisioning or starting a run.
+- Setup verbs look sources up by key among the accepted ones and never write one. `ocharo setup`, `marketplace setup`,
+  `pipelines run` and `sources catalog on <key>` run the sync first (`ContentPackageSyncVerbExtensions.TrySyncContentPackagesAsync`),
+  after their arguments parse; on a failure they write one line with the error type and stop before provisioning, starting a
+  run or switching an entry on. Every other command of these verbs and a bad command line never sync.
 - Logos go to Files before the transaction. A lookup outage or a failed upload stops the sync before any write; only a
   file Files reports as missing is uploaded again.
 - A broken composition rule, a changed publisher, platform or URL on a stored source, a parent the store does not hold, a

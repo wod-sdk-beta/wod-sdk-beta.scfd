@@ -190,6 +190,41 @@ public sealed class ContentPackageSyncTests
         (replay.ContentPublishersRestored + replay.ContentSourcesRestored + replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Sync_ShouldRestoreOnlyTheRetiredRowOnce_WhenTheRowOfTheOtherTableIsStoredAsRegistered(bool isPublisherRetired, bool isOtherRowStale)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await host.SyncedAsync();
+        var ids = await IdsAsync(connectionString);
+        var (retired, other) = isPublisherRetired
+            ? (("content_publishers", OlxConstants.OrganizationKey), ("content_sources", OlxConstants.SourceKey))
+            : (("content_sources", OlxConstants.SourceKey), ("content_publishers", OlxConstants.OrganizationKey));
+        await ContentStoreProbe.ExecuteAsync(connectionString, $"UPDATE scfd.{retired.Item1} SET is_registered = false WHERE key = @key", ("key", retired.Item2));
+        if (isOtherRowStale)
+            await ContentStoreProbe.ExecuteAsync(connectionString, $"UPDATE scfd.{other.Item1} SET name = 'Stale name' WHERE key = @key", ("key", other.Item2));
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var summary = await host.SyncedAsync();
+
+        var (publisherRestored, sourceRestored) = (summary.ContentPublishersRestored, summary.ContentSourcesRestored);
+        (publisherRestored, sourceRestored).Should().Be(isPublisherRetired ? (1, 0) : (0, 1), "only the retired row is restored, and once");
+        var otherUpdated = isPublisherRetired ? summary.ContentSourcesUpdated : summary.ContentPublishersUpdated;
+        var retiredUpdated = isPublisherRetired ? summary.ContentPublishersUpdated : summary.ContentSourcesUpdated;
+        (retiredUpdated, otherUpdated).Should().Be((0, isOtherRowStale ? 1 : 0), "a restoration is no ordinary update, and a stale row beside it is one");
+        (summary.ContentPublishersAdded + summary.ContentSourcesAdded + summary.CategoriesAdded + summary.CategoriesUpdated).Should().Be(0);
+        (await IdsAsync(connectionString)).Should().Be(ids, "both rows keep their ids and are registered again");
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var replay = await host.SyncedAsync();
+
+        (replay.ContentPublishersRestored + replay.ContentSourcesRestored + replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
+    }
+
     [Fact]
     public async Task Sync_ShouldSucceedWithoutFilesOrSql_AndPublishAnEmptySet_WhenNoPackageIsLoaded()
     {
@@ -290,4 +325,8 @@ public sealed class ContentPackageSyncTests
         settings.ToString().Should().Be(settings.Id.ToString());
         source.ToString().Should().NotContain(settings.CapabilityPolicy);
     }
+
+    private static Task<string> IdsAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString, """
+        SELECT (SELECT id || ':' || is_registered FROM scfd.content_publishers) || '|' || (SELECT id || ':' || is_registered FROM scfd.content_sources)
+        """);
 }
