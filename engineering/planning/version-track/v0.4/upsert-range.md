@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-17*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -27,28 +27,38 @@ upsert inside the caller's transaction.
   > Separate confirmed decisions from proposals. Walk representative callers, failure cases and ownership
   > boundaries. Test uncertain assumptions with small probes. Agree the contracts, acceptance tests and
   > implementation order, then build from that versioned design. Use SCFD v0.4 range upserts as the example.
+- [ ] Align WoD's `naming.md`, `repository.md` and `options.md` examples with
+  [the closed contract](#2-choosing-the-stored-value). One projection uses `UpsertRangeAsync` for either
+  IDs or entities. Reserve `Returning` for an additional projection. Both use `UpsertRangeOptions`.
 - [ ] Add the [audit timestamp rules](#11-tracking-and-audit-timestamps-decided) to WoD's repository convention
-  for range writes. Cover EF `SaveChanges`, direct SQL, no-ops and one timestamp across all chunks.
+  for range writes. Cover EF `SaveChanges`, direct SQL, no-ops and one timestamp per logical range.
 
 ### Implementation order for Claude
 
 1. **Shared behavior.** Use the staged [contract](#3-return-shape) and [tests][contracts]. Update WoD's
-   repository and validation rules for partial validation, audit and typed failures. Add a shared result
-   assembler and validation helper to the staged runtime. Exercise both output types without a database.
-2. **Ownership.** Enforce [registry ownership](#registry-ownership) and migrate existing keys before
-   enabling writes. Update the [aggregate reference check](#12-placement) with the first capability.
+   repository and validation rules for partial validation, audit and typed failures. Add the
+   [result assembler](#result-assembler) to the staged runtime and exercise both output types without a
+   database. Keep the [range validator][validator] in `Scfd.Module` until all three repositories use it.
+2. **Ownership.** Apply the [publisher-key rule](#publisher-key-ownership) in package tests and during
+   startup composition. Keep the existing transaction lock and immutable relationship checks.
 3. **Publishers.** Add `IUpsertRangeRepository<ContentPublisherEntity, Guid>` to `IContentPublisherRepository`
-   and implement it in `PostgresContentPublisherRepository`. Prove [SQL](#atomic-writes), ownership,
-   auditing, readback and rollback against PostgreSQL 19. Keep the public DTO out of the write path.
+   and implement it in `PostgresContentPublisherRepository`. Update the
+   [aggregate reference check](#12-placement) for `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract`. Prove
+   [SQL](#atomic-writes), identity checks, auditing, readback and rollback against PostgreSQL 19. Keep the public
+   DTO out of the write path.
 4. **Sources, then categories.** Reuse the transaction and result assembly. Supply each repository's SQL,
    mapped keys, entity validator and constraint mapping. Exercise source identity and deferred route transfers.
    Keep operator settings under the existing hook.
-5. **Services.** Follow the [sync sequence](#sync-sequence). Replace the old create/update loops. Move setup
-   callers to lookup before removing single-row APIs. Update hooks, all three entry points and eligibility
-   checks together. Run the [integration checks](#integration-checks-before-switching-sync-proposed).
-6. **Verification.** Record projects, filters, pass and skip counts and remaining blockers in v0.4. Separate
-   probes from real repository tests. Leave [SDK extraction](#12-placement), publication, full pipeline design
-   and entity-returning SQL for later.
+5. **Sync.** Follow the [sync sequence](#sync-sequence). Replace the old create/update loops, remove
+   retirement on omission and propagate failures through all three entry points. Exercise the
+   [integration checks](#integration-checks-before-switching-sync-proposed).
+6. **Eligibility and setup.** Gate the three [pipeline paths](#registry-ownership), scope the post-sync steps and
+   move setup to lookup only. Then remove `DeclareContentPublisherAsync`, `DeclareContentSourceAsync` and the create
+   and update methods of the three content repositories. Give tests that declare through them a test helper.
+7. **Verification.** [Rehearse the upgrade](#database-rehearsal) before deploying the new startup behavior.
+   Record projects, filters, pass and skip counts and remaining blockers in v0.4. Separate probes from
+   repository tests. Leave [SDK extraction](#12-placement), publication, full pipeline design and
+   entity-returning SQL for later.
 
 ---
 
@@ -60,7 +70,7 @@ upsert inside the caller's transaction.
 - Registry test projects run [ContentPackageChecks][checks] over the shipped specs, declaration keys, references,
   logo contents and category bindings. Production sync consumes these declarations without running spec validators.
 - Repositories validate the **entities** and each entire input range. The sync plan resolves stored parents
-  and ownership under the lock. SQL enforces the final identities and constraints. These checks depend on database
+  under the lock. SQL enforces the final identities and constraints. These checks depend on database
   state or on the assembled write set and remain necessary after package tests pass.
 - Entity validators live in `Scfd.SourceCollection.Aggregates`. Their [shared key rule][key-rule] comes from
   the staged backend SDK. Keep the draft [SCFD range validator][validator] in `Scfd.Module` during review.
@@ -162,7 +172,8 @@ keeps existing switches on conflict. This probe called the two services directly
 | Only A | Leave B completely untouched. | No B pipeline may run, even from a persisted schedule. |
 | None | Perform no reconciliation. | No runnable pipelines. |
 | B returns | Read back the same IDs. Preserve settings and operator switches. | Apply B's current declarations and existing switches. |
-| A claims B's key or category binding | Fail the operation, even if B is absent or the row is identical. | Startup fails before scheduling. |
+| A and B claim one publisher, source or conflicting binding | Reject the composition before Files or SQL. | Startup fails before scheduling. |
+| A's source names a publisher outside A, or A binds another registry's source | Reject even if the referenced row is stored. | Startup fails before scheduling. |
 
 **SCFD ownership confirmed (2026-12-16).** Each [publisher registry][catalog] declares its publisher,
 all of its sources and their category bindings, as in [OLX][olx] and [Afisha][afisha]. Adapters can
@@ -170,32 +181,57 @@ ship separately. Reject a source referring to a publisher in another registry, e
 are loaded. Check ownership before flattening declarations or calling Files. Never use a stored publisher
 to satisfy a missing declaration. Preserve [ECA's generic cross-package resolution][references].
 
-**Implementation proposal.**
+#### Publisher key ownership
 
-1. Preserve trusted registry identity at SCFD registration. [ContentPackageDeclaration][declaration] has
-   no owner field. Carry a stable registry key alongside each declaration into an operation-scoped owner
-   map. Never derive authority from a caller's entity, DTO, namespace, load order or upsert options.
-2. Persist immutable ownership of publisher and source keys in SCFD. For example, use mapped owner columns
-   or an ownership table keyed by record kind and canonical key. Migrate existing keys from reviewed
-   assignments. Protect unmapped rows from writes until explicitly assigned. Never grant the first writer
-   ownership of an existing key. A category inherits ownership from the verified source ID and key.
-3. Reject conflicting claims across loaded packages before deduplication or Files. Preflight existing owners
-   before external changes. Under the scheduler lock recheck ownership, enforce it in the write and verify it
-   on readback, including no-ops. Keep globally unique keys. Test concurrent initial claims. Close setup
-   bypasses through [the registration broker][broker] when callers move to lookup only.
-4. Remove global set subtraction from both planners. Until an explicit withdrawal policy is agreed, an
-   omitted source inside a loaded package also stays stored and unscheduled. Reserve `IsRegistered` changes
-   for an owner's deliberate retirement or restoration. A retired category member retains its historical row.
-5. Publish a host-local set of eligible source IDs after commit only. Intersect it with the enabled pipelines
-   and their permissions at scheduling and dispatch, including queued and manual runs. Never use a stored
-   `IsRegistered` flag alone. An absent package on one host cannot disable another host's pipelines.
+**Confirmed for v0.4 (2026-12-17).** A registry's identity is its one publisher's canonical
+`OrganizationKey`. Hosts load trusted SCFD packages. Enforce the following rules.
+
+1. Pin each package's publisher key independently in its tests, as [OLX][olx-pin] pins `olx_uz` and
+   [Afisha][afisha-pin] pins `afisha`. A test using the declaration's own constant on both sides cannot
+   catch a key change. Exercise every new registry alone and in the [combined test][package-tests].
+2. Before flattening, `DistinctBy`, Files or store access, require exactly one publisher per declaration.
+   Every source must name that publisher. Every binding must name a source declared there. Reject duplicate
+   claims by distinct declarations, even if their values are identical. Re-registering the same declaration
+   instance remains idempotent. Registry tests own spec validation. Hosts need no expected package list.
+3. Resolve parents only from accepted inputs. Upsert by canonical key and reuse the stored ID. Verify the
+   immutable publisher ID and key on each source and source ID and key on each category in preflight,
+   SQL and readback. Route setup through the same sync until [the broker][broker] becomes lookup only.
+4. Keep the transaction-scoped [scheduler lock](#8-concurrency-decided). Add no concurrency token,
+   `owner_registry_key`, owner migration, scoped ownership lookup or extra field on a spec or entity.
+
+**Limit of the check.** A later build declaring the same publisher key is treated as the same registry.
+A different package loaded alone could therefore update that publisher. A project setting would be a
+second value supplied by the same package. Project and assembly names can change. At runtime both
+[declaration objects][declaration] report the shared ECA contract assembly. Keep these names out of
+ownership decisions. [Revisit independent ownership](../../backlog.md#sources) before independently
+distributed registries share a writable store.
+
+#### Registration and counts
+
+Remove the global comparison of stored and declared keys from both planners. Omission leaves a publisher
+or source untouched, even when the rest of its registry loads. Remove `Retired` from both plans and the
+publisher and source retirement counts from the [summary][summary] and [log event][startup]. A retired
+category enum member retains its historical row and follows the separate category rules.
+
+| Current input and stored state | Result |
+|---|---|
+| No declaration | No write or counter. The host cannot run this source. |
+| New key | Count `Inserted` as added. Use the stored ID. |
+| Present again after absence, identical data and still registered | Return `Unchanged` and reuse the ID. |
+| Present and registered with changed mutable data | Count `Updated` as an ordinary update. |
+| Previously retired row with `IsRegistered = false` | Set it to true on the same ID. Count the update once as restored, even if metadata also changed. |
+
+Publish the eligible source IDs only after commit. Hold them in a Module singleton that starts empty.
+Intersect this set with enabled pipelines and catalog switches at dispatch. Stored `IsRegistered` alone
+cannot make a pipeline runnable. Other hosts keep their own eligible sets. Delivery, search, tagging and
+extraction of stored posts continue. Test hosts that create sources directly supply their eligible IDs.
 
 **After commit.** Pass the accepted source IDs to the three follow-up steps in [HostConfiguration][host].
 Skip all three for an empty set. Limit catalog stamping and both catalog inserts to accepted sources.
 Never infer a shared switch from a catalog key missing on one host. Preserve operator choices. Scope
 [section creation][sections] and [stage seeding][seed] to the same IDs, including seeds by pipeline ID.
-The API currently loads OLX and Afisha directly. Before switching setup to lookup only, register any
-additional Marketplace and Ocharo sources intended to run. A setup-created row alone grants no permission.
+The API currently loads OLX and Afisha directly. [A source without a package](#sources-without-a-package) cannot
+run after setup moves to lookup only. A setup-created row alone makes nothing eligible.
 
 **Pipeline eligibility.** Use the committed set for this host in all three paths. In [RunScheduler][scheduler]
 filter before `LIMIT 100`. In [WorkClaimer][claimer] filter both queued and expired leases before `LIMIT 1`
@@ -211,26 +247,36 @@ Each source can bind at most one external enum and each enum belongs to one sour
 and across packages. Repeating one identical binding for the same owner is harmless. Calling
 `AddOlxContentPackage` twice contributes one declaration. Separate duplicate claims must fail.
 
+#### Sources without a package
+
+The host registers only [OLX and Afisha][registered], and both have packages. The gate therefore stops no source that
+runs today. Registering another source again needs its package in the same change. Declare the **stored** source key,
+read from a copy of the target database: setup built keys as `{publisher}_{channel}` and one stored source can serve
+several channels. A different key inserts a second row at the same address and fails `ux_content_sources_address`.
+A rename needs its own migration first, as in [089][addresses]. A different URL, platform or publisher also stops
+startup.
+
 #### Sync sequence
 
-1. **Composition.** Resolve one snapshot of trusted registrations. Check claims and stored ownership as
-   [above](#registry-ownership). Keep declaration shape, logo and enum validation in package tests.
-   Empty input publishes an empty eligible set without opening the write transaction.
-2. **Files.** Reuse a matching stored hash. Upload for a new publisher, a changed hash or a confirmed
-   missing file. A failed lookup for any other reason must return failure. Preserve the content-based
-   idempotency key for a later startup. Keep remote operations outside the transaction.
+1. **Composition.** Resolve one snapshot of the registered declarations. Check [publisher keys and
+   references](#publisher-key-ownership). Keep declaration shape, logo and enum validation in package tests.
+   Empty input publishes an empty eligible set without Files calls or a write transaction.
+2. **Files.** Verify each existing logo's hash through Files before reuse. Upload for a new publisher,
+   a changed hash or a confirmed missing file. Any other lookup failure or a failed upload stops sync and
+   startup, even if the declared logo appears unchanged. Keep the content-based idempotency key for the next
+   startup. Do all Files calls outside the database transaction. An outage cannot be treated as a missing file.
 3. **Transaction.** Take the scheduler lock in the scoped transaction and re-read the relevant store state.
    Retain ordered inputs and original keys for each range. Include every current declaration on repeat
    syncs. Never generate a retirement because an entry disappeared from this host's input.
 4. **Publishers.** Upsert the publisher range. Zip accepted, registered keys with returned IDs, including
-   [unchanged parents](#existing-publishers-and-new-sources). Exclude retired rows. No fallback query for
-   absent or rejected parents.
+   [unchanged parents](#existing-publishers-and-new-sources). No fallback query for absent or rejected parents.
 5. **Sources.** Build each source with that verified publisher ID and key. Fail on a missing accepted parent
    or immutable mismatch. Replace the successful `Conflicts` path with a failure. Build the corresponding
    accepted source ID map, including unchanged sources. Pass only actual inserts in `AddedContentSourceIds`.
 6. **Categories.** Resolve bindings through the accepted source map. Supply every routed member, including
-   retired members. Preserve the [mapping guard][mapped] before direct SQL. Owner, CLR type, external enum,
-   source key and stored source ID must agree. An unmapped supplied row fails. No binding means no write.
+   retired members. Check the CLR type and external enum against the configured source key during
+   [input validation](#processing-rules). Verify the stored source ID and key during database preflight.
+   A supplied unmapped row fails validation. No binding and no category input means no write.
 7. **Settings.** Seed defaults only for inserted sources. Preserve existing operator settings. Proposed
    [hook check][settings] — verify settings for all accepted source IDs in one query. If a previously stored
    source lacks settings, fail for repair. A probe found that sync currently succeeds with the settings missing.
@@ -245,21 +291,21 @@ and across packages. Repeating one identical binding for the same owner is harml
 ### Atomic writes
 
 Use two commands in one [NpgsqlBatch](https://www.npgsql.org/doc/basic-usage.html#batching) with error barriers off.
-Both use the same connection and `READ COMMITTED` transaction. Each chunk takes one round trip for these
-two commands. Locks, preflight, settings and commit are separate. SCFD's coordinator owns completion.
+SCFD submits the entire eligible range in one batch per repository call. Command 1 writes the changes.
+Command 2 reads every eligible key. Use the same connection and `READ COMMITTED` transaction for both.
+Locks, preflight, settings and commit are separate. A PostgreSQL 19 probe swapped 5,000 category routes
+in a single write command. The shared SDK writer may group larger workloads separately.
 
-1. Apply the [processing rules](#processing-rules) before chunking. Build every array from the same ordered
+1. Apply the [processing rules](#processing-rules) first. Build every array from the same ordered
    set of valid inputs. Carry the map from SQL ordinality back to the original zero-based input index.
 2. Command 1 uses `UNNEST` and `INSERT … ON CONFLICT (…) DO UPDATE … WHERE … IS DISTINCT FROM …`.
-   Require matching ownership and immutable identity. Compare only owned mutable columns. Skip unchanged
-   rows, including their audit timestamps. Never change an existing row's owner.
-   Return each changed key with `OLD.id IS NULL AS inserted` using a non-null primary key. Avoid `xmax`.
-   For publisher and source updates, verify the previous registration state against the locked plan using
-   `OLD.is_registered`. Fail on a discrepancy so the coordinator cannot report a false transition.
+   Require matching immutable identity. Compare only mutable columns. Skip unchanged rows, including their
+   audit timestamps.
+   Return each changed key with `OLD.id IS NULL AS is_inserted` using a non-null primary key. Avoid `xmax`.
 3. Command 2 joins **all eligible** input keys `WITH ORDINALITY` to stored rows. Return the actual ID in
-   ordinal order and verify ownership, immutable identity and final mutable values. Use internal equality
-   flags if needed. Match command 1 by key. Only a verified match with no action is `Unchanged`.
-   Missing, duplicate, unexpected or inconsistent rows fail the range. Never expose another owner's ID.
+   ordinal order and verify immutable identity and final mutable values. Use internal equality flags if needed.
+   Match command 1 by key. Only a verified match with no action is `Unchanged`.
+   Missing, duplicate, unexpected or inconsistent rows fail the range.
 4. Merge both results and validation errors by original input position. With no valid rows, issue no SQL.
 
 | Target | Conflict columns | Independent rule |
@@ -365,15 +411,23 @@ outside a transaction. The default batch and the explicit transaction persisted 
 1. Check option support before reading the list. An `IEnumerable<TEntity>` caller can materialize once at the
    boundary. The repository accepts an `IReadOnlyList<TEntity>` so both projections use the same indexed input.
    Callers must keep the list and rows stable until completion. Build SQL arrays from validated values only.
-2. The [SCFD collection validator][validator] runs each row validator and indexes the entire input, including
-   invalid rows. Reject **every** occurrence of a repeated nonempty candidate ID or conflict key. Publishers and
-   sources use their keys. Categories use the source key and persisted snake_case external member. Keep all field
-   errors and the original index. A duplicate in a later chunk invalidates the first occurrence too.
-3. Atomic validation with any error stops here. Per-item validation retains all errors and passes only eligible
-   indices to the next stage. With no eligible items, issue no SQL. The write policy never revives invalid rows.
-4. Check stored identities and secondary uniqueness under the transaction lock, before the first write.
-   Reuse the sync plan's locked reads when possible. See [ownership checks](#ownership-checks).
-   A persistence conflict fails the atomic range even with per-item validation.
+2. The [SCFD collection validator][validator] runs the row validator for each non-null item and reports
+   missing items at their original indices. For categories, also run the repository's existing
+   [`Maps` check][mapped] in this pass. The registered closed CLR type must match the supplied source key.
+   Pass the predicate into the category overload. Keep the EF mapping and the validator in `Scfd.Module`.
+   A mismatch is `Validation(index, error)`. It needs no database query.
+3. Check duplicate IDs and conflict keys across the **original** list, including rows already in error.
+   Reject every occurrence of a repeated nonempty candidate ID or key. Publishers and sources use their
+   keys. Categories use the source key and persisted snake_case external member. Merge mapping, field
+   and duplicate errors into one diagnostic per affected input. Only now compute eligible indices.
+4. Atomic validation with any error stops before SQL. Per-item validation retains all errors and passes
+   only eligible indices to the next stage. No eligible items means no SQL. For example, if only the
+   category mapping at index 1 fails in `[A, B, C]`, per-item validation sends indices 0 and 2. If B also
+   shares A's key, both fail and only index 2 is eligible.
+5. Check stored identities and secondary uniqueness in the repository under the transaction lock before
+   the first write. The repository reads these rows itself because its contract carries no plan. Verify the
+   source ID and key in this step. A [persistence conflict](#ownership-checks) fails the atomic range
+   even with per-item validation.
 
 | Validation | Write | When validation rejects an input | When a recognized constraint fails |
 |---|---|---|---|
@@ -391,7 +445,7 @@ to the atomic guard and the typed range result. Keep existing single-item contra
 #### Reusable validation design (proposal)
 
 The [draft][validator] has three domain overloads and one shared pass. Extract the reusable work into the
-SDK runtime under `Data/Validation` when implementing the common range guard. Keep Data.Abstractions independent
+SDK runtime under `Data/Validation` once all three repositories use it. Keep Data.Abstractions independent
 of concrete validators and provider code.
 
 | SDK runtime | SCFD adapter |
@@ -427,8 +481,8 @@ add information to a read. They do not require two methods for a single write pr
 #### Existing publishers and new sources
 
 1. Include the publisher even on an unchanged replay. The conditional upsert writes zero rows for it.
-   Its key is absent from command 1. The second command reads **every eligible key** in the transaction.
-2. Check owner, immutable identity and equality of the requested fields. A matching unchanged publisher
+   Its key is absent from the rows command 1 returns. The second command reads **every eligible key** in the transaction.
+2. Check immutable identity and equality of the requested fields. A matching unchanged publisher
    returns `UpsertOutcomeModel<Guid> { ActionType = Unchanged, StoredValue = existingId }`. Neither its
    timestamp nor its ID changes. A missing or mismatching row fails the range.
 3. Zip the validated results to the original keys. Use the actual stored ID and key for the new source's
@@ -502,13 +556,25 @@ public interface IUpsertRangeRepository<TEntity, TStored>
 - Assemble results with the original input count. Materialize private read-only copies so later changes to
   a working list cannot affect the returned result. An unindexed failure cannot occupy an item slot.
 
-#### One failure at the sync boundary (proposal)
+#### Result assembler
 
-Keep `Result<ContentPackageSyncSummary>` at the host boundary. On an expected failure, map the operation to
-one SCFD catalogue error with the stage and the original typed cause. Retain internal range diagnostics
-through this mapping. A plan conflict may identify a source by key before a range exists. A deferred commit
-failure can span several ranges. Neither case needs an artificial item index. Do not publish internal error
-details as API metadata. A successful atomic sync has zero conflicts and no rejected items.
+**Confirmed (2026-12-17).** Place `UpsertRangeResultFactory` in `to-extract/be/packages/Core/Data/Ranges/`,
+namespace `WoD.Sdk.Beta.Be.Data.Ranges`. Reference `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract` from
+that project. Apply the [input index checks](#input-index) to both projections.
+
+| Method on `UpsertRangeResultFactory` | Returns |
+|---|---|
+| `Complete<TStored>(int inputCount, IReadOnlyList<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> outcomes, IReadOnlyList<IndexedRangeWriteFailureModel> failures)` | A completed range with one slot per input |
+| `Fail<TStored>(int inputCount, IReadOnlyList<RangeWriteFailureModel> failures)` | A failed range with its ordered, nonempty causes |
+
+#### One failure at the sync boundary
+
+**Confirmed (2026-12-17).** Keep `Result<ContentPackageSyncSummary>` at the host boundary. Map each
+expected failure to one internal `ContentPackageSyncError : AppError` with the failing stage, source key
+when known and original `RangeWriteFailureModel` list. Keep the typed cause for failures outside a range.
+A plan conflict may identify a source before a range exists. A deferred commit failure can span ranges.
+Neither requires a fabricated index. Keep internal diagnostics out of API metadata and logs. Remove
+`Conflicts` from successful summaries. A successful atomic sync has no rejected items.
 
 Inside a caller-owned transaction, each repository success remains provisional. Only the coordinator
 can report commitment. Keep diagnostics associated with their originating range. If commit fails, the
@@ -567,7 +633,7 @@ sync change a route without changing the row ID or losing its history.
 - **Publisher names.** Allow a rename to an unused name and case changes on the same key. Check all proposed
   names together against each other and their owners at the start of the operation, including retired rows.
   Use PostgreSQL `lower(name)` with the index's collation in one set query. Reject another key's name even if
-  the owner is giving it up in this call. Reject swaps in both input orders, including across chunks. Keep the
+  the owner is giving it up in this call. Reject swaps in both input orders. Keep the
   unique index as the final guard against races. Future transfer support is on the WoD Data backlog.
 - **Source addresses.** Check the submitted and stored `(platform_instance_type, url)` pairs together,
   using the [stored URL representation][url] and the [address constraint][addresses]. A distinct key
@@ -621,22 +687,22 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
 
 - Atomic writes join the caller's unit or own a transaction. Never replay inside a caller's transaction.
 - Independent writes own their connection and reject ambient transactions. No automatic replay.
-- A repository that owns the transaction starts it before preflight and the first chunk. Commit only after
+- A repository that owns the transaction starts it before preflight and the first command. Commit only after
   every readback passes. A returned range failure exits the `await using` scope without committing. This
   [rolls the transaction back](https://learn.microsoft.com/en-us/ef/core/saving/transactions) even when
   PostgreSQL would still allow a commit. Preserve earlier indexed rejections, discard all provisional successes.
 - In [SCFD sync][sync], use atomic validation and writing. The coordinator owns a single transaction across
   publishers, sources, categories and settings. Propagate a failed result immediately through every layer.
   The coordinator exits without committing on failure. A repository never commits the caller's transaction.
-  If a future caller needs to continue after a failed range, require a savepoint before the first chunk and
+  If a future caller needs to continue after a failed range, require a savepoint before the first command and
   roll back to it before returning failure. SCFD stops the entire operation.
 - The current planner can report skipped declarations in a successful summary. A stored identity mismatch
   must fail the atomic operation before dependent rows are planned. Fail startup on a failed sync result,
   cancellation or exception. No automatic retries. A lost commit acknowledgement leaves the outcome unknown.
-- Use stored IDs to link children, including after concurrent inserts. Derive added, changed and unchanged
-  counts from returned actions. Use the locked previous registration state and the applied state to distinguish
-  retirements and restorations from ordinary updates. Count each transition once. An ID and `Updated` alone
-  cannot establish a transition. Publish committed totals only after the final commit succeeds.
+- Use stored IDs to link children, including after concurrent inserts. Derive counts from returned actions.
+  The coordinator uses its read under the lock and the applied state to classify an `Updated` row moving
+  from `IsRegistered = false` to true as restored. Exclude that row from the ordinary update count.
+  The repository needs no copy of the plan. Publish [counts](#registration-and-counts) only after commit.
 
 ### 11. Tracking and audit timestamps (decided)
 
@@ -647,7 +713,7 @@ EF methods can still return tracked entities.
 Use a clean scoped context with no pending or tracked rows for the affected keys. Read plans without tracking.
 Never clear unrelated tracked work. [SaveChanges interceptors](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors#savechanges-interception)
 apply when EF saves tracked changes, including batched updates. A direct `NpgsqlBatch` bypasses that call.
-The repository samples `TimeProvider.GetUtcNow()` once per logical range and binds the same value across chunks.
+The repository samples `TimeProvider.GetUtcNow()` once per logical range and binds the same value in every command.
 Set both timestamps on insert, preserve `CreatedAt` on update and advance `UpdatedAt` only on an owned change.
 On a no-op preserve both. Return database values at stored precision, without mutating the input objects.
 
@@ -693,24 +759,44 @@ sync in [SCFD integration tests][sync-tests]. Review the reusable conformance ki
   and unknown commit outcome. Keep raw exception text, nested exceptions, input and unreviewed metadata out
   of telemetry. Follow the WoD logging convention for event fields, caps and levels.
 
+### Database rehearsal
+
+Before deploying the new startup behavior, restore disposable copies of Haven, Ocharo and BirBir into
+isolated databases. Use isolated Files with the corresponding test assets, disable workers and prevent
+delivery to real consumers. Keep the original databases and external services untouched.
+
+1. Record IDs, parent links, operator settings, switches and historical row counts. Apply migrations,
+   including [089's key rewrites][addresses]. Check that canonical keys reuse the expected rows.
+2. Start twice with the same registrations. Verify no duplicate identities, no changes to absent sources
+   and no second-run writes to declaration rows. Check the eligible pipeline set and retained settings.
+3. Exercise a conflicting source identity and a Files outage separately. Both must prevent readiness and
+   provisioning. Verify rollback of earlier database writes for the conflict and no sync writes for the
+   outage. Record results per copy. The earlier migration-only rehearsal does not cover these checks.
+
 ### Integration checks before switching sync (proposed)
 
 - Test ID writes over mixed inserts, changes and repeats. Verify order, actual IDs, untouched inputs and
   audit times. Repeat with a new candidate publisher ID and a new source. Verify the stored parent ID passes
   the composite foreign key, then reuse an unchanged source for a new category. Test entity signatures only.
 - Cover all four paths in the [processing rules](#processing-rules) where supported. Check empty and all-invalid
-  ranges, duplicate keys across groups, filtered ordinals, mixed failures and SCFD's pre-enumeration guard.
+  ranges, duplicate keys across the range, filtered ordinals, mixed failures and SCFD's pre-enumeration guard.
   Observe bound values for preflight, writes and readback. No invalid row may reach any of them.
-- Replace the two retirement-on-absence [planner tests][planners] and the Afisha case in
-  [ContentPackageSyncTests][sync-tests]. Remove OLX on a separate restart. Compare every category row directly
-  in PostgreSQL while the enum mapping is absent. Preserve IDs, routes, timestamps and settings on return.
-  Seed an explicit owner in the existing pre-inserted publisher test. Reject attempts to adopt unassigned rows.
-- Test a source in A referencing B's publisher with both loaded, in both orders, and with only A loaded
-  while B's row is stored. SCFD must fail before Files or writes. Keep the cross-package ECA test green.
-- Test [owner isolation][ownership], empty input and two hosts with different packages. Reject foreign writes,
-  identical foreign claims, foreign category bindings and competing claims. Fail the old skipped-binding
-  case when the parent is missing. Check a manual start, queued work and an expired lease for an absent source.
-  Put 100 absent schedules before one eligible schedule and verify the eligible one runs on the first pass.
+- Test an unmapped category alone, between valid rows and in a duplicate group. Verify atomic rejection,
+  per-item filtering, exact input positions and one diagnostic containing all applicable errors.
+- Replace the retirement-on-absence [planner tests][planners] and the Afisha case in
+  [ContentPackageSyncTests][sync-tests]. Remove OLX on a separate restart. Compare every category row
+  directly in PostgreSQL while the enum mapping is absent. Check IDs, routes, timestamps and settings
+  on return. Seed a legacy unregistered publisher and source separately. Verify one restoration per row,
+  zero ordinary updates for those rows and no additional restoration on replay.
+- Reuse an existing publisher by key. Reject a declaration with zero or multiple publishers, two distinct
+  claims to one publisher in either order, foreign sources and foreign category bindings. Verify an
+  isolated source referencing another publisher fails even when the publisher's row exists. Check before
+  Files and writes. Keep the cross-package ECA test green.
+- Test [owner isolation][ownership], no packages and two hosts with different package sets. Check a manual
+  start, queued work and an expired lease for an absent source. Put 100 absent schedules before one eligible
+  schedule and verify the eligible one runs on the first pass.
+- Verify logo reuse, changed content and confirmed missing files. A transient lookup error must stop startup
+  without attempting an upload. Test upload failure separately. Both failures must precede sync writes.
 - Run the complete startup path with an absent, stamped source and no catalog record. Keep the switch
   absent and verify no passive pipeline or stage was created. Repeat with an existing operator switch.
   Update the [catalog test][catalog-test] that expects a global off record for an unoffered key. Verify
@@ -723,19 +809,23 @@ sync in [SCFD integration tests][sync-tests]. Review the reusable conformance ki
   Verify rollback of publisher changes, untouched categories and settings, stable membership, no pipeline
   writes and one failure event. Check missing and retired parents and a missing source for a category binding.
   Test a returned failure separately from an exception through API startup and both setup verbs.
-- Verify the [single failure](#one-failure-at-the-sync-boundary-proposal) retains multiple field errors and
+- Verify the [single failure](#one-failure-at-the-sync-boundary) retains multiple field errors and
   input positions. Reject empty failure lists, missing slots, duplicate or out-of-bounds positions, mismatched
   slot indices and provisional successes after rollback. Cover a commit failure without a single responsible row.
 - Force a deferred category failure at commit. Verify all three ranges roll back, earlier validation details
   survive where applicable, and telemetry reports no committed writes or fabricated item blame.
 - Exercise an unused publisher rename, case-only rename, retired holder, swap, release and transfer, and
-  duplicate submitted names in both orders. Include a split across chunks and a competing writer.
-- Exercise two source keys claiming the same address across chunks, a retired owner and a valid restoration.
+  duplicate submitted names in both orders. Include a competing writer.
+- Exercise two source keys claiming the same address, a retired owner and a valid restoration.
   Verify the conflict is caught before a write and the final constraint still covers a concurrent claim.
-- Write A, then skip B on an immutable mismatch in the last chunk. Assert zero committed changes both
+- Write A, then skip B on an immutable mismatch in the same range. Assert zero committed changes both
   locally and with SCFD's coordinator. Exercise failure returned without an exception.
 
 [ownership]: #registry-ownership
+[olx-pin]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/OlxContentPackageTests.cs
+[afisha-pin]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/AfishaContentPackageTests.cs
+[package-tests]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/ContentPackageDeclarationTests.cs
+[summary]: ../../../codebase/scfd.backend-services/packages/Module/ContentPackages/Models/ContentPackageSyncSummary.cs
 [scheduler]: ../../../codebase/scfd.backend-services/packages/Module/Engine/RunScheduler.cs
 [claimer]: ../../../codebase/scfd.backend-services/packages/Module/Engine/WorkClaimer.cs
 [queue]: ../../../codebase/scfd.backend-services/packages/Module/Engine/RunPlanner.cs
@@ -749,6 +839,7 @@ sync in [SCFD integration tests][sync-tests]. Review the reusable conformance ki
 [catalog]: ../../../development/source-catalog.md#publisher-registry-convention
 [olx]: ../../../codebase/scfd.backend-services/sources/Olx/Declarations/OlxContentPackage.cs
 [afisha]: ../../../codebase/scfd.backend-services/sources/Afisha/Declarations/AfishaContentPackage.cs
+[registered]: ../../../development/source-catalog.md#registered-sources
 [references]: ../../../codebase/scfd.backend-services/to-extract/eca/tests/Eca.Testing.Tests.Unit/ContentPackages/ContentPackageChecksTests.cs
 [declaration]: ../../../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/ContentPackages/Models/ContentPackageDeclaration.cs
 [sync-tests]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Integration/ContentPackages/ContentPackageSyncTests.cs

@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-17*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wod-ws/conventions/planning/version-track/version-track.md
@@ -373,6 +373,7 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 
 | Item | Type | Notes |
 |---|---|---|
+| Verify which registry may write a publisher across independent deployments | design | Revisit before independently distributed registries share a writable database. [v0.4](version-track/v0.4/upsert-range.md#publisher-key-ownership) trusts the publisher key. Evaluate a trusted registry identity, guarded writes and readback, and backfill for legacy rows. Test a conflicting package loaded alone on a later startup. |
 | Archive and clean up data from unregistered source packages | design | Define retention and restoration per registry. Preview affected rows, preserve shared references and history, and require an explicit cleanup operation. [Startup](version-track/v0.4/upsert-range.md#registry-ownership) leaves stored data untouched when a package is absent. |
 | Shared company catalog | design | Give companies a separate repository for stable identities, websites, metadata and brand assets. SCFD registries draw logos from it. Other products can consume the company records directly. |
 | Storage-neutral publisher entities | design | Analyze a shared publisher interface for consumers that need common entity behavior. Each consumer can map the publisher spec to its own entity and choose how to store or reference the logo. SCFD uses its file ID in v0.4. |
@@ -389,7 +390,7 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 | Hunarmand bot check | decision | 2026-11-21: hunarmandlar.uz (`hunarmand/association-calls`) and craftfair.uz answer a captcha or a JavaScript interstitial on dev, so both hosts pause; never bypassed. A dedicated outgoing server per source is allowed, rotating proxies are not |
 | Zero-post sitemap seeds | feature | 2026-11-21: texworld-apparel.uz, emkp.org and visituzbek.uz hold 0 posts after their sitemap runs at `MaxPages` 5; seed an events page or let the site reader follow event paths first |
 | Category search and subscription across post sources | feature | today a consumer lists the internal categories of each post source it includes; let it search categories and subscribe to them across post sources (developer, 2026-12-09) |
-| Register the other sources again | engineering | 2026-12-09: SCFD registers only OLX's website (Haven) and Afisha's website (Ocharo). Once both have run cleanly for a week, register the other readers again: add each broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources` and its publisher or site to `OcharoRegisteredSources` or `MarketplaceRegisteredSites` ([Registered sources](../development/source-catalog.md#registered-sources)); the stamped keys the boot marked `off` / `unregistered` turn on from the console |
+| Register the other sources again | engineering | 2026-12-09. Once OLX and Afisha have run cleanly for a week, restore each reader with its broker, [catalog entry](../development/source-catalog.md#registered-sources) and [registry package](version-track/v0.4/upsert-range.md#sources-without-a-package). Verify the stored key on a copy first. At v0.4 cutover use committed source IDs and preserve operator switches. Operators can enable previously disabled keys in the console. |
 
 ## Engine
 

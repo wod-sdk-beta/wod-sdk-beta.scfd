@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-17*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -28,12 +28,16 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
 - Each catalog (entries, find, set-up) and each provisioner (setup) reads only its registered set. `OcharoContentSourceRegistry.Routes`
   and `MarketplaceProfiles` keep declaring every route and site, so the registry data checks and the reader, pipeline and
   registry-rule tests still cover them all.
-- To register a source again: add its broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources`
-  (`services.AddScfdWebBroker<...>()`), and add its publisher ID (and channel type) or site key to the set. Nothing else changes.
+- Before the v0.4 sync cutover, adding a broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources`
+  and including its publisher and channel type or site key in the registered set brings a reader back.
+- At [cutover](../planning/version-track/v0.4/upsert-range.md#sources-without-a-package), include its registry
+  package in the same change. Verify the stored source key and immutable fields on a database copy first.
+  Only source IDs accepted by the committed sync can run on this host.
 - A host that composes another set registers an `OcharoRegisteredSources` or `MarketplaceRegisteredSites` singleton, as the host
   tests do; the deployed host registers none and gets `Current`. The registration extensions perform no I/O.
-- An instance that already stamped an entry no catalog offers any more gets an `off` record at the next boot (`updated_by`
-  `unregistered`, unless a record exists), so that source never schedules, captures or delivers (`catalog.md`).
+- Before cutover, boot can insert an `off` record for a previously stamped key a catalog omits.
+  After cutover, omission only excludes that source from this host's eligible set. Keep its stored rows and
+  shared switch intact. See [registration and counts](../planning/version-track/v0.4/upsert-range.md#registration-and-counts).
 
 ## Entries
 
@@ -139,7 +143,9 @@ source keys and unique `(platform_instance_type, url)` pairs. Pipelines referenc
 
 The [package sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
 may update a source's name, read method and registration status. A changed publisher, platform or URL on the
-same key produces a conflict in the summary and leaves the source row unchanged.
+same key currently produces a conflict in the summary and leaves the source row unchanged.
+At [cutover](../planning/version-track/v0.4/upsert-range.md#one-failure-at-the-sync-boundary), the conflict
+fails the whole sync and stops startup.
 
 An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
 until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").
@@ -183,14 +189,15 @@ in-process declarations use the same SCFD repositories. The following registry o
   for other consumers.
 - Registry tests check the supplied key syntax, name and description bounds and whitespace. Repositories
   validate the entities and input ranges.
-- [SCFD sync](../planning/version-track/v0.4/upsert-range.md#registry-ownership) checks ownership before
-  calling Files or writing rows. Reject competing claims and references to another registry's publisher
-  even when both registries are loaded. Identify the conflicting key and both registries in the error.
-- Sync upserts by key for the owning registry, preserving the publisher ID and its source links on repeat sync. Store the
-  owner with the publisher and enforce the same-owner condition on the write to cover concurrent syncs.
-- Registry tests validate their real declaration data and local uniqueness. The host composition test loads
-  its selected registries together. The storage test checks that another registry cannot overwrite the row or
-  its owner. Both tests read ownership from the registry contract.
+- [SCFD sync](../planning/version-track/v0.4/upsert-range.md#publisher-key-ownership) treats the canonical
+  publisher key as registry identity. Pin that key in each registry's tests and exercise all registries
+  together. Each host checks only its loaded declarations before calling Files or writing rows.
+- Reject duplicate claims by separate declarations and references outside a publisher's registry.
+  Upsert by key and keep publisher IDs and links stable. Enforce immutable parent IDs and keys on write
+  and readback. Cooperating syncs serialize database changes with the transaction-scoped scheduler lock.
+- A package loaded alone under the same key is treated as the same publisher. Project names and package
+  settings cannot independently establish ownership. [Independent registry verification](../planning/backlog.md#sources)
+  is deferred until independently distributed registries share a writable store.
 
 ### Publisher registry sync design
 
@@ -268,11 +275,13 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Defaults
 
-- Existing sources stay on: at boot, each catalog stamps `catalog_key` on the sources it set up, matched by key or by type and
+- Before the v0.4 sync cutover, each catalog stamps `catalog_key` on the sources it set up, matched by key or by type and
   URL, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
   record never changes, and a rerun changes nothing.
-- A stamped key that no catalog offers any more (a source that is no longer registered) gets an `off` record
-  (`updated_by` `unregistered`) when it has none; an existing record, off or on, never changes.
+- Before cutover, a stamped key missing from every catalog gets an `off` record (`updated_by` `unregistered`)
+  when it has none. Existing records stay unchanged.
+- After cutover, limit stamping, switch defaults, section creation and stage seeding to committed source IDs.
+  Skip these steps for an empty set. Never change shared switches because a host omits a package.
 - On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites stayed on until 2026-12-09; since then only
   Afisha and OLX are offered, and the stamped keys of the others read `off`.
 - A fresh instance starts with every entry `new`.
