@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-17*
+*Last updated: 2026-12-18*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -13,11 +13,12 @@ accept stored entities. Neither the DTO nor a package spec is a repository input
 [SourceCollection.Aggregates][aggregates] holds the stored model, repository interfaces and entity validators.
 `Scfd.Module` supplies the PostgreSQL implementations, EF mappings, transaction, range validation and startup sync.
 
-**Implementation status.** The staged SDK has the [range interface][range], [failure model][failure],
-[indexed subtype][indexed] and [options][options]. The [collection validator][validator] remains a draft.
-The three production repositories still use their existing writes. Implement only the ID result in SCFD.
-The [shared writer][writer] owns its connection and reports counts. It cannot replace SCFD's two-command
-upsert inside the caller's transaction.
+**Implementation status.** Steps 1 to 7 of the [implementation order](#implementation-order-for-claude) are built and
+committed (`85912d02` to `ad6e9d1d`). The three repositories write only through
+`UpsertRangeAsync`, the startup sync is their one caller and setup looks sources up. Entity-returning SQL, independent
+writes and the [SDK extraction](#12-placement) stay for later. The [shared writer][writer] remains staged and unused.
+[Results](#implementation-results-2026-12-18) and the [rehearsal](#rehearsal-results-2026-12-17) are below. Two migration
+defects block deployment.
 
 ### When implementation starts
 
@@ -94,7 +95,9 @@ upsert inside the caller's transaction.
 
 ---
 
-## Today
+## Before the build
+
+The state this design replaced, kept as the reason for each rule.
 
 - the sync inserts new publishers in one `CreateRangeAsync`, then updates the rest one `UpdateAsync` each --
   [`ContentPublisherSyncService.cs`](../../../codebase/scfd.backend-services/packages/Module/ContentPublishers/Services/ContentPublisherSyncService.cs)
@@ -424,6 +427,31 @@ and constraint. Never parse localized text, `Detail`, SQL character positions or
 report only proven outcomes if a later group fails. A connection lost during commit can leave the result unknown.
 
 ### Verification
+
+#### Implementation results (2026-12-18)
+
+A clean copy of `ad6e9d1d` builds with no warning or error. Each project ran in full, without a filter. No test was skipped.
+
+| Project | Passed | Failed |
+|---|---|---|
+| `Scfd.Tests.Unit` | 1357 | 0 |
+| `Scfd.Tests.Integration` | 499 | 0 |
+| `Scfd.Tests.Architecture` | 21 | 0 |
+| `Scfd.Tests.Conformance` | 338 | 0 |
+| `Scfd.Tests.Migrations` | 75 | 0 |
+| `Scfd.Tests.E2E` | 146 | 0 |
+| `ScfdAdapters.Tests.Unit` | 864 | 0 |
+| `ScfdAdapters.Tests.Integration` | 52 | 0 |
+| `ScfdSources.Tests.E2E` | 376 | 19 |
+| The 14 staged SDK, ECA and collection projects | 1085 | 0 |
+
+- The 19 failures predate the range upserts (33 failed then). Their causes are in the
+  [ripple pass](v0.4.md#iteration-22--scfd-store-repositories-and-sync).
+- Two independent reviews compared the code with this spec. They found one defect: `sources catalog on` ran without the
+  sync and refused a source whose package was loaded. `ad6e9d1d` fixes it and adds the missing
+  [integration checks](#integration-checks-before-switching-sync-proposed).
+- `pipelines run` and `sources catalog on` run the sync first, like the two setup verbs. A fresh process has an empty
+  eligible set and would otherwise refuse every source.
 
 **2026-12-16 baseline.** The focused run passed 15 data contract tests, 20 shared writer integration tests,
 34 SCFD content package unit tests and 7 SCFD sync integration tests. None were skipped. They exercise the
@@ -810,6 +838,33 @@ delivery to real consumers. Keep the original databases and external services un
 3. Exercise a conflicting source identity and a Files outage separately. Both must prevent readiness and
    provisioning. Verify rollback of earlier database writes for the conflict and no sync writes for the
    outage. Record results per copy. The earlier migration-only rehearsal does not cover these checks.
+
+#### Rehearsal results (2026-12-17)
+
+The real service host started in process from `8141cf75` over PostgreSQL 19 copies at migration 39, workers off, outbound
+HTTP blocked and one in-memory Files store per lane. Two defects stop the upgrade before sync runs; the results
+below it are with both neutralised in the test copy ([tasks](v0.4.md#iteration-22--scfd-store-repositories-and-sync)).
+
+| Check | Haven | Ocharo | BirBir |
+|---|---|---|---|
+| As shipped | stops at 037 | stops at 037 | stops at 037 |
+| With 037 restored | stops at 085 | stops at 085 | stops at 085 |
+| Migrations 040-091 | 68.7 s | 0.6 s | 0.3 s |
+| Sync step | about 0.3 s | about 0.3 s | about 0.3 s |
+| Publisher and source ids kept | 4 and 4 | 4 and 5 | 1 and 2 |
+| Matched package | OLX | Afisha | none |
+| Inserted package | Afisha | OLX | OLX, Afisha |
+| Second start | no row, `xmin` or write counter changed | same | same |
+| Eligible set | the two packaged sources | same | same |
+| Conflicting source identity | startup throws, rows unchanged | same | same (after the first start) |
+| Files outage | startup throws, rows unchanged | same, one logo uploaded first | same (after the first start) |
+
+- Source settings, schedules, switches, runs, posts and subscriptions are unchanged on every lane, apart from the changes the
+  migrations document and the additions above.
+- A matched source's `read_method` changes from sitemap to page, as its package declares.
+- Every start makes two Files lookups. A Files outage therefore stops every restart, with no retry.
+- Not covered: the scheduler, claimer and manual start against the copies (the integration tests cover them), a real Files
+  service and a deployed host that verifies instead of migrating.
 
 ### Integration checks before switching sync (proposed)
 
