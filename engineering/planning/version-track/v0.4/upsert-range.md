@@ -21,16 +21,16 @@ upsert inside the caller's transaction.
 
 ### When implementation starts
 
-- [ ] Claude sends the following request to the **ai setup** chat and records the handoff in v0.4.
+- [x] Claude sends the following request to the **ai setup** chat and records the handoff in v0.4 (sent 2026-12-17).
 
   > For substantial redesigns, iterate on a design in the active version folder before replacing working code.
   > Separate confirmed decisions from proposals. Walk representative callers, failure cases and ownership
   > boundaries. Test uncertain assumptions with small probes. Agree the contracts, acceptance tests and
   > implementation order, then build from that versioned design. Use SCFD v0.4 range upserts as the example.
-- [ ] Align WoD's `naming.md`, `repository.md` and `options.md` examples with
+- [x] Align WoD's `naming.md`, `repository.md` and `options.md` examples with
   [the closed contract](#2-choosing-the-stored-value). One projection uses `UpsertRangeAsync` for either
   IDs or entities. Reserve `Returning` for an additional projection. Both use `UpsertRangeOptions`.
-- [ ] Add the [audit timestamp rules](#11-tracking-and-audit-timestamps-decided) to WoD's repository convention
+- [x] Add the [audit timestamp rules](#11-tracking-and-audit-timestamps-decided) to WoD's repository convention
   for range writes. Cover EF `SaveChanges`, direct SQL, no-ops and one timestamp per logical range.
 
 ### Implementation order for Claude
@@ -122,6 +122,7 @@ Separately, the coordinator can return a failure on an upload, repository or set
 and [Ocharo setup][ocharo] currently discard it. A returned failure does not throw.
 
 **Required for the services pass.** Startup requires a successful commit (developer 2026-12-16).
+An empty host has nothing to commit and succeeds.
 
 1. Run sync with atomic validation and writes. Fail a conflicting plan before applying it, even when
    `IsEmpty` is true. Require an accepted, registered publisher for each declared source and an accepted,
@@ -280,6 +281,7 @@ startup.
 7. **Settings.** Seed defaults only for inserted sources. Preserve existing operator settings. Proposed
    [hook check][settings] — verify settings for all accepted source IDs in one query. If a previously stored
    source lacks settings, fail for repair. A probe found that sync currently succeeds with the settings missing.
+   The hook receives only `AddedContentSourceIds` today, so add the accepted source IDs to the summary it reads.
 8. **Completion.** Commit only after all stages pass. Publish totals and eligible source IDs after commit.
    On failure, stop and discard every provisional success. The coordinator returns one operation failure.
    [API startup][host] throws and setup exits nonzero. Do not proceed to pipeline provisioning.
@@ -307,6 +309,37 @@ in a single write command. The shared SDK writer may group larger workloads sepa
    Match command 1 by key. Only a verified match with no action is `Unchanged`.
    Missing, duplicate, unexpected or inconsistent rows fail the range.
 4. Merge both results and validation errors by original input position. With no valid rows, issue no SQL.
+
+The publisher pair below ran on PostgreSQL 19.0. A replay with new candidate IDs returned the stored IDs and left the
+unchanged row's `updated_at` alone. Sources add the immutable columns to the `WHERE`, as
+`(stored.content_publisher_id, …) = (EXCLUDED.content_publisher_id, …)`. A source moved to another publisher then
+returned no row. Bind the two enum columns as arrays of the mapped CLR enums and the URL as `AbsoluteUri`.
+
+```sql
+INSERT INTO scfd.content_publishers AS stored
+    (id, key, name, description, logo_file_id, is_registered, created_at, updated_at)
+SELECT i.id, i.key, i.name, i.description, i.logo_file_id, i.is_registered, @now, @now
+FROM unnest(@ids, @keys, @names, @descriptions, @logos, @registered)
+    WITH ORDINALITY AS i (id, key, name, description, logo_file_id, is_registered, position)
+ORDER BY i.position
+ON CONFLICT (key) DO UPDATE
+SET name = EXCLUDED.name, description = EXCLUDED.description, logo_file_id = EXCLUDED.logo_file_id,
+    is_registered = EXCLUDED.is_registered, updated_at = EXCLUDED.updated_at
+WHERE (stored.name, stored.description, stored.logo_file_id, stored.is_registered)
+    IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id, EXCLUDED.is_registered)
+RETURNING stored.key, OLD.id IS NULL AS is_inserted;
+
+SELECT i.position - 1 AS sent_index, s.id,
+    (s.name, s.description, s.logo_file_id, s.is_registered)
+        IS NOT DISTINCT FROM (i.name, i.description, i.logo_file_id, i.is_registered) AS is_current
+FROM unnest(@keys, @names, @descriptions, @logos, @registered)
+    WITH ORDINALITY AS i (key, name, description, logo_file_id, is_registered, position)
+LEFT JOIN scfd.content_publishers s ON s.key = i.key
+ORDER BY i.position;
+```
+
+The names are for reading: bind positional parameters, as the shared writer does. `sent_index` counts the rows
+sent to SQL. Map it back through the valid indices when validation removed any.
 
 | Target | Conflict columns | Independent rule |
 |---|---|---|
@@ -358,6 +391,9 @@ The three SCFD repositories will check the option at entry and run the set-based
 transaction. An unsupported choice must fail even when the input is empty or accessing its count would throw.
 
 ```csharp
+if (!Enum.IsDefined(options.ValidationProcessingMethod))
+    throw new ArgumentOutOfRangeException(nameof(options));
+
 switch (options.WriteProcessingMethod)
 {
     case RangeProcessingMethod.Atomic:
@@ -644,8 +680,8 @@ sync change a route without changing the row ID or losing its history.
   [Migration 091][routes] permits temporary duplicates inside one transaction. Routes must be unique at commit.
   Member keys stay immediately unique. Check the final set including untouched and retired rows. If filtering
   removes a required move, fail the dependent write. Never execute dependent moves as independent commands.
-- **Immutable identity.** Source A changes its name while source B tries to change its publisher under the
-  same source key. This is an identity conflict on B, with no exchange of values.
+- **Immutable identity.** Source A changes its name while source B, under its own stored key, names
+  another publisher. This is an identity conflict on B, with no exchange of values.
   A false `DO UPDATE … WHERE` predicate can skip B without raising a SQL error. Check the identity predicate
   again on readback, even for IDs. Return a write failure with B's original index when proven. Undo A as well.
 
@@ -672,7 +708,7 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
 - [Advisory locks](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS) protect cooperating
   writers only. Route remaining setup writes through sync or serialize their read and write under the same lock.
   [ModuleRegistrationBroker][broker] locks source re-declarations. Its publisher and source insert paths
-  still rely on uniqueness checks. Remove those paths as planned in Iteration 22.
+  still rely on uniqueness checks. Remove those paths in [step 6](#implementation-order-for-claude).
   Keep mixed deployment versions from applying stale declarations.
 - Revisit optimistic concurrency for independent editors that submit a previously read version. Reuse
   [`IHasXmin` with PostgreSQL](https://www.npgsql.org/efcore/modeling/concurrency.html) or portable `IVersioned`.
@@ -711,6 +747,7 @@ A future entity-returning range should return detached stored snapshots. Core's 
 EF methods can still return tracked entities.
 
 Use a clean scoped context with no pending or tracked rows for the affected keys. Read plans without tracking.
+Throw `InvalidOperationException` on pending changes before the first command, as the current update path does.
 Never clear unrelated tracked work. [SaveChanges interceptors](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors#savechanges-interception)
 apply when EF saves tracked changes, including batched updates. A direct `NpgsqlBatch` bypasses that call.
 The repository samples `TimeProvider.GetUtcNow()` once per logical range and binds the same value in every command.
@@ -741,8 +778,9 @@ On a no-op preserve both. Return database values at stored precision, without mu
 
 The [range writer](../../../codebase/scfd.backend-services/to-extract/be/packages/Core/README.md) targets
 `WoD.Sdk.Beta.Be` under `Data/Postgres/Ranges`. Its integration suite lives in `Be.Data.Tests.Integration`.
-Repositories own SQL, keys, validation and domain errors. Keep the shared assembler and validation logic in
-the SDK runtime, referencing the contracts in one direction. Keep signature tests for both projections in
+Repositories own SQL, keys, validation and domain errors. The [result assembler](#result-assembler) sits beside
+it in the staged runtime. The [shared validation](#reusable-validation-design-proposal) joins them at extraction.
+Both reference the contracts in one direction. Keep signature tests for both projections in
 [`Be.Data.Abstractions.Tests.Unit`][contracts], SCFD policy in [unit tests][policy] and real repositories and
 sync in [SCFD integration tests][sync-tests]. Review the reusable conformance kit when extracting the SDK.
 
