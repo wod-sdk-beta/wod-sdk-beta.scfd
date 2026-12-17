@@ -7,6 +7,7 @@
     <PackageReference Include="WoD.Sdk.Beta.Be" />
     <ProjectReference Include="../SourceCollection.Abstractions/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions.csproj" />
     <ProjectReference Include="../../to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" />
+    <ProjectReference Include="../../to-extract/be/packages/Data.Abstractions/WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Module" />

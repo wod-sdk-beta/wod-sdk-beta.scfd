@@ -86,8 +86,9 @@
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions'
-                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.ToExtract'"
-           Text="$(MSBuildProjectName) can reference only the source contract and staged Core. Found %(ProjectReference.Identity)." />
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.ToExtract'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the source contract, staged Core and the staged data contracts. Found %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'"
            Text="$(MSBuildProjectName) can reference only the backend SDK package. Found %(PackageReference.Identity)." />

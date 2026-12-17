@@ -6,7 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 
 /// <summary>Accesses content source categories, which are never deleted: a retired member keeps its row.</summary>
 internal interface IContentSourceCategoryRepository : IReadRepository<ContentSourceCategoryEntity, Guid>,
-    ICreateRepository<ContentSourceCategoryEntity>
+    ICreateRepository<ContentSourceCategoryEntity>, IUpsertRangeRepository<ContentSourceCategoryEntity, Guid>
 {
     /// <summary>Gets a source's categories, oldest first.</summary>
     /// <param name="contentSourceId">The source's identifier.</param>

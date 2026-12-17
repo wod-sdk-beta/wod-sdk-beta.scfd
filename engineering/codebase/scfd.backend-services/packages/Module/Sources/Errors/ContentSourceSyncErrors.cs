@@ -1,8 +1,9 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 
-/// <summary>Creates the errors of the content source sync.</summary>
+/// <summary>Creates the errors of the content source sync and its range writes.</summary>
 internal static class ContentSourceSyncErrors
 {
     /// <summary>Creates the error for a source whose publisher, platform or address differs from its row.</summary>
@@ -18,4 +19,23 @@ internal static class ContentSourceSyncErrors
     /// <returns>The error.</returns>
     public static AppError PublisherNotStored(string key, string publisherKey) =>
         AppErrorFactory.Conflict($"Content source {key} names publisher {publisherKey}, which the store does not hold.");
+
+    /// <summary>Creates the error for an address two sources of one range propose.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="platformInstanceType">The platform the source publishes on.</param>
+    /// <param name="url">The proposed address, as stored.</param>
+    /// <returns>The error.</returns>
+    public static AppError AddressRepeated(string key, PlatformInstanceType platformInstanceType, string url) =>
+        AppErrorFactory.Conflict(
+            $"Content source {key} and another one of the range both propose the {platformInstanceType} address '{url}'.");
+
+    /// <summary>Creates the error for a range with an address another writer took during the write.</summary>
+    /// <returns>The error.</returns>
+    public static AppError RangeAddressTaken() =>
+        AppErrorFactory.Conflict("A source address of the range belongs to another content source.");
+
+    /// <summary>Creates the error for a range whose publisher changed during the write.</summary>
+    /// <returns>The error.</returns>
+    public static AppError RangePublisherNotStored() =>
+        AppErrorFactory.Conflict("A source of the range names a publisher the store does not hold.");
 }

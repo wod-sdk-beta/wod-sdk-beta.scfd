@@ -63,4 +63,8 @@ public enum RepositoryCategoryType
     /// <summary>The theatre category.</summary>
     [EnumRoute("/theatre/")]
     Theatre,
+
+    /// <summary>The exhibitions category.</summary>
+    [EnumRoute("/exhibitions/")]
+    Exhibitions,
 }

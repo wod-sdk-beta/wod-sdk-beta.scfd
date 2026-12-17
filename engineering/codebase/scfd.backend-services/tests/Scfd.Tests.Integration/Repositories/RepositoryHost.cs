@@ -30,8 +30,15 @@ internal sealed class RepositoryHost : IAsyncDisposable
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; }
 
+    /// <summary>Gets the clock that stamps the host's rows.</summary>
+    public FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
+
     /// <summary>Builds the host over a fresh migrated database and boots its store.</summary>
-    public static async Task<RepositoryHost> StartAsync()
+    public static Task<RepositoryHost> StartAsync() => StartAsync(static _ => { });
+
+    /// <summary>Builds the host with the test's own registrations, which win over the module's.</summary>
+    /// <param name="configure">The test's registrations.</param>
+    public static async Task<RepositoryHost> StartAsync(Action<IServiceCollection> configure)
     {
         var connectionString = await ScfdTestDatabase.CreateMigratedAsync("repositories");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
@@ -39,6 +46,7 @@ internal sealed class RepositoryHost : IAsyncDisposable
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdContentSourceCategories<RepositoryCategoryType>(CategorySourceKey);
+        configure(services);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
         return new RepositoryHost(provider, connectionString);
