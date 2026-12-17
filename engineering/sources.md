@@ -48,6 +48,26 @@ Collection depends on the installation's Meta connection and publisher eligibili
 - Haven uses the [marketplace profile](codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProfiles.cs)
   for rental collection and imports.
 
+## Startup sync
+
+A host syncs exactly the packages it loads into the store, in one transaction, before it serves. The
+[package lead doc](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) holds the steps.
+
+- A package registry writes only its own publisher, sources and category rows. A registry the host does not load
+  stays as stored: rows, timestamps, settings and switches. Its return reuses its ids and settings.
+- A host with no package syncs nothing and runs no pipeline. The sync publishes the accepted source ids as the
+  host's eligible set only after the commit; a failed sync leaves the previous set.
+- Logos go to Files before the transaction. A lookup outage or a failed upload stops the sync before any write; only a
+  file Files reports as missing is uploaded again.
+- A changed publisher, platform or URL on a stored source, a parent the store does not hold, a name or address
+  another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole sync.
+  It rolls back and the host does not start.
+- One log event reports the outcome, from the sync boundary: `2102` `Information` with the insert, update and restore
+  counts of each vector, `2103` `Error` with the `Phase` (the failed stage), the source and publisher key when known,
+  the `ErrorType` and at most ten failures as position, kind, type and field codes. It carries no error text and no
+  value. `2104` `Error` reports a commit whose acknowledgement was lost; reconcile the stored rows by key before the
+  next start. These ids sit in the `2100` range with the repositories' `2101` range summary.
+
 ## Planned Haven additions
 
 | Source | Scope | Next step |

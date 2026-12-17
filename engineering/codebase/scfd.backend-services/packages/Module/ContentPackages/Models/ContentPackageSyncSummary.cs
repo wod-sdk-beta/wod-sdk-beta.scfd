@@ -1,8 +1,6 @@
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
-
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 
-/// <summary>Represents what one content package sync wrote, as counts, and the sources it left as stored.</summary>
+/// <summary>Represents what one committed content package sync wrote, as counts, and the sources it accepted.</summary>
 public sealed record ContentPackageSyncSummary
 {
     /// <summary>Gets the number of publishers added.</summary>
@@ -10,9 +8,6 @@ public sealed record ContentPackageSyncSummary
 
     /// <summary>Gets the number of publishers updated.</summary>
     public int ContentPublishersUpdated { get; init; }
-
-    /// <summary>Gets the number of publishers retired.</summary>
-    public int ContentPublishersRetired { get; init; }
 
     /// <summary>Gets the number of publishers restored.</summary>
     public int ContentPublishersRestored { get; init; }
@@ -22,9 +17,6 @@ public sealed record ContentPackageSyncSummary
 
     /// <summary>Gets the number of sources updated.</summary>
     public int ContentSourcesUpdated { get; init; }
-
-    /// <summary>Gets the number of sources retired.</summary>
-    public int ContentSourcesRetired { get; init; }
 
     /// <summary>Gets the number of sources restored.</summary>
     public int ContentSourcesRestored { get; init; }
@@ -38,6 +30,6 @@ public sealed record ContentPackageSyncSummary
     /// <summary>Gets the ids of the sources added.</summary>
     public IReadOnlyList<Guid> AddedContentSourceIds { get; init; } = [];
 
-    /// <summary>Gets the declared sources the sync left as stored.</summary>
-    public IReadOnlyList<ContentSourceSyncConflict> Conflicts { get; init; } = [];
+    /// <summary>Gets the ids of every declared source the sync accepted, unchanged ones included.</summary>
+    public IReadOnlyList<Guid> AcceptedContentSourceIds { get; init; } = [];
 }

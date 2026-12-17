@@ -1,0 +1,26 @@
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+
+namespace Scfd.Tests.Integration.ContentPackages;
+
+/// <summary>Counts the uploads of a Files store and fails them when a test says so.</summary>
+internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploadsBroker
+{
+    private int uploads;
+
+    /// <summary>Gets how many uploads the sync attempted.</summary>
+    internal int Uploads => Volatile.Read(ref uploads);
+
+    /// <summary>Gets or sets the error every upload fails with; null leaves the store to answer.</summary>
+    internal AppError? Failure { get; set; }
+
+    /// <inheritdoc />
+    public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref uploads);
+
+        return Failure is { } failure ? Task.FromResult(Result<FileModel>.Fail(failure)) : inner.UploadAsync(content, spec, cancellationToken);
+    }
+}

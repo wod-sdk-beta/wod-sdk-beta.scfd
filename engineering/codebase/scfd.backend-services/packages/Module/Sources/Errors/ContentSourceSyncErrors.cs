@@ -20,6 +20,12 @@ internal static class ContentSourceSyncErrors
     public static AppError PublisherNotStored(string key, string publisherKey) =>
         AppErrorFactory.Conflict($"Content source {key} names publisher {publisherKey}, which the store does not hold.");
 
+    /// <summary>Creates the error for accepted sources that hold no settings row.</summary>
+    /// <param name="count">The number of accepted sources without settings.</param>
+    /// <returns>The error.</returns>
+    public static AppError SettingsMissing(int count) =>
+        AppErrorFactory.DataIntegrity($"{count} accepted content sources hold no settings row.");
+
     /// <summary>Creates the error for an address two sources of one range propose.</summary>
     /// <param name="key">The source's key.</param>
     /// <param name="platformInstanceType">The platform the source publishes on.</param>

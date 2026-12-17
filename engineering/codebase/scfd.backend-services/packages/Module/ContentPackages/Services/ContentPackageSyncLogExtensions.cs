@@ -1,0 +1,101 @@
+using Microsoft.Extensions.Logging;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
+
+namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
+
+/// <summary>Extends the logging of the content package sync, which reports each outcome once.</summary>
+/// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
+internal static partial class ContentPackageSyncLogExtensions
+{
+    private const int MaxLoggedFailures = 10;
+
+    /// <summary>Logs the failure that stopped a sync, as its stage, its keys, its type and capped failure codes.</summary>
+    /// <param name="logger">The sync boundary's logger.</param>
+    /// <param name="error">The failure; no message, value or metadata of it reaches the event.</param>
+    public static void SyncFailed(this ILogger logger, AppError error)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(error);
+
+        if (error is not ContentPackageSyncError sync)
+        {
+            logger.SyncFailed(null, null, null, error.Type, 0, string.Empty);
+            return;
+        }
+
+        string[] failures =
+        [
+            .. sync.Failures.Select(failure => Describe(failure)),
+            .. sync.Cause is { } cause ? new[] { Describe(null, "Cause", cause) } : [],
+        ];
+        logger.SyncFailed(
+            sync.StageType,
+            sync.ContentSourceKey?.Value,
+            sync.ContentPublisherKey?.Value,
+            sync.Type,
+            failures.Length,
+            string.Join(';', failures.Take(MaxLoggedFailures)));
+    }
+
+    /// <summary>Logs the summary of a committed sync.</summary>
+    /// <param name="logger">The sync boundary's logger.</param>
+    /// <param name="publisherInsertedCount">The number of publishers inserted.</param>
+    /// <param name="publisherUpdatedCount">The number of publishers updated.</param>
+    /// <param name="publisherRestoredCount">The number of publishers restored.</param>
+    /// <param name="sourceInsertedCount">The number of sources inserted.</param>
+    /// <param name="sourceUpdatedCount">The number of sources updated.</param>
+    /// <param name="sourceRestoredCount">The number of sources restored.</param>
+    /// <param name="categoryInsertedCount">The number of category rows inserted.</param>
+    /// <param name="categoryUpdatedCount">The number of category rows updated.</param>
+    /// <param name="elapsedMs">The duration of the sync.</param>
+    [LoggerMessage(EventId = 2102, Level = LogLevel.Information, Message = "Content packages synced: publishers "
+        + "{PublisherInsertedCount} inserted, {PublisherUpdatedCount} updated, {PublisherRestoredCount} restored; sources "
+        + "{SourceInsertedCount} inserted, {SourceUpdatedCount} updated, {SourceRestoredCount} restored; categories "
+        + "{CategoryInsertedCount} inserted, {CategoryUpdatedCount} updated in {ElapsedMs}ms")]
+    public static partial void Synced(
+        this ILogger logger,
+        int publisherInsertedCount,
+        int publisherUpdatedCount,
+        int publisherRestoredCount,
+        int sourceInsertedCount,
+        int sourceUpdatedCount,
+        int sourceRestoredCount,
+        int categoryInsertedCount,
+        int categoryUpdatedCount,
+        long elapsedMs);
+
+    /// <summary>Logs a commit whose acknowledgement was lost, so its outcome is unknown.</summary>
+    /// <param name="logger">The coordinator's logger.</param>
+    /// <param name="exceptionType">The type of the exception the commit threw.</param>
+    [LoggerMessage(EventId = 2104, Level = LogLevel.Error, Message = "Content package sync commit ended with {ExceptionType}; "
+        + "its outcome is unknown, so reconcile the stored rows by key before running the sync again")]
+    public static partial void CommitOutcomeUnknown(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 2103, Level = LogLevel.Error, Message = "Content package sync failed in phase {Phase} with "
+        + "{ErrorType} for content source {ContentSourceKey} and content publisher {ContentPublisherKey}; nothing was committed; "
+        + "{FailureCount} failures: {Failures}")]
+    private static partial void SyncFailed(
+        this ILogger logger,
+        ContentPackageSyncStageType? phase,
+        string? contentSourceKey,
+        string? contentPublisherKey,
+        AppErrorType errorType,
+        int failureCount,
+        string failures);
+
+    private static string Describe(RangeWriteFailureModel failure) =>
+        Describe((failure as IndexedRangeWriteFailureModel)?.InputIndex, failure.Type.ToString(), failure.Error);
+
+    private static string Describe(int? position, string kind, AppError error)
+    {
+        var codes = error is ValidationError validation
+            ? string.Join('+', validation.Failures.Select(field => field.Code).Distinct().Take(MaxLoggedFailures))
+            : string.Empty;
+
+        return $"{(position is { } index ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-")}:{kind}:{error.Type}:{codes}";
+    }
+}

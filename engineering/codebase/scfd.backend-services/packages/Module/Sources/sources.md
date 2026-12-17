@@ -2,11 +2,17 @@
 
 `ContentSourceEntity` maps to `scfd.content_sources`. `IContentSourceRepository` and
 `PostgresContentSourceRepository` read and write that identity, which pipelines and categories reference.
-[Package sync](../ContentPackages/content-packages.md) resolves the publisher by key and applies source declarations.
+[Package sync](../ContentPackages/content-packages.md) proposes each declared source under the stored id of its
+accepted publisher and upserts the range once. `PlanAsync` fails the sync at the `Sources` stage when a publisher
+is not accepted. `ApplyAsync` returns every accepted source as a copy with its stored id, the ids it inserted
+and the counts. A source that no declaration names is never written. A changed publisher, platform or URL fails
+the range and the whole sync.
 
 `ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. The row has its own ID and a unique
 `ContentSourceId`. A source can have no settings. Loading settings also loads `ContentSource`, while reading a
 source alone leaves `Settings` unloaded. `PostgresContentSourceSettingsRepository` updates the settings alone.
+`ListContentSourceIdsWithoutSettingsAsync` answers, in one query, which of the given sources have no row;
+the sync hook fails the sync for a stored source without one.
 Settings equality compares stored values. Hashing uses the row and source IDs. Formatting shows the settings ID.
 None of these operations follows the navigation back to the source.
 See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).

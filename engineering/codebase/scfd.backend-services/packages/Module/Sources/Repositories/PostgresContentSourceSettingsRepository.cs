@@ -18,6 +18,22 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
         Rows.SingleOrDefaultAsync(settings => settings.ContentSourceId == contentSourceId, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListContentSourceIdsWithoutSettingsAsync(
+        IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(contentSourceIds);
+
+        Guid[] ids = [.. contentSourceIds];
+        if (ids.Length == 0)
+            return [];
+
+        var withSettings = await Rows.Where(settings => ids.Contains(settings.ContentSourceId))
+            .Select(settings => settings.ContentSourceId).ToListAsync(cancellationToken);
+
+        return [.. ids.Except(withSettings)];
+    }
+
+    /// <inheritdoc />
     public Task<Result> UpdateAsync(ContentSourceSettingsEntity entity, CancellationToken cancellationToken = default) =>
         ApplyAsync([entity], cancellationToken);
 

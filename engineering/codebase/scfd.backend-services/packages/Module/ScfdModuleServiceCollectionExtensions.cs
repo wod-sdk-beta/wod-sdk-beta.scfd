@@ -66,6 +66,7 @@ public static class ScfdModuleServiceCollectionExtensions
         services.TryAddScoped<IContentSourceRepository, PostgresContentSourceRepository>();
         services.TryAddScoped<IContentSourceCategoryRepository, PostgresContentSourceCategoryRepository>();
         services.AddScoped<IContentSourceSettingsRepository, PostgresContentSourceSettingsRepository>();
+        services.TryAddSingleton<EligibleContentSources>();
         services.TryAddScoped<IContentPublisherSyncService, ContentPublisherSyncService>();
         services.TryAddScoped<IContentSourceSyncService, ContentSourceSyncService>();
         services.TryAddScoped<IContentSourceCategorySyncService, ContentSourceCategorySyncService>();

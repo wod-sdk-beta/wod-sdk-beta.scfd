@@ -5,13 +5,15 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Provides SCFD's content package sync steps: the scheduler lock and new sources' settings.</summary>
+/// <summary>Provides SCFD's content package sync steps: the scheduler lock and the accepted sources' settings.</summary>
+/// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
 internal sealed class ScfdContentPackageSyncHook(ScfdDbContext db, IContentSourceSettingsRepository settings,
     IOptions<ScfdContentSourceOptions> options, TimeProvider clock) : IContentPackageSyncHook
 {
@@ -24,13 +26,10 @@ internal sealed class ScfdContentPackageSyncHook(ScfdDbContext db, IContentSourc
     {
         ArgumentNullException.ThrowIfNull(summary);
         var now = clock.GetUtcNow();
-        List<ContentSourceSettingsEntity> rows = [];
-        foreach (var id in summary.AddedContentSourceIds)
-        {
-            // Operator state wins: a source that already has settings keeps them.
-            if (await settings.GetByContentSourceIdAsync(id, cancellationToken) is not null)
-                continue;
-            rows.Add(new ContentSourceSettingsEntity
+        // Only an inserted source gets defaults; every other accepted source keeps what its operator set.
+        ContentSourceSettingsEntity[] rows =
+        [
+            .. summary.AddedContentSourceIds.Select(id => new ContentSourceSettingsEntity
             {
                 Id = Guid.CreateVersion7(now),
                 ContentSourceId = id,
@@ -42,9 +41,13 @@ internal sealed class ScfdContentPackageSyncHook(ScfdDbContext db, IContentSourc
                 StateSince = now,
                 CreatedAt = now,
                 UpdatedAt = now,
-            });
-        }
+            }),
+        ];
+        if (rows.Length > 0 && await settings.CreateRangeAsync(rows, cancellationToken) is Result.Failure failed)
+            return failed;
 
-        return rows.Count == 0 ? Result.Ok() : await settings.CreateRangeAsync(rows, cancellationToken);
+        var missing = await settings.ListContentSourceIdsWithoutSettingsAsync(summary.AcceptedContentSourceIds, cancellationToken);
+
+        return missing.Count == 0 ? Result.Ok() : Result.Fail(ContentSourceSyncErrors.SettingsMissing(missing.Count));
     }
 }

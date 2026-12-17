@@ -29,8 +29,9 @@ await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 `AddScfd()` registers the store, validators and sync services. Compose the host's complete set of
 [ECA declarations](../../to-extract/eca/eca.md) and source category mappings before building it.
 After the store is ready, call `await app.Services.SyncScfdContentPackagesAsync(cancellationToken)` before
-catalog reconciliation. The result carries a `ContentPackageSyncSummary` or a failure. Omitting a previously
-declared publisher or source retires it. See [startup sync](ContentPackages/content-packages.md) and
+catalog reconciliation. The result carries a `ContentPackageSyncSummary` or one failure after a full rollback.
+A publisher or source the loaded packages do not declare stays exactly as stored. See
+[startup sync](ContentPackages/content-packages.md) and
 [repository writes](Persistence/persistence.md#content-repositories).
 
 ## Brokers

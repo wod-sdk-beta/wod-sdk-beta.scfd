@@ -5,10 +5,6 @@ publishers, sources and optional `ContentSourceCategoryBinding` entries. SCFD ow
 [SourceCollection.Aggregates](../../SourceCollection.Aggregates/README.md) defines the stored rows, repository
 interfaces and validators. The Module implements the repositories and coordinates the transaction.
 
-The draft [range validator](../Validators/ContentUpsertRangeValidator.cs) runs the entity validators over
-the original list. It rejects every occurrence of a repeated candidate ID or conflict key and retains the
-input positions. The three current repositories still use their existing write methods.
-
 The [composition rules](Validators/ContentPackageCompositionRules.cs) check the registered declarations as one
 set and run before flattening, Files or any write. One `ValidationError` lists every problem. Each declaration
 declares exactly one publisher, its sources name that publisher and its bindings name its own sources. Two
@@ -22,16 +18,61 @@ twice counts once. Package tests keep the spec, logo, URL and enum-route checks.
 The host registers its complete package set (for example, `AddOlxContentPackage()`), `IFileStoreBroker`
 and `IFileUploadsBroker`. After migration or store verification, the host calls
 `SyncScfdContentPackagesAsync(cancellationToken)` before catalog reconciliation. This public extension creates
-a scope, calls `IContentPackageSyncService.SyncAsync` and returns `Result<ContentPackageSyncSummary>`.
+a scope, calls `IContentPackageSyncService.SyncAsync`, logs the one outcome and returns
+`Result<ContentPackageSyncSummary>`. A failed result is returned, never thrown; an exception, cancellation included,
+propagates. Startup requires the failure to stop the host, and nothing retries it.
 
-1. `UploadLogosAsync` checks the declared bytes against the stored SHA-256. An unchanged logo retains its
-   Files ID. Uploads finish before the database transaction and survive a subsequent rollback.
-2. [ContentPackageSyncService](Services/ContentPackageSyncService.cs) opens a transaction on `ScfdDbContext`.
-   The hook takes the scheduler advisory lock in `OnBegunAsync` before planning.
-3. Each service computes a plan without writing, then applies it. Publishers precede sources, then categories.
-   The next plan can read the preceding writes.
-4. `OnAppliedAsync` creates missing settings for `AddedContentSourceIds` before the coordinator commits.
-   A failure before commit rolls back the database changes. A repeat with identical declarations writes no rows.
+[ContentPackageSyncService](Services/ContentPackageSyncService.cs) takes one snapshot of the registered
+declarations, distinct by reference, and runs these steps in order:
+
+1. `ContentPackageCompositionRules.Validate` checks the snapshot. A broken rule stops the sync at the
+   `Composition` stage, before Files and before any SQL.
+2. With no declaration the sync publishes an empty eligible set and succeeds. It calls no Files broker, opens no
+   transaction and runs no hook.
+3. `UploadLogosAsync` verifies each stored logo through Files, outside the transaction. It keeps the file when the
+   SHA-256 matches. It uploads for a new publisher, a different hash or a file Files reports as `FileNotFound`.
+   Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more. The
+   upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
+4. The coordinator begins the transaction on `ScfdDbContext`. The hooks' `OnBegunAsync` takes the scheduler
+   advisory lock before any plan reads the store.
+5. Each vector builds a plan and applies it. A plan is the ordered input entities and the declared keys that were
+   stored with `IsRegistered = false` when it read the store under the lock. It never plans a write for an absent row.
+   `ApplyAsync` upserts the range once with atomic validation and writing, every declaration included, and
+   reads nothing back. A vector with nothing declared makes no call.
+6. Publishers come first. Each source takes its publisher's stored id and key from the accepted publisher map,
+   unchanged publishers included; a candidate id is a proposal only. Each category is built from the accepted source,
+   a copy that holds the stored id, for every routed member including retired ones.
+7. The hooks' `OnAppliedAsync` seeds default settings for inserted sources only, then checks in one query that
+   every accepted source has a settings row. A stored source without one fails the sync at the `Settings` stage.
+8. The coordinator commits. The server can reject the commit for the deferred route constraint of two
+   categories of one source: that is a `Commit` stage failure. A commit whose acknowledgement is lost is logged
+   once as an unknown outcome and its exception propagates; the stored rows are reconciled by key before a replay.
+9. After the commit the accepted source ids are published to `EligibleContentSources` and the summary is returned.
+   A failure or an exception anywhere publishes nothing and reports no counts.
+
+A proposal's candidate id is a fresh version 7 UUID. A candidate id already stored under another key is not mapped:
+the primary key violation propagates as an exception.
+
+## Counts
+
+The plan's registered state under the lock and the range's action give each count.
+
+| Action and stored state | Count |
+|---|---|
+| `Inserted` | `Added`, and the id joins `AddedContentSourceIds` for a source |
+| `Updated`, the key was stored with `IsRegistered = false` | `Restored`, never an ordinary update |
+| `Updated`, any other | `Updated` |
+| `Unchanged` | none; the id still joins the accepted ids and the parent maps |
+
+`Retired` exists nowhere: an absent declaration writes nothing and counts nothing.
+
+## Failure
+
+`ContentPackageSyncError` is the one failure at the sync boundary: the stage (`Composition`, `Logos`, `Publishers`,
+`Sources`, `Categories`, `Settings` or `Commit`), the source and publisher key when known, the originating range's
+`RangeWriteFailureModel` list and, outside a range, the typed cause. Its type comes from the cause and its message
+names the stage only. It carries no metadata. A range input position maps back to its declared key through the
+plan's ordered inputs. [Startup sync](../../../../../sources.md#startup-sync) lists the log event.
 
 ## Identity and updates
 
@@ -41,9 +82,12 @@ a scope, calls `IContentPackageSyncService.SyncAsync` and returns `Result<Conten
 | [Source](../Sources/sources.md) | Source key, publisher ID and key, platform and URL | Name, read method and registration |
 | [Category](../ContentSourceCategories/content-source-categories.md) | Source ID and key, external enum member | Route |
 
-A missing publisher or source declaration sets `IsRegistered` to false. Redeclaration with the same identity
-restores the original ID. A changed publisher, platform or URL on a held source key leaves that source as stored
-and adds a `ContentSourceSyncConflict` to the summary. Other valid changes can commit. Category rows are retained.
+A registry writes only its own records. A publisher, source or category the loaded declarations do not name stays
+exactly as stored, including its registration flag, timestamps, settings and operator switches. Redeclaration
+under the same identity reuses the stored ID. A changed publisher, platform or URL on a held source key, a
+foreign parent or a name another key holds fails the whole sync and rolls it back; no source is left as stored
+while the rest commits. A source of another registry or a binding of another registry's source is rejected by
+the composition rules, even when its row is stored.
 
-[Unit tests](../../../tests/Scfd.Tests.Unit/ContentPackages) check the plans. [Integration tests](../../../tests/Scfd.Tests.Integration/ContentPackages)
-exercise the combined transaction on PostgreSQL.
+[Unit tests](../../../tests/Scfd.Tests.Unit/ContentPackages) check the plans against in-memory repositories.
+[Integration tests](../../../tests/Scfd.Tests.Integration/ContentPackages) exercise the combined transaction on PostgreSQL.

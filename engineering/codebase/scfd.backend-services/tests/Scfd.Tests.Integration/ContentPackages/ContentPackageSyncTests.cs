@@ -3,77 +3,132 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Integration.Repositories;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Data.Sessions;
-using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>The OLX and Afisha startup sync against Postgres: insert, no-op, retire, restore, settings.</summary>
+/// <summary>The OLX and Afisha startup sync on Postgres: first run, replay, changes, restoration and settings.</summary>
 public sealed class ContentPackageSyncTests
 {
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
+    private static int RoutedOlxMembers =>
+        Enum.GetValues<OlxExternalCategoryType>().Distinct().Count(member => EnumRoutes<OlxExternalCategoryType>.RouteOf(member) is not null);
+
     [Fact]
     public async Task Sync_ShouldInsertOlxAndAfishaWithSettingsAndOneCategoryPerOlxMember_OnTheFirstRun()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: true);
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
 
-        var summary = await SyncAsync(services);
+        var summary = await host.SyncedAsync();
 
         summary.ContentPublishersAdded.Should().Be(2);
         summary.ContentSourcesAdded.Should().Be(2);
-        summary.Conflicts.Should().BeEmpty();
-        var sources = await ReadAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(services, repository => repository.GetAllAsync());
+        summary.CategoriesAdded.Should().Be(RoutedOlxMembers);
+        (summary.ContentPublishersUpdated + summary.ContentPublishersRestored + summary.ContentSourcesUpdated + summary.ContentSourcesRestored
+            + summary.CategoriesUpdated).Should().Be(0);
+        var sources = await host.RunAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(repository => repository.GetAllAsync());
         sources.Select(source => source.Key.Value).Should().BeEquivalentTo(["olx_uz_website", "afisha_website"]);
+        summary.AddedContentSourceIds.Should().BeEquivalentTo(sources.Select(source => source.Id));
+        summary.AcceptedContentSourceIds.Should().BeEquivalentTo(sources.Select(source => source.Id));
+        host.Eligible.Ids.Should().BeEquivalentTo(summary.AcceptedContentSourceIds);
         foreach (var source in sources)
         {
-            var settings = await ReadAsync<IContentSourceSettingsRepository, object?>(services, async repository => await repository.GetByContentSourceIdAsync(source.Id));
+            var settings = await host.RunAsync<IContentSourceSettingsRepository, object?>(async repository => await repository.GetByContentSourceIdAsync(source.Id));
             settings.Should().NotBeNull($"{source.Key.Value} gets its settings row with the sync");
         }
 
         var olx = sources.Single(source => source.Key.Value == "olx_uz_website");
-        var categories = await ReadAsync<IContentSourceCategoryRepository, int>(services, async repository => (await repository.GetBySourceIdAsync(olx.Id)).Count);
-        categories.Should().Be(Enum.GetValues<OlxExternalCategoryType>().Distinct().Count(member => EnumRoutes<OlxExternalCategoryType>.RouteOf(member) is not null));
+        var categories = await host.RunAsync<IContentSourceCategoryRepository, int>(async repository => (await repository.GetBySourceIdAsync(olx.Id)).Count);
+        categories.Should().Be(RoutedOlxMembers);
     }
 
     [Fact]
-    public async Task Sync_ShouldKeepThePublisherInsertedByKeyAndInsertOnlyTheMissingPublisher()
+    public async Task Sync_ShouldWriteNothingAndKeepEveryRowColumnForColumn_WhenNothingChangedSinceTheLastRun()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: true);
-        var existing = RepositoryRows.Publisher(OlxConstants.OrganizationKey);
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var publishers = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
-            (await publishers.CreateAsync(existing)).IsSuccess.Should().BeTrue();
-        }
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        var first = await host.SyncedAsync();
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
 
-        var summary = await SyncAsync(services);
+        var replay = await host.SyncedAsync();
+
+        replay.Should().BeEquivalentTo(new ContentPackageSyncSummary { AcceptedContentSourceIds = first.AcceptedContentSourceIds });
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        host.Eligible.Ids.Should().BeEquivalentTo(first.AcceptedContentSourceIds);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldUpdateOnlyThePublisher_WhenItsStoredNameDiffersFromTheDeclaredOne()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = 'Old OLX name' WHERE key = @key",
+            ("key", OlxConstants.OrganizationKey));
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var summary = await host.SyncedAsync();
+
+        summary.ContentPublishersUpdated.Should().Be(1);
+        (summary.ContentPublishersAdded + summary.ContentPublishersRestored + summary.ContentSourcesAdded + summary.ContentSourcesUpdated
+            + summary.ContentSourcesRestored + summary.CategoriesAdded + summary.CategoriesUpdated).Should().Be(0);
+        var after = await ContentStoreProbe.AllRowsAsync(connectionString);
+        after.Except(before).Should().ContainSingle().Which.Should().StartWith("content_publishers|");
+        before.Except(after).Should().ContainSingle().Which.Should().StartWith("content_publishers|");
+    }
+
+    [Fact]
+    public async Task Sync_ShouldUpdateOnlyTheCategoryRoute_WhenItsStoredRouteDiffersFromTheDeclaredOne()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_source_categories ORDER BY id LIMIT 1");
+        var route = await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT route FROM scfd.content_source_categories WHERE id = @id", ("id", id));
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_source_categories SET route = '/stale-route/' WHERE id = @id", ("id", id));
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesUpdated.Should().Be(1);
+        (summary.ContentPublishersUpdated + summary.ContentSourcesUpdated + summary.CategoriesAdded).Should().Be(0);
+        (await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT route FROM scfd.content_source_categories WHERE id = @id", ("id", id)))
+            .Should().Be(route);
+        var after = await ContentStoreProbe.AllRowsAsync(connectionString);
+        after.Except(before).Should().ContainSingle().Which.Should().StartWith("content_source_categories|").And.Contain(id.ToString());
+    }
+
+    [Fact]
+    public async Task Sync_ShouldKeepThePublisherInsertedByKeyAndUseItAsTheParentOfTheNewSource()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        var existing = RepositoryRows.Publisher(OlxConstants.OrganizationKey);
+        (await host.RunAsync<IContentPublisherRepository, Result<WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities.ContentPublisherEntity>>(
+            publishers => publishers.CreateAsync(existing))).IsSuccess.Should().BeTrue();
+
+        var summary = await host.SyncedAsync();
 
         summary.ContentPublishersAdded.Should().Be(1);
         summary.ContentPublishersUpdated.Should().Be(1);
-        await using var verify = services.CreateAsyncScope();
+        await using var verify = host.Services.CreateAsyncScope();
         var stored = verify.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
         var sources = verify.ServiceProvider.GetRequiredService<IContentSourceRepository>();
         (await stored.GetByKeyAsync(existing.Key))!.Id.Should().Be(existing.Id);
@@ -84,63 +139,126 @@ public sealed class ContentPackageSyncTests
     }
 
     [Fact]
-    public async Task Sync_ShouldWriteNothing_WhenNothingChangedSinceTheLastRun()
+    public async Task Sync_ShouldUseAnUnchangedSourceAsTheParentOfANewCategory()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: true);
-        await SyncAsync(services);
-        var before = await ReadAsync<IContentPublisherRepository, DateTimeOffset[]>(services, async repository => [.. (await repository.GetAllAsync()).Select(row => row.UpdatedAt)]);
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var sourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
+        await ContentStoreProbe.ExecuteAsync(connectionString, "DELETE FROM scfd.content_source_categories WHERE id = (SELECT id FROM scfd.content_source_categories ORDER BY id LIMIT 1)");
+        var sourcesBefore = (await ContentStoreProbe.AllRowsAsync(connectionString)).Where(row => row.StartsWith("content_sources|")).ToArray();
         clock.Advance(TimeSpan.FromHours(1));
 
-        var summary = await SyncAsync(services);
+        var summary = await host.SyncedAsync();
 
-        summary.Should().BeEquivalentTo(new ContentPackageSyncSummary());
-        (await ReadAsync<IContentPublisherRepository, DateTimeOffset[]>(services, async repository => [.. (await repository.GetAllAsync()).Select(row => row.UpdatedAt)]))
-            .Should().BeEquivalentTo(before);
+        summary.CategoriesAdded.Should().Be(1);
+        (summary.ContentSourcesAdded + summary.ContentSourcesUpdated + summary.ContentSourcesRestored).Should().Be(0);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Where(row => row.StartsWith("content_sources|")).Should().Equal(sourcesBefore);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_source_categories WHERE content_source_id = @id", ("id", sourceId)))
+            .Should().Be(RoutedOlxMembers);
     }
 
     [Fact]
-    public async Task Sync_ShouldRetireARemovedSourceAndRestoreItUnderTheSameIdWithItsSettings_WhenItIsDeclaredAgain()
+    public async Task Sync_ShouldRestoreALegacyUnregisteredPublisherAndSourceOnce_WithNoOrdinaryUpdate_AndNotAgainOnReplay()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        Guid afishaId;
-        await using (var both = await StartAsync(connectionString, withAfisha: true))
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var publisherId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+        var sourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET is_registered = false WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET is_registered = false WHERE key = @key", ("key", OlxConstants.SourceKey));
+        // A legacy row also differs in its name; the restoration still counts once and no ordinary update.
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET name = 'Legacy name' WHERE key = @key", ("key", OlxConstants.SourceKey));
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var restored = await host.SyncedAsync();
+
+        restored.ContentPublishersRestored.Should().Be(1);
+        restored.ContentSourcesRestored.Should().Be(1);
+        (restored.ContentPublishersUpdated + restored.ContentSourcesUpdated + restored.ContentPublishersAdded + restored.ContentSourcesAdded
+            + restored.CategoriesAdded + restored.CategoriesUpdated).Should().Be(0);
+        (await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey)))
+            .Should().Be(publisherId);
+        (await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey)))
+            .Should().Be(sourceId);
+        (await ContentStoreProbe.ScalarAsync<bool>(connectionString, "SELECT is_registered FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey)))
+            .Should().BeTrue();
+
+        clock.Advance(TimeSpan.FromHours(1));
+        var replay = await host.SyncedAsync();
+
+        (replay.ContentPublishersRestored + replay.ContentSourcesRestored + replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldSucceedWithoutFilesOrSql_AndPublishAnEmptySet_WhenNoPackageIsLoaded()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock);
+        host.Eligible.Publish([Guid.CreateVersion7()]);
+
+        var summary = await host.SyncedAsync();
+
+        summary.Should().BeEquivalentTo(new ContentPackageSyncSummary());
+        host.Eligible.Ids.Should().BeEmpty();
+        host.Parts.FileStore.Lookups.Should().Be(0);
+        host.Parts.FileUploads.Uploads.Should().Be(0);
+        host.Parts.Sql.Statements.Should().BeEmpty("a sync with nothing declared opens no transaction and takes no lock");
+    }
+
+    [Fact]
+    public async Task Sync_ShouldLeaveOneIdentityPerKey_WhenTwoSyncsRunInParallelOnOneDatabase()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, first.Parts.Files);
+
+        var summaries = await Task.WhenAll(first.SyncedAsync(), second.SyncedAsync());
+
+        summaries.Sum(summary => summary.ContentPublishersAdded).Should().Be(2);
+        summaries.Sum(summary => summary.ContentSourcesAdded).Should().Be(2);
+        summaries.Sum(summary => summary.CategoriesAdded).Should().Be(RoutedOlxMembers);
+        summaries[0].AcceptedContentSourceIds.Should().BeEquivalentTo(summaries[1].AcceptedContentSourceIds);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(DISTINCT key) FROM scfd.content_publishers")).Should().Be(2);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(2);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_sources")).Should().Be(2);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_source_settings")).Should().Be(2);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_source_categories")).Should().Be(RoutedOlxMembers);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldSeedSettingsOnlyForInsertedSources_AndKeepWhatAnOperatorSet()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var afishaId = (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(repository => repository.GetByKeyAsync(new(AfishaContentPackage.SourceKey))))!.Id;
+        await host.RunAsync<IContentSourceSettingsRepository, Result>(async repository =>
         {
-            await SyncAsync(both);
-            afishaId = (await ReadAsync<IContentSourceRepository, ContentSourceEntity?>(both, repository => repository.GetByKeyAsync(new("afisha_website"))))!.Id;
-            await using var scope = both.CreateAsyncScope();
-            var settings = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
-            var row = (await settings.GetByContentSourceIdAsync(afishaId))!;
-            (await settings.UpdateAsync(row with { ModelProcessingModeType = ModelProcessingModeType.Manual })).Should().BeOfType<Result.Success>();
-        }
+            var row = (await repository.GetByContentSourceIdAsync(afishaId))!;
+            return await repository.UpdateAsync(row with { ModelProcessingModeType = ModelProcessingModeType.Manual });
+        });
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
 
-        await using (var olxOnly = await StartAsync(connectionString, withAfisha: false))
-        {
-            (await SyncAsync(olxOnly)).ContentSourcesRetired.Should().Be(1);
-            (await ReadAsync<IContentSourceRepository, ContentSourceEntity?>(olxOnly, repository => repository.GetByIdAsync(afishaId)))!.IsRegistered.Should().BeFalse();
-        }
+        await host.SyncedAsync();
 
-        await using var again = await StartAsync(connectionString, withAfisha: true);
-        var summary = await SyncAsync(again);
-
-        summary.ContentSourcesRestored.Should().Be(1);
-        summary.ContentSourcesAdded.Should().Be(0);
-        (await ReadAsync<IContentSourceRepository, ContentSourceEntity?>(again, repository => repository.GetByKeyAsync(new("afisha_website"))))!.Id.Should().Be(afishaId);
-        var kept = await ReadAsync<IContentSourceSettingsRepository, ModelProcessingModeType?>(again,
-            async repository => (await repository.GetByContentSourceIdAsync(afishaId))?.ModelProcessingModeType);
-        kept.Should().Be(ModelProcessingModeType.Manual);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        (await host.RunAsync<IContentSourceSettingsRepository, ModelProcessingModeType?>(
+            async repository => (await repository.GetByContentSourceIdAsync(afishaId))?.ModelProcessingModeType)).Should().Be(ModelProcessingModeType.Manual);
     }
 
     [Fact]
     public async Task Sync_ShouldStoreSettingsWithoutResolvingTheHostsDataSession()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: false, host =>
-            host.AddScoped<IDataSession>(_ => throw new InvalidOperationException("The host session serves another database.")));
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
+            services.AddScoped<IDataSession>(_ => throw new InvalidOperationException("The host session serves another database.")));
 
-        await SyncAsync(services);
+        await host.SyncedAsync();
 
-        await using var scope = services.CreateAsyncScope();
+        await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
         var plain = await db.ContentSources.AsNoTracking().SingleAsync();
         plain.Settings.Should().BeNull();
@@ -153,10 +271,10 @@ public sealed class ContentPackageSyncTests
     [Fact]
     public async Task Settings_ShouldCompareStoredValuesAndAvoidCycles_WhenBothNavigationsAreLoaded()
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: false);
-        await SyncAsync(services);
-        await using var scope = services.CreateAsyncScope();
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await host.SyncedAsync();
+        await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
         var settings = await db.ContentSourceSettings.SingleAsync();
         var source = settings.ContentSource.Should().BeOfType<ContentSourceEntity>().Subject;
@@ -172,62 +290,5 @@ public sealed class ContentPackageSyncTests
         source.GetHashCode().Should().Be((source with { Settings = unloaded }).GetHashCode());
         settings.ToString().Should().Be(settings.Id.ToString());
         source.ToString().Should().NotContain(settings.CapabilityPolicy);
-    }
-
-    [Fact]
-    public async Task Sync_ShouldRollBackAllThreeVectorsAndSettings_WhenTheLastHookFails()
-    {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("package_sync");
-        await using var services = await StartAsync(connectionString, withAfisha: false, host =>
-            host.AddSingleton<IContentPackageSyncHook>(new RejectAppliedSync()));
-
-        var result = await services.SyncScfdContentPackagesAsync(CancellationToken.None);
-
-        result.Should().BeOfType<Result<ContentPackageSyncSummary>.Failure>()
-            .Which.Error.Message.Should().Be(RejectAppliedSync.Reason);
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
-        (await db.ContentPublishers.AnyAsync()).Should().BeFalse();
-        (await db.ContentSources.AnyAsync()).Should().BeFalse();
-        (await db.Set<ContentSourceCategoryEntity>().AnyAsync()).Should().BeFalse();
-        (await db.ContentSourceSettings.AnyAsync()).Should().BeFalse();
-    }
-
-    private sealed class RejectAppliedSync : IContentPackageSyncHook
-    {
-        public const string Reason = "Rejected after settings were written.";
-
-        public Task OnBegunAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result.Fail(AppErrorFactory.Conflict(Reason)));
-    }
-
-    private async Task<ServiceProvider> StartAsync(string connectionString, bool withAfisha,
-        Action<IServiceCollection>? configureHost = null)
-    {
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
-        services.AddFakeFiles();
-        services.AddOlxContentPackage();
-        if (withAfisha)
-            services.AddAfishaContentPackage();
-        configureHost?.Invoke(services);
-        var provider = services.BuildServiceProvider(validateScopes: true);
-        await provider.MigrateScfdOnStartupAsync("test");
-        return provider;
-    }
-
-    private static async Task<ContentPackageSyncSummary> SyncAsync(ServiceProvider services)
-    {
-        var result = await services.SyncScfdContentPackagesAsync(CancellationToken.None);
-        return result.Should().BeOfType<Result<ContentPackageSyncSummary>.Success>().Subject.Value;
-    }
-
-    private static async Task<T> ReadAsync<TRepository, T>(ServiceProvider services, Func<TRepository, Task<T>> read)
-        where TRepository : notnull
-    {
-        await using var scope = services.CreateAsyncScope();
-        return await read(scope.ServiceProvider.GetRequiredService<TRepository>());
     }
 }

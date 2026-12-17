@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
@@ -7,20 +8,26 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 /// <summary>Defines the sync of the declared content publishers into the store, by key.</summary>
 internal interface IContentPublisherSyncService
 {
-    /// <summary>Uploads each logo whose bytes differ from the stored file; run outside a transaction.</summary>
-    /// <param name="cancellationToken">The token that cancels the uploads.</param>
-    /// <returns>The logo file id of each declared publisher, by key, or the first upload's failure.</returns>
-    Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(CancellationToken cancellationToken = default);
+    /// <summary>Uploads each logo that is new or whose stored file differs; run outside a transaction.</summary>
+    /// <param name="specs">The declared publishers, one per key.</param>
+    /// <param name="cancellationToken">The token that cancels the calls.</param>
+    /// <returns>The logo file id of each publisher by key, or the lookup or upload failure that stopped it.</returns>
+    Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
+        IReadOnlyList<ContentPublisherSpec> specs, CancellationToken cancellationToken = default);
 
-    /// <summary>Diffs the declared publishers against the stored ones and writes nothing.</summary>
+    /// <summary>Proposes every declared publisher and reads which of them are stored unregistered; writes nothing.</summary>
+    /// <param name="specs">The declared publishers, one per key.</param>
     /// <param name="logoFileIds">The logo file id of each publisher, from <see cref="UploadLogosAsync"/>.</param>
-    /// <param name="cancellationToken">The token that cancels the reads.</param>
+    /// <param name="cancellationToken">The token that cancels the read.</param>
     /// <returns>The plan.</returns>
-    Task<ContentPublisherSyncPlan> PlanAsync(IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds, CancellationToken cancellationToken = default);
+    Task<ContentPublisherSyncPlan> PlanAsync(
+        IReadOnlyList<ContentPublisherSpec> specs,
+        IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
+        CancellationToken cancellationToken = default);
 
-    /// <summary>Writes a plan's publishers.</summary>
+    /// <summary>Upserts a plan's publishers in one atomic range; an empty plan makes no call.</summary>
     /// <param name="plan">The plan to write.</param>
-    /// <param name="cancellationToken">The token that cancels the writes.</param>
-    /// <returns>Success, or the first write's failure.</returns>
-    Task<Result> ApplyAsync(ContentPublisherSyncPlan plan, CancellationToken cancellationToken = default);
+    /// <param name="cancellationToken">The token that cancels the write.</param>
+    /// <returns>The stored ids and counts, or the failure of the range.</returns>
+    Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(ContentPublisherSyncPlan plan, CancellationToken cancellationToken = default);
 }

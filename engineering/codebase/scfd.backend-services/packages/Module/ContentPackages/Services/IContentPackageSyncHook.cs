@@ -11,7 +11,7 @@ internal interface IContentPackageSyncHook
     /// <returns>A task that completes with the step.</returns>
     Task OnBegunAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Runs after the sync's writes, before the commit: the consumer's own rows for new sources.</summary>
+    /// <summary>Runs after the sync's writes, before the commit: the consumer's rows for new sources, and its check.</summary>
     /// <param name="summary">What the sync wrote.</param>
     /// <param name="cancellationToken">The token that cancels the step.</param>
     /// <returns>Success, or the failure that rolls the whole sync back.</returns>

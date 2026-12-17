@@ -13,6 +13,12 @@ internal static class ContentSourceCategoryErrors
         AppErrorFactory.Conflict(
             $"Category {externalKey} names content source {contentSourceKey} by an id that is not stored for it.");
 
+    /// <summary>Creates the error for a bound source the source range did not accept.</summary>
+    /// <param name="contentSourceKey">The key of the bound source.</param>
+    /// <returns>The error.</returns>
+    public static AppError BindingSourceNotStored(string contentSourceKey) =>
+        AppErrorFactory.Conflict($"The category binding of content source {contentSourceKey} names no accepted source.");
+
     /// <summary>Creates the error for a range whose source changed during the write.</summary>
     /// <returns>The error.</returns>
     public static AppError RangeSourceNotStored() =>

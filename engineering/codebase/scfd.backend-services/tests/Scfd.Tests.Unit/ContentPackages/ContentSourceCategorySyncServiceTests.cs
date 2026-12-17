@@ -1,22 +1,27 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace Scfd.Tests.Unit.ContentPackages;
 
-/// <summary>The category sync's plan: a row per routed member, route updates, no deletes and the empty plan.</summary>
+/// <summary>The category sync: a row per routed member under the accepted source, route updates, no deletes.</summary>
 public sealed class ContentSourceCategorySyncServiceTests
 {
     private static readonly ContentSourceKey Key = new("market_website");
-    private readonly MemoryContentSourceRepository sources = new();
-    private readonly MemoryContentSourceCategoryRepository store = new();
+    private readonly MemoryContentSourceCategoryRepository store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
     private readonly ContentSourceEntity source = new()
     {
         Id = Guid.CreateVersion7(), Key = Key, ContentPublisherId = Guid.CreateVersion7(), ContentPublisherKey = new OrganizationKey("market"),
@@ -24,49 +29,112 @@ public sealed class ContentSourceCategorySyncServiceTests
         ReadMethod = ContentSourceReadMethod.Page, IsRegistered = true,
     };
 
-    public ContentSourceCategorySyncServiceTests() => sources.Rows.Add(source);
-
     [Fact]
-    public async Task PlanAsync_ShouldAddARowPerMember_WhenTheStoreHoldsNone()
+    public void Plan_ShouldProposeARowPerRoutedMember_UnderTheAcceptedSourcesStoredId()
     {
-        var plan = await Sync().PlanAsync();
+        var storedId = Guid.CreateVersion7();
 
-        plan.Added.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
+        var plan = Planned(Sync().Plan([Binding()], new Dictionary<ContentSourceKey, ContentSourceEntity> { [Key] = source with { Id = storedId } }));
+
+        plan.Inputs.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
             .Should().BeEquivalentTo([SyncCategoryType.Stalls, SyncCategoryType.Fruit]);
-        plan.Added.Should().OnlyContain(row => row.ContentSourceId == source.Id);
+        plan.Inputs.Should().OnlyContain(row => row.ContentSourceId == storedId && row.ContentSourceKey == Key);
     }
 
     [Fact]
-    public async Task PlanAsync_ShouldUpdateTheRoute_WhenItChanged()
+    public void Plan_ShouldFailAtTheCategoriesStageWithTheSourceKey_WhenTheBoundSourceIsNotAccepted()
+    {
+        var failed = Sync().Plan([Binding()], new Dictionary<ContentSourceKey, ContentSourceEntity>());
+
+        var error = failed.Should().BeOfType<Result<ContentSourceCategorySyncPlan>.Failure>().Subject.Error
+            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
+        error.ContentSourceKey.Should().Be(Key);
+        error.Type.Should().Be(AppErrorType.Conflict);
+        error.Cause.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Plan_ShouldPlanNothing_WhenNoBindingIsDeclared()
+    {
+        Planned(Sync().Plan([], new Dictionary<ContentSourceKey, ContentSourceEntity> { [Key] = source })).Inputs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ShouldCountARowPerMemberAsAdded_WhenTheStoreHoldsNone()
+    {
+        var plan = Planned(Sync().Plan([Binding()], Accepted()));
+
+        var outcome = Applied(await Sync().ApplyAsync(plan));
+
+        outcome.Added.Should().Be(2);
+        outcome.Updated.Should().Be(0);
+        store.Rows.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
     {
         var stale = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
         store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls), stale]);
+        var plan = Planned(Sync().Plan([Binding()], Accepted()));
 
-        var plan = await Sync().PlanAsync();
+        var outcome = Applied(await Sync().ApplyAsync(plan));
 
-        plan.Updated.Should().ContainSingle().Which.Should().Match<ContentSourceCategoryEntity>(row => row.Id == stale.Id && row.Route == "/fruit/");
-        plan.Added.Should().BeEmpty();
+        outcome.Updated.Should().Be(1);
+        outcome.Added.Should().Be(0);
+        store.Rows.Single(row => row.Id == stale.Id).Route.Should().Be("/fruit/");
     }
 
     [Fact]
-    public async Task PlanAsync_ShouldBeEmpty_WhenEveryMemberIsStored()
+    public async Task ApplyAsync_ShouldCountNothingAndWriteNothing_WhenEveryMemberIsStoredUnchanged()
     {
         store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls),
             new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit)]);
+        var plan = Planned(Sync().Plan([Binding()], Accepted()));
 
-        var plan = await Sync().PlanAsync();
+        var outcome = Applied(await Sync().ApplyAsync(plan));
 
-        plan.IsEmpty.Should().BeTrue();
+        (outcome.Added + outcome.Updated).Should().Be(0);
+        store.Writes.Should().Be(0);
     }
 
     [Fact]
-    public async Task PlanAsync_ShouldSkipABinding_WhenItsSourceIsNotStored()
+    public async Task ApplyAsync_ShouldFailAtTheCategoriesStageWithTheSourceKey_WhenARowIsRejected()
     {
-        sources.Rows.Clear();
+        var plan = new ContentSourceCategorySyncPlan
+        {
+            Inputs = [new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls) { Route = string.Empty }],
+        };
 
-        (await Sync().PlanAsync()).IsEmpty.Should().BeTrue();
+        var failed = await Sync().ApplyAsync(plan);
+
+        var error = failed.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>().Subject.Error
+            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
+        error.ContentSourceKey.Should().Be(Key);
+        error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(0);
+        store.Rows.Should().BeEmpty();
     }
 
-    private ContentSourceCategorySyncService Sync() =>
-        new([SyncSamples.Package([], [], [ContentSourceCategoryBinding.Of<SyncCategoryType>(Key)])], sources, store, new FakeTimeProvider(SyncSamples.Now));
+    [Fact]
+    public async Task ApplyAsync_ShouldMakeNoCall_WhenThePlanIsEmpty()
+    {
+        var outcome = Applied(await Sync().ApplyAsync(new ContentSourceCategorySyncPlan()));
+
+        (outcome.Added + outcome.Updated).Should().Be(0);
+        store.Writes.Should().Be(0);
+    }
+
+    private ContentSourceCategorySyncService Sync() => new(store, new FakeTimeProvider(SyncSamples.Now));
+
+    private static ContentSourceCategoryBinding Binding() => ContentSourceCategoryBinding.Of<SyncCategoryType>(Key);
+
+    private Dictionary<ContentSourceKey, ContentSourceEntity> Accepted() => new() { [Key] = source };
+
+    private static ContentSourceCategorySyncPlan Planned(Result<ContentSourceCategorySyncPlan> result) =>
+        result.Should().BeOfType<Result<ContentSourceCategorySyncPlan>.Success>().Subject.Value;
+
+    private static ContentSourceCategorySyncOutcome Applied(Result<ContentSourceCategorySyncOutcome> result) =>
+        result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Success>().Subject.Value;
 }

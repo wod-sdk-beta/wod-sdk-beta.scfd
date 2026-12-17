@@ -8,6 +8,6 @@ internal interface IContentPackageSyncService
 {
     /// <summary>Syncs the declared publishers, then sources, then categories, in one transaction.</summary>
     /// <param name="cancellationToken">The token that cancels the sync.</param>
-    /// <returns>The summary, or the failure that rolled the sync back.</returns>
+    /// <returns>The committed sync's summary, or the one failure that stopped it before any commit.</returns>
     Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default);
 }

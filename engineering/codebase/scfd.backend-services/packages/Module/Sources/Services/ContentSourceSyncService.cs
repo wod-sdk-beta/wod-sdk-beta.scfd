@@ -1,7 +1,11 @@
-using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using System.Collections.Frozen;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
@@ -9,85 +13,111 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 
+using RangeRead = Result<IReadOnlyList<UpsertOutcomeModel<Guid>>, IReadOnlyList<RangeWriteFailureModel>>;
+
 /// <summary>Provides the sync of the declared content sources into the store, by key.</summary>
-internal sealed class ContentSourceSyncService(IEnumerable<ContentPackageDeclaration> declarations,
-    IContentSourceRepository sources, IContentPublisherRepository publishers, TimeProvider clock) : IContentSourceSyncService
+internal sealed class ContentSourceSyncService(IContentSourceRepository sources, TimeProvider clock) : IContentSourceSyncService
 {
-    private readonly ContentSourceSpec[] declared = [.. declarations.SelectMany(declaration => declaration.ContentSources).DistinctBy(spec => spec.Key)];
-
     /// <inheritdoc />
-    public async Task<ContentSourceSyncPlan> PlanAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceSyncPlan>> PlanAsync(
+        IReadOnlyList<ContentSourceSpec> specs,
+        IReadOnlyDictionary<OrganizationKey, Guid> publisherIds,
+        CancellationToken cancellationToken = default)
     {
-        var stored = await sources.GetAllAsync(cancellationToken);
-        var byKey = stored.ToDictionary(source => source.Key);
-        var publisherIds = (await publishers.GetAllAsync(cancellationToken)).ToDictionary(publisher => publisher.Key, publisher => publisher.Id);
+        ArgumentNullException.ThrowIfNull(specs);
+        ArgumentNullException.ThrowIfNull(publisherIds);
+
         var now = clock.GetUtcNow();
-        List<ContentSourceEntity> added = [], updated = [], restored = [];
-        List<ContentSourceSyncConflict> conflicts = [];
-        foreach (var spec in declared)
+        List<ContentSourceEntity> inputs = [];
+        foreach (var spec in specs)
         {
+            // A parent comes only from the publisher range's answer, never from a stored row.
             if (!publisherIds.TryGetValue(spec.ContentPublisherKey, out var publisherId))
-            {
-                conflicts.Add(new() { Key = spec.Key, Error = ContentSourceSyncErrors.PublisherNotStored(spec.Key.Value, spec.ContentPublisherKey.Value) });
-                continue;
-            }
+                return Result<ContentSourceSyncPlan>.Fail(ContentPackageSyncErrors.CauseFailed(
+                    ContentPackageSyncStageType.Sources,
+                    ContentSourceSyncErrors.PublisherNotStored(spec.Key.Value, spec.ContentPublisherKey.Value),
+                    spec.Key,
+                    spec.ContentPublisherKey));
 
-            if (!byKey.TryGetValue(spec.Key, out var row))
+            inputs.Add(new ContentSourceEntity
             {
-                added.Add(new ContentSourceEntity
-                {
-                    Id = Guid.CreateVersion7(now), Key = spec.Key, ContentPublisherId = publisherId, ContentPublisherKey = spec.ContentPublisherKey,
-                    Name = spec.Name, PlatformInstanceType = spec.PlatformInstanceType, Url = spec.Url, ReadMethod = spec.ReadMethod,
-                    IsRegistered = true, CreatedAt = now, UpdatedAt = now,
-                });
-                continue;
-            }
-
-            string[] changed = [.. ImmutableChanges(row, spec, publisherId)];
-            if (changed.Length > 0)
-            {
-                conflicts.Add(new() { Key = spec.Key, Error = ContentSourceSyncErrors.ImmutableFieldsChanged(spec.Key.Value, changed) });
-                continue;
-            }
-
-            var next = row with { Name = spec.Name, ReadMethod = spec.ReadMethod, IsRegistered = true };
-            if (next != row)
-                (row.IsRegistered ? updated : restored).Add(next with { UpdatedAt = now });
+                Id = Guid.CreateVersion7(now),
+                Key = spec.Key,
+                ContentPublisherId = publisherId,
+                ContentPublisherKey = spec.ContentPublisherKey,
+                Name = spec.Name,
+                PlatformInstanceType = spec.PlatformInstanceType,
+                Url = spec.Url,
+                ReadMethod = spec.ReadMethod,
+                IsRegistered = true,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
         }
 
-        var keys = declared.Select(spec => spec.Key).ToHashSet();
-        return new ContentSourceSyncPlan
+        if (inputs.Count == 0)
+            return Result<ContentSourceSyncPlan>.Ok(new ContentSourceSyncPlan());
+
+        var declared = inputs.Select(input => input.Key).ToFrozenSet();
+
+        return Result<ContentSourceSyncPlan>.Ok(new ContentSourceSyncPlan
         {
-            Added = added,
-            Updated = updated,
-            Retired = [.. stored.Where(row => row.IsRegistered && !keys.Contains(row.Key)).Select(row => row with { IsRegistered = false, UpdatedAt = now })],
-            Restored = restored,
-            Conflicts = conflicts,
-        };
+            Inputs = inputs,
+            UnregisteredKeys = (await sources.GetAllAsync(cancellationToken))
+                .Where(row => !row.IsRegistered && declared.Contains(row.Key))
+                .Select(row => row.Key)
+                .ToFrozenSet(),
+        });
     }
 
     /// <inheritdoc />
-    public async Task<Result> ApplyAsync(ContentSourceSyncPlan plan, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceSyncOutcome>> ApplyAsync(ContentSourceSyncPlan plan, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.Added.Count > 0 && await sources.CreateRangeAsync(plan.Added, cancellationToken) is Result.Failure failed)
-            return failed;
-        foreach (var row in plan.Updated.Concat(plan.Retired).Concat(plan.Restored))
+
+        if (plan.Inputs.Count == 0)
+            return Result<ContentSourceSyncOutcome>.Ok(new() { Accepted = FrozenDictionary<ContentSourceKey, ContentSourceEntity>.Empty });
+
+        var read = ContentRangeOutcomes.Read(
+            await sources.UpsertRangeAsync(plan.Inputs, UpsertRangeOptions.Default, cancellationToken), plan.Inputs.Count);
+        if (read is RangeRead.Failure { Error: var failures })
         {
-            if (await sources.UpdateAsync(row, cancellationToken) is Result.Failure failure)
-                return failure;
+            var failed = ContentRangeOutcomes.FirstFailed(failures, plan.Inputs);
+            return Result<ContentSourceSyncOutcome>.Fail(ContentPackageSyncErrors.RangeFailed(
+                ContentPackageSyncStageType.Sources, failures, failed?.Key, failed?.ContentPublisherKey));
         }
 
-        return Result.Ok();
-    }
+        var outcomes = ((RangeRead.Success)read).Value;
+        int added = 0, updated = 0, restored = 0;
+        Dictionary<ContentSourceKey, ContentSourceEntity> accepted = [];
+        List<Guid> insertedIds = [];
+        for (var index = 0; index < outcomes.Count; index++)
+        {
+            var input = plan.Inputs[index];
+            var storedId = outcomes[index].StoredValue;
+            accepted[input.Key] = input with { Id = storedId };
+            switch (outcomes[index].ActionType)
+            {
+                case UpsertActionType.Inserted:
+                    added++;
+                    insertedIds.Add(storedId);
+                    break;
+                case UpsertActionType.Updated when plan.UnregisteredKeys.Contains(input.Key):
+                    restored++;
+                    break;
+                case UpsertActionType.Updated:
+                    updated++;
+                    break;
+            }
+        }
 
-    private static IEnumerable<string> ImmutableChanges(ContentSourceEntity row, ContentSourceSpec spec, Guid publisherId)
-    {
-        if (row.ContentPublisherId != publisherId || row.ContentPublisherKey != spec.ContentPublisherKey)
-            yield return nameof(ContentSourceSpec.ContentPublisherKey);
-        if (row.PlatformInstanceType != spec.PlatformInstanceType)
-            yield return nameof(ContentSourceSpec.PlatformInstanceType);
-        if (row.Url != spec.Url)
-            yield return nameof(ContentSourceSpec.Url);
+        return Result<ContentSourceSyncOutcome>.Ok(new()
+        {
+            Accepted = accepted,
+            InsertedIds = insertedIds,
+            Added = added,
+            Updated = updated,
+            Restored = restored,
+        });
     }
 }
