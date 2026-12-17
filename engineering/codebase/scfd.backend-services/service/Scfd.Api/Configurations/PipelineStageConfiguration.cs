@@ -37,11 +37,17 @@ internal static class PipelineStageConfiguration
         }
     }
 
-    internal static async Task SeedPipelineStagesAsync(this WebApplication app, CancellationToken ct)
+    /// <summary>Seeds the configured stage schedules of pipelines whose source the host's sync accepted.</summary>
+    /// <remarks>Does nothing for an empty list; an entry for a source this host did not load is skipped.</remarks>
+    /// <param name="app">The application.</param>
+    /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
+    /// <param name="ct">The token that cancels the seed.</param>
+    internal static async Task SeedPipelineStagesAsync(this WebApplication app, IReadOnlyList<Guid> acceptedContentSourceIds,
+        CancellationToken ct)
     {
         var entries = app.Configuration.GetSection("Scfd:PipelineStages").Get<StageSeed[]>() ?? [];
 
-        if (entries.Length == 0)
+        if (entries.Length == 0 || acceptedContentSourceIds.Count == 0)
             return;
 
         await using var scope = app.Services.CreateAsyncScope();
@@ -55,6 +61,11 @@ internal static class PipelineStageConfiguration
                 || await registry.GetContentSourceAsync(pipeline.ContentSourceId, ct) is not Result<ContentSourceModel>.Success { Value: var source })
             {
                 app.Logger.LogWarning("No unique registered source section matches a Scfd:PipelineStages entry.");
+                continue;
+            }
+            if (!acceptedContentSourceIds.Contains(source.Id))
+            {
+                app.Logger.LogWarning("A Scfd:PipelineStages entry names a source this host has not loaded.");
                 continue;
             }
 

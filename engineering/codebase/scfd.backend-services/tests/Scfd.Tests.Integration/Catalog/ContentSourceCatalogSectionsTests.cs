@@ -38,14 +38,44 @@ public sealed class ContentSourceCatalogSectionsTests
         await CatalogSql.TurnOffAsync(database, off);
         adapter.IsDeclaring = true;
 
-        await provider.ReconcileScfdContentSourceSectionsAsync(default);
+        await provider.ReconcileScfdContentSourceSectionsAsync([off, on], default);
 
         (await PipelineContentSourcesAsync(registry)).Should().Equal([on], "the off source is skipped at boot");
 
         await CatalogSql.SetAsync(database, CatalogSql.Key, true);
-        await provider.ReconcileScfdContentSourceSectionsAsync(default);
+        await provider.ReconcileScfdContentSourceSectionsAsync([off, on], default);
 
         (await PipelineContentSourcesAsync(registry)).Should().BeEquivalentTo([on, off], "turning the entry on stages it at the next boot");
+    }
+
+    [Fact]
+    public async Task BootStaging_ShouldStageOnlyAcceptedContentSources_AndDoNothingForAnEmptyList()
+    {
+        string database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
+        var adapter = new SectionAdapter();
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
+        services.AddFakeFiles();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await provider.MigrateScfdOnStartupAsync("catalog-sections");
+        await using var scope = provider.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var accepted = await RegisterAsync(registry, "acceptedpublisher");
+        var absent = await RegisterAsync(registry, "absentpublisher");
+        adapter.IsDeclaring = true;
+
+        await provider.ReconcileScfdContentSourceSectionsAsync([], default);
+
+        (await PipelineContentSourcesAsync(registry)).Should().BeEmpty("an empty list stages nothing");
+
+        await provider.ReconcileScfdContentSourceSectionsAsync([accepted], default);
+
+        (await PipelineContentSourcesAsync(registry)).Should().Equal([accepted], "a source this host did not load gets no section");
+
+        await provider.ReconcileScfdContentSourceSectionsAsync([accepted], default);
+
+        (await PipelineContentSourcesAsync(registry)).Should().Equal([accepted], "a rerun adds nothing");
+        absent.Should().NotBeEmpty();
     }
 
     private static async Task<Guid> RegisterAsync(IRegistrationBroker registry, string handle) =>

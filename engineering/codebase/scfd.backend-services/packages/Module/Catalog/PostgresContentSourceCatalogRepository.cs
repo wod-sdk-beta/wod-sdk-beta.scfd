@@ -89,11 +89,13 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     /// <summary>The <c>updated_by</c> of the <c>off</c> record written for a key no catalog offers.</summary>
     internal const string UpdatedByUnregistered = "unregistered";
 
-    /// <summary>Writes an <c>off</c> record by <c>unregistered</c> for each stamped key no catalog offers.</summary>
+    /// <summary>Writes an <c>off</c> record by <c>unregistered</c> for an accepted source's unoffered key.</summary>
     /// <param name="offeredKeys">The keys of every entry the registered catalogs offer.</param>
+    /// <param name="acceptedContentSourceIds">The sources the sync accepted; other sources' keys get no record.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>How many records it wrote.</returns>
-    public async Task<int> RecordUnregisteredAsync(IReadOnlySet<string> offeredKeys, CancellationToken cancellationToken = default)
+    public async Task<int> RecordUnregisteredAsync(IReadOnlySet<string> offeredKeys, IReadOnlyCollection<Guid> acceptedContentSourceIds,
+        CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -101,26 +103,30 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
         int written = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by)
             SELECT DISTINCT s.catalog_key,false,@now,@by FROM scfd.content_source_settings s
-            WHERE s.catalog_key IS NOT NULL AND NOT s.catalog_key=ANY(@offered)
+            WHERE s.catalog_key IS NOT NULL AND NOT s.catalog_key=ANY(@offered) AND s.content_source_id=ANY(@accepted)
             ON CONFLICT(key) DO NOTHING
-            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", UpdatedByUnregistered), ("offered", offeredKeys.ToArray()));
+            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", UpdatedByUnregistered), ("offered", offeredKeys.ToArray()),
+            ("accepted", acceptedContentSourceIds.ToArray()));
         await transaction.CommitAsync(cancellationToken);
 
         return written;
     }
 
-    /// <summary>Writes an <c>on</c> record, changed by <c>existing</c>, for every stamped key that has none.</summary>
+    /// <summary>Writes an <c>on</c> record by <c>existing</c> for an accepted source's key that has none.</summary>
+    /// <param name="acceptedContentSourceIds">The sources the sync accepted; other sources' keys get no record.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>How many records it wrote.</returns>
-    public async Task<int> RecordExistingAsync(CancellationToken cancellationToken = default)
+    public async Task<int> RecordExistingAsync(IReadOnlyCollection<Guid> acceptedContentSourceIds, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         return await connection.ExecuteAsync(null, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by)
-            SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.content_source_settings s WHERE s.catalog_key IS NOT NULL
+            SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.content_source_settings s
+            WHERE s.catalog_key IS NOT NULL AND s.content_source_id=ANY(@accepted)
             ON CONFLICT(key) DO NOTHING
-            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", ContentSourceCatalogConstants.UpdatedByExisting));
+            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", ContentSourceCatalogConstants.UpdatedByExisting),
+            ("accepted", acceptedContentSourceIds.ToArray()));
     }
 
     /// <inheritdoc />

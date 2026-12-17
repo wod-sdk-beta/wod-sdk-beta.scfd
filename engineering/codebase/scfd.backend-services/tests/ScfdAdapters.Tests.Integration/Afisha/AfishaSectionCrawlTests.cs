@@ -37,6 +37,7 @@ public sealed class AfishaSectionCrawlTests
         string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -172,6 +173,7 @@ public sealed class AfishaSectionCrawlTests
         string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging().AddSingleton(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();

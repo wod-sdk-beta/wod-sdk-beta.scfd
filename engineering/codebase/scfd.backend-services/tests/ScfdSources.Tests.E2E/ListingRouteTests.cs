@@ -228,6 +228,7 @@ public sealed class ListingRouteTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
+        builder.Services.MakeDeclaredContentSourcesEligible();
         builder.Services.AddSingleton<IAiModelCaller>(caller);
         var host = builder.Build();
         await host.ConfigureAsync();

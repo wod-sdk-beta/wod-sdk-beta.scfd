@@ -26,6 +26,8 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run
   (`capture` by default)
 - refused while the pipeline has a queued or running run of that kind
+- runs the startup content package sync first, because a fresh process has no eligible sources: a failed sync exits 1 with one
+  stderr line and queues nothing, and a source the sync did not accept is refused as a `Conflict`; no other command syncs
 - last line: `{"pipelineId","runId","type","status","isWorkerEnabled"}`
 - `post_preview_capture` and `post_follow_up_capture` are the pair that walks a whole catalog, where a `capture` run
   restarts at page 1; `sweep` is a usage error

@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Scfd.Api.Configurations;
 using Scfd.Api.Pipelines.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
@@ -84,6 +85,9 @@ public static partial class PipelinesVerb
 
             return 1;
         }
+        // A run starts in a fresh process whose eligible sources are empty until the serving startup's sync fills them.
+        if (request.Command == "run" && !await services.TrySyncContentPackagesAsync("pipelines run", "no run was started", error, ct))
+            return 1;
 
         try
         {

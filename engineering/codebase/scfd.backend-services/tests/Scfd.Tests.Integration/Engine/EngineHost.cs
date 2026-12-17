@@ -17,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -62,9 +63,13 @@ internal sealed class EngineHost : IAsyncDisposable
 
     internal async Task RestartAsync()
     {
+        // A restarted host loads the same packages, so the sources it could collect from stay eligible.
+        var eligible = Services.GetRequiredService<EligibleContentSources>().Ids;
         await Services.DisposeAsync();
         Services = BuildServices(ConnectionString, Clock, Fetcher, configure);
         await Services.MigrateScfdOnStartupAsync("engine-fixtures");
+        foreach (var contentSourceId in eligible)
+            Services.MakeContentSourceEligible(contentSourceId);
     }
 
     private static ServiceProvider BuildServices(string connection, FakeTimeProvider clock, FixtureFetcher fetcher,
@@ -91,7 +96,7 @@ internal sealed class EngineHost : IAsyncDisposable
         // One shared pool holds one source per handle: a second registration of the same site reuses it.
         var source = Data(await registry.ListContentSourcesAsync()).FirstOrDefault(existing => existing.PlatformInstanceType == PlatformInstanceType.Other && existing.ReadMethod == readMethod
                 && string.Equals(existing.Url.IdnHost, host, StringComparison.OrdinalIgnoreCase))
-            ?? Data(await registry.Declarer().DeclareContentSourceAsync(new()
+            ?? Data(await registry.Declarer(Services).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Web(host, readMethod) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             }));

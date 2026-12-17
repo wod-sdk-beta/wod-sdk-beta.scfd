@@ -481,7 +481,7 @@ public sealed class InstagramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
-            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+            var source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
             {
                 Spec = ContentSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
                 IsAiAllowed = false,
@@ -531,7 +531,7 @@ public sealed class InstagramPipelineTests
         public async Task<Guid> DeclarePublisherAsync(string username)
         {
             var registry = Services.GetRequiredService<IRegistrationBroker>();
-            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new()
+            var source = Value(await registry.Declarer(Services).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Instagram(username) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
                 IsAiAllowed = false,

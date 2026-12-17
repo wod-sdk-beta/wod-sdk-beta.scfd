@@ -452,6 +452,7 @@ public sealed class OcharoSetupVerbTests
                 });
                 builder.Configure();
                 builder.Services.AddFakeFiles();
+                builder.Services.MakeDeclaredContentSourcesEligible();
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("A verb must not start the source host."),
@@ -482,6 +483,7 @@ public sealed class OcharoSetupVerbTests
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
+        builder.Services.MakeDeclaredContentSourcesEligible();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         var host = builder.Build();
         await host.ConfigureAsync();

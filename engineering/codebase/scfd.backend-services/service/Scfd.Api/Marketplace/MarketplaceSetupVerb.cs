@@ -1,5 +1,5 @@
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using System.Text.Json;
+using Scfd.Api.Configurations;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -33,8 +33,6 @@ public static class MarketplaceSetupVerb
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        // The setup reads the synced publishers and sources, so the same sync as the serving startup runs first.
-        await services.SyncScfdContentPackagesAsync(ct);
         if (!TryParse(arguments, out var command, out var profile, out var schedules, out var run, out var keys))
         {
             await error.WriteLineAsync(Usage);
@@ -52,6 +50,9 @@ public static class MarketplaceSetupVerb
         }
         if (command == "status")
             return await StatusAsync(scope.ServiceProvider, provisioner, profile, output, error, ct);
+        // A setup reads the synced publishers and sources, so it runs the serving startup's sync first; a status reads only.
+        if (!await services.TrySyncContentPackagesAsync("marketplace setup", "nothing was provisioned", error, ct))
+            return 1;
 
         var setup = await provisioner.EnsureAsync(profile, schedules, keys, cancellationToken: ct);
 

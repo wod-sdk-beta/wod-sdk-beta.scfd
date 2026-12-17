@@ -1,7 +1,9 @@
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Meta;
@@ -45,10 +47,14 @@ public static partial class HostConfiguration
     {
         await global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
         await app.MigrateRentalTermsAiLocallyAsync(app.Lifetime.ApplicationStopping);
-        await app.Services.SyncScfdContentPackagesAsync(app.Lifetime.ApplicationStopping);
-        await app.Services.ReconcileScfdContentSourceCatalogAsync(app.Lifetime.ApplicationStopping);
-        await app.Services.ReconcileScfdContentSourceSectionsAsync(app.Lifetime.ApplicationStopping);
-        await app.SeedPipelineStagesAsync(app.Lifetime.ApplicationStopping);
+        // A failed sync stops startup here; the sync logged its own terminal event, so this message carries no error text.
+        if (await app.Services.SyncScfdContentPackagesAsync(app.Lifetime.ApplicationStopping)
+            is not Result<ContentPackageSyncSummary>.Success { Value: var synced })
+            throw new InvalidOperationException("The content package sync failed, so startup stopped before the catalog and pipeline steps.");
+
+        await app.Services.ReconcileScfdContentSourceCatalogAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
+        await app.Services.ReconcileScfdContentSourceSectionsAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
+        await app.SeedPipelineStagesAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
         app.MapAiApiForOperators();
         return app;
     }

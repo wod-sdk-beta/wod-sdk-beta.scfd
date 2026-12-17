@@ -17,6 +17,22 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Freezes adapters and seeds the durable frontier in the queue transaction.</summary>
 internal static class RunPlanner
 {
+    /// <summary>Queues a pipeline's run of one kind, or returns its active one.</summary>
+    /// <remarks>Refuses a source this host has not loaded, before it creates or reuses a run.</remarks>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="transaction">The queue transaction.</param>
+    /// <param name="pipeline">The pipeline to run.</param>
+    /// <param name="source">The pipeline's source.</param>
+    /// <param name="adapters">The registered source adapters.</param>
+    /// <param name="services">The host's services.</param>
+    /// <param name="kind">The kind of work to queue.</param>
+    /// <param name="now">The clock's time.</param>
+    /// <param name="scheduleId">The schedule row that triggered the run, or null for a manual start.</param>
+    /// <param name="scheduledFor">The slot the run covers, or null for the current time.</param>
+    /// <param name="eligibleContentSourceIds">The sources this host loaded, as of one snapshot.</param>
+    /// <param name="ct">The token that cancels the call.</param>
+    /// <param name="outcome">Receives whether the call inserted a run, or null.</param>
+    /// <returns>The run's id, or the error that stopped it.</returns>
     internal static async Task<Result<Guid>> QueueAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -28,6 +44,7 @@ internal static class RunPlanner
         DateTimeOffset now,
         Guid? scheduleId,
         DateTimeOffset? scheduledFor,
+        IReadOnlySet<Guid> eligibleContentSourceIds,
         CancellationToken ct,
         QueueOutcome? outcome = null)
     {
@@ -44,6 +61,8 @@ internal static class RunPlanner
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
         if (ContentSourceImportConstants.IsImport(source))
             return Result<Guid>.Fail(AppErrorFactory.Forbidden("An import source takes submitted listings and has nothing to read."));
+        if (!eligibleContentSourceIds.Contains(source.Id))
+            return Result<Guid>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
 
         var stage = StageOptions(pipeline, kind);
 

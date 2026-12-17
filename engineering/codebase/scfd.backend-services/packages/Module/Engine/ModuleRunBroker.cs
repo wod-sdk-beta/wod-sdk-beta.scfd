@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -19,6 +20,7 @@ internal sealed class ModuleRunBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IRegistrationBroker registry,
     IEnumerable<ISourceAdapter> adapters,
+    EligibleContentSources eligible,
     TimeProvider clock, IServiceProvider services) : IRunBroker
 {
     /// <inheritdoc />
@@ -37,7 +39,7 @@ internal sealed class ModuleRunBroker(
             return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
 
         Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
-            clock.GetUtcNow(), null, null, cancellationToken);
+            clock.GetUtcNow(), null, null, eligible.Ids, cancellationToken);
 
         if (queued is Result<Guid>.Failure failure)
             return Result<RunModel>.Fail(failure.Error);

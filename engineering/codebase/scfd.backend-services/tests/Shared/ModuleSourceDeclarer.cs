@@ -16,10 +16,17 @@ public static class ContentSourceDeclarations
 {
     /// <summary>Returns the declarations behind a registry, whether it is the fake or the module.</summary>
     /// <param name="registry">The registry the test holds.</param>
-    public static IContentSourceDeclarer Declarer(this IRegistrationBroker registry) => registry switch
+    public static IContentSourceDeclarer Declarer(this IRegistrationBroker registry) => DeclarerOn(registry, null);
+
+    /// <summary>Returns the declarations behind a registry and makes each source it declares eligible on its host.</summary>
+    /// <param name="registry">The registry the test holds.</param>
+    /// <param name="host">The services of the host that runs the engine over the registry's store.</param>
+    public static IContentSourceDeclarer Declarer(this IRegistrationBroker registry, IServiceProvider host) => DeclarerOn(registry, host);
+
+    private static IContentSourceDeclarer DeclarerOn(IRegistrationBroker registry, IServiceProvider? host) => registry switch
     {
         IContentSourceDeclarer declarer => declarer,
-        IContentSourceDeclarations declarations => new ModuleSourceDeclarer(declarations),
+        IContentSourceDeclarations declarations => new ModuleSourceDeclarer(declarations, host),
         _ => throw new InvalidOperationException($"{registry.GetType().Name} declares no sources: only the module and the fake do."),
     };
 }
@@ -28,21 +35,33 @@ public static class ContentSourceDeclarations
 public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
 {
     private readonly IContentSourceDeclarations declarations;
+    private readonly IServiceProvider? host;
 
-    internal ModuleSourceDeclarer(IContentSourceDeclarations declarations) => this.declarations = declarations;
+    internal ModuleSourceDeclarer(IContentSourceDeclarations declarations, IServiceProvider? host)
+    {
+        this.declarations = declarations;
+        this.host = host;
+    }
 
-    /// <summary>Wraps the declarations a host's container holds.</summary>
+    /// <summary>Wraps the declarations a host's container holds and makes each declared source eligible.</summary>
     /// <param name="services">The container of the module under test.</param>
     public static ModuleSourceDeclarer From(IServiceProvider services) =>
-        new(services.GetRequiredService<IContentSourceDeclarations>());
+        new(services.GetRequiredService<IContentSourceDeclarations>(), services);
 
     /// <inheritdoc />
     public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default) =>
         declarations.DeclareContentPublisherAsync(spec, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default) =>
-        declarations.DeclareContentSourceAsync(registration, cancellationToken);
+    public async Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
+    {
+        var declared = await declarations.DeclareContentSourceAsync(registration, cancellationToken);
+
+        if (host is not null && declared is Result<ContentSourceModel>.Success { Value: var source })
+            host.MakeContentSourceEligible(source.Id);
+
+        return declared;
+    }
 }
 
 /// <summary>Gives access to the declarations of an in-process service host, one scope per call.</summary>
@@ -73,7 +92,11 @@ public sealed class HostSourceDeclarer(IServiceProvider services) : IContentSour
     public async Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
+        var declared = await scope.ServiceProvider.GetRequiredService<IContentSourceDeclarations>().DeclareContentSourceAsync(registration, cancellationToken);
 
-        return await scope.ServiceProvider.GetRequiredService<IContentSourceDeclarations>().DeclareContentSourceAsync(registration, cancellationToken);
+        if (declared is Result<ContentSourceModel>.Success { Value: var source })
+            services.MakeContentSourceEligible(source.Id);
+
+        return declared;
     }
 }

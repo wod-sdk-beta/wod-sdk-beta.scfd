@@ -7,6 +7,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using ClaimPoolType = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.ClaimPoolType;
@@ -19,6 +20,7 @@ internal sealed class WorkClaimer(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
     PipelineAutoOff autoOff,
+    EligibleContentSources eligible,
     TimeProvider clock,
     ILogger<WorkClaimer> logger)
 {
@@ -32,10 +34,15 @@ internal sealed class WorkClaimer(
     /// <remarks>Fails an item that cannot run in the claim's own transaction, then claims the next due one.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct)
     {
+        Guid[] loaded = [.. eligible.Ids];
+
+        if (loaded.Length == 0)
+            return null;
+
         // An item failed here is no longer claimable, so each pass reaches the item behind it.
         for (int failed = 0; failed < MaxFailedClaimsPerCall; failed++)
         {
-            (WorkClaim? claim, bool hasFailedOne) = await TryClaimAsync(pool, ct);
+            (WorkClaim? claim, bool hasFailedOne) = await TryClaimAsync(pool, loaded, ct);
             if (!hasFailedOne)
                 return claim;
         }
@@ -44,7 +51,7 @@ internal sealed class WorkClaimer(
     }
 
     /// <summary>Claims the first due item of a pool, or fails it when it cannot run; tells which happened.</summary>
-    private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPoolType pool, CancellationToken ct)
+    private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
     {
         DateTimeOffset now = clock.GetUtcNow();
         string poolRule = pool == ClaimPoolType.Shared
@@ -75,7 +82,7 @@ internal sealed class WorkClaimer(
               AND w.due_at<=@now AND w.not_before<=@now
               AND (r.status IN ('queued','running') OR (r.status='paused' AND r.type IN ('capture','sweep')
                 AND r.fetch_outcome_type='rate_limited' AND w.state='queued' AND w.outcome='rate_limited'))
-              AND NOT r.is_cancellation_requested AND p.status='active'
+              AND NOT r.is_cancellation_requested AND p.status='active' AND p.content_source_id=ANY(@eligible)
               AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.ContentSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
@@ -83,7 +90,7 @@ internal sealed class WorkClaimer(
               AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
-            """, ("now", now));
+            """, ("now", now), ("eligible", loaded));
         WorkClaim? claim = null;
         string? unrunnable = null;
         Exception? failure = null;

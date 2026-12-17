@@ -13,14 +13,19 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Registers the adapter's sections as dormant pipelines on creation and backfills existing sources.</summary>
 internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
 {
-    internal async Task ReconcileAsync(CancellationToken ct)
+    /// <summary>Creates the missing passive sections of the sources this host's sync accepted.</summary>
+    /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
+    /// <param name="ct">The token that cancels the call.</param>
+    internal async Task ReconcileAsync(IReadOnlyList<Guid> acceptedContentSourceIds, CancellationToken ct)
     {
         if (!adapters.Any(adapter => adapter is IContentSourceSectionCatalog))
             return;
 
         // A source the instance turned off is skipped: staging adds dormant pipelines to it, and nothing of it changes while it is off.
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(ct);
+        var accepted = acceptedContentSourceIds.ToArray();
         var sources = await db.ContentSourceSettings.AsNoTracking().Where(row => row.Status == ContentSourceStatus.Active
+            && accepted.Contains(row.ContentSourceId)
             && (row.CatalogKey == null || !off.Contains(row.CatalogKey))).ToListAsync(ct);
         foreach (ContentSourceSettingsEntity row in sources)
         {
@@ -91,10 +96,18 @@ internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumer
 /// <summary>Reconciles registered source sections after the SCFD schema is ready.</summary>
 public static class ContentSourceSectionStartupExtensions
 {
-    /// <summary>Creates missing passive sections without changing existing pipelines or subscriptions.</summary>
-    public static async Task ReconcileScfdContentSourceSectionsAsync(this IServiceProvider services, CancellationToken ct)
+    /// <summary>Creates missing passive sections of accepted sources; existing pipelines stay.</summary>
+    /// <remarks>Does nothing for an empty list; a source this host did not load keeps its pipelines.</remarks>
+    /// <param name="services">The built host's services.</param>
+    /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
+    /// <param name="ct">The token that cancels the reconcile.</param>
+    public static async Task ReconcileScfdContentSourceSectionsAsync(this IServiceProvider services,
+        IReadOnlyList<Guid> acceptedContentSourceIds, CancellationToken ct)
     {
+        if (acceptedContentSourceIds.Count == 0)
+            return;
+
         await using AsyncServiceScope scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<ContentSourceSectionRegistration>().ReconcileAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ContentSourceSectionRegistration>().ReconcileAsync(acceptedContentSourceIds, ct);
     }
 }

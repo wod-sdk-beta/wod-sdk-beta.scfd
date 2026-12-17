@@ -148,7 +148,7 @@ public sealed class ContentSourceCatalogBrokerTests
         catalog.Links = [new(Afisha, sources[0]), new(Anons, sources[1]), new(Caex, sources[2]), new(Caex, sources[2])];
         await CatalogSql.SetAsync(host.ConnectionString, Anons, false);
 
-        await host.Services.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Services.ReconcileScfdContentSourceCatalogAsync(sources, CancellationToken.None);
 
         (await host.ScalarAsync<string>("SELECT string_agg(key || '=' || coalesce(catalog_key,'-'), ',' ORDER BY key) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id"))
             .Should().Be("anons_uz_source=test.anons,by_hand_example_source=-,caex_uz_source=test.caex,mstar_uz_source=test.afisha");
@@ -157,7 +157,7 @@ public sealed class ContentSourceCatalogBrokerTests
 
         var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
-        await host.Services.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Services.ReconcileScfdContentSourceCatalogAsync(sources, CancellationToken.None);
 
         (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(3);
@@ -169,7 +169,7 @@ public sealed class ContentSourceCatalogBrokerTests
     }
 
     [Fact]
-    public async Task Reconcile_ShouldRecordAStampedKeyNoCatalogOffersAsOffUnregistered_KeepAnExistingRecord_AndBeIdempotent()
+    public async Task Reconcile_ShouldRecordAnAcceptedSourcesKeyNoCatalogOffersAsOffUnregistered_KeepAnExistingRecord_AndBeIdempotent()
     {
         var catalog = Catalog();
         await using var host = await StartAsync(catalog);
@@ -186,19 +186,90 @@ public sealed class ContentSourceCatalogBrokerTests
         await CatalogSql.SetAsync(host.ConnectionString, "test.kept", true);
         catalog.Links = [new(Anons, sources[2])];
 
-        await host.Services.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Services.ReconcileScfdContentSourceCatalogAsync(sources, CancellationToken.None);
 
         (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
             .Should().Be("test.anons:true:existing,test.gone:false:unregistered,test.kept:true:test",
-                "a stamped key no catalog offers is off, an offered one is on, and an existing record never changes");
+                "an accepted source's key no catalog offers is off, an offered one is on, and an existing record never changes");
         (await host.ScalarAsync<bool>("SELECT NOT is_turned_on FROM scfd.catalog_sources WHERE key='test.gone'")).Should().BeTrue();
 
         var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
-        await host.Services.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Services.ReconcileScfdContentSourceCatalogAsync(sources, CancellationToken.None);
 
         (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
     }
+
+    [Fact]
+    public async Task Reconcile_ShouldStampAndRecordOnlyAcceptedContentSources_AndLeaveAnAbsentSourcesKeyWithoutASwitch()
+    {
+        var catalog = Catalog();
+        await using var host = await StartAsync(catalog);
+        var accepted = await host.RegisterAsync(host: "accepted.example");
+        var unoffered = await host.RegisterAsync(host: "unoffered.example");
+        var offered = await host.RegisterAsync(host: "offered.example");
+        var operated = await host.RegisterAsync(host: "operated.example");
+        var unstamped = await host.RegisterAsync(host: "unstamped.example");
+        using var scope = host.Services.CreateScope();
+        var live = await ContentSourceOfAsync(scope, accepted.PipelineId);
+        var absent = new[]
+        {
+            await ContentSourceOfAsync(scope, unoffered.PipelineId), await ContentSourceOfAsync(scope, offered.PipelineId),
+            await ContentSourceOfAsync(scope, operated.PipelineId), await ContentSourceOfAsync(scope, unstamped.PipelineId),
+        };
+        await host.ExecuteAsync("UPDATE scfd.content_source_settings SET catalog_key='test.gone' WHERE content_source_id=@id", ("id", absent[0]));
+        await host.ExecuteAsync("UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id", ("key", Afisha), ("id", absent[1]));
+        await host.ExecuteAsync("UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id", ("key", Caex), ("id", absent[2]));
+        await CatalogSql.SetAsync(host.ConnectionString, Caex, false);
+        catalog.Links = [new(Anons, live), new(Afisha, absent[1]), new(Caex, absent[3])];
+        var before = await host.ScalarAsync<string>(AbsentRows, ("ids", absent));
+
+        await host.Services.ReconcileScfdContentSourceCatalogAsync([live], CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',' ORDER BY key) FROM scfd.catalog_sources"))
+            .Should().Be("test.anons:true:existing,test.caex:false:test",
+                "the accepted source's key is recorded, the operator's switch is kept, and an absent source's keys get none");
+        (await host.ScalarAsync<string>(AbsentRows, ("ids", absent))).Should().Be(before, "no stamp or row of a source this host did not load changes");
+        (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", live))).Should().Be(Anons);
+
+        var recorded = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
+
+        await host.Services.ReconcileScfdContentSourceCatalogAsync([live], CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(recorded);
+        (await host.ScalarAsync<string>(AbsentRows, ("ids", absent))).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Reconcile_ShouldRecordAKeyAnAcceptedAndAnAbsentSourceCarry_AndDoNothingForAnEmptyList()
+    {
+        var catalog = Catalog();
+        await using var host = await StartAsync(catalog);
+        var accepted = await host.RegisterAsync(host: "accepted.example");
+        var absent = await host.RegisterAsync(host: "absent.example");
+        using var scope = host.Services.CreateScope();
+        var live = await ContentSourceOfAsync(scope, accepted.PipelineId);
+        var away = await ContentSourceOfAsync(scope, absent.PipelineId);
+        catalog.Links = [new(Afisha, live), new(Afisha, away)];
+
+        await host.Services.ReconcileScfdContentSourceCatalogAsync([], CancellationToken.None);
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.catalog_sources")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "an empty list stamps nothing");
+
+        await host.Services.ReconcileScfdContentSourceCatalogAsync([live], CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT string_agg(key || ':' || is_turned_on || ':' || updated_by, ',') FROM scfd.catalog_sources"))
+            .Should().Be("test.afisha:true:existing");
+        (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", live))).Should().Be(Afisha);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE content_source_id=@id AND catalog_key IS NULL", ("id", away)))
+            .Should().Be(1, "the absent source stays unstamped though the catalog finds it");
+    }
+
+    private const string AbsentRows = """
+        SELECT string_agg(content_source_id::text || '=' || coalesce(catalog_key,'-') || '@' || updated_at::text, ',' ORDER BY content_source_id)
+        FROM scfd.content_source_settings WHERE content_source_id=ANY(@ids)
+        """;
 
     private static TestCatalog Catalog() => new("test", TestCatalog.Entry(Afisha, "Afisha"), TestCatalog.Entry(Anons, "ANONS"), TestCatalog.Entry(Caex, "CAEx"));
 

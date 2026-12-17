@@ -18,6 +18,11 @@ calls the adapter's brokers.
   writes; no transaction spans network I/O; `UNIQUE (pipeline_id, kind, scheduled_for)` makes scheduling idempotent.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
   for another route.
+- Eligibility: a host schedules, claims and starts work only for sources in `EligibleContentSources`, which its own startup
+  sync publishes after commit (empty until then). `RunScheduler` and `WorkClaimer` filter `p.content_source_id=ANY(@eligible)`
+  before `LIMIT`, queued items and expired leases alike; `RunPlanner.QueueAsync` refuses another source with a `Conflict`, so a
+  manual start does too. A skipped source keeps its due times, leases, retry counts and run status for the hosts that loaded it.
+  Delivery, search, tagging and extraction of stored posts are not gated.
 - Adapters register in code (`AddScfdBroker<T>()`); named-source brokers come from `sources/`, registered by
   `Scfd.Api`.
 

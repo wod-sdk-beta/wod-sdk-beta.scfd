@@ -163,7 +163,7 @@ public sealed class TelegramPipelineTests
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
             Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
-            var source = Value(await registry.Declarer().DeclareContentSourceAsync(new()
+            var source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Telegram("demo_channel") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,

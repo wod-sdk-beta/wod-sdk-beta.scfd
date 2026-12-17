@@ -44,7 +44,7 @@ public sealed class RentalTermsProcessingTests
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
-        var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = Value(await registry.Declarer(host.Provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
             IsAiAllowed = true,
@@ -171,6 +171,7 @@ public sealed class RentalTermsProcessingTests
         var chat = new ScriptedChatClient();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connection);
+        services.MakeDeclaredContentSourcesEligible();
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();

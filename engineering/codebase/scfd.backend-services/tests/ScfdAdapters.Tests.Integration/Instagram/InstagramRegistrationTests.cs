@@ -61,8 +61,8 @@ public sealed class InstagramRegistrationTests
             Limits = new() { PageSize = 7, MaxPages = 2 },
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
         }));
-        await provider.ReconcileScfdContentSourceSectionsAsync(CancellationToken.None);
-        await provider.ReconcileScfdContentSourceSectionsAsync(CancellationToken.None);
+        await provider.ReconcileScfdContentSourceSectionsAsync([source.Id], CancellationToken.None);
+        await provider.ReconcileScfdContentSourceSectionsAsync([source.Id], CancellationToken.None);
 
         Value(await registry.ListPipelinesAsync()).Should().ContainSingle();
 

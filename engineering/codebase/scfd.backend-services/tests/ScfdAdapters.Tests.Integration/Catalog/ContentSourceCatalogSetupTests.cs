@@ -77,8 +77,9 @@ public sealed class ContentSourceCatalogSetupTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");
 
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("ocharo.anons", false, "subject-1");
+        var accepted = await host.ScalarAsync<Guid[]>("SELECT array_agg(id) FROM scfd.content_sources");
 
-        await host.Provider.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Provider.ReconcileScfdContentSourceCatalogAsync(accepted, CancellationToken.None);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NULL")).Should().Be(0, "every collectible channel's host in the tenant's container is matched");
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be("ocharo.afisha");
@@ -91,7 +92,7 @@ public sealed class ContentSourceCatalogSetupTests
                 || '|' || (SELECT string_agg(key || coalesce(catalog_key,'-'), ',' ORDER BY content_sources.id) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id)
             """);
 
-        await host.Provider.ReconcileScfdContentSourceCatalogAsync(CancellationToken.None);
+        await host.Provider.ReconcileScfdContentSourceCatalogAsync(accepted, CancellationToken.None);
 
         (await host.ScalarAsync<string>("""
             SELECT (SELECT string_agg(key || is_turned_on || updated_by || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources)

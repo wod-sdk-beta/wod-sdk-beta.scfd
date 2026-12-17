@@ -55,7 +55,7 @@ public sealed class OlxPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,
@@ -150,7 +150,7 @@ public sealed class OlxPipelineTests
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
-        Guid source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             IsAiAllowed = false,

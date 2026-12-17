@@ -168,7 +168,7 @@ public sealed class ContentSourceAddressRoutingTests
 
         internal async Task<PipelineModel> RegisterAsync(string handle, bool restrict = false, string? url = null)
         {
-            var source = Data(await Registry.Declarer().DeclareContentSourceAsync(new()
+            var source = Data(await Registry.Declarer(provider).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Instagram(handle) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             }));

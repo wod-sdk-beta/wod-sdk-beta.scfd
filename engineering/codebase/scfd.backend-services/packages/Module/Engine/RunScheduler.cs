@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -19,6 +20,7 @@ internal sealed class RunScheduler(
     IEnumerable<ISourceAdapter> adapters,
     IServiceProvider services,
     PipelineAutoOff autoOff,
+    EligibleContentSources eligible,
     TimeProvider clock,
     ILogger<RunScheduler> logger)
 {
@@ -28,8 +30,14 @@ internal sealed class RunScheduler(
     private static readonly TimeSpan FailedScheduleRetry = PipelineConstants.MinInterval;
 
     /// <summary>Coalesces missed schedule ticks into one current execution per pipeline and work kind.</summary>
+    /// <remarks>Queues only the schedules of sources this host loaded; the others stay as stored.</remarks>
     public async Task<int> QueueDueAsync(CancellationToken cancellationToken = default)
     {
+        IReadOnlySet<Guid> loaded = eligible.Ids;
+
+        if (loaded.Count == 0)
+            return 0;
+
         DateTimeOffset now = clock.GetUtcNow();
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -51,10 +59,11 @@ internal sealed class RunScheduler(
                   SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
                     AND staged.type IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode_type<>'manual'
                     AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
+              AND p.content_source_id=ANY(@eligible)
               AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
             FOR UPDATE OF s SKIP LOCKED
-            """, ("now", now)))
+            """, ("now", now), ("eligible", loaded.ToArray())))
         {
             await using NpgsqlDataReader reader = await query.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -75,7 +84,7 @@ internal sealed class RunScheduler(
 
             try
             {
-                if (await QueueCandidateAsync(connection, transaction, id, pipelineId, storedDue, now, turnedOff, cancellationToken))
+                if (await QueueCandidateAsync(connection, transaction, id, pipelineId, storedDue, now, loaded, turnedOff, cancellationToken))
                     queued++;
                 await transaction.ReleaseAsync(CandidateSavepoint, cancellationToken);
             }
@@ -96,7 +105,7 @@ internal sealed class RunScheduler(
 
     /// <summary>Queues one due schedule row and moves its next slot; returns whether it inserted a run.</summary>
     private async Task<bool> QueueCandidateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid pipelineId,
-        DateTimeOffset? storedDue, DateTimeOffset now, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
+        DateTimeOffset? storedDue, DateTimeOffset now, IReadOnlySet<Guid> loaded, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
             || await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
@@ -125,7 +134,7 @@ internal sealed class RunScheduler(
         {
             // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
             Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
-                schedule.Type, now, id, due, cancellationToken, outcome);
+                schedule.Type, now, id, due, loaded, cancellationToken, outcome);
             inserted = result is Result<Guid>.Success;
         }
         await connection.ExecuteAsync(transaction,

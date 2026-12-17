@@ -37,6 +37,19 @@ public sealed class ImportSourceRunTests
     }
 
     [Fact]
+    public async Task ImportSource_ShouldKeepItsOwnRefusal_WhenThisHostHasNotLoadedIt()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
+        using var scope = host.Services.CreateScope();
+        var pipeline = await DeclareAsync(scope, "mstar.uz/import", isLoaded: false);
+
+        var started = await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline.Id);
+
+        started.Should().BeOfType<Result<RunModel>.Failure>().Subject.Error.Message.Should().Contain("import source");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
+    }
+
+    [Fact]
     public async Task ImportSource_ShouldQueueNoScheduledRun_WhileTheCollectionSourceOfTheSameSiteDoes()
     {
         await using var host = await EngineHost.StartAsync(services => services.AddScfdContentSources());
@@ -52,7 +65,8 @@ public sealed class ImportSourceRunTests
         (await engine.QueueDueAsync()).Should().Be(1, "the site's collection source reads as before");
     }
 
-    private static async Task<PipelineModel> DeclareAsync(IServiceScope scope, string site, IReadOnlyList<ScheduleDeclaration>? schedules = null)
+    private static async Task<PipelineModel> DeclareAsync(IServiceScope scope, string site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
+        bool isLoaded = true)
     {
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var host = site.Split('/')[0];
@@ -62,7 +76,8 @@ public sealed class ImportSourceRunTests
             Key = new ContentSourceKey($"{host.Replace('.', '_')}_{(site.Contains('/') ? "import" : "collection")}"),
             Url = new Uri($"https://{site}{(site.Contains('/') ? "" : "/")}"),
         };
-        var source = EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(new() { Spec = spec }));
+        var declarer = isLoaded ? registry.Declarer(scope.ServiceProvider) : registry.Declarer();
+        var source = EngineHost.Data(await declarer.DeclareContentSourceAsync(new() { Spec = spec }));
 
         return EngineHost.Data(await registry.DeclarePipelineAsync(new()
         {

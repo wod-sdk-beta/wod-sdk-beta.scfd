@@ -59,7 +59,7 @@ public sealed class ContentSourceControlTests
     {
         await using var host = await ContentSourceHost.StartAsync(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero));
         var registry = host.Registry;
-        var source = EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(new()
+        var source = EngineHost.Data(await registry.Declarer(host.Services).DeclareContentSourceAsync(new()
         {
             Spec = ContentSourceSpecs.Web("stage.example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("stage.example.test") },
         })).Id;
