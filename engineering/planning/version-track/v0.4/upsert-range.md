@@ -17,8 +17,11 @@ accept stored entities. Neither the DTO nor a package spec is a repository input
 committed (`85912d02` to `ad6e9d1d`). The three repositories write only through
 `UpsertRangeAsync`, the startup sync is their one caller and setup looks sources up. Entity-returning SQL, independent
 writes and the [SDK extraction](#12-placement) stay for later. The [shared writer][writer] remains staged and unused.
-[Results](#implementation-results-2026-12-18) and the [rehearsal](#rehearsal-results-2026-12-17) are below. Two migration
-defects block deployment.
+[Implementation results](#implementation-results-2026-12-18) and the [original rehearsal](#rehearsal-results-2026-12-17)
+are below. The [guarded upgrade](../../../deployment/deployment.md#upgrade-a-legacy-database) passed both the
+[synthetic rehearsal](#synthetic-upgrade-2026-12-18) and the rehearsal on
+[restored copies of Haven, Ocharo and BirBir](#guarded-upgrade-on-restored-copies-2026-12-18).
+Haven's maintenance window, disk capacity and package choices remain open.
 
 ### When implementation starts
 
@@ -842,8 +845,9 @@ delivery to real consumers. Keep the original databases and external services un
 #### Rehearsal results (2026-12-17)
 
 The real service host started in process from `8141cf75` over PostgreSQL 19 copies at migration 39, workers off, outbound
-HTTP blocked and one in-memory Files store per lane. Two defects stop the upgrade before sync runs; the results
-below it are with both neutralised in the test copy ([tasks](v0.4.md#iteration-22--scfd-store-repositories-and-sync)).
+HTTP blocked and one in-memory Files store per lane. The 037 checksum and missing logos at 085 stopped the original
+upgrade. The later checks used test copies with 037 restored and `scfd.source_groups.logo_file_id` added and filled
+before migration ([tasks](v0.4.md#iteration-22--scfd-store-repositories-and-sync)).
 
 | Check | Haven | Ocharo | BirBir |
 |---|---|---|---|
@@ -865,6 +869,51 @@ below it are with both neutralised in the test copy ([tasks](v0.4.md#iteration-2
 - Every start makes two Files lookups. A Files outage therefore stops every restart, with no retry.
 - Not covered: the scheduler, claimer and manual start against the copies (the integration tests cover them), a real Files
   service and a deployed host that verifies instead of migrating.
+
+#### Synthetic upgrade (2026-12-18)
+
+The [offline procedure](../../../deployment/deployment.md#upgrade-a-legacy-database) ran on isolated PostgreSQL 19
+with the original migrations 001–039 from `bda67e10`, eight synthetic legacy publishers and workers disabled.
+`Files.Api` ran from `34481a8` over SQLite. No lane data or Wheelhouse deployment was involved.
+
+- The SDK repaired the known 037 checksum only with `--repair-037`. Preparation stopped at 084, filled eight
+  logo references and filled zero on repeat. Publisher IDs stayed unchanged through `migrate apply` and
+  `migrate check` at 091.
+- Different deployment environments caused the AI schema ownership check to refuse startup. With
+  `DEPLOY_ENVIRONMENT=dev` throughout, the host verified the store and started healthy twice. IDs and `xmin`
+  stayed unchanged on restart across 8 publishers, 2 sources, 2 settings rows, 917 categories and 3 pipelines.
+
+#### Guarded upgrade on restored copies (2026-12-18)
+
+Read-only `pg_dump` streams from `rehearsal_{haven,ocharo,birbir}_base` on `scfd-rehearsal-pg19` restored each
+039 database into its own disposable PostgreSQL 19.0 instance. Each restore used the same SCFD CLI, a separate
+real `Files.Api` with SQLite, matching `DEPLOY_ENVIRONMENT=local` and disabled workers.
+
+| Restore | Logos filled at 084 | Prepare including Files | Apply to 091 | Scheduled pipelines without a package |
+|---|---:|---:|---:|---:|
+| Haven | 4 | 66.23 s | 1.27 s | 2 (HATA and Joymee) |
+| Ocharo | 4 | 1.33 s | 0.50 s | 0 |
+| BirBir | 1 | 1.37 s | 0.63 s | 0 |
+
+Every restore refused preparation without `--repair-037`. With consent the SDK audited only the 037 repair.
+Repeating preparation at 084 changed nothing. Ordinary `migrate apply` and `migrate check` passed through 091,
+where preparation was a no-op. The host started healthy twice in verification mode. IDs and `xmin` stayed
+stable across both starts for publishers, sources, settings, categories and pipelines.
+
+The upgrade preserved publisher and source IDs and their parent links, all existing pipeline, schedule and
+subscription IDs and the counts of posts, events and revisions.
+
+A repeat on three fresh restores confirmed that existing source settings, schedules, catalog switches and
+subscriptions kept their values. The comparison normalized switch keys for migration 089 and allowed new rows.
+After two healthy starts per restore, disabling Files caused each warm restart to fail without changing
+registrations or controls.
+
+Haven grew from 1975 MB to 3372 MB after apply. This observation does not establish disk savings against the
+earlier 4.7 GB result. Migration 070 took 42.798 s. Sampling `pg_locks` about every 0.28 s during preparation
+showed `AccessExclusiveLock` on posts for 65.1 s and on runs and pipelines for 65.4 s.
+
+Separately, 75 migration tests and 75 targeted startup and verb E2E tests passed with no skips. The latter
+included eight upgrade tests. The rehearsal covered neither a full stack start nor a Wheelhouse deployment.
 
 ### Integration checks before switching sync (proposed)
 

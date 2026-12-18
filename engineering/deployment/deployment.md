@@ -1,12 +1,15 @@
 # SCFD deployment
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-18*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
 the dev SCFD runs this image.
 
 ## Local Compose
+
+For a populated legacy store, [prepare the upgrade](#upgrade-a-legacy-database) before starting the API.
+Development boot applies pending migrations automatically.
 
 Before switching a populated instance or lane to PostgreSQL 19, stop its writers and dump the old database.
 Restore into a fresh volume. Preserve the migration history and events, then check search and route lookups before
@@ -217,9 +220,10 @@ shouldResetSelector }` with the operator key or token: `engineering/architecture
 
 ## Files service
 
-Files is required: declaring a publisher uploads its logo there (public, SVG, at most 128 KiB, once, when the publisher
-is first declared), and it holds the private source media below. A host with no Files binding refuses to start
-and says so. Set `Scfd:Assets:Files:BaseAddress` and either a dedicated Files tenant key in
+Files holds public publisher logos (SVG, at most 128 KiB) and the private source media below. Startup sync checks
+the stored logo hash for each declared publisher and uploads new, changed or confirmed missing logos. A missing
+Files binding or a failed lookup stops startup, including a warm restart. Set `Scfd:Assets:Files:BaseAddress`
+and either a dedicated Files tenant key in
 `Scfd:Assets:Files:ApiKey` or Files Identity client settings under `Scfd:Assets:Files:Identity`. The client needs
 `files.read` and `files.write` in the Files tenant used for SCFD. Use a policy allowing raster images, ICO and SVG files
 (Files kinds `Image`, which holds raster and ICO, and `Vector`, which holds SVG) up to 5 MiB with no orphan expiry and no default lifetime: a
@@ -231,9 +235,78 @@ logo is referenced only by its id in SCFD's table, so an orphan expiry would pur
 | Wheelhouse | `Scfd:Assets:Files:BaseAddress` (required), `Scfd:Assets:Files:ApiKey` (secret) |
 | IDE run | `appsettings.Local.json`: `Scfd:Assets:Files:BaseAddress` and `Scfd:Assets:Files:ApiKey`, or `Scfd:Assets:Files:Identity` |
 
-A database that holds publishers declared before the logo was required stops migration `085-post-publisher-logo-required`,
-which names each publisher key with no logo; reset the prototype database, or set `logo_file_id` for those rows to a
-Files id, then run `migrate` again.
+## Upgrade a legacy database
+
+Run the maintenance command from the **new image before the normal migration job or host starts**.
+Migration 085 requires a logo for every publisher. If one is missing, applying the whole batch can roll back
+077 as well, taking the new logo column with it.
+
+Use the same target configuration and `DEPLOY_ENVIRONMENT` for preparation, migration, verification and every
+server start. Leaving the environment unset during migration can cause the deployed host to refuse the AI
+schema owner at startup.
+
+| Store | Path |
+|---|---|
+| Fresh, empty database with no history | Use normal `migrate apply` and `migrate check`. |
+| One matching SCFD or former Harvest journal from 001 through a level in 037–084 | Prepare offline. |
+| 085 or later | Use normal migration unless [037 needs repair][repair037]. Preparation leaves logos untouched. |
+| Missing, duplicate or inconsistent history on a populated store, or a level below 037 | Stop and investigate. |
+
+### Prepare offline
+
+1. Rehearse on an isolated restore with its own Files service and consumer delivery disabled. Test the restore
+   before scheduling a maintenance window. On the target, stop traffic, all hosts, workers and other migration
+   jobs, including Wheelhouse automation. Take a fresh backup and preserve the journal, audit events and Files data.
+2. Set `DB_CONNECTION` securely for `Scfd.Api`. It overrides `DatabaseSettings:ConnectionString`. Check the host
+   and database independently because `--confirm` checks only the exact database name. Use a direct or
+   session-pinned PostgreSQL connection and allow two simultaneous connections for the session lock and SDK runner.
+   Grant the upgrade connection migration rights. The separate `Migrations:ConnectionString` override applies to
+   `migrate` only. Point it at the same database or unset it.
+3. Set `Command Timeout=300` (seconds) on the upgrade connection. In the [Haven rehearsal][rehearsal], the
+   original 040–091 batch took about 69 seconds. [Migration 070 took 44 seconds][window], exceeding the default
+   30 seconds. The database grew from 2.0 to 4.7 GB. Measure the split procedure on your restore before sizing
+   the window.
+4. Configure [Files](#files-service) with real `files.read` and `files.write` access in the corresponding tenant,
+   including access to existing public logos for inactive publishers. Record IDs, schedules, switches and
+   subscriptions for comparison after the upgrade.
+
+```text
+dotnet Scfd.Api.dll sources prepare-upgrade --confirm <database> [--repair-037]
+```
+
+Replace `<database>` with the connected database name. Omit the optional flag on the first run. If the command
+identifies the [known 037 comment change][repair037], repeat with `--repair-037`. The command verifies both hashes.
+Never edit applied SQL, update history by hand or run a general checksum repair for this upgrade.
+
+The SDK commits migrations through 084 before the first logo upload. Preparation verifies public Files content
+and SHA-256, preserves existing valid IDs and fills only missing IDs from shipped logos. It rechecks publisher rows
+under a lock before committing them together. Unknown mappings, conflicting keys or inaccessible files stop the run.
+
+**On failure, keep the store offline.** The checksum repair, migrations through 084 and earlier Files uploads can
+survive a failure. Check the journal and reported stage. Correct the cause and repeat preparation on the same
+database and Files tenant, or restore the tested backup. Retries reuse the publisher key and content hash for
+idempotent uploads. Only exit code `0` permits the next step.
+
+### Finish and verify
+
+Run each command from the same image and settings. Stop on any nonzero exit.
+
+```sh
+dotnet Scfd.Api.dll migrate apply
+dotnet Scfd.Api.dll migrate check
+```
+
+Start one host with `Scfd:Worker:Enabled=false`. Check `/health`, `/api/system/status`, publisher and source IDs,
+logos, switches, schedules and subscriptions. Restart with the same packages and verify no duplicate or changed
+declaration rows. Review affected schedules such as Haven's HATA and Joymee before restoring traffic and workers.
+
+On the isolated copy only, omit a package and exercise manual starts, scheduling and queued claims with outbound
+traffic blocked. Verify all three skip or reject the absent source while a loaded source remains eligible.
+Check that the absent source's settings and historical data remain intact.
+
+[repair037]: ../codebase/scfd.backend-services/packages/Module/Migrations/migrations.md#guarded-037-repair
+[rehearsal]: ../planning/version-track/v0.4/upsert-range.md#rehearsal-results-2026-12-17
+[window]: ../planning/version-track/v0.4/v0.4.md#iteration-22--scfd-store-repositories-and-sync
 
 ## Private source media
 
@@ -524,6 +597,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 
 ## Wheelhouse
 
+- Complete [legacy database preparation](#upgrade-a-legacy-database) before the rollout's automated migration.
 - `Dockerfile` builds the console in a Node stage (`pnpm --filter "@scfd/web..." build`, fe-scfd first) into the
   image's `wwwroot`, and publishes `service/Scfd.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.18.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
@@ -534,8 +608,8 @@ Provider setup and protocols: [integration-providers.md](../research/integration
   settings above, `Scfd:Sources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
   `Deployment:TrustedNetworks`.
 - PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet Scfd.Api.dll migrate sets --json` lists the `scfd`
-  set; `migrate check` checks rollback eligibility. Local boot applies migrations; deployed boot checks the schema
-  level.
+  set. `migrate check` verifies schema compatibility with the image. Local boot applies migrations. Deployed boot
+  checks the schema level.
 - `dotnet Scfd.Api.dll config check` validates target settings, service access and source options included.
   The dev probe checks `/health` and `/api/system/status` with `Host: localhost`; the status response reports the image
   version and source revision.
@@ -605,10 +679,10 @@ Stages can filter saved captures by title and publication time.
 
 ## Operations
 
-Every operator step on a deployed host is a host verb run through Wheelhouse Run as `dotnet Scfd.Api.dll <verb> …`, on the
-target's own settings, with no listener and no operator token. Each of the host's own verbs writes its result as one JSON
-object on the last stdout line and its report on stderr; the built-in `migrate` and `config` write theirs as one
-`migrate-result {json}` or `config-result {json}` line (§ Verb index).
+Run operator verbs through Wheelhouse Run as `dotnet Scfd.Api.dll <verb> …` with the target's settings, no listener
+and no operator token. [Legacy database preparation](#upgrade-a-legacy-database) requires the new image offline.
+Most verbs write one JSON object on the last stdout line. `sources prepare-upgrade` and `sources processing --list`
+write text. The built-in `migrate` and `config` write one `migrate-result {json}` or `config-result {json}` line.
 
 ### Verb index
 
@@ -619,6 +693,7 @@ object on the last stdout line and its report on stderr; the built-in `migrate` 
 | `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
 | `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
 | `sources` | `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
+| `sources` | `prepare-upgrade --confirm <database> [--repair-037]` | yes | [Upgrade](#upgrade-a-legacy-database) |
 | `subscriptions` | `selector --set`, `state`, `adopt` · `list`, `show`, `selector`, `preview`, `diff`, `explain` | yes · no | [subscription-selectors.md](../development/subscription-selectors.md) |
 | `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
 | `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |
@@ -700,9 +775,9 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 ### Boot refused on migration level
 
 - Symptom: a deployed host exits at boot naming a migration set below the image's level; `/health` never answers.
-- Read: `migrate check` reports each set's level and rollback eligibility; `migrate plan` lists the pending migrations.
-- Repair: `migrate apply` (a Wheelhouse deploy's `migrate` step runs it with the service's settings), then start the host.
-  Deployed boot only verifies; it never applies.
+- Check compatibility with `migrate check` and list pending migrations with `migrate plan`.
+- For legacy publishers or checksum drift at 037, follow [Upgrade a legacy database](#upgrade-a-legacy-database).
+  Otherwise run `migrate apply` with the service settings before starting the host.
 - Confirm: `migrate check` passes and `/health` and `/api/system/status` answer.
 
 ### The worker not ticking

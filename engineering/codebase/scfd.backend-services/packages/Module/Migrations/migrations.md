@@ -1,12 +1,27 @@
 # Migrations/
 
-The module's schema: the embedded migration set `scfd`, one `NNN-name/{Apply,Rollback}.sql` pair per change, applied
-in order by the be sdk's bespoke migrator when a host boots (`MigrateScfdOnStartupAsync`). Never edit an applied
-pair; a change takes the next free number. Source readers add no schema.
+The embedded `scfd` migration set has one `NNN-name/{Apply,Rollback}.sql` pair per change. Local startup applies
+pending migrations. Deployed hosts verify the schema after the migration job. Never edit an applied pair.
+A change takes the next free number. Source readers add no schema.
 
 - A file runs in one transaction unless headed `-- @no-transaction`, which `CREATE INDEX CONCURRENTLY` needs. Either
   way every statement can run again, so a rerun after an interrupted run finishes the rest.
 - The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
+
+## Guarded 037 repair
+
+Follow [Upgrade a legacy database](../../../../../deployment/deployment.md#upgrade-a-legacy-database) before
+normal migration. The preparation command accepts one complete SCFD or former Harvest journal through at least
+037. The only supported checksum change is the comment in `037-drop-post-verdict`.
+
+| SHA-256 | Exact value |
+|---|---|
+| Recorded before the comment edit | `94868a8ecf2a667f7cb121c7137779be85b8543942b48ff1be826e7ce44a7f8c` |
+| Pinned in the new image | `adabf1104b29fcb33593acae7c304a45944379dcdf6b03acc1f9f646e3fd86fa` |
+
+With explicit `--repair-037`, the SDK rechecks the journal under lock and commits the checksum and audit event
+together. The SQL for 037 never runs again. Any other drift stops preparation. Keep applied SQL and journal
+rows intact and avoid a general checksum repair.
 
 ## Tests
 
@@ -275,7 +290,7 @@ pair; a change takes the next free number. Source readers add no schema.
 - `080-enum-member-names` renames 26 columns to their C# member's name (`kind` to `type`, `state` to `status`, `mode` to
   `mode_type`, `role` to `role_type`) and the native enum types `post_source_robots_policy` and `post_source_state` to
   `robots_policy_type` and `post_source_status`. Constraint and index names stay. The Rollback restores the old names.
-  Stored JSON documents keep their old keys; the prototype data reset covers them. It also redefines
+  Stored JSON documents keep their old keys. It also redefines
   `scfd.search_event_spans` to read the stored dates' `roleType` and `certaintyType` and the extraction occurrences'
   `certaintyType`; the Rollback restores the old keys.
 - `081-post-source-shape` addresses a post source by what it is. It adds the unique snake_case `key` (`ux_post_sources_key`,
@@ -305,12 +320,11 @@ pair; a change takes the next free number. Source readers add no schema.
   `trg_runs_notify_changed` on `scfd.runs`. The trigger only calls `pg_notify('scfd_run_changed', …)` with the run's id, pipeline id,
   post source id and status, which the module's run change feed listens for (`Engine/engine.md` § Run feed); it changes no data.
   Its Rollback drops the trigger and the function.
-- A publisher always has its logo (`085-post-publisher-logo-required`): `scfd.post_publishers.logo_file_id` is NOT NULL. The declare
-  step uploads the spec's logo to Files before it inserts a new publisher (`PostPublishers/post-publishers.md`), so no publisher
-  declared from then on lacks one. Its Apply first stops with an exception that names the key of every publisher whose
-  `logo_file_id` is NULL, and changes nothing; a publisher that stood before the declare step wrote a logo has none, so
-  set its logo (or remove the publisher) and apply again. Its Rollback drops NOT NULL and keeps the logos. The migration
-  tests fill a logo for the publishers a forward run reaches 085 with (`MigrationTests.FillPublisherLogos`).
+- `085-post-publisher-logo-required` makes `scfd.post_publishers.logo_file_id` mandatory. Apply stops and names
+  every publisher still missing a logo.
+  [Offline preparation](../../../../../deployment/deployment.md#upgrade-a-legacy-database)
+  commits through 084 and verifies the Files references before normal migration resumes. Startup sync happens
+  after migrations and cannot supply a missing logo in time for 085. Rollback drops `NOT NULL` and keeps the IDs.
 - Every source's categories share one table (`086-content-source-categories`): `scfd.content_source_categories` holds a row per
   external category of a content source (`id`, `content_source_key`, `external_key`, `route`, the two times). A row's identity
   is its external member (see `087`); the pair (`content_source_key`, `route`) is unique too (`ux_content_source_categories_source_route`; the

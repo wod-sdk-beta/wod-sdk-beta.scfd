@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Scfd.Api.Configurations;
+using Scfd.Api.Sources.Upgrade;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -10,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Api.Sources;
 
-/// <summary>Answers <c>sources processing --list</c> and <c>sources catalog</c> on the deployed host.</summary>
+/// <summary>Runs source queries, catalog switches and offline upgrade preparation on the deployed host.</summary>
 /// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Sources/sources.md</c>.</remarks>
 public static class ContentSourcesVerb
 {
@@ -21,6 +22,7 @@ public static class ContentSourcesVerb
         Usage: sources processing --list [--source <id|key>...] [--publisher <name>...]
                sources catalog [--state <new|on|off>]
                sources catalog (on|off) <key>
+               sources prepare-upgrade --confirm <database> [--repair-037]
         """;
 
     private static readonly JsonSerializerOptions CatalogJson = new(JsonSerializerDefaults.Web)
@@ -38,6 +40,19 @@ public static class ContentSourcesVerb
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
+        if (arguments is ["prepare-upgrade", ..])
+        {
+            if (arguments is ["prepare-upgrade", "--confirm", var database, ..]
+                && (arguments.Count == 3 || arguments is [_, _, _, "--repair-037"])
+                && !string.IsNullOrWhiteSpace(database) && !database.StartsWith("--", StringComparison.Ordinal))
+            {
+                return await PrepareUpgradeVerb.RunAsync(services, database, arguments.Count == 4, output, error, ct);
+            }
+
+            await error.WriteLineAsync(Usage);
+            return 2;
+        }
+
         if (arguments is ["catalog", ..])
             return await CatalogAsync(services, arguments, output, error, ct);
         if (!TryParse(arguments, out var request))
