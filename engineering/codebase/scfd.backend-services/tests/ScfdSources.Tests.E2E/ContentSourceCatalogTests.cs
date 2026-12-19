@@ -9,6 +9,8 @@ using Scfd.Api.Sources;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -52,9 +54,20 @@ public sealed class ContentSourceCatalogTests
         using var client = Client(host, OperatorKey);
         using var tenant = Client(host, await TenantKeyAsync(client));
 
+        var startup = (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()
+            .ToDictionary(row => row.GetProperty("key").GetString()!, row => row.GetProperty("id").GetGuid());
+        startup.Keys.Should().BeEquivalentTo(new[] { AfishaContentPackage.SourceKey, OlxConstants.SourceKey });
+        var afishaId = startup[AfishaContentPackage.SourceKey];
+        var olxId = startup[OlxConstants.SourceKey];
+
         (await tenant.PutAsJsonAsync("/api/content-sources/catalog/ocharo.afisha", new { isTurnedOn = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await client.PutAsJsonAsync("/api/content-sources/catalog/ocharo.nothing", new { isTurnedOn = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await client.GetAsync("/api/content-sources/catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var catalog = await client.GetAsync("/api/content-sources/catalog");
+        catalog.StatusCode.Should().Be(HttpStatusCode.OK);
+        var unchanged = (await DataAsync(catalog)).EnumerateArray()
+            .Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
+        unchanged.GetProperty("status").GetString().Should().Be("new");
+        unchanged.GetProperty("contentSources").GetArrayLength().Should().Be(0);
 
         (await client.PutAsJsonAsync("/api/content-sources/catalog/ocharo.anons", new { isTurnedOn = false })).StatusCode.Should().Be(HttpStatusCode.NotFound,
             "Anons is not registered, so no catalog offers its entry");
@@ -75,26 +88,25 @@ public sealed class ContentSourceCatalogTests
         var afisha = await DataAsync(on);
 
         afisha.GetProperty("status").GetString().Should().Be("on");
-        var sources = afisha.GetProperty("contentSources").EnumerateArray().ToArray();
-        sources.Should().HaveCount(1, "Afisha's website is its one registered source; its Instagram source is not registered");
-        var overview = await DataAsync(await client.GetAsync($"/api/content-sources/overview"));
-
-        overview.EnumerateArray().Where(item => item.GetProperty("catalogKey").GetString() == "ocharo.afisha")
-            .Select(item => item.GetProperty("contentSourceId").GetString())
-            .Should().BeEquivalentTo(sources.Select(source => source.GetProperty("contentSourceId").GetString()));
+        afisha.GetProperty("contentSources").EnumerateArray().Select(row => row.GetProperty("contentSourceId").GetGuid())
+            .Should().Equal([afishaId], "both Afisha channels use the website registered at startup");
+        var overview = (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
+            .ToDictionary(row => row.GetProperty("contentSourceId").GetGuid());
+        overview.Keys.Should().BeEquivalentTo(new[] { afishaId, olxId });
+        overview[afishaId].GetProperty("catalogKey").GetString().Should().Be("ocharo.afisha");
+        if (overview[olxId].TryGetProperty("catalogKey", out var olxCatalogKey))
+            olxCatalogKey.ValueKind.Should().Be(JsonValueKind.Null, "OLX has no catalog link before setup");
 
         var disable = await client.PutAsJsonAsync("/api/content-sources/catalog/ocharo.afisha", new { isTurnedOn = false });
 
         (await DataAsync(disable)).GetProperty("status").GetString().Should().Be("off");
 
-        (await DataAsync(await client.GetAsync($"/api/content-sources/overview"))).GetArrayLength().Should().Be(0, "the Sources page lists turned-on sources only");
-        foreach (var source in sources)
-        {
-            string contentSourceId = source.GetProperty("contentSourceId").GetString()!;
-            var byId = await DataAsync(await client.GetAsync($"/api/content-sources/{contentSourceId}"));
-
-            (byId.GetProperty("isTurnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString()).Should().Be((false, "ocharo.afisha"));
-        }
+        var remaining = await DataAsync(await client.GetAsync("/api/content-sources/overview"));
+        remaining.EnumerateArray().Select(row => row.GetProperty("contentSourceId").GetGuid())
+            .Should().Equal([olxId], "turning off Afisha leaves the unlinked OLX website visible");
+        var byId = await DataAsync(await client.GetAsync($"/api/content-sources/{afishaId}"));
+        (byId.GetProperty("isTurnedOn").GetBoolean(), byId.GetProperty("catalogKey").GetString())
+            .Should().Be((false, "ocharo.afisha"));
         (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { }))).GetProperty("skipped").EnumerateArray()
             .Select(item => item.GetString()).Should().Equal("ocharo.afisha");
 
@@ -102,7 +114,8 @@ public sealed class ContentSourceCatalogTests
             .Single(entry => entry.GetProperty("key").GetString() == "ocharo.afisha");
 
         listed.GetProperty("status").GetString().Should().Be("off");
-        listed.GetProperty("contentSources").GetArrayLength().Should().Be(1, "the entry still names its source");
+        listed.GetProperty("contentSources").EnumerateArray().Select(row => row.GetProperty("contentSourceId").GetGuid())
+            .Should().Equal([afishaId], "the entry still names its source");
         (await DataAsync(await client.PutAsJsonAsync("/api/content-sources/catalog/ocharo.afisha", new { isTurnedOn = true }))).GetProperty("status").GetString().Should().Be("on");
     }
 

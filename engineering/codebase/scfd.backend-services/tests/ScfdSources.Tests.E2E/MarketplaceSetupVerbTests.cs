@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.Meta;
 
@@ -99,18 +100,15 @@ public sealed class MarketplaceSetupVerbTests
     public async Task Setup_registers_collected_sources_closed_and_a_repeat_keeps_them_closed()
     {
         await using var host = await StartAsync();
+        var startup = (await SourcesAsync(host)).ToDictionary(source => source.Key, source => source.Id);
 
-        (await Run(host.Services, ["setup", "--profile", "haven"])).Exit.Should().Be(0);
+        var first = await Run(host.Services, ["setup", "--profile", "haven"]);
+        first.Exit.Should().Be(0, first.Error);
+        await AssertClosedAsync(host, Last(first.Output), startup);
 
-        var registered = await ModesAsync(host);
-
-        (await Run(host.Services, ["setup", "--profile", "haven", "--schedules"])).Exit.Should().Be(0);
-
-        var repeated = await ModesAsync(host);
-
-        registered.Collected.Should().HaveCount(3).And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        registered.Imports.Should().HaveCount(2).And.OnlyContain(mode => mode == ModelProcessingModeType.Off);
-        repeated.Should().BeEquivalentTo(registered);
+        var repeated = await Run(host.Services, ["setup", "--profile", "haven", "--schedules"]);
+        repeated.Exit.Should().Be(0, repeated.Error);
+        await AssertClosedAsync(host, Last(repeated.Output), startup);
     }
 
     [Theory]
@@ -146,16 +144,36 @@ public sealed class MarketplaceSetupVerbTests
         output.ToString().Should().BeEmpty();
     }
 
-    /// <summary>Reads the model-processing modes of the haven container's collected and import-only sources.</summary>
-    private static async Task<(IReadOnlyList<ModelProcessingModeType> Collected, IReadOnlyList<ModelProcessingModeType> Imports)> ModesAsync(WebApplication host)
+    private static async Task<IReadOnlyList<ContentSourceModel>> SourcesAsync(WebApplication host)
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Assert.IsType<Result<IReadOnlyList<TenantModel>>.Success>(await registry.ListTenantsAsync()).Value.Single(item => item.Slug == "haven");
-        var sources = Assert.IsType<Result<IReadOnlyList<ContentSourceModel>>.Success>(await registry.ListContentSourcesAsync()).Value;
 
-        return ([.. sources.Where(source => source.Url?.AbsolutePath != "/import").Select(source => source.ModelProcessingModeType)],
-            [.. sources.Where(source => source.Url?.AbsolutePath == "/import").Select(source => source.ModelProcessingModeType)]);
+        return (await registry.ListContentSourcesAsync()).ValueOrThrow();
+    }
+
+    private static async Task AssertClosedAsync(WebApplication host, JsonElement setup, IReadOnlyDictionary<string, Guid> startup)
+    {
+        using var scope = host.Services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var tenant = (await registry.ListTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "haven");
+        setup.GetProperty("tenantId").GetGuid().Should().Be(tenant.Id);
+        var searches = setup.GetProperty("searches").EnumerateArray()
+            .ToDictionary(row => row.GetProperty("key").GetString()!, row => row.GetProperty("contentSourceId").GetGuid());
+        searches.Should().BeEquivalentTo(MarketplaceProfiles.Haven.Searches.ToDictionary(search => search.Key,
+            search => startup[MarketplaceProvisioner.SpecOf(search.Site).Key.Value]));
+
+        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
+        sources.ToDictionary(source => source.Key, source => source.Id).Should().BeEquivalentTo(startup);
+        var ids = searches.Values.ToHashSet();
+        sources.Where(source => !ids.Contains(source.Id)).Select(source => source.Key)
+            .Should().Equal(AfishaContentPackage.SourceKey);
+        var haven = sources.Where(source => ids.Contains(source.Id)).ToArray();
+        haven.Where(source => source.Url.AbsolutePath != "/import").Select(source => source.Key)
+            .Should().BeEquivalentTo(new[] { OlxConstants.SourceKey, "joymee_uz_website", "birbir_uz_collection" });
+        haven.Where(source => source.Url.AbsolutePath == "/import").Select(source => source.Key)
+            .Should().BeEquivalentTo(new[] { "birbir_uz_website", "domtut_uz_website" });
+        haven.Should().OnlyContain(source => source.ModelProcessingModeType == ModelProcessingModeType.Off);
     }
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();

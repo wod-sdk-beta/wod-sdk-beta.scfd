@@ -23,13 +23,16 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -42,6 +45,55 @@ public sealed partial class ContentSourceAssetsTests
     private const string CdnImage = "https://scontent.example.cdninstagram.com/post.jpg?signature=fixture";
     private const string SecondImage = "https://scontent.example.fbcdn.net/post.jpg?signature=fixture";
     private static readonly string[] DefaultPresets = ["s1", "s2", "s3", "s4", "s5"];
+
+    [Fact]
+    public async Task PackageStartup_ShouldKeepLogosPublicAndFaviconsPrivate_WhenSitesHavePipelines()
+    {
+        await using var fixture = await Fixture.CreateAsync(useStartupPackages: true);
+        var publishers = fixture.Host.Services.GetServices<ContentPackageDeclaration>()
+            .SelectMany(package => package.ContentPublishers).ToArray();
+        publishers.Should().NotBeEmpty();
+        var logoKeys = publishers.Select(publisher =>
+        {
+            var hash = Convert.ToHexStringLower(SHA256.HashData(publisher.Logo.Content.Span));
+            return $"eca:content-publisher-logo:{publisher.Key.Value}:{hash}";
+        });
+        fixture.Files.StartupLogoUploads.Select(upload => upload.IdempotencyKey).Should().BeEquivalentTo(logoKeys);
+        fixture.Files.StartupLogoUploads.Should().OnlyContain(upload => upload.Visibility == FileVisibility.Public);
+        fixture.Files.LogoUploads.Should().BeEmpty();
+        fixture.Files.Uploads.Should().BeEmpty();
+
+        await using var scope = fixture.Host.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var sites = (await registry.ListContentSourcesAsync()).ValueOrThrow()
+            .Where(source => source.PlatformInstanceType == PlatformInstanceType.Other
+                && source.Status == ContentSourceStatus.Active && source.IsTurnedOn)
+            .Select(source => source.Id);
+        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
+        var expected = sites.Intersect(pipelines.Select(pipeline => pipeline.ContentSourceId)).ToArray();
+        expected.Should().NotBeEmpty("the host registers passive sections at startup");
+
+        await fixture.QueueAssetsAsync();
+        await fixture.QueueAssetsAsync();
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(expected.Length);
+
+        using var worker = fixture.Worker();
+        List<ContentSourceAsset> copies = [];
+        while (await fixture.ClaimAssetAsync() is { } asset)
+        {
+            asset.IsFavicon.Should().BeTrue();
+            copies.Add(asset);
+            await worker.CopyAsync(asset, default);
+        }
+
+        copies.Select(asset => asset.ContentSourceId).Should().BeEquivalentTo(expected);
+        fixture.Files.Uploads.Select(upload => upload.IdempotencyKey)
+            .Should().BeEquivalentTo(copies.Select(asset => asset.Id.ToString("D")));
+        fixture.Files.Uploads.Should().OnlyContain(upload =>
+            upload.Visibility == FileVisibility.Private && upload.VariantPresets!.Count == 0);
+        await fixture.QueueAssetsAsync();
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+    }
 
     [Fact]
     public async Task New_Instagram_posts_are_copied_privately_and_served_only_through_their_source()
@@ -67,7 +119,10 @@ public sealed partial class ContentSourceAssetsTests
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
-        fixture.Files.LogoUploads.Should().ContainSingle().Which.Visibility.Should().Be(FileVisibility.Public, "a publisher's logo is shown to anyone");
+        fixture.Files.StartupLogoUploads.Should().BeEmpty();
+        var logo = fixture.Files.LogoUploads.Should().ContainSingle().Which;
+        logo.Name.Should().Be("publisher.svg");
+        logo.Visibility.Should().Be(FileVisibility.Public, "a publisher's logo is shown to anyone");
         fixture.Fetcher.Requests.Should().HaveCount(2).And.OnlyContain(request => !request.ShouldCacheResponse && request.Cookies == null && request.RobotsPolicyType == RobotsPolicyType.Ignore);
         foreach (var request in fixture.Fetcher.Requests)
         {
@@ -550,7 +605,10 @@ public sealed partial class ContentSourceAssetsTests
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         public HttpClient Client { get; } = ClientFor(host, "hv_SourceAssetOperatorFixture000000");
 
-        public static async Task<Fixture> CreateAsync(params ISourceAdapter[] adapters)
+        public static Task<Fixture> CreateAsync(params ISourceAdapter[] adapters) =>
+            CreateAsync(useStartupPackages: false, adapters);
+
+        public static async Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters)
         {
             string database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Development" });
@@ -564,6 +622,9 @@ public sealed partial class ContentSourceAssetsTests
             });
             builder.WebHost.UseTestServer();
             builder.Configure();
+            // Synthetic scenarios own the whole queue. Startup packages add media rules and favicon jobs.
+            if (!useStartupPackages)
+                builder.Services.RemoveAll<ContentPackageDeclaration>();
             builder.Services.AddFakeFiles();
             // Drive the actual durable worker one item at a time, without timers or any outbound HTTP.
             foreach (var service in builder.Services.Where(service => service.ServiceType == typeof(IHostedService)
@@ -716,9 +777,11 @@ public sealed partial class ContentSourceAssetsTests
 
     private sealed class FixtureFiles : IFileUploadsBroker, IFileStoreBroker
     {
-        /// <summary>Gets the uploads of source asset copies; a publisher's logo goes to <see cref="LogoUploads"/>.</summary>
+        /// <summary>Gets the worker's source asset uploads.</summary>
         public List<UploadSpec> Uploads { get; } = [];
-        /// <summary>Gets the uploads a publisher declare made for its logo.</summary>
+        /// <summary>Gets the logos uploaded by the host's package sync.</summary>
+        public List<UploadSpec> StartupLogoUploads { get; } = [];
+        /// <summary>Gets the logos uploaded by the test source declarer.</summary>
         public List<UploadSpec> LogoUploads { get; } = [];
         public List<string> RequestedPresets { get; } = [];
         public bool IsDeclining { get; set; }
@@ -732,7 +795,12 @@ public sealed partial class ContentSourceAssetsTests
             await stream.CopyToAsync(bytes, cancellationToken);
             var id = new FileId(Guid.NewGuid());
             content[id] = bytes.ToArray();
-            (spec.IdempotencyKey?.StartsWith("scfd:content-publisher-logo:", StringComparison.Ordinal) == true ? LogoUploads : Uploads).Add(spec);
+            if (spec.IdempotencyKey?.StartsWith("eca:content-publisher-logo:", StringComparison.Ordinal) == true)
+                StartupLogoUploads.Add(spec);
+            else if (spec.IdempotencyKey?.StartsWith("scfd:test-publisher-logo:", StringComparison.Ordinal) == true)
+                LogoUploads.Add(spec);
+            else
+                Uploads.Add(spec);
             return Result<FileModel>.Ok(new FileModel
             {
                 Id = id, TenantId = "fixture", Name = spec.Name, ContentType = spec.ContentType!, Kind = FileKind.Image,
