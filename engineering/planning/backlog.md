@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-17*
+*Last updated: 2026-12-19*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wod-ws/conventions/planning/version-track/version-track.md
@@ -390,7 +390,8 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 | Hunarmand bot check | decision | 2026-11-21: hunarmandlar.uz (`hunarmand/association-calls`) and craftfair.uz answer a captcha or a JavaScript interstitial on dev, so both hosts pause; never bypassed. A dedicated outgoing server per source is allowed, rotating proxies are not |
 | Zero-post sitemap seeds | feature | 2026-11-21: texworld-apparel.uz, emkp.org and visituzbek.uz hold 0 posts after their sitemap runs at `MaxPages` 5; seed an events page or let the site reader follow event paths first |
 | Category search and subscription across post sources | feature | today a consumer lists the internal categories of each post source it includes; let it search categories and subscribe to them across post sources (developer, 2026-12-09) |
-| Register the other sources again | engineering | 2026-12-09. Once OLX and Afisha have run cleanly for a week, restore each reader with its broker, [catalog entry](../development/source-catalog.md#registered-sources) and [registry package](version-track/v0.4/upsert-range.md#sources-without-a-package). Verify the stored key on a copy first. At v0.4 cutover use committed source IDs and preserve operator switches. Operators can enable previously disabled keys in the console. |
+| Select source packages per host or deployment | engineering | Decide whether a deployment needs to restrict which packages a host loads. During the [rewrite](version-track/v0.4/v0.4.md#iteration-22--scfd-store-repositories-and-sync), both installed packages seed metadata on every host. Pipeline switches control execution. |
+| Register the other sources again | engineering | Wait until after the rewrite and at least one clean week for OLX and Afisha (developer, 2026-12-09). Restore each reader with its broker, [catalog entry](../development/source-catalog.md#registered-sources) and [registry package](version-track/v0.4/upsert-range.md#sources-without-a-package). Verify the stored key on a copy first. At v0.4 cutover use committed source IDs and preserve operator switches. Operators can enable previously disabled keys in the console. |
 
 ## Engine
 
