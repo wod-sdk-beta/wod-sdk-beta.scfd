@@ -1,19 +1,24 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Text;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
+using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>Logos are checked in Files before the transaction: kept, replaced or a stop, never a guess.</summary>
+/// <summary>Logos are checked in Files before the transaction: kept, restored, replaced or a stop.</summary>
 public sealed class ContentPackageSyncLogoTests
 {
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
@@ -92,6 +97,84 @@ public sealed class ContentPackageSyncLogoTests
     }
 
     [Fact]
+    public async Task Sync_ShouldRestoreTheStoredLogoAndUploadNothing_WhenItsFileWasDeleted()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var logo = await LogoOfAsync(connectionString);
+        await DeleteFileAsync(host, logo);
+        var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        await host.SyncedAsync();
+
+        (await FileOfAsync(host, logo)).DeletedAtUtc.Should().BeNull();
+        host.Parts.FileUploads.Uploads.Should().Be(uploadsAfterFirst);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before, "the publisher keeps the restored file's id");
+    }
+
+    [Fact]
+    public async Task Sync_ShouldRestoreTheUploadedFile_WhenAFreshDatabaseMeetsTheSameLogoDeleted()
+    {
+        var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
+        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, clock);
+        await earlier.SyncedAsync();
+        var logo = await LogoOfAsync(earlierConnectionString);
+        await DeleteFileAsync(earlier, logo);
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, earlier.Parts.Files);
+
+        await host.SyncedAsync();
+
+        host.Parts.FileUploads.Uploads.Should().Be(1, "a publisher without a stored row uploads its logo");
+        (await LogoOfAsync(connectionString)).Should().Be(logo, "Files answers the replayed upload with the deleted file");
+        (await FileOfAsync(host, logo)).DeletedAtUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopBeforeAnyWrite_WhenADeletedLogoCannotBeRestored()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        var first = await host.SyncedAsync();
+        await DeleteFileAsync(host, await LogoOfAsync(connectionString));
+        host.Parts.FileStore.RestoreFailure = AppErrorFactory.ExternalUnavailable("Files refused the restore.");
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        host.Parts.Sql.Reset();
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+        error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
+        host.Parts.Sql.Statements.Should().NotContain(statement => statement.Sql.Contains("pg_advisory", StringComparison.Ordinal)
+            || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        host.Eligible.Ids.Should().BeEquivalentTo(first.AcceptedContentSourceIds);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldMakeItsLastFilesCallBeforeItsTransactionBegins_WhenItLooksUpRestoresAndUploads()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await earlier.SyncedAsync();
+        await DeleteFileAsync(earlier, await LogoOfAsync(connectionString));
+        ConcurrentQueue<string> order = new();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, earlier.Parts.Files,
+            services => services.ConfigureDbContext<ScfdDbContext>(options => options.AddInterceptors(new BeginRecorder(order))));
+        host.Parts.FileStore.Called = () => order.Enqueue("files");
+        host.Parts.FileUploads.Called = () => order.Enqueue("files");
+        order.Clear();
+
+        await host.SyncedAsync();
+
+        order.Should().Equal(["files", "files", "files", "begun"], "no Files call may hold the transaction open");
+    }
+
+    [Fact]
     public async Task Sync_ShouldStopWithoutAnUpload_WhenTheLogoLookupFailsForAnotherReason()
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -134,4 +217,21 @@ public sealed class ContentPackageSyncLogoTests
 
     private static Task<Guid> LogoOfAsync(string connectionString) =>
         ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+
+    private static async Task DeleteFileAsync(SyncHost host, Guid id) =>
+        (await host.Parts.Files.Store.DeleteAsync(new FileId(id))).Should().BeOfType<Result<FileModel>.Success>();
+
+    private static async Task<FileModel> FileOfAsync(SyncHost host, Guid id) =>
+        (await host.Parts.Files.Store.GetAsync(new FileId(id))).Should().BeOfType<Result<FileModel>.Success>().Subject.Value;
+
+    private sealed class BeginRecorder(ConcurrentQueue<string> order) : DbTransactionInterceptor
+    {
+        public override ValueTask<DbTransaction> TransactionStartedAsync(
+            DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
+        {
+            order.Enqueue("begun");
+
+            return ValueTask.FromResult(result);
+        }
+    }
 }

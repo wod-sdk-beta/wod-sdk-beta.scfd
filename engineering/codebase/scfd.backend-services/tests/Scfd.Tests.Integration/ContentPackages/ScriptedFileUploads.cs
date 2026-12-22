@@ -16,10 +16,14 @@ internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploa
     /// <summary>Gets or sets the error every upload fails with; null leaves the store to answer.</summary>
     internal AppError? Failure { get; set; }
 
+    /// <summary>Gets or sets what runs on every upload.</summary>
+    internal Action? Called { get; set; }
+
     /// <inheritdoc />
     public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref uploads);
+        Called?.Invoke();
 
         return Failure is { } failure ? Task.FromResult(Result<FileModel>.Fail(failure)) : inner.UploadAsync(content, spec, cancellationToken);
     }

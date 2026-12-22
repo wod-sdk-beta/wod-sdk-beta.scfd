@@ -132,9 +132,9 @@ internal sealed class ContentPublisherSyncService(
         {
             switch (await files.GetAsync(new FileId(stored.LogoFileId), cancellationToken))
             {
-                case Result<FileModel>.Success { Value.Sha256: var storedHash }
-                    when string.Equals(storedHash, hash, StringComparison.OrdinalIgnoreCase):
-                    return Result<Guid>.Ok(stored.LogoFileId);
+                case Result<FileModel>.Success { Value: var kept }
+                    when string.Equals(kept.Sha256, hash, StringComparison.OrdinalIgnoreCase):
+                    return await RestoreIfDeletedAsync(kept, cancellationToken);
                 case Result<FileModel>.Failure { Error: { Type: not AppErrorType.FileNotFound } error }:
                     // Only a file Files confirms as missing is replaced; an outage must not turn into an upload.
                     return Result<Guid>.Fail(error);
@@ -151,8 +151,19 @@ internal sealed class ContentPublisherSyncService(
         }, cancellationToken);
 
         return uploaded is Result<FileModel>.Success { Value: var file }
-            ? Result<Guid>.Ok(file.Id.Value)
+            ? await RestoreIfDeletedAsync(file, cancellationToken)
             : Result<Guid>.Fail(((Result<FileModel>.Failure)uploaded).Error);
+    }
+
+    private async Task<Result<Guid>> RestoreIfDeletedAsync(FileModel file, CancellationToken cancellationToken)
+    {
+        // Files still answers with a soft-deleted file, to a lookup and to a replayed upload.
+        if (file.DeletedAtUtc is null)
+            return Result<Guid>.Ok(file.Id.Value);
+
+        return await files.RestoreAsync(file.Id, cancellationToken) is Result<FileModel>.Failure { Error: var error }
+            ? Result<Guid>.Fail(error)
+            : Result<Guid>.Ok(file.Id.Value);
     }
 
     private static string ExtensionOf(string contentType) => contentType switch

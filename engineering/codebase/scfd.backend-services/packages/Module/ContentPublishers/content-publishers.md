@@ -13,7 +13,8 @@ in three steps. Each takes the declared publisher specs from the coordinator's o
 
 - `UploadLogosAsync` runs before the transaction. It keeps a stored logo whose SHA-256 matches and uploads when the
   publisher is new, the hash differs or Files answers `AppErrorType.FileNotFound`. Another lookup failure stops
-  the sync at the `Logos` stage without an upload.
+  the sync at the `Logos` stage without an upload. It restores a deleted file before keeping its id, and a failed
+  restore stops at the same stage.
 - `PlanAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, and lists the declared
   keys stored with `IsRegistered = false`.
 - `ApplyAsync` upserts the range once and returns each key's stored id with the counts. `Inserted` is added,
@@ -24,7 +25,8 @@ in three steps. Each takes the declared publisher specs from the coordinator's o
 A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085), and SCFD keeps no store of its own for
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept. `UploadLogosAsync` uploads the
 logo as a public file named `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a replayed
-sync gets the same file back from Files. A failed upload stops the sync before any write.
+sync gets the same file back from Files. A file that comes back deleted is restored. A failed upload stops the sync
+before any write.
 
 **Orphan race.** An upload survives a later rollback, and two hosts that sync a publisher with different logos at once can
 both upload; the file the stored row does not name stays in Files with no reference. SCFD does not clean the orphan up.
