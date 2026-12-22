@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-18*
+*Last updated: 2026-12-22*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -203,7 +203,7 @@ to satisfy a missing declaration. Preserve [ECA's generic cross-package resoluti
 3. Resolve parents only from accepted inputs. Upsert by canonical key and reuse the stored ID. Verify the
    immutable publisher ID and key on each source and source ID and key on each category in preflight,
    SQL and readback. Route setup through the same sync until [the broker][broker] becomes lookup only.
-4. Keep the transaction-scoped [scheduler lock](#8-concurrency-decided). Add no concurrency token,
+4. Hold one transaction-scoped [sync lock](#8-concurrency-decided). Add no concurrency token,
    `owner_registry_key`, owner migration, scoped ownership lookup or extra field on a spec or entity.
 
 **Limit of the check.** A later build declaring the same publisher key is treated as the same registry.
@@ -272,7 +272,7 @@ startup.
    a changed hash or a confirmed missing file. Any other lookup failure or a failed upload stops sync and
    startup, even if the declared logo appears unchanged. Keep the content-based idempotency key for the next
    startup. Do all Files calls outside the database transaction. An outage cannot be treated as a missing file.
-3. **Transaction.** Take the scheduler lock in the scoped transaction and re-read the relevant store state.
+3. **Transaction.** Take the sync lock in the scoped transaction and re-read the relevant store state.
    Retain ordered inputs and original keys for each range. Include every current declaration on repeat
    syncs. Never generate a retirement because an entry disappeared from this host's input.
 4. **Publishers.** Upsert the publisher range. Zip accepted, registered keys with returned IDs, including
@@ -732,10 +732,12 @@ Keep `IHasXmin` off the three declaration entities while one authoritative sync 
 A single deployed instance does not guarantee one writer. The [two-command upsert](#atomic-writes) handles
 conflicting inserts and no-op reads. It cannot decide which of two conflicting declarations is authoritative.
 
-- SCFD's [sync hook](../../../codebase/scfd.backend-services/packages/Module/Registration/ScfdContentPackageSyncHook.cs)
-  takes the [scheduler lock](../../../codebase/scfd.backend-services/packages/Module/Persistence/AdvisoryLocks.cs)
-  after the unit begins. Keep Files uploads outside. Read current rows again under the lock, plan and apply all
-  three ranges, run the settings hook and commit on the same connection and transaction.
+- The [coordinator][sync] takes one lock for the whole sync after the unit begins, through Core's generic
+  `AcquireTransactionLocksAsync` (developer, 2026-12-22). Hosts on one database sync one after another. This
+  replaces the scheduler lock the sync hook took: the three stores have no other writer, and the settings step
+  only inserts rows for sources of the same transaction. Keep Files uploads outside. Read current rows again
+  under the lock, plan and apply all three ranges, run the settings hook and commit on the same connection
+  and transaction.
 - [Advisory locks](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS) protect cooperating
   writers only. Route remaining setup writes through sync or serialize their read and write under the same lock.
   [ModuleRegistrationBroker][broker] locks source re-declarations. Its publisher and source insert paths
