@@ -98,13 +98,18 @@ public sealed class ContentPackageSyncFailureTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Sync_ShouldFailAtTheCompositionStage_WhenASourceNamesAnotherPackagesPublisherThatIsAlreadyStored(bool isTheOwnerLoaded)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Sync_ShouldFailAtTheCompositionStage_WhenASourceNamesAnotherPackagesPublisherThatIsAlreadyStored(
+        bool isTheOwnerLoaded,
+        bool isTheStoredPublisherRegistered)
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
         await using (var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
             await earlier.SyncedAsync();
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET is_registered = @registered WHERE key = @key",
+            ("registered", isTheStoredPublisherRegistered), ("key", OlxConstants.OrganizationKey));
         await using var host = await SyncHost.StartAsync(connectionString, olx: isTheOwnerLoaded, afisha: false, clock, configure: services =>
             services.AddSingleton(PackageSamples.Package(
                 [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", OlxConstants.OrganizationKey)])));

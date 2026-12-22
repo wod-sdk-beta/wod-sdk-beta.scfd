@@ -4,7 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Integration.Repositories;
 using WoD.Sdk.Beta.Be.Data.Sessions;
-using WoD.Sdk.Beta.Be.Foundation.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
@@ -15,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 
 namespace Scfd.Tests.Integration.ContentPackages;
@@ -24,8 +26,7 @@ public sealed class ContentPackageSyncTests
 {
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
-    private static int RoutedOlxMembers =>
-        Enum.GetValues<OlxExternalCategoryType>().Distinct().Count(member => EnumRoutes<OlxExternalCategoryType>.RouteOf(member) is not null);
+    private const int RoutedOlxMembers = 917;
 
     [Fact]
     public async Task Sync_ShouldInsertOlxAndAfishaWithSettingsAndOneCategoryPerOlxMember_OnTheFirstRun()
@@ -54,6 +55,35 @@ public sealed class ContentPackageSyncTests
         var olx = sources.Single(source => source.Key.Value == "olx_uz_website");
         var categories = await host.RunAsync<IContentSourceCategoryRepository, int>(async repository => (await repository.GetBySourceIdAsync(olx.Id)).Count);
         categories.Should().Be(RoutedOlxMembers);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldSyncThePackageOnce_WhenTheSameInstanceIsRegisteredTwice()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var package = PackageSamples.Package(
+            [PackageSamples.Publisher("twice_publisher", "Twice")], [PackageSamples.Source("twice_site", "twice_publisher")]);
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(package).AddSingleton(package));
+
+        var summary = await host.SyncedAsync();
+
+        summary.ContentPublishersAdded.Should().Be(1);
+        summary.ContentSourcesAdded.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldAddEachCategoryOnce_WhenOnePackageListsTheSameBindingTwice()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var binding = ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey));
+        var repeated = OlxContentPackage.Declaration with { CategoryBindings = [binding, binding] };
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(repeated));
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesAdded.Should().Be(RoutedOlxMembers);
     }
 
     [Fact]

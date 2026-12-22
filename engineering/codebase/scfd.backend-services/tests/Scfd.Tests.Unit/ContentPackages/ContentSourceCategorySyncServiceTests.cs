@@ -61,6 +61,27 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     [Fact]
+    public void Plan_ShouldProposeRowsForEveryBinding_WhenTwoSourcesAreBound()
+    {
+        var otherKey = new ContentSourceKey("other_website");
+        var sources = Accepted();
+        sources[otherKey] = source with { Id = Guid.CreateVersion7(), Key = otherKey };
+
+        var plan = Planned(Sync().Plan([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(otherKey)], sources));
+
+        plan.Inputs.Select(row => row.ContentSourceKey).Should().Equal(Key, Key, otherKey, otherKey);
+    }
+
+    [Fact]
+    public void Plan_ShouldKeepTheMemberOrder_WhenTheEnumDeclaresSeveralMembers()
+    {
+        var plan = Planned(Sync().Plan([Binding()], Accepted()));
+
+        plan.Inputs.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
+            .Should().Equal(SyncCategoryType.Stalls, SyncCategoryType.Fruit);
+    }
+
+    [Fact]
     public async Task ApplyAsync_ShouldCountARowPerMemberAsAdded_WhenTheStoreHoldsNone()
     {
         var plan = Planned(Sync().Plan([Binding()], Accepted()));
@@ -114,6 +135,24 @@ public sealed class ContentSourceCategorySyncServiceTests
         error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
         error.ContentSourceKey.Should().Be(Key);
         error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(0);
+        store.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ShouldWriteNothing_WhenOneOfTwoRowsIsInvalid()
+    {
+        var plan = new ContentSourceCategorySyncPlan
+        {
+            Inputs =
+            [
+                new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls),
+                new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = string.Empty },
+            ],
+        };
+
+        var failed = await Sync().ApplyAsync(plan);
+
+        failed.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>();
         store.Rows.Should().BeEmpty();
     }
 

@@ -176,6 +176,18 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
+    public async Task ApplyAsync_ShouldWriteNothing_WhenOneOfTwoSourcesIsInvalid()
+    {
+        var plan = Planned(await Sync().PlanAsync([SyncSamples.Source("market_website", "market"), SyncSamples.Source("market_blog", "market",
+            url: "https://blog.example/", name: "")], Publishers()));
+
+        var failed = await Sync().ApplyAsync(plan);
+
+        failed.Should().BeOfType<Result<ContentSourceSyncOutcome>.Failure>();
+        store.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ApplyAsync_ShouldMakeNoCall_WhenThePlanIsEmpty()
     {
         var outcome = Applied(await Sync().ApplyAsync(new ContentSourceSyncPlan()));
