@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Locks.Extensions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -55,8 +56,8 @@ internal sealed class ContentPackageSyncService(
             return Result<ContentPackageSyncSummary>.Fail(logoError);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        foreach (var hook in hooks)
-            await hook.OnBegunAsync(cancellationToken);
+        // One lock covers the whole sync, so hosts on one database sync one after another.
+        await db.Database.AcquireTransactionLocksAsync([AdvisoryLocks.ContentPackageSyncKey], cancellationToken);
 
         var publisherPlan = await publishers.PlanAsync(publisherSpecs, logos, cancellationToken);
         if ((await publishers.ApplyAsync(publisherPlan, cancellationToken)).IsFailure(out var publisherError, out var publisherOutcome))

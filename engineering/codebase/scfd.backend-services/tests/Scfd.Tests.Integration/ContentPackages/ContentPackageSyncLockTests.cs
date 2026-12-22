@@ -1,8 +1,10 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -11,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>The sync takes the scheduler lock, so it orders with an operator's mode change on one database.</summary>
+/// <summary>The sync holds one lock of its own: it waits for another sync, never for the scheduler's lock.</summary>
 public sealed class ContentPackageSyncLockTests
 {
     private const string StaleName = "Old OLX name";
@@ -20,11 +22,11 @@ public sealed class ContentPackageSyncLockTests
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
-    public async Task Sync_ShouldWaitForTheSchedulerLockAnotherConnectionHolds_AndWriteOnlyAfterItsRelease()
+    public async Task Sync_ShouldWaitForTheSyncLockAndWriteOnlyAfterItsRelease_WhenAnotherConnectionHoldsIt()
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
-        await using var rival = await SchedulerLockHolder.AcquireAsync(connectionString);
+        await using var rival = await SyncLockHolder.AcquireAsync(connectionString);
 
         var pending = host.SyncAsync();
         await rival.WaitForWaitersAsync(1, pending);
@@ -44,35 +46,37 @@ public sealed class ContentPackageSyncLockTests
         host.Eligible.Ids.Should().BeEquivalentTo(summary.AcceptedContentSourceIds);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ModeChangeAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsMode_InTheOrderTheyTakeTheSchedulerLock(bool isModeChangeFirst)
+    [Fact]
+    public async Task Sync_ShouldComplete_WhenAnotherConnectionHoldsTheSchedulerLock()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await using var scheduler = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
+        await scheduler.OpenAsync();
+        await using var held = await scheduler.BeginTransactionAsync();
+        await using var take = new NpgsqlCommand(AdvisoryLocks.LockScheduler, scheduler, held);
+        await take.ExecuteNonQueryAsync();
+        // A sync that waited for the scheduler lock would be cancelled here.
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        var result = await host.SyncAsync(deadline.Token);
+
+        result.Should().BeOfType<Result<ContentPackageSyncSummary>.Success>();
+    }
+
+    [Fact]
+    public async Task ModeChangeAndSync_ShouldKeepOneIdentityPerKeyAndTheOperatorsMode_WhenTheModeChangesWhileTheSyncWaits()
     {
         await using var world = await WorldAsync();
-        await using var rival = await SchedulerLockHolder.AcquireAsync(world.ConnectionString);
-        Task<Result> changing;
-        Task<Result<ContentPackageSyncSummary>> syncing;
+        await using var rival = await SyncLockHolder.AcquireAsync(world.ConnectionString);
+        var syncing = world.Second.SyncAsync();
+        await rival.WaitForWaitersAsync(1, syncing);
 
-        // The scheduler lock goes to its waiters in the order they queued.
-        if (isModeChangeFirst)
-        {
-            changing = ChangeModeAsync(world);
-            await rival.WaitForWaitersAsync(1, changing);
-            syncing = world.Second.SyncAsync();
-            await rival.WaitForWaitersAsync(2, changing, syncing);
-        }
-        else
-        {
-            syncing = world.Second.SyncAsync();
-            await rival.WaitForWaitersAsync(1, syncing);
-            changing = ChangeModeAsync(world);
-            await rival.WaitForWaitersAsync(2, syncing, changing);
-        }
+        var change = await ChangeModeAsync(world).WaitAsync(TimeSpan.FromSeconds(30));
 
+        syncing.IsCompleted.Should().BeFalse("the mode change completed while the sync still waited");
         await rival.ReleaseAsync();
-
-        await AssertOutcomeAsync(world, await changing, await syncing);
+        await AssertOutcomeAsync(world, change, await syncing);
     }
 
     [Fact]

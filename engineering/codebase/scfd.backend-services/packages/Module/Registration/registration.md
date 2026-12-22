@@ -26,7 +26,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
-  cadence edit cannot race a frozen run; the startup sync and the mode change take it too.
+  cadence edit cannot race a frozen run; the mode change takes it too.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources.

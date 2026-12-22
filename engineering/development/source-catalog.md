@@ -194,7 +194,7 @@ registry ownership rules are design goals.
   together. Each host checks only its loaded declarations before calling Files or writing rows.
 - Reject duplicate claims by separate declarations and references outside a publisher's registry.
   Upsert by key and keep publisher IDs and links stable. Enforce immutable parent IDs and keys on write
-  and readback. Cooperating syncs serialize database changes with the transaction-scoped scheduler lock.
+  and readback. Cooperating syncs serialize database changes with the sync's own transaction-scoped lock.
 - A package loaded alone under the same key is treated as the same publisher. Project names and package
   settings cannot independently establish ownership. [Independent registry verification](../planning/backlog.md#sources)
   is deferred until independently distributed registries share a writable store.

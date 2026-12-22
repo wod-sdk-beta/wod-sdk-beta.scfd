@@ -30,11 +30,12 @@ declarations, distinct by reference, and runs these steps in order:
 2. With no declaration the sync publishes an empty eligible set and succeeds. It calls no Files broker, opens no
    transaction and runs no hook.
 3. `UploadLogosAsync` verifies each stored logo through Files, outside the transaction. It keeps the file when the
-   SHA-256 matches. It uploads for a new publisher, a different hash or a file Files reports as `FileNotFound`.
+   SHA-256 matches, and restores it first when Files holds it deleted; the same applies to the file an idempotent
+   upload answers with. It uploads for a new publisher, a different hash or a file Files reports as `FileNotFound`.
    Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more. The
    upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
-4. The coordinator begins the transaction on `ScfdDbContext`. The hooks' `OnBegunAsync` takes the scheduler
-   advisory lock before any plan reads the store.
+4. The coordinator begins the transaction on `ScfdDbContext` and takes the sync lock through the SDK's transaction
+   locks before any plan reads the store. The lock has one holder per database until commit or rollback.
 5. Each vector builds a plan and applies it. A plan is the ordered input entities and the declared keys that were
    stored with `IsRegistered = false` when it read the store under the lock. It never plans a write for an absent row.
    `ApplyAsync` upserts the range once with atomic validation and writing, every declaration included, and

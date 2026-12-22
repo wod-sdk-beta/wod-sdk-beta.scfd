@@ -56,7 +56,7 @@ holds the steps and counts. The host runs them after the store migration and ver
 
 1. Check the loaded packages as one set; a broken composition rule stops the sync before Files or any SQL.
 2. Upload or reuse each publisher's logo in Files, outside the transaction.
-3. Begin the transaction and take the scheduler lock, then upsert publishers, sources and categories in that order.
+3. Begin the transaction and take the sync's own lock, then upsert publishers, sources and categories in that order.
 4. Seed default settings for each inserted source and check that every accepted source has a settings row.
 5. Commit, then publish the accepted source ids as the host's eligible set.
 6. Reconcile the catalog and the source sections, then seed the pipeline stages, over the accepted sources only.

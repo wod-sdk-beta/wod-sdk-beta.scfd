@@ -53,7 +53,7 @@
   older callers that send only the switch read as `auto` or `off`.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `ContentSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
-  individual pipeline states or schedule rows. The startup sync and the setup mode change share the scheduler transaction lock. Pausing is
+  individual pipeline states or schedule rows. The setup mode change takes the scheduler transaction lock. Pausing is
   accepted while runs are active: the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work
   of a run that has not started stays queued until the source resumes. A run that already started (`running`, or
   `paused` for a provider cooldown) finishes its queued work and ends with its usual status; stopping it still

@@ -13,7 +13,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 | [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 
-- `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there.
+- `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there. A lock taken through the
+  SDK's `AcquireTransactionLocksAsync` keeps only its key in `AdvisoryLocks`.
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.

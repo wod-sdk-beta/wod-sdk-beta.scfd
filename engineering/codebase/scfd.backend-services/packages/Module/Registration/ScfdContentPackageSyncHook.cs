@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
@@ -12,15 +11,11 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
-/// <summary>Provides SCFD's content package sync steps: the scheduler lock and the accepted sources' settings.</summary>
+/// <summary>Provides SCFD's content package sync step: the accepted sources' settings.</summary>
 /// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
-internal sealed class ScfdContentPackageSyncHook(ScfdDbContext db, IContentSourceSettingsRepository settings,
+internal sealed class ScfdContentPackageSyncHook(IContentSourceSettingsRepository settings,
     IOptions<ScfdContentSourceOptions> options, TimeProvider clock) : IContentPackageSyncHook
 {
-    /// <inheritdoc />
-    public async Task OnBegunAsync(CancellationToken cancellationToken = default) =>
-        await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
-
     /// <inheritdoc />
     public async Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default)
     {

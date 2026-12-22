@@ -20,9 +20,6 @@ internal sealed class ProbeSyncHook(EligibleContentSources eligible, ProbeSyncHo
     }
 
     /// <inheritdoc />
-    public Task OnBegunAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    /// <inheritdoc />
     public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default)
     {
         reading.EligibleBeforeCommit = new HashSet<Guid>(eligible.Ids);
