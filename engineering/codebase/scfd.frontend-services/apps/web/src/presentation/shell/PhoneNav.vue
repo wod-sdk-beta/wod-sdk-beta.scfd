@@ -20,7 +20,8 @@ const isMoreCurrent = computed(
 const items = computed(() =>
   PhoneDestinationRoutes.map((name) => {
     const destination = ConsoleSections.flatMap((section) => section.destinations).find((item) => item.route === name);
-    return { name, label: destination?.label ?? name, icon: destination?.icon ?? 'home' } as const;
+    const label = destination?.phoneLabel ?? destination?.label ?? name;
+    return { name, label, icon: destination?.icon ?? 'home' } as const;
   }),
 );
 

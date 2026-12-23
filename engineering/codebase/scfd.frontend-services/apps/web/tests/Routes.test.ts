@@ -178,7 +178,7 @@ describe('console routes', () => {
 
   it('answers a processed post that is not in the source with the page’s error state', async () => {
     const { wrapper } = await renderAt(`${Afisha}/processed/00000000-0000-4000-8000-00000000ffff`);
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Could not read this processed post'));
+    await vi.waitFor(() => expect(wrapper.text()).toContain('This post is not processed yet'));
     expect(wrapper.findAll('h1')).toHaveLength(0);
     expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Processed');
   });
@@ -402,7 +402,7 @@ describe('console routes', () => {
       expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Post Content Processing schedule'),
     );
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.querySelector('input[placeholder="Local processor"]')).toBeNull();
+    expect(dialog.querySelector('input[placeholder="provider/model"]')).toBeNull();
     (dialog.querySelector('button[aria-label="Processor"]') as HTMLButtonElement).click();
     const processor = () =>
       [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
@@ -411,9 +411,14 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(processor()).toBeDefined());
     processor()!.click();
     await flushPromises();
-    const model = dialog.querySelector('input[placeholder="Local processor"]') as HTMLInputElement;
-    model.value = 'test-model';
-    model.dispatchEvent(new Event('input', { bubbles: true }));
+    const enter = (label: string, value: string) => {
+      const field = [...dialog.querySelectorAll('label')].find((item) => item.textContent?.trim().startsWith(label))!;
+      const input = field.querySelector('input')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    enter('Model route', 'groq/test-model');
+    enter('Prompt version', '1');
     await flushPromises();
     expect(dialog.textContent).toContain('The model will run with a batch of 20 posts.');
     dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -564,7 +569,8 @@ describe('a post’s page', () => {
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Post"] h1').exists()).toBe(true));
     expect(wrapper.findAll('h1')).toHaveLength(1);
     expect(wrapper.get('nav[aria-label="Console"] [aria-current="page"]').text()).toContain('Afisha.uz');
-    expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Post');
+    const bar = () => wrapper.get('[data-app-frame-bar]').text();
+    await vi.waitFor(() => expect(bar()).toContain(FashionShowTitle));
     await vi.waitFor(() => expect(wrapper.get('[aria-label="Post"]').text()).toContain('Revision 2'));
     expect(wrapper.get('[aria-label="Capture"]').text()).toContain('First seen');
     expect(wrapper.get('[aria-label="Captured text"]').text()).toContain('Показ осенних коллекций');
@@ -573,4 +579,127 @@ describe('a post’s page', () => {
       'Дворец творчества молодёжи · Ташкент',
     );
   });
+});
+
+describe('filters in the address', () => {
+  /** Waits for the page's region, so its filters are read. */
+  async function openAt(path: string, region: string) {
+    const page = await renderAt(path);
+    await vi.waitFor(() => expect(page.wrapper.find(`[aria-label="${region}"]`).exists()).toBe(true));
+    return page;
+  }
+  const pressed = (wrapper: ReturnType<typeof mount>, group: string) =>
+    wrapper
+      .get(`[aria-label="${group}"]`)
+      .findAll('button')
+      .filter((button) => button.attributes('aria-pressed') === 'true')
+      .map((button) => button.text());
+  const searchOf = (wrapper: ReturnType<typeof mount>, label: string) =>
+    wrapper.get<HTMLInputElement>(`input[aria-label="${label}"]`).element.value;
+
+  it('keeps the Runs chip over a reload and beside the day', async () => {
+    const { router, wrapper } = await openAt(`${Afisha}/runs`, 'Filter runs');
+    const attention = () =>
+      wrapper.findAll('[aria-label="Filter runs"] button').find((button) => button.text().includes('Needs attention'))!;
+    await attention().trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ filter: 'attention' }));
+
+    const reloaded = await openAt(`${Afisha}/runs?filter=attention&day=2026-11-20`, 'Filter runs');
+    expect(pressed(reloaded.wrapper, 'Filter runs')[0]).toContain('Needs attention');
+    await reloaded.wrapper.get('[data-activity-day="2026-11-20"] button').trigger('click');
+    await vi.waitFor(() => expect(reloaded.router.currentRoute.value.query).toEqual({ filter: 'attention' }));
+    expect(pressed(reloaded.wrapper, 'Filter runs')[0]).toContain('Needs attention');
+  });
+
+  it('does not carry the Runs chip to another source', async () => {
+    const { router, wrapper } = await openAt(`${Afisha}/runs?filter=attention`, 'Filter runs');
+    await router.push('/sources/00000000-0000-4000-8000-000000000210/runs');
+    await flushPromises();
+    expect(pressed(wrapper, 'Filter runs')[0]).toContain('All');
+    await router.push(`${Afisha}/runs?filter=attention`);
+    await flushPromises();
+    expect(pressed(wrapper, 'Filter runs')[0]).toContain('Needs attention');
+  });
+
+  it('keeps the Pipelines search and chip when a person comes back from a pipeline', async () => {
+    const { router, wrapper } = await openAt('/pipelines', 'Search pipelines');
+    await wrapper.get('input[aria-label="Search pipelines"]').setValue('Anons');
+    await wrapper
+      .findAll('[aria-label="Filter sections"] button')
+      .find((button) => button.text().includes('Needs attention'))!
+      .trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ q: 'Anons', filter: 'attention' }));
+
+    await router.push(FashionPipeline);
+    await flushPromises();
+    router.back();
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Filter sections"]').exists()).toBe(true));
+    expect(searchOf(wrapper, 'Search pipelines')).toBe('Anons');
+    expect(pressed(wrapper, 'Filter sections')[0]).toContain('Needs attention');
+  });
+
+  it('keeps the Subjects search, type and year when a person comes back from a subject', async () => {
+    const { router, wrapper } = await openAt('/subjects?q=fashion&type=event&year=2026', 'Search subjects');
+    expect(searchOf(wrapper, 'Search subjects')).toBe('fashion');
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Subjects"] li').exists()).toBe(true));
+    await router.push(`/subjects/${FashionWeek}`);
+    await flushPromises();
+    router.back();
+    await vi.waitFor(() => expect(wrapper.find('input[aria-label="Search subjects"]').exists()).toBe(true));
+    expect(searchOf(wrapper, 'Search subjects')).toBe('fashion');
+    expect(router.currentRoute.value.query).toEqual({ q: 'fashion', type: 'event', year: '2026' });
+  });
+
+  it('reads a filter the page does not know as none', async () => {
+    const { wrapper } = await openAt('/pipelines?filter=nonsense', 'Filter sections');
+    expect(pressed(wrapper, 'Filter sections')[0]).toContain('All');
+  });
+});
+
+describe('signing in', () => {
+  /** The page's own answers: Identity is on, and the session is `signedIn` until it ends. */
+  function identityApi(signedIn: boolean) {
+    const state = { signedIn };
+    vi.stubEnv('MODE', 'http');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), window.location.origin);
+        if (url.pathname === '/api/console/access')
+          return Response.json({
+            data: { isIdentityEnabled: true, hasAccess: state.signedIn, isOperator: true, scopes: ['pipelines:read'] },
+          });
+        if (url.pathname === '/api/identity/session')
+          return Response.json({
+            data: state.signedIn
+              ? { isAuthenticated: true, person: { sub: 'p1', name: 'Reviewer' }, csrfToken: 'token' }
+              : { isAuthenticated: false },
+          });
+        return state.signedIn ? Response.json({ data: [] }) : new Response(null, { status: 401 });
+      }),
+    );
+    return state;
+  }
+  const signInOf = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.findAll('a').find((link) => link.attributes('href')?.startsWith('/api/identity/sign-in'));
+  const returnUrlOf = (wrapper: ReturnType<typeof mount>) =>
+    new URL(signInOf(wrapper)!.attributes('href')!, window.location.origin).searchParams.get('returnUrl');
+
+  it('returns a signed-out person to the link they opened', async () => {
+    identityApi(false);
+    const path = `${Afisha}/runs?day=2026-11-20&filter=attention`;
+    const { wrapper } = await renderAt(path);
+    await vi.waitFor(() => expect(signInOf(wrapper)).toBeDefined());
+    expect(returnUrlOf(wrapper)).toBe(path);
+  });
+
+  it('returns a person whose session ended to the page and filters they had', async () => {
+    const session = identityApi(true);
+    const path = '/pipelines?q=Anons&filter=attention';
+    const { wrapper } = await renderAt(path);
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Pipelines"]').exists()).toBe(true));
+    session.signedIn = false;
+    await vi.waitFor(() => expect(signInOf(wrapper)).toBeDefined(), { timeout: 8000 });
+    expect(returnUrlOf(wrapper)).toBe(path);
+  }, 10_000);
 });

@@ -1,5 +1,5 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { type RunModel, PipelineStageKind, RunStatus, WorkType } from '../../contracts';
+import { type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 
 import { distinctReasonWords, plural } from './ContentSourceWords';
 
@@ -51,15 +51,6 @@ export const RunTones = {
   interrupted: InertPillVariant.Warning,
   paused: InertPillVariant.Warning,
 } as const satisfies Record<RunModel['status'], InertPillVariant>;
-
-/** Prefer work already started over a newer run waiting in the queue. */
-export function activeRun(runs: readonly RunModel[]) {
-  return (
-    runs.find((run) => run.status === RunStatus.Running) ??
-    runs.find((run) => run.status === RunStatus.Paused) ??
-    runs.find((run) => run.status === RunStatus.Queued)
-  );
-}
 
 /** One fact of a run's counts; `isFailure` marks the failed items, which a view tints. */
 export interface RunCountPart {

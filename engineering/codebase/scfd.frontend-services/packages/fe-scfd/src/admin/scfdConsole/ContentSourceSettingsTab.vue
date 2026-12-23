@@ -17,7 +17,9 @@ import {
 import {
   type ModelProcessingModeType,
   type ContentSourceOverviewModel,
+  type ScheduleModel,
   ContentSourceStatus,
+  ScheduleModeType,
   WorkType,
 } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
@@ -45,6 +47,7 @@ import {
   dueInWords,
   hoursOf,
   intervalWords,
+  minutesOf,
   outcomeWords,
   paceWords,
   plural,
@@ -55,7 +58,13 @@ import { Glyph } from './PostGlyphs';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';
-import { MillisecondsPerSecond } from './TimeUnits';
+import { MillisecondsPerSecond, MinutesPerDay, MinutesPerHour, MinutesPerWeek } from './TimeUnits';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { scheduleWords } from './PipelineSchedule';
+
+/** The choice that stands for a saved schedule the listed choices cannot name. @internal */
+const OwnSchedule = 'own';
 
 /** The hours between captures when a section sets none (hours). @internal */
 const DefaultCaptureHours = 6;
@@ -71,7 +80,7 @@ const PageLimits = Array.from({ length: 20 }, (_, index) => index + 1);
 defineOptions({ name: 'ContentSourceSettingsTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
-const { pending, capabilities } = session;
+const { pending, capabilities, pipelineState } = session;
 const canManageContentSource = computed(() => session.canOperate.value && session.can('sources:manage'));
 const canManagePipelines = computed(() => session.canOperate.value && session.can('pipelines:manage'));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
@@ -89,18 +98,41 @@ const sectionsLabel = computed(() =>
 /** The panels sit in two columns only when both the sections and the source panels show. */
 const twoColumns = computed(() => canManagePipelines.value && canManageContentSource.value);
 
+/** A schedule in its own words when the choices cannot name it: a calendar, an adaptive interval, 90 minutes. */
+function ownWords(schedule: ScheduleModel | undefined, canName: (minutes: number) => boolean) {
+  if (!schedule) return undefined;
+  const minutes = schedule.modeType === ScheduleModeType.Interval ? minutesOf(schedule.every) : undefined;
+  return minutes !== undefined && canName(minutes) ? undefined : scheduleWords({ ...schedule, isEnabled: true });
+}
+function everyWords(row: SectionRow) {
+  return ownWords(scheduleOf(row.pipeline, 'capture'), (minutes) => minutes > 0 && minutes % MinutesPerHour === 0);
+}
 function everyOf(row: SectionRow) {
+  if (everyWords(row)) return OwnSchedule;
   return String(hoursOf(scheduleOf(row.pipeline, 'capture')?.every) ?? DefaultCaptureHours);
 }
 function everyChoices(row: SectionRow) {
-  const current = Number(everyOf(row));
-  return [...new Set([...EveryHours, current])]
-    .sort((a, b) => a - b)
-    .map((hours) => ({ value: String(hours), label: intervalWords(`PT${hours}H`) }));
+  const own = everyWords(row);
+  const hours = [...new Set([...EveryHours, ...(own ? [] : [Number(everyOf(row))])])].sort((a, b) => a - b);
+  return [
+    ...(own ? [{ value: OwnSchedule, label: own }] : []),
+    ...hours.map((value) => ({ value: String(value), label: intervalWords(`PT${value}H`) })),
+  ];
+}
+function checkWords(row: SectionRow) {
+  const check = scheduleOf(row.pipeline, 'check');
+  return check?.isEnabled
+    ? ownWords(check, (minutes) => minutes === MinutesPerDay || minutes === MinutesPerWeek)
+    : undefined;
 }
 function checkOf(row: SectionRow) {
+  if (checkWords(row)) return OwnSchedule;
   const check = scheduleOf(row.pipeline, 'check');
   return checkChoiceOf(check?.isEnabled ? check.every : undefined);
+}
+function checkChoicesOf(row: SectionRow) {
+  const own = checkWords(row);
+  return own ? [{ value: OwnSchedule, label: own }, ...checkChoices] : checkChoices;
 }
 function pagesOf(row: SectionRow) {
   const limit = Number(row.pipeline?.limits['maxPages']);
@@ -184,7 +216,11 @@ async function turnOff() {
 }
 
 /* Publisher. */
-const publisherName = computed(() => session.publisherOf(props.source.contentPublisherId)?.name);
+const publisherName = computed(() => {
+  const name = session.publisherOf(props.source.contentPublisherId)?.name;
+  const isUnread = !!props.source.contentPublisherId && session.publisherState.value === ReadState.Unavailable;
+  return name ?? (isUnread ? 'Could not be loaded' : '—');
+});
 </script>
 
 <template>
@@ -211,12 +247,14 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
                 : 'Turn a section on to collect it. A section also turns on when a subscriber follows it.'
           }}
         </p>
-        <div v-if="capabilityError" class="mt-2 flex flex-wrap items-center gap-3 text-sm" role="status">
-          <p>{{ capabilityError }}</p>
-          <Button :variant="ButtonVariant.Outline" @click="session.retryCapabilities(props.source.contentSourceId)">
-            Retry sections
-          </Button>
-        </div>
+        <ReadFailure
+          v-if="capabilityError"
+          what="The sections this source’s reader lists"
+          :state="ReadState.Unavailable"
+          :reason="capabilityError"
+          :retry="() => session.retryCapabilities(props.source.contentSourceId)"
+          class="mt-2"
+        />
         <!-- The profile panel below says it itself. -->
         <p v-else-if="unavailableReason && !profileSchema" class="mt-2 text-sm text-muted-foreground" role="status">
           {{ unavailableReason }}
@@ -240,6 +278,17 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
         <div v-else-if="profileSchema" class="mt-4">
           <ContentSourceProfilePipelines :source="source" :schema="profileSchema" is-flat />
         </div>
+        <p v-else-if="pipelineState === ReadState.Loading" class="mt-4 text-sm text-muted-foreground" role="status">
+          Loading the sections…
+        </p>
+        <!-- Without the pipelines every section would read as not configured, and could be turned on twice. -->
+        <ReadFailure
+          v-else-if="!isReadKnown(pipelineState)"
+          what="The sections’ settings"
+          :state="pipelineState"
+          :retry="session.refresh"
+          class="mt-4"
+        />
         <div v-else class="mt-4">
           <!-- `relative` anchors the head that turns sr-only on narrow panes; else the whole document scrolls. -->
           <table class="relative block w-full text-sm @min-[40rem]/sections:table" role="table">
@@ -327,7 +376,7 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
                     </span>
                     <ChoicePicker
                       :model-value="checkOf(row)"
-                      :choices="checkChoices"
+                      :choices="checkChoicesOf(row)"
                       :label="`How often ${row.label} is checked for changes`"
                       :is-disabled="pending || (!canCheck && !unavailableReason)"
                       @update:model-value="
@@ -501,7 +550,7 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
           >
             <dt class="text-muted-foreground">Publisher</dt>
             <dd class="font-semibold wrap-anywhere" v-bind="{ 'data-setting': 'publisher' }">
-              {{ publisherName ?? '—' }}
+              {{ publisherName }}
             </dd>
             <dt class="text-muted-foreground">Name</dt>
             <dd class="font-semibold wrap-anywhere" v-bind="{ 'data-setting': 'name' }">{{ props.source.name }}</dd>

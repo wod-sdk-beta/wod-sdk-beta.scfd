@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed, ref } from 'vue';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { type RunModel, PipelineStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 import RunFacts from './RunFacts.vue';
 import ContentSourceStatePill from './ContentSourceStatePill.vue';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
-import { isFailedRun } from './ConsoleFormat';
+import { activeRun, isFailedRun } from './ConsoleFormat';
 
-import { activeRun, runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
+import { runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
 
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 
@@ -28,6 +29,7 @@ import { ReadState } from './ReadState';
 import { Glyph } from './PostGlyphs';
 
 import { PipelinesFilter } from './PipelinesFilter';
+import { bindTextFilterAddress } from './UseFilterAddress';
 
 import { PlaceKind } from './PlaceKind';
 
@@ -36,8 +38,12 @@ defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
 const search = ref('');
 const filter = ref<PipelinesFilter>(PipelinesFilter.All);
-const retrying = ref(new Set<string>());
+bindTextFilterAddress({
+  q: { state: search, unset: '' },
+  filter: { state: filter, unset: PipelinesFilter.All, choices: Object.values(PipelinesFilter) },
+});
 const canRead = computed(() => session.can('pipelines:read'));
+const { pipelineState } = session;
 
 /** When a run last moved: its end, else its start, else its queueing. @internal */
 const movedAt = (run: RunModel) => run.finishedAtUtc ?? run.startedAtUtc ?? run.queuedAtUtc;
@@ -139,28 +145,21 @@ function clearAll() {
   search.value = '';
   filter.value = PipelinesFilter.All;
 }
-
-/** Reads one section's run history again; the button stays off while that read runs. */
-async function retry(pipelineId: string) {
-  retrying.value = new Set([...retrying.value, pipelineId]);
-  try {
-    await session.retryRuns([pipelineId]);
-  } finally {
-    const next = new Set(retrying.value);
-    next.delete(pipelineId);
-    retrying.value = next;
-  }
-}
 </script>
 
 <template>
   <section class="@container/filters grid min-w-0 gap-4" aria-label="Pipelines">
     <p v-if="!canRead" class="text-sm text-muted-foreground">This session cannot read pipelines.</p>
-    <p v-else-if="!session.loaded.value" class="text-sm text-muted-foreground" role="status">Loading pipelines…</p>
-    <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">
-      This workspace has no registered pipelines.
+    <p v-else-if="pipelineState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      Loading pipelines…
     </p>
     <template v-else>
+      <ReadFailure what="The pipelines" :state="pipelineState" :retry="session.refresh" />
+      <p v-if="isReadKnown(pipelineState) && !pipelines.length" class="text-sm text-muted-foreground">
+        This workspace has no registered pipelines.
+      </p>
+    </template>
+    <template v-if="canRead && pipelines.length">
       <div class="flex min-w-0 flex-wrap items-center gap-2.5" v-bind="{ 'data-pipelines-filters': '' }">
         <div class="min-w-[min(100%,12rem)] flex-1">
           <SearchInput
@@ -303,22 +302,13 @@ async function retry(pipelineId: string) {
                     ></span>
                     <span class="sr-only">Loading runs…</span>
                   </div>
-                  <div
+                  <ReadFailure
                     v-else-if="row.read === ReadState.Unavailable"
-                    class="flex flex-wrap items-center gap-2"
+                    :what="`The runs of ${row.label}`"
+                    :state="row.read"
+                    :retry="() => session.retryRuns([row.pipeline.id])"
                     v-bind="{ 'data-runs-unavailable': '' }"
-                  >
-                    <span class="text-muted-foreground">Runs could not be read</span>
-                    <Button
-                      :size="Size.Sm"
-                      :variant="ButtonVariant.Outline"
-                      :is-disabled="retrying.has(row.pipeline.id)"
-                      v-bind="{ 'aria-label': `Retry the runs of ${row.label}` }"
-                      @click="retry(row.pipeline.id)"
-                    >
-                      Retry
-                    </Button>
-                  </div>
+                  />
                   <span v-else-if="!row.hasRuns" class="text-muted-foreground">No runs yet</span>
                   <span v-else-if="!row.active && !row.autoOff && !row.state" class="text-muted-foreground">
                     Nothing in flight

@@ -71,6 +71,7 @@ async function mountPanel(setup: Setup = {}) {
     can: () => setup.can ?? true,
     pending,
     pipelines,
+    pipelineState: ref('ready'),
     capabilities: shallowRef(setup.loaded === false ? {} : { anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),
     sectionsOf: () => (setup.loaded === false ? [] : [concerts, theatre, expo]),

@@ -26,7 +26,7 @@ describe('publisher names on the Sources page', () => {
     { id: 'afisha', key: 'afisha', name: 'Afisha Media Group', ...declared },
     { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery', ...declared },
   ];
-  const [afisha, teplo] = galleryPublishersOf(publishers, []);
+  const [afisha, teplo] = galleryPublishersOf(publishers, [], true);
 
   it('gives each gallery publisher its name', () => {
     expect(afisha).toMatchObject({ name: 'Afisha Media Group' });

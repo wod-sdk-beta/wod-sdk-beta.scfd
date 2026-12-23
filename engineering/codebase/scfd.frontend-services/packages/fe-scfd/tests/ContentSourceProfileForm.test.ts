@@ -436,10 +436,10 @@ describe('stored source profiles', () => {
     await flushPromises();
 
     expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual(['Capture', 'Post Content Processing']);
-    expect(wrapper.text()).toContain('Capture settings are unavailable');
+    expect(wrapper.text()).toContain('The capture settings could not be loaded.');
     expect(fetch.mock.calls.some(([input]) => String(input).includes('/stages'))).toBe(false);
 
-    const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry capture settings')!;
+    const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry')!;
     recoverCapabilities();
     await retry.trigger('click');
     await flushPromises();

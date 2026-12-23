@@ -185,7 +185,7 @@ describe('subject page partial posts', () => {
         ResultExtensions.ok({ data: [post('p1', 2025, 'Collections')], next: '', hasMore: false }),
       );
     const wrapper = await show(readOk(), page as unknown as Page);
-    expect(wrapper.get('[data-posts-failed]').text()).toContain("Could not load this subject's posts.");
+    expect(wrapper.get('[data-posts-failed]').text()).toContain('This subject’s posts could not be loaded.');
 
     await buttonNamed(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
@@ -204,7 +204,7 @@ describe('subject page partial posts', () => {
 
     await buttonNamed(wrapper, 'Show more posts')!.trigger('click');
     await flushPromises();
-    expect(wrapper.get('[data-more-failed]').text()).toBe('Could not load more posts.');
+    expect(wrapper.get('[data-more-failed] [role="alert"]').text()).toBe('More posts could not be loaded.');
     expect(buttonNamed(wrapper, 'Show more posts')).toBeUndefined();
 
     await buttonNamed(wrapper, 'Retry')!.trigger('click');
@@ -220,8 +220,7 @@ describe('subject page states', () => {
   it('offers a retry when the subject could not be read', async () => {
     const read = vi.fn().mockResolvedValueOnce(failure()).mockResolvedValueOnce(ResultExtensions.ok(timeline));
     const wrapper = await show(read as unknown as Read, pageOk());
-    expect(wrapper.text()).toContain('Could not load this subject.');
-    expect(wrapper.classes()).toContain('p-4');
+    expect(wrapper.text()).toContain('This subject could not be loaded.');
 
     await buttonNamed(wrapper, 'Retry')!.trigger('click');
     await flushPromises();

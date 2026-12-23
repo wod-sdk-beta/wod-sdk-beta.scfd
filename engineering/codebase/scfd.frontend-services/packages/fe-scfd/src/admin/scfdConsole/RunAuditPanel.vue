@@ -10,7 +10,11 @@ import { useScfdConsole } from './ScfdConsole';
 
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
-import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
+import { isActiveRun } from './ConsoleFormat';
+import { createLatestRead, isReadKnown, settle, timed } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
+import { RunTones, WorkLabels } from './PipelineActivity';
 
 import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
@@ -65,26 +69,24 @@ const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
 const snapshot = shallowRef<RunModel>();
 const attempts = shallowRef<readonly RunAttemptModel[]>([]);
-const error = ref(false);
+const failed = ref(false);
 const offset = ref(0);
 const selected = ref('');
 const limit = 100;
 
 function matches(candidate: RunModel) {
-  return (
-    candidate.id === props.runId &&
-    (!props.stage || candidate.type === props.stage) &&
-    (props.pipelineId
-      ? candidate.pipelineId === props.pipelineId
-      : session.pipelineOf(candidate.pipelineId)?.contentSourceId === props.contentSourceId)
-  );
+  if (candidate.id !== props.runId || (props.stage && candidate.type !== props.stage)) return false;
+  if (props.pipelineId) return candidate.pipelineId === props.pipelineId;
+  // Without the pipelines nothing says whose run it is, and the server already checked that it may be read.
+  const owner = session.pipelineOf(candidate.pipelineId);
+  return owner ? owner.contentSourceId === props.contentSourceId : !isReadKnown(session.pipelineState.value);
 }
 
 const run = computed(() => {
   const value = snapshot.value ?? props.initialRun;
   return value && matches(value) ? value : undefined;
 });
-const active = computed(() => !!run.value && !!activeRun([run.value]));
+const active = computed(() => !!run.value && isActiveRun(run.value));
 const attempt = computed(
   () =>
     attempts.value.find((row) => attemptKey(row) === selected.value) ??
@@ -125,54 +127,48 @@ watch(
   { flush: 'sync' },
 );
 
+const read = createLatestRead(async (signal) => {
+  const api = client.value;
+  const { runId, canvas } = props;
+  if (!api || !runId) return;
+  const reading = timed(signal);
+  const execution = await settle(() => api.run(runId, reading));
+  if (signal.aborted) return;
+  if (!execution.ok || !matches(execution.value)) {
+    failed.value = true;
+    return;
+  }
+  snapshot.value = execution.value;
+  // Read the attempts after the status so a terminal snapshot includes its last finished step.
+  const steps = await settle(() => api.audit(runId, offset.value, limit, reading, canvas));
+  if (signal.aborted) return;
+  failed.value = !steps.ok;
+  if (steps.ok) attempts.value = steps.value;
+});
+
 watch(
   [
     client,
     () => props.runId,
     () => props.contentSourceId,
     () => props.pipelineId,
-    session.loaded,
+    () => session.pipelineState.value === ReadState.Loading,
     offset,
     () => props.canvas,
   ],
-  ([api, id, , pipelineId, loaded, page, canvas], _, cancel) => {
-    if (!api || !id || (!pipelineId && !loaded)) return;
-    const runId = id;
+  ([api, runId, , pipelineId, arePipelinesLoading, , canvas], _, cancel) => {
+    if (!api || !runId || (!pipelineId && arePipelinesLoading)) return;
     attempts.value = [];
-    error.value = false;
-    const controller = new AbortController();
-    let reading = false;
-    async function load() {
-      if (!api || reading) return;
-      reading = true;
-      try {
-        const execution = await api.run(runId, controller.signal);
-        if (controller.signal.aborted) return;
-        if (!execution.ok || !matches(execution.value)) {
-          error.value = true;
-          return;
-        }
-        snapshot.value = execution.value;
-        // Read the attempts after the status so a terminal snapshot includes its last finished step.
-        const steps = await api.audit(runId, page, limit, controller.signal, canvas);
-        if (controller.signal.aborted) return;
-        error.value = !steps.ok;
-        if (steps.ok) attempts.value = steps.value;
-      } catch {
-        if (!controller.signal.aborted) error.value = true;
-      } finally {
-        reading = false;
-      }
-    }
-    void load();
+    failed.value = false;
+    void read.start();
     const timer = window.setInterval(
       () => {
-        if ((active.value || (run.value && error.value)) && !document.hidden) void load();
+        if ((active.value || (run.value && failed.value)) && !read.isReading && !document.hidden) void read.start();
       },
       canvas ? CanvasPollMs : PipelinePollMs,
     );
     cancel(() => {
-      controller.abort();
+      read.cancel();
       window.clearInterval(timer);
     });
   },
@@ -239,9 +235,13 @@ function movePage(delta: number) {
       :to="{ kind: PlaceKind.Source, id: contentSourceId, tab: ContentSourceTab.Runs }"
       :label="`Runs of ${session.sourceName(contentSourceId)}`"
     />
-    <p v-if="error || !client" class="text-sm text-muted-foreground" role="alert">
-      {{ run ? 'Some run details could not be loaded.' : 'The run audit could not be loaded.' }}
-    </p>
+    <p v-if="!client" class="text-sm text-muted-foreground" role="alert">The run audit could not be loaded.</p>
+    <ReadFailure
+      v-else-if="failed"
+      :what="run ? 'Some run details' : 'The run audit'"
+      :state="ReadState.Unavailable"
+      :retry="read.start"
+    />
     <p v-else-if="runId && !run" class="text-sm text-muted-foreground" role="status">Loading run…</p>
     <template v-if="run">
       <header class="grid min-w-0 gap-2">
@@ -270,7 +270,7 @@ function movePage(delta: number) {
           class="@container grid min-w-0 gap-3"
         >
           <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">Step attempts</component>
-          <p v-if="!attempts.length && !error" class="text-sm text-muted-foreground">
+          <p v-if="!attempts.length && !failed" class="text-sm text-muted-foreground">
             {{ active ? 'Waiting for the worker.' : 'No recorded attempts on this page.' }}
           </p>
           <ul v-else-if="groups.length" class="grid min-w-0 divide-y divide-border">

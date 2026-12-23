@@ -363,7 +363,7 @@ describe('the summary read', () => {
     (session.client as ShallowRef<unknown>).value = { pipelineStages: {}, getContentSourceSummary: failing };
     await flushPromises();
     const activity = () => wrapper.get('[data-overview-panel="activity"]');
-    expect(activity().get('[data-activity-failed]').text()).toContain('Could not load the activity.');
+    expect(activity().get('[data-activity-failed]').text()).toContain('The activity could not be loaded.');
     expect(failing).toHaveBeenCalledTimes(1);
     await activity().get('[data-activity-failed] button').trigger('click');
     await flushPromises();
@@ -466,6 +466,7 @@ async function mountOverview(summary: ContentSourceSummaryModel, worker?: boolea
     sectionLabel,
     pending: ref(false),
     pipelines: shallowRef([]),
+    pipelineState: ref('ready'),
     sectionsOf: () => listed,
     capabilities: shallowRef({ anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),

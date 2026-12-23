@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue';
-import { CalendarCheck, FilePlus, FolderDown, FolderSync } from 'lucide-vue-next';
+import { CalendarCheck, FilePlus, FileX, FolderDown, FolderSync } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
@@ -12,6 +12,7 @@ const PostDates: Record<PostDateKind, { label: string; icon: Component }> = {
   [PostDateKind.Posted]: { label: 'Posted', icon: FilePlus },
   [PostDateKind.Collected]: { label: 'Collected', icon: FolderDown },
   [PostDateKind.Updated]: { label: 'Updated', icon: FolderSync },
+  [PostDateKind.Removed]: { label: 'Removed', icon: FileX },
   [PostDateKind.Available]: { label: 'Available from', icon: CalendarCheck },
 };
 

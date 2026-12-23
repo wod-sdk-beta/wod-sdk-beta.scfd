@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
-  ContentSourcePostFollowUpCaptureStatus,
   ContentSourceOverviewModel,
   ContentSourcePostModel,
   ContentSourcePostPage,
   ContentSourcePostQuery,
+  RunStatus,
 } from '../src/contracts';
 import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
 
@@ -26,10 +26,7 @@ const ViewportHeight = 600;
 const HeaderHeight = 40;
 const RowHeight = 64;
 
-const source = (
-  runId = 'run-1',
-  status: ContentSourcePostFollowUpCaptureStatus = 'completed',
-): ContentSourceOverviewModel => ({
+const source = (runId = 'run-1', status: RunStatus = 'completed'): ContentSourceOverviewModel => ({
   contentSourceId: 'source-1',
   isAvailable: true,
   name: 'Afisha',

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import LastPostFollowUpCapturePill from '../src/admin/scfdConsole/LastPostFollowUpCapturePill.vue';
 import { runCountParts, runCounts, runKindWords } from '../src/admin/scfdConsole/PipelineActivity';
 import {
   ageOf,
@@ -9,7 +11,6 @@ import {
   checkChoiceOf,
   intervalWords,
   lastPostFollowUpCaptureNote,
-  lastPostFollowUpCaptureText,
   nextPostFollowUpCaptureWords,
   nextRunTiming,
   paceWords,
@@ -38,6 +39,18 @@ const run = (change: Partial<RunModel>): RunModel => ({
   bytes: 1,
   ...change,
 });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The words of the last-collection pill, as it draws them. */
+function pillText(collection?: ContentSourcePostFollowUpCaptureModel) {
+  const pill = mount(LastPostFollowUpCapturePill, { props: collection ? { collection } : {} });
+  const text = pill.text();
+  pill.unmount();
+  return text;
+}
 
 describe('source words', () => {
   it('shows a source address without its scheme, its www and its closing slash', () => {
@@ -89,7 +102,7 @@ describe('source words', () => {
   });
 
   it('writes the collection pill of a never-collected source', () => {
-    expect(lastPostFollowUpCaptureText(undefined)).toBe('no collection yet');
+    expect(pillText()).toBe('no collection yet');
   });
 
   it('counts a run by its stage, its failed items marked, then why it stopped when that says more', () => {
@@ -220,7 +233,8 @@ describe('source words', () => {
   });
 
   it('writes the last-collection pill as one short line, the icon standing for "last collection" and the tint for a partial one', () => {
-    const now = new Date('2026-11-12T12:00:00Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-12T12:00:00Z'));
     const collection = (
       change: Partial<ContentSourcePostFollowUpCaptureModel>,
     ): ContentSourcePostFollowUpCaptureModel => ({
@@ -232,13 +246,10 @@ describe('source words', () => {
       found: 23,
       ...change,
     });
-    expect(lastPostFollowUpCaptureText(collection({}), now)).toBe('3 hours ago · +4 new · 23 found');
-    expect(lastPostFollowUpCaptureText(collection({ status: 'partial', newPosts: 0 }), now)).toBe(
-      '3 hours ago · 0 new · 23 found · partial',
-    );
-    expect(lastPostFollowUpCaptureText(collection({ status: 'failed' }), now)).toBe(
-      '3 hours ago · +4 new · 23 found · failed',
-    );
+    expect(pillText(collection({}))).toBe('3 h · 4 new');
+    expect(pillText(collection({ status: 'partial', newPosts: 0 }))).toBe('3 h · 0 new · partial');
+    expect(pillText(collection({ status: 'failed' }))).toBe('3 h · 4 new · failed');
+    expect(pillText(collection({ status: 'interrupted' }))).toBe('3 h · 4 new · interrupted');
     expect(lastPostFollowUpCaptureNote(collection({ status: 'partial', reasonType: RunReasonType.PageLimit }))).toBe(
       'partial · page limit',
     );
@@ -249,7 +260,11 @@ describe('source words', () => {
     expect(lastPostFollowUpCaptureNote(collection({ status: 'failed', reasonType: RunReasonType.TimeLimit }))).toBe(
       'failed · time limit',
     );
-    expect(lastPostFollowUpCaptureText(collection({ status: 'running' }), now)).toBe('collecting now');
+    // A run still going shows its state: its age and counts would read as a finished collection.
+    for (const status of ['queued', 'running', 'paused'] as const) {
+      expect(pillText(collection({ status }))).toBe(status);
+      expect(lastPostFollowUpCaptureNote(collection({ status }))).toBe('');
+    }
   });
 
   it('counts the same age without the word ago, for a label with its own icon', () => {

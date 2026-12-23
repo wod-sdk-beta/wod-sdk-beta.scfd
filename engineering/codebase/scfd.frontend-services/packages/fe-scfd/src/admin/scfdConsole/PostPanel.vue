@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
@@ -20,6 +20,7 @@ import { type ContentSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, Med
 
 import {
   ageOf,
+  agoOf,
   updatedWords,
   dateTimeOf,
   imageSrcOf,
@@ -28,6 +29,8 @@ import {
   webUrlOf,
   whenOf,
 } from './ContentSourceWords';
+import { HttpStatus } from './HttpStatus';
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
 import { Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
@@ -46,6 +49,8 @@ const session = useScfdConsole();
 const source = computed(() => session.overviewOf(props.contentSourceId));
 const view = computed(() => session.capabilities.value[props.contentSourceId]?.configuration.postView);
 const details = shallowRef<PostDetails>();
+/** Whether the source's own row or processed answer of the post could not be read, so some facts are missing. */
+const detailsFailed = shallowRef(false);
 /** The post as its source's list shows it: the section, the stated start and end, and the link. */
 const listed = shallowRef<ContentSourcePostModel>();
 const state = shallowRef<ReadState>(ReadState.Loading);
@@ -53,31 +58,43 @@ const state = shallowRef<ReadState>(ReadState.Loading);
 const isProcessed = shallowRef(false);
 let read: AbortController | null = null;
 
-watch(
-  () => props.postId,
-  async (postId) => {
-    read?.abort();
-    const controller = new AbortController();
-    read = controller;
-    state.value = ReadState.Loading;
-    details.value = undefined;
-    listed.value = undefined;
-    isProcessed.value = false;
-    const [result, list, processed] = await Promise.all([
-      session.readPost(postId, controller.signal),
-      session.queryContentSourcePosts(props.contentSourceId, { postId, limit: 1 }, controller.signal),
-      session.canReadProcessed.value
-        ? session.readContentSourceProcessedPost(props.contentSourceId, postId, controller.signal)
-        : undefined,
-    ]);
-    if (controller.signal.aborted) return;
-    state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
-    if (result.ok) details.value = result.value;
-    if (list.ok) listed.value = list.value.items[0];
-    isProcessed.value = !!processed?.ok;
-  },
-  { immediate: true },
-);
+async function load() {
+  read?.abort();
+  const controller = new AbortController();
+  read = controller;
+  state.value = ReadState.Loading;
+  details.value = undefined;
+  detailsFailed.value = false;
+  listed.value = undefined;
+  isProcessed.value = false;
+  session.pageTitle.value = undefined;
+  const { contentSourceId, postId } = props;
+  const [result, list, processed] = await Promise.all([
+    session.readPost(postId, controller.signal),
+    session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
+    session.canReadProcessed.value
+      ? session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal)
+      : undefined,
+  ]);
+  if (controller.signal.aborted) return;
+  if (!result.ok) {
+    state.value = result.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
+    return;
+  }
+  state.value = ReadState.Ready;
+  details.value = result.value;
+  session.pageTitle.value = result.value.post.base.title;
+  if (list.ok) listed.value = list.value.items[0];
+  isProcessed.value = !!processed?.ok;
+  // A post the passes have not read yet answers 404, which is an answer and not a failure.
+  detailsFailed.value =
+    !list.ok || (processed !== undefined && !processed.ok && processed.failure.status !== HttpStatus.NotFound);
+}
+watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
+onScopeDispose(() => {
+  read?.abort();
+  session.pageTitle.value = undefined;
+});
 
 const post = computed(() => details.value?.post);
 const base = computed(() => post.value?.base);
@@ -118,6 +135,7 @@ const timestamps = computed(() => {
     },
     { key: PostTimestampKey.LastCaptured, label: 'Last captured', value: link?.capturedAtUtc },
     { key: PostTimestampKey.LastChecked, label: 'Last checked', value: link?.lastCheckedAtUtc },
+    { key: PostTimestampKey.Removed, label: 'Removed', value: listed.value?.goneAt },
   ].filter((timestamp): timestamp is { key: PostTimestampKey; label: string; value: string } => !!timestamp.value);
 });
 /** When SCFD last updated its stored copy, shown beside the first-seen date when it came over a minute later. */
@@ -162,8 +180,9 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
     />
 
     <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Reading the post…</p>
-    <div v-else-if="state === ReadState.Unavailable" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState title="Could not read this post" description="It may be gone, or the console could not reach SCFD." />
+    <ReadFailure v-else-if="state === ReadState.Unavailable" what="This post" :state="state" :retry="load" />
+    <div v-else-if="state === ReadState.Missing" class="rounded-2xl border border-border bg-card p-2">
+      <EmptyState title="Post not found" description="This post is not among the posts you can see." />
     </div>
     <template v-else>
       <header class="flex flex-wrap items-start justify-between gap-4">
@@ -202,8 +221,10 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
           </Button>
         </div>
       </header>
+      <ReadFailure v-if="detailsFailed" what="Some of this post’s facts" :state="ReadState.Unavailable" :retry="load" />
       <p v-if="gone" class="rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground">
-        Removed from the source: its last check found no live link. SCFD keeps the post as it was collected.
+        Removed from the source{{ listed?.goneAt ? ` ${agoOf(listed.goneAt)}` : '' }}: its last check found no live
+        link. SCFD keeps the post as it was collected.
       </p>
 
       <!-- Wide: the main column beside a 22rem side column spanning both rows. Narrow: one column, photos first. -->
@@ -273,7 +294,14 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
           </section>
           <section aria-label="Revisions" class="min-w-0 rounded-2xl border border-border bg-card p-5">
             <h2 class="text-lg font-semibold">Revisions</h2>
-            <ul v-if="details?.revisions.length" class="mt-2 divide-y divide-border">
+            <ReadFailure
+              v-if="!details?.revisions"
+              what="The revisions"
+              :state="ReadState.Unavailable"
+              :retry="load"
+              class="mt-3"
+            />
+            <ul v-else-if="details.revisions.length" class="mt-2 divide-y divide-border">
               <li v-for="revision in details.revisions" :key="revision.revision" class="py-2.5 text-sm">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span class="font-semibold">Revision {{ revision.revision }}</span>

@@ -8,6 +8,7 @@ import { type SubjectCalendarEntryModel, type SubjectSummaryModel, SubjectType }
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
+import ReadFailure from './ReadFailure.vue';
 import { kindGlyphOf } from './PostGlyphs';
 
 import {
@@ -30,6 +31,7 @@ import { ReadState } from './ReadState';
 
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { SubjectsView } from './SubjectsView';
+import { bindTextFilterAddress } from './UseFilterAddress';
 
 import { PlaceKind } from './PlaceKind';
 
@@ -42,12 +44,18 @@ const SearchDebounceMs = 250;
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
 
-type View = 'list' | 'calendar';
-const view = ref<View>('list');
-const search = ref('');
+const view = ref<SubjectsView>(SubjectsView.List);
 const query = ref('');
 const type = ref<'' | SubjectType>('');
 const year = ref('');
+bindTextFilterAddress({
+  q: { state: query, unset: '' },
+  type: { state: type, unset: '', choices: Object.values(SubjectType) },
+  year: { state: year, unset: '' },
+  view: { state: view, unset: SubjectsView.List, choices: Object.values(SubjectsView) },
+});
+/** The text as typed; `query` follows it once typing pauses. */
+const search = ref(query.value);
 const subjects = shallowRef<readonly SubjectSummaryModel[]>([]);
 const calendar = shallowRef<readonly SubjectCalendarEntryModel[]>([]);
 const state = ref<ReadState>(ReadState.Loading);
@@ -73,6 +81,13 @@ const shown = computed(() =>
 );
 /** The search returns at most `SearchLimit` subjects, newest first, and the year filter reads only those. */
 const partial = computed(() => subjects.value.length >= SearchLimit);
+/** Why the list is empty; a year missing from a cut list says nothing about the subjects past the cut. */
+const emptyWords = computed(() => {
+  if (year.value && partial.value)
+    return `None of the first ${SearchLimit} subjects has a run in ${year.value}. Narrow the search to look further.`;
+  if (query.value || type.value || year.value) return 'No subject matches.';
+  return 'No subjects yet. They appear once posts are extracted.';
+});
 const countWords = computed(() => {
   const total = subjects.value.length;
   const noun = total === 1 ? 'subject' : 'subjects';
@@ -118,6 +133,9 @@ watch(search, (value) => {
   if (typing) clearTimeout(typing);
   typing = setTimeout(() => (query.value = value.trim()), SearchDebounceMs);
 });
+watch(query, (value) => {
+  if (search.value.trim() !== value) search.value = value;
+});
 watch([() => session.client.value, query, type, view], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
@@ -153,7 +171,7 @@ function placeOf(subjectId: string) {
       </div>
       <div class="ms-auto inline-flex rounded-full border border-border p-0.5" role="group" aria-label="Subjects view">
         <Button
-          v-for="option in ['list', 'calendar'] as const"
+          v-for="option in SubjectsView"
           :key="option"
           :size="Size.Sm"
           :variant="view === option ? ButtonVariant.Solid : ButtonVariant.Ghost"
@@ -167,10 +185,12 @@ function placeOf(subjectId: string) {
     </div>
 
     <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading subjects…</p>
-    <div v-else-if="state === ReadState.Unavailable" class="flex items-center gap-3 text-sm text-muted-foreground">
-      <span role="status">Could not load subjects.</span>
-      <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="load">Retry</Button>
-    </div>
+    <ReadFailure
+      v-else-if="state === ReadState.Unavailable"
+      :what="view === SubjectsView.List ? 'The subjects' : 'The calendar'"
+      :state="state"
+      :retry="load"
+    />
 
     <template v-else-if="view === SubjectsView.List">
       <p v-if="subjects.length" class="text-sm text-muted-foreground" v-bind="{ 'data-subjects-count': '' }">
@@ -178,7 +198,7 @@ function placeOf(subjectId: string) {
         <template v-if="partial">· First {{ SearchLimit }} only. Narrow the search to see the rest.</template>
       </p>
       <p v-if="!shown.length" class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-        {{ query || type || year ? 'No subject matches.' : 'No subjects yet. They appear once posts are extracted.' }}
+        {{ emptyWords }}
       </p>
       <ul v-else class="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Subjects">
         <li

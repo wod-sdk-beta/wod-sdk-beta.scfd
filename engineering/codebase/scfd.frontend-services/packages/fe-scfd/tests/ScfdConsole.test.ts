@@ -232,6 +232,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
             status: 'active',
             contentSourceId: 'source-1',
             scope: {},
+            limits: {},
             schedules: [],
           },
         });
@@ -668,7 +669,7 @@ describe('SCFD console session', () => {
       },
     });
     await flushPromises();
-    expect(current.loaded.value).toBe(false);
+    expect(current.subscriptionState.value).toBe('loading');
     expect(current.overviewState.value).toBe('ready');
     expect(current.overviews.value.map((overview) => overview.contentSourceId)).toEqual(['source-1', 'source-2']);
   });
@@ -1013,7 +1014,7 @@ describe('source review behavior', () => {
       overview.mockResolvedValueOnce(ResultExtensions.fail(ApiFailureFactory.create('protocol')));
       await session.refresh();
       await flushPromises();
-      expect(wrapper.text()).toContain('Showing the last source list');
+      expect(wrapper.text()).toContain('The sources could not be refreshed. This is the last good read.');
       await session.refresh();
       await flushPromises();
       expect(scroller.scrollTop).toBe(475);
@@ -1131,9 +1132,10 @@ describe('source review behavior', () => {
       panels: () => h(ContentSourcesGallery),
     });
     await flushPromises();
-    expect(wrapper.text()).toContain('Could not load the source list');
+    expect(wrapper.text()).toContain('The sources could not be loaded.');
     expect(wrapper.text()).not.toContain('No source matches');
-    expect(button(wrapper, 'Retry sources')).toBeDefined();
+    expect(wrapper.get('input[aria-label="Search sources"]').attributes('placeholder')).toBe('Search sources');
+    expect(button(wrapper, 'Retry')).toBeDefined();
   });
 
   it.each([

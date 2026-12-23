@@ -48,6 +48,7 @@ export const DemoPostTitle = {
   LastYearExhibition: 'Demo: One-day exhibition last year',
   PhotographyHall: 'Inside the new photography hall',
   MuseumThisMonth: 'What to see at the museum this month',
+  RentalFlat: 'Сдаётся 2-комнатная квартира на Чиланзаре',
 } as const;
 
 /** The query value that says yes. @internal */
@@ -56,7 +57,7 @@ const TrueParam = 'true';
 /** The characters a demo id drops. @internal */
 const NonWordCharacters = /\W/g;
 
-/** A post of the demo's Afisha.uz, as its Posts list shows it. */
+/** A demo source's post, as its Posts list shows it. */
 export interface DemoPost {
   readonly postId: string;
   readonly title?: string;
@@ -244,6 +245,17 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
           timeframeType: PostTimeframeType.Ongoing,
           confidence: 0.83,
           answer: answer(Haiku, 250, 1180, 2, at, [960, 131]),
+        }),
+      };
+    case DemoPostTitle.RentalFlat:
+      return {
+        tags: tags({
+          subjectType: ProcessedSubjectType.Listing,
+          topics: ['apartment', 'rent'],
+          about: 'a two-room flat for rent by the month',
+          titleEn: 'Two-room flat for rent in Chilanzar',
+          confidence: 0.9,
+          answer: answer(Haiku, 240, 1210, 2, at, [890, 120]),
         }),
       };
     default:

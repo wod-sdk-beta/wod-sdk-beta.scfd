@@ -18,17 +18,20 @@ import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';
 import { ActivityFigureKey } from './ActivityFigureKey';
-import { ActivityState } from './ActivityState';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 
 /** A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`). */
 defineOptions({ name: 'ContentSourceActivityGrid' });
 const props = defineProps<{
   contentSourceId: string;
   summary?: ContentSourceSummaryModel;
-  state: ActivityState;
+  /** How far the summary's read has got; `missing` on a server that reports none. */
+  state: ReadState;
   now: Date;
+  /** Reads the summary again after a failed read. */
+  retry: () => unknown;
 }>();
-const emit = defineEmits<{ retry: [] }>();
 const session = useScfdConsole();
 
 const today = computed(() => utcTodayOf(props.now));
@@ -139,28 +142,23 @@ function open(date: ActivityDate | null) {
           </span>
         </div>
       </div>
-      <p v-else-if="props.state === ActivityState.Loading" class="text-sm text-muted-foreground" role="status">
+      <p v-else-if="props.state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
         {{ OverviewWords.LoadingActivity }}
       </p>
       <p
-        v-else-if="props.state === ActivityState.Unavailable"
+        v-else-if="props.state === ReadState.Missing"
         class="text-sm text-muted-foreground"
         role="status"
         v-bind="{ 'data-activity-unavailable': '' }"
       >
         {{ OverviewWords.SummaryUnavailable }}
       </p>
-      <div
-        v-else
-        class="flex flex-wrap items-center gap-3 text-sm"
-        role="status"
+      <ReadFailure
+        what="The activity"
+        :state="props.state"
+        :retry="props.retry"
         v-bind="{ 'data-activity-failed': '' }"
-      >
-        <p>{{ OverviewWords.ActivityFailed }}</p>
-        <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="emit('retry')">
-          {{ OverviewWords.Retry }}
-        </Button>
-      </div>
+      />
     </Card>
   </section>
 </template>

@@ -310,6 +310,20 @@ export const MentionKind = {
 
 export type MentionKind = (typeof MentionKind)[keyof typeof MentionKind];
 
+/** Defines what a subscription follows, mirroring the backend `SubscriptionType`. */
+export const SubscriptionType = {
+  /** Refers to one pipeline's posts. */
+  Channel: 'channel',
+  /** Refers to every post with one of its tags. */
+  Tag: 'tag',
+  /** Refers to every post with one of its keyword sets. */
+  Keyword: 'keyword',
+  /** Refers to every post its named selector matches. */
+  Selector: 'selector',
+} as const;
+
+export type SubscriptionType = (typeof SubscriptionType)[keyof typeof SubscriptionType];
+
 /** Defines how a subscription gets its posts. */
 export const SubscriptionMode = {
   /** Refers to the pull mode. */

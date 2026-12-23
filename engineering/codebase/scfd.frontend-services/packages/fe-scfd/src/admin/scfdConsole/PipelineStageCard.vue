@@ -14,7 +14,8 @@ import { failureText } from './FailureText';
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
 import PillIcon from './PillIcon.vue';
-import { activeRun, RunTones, WorkLabels } from './PipelineActivity';
+import { activeRun } from './ConsoleFormat';
+import { RunTones, WorkLabels } from './PipelineActivity';
 
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
 
@@ -40,8 +41,10 @@ const props = withDefaults(
     showDetailLink?: boolean;
     /** Why this host cannot run the source; the stored settings stay editable. */
     unavailableReason?: string;
+    /** The stages are read back after a change; a new edit waits, so it builds on that change. */
+    isRefreshing?: boolean;
   }>(),
-  { showDetailLink: true, unavailableReason: undefined },
+  { showDetailLink: true, unavailableReason: undefined, isRefreshing: false },
 );
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 const session = useScfdConsole();
@@ -56,7 +59,8 @@ const showsRun = computed(() => canRun.value || (!!props.unavailableReason && se
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
-const busy = ref(false);
+const sending = ref(false);
+const busy = computed(() => sending.value || props.isRefreshing);
 const message = ref('');
 const batchHint = useId();
 const schedule = computed(() => props.stage.schedule);
@@ -155,7 +159,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
   delete setting.id;
   delete setting.nextDueAtUtc;
   const options = { ...(schedule.value?.stage ?? props.stage.options), batchSize: savedBatch.value };
-  busy.value = true;
+  sending.value = true;
   message.value = '';
   try {
     const result = await api.save(props.pipelineId, {
@@ -166,7 +170,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
     message.value = failureText(result.failure) || 'Stage could not be updated.';
     return false;
   } finally {
-    busy.value = false;
+    sending.value = false;
   }
 }
 
@@ -189,7 +193,7 @@ async function toggleStage() {
 async function run() {
   const api = session.client.value;
   if (!api || props.unavailableReason || !enabled.value || busy.value || executing.value) return;
-  busy.value = true;
+  sending.value = true;
   message.value = '';
   try {
     const result = await api.startRun(props.pipelineId, props.stage.type);
@@ -198,7 +202,7 @@ async function run() {
       emit('updated', result.value);
     } else message.value = failureText(result.failure) || 'The stage could not be queued.';
   } finally {
-    busy.value = false;
+    sending.value = false;
   }
 }
 </script>

@@ -4,7 +4,6 @@ import { ArrowUpRight } from 'lucide-vue-next';
 import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import {
   type ContentSourcePostModel,
@@ -30,6 +29,8 @@ import { certaintyTone, subjectTypeWords, extractionRows, tagFlagLabel } from '.
 import { languageName, UndeterminedLanguage } from './ContentSourceSections';
 
 import { webUrlOf } from './ContentSourceWords';
+import { HttpStatus } from './HttpStatus';
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
 import { Glyph } from './PostGlyphs';
@@ -50,6 +51,8 @@ const headerContentSource = computed(
 );
 const details = shallowRef<ContentSourceProcessedPostDetailsModel>();
 const captured = shallowRef<ContentSourcePostModel>();
+/** Whether the captured post, which holds every image, could not be read. */
+const capturedFailed = shallowRef(false);
 const state = shallowRef<ReadState>(ReadState.Loading);
 let read: AbortController | null = null;
 
@@ -60,6 +63,7 @@ async function load() {
   state.value = ReadState.Loading;
   details.value = undefined;
   captured.value = undefined;
+  capturedFailed.value = false;
   session.pageTitle.value = undefined;
   const { contentSourceId, postId } = props;
   const [result, posts] = await Promise.all([
@@ -67,12 +71,15 @@ async function load() {
     session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
   ]);
   if (controller.signal.aborted) return;
-  state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
-  if (result.ok) {
-    if (posts.ok) captured.value = posts.value.items.find((item) => item.postId === postId);
-    details.value = result.value;
-    session.pageTitle.value = result.value.post.title;
+  if (!result.ok) {
+    state.value = result.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
+    return;
   }
+  state.value = ReadState.Ready;
+  if (posts.ok) captured.value = posts.value.items.find((item) => item.postId === postId);
+  capturedFailed.value = !posts.ok;
+  details.value = result.value;
+  session.pageTitle.value = result.value.post.title;
 }
 watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
 onScopeDispose(() => {
@@ -138,6 +145,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           <PostCardDates
             :posted-at="post.postedAt"
             :collected-at="post.firstSeenAt"
+            :removed-at="post.goneAt"
             :variant="InertPillVariant.Outline"
           />
           <span v-if="postLanguage" class="inline-flex items-center gap-1" v-bind="{ 'data-post-language': '' }">
@@ -155,13 +163,18 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
     <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
       Reading the processed post…
     </p>
-    <div v-else-if="state === ReadState.Unavailable" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState
-        title="Could not read this processed post"
-        description="It may not be processed yet, or the console could not reach SCFD."
+    <div v-else-if="state === ReadState.Unavailable" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ReadFailure what="This processed post" :state="state" :retry="load" />
+      <ConsoleLink
+        :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts, post: props.postId }"
+        class="text-sm text-primary hover:underline"
       >
+        Open the post
+      </ConsoleLink>
+    </div>
+    <div v-else-if="state === ReadState.Missing" class="rounded-2xl border border-border bg-card p-2">
+      <EmptyState title="This post is not processed yet" description="No AI pass has read it.">
         <template #actions>
-          <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
           <ConsoleLink
             :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts, post: props.postId }"
             class="text-sm text-primary hover:underline"
@@ -181,6 +194,13 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         role="group"
       >
         <ProcessedPostHeader :source="headerContentSource" :post="post" :image-urls="imageUrls" />
+        <ReadFailure
+          v-if="capturedFailed"
+          what="The captured post and its images"
+          :state="ReadState.Unavailable"
+          :retry="load"
+          class="p-4"
+        />
       </div>
 
       <div

@@ -13,15 +13,7 @@ export {
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
 export type { ContentSourceSection } from './scfdConsole/ContentSourceSections';
-export {
-  updatedWords,
-  lastPostFollowUpCaptureText,
-  readMethodOf,
-  runProblem,
-  StateWords,
-  GalleryView,
-  ReadMethod,
-} from './scfdConsole/ContentSourceWords';
+export { updatedWords, readMethodOf, runProblem, GalleryView, ReadMethod } from './scfdConsole/ContentSourceWords';
 export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/ContentPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
 export { platformInstanceTypeLabel } from './scfdConsole/ContentSourcePresentation';

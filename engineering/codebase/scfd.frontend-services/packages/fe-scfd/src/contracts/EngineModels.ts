@@ -7,6 +7,7 @@ import {
   type LinkCheckRunKind,
   type PostDuplicateMatchType,
   type RunReasonType,
+  type SubscriptionType,
 } from './WireVocabularies';
 import type {
   ContactType,
@@ -210,12 +211,19 @@ export interface PostModel {
   readonly mergedInto?: string;
 }
 
-/** Mirrors a tenant's pipeline subscription. */
+/** Mirrors `SubscriptionModel`: what a tenant follows, and how its posts reach it. */
 export interface SubscriptionModel {
   readonly id: string;
   readonly tenantId: string;
+  readonly type: SubscriptionType;
+  /** The pipeline a channel subscription follows; absent for the other kinds. */
   readonly pipelineId?: string;
+  /** A selector subscription's name; absent for the other kinds. */
+  readonly name?: string;
+  /** The tags or keyword sets a tag or keyword subscription matches; empty for the other kinds. */
+  readonly rules: readonly string[];
   readonly schema?: string;
+  /** Narrows a channel subscription to some of its posts, such as `tag:music`. */
   readonly filterKey?: string;
   readonly modeType: SubscriptionMode;
   readonly status: SubscriptionStatus;

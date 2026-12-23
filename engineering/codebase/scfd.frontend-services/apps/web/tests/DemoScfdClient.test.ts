@@ -49,8 +49,8 @@ describe('standalone demo client', () => {
     });
     expect(afisha.newPostsDaily).toHaveLength(14);
     expect(afisha.sections.filter((section) => section.isCollecting)).toHaveLength(2);
-    // Afisha.uz, and the unloaded Craft fair site from before its package went.
-    expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(10);
+    // Afisha.uz, olx.uz's rentals, and the unloaded Craft fair site from before its package went.
+    expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(9);
     const publishers = await api.listContentPublishers();
     expect(publishers.ok && publishers.value.map((publisher) => publisher.name)).toContain('Teplo');
     const posts = await api.listContentSourcePosts(afisha.contentSourceId);
@@ -127,6 +127,94 @@ describe('standalone demo client', () => {
     expect(!named.ok && named.failure.status).toBe(400);
     const slugged = await api.registerTenant({ slug: 'ocharo-events', name: 'Ocharo Events' });
     expect(slugged.ok && slugged.value.slug).toBe('ocharo-events');
+  });
+
+  it('refuses the schedules the service refuses, in its words', async () => {
+    const api = createDemoScfdClient();
+    const pipelines = await api.listPipelines();
+    if (!pipelines.ok) throw new Error('Demo pipelines missing');
+    const { id, scope } = pipelines.value[0]!;
+    const capture = { type: 'capture', isEnabled: true, timeZone: 'Asia/Tashkent' } as const;
+    const save = async (schedules: Parameters<typeof api.updatePipeline>[1]['schedules']) => {
+      const saved = await api.updatePipeline(id, { scope, schedules });
+      return saved.ok ? 'saved' : saved.failure.problem?.['title'];
+    };
+    expect(await save([{ ...capture, modeType: 'interval', every: 'PT6H', cron: '0 9 * * *' }])).toBe(
+      'An interval schedule takes no cron expression.',
+    );
+    expect(await save([{ ...capture, modeType: 'interval', every: 'PT1M' }])).toBe(
+      'An interval schedule runs every 5 minutes or more.',
+    );
+    expect(await save([{ ...capture, modeType: 'cron', cron: '0 9 * * *', every: 'PT6H' }])).toBe(
+      'A cron schedule takes no interval.',
+    );
+    expect(await save([{ ...capture, modeType: 'cron', cron: 'daily' }])).toBe(
+      'A cron schedule needs a five- or six-field cron expression.',
+    );
+    expect(await save([{ ...capture, modeType: 'adaptive', every: 'PT6H', maxEvery: 'PT1H' }])).toBe(
+      'An adaptive schedule needs a shortest interval of at least five minutes and a longest at or above it.',
+    );
+    expect(
+      await save([
+        { ...capture, modeType: 'interval', every: 'PT6H' },
+        { ...capture, type: 'postPreviewCapture', modeType: 'interval', every: 'PT6H' },
+      ]),
+    ).toBe('A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.');
+    expect(await save([{ ...capture, modeType: 'cron', cron: '0 9 * * *' }])).toBe('saved');
+  });
+
+  it('shows a tag subscription, a calendar section cut off by a restart, and a listing a processor read', async () => {
+    const api = createDemoScfdClient();
+    const subscriptions = await api.listSubscriptions();
+    expect(subscriptions.ok && subscriptions.value.filter((row) => !row.pipelineId)).toMatchObject([
+      { type: 'tag', rules: ['music', 'theatre'], status: 'active' },
+    ]);
+
+    const overview = await api.listContentSourceOverview();
+    if (!overview.ok) throw new Error('Demo overview missing');
+    const olx = overview.value.find((source) => source.name === 'olx.uz')!;
+    expect(olx.lastPostFollowUpCapture?.status).toBe('interrupted');
+    // The listing came yesterday: the source's daily counts hold it, as its activity does.
+    expect(olx.newPostsDaily.reduce((total, count) => total + count, 0)).toBe(1);
+    const [section] = olx.sections;
+    expect(section).toMatchObject({ isCollecting: true, lastRun: { status: 'interrupted' } });
+    expect(section).not.toHaveProperty('captureEvery');
+    // 06:00 in Tashkent.
+    expect(section!.nextDueAt).toMatch(/T01:00:00\.000Z$/);
+    expect(Date.parse(section!.nextDueAt!)).toBeGreaterThan(Date.now());
+
+    const posts = await api.listContentSourcePosts(olx.contentSourceId);
+    if (!posts.ok) throw new Error('Demo posts missing');
+    const processing = await api.listPostProcessing!(posts.value[0]!.postId);
+    expect(processing.ok && processing.value.map((row) => row.processor)).toEqual([
+      'rental-terms@2:anthropic/claude-haiku-5-5:prompt-3',
+    ]);
+    const stages = await api.pipelineStages!.list(section!.pipelineId);
+    expect(stages.ok && stages.value.at(-1)!.processorKeys).toContain('rental-terms@2');
+  });
+
+  it('says when a gone post left its source', async () => {
+    const api = createDemoScfdClient();
+    const overview = await api.listContentSourceOverview();
+    if (!overview.ok) throw new Error('Demo overview missing');
+    const page = await api.queryContentSourcePosts(overview.value[0]!.contentSourceId, {
+      filters: { availability: ['gone'] },
+      sortType: 'deleted',
+    });
+    if (!page.ok) throw new Error('Demo posts missing');
+    const times = page.value.items.map((row) => row.goneAt);
+    expect(times).toHaveLength(3);
+    expect(times.every(Boolean)).toBe(true);
+    expect(times).toEqual([...times].sort().reverse());
+  });
+
+  it('fails only the reads it is asked to fail', async () => {
+    const api = createDemoScfdClient(['pipelines', 'overview']);
+    const pipelines = await api.listPipelines();
+    expect(!pipelines.ok && pipelines.failure.status).toBe(503);
+    expect((await api.listContentSourceOverview()).ok).toBe(false);
+    expect((await api.listContentSources()).ok).toBe(true);
+    expect((await api.pipelineStages!.list('00000000-0000-4000-8000-000000000005')).ok).toBe(true);
   });
 
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {

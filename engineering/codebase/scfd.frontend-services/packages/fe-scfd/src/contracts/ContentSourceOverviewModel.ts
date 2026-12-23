@@ -1,4 +1,4 @@
-import type { PostDuplicateModel, PostStatus, RunTriggerType } from './EngineModels';
+import type { PostDuplicateModel, PostStatus, RunStatus, RunTriggerType } from './EngineModels';
 import type { ContentSourceListingSummary } from './ListingModels';
 import type { FetchOutcomeType, PostType, RunReasonType } from './WireVocabularies';
 import type { ContentSourceReadMethod, ContentSourceStatus, PlatformInstanceType, WorkType } from './RegistrationEnums';
@@ -17,26 +17,6 @@ export const ContentSourceOverviewState = {
 
 export type ContentSourceOverviewState = (typeof ContentSourceOverviewState)[keyof typeof ContentSourceOverviewState];
 
-/** Defines the statuses a collection summary reports. */
-export const ContentSourcePostFollowUpCaptureStatus = {
-  /** Refers to the completed status. */
-  Completed: 'completed',
-  /** Refers to the partial status. */
-  Partial: 'partial',
-  /** Refers to the failed status. */
-  Failed: 'failed',
-  /** Refers to the cancelled status. */
-  Cancelled: 'cancelled',
-  /** Refers to the running status. */
-  Running: 'running',
-  /** Refers to the queued status. */
-  Queued: 'queued',
-} as const;
-
-export type ContentSourcePostFollowUpCaptureStatus =
-  (typeof ContentSourcePostFollowUpCaptureStatus)[keyof typeof ContentSourcePostFollowUpCaptureStatus];
-
-/** Mirrors the overview's newest capture run of a source or a section: when, how it ended and what it found. */
 /** Defines where a post event stands in time. */
 export const EventTimingType = {
   /** Refers to the upcoming timing. */
@@ -53,6 +33,7 @@ export const EventTimingType = {
 
 export type EventTimingType = (typeof EventTimingType)[keyof typeof EventTimingType];
 
+/** Mirrors the overview's newest capture run of a source or a section: when, how it ended and what it found. */
 export interface ContentSourcePostFollowUpCaptureModel {
   readonly runId: string;
   readonly pipelineId: string;
@@ -62,7 +43,7 @@ export interface ContentSourcePostFollowUpCaptureModel {
   readonly triggerType?: RunTriggerType;
   /** The run's finish time in UTC, or its queue time in UTC while unfinished. */
   readonly at: string;
-  readonly status: ContentSourcePostFollowUpCaptureStatus;
+  readonly status: RunStatus;
   /** Why the run stopped, such as `pageLimit`. */
   readonly reasonType?: RunReasonType;
   /** Posts first seen in the run (`run.captured`). */
@@ -185,6 +166,8 @@ export interface ContentSourcePostModel {
   readonly revision: number;
   readonly firstSeenAt: string;
   readonly lastUpdatedAt: string;
+  /** When the post went gone at its source; omitted while it is live. */
+  readonly goneAt?: string;
   /** The section that first captured it. */
   readonly pipelineId?: string;
   /** The language stated by the post, when known. */

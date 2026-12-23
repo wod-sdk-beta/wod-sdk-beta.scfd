@@ -5,6 +5,7 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ContentSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
+import { isActiveRun } from './ConsoleFormat';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import {
   ageOf,
@@ -32,14 +33,15 @@ const props = withDefaults(
     size: Size.Sm,
   },
 );
-/** The run statuses that end short of a full collection. @internal */
-const IncompleteStatuses: readonly string[] = [RunStatus.Partial, RunStatus.Failed, RunStatus.Cancelled];
-const incomplete = computed(() => !!props.collection && IncompleteStatuses.includes(props.collection.status));
+const active = computed(() => !!props.collection && isActiveRun(props.collection));
+/** The run ended short of a full collection. */
+const incomplete = computed(
+  () => !!props.collection && !active.value && props.collection.status !== RunStatus.Completed,
+);
 const text = computed(() => {
   const run = props.collection;
   if (!run) return 'no collection yet';
-  if (run.status === RunStatus.Running) return 'running';
-  if (run.status === RunStatus.Queued) return 'queued';
+  if (active.value) return statusWords(run.status);
   return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */

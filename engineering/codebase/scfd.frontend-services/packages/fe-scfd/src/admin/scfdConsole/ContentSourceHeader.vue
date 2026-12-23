@@ -7,6 +7,7 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ContentSourceHealthModel,
   type ContentSourceOverviewModel,
+  type ContentSourcePostFollowUpCaptureModel,
   RunStatus,
   PlatformInstanceType,
   ContentSourceOverviewState,
@@ -14,6 +15,8 @@ import {
   ContentSourceStatus,
 } from '../../contracts';
 
+import { activeRun, isActiveRun } from './ConsoleFormat';
+import { isReadKnown } from './ConsoleRead';
 import KnobButton from './KnobButton.vue';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import NewPostsBars from './NewPostsBars.vue';
@@ -31,6 +34,7 @@ import {
   platformInstanceTypeLabel,
 } from './ContentSourcePresentation';
 
+import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
@@ -45,6 +49,7 @@ import {
   outcomeWords,
   plural,
   readMethodOf,
+  statusWords,
   tipText,
   TipLineClass,
   webUrlOf,
@@ -130,25 +135,29 @@ const site = computed(() => {
 });
 /** The newest run, whatever its outcome; an unavailable source's unfinished one is left out. */
 const last = computed(() => contentSourceLastCollection(props.source));
-/** A run in flight: the knob shows it live instead of the last successful run. */
-const live = computed(() => last.value?.status === RunStatus.Running || last.value?.status === RunStatus.Queued);
+/** The last run while it has not ended: the header shows it live instead of the last successful run. */
+const live = computed(() => (last.value && isActiveRun(last.value) ? last.value : undefined));
 /** The newest completed or partial run: the knob's age, when the source last gave posts. */
 const success = computed(() => props.source.lastSuccessfulPostFollowUpCapture);
 const lastFailed = computed(
   () => last.value?.status === RunStatus.Failed || lastPostFollowUpCaptureTone(last.value) === InertPillVariant.Danger,
 );
 const lastText = computed(() => {
-  if (last.value?.status === RunStatus.Running) return ContentSourceControlLabels.Running;
-  if (last.value?.status === RunStatus.Queued) return ContentSourceControlLabels.Queued;
+  if (live.value) return statusWords(live.value.status);
   return success.value ? ageOf(success.value.at, now.value, true) : ContentSourceControlLabels.NoCollectionYet;
 });
+/** An active run, one fact per line: what it is doing, then since when it waits or works. */
+function liveHint({ status, at }: ContentSourcePostFollowUpCaptureModel): TipLine[] {
+  if (status === RunStatus.Queued) return [{ text: 'Collection queued' }, { text: whenOf(at, now.value) }];
+  const queued = { text: `queued ${whenOf(at, now.value)}` };
+  return status === RunStatus.Paused
+    ? [{ text: 'Collection paused' }, { text: 'It resumes when the provider allows more reads' }, queued]
+    : [{ text: 'Collecting now' }, queued];
+}
 /** The runs, one fact per line: the run in flight, else the last successful one, then a latest run that failed. */
 const lastHint = computed<TipLine[]>(() => {
+  if (live.value) return liveHint(live.value);
   const collection = last.value;
-  if (collection?.status === RunStatus.Running)
-    return [{ text: 'Collecting now' }, { text: `queued ${whenOf(collection.at, now.value)}` }];
-  if (collection?.status === RunStatus.Queued)
-    return [{ text: 'Collection queued' }, { text: whenOf(collection.at, now.value) }];
   const good = success.value;
   const lines: TipLine[] = good
     ? [{ text: 'Last successful collection' }, { text: `${whenOf(good.at, now.value)} · ${good.newPosts} new` }]
@@ -264,7 +273,12 @@ const collectReason = computed(() => {
   if (!readingActive.value) return 'This source is off. Section choices are preserved.';
   if (contentSourceState.value && contentSourceState.value !== ContentSourceStatus.Active)
     return 'This source is currently unavailable for collecting.';
-  if (!pipelines.value.length) return 'Configure a section in Settings before collecting.';
+  if (!pipelines.value.length) {
+    if (session.pipelineState.value === ReadState.Loading) return 'Loading the sections…';
+    return isReadKnown(session.pipelineState.value)
+      ? 'Configure a section in Settings before collecting.'
+      : 'The sections could not be loaded.';
+  }
   if (!pipelines.value.some((pipeline) => pipeline.status !== ContentSourceStatus.Paused))
     return 'Enable a section to run a collection.';
   if (
@@ -276,32 +290,22 @@ const collectReason = computed(() => {
   return '';
 });
 
-function isActive(status: RunStatus) {
-  return status === RunStatus.Queued || status === RunStatus.Running;
-}
-/** The statuses of the source's queued and running runs: those loaded, else its last collection. */
-const activeRuns = computed(() => {
+/** The source's active run: a loaded one, else its last collection. */
+const current = computed(() => {
   const ids = new Set(pipelines.value.map((pipeline) => pipeline.id));
-  const active: string[] = session.runs.value
-    .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
-    .map((run) => run.status);
+  const loaded = session.runs.value.filter((run) => ids.has(run.pipelineId));
   // The stored run, so a run an unavailable source left queued can still be stopped.
   const collection = props.source.lastPostFollowUpCapture;
-  if (collection && isActive(collection.status) && !session.runs.value.some((run) => run.id === collection.runId))
-    active.push(collection.status);
-  return active;
+  const stored = collection && !session.runs.value.some((run) => run.id === collection.runId) ? [collection] : [];
+  return activeRun<{ readonly status: RunStatus }>([...loaded, ...stored]);
 });
-const running = computed(() => activeRuns.value.length > 0);
+const running = computed(() => current.value !== undefined);
 /** The last collection's words colour: red after a failed latest run, else warning once the next run is late. */
 const readingTone = computed(() => {
   if (lastFailed.value) return TipLineClass.danger;
   return timing.value === NextRunTiming.Late && success.value && !live.value ? TipLineClass.warning : undefined;
 });
-const runWords = computed(() =>
-  activeRuns.value.every((status) => status === RunStatus.Queued)
-    ? ContentSourceControlLabels.Queued
-    : ContentSourceControlLabels.Running,
-);
+const runWords = computed(() => statusWords(current.value?.status ?? RunStatus.Running));
 /** What a press of the run control is doing; the runs themselves come from the session's data. */
 const phase = ref<RunPhase>(RunPhase.Idle);
 /** The server's reason for the last refused start; empty when it gave none. */
@@ -514,7 +518,7 @@ function pressRun() {
             v-bind="{ 'data-source-reading': '' }"
           >
             <template v-if="readingActive">
-              <LastPostFollowUpCaptureIcon v-if="live || success" :status="live ? last?.status : undefined" />
+              <LastPostFollowUpCaptureIcon v-if="live || success" :status="live?.status" />
               <span class="min-w-0 truncate" :title="lastText">
                 <span v-if="success && !live" class="sr-only">
                   {{ ContentSourceControlLabels.LastSuccessfulCollection }}

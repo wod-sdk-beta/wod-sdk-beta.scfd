@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
-import { RouterView, useRouter } from 'vue-router';
+import { computed, shallowRef, watch } from 'vue';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
@@ -17,6 +17,7 @@ import AppLayout, { type ConsoleAccount } from './AppLayout.vue';
 defineOptions({ name: 'ConsoleSession' });
 
 const appVersion = __APP_VERSION__;
+const route = useRoute();
 const router = useRouter();
 const { demo, session: demoSession, client: demoClient, reset: resetDemo } = useDemoConsole();
 const identity = useScfdIdentity();
@@ -41,8 +42,18 @@ function localConnectionStorage() {
 }
 
 const connectionStorage = localConnectionStorage();
+const needsSignIn = computed(() => identity.identityEnabled.value && !identity.signedIn.value);
+/** Where the reader was when the session ended, taken before the closing page drops its filters from the address. */
+const returnPath = shallowRef('/');
+watch(
+  needsSignIn,
+  (needed) => {
+    if (needed) returnPath.value = route.fullPath;
+  },
+  { immediate: true, flush: 'sync' },
+);
 const signInPath = computed(() =>
-  identity.identityEnabled.value && !identity.signedIn.value ? '/api/identity/sign-in?returnUrl=%2F' : undefined,
+  needsSignIn.value ? `/api/identity/sign-in?returnUrl=${encodeURIComponent(returnPath.value)}` : undefined,
 );
 
 /** Names who holds the session: the demo, the Identity account, or an API key. */

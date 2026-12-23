@@ -183,6 +183,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
         <PostCardDates
           :posted-at="props.post.postedAt"
           :collected-at="props.post.firstSeenAt"
+          :removed-at="props.post.goneAt"
           :listing="props.listing"
           :variant="panelVariant"
         />

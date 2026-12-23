@@ -16,6 +16,7 @@ type PostSession = Pick<
   | 'readPost'
   | 'queryContentSourcePosts'
   | 'readContentSourceProcessedPost'
+  | 'pageTitle'
 >;
 
 let session: PostSession;
@@ -55,6 +56,7 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
     canReadProcessed: computed(() => true),
+    pageTitle: shallowRef<string>(),
     readPost: async () => ResultExtensions.ok(details),
     queryContentSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
     readContentSourceProcessedPost: async () =>

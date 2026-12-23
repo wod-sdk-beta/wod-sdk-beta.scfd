@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   Card,
@@ -15,6 +15,9 @@ import {
 import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
 
 import ChoicePicker from './ChoicePicker.vue';
+import { createLatestRead, createReadSlot, timed } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
@@ -31,10 +34,9 @@ defineOptions({ name: 'PipelineDiscoveries' });
 const props = defineProps<{ contentSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
-const state = ref<DiscoveryFilter>(DiscoveryFilter.All);
-const rows = shallowRef<readonly PipelineDiscoveryModel[]>([]);
-const loading = ref(false);
-const error = ref(false);
+const filter = ref<DiscoveryFilter>(DiscoveryFilter.All);
+const { data: rows, state: readState, land, reset } = createReadSlot<readonly PipelineDiscoveryModel[]>([]);
+const loading = computed(() => !!client.value && readState.value === ReadState.Loading);
 const offset = ref(0);
 const limit = 50;
 const states = [
@@ -54,34 +56,20 @@ const StateTones: Readonly<Record<DiscoveryStatus, InertPillVariant>> = {
 
 function filterBy(value: DiscoveryFilter) {
   offset.value = 0;
-  state.value = value;
+  filter.value = value;
 }
 
-watch(
-  [client, () => props.pipelineId, offset, state],
-  ([api, id, page, filter], _, cancel) => {
-    rows.value = [];
-    loading.value = !!api;
-    error.value = false;
-    if (!api) return;
-    const controller = new AbortController();
-    cancel(() => controller.abort());
-    void api.discoveries(id, page, limit, filter === DiscoveryFilter.All ? undefined : filter, controller.signal).then(
-      (result) => {
-        if (controller.signal.aborted) return;
-        if (result.ok) rows.value = result.value;
-        error.value = !result.ok;
-        loading.value = false;
-      },
-      () => {
-        if (controller.signal.aborted) return;
-        error.value = true;
-        loading.value = false;
-      },
-    );
-  },
-  { immediate: true },
-);
+const read = createLatestRead(async (signal) => {
+  const api = client.value;
+  const status = filter.value === DiscoveryFilter.All ? undefined : filter.value;
+  if (api) await land(signal, () => api.discoveries(props.pipelineId, offset.value, limit, status, timed(signal)));
+});
+function load() {
+  reset();
+  return read.start();
+}
+watch([client, () => props.pipelineId, offset, filter], load, { immediate: true });
+onScopeDispose(read.cancel);
 </script>
 
 <template>
@@ -92,11 +80,17 @@ watch(
         <div class="flex items-center gap-2 text-sm">
           <span>Status</span>
           <div class="w-32">
-            <ChoicePicker :model-value="state" :choices="states" label="Status" @update:model-value="filterBy" />
+            <ChoicePicker :model-value="filter" :choices="states" label="Status" @update:model-value="filterBy" />
           </div>
         </div>
       </div>
-      <p v-if="error || !client" class="text-sm text-destructive" role="alert">Discoveries could not be loaded.</p>
+      <p v-if="!client" class="text-sm text-muted-foreground" role="alert">Discoveries could not be loaded.</p>
+      <ReadFailure
+        v-else-if="readState === ReadState.Unavailable"
+        what="Discoveries"
+        :state="readState"
+        :retry="load"
+      />
       <p v-else-if="loading" class="text-sm text-muted-foreground" role="status">Loading discoveries…</p>
       <p v-else-if="!rows.length" class="text-sm text-muted-foreground">No discoveries on this page.</p>
       <Table v-else class="text-sm">

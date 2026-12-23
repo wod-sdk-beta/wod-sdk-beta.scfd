@@ -264,6 +264,28 @@ function testRoute(route: string, path: string, group: string, sizes: readonly S
   });
 }
 
+/** The phone's bottom bar: every label shows in full, in portrait and landscape. */
+test('bottom bar: no label is cut at a phone size', async ({ browser }) => {
+  const page = await openRun(browser, 'touch', SizeGroups.phone[0]!);
+  const failures: string[] = [];
+  for (const size of SizeGroups.phone) {
+    await load(page, Routes.sources, size);
+    await settle(page, false);
+    const labels = await page.locator('nav[aria-label="Console"] li:visible').evaluateAll((items) =>
+      items.map((item) => {
+        const words = document.createRange();
+        words.selectNodeContents(item);
+        const [text, box] = [words.getBoundingClientRect(), item.getBoundingClientRect()];
+        return { label: item.textContent?.trim(), isCut: text.left < box.left - 0.5 || text.right > box.right + 0.5 };
+      }),
+    );
+    expect(labels).toHaveLength(5);
+    for (const { label } of labels.filter((item) => item.isCut)) failures.push(`${label} @${size.join('x')} is cut`);
+  }
+  await page.context().close();
+  expect(failures, failures.join('\n')).toEqual([]);
+});
+
 /** The phone the drawer step opens at: under 768px wide, where the bottom bar's More tab holds the full sidebar. */
 const DrawerSize: Size = [375, 667];
 

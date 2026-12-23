@@ -3,13 +3,14 @@ import { computed, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus } from '../../contracts';
+import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus, SubscriptionType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
+import { combinedState, isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { dateOf } from './ContentSourceWords';
-import { SelectionKind } from './SelectionKind';
-import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
@@ -17,16 +18,8 @@ import { PlaceKind } from './PlaceKind';
 /** Who receives posts: the subscribers and their subscriptions, each naming the source and section, tag or keyword. */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
-/** Whether the subscriptions read failed, so the list is missing or may be out of date. */
-const subscriptionsFailed = computed(
-  () =>
-    session.subscriptionState.value === ReadState.Unavailable || session.subscriptionState.value === ReadState.Stale,
-);
-/** Whether the subscribers read failed, so an empty list proves nothing. */
-const tenantsFailed = computed(
-  () => session.tenantState.value === ReadState.Unavailable || session.tenantState.value === ReadState.Stale,
-);
-const { tenants, subscriptions, pipelines, pending, can, registerTenant, subscribe } = session;
+const { tenants, tenantState, subscriptions, subscriptionState, pipelines, pipelineState } = session;
+const { pending, can, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
 const name = ref('');
 const tenantId = ref('');
@@ -39,6 +32,10 @@ const visibleSubscriptions = computed(() =>
   props.section
     ? subscriptions.value.filter((row) => row.pipelineId === props.section && row.status === SubscriptionStatus.Active)
     : subscriptions.value,
+);
+/** A section's subscribers are found through its subscriptions, so they need both reads. */
+const visibleTenantState = computed(() =>
+  props.section ? combinedState([tenantState.value, subscriptionState.value]) : tenantState.value,
 );
 const visibleTenants = computed(() => {
   if (!props.section) return tenants.value;
@@ -84,16 +81,20 @@ function followed(pipeline?: string) {
       }
     : undefined;
 }
-/** What a subscription without a section follows, from its filter key (`tag:{tag}`, `keyword:{word}`). */
-function selectionWords(subscription: SubscriptionModel) {
-  const key = subscription.filterKey?.trim();
-  if (!key) return 'A selection of posts';
-  const separator = key.indexOf(':');
-  const kind = separator > 0 ? key.slice(0, separator) : '';
-  const value = key.slice(separator + 1);
-  if (kind === SelectionKind.Tag && value) return `Tag · ${value}`;
-  if (kind === SelectionKind.Keyword && value) return `Keyword · ${value}`;
-  return `Filter · ${key}`;
+/** A section subscription whose section is not among the loaded ones: gone, or not read. */
+const missingSectionWords = computed(() => {
+  if (isReadKnown(pipelineState.value)) return 'A source no longer in this workspace';
+  return pipelineState.value === ReadState.Loading ? 'Loading its section…' : 'Its section could not be loaded';
+});
+/** What a subscription without a section follows: its selector, or its tags or keywords. */
+function selectionWords({ type, name, rules }: SubscriptionModel) {
+  if (type === SubscriptionType.Selector) return name ? `Selector · ${name}` : 'A selection of posts';
+  if (!rules.length) return 'A selection of posts';
+  return `${type === SubscriptionType.Tag ? 'Tag' : 'Keyword'} · ${rules.join(', ')}`;
+}
+/** The posts a filter key narrows a subscription to: `tag:music` reads `only tag music`. */
+function filterWords(filterKey?: string) {
+  return filterKey ? ` · only ${filterKey.replace(':', ' ')}` : '';
 }
 async function register() {
   if (await registerTenant(name.value.trim())) name.value = '';
@@ -109,9 +110,10 @@ function create() {
       <p v-if="selectedSection" class="text-sm font-semibold">
         {{ session.sourceName(selectedSection.contentSourceId) }} · {{ session.sectionLabel(selectedSection.id) }}
       </p>
-      <p v-else-if="session.loaded.value" class="text-sm text-muted-foreground">
+      <p v-else-if="isReadKnown(pipelineState)" class="text-sm text-muted-foreground">
         This section is unavailable in the open workspace.
       </p>
+      <ReadFailure what="The section" :state="pipelineState" :retry="session.refresh" />
       <ConsoleLink
         :to="{ kind: PlaceKind.Subscribers }"
         class="text-sm font-semibold text-primary hover:underline"
@@ -137,20 +139,23 @@ function create() {
             </InertPill>
           </li>
         </ul>
-        <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
+        <p
+          v-else-if="visibleTenantState === ReadState.Loading"
+          class="mt-4 text-sm text-muted-foreground"
+          role="status"
+        >
           Loading subscribers…
         </p>
-        <div
-          v-else-if="tenantsFailed"
-          class="mt-4 flex flex-wrap items-center gap-3"
-          v-bind="{ 'data-subscribers-failed': '' }"
-        >
-          <p role="alert" class="text-sm text-destructive">The subscribers could not be loaded.</p>
-          <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="session.refresh()">Retry</Button>
-        </div>
-        <p v-else class="mt-4 text-sm text-muted-foreground">
+        <p v-else-if="isReadKnown(visibleTenantState)" class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No subscribers follow this section.' : 'No subscribers yet.' }}
         </p>
+        <ReadFailure
+          what="The subscribers"
+          :state="visibleTenantState"
+          :retry="session.refresh"
+          class="mt-4"
+          v-bind="{ 'data-subscribers-failed': '' }"
+        />
         <form
           v-if="!props.section && can('tenants:manage')"
           class="mt-5 flex flex-wrap items-end gap-3 border-t border-border pt-5"
@@ -194,12 +199,12 @@ function create() {
                 >
                   {{ selectionWords(subscription) }}
                 </span>
-                <span v-else>A source no longer in this workspace</span>
+                <span v-else>{{ missingSectionWords }}</span>
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.modeType === SubscriptionMode.Pull ? 'pulls its posts' : subscription.modeType }} ·
-                since
+                {{ subscription.modeType === SubscriptionMode.Pull ? 'pulls its posts' : subscription.modeType
+                }}{{ filterWords(subscription.filterKey) }} · since
                 {{ dateOf(subscription.createdAtUtc) }}
               </p>
             </div>
@@ -208,20 +213,26 @@ function create() {
             </InertPill>
           </li>
         </ul>
-        <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
+        <p v-else-if="subscriptionState === ReadState.Loading" class="mt-4 text-sm text-muted-foreground" role="status">
           Loading subscriptions…
         </p>
-        <div
-          v-else-if="subscriptionsFailed"
-          class="mt-4 flex flex-wrap items-center gap-3"
-          v-bind="{ 'data-subscriptions-failed': '' }"
-        >
-          <p role="alert" class="text-sm text-destructive">The subscriptions could not be loaded.</p>
-          <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="session.retrySubscriptions()">Retry</Button>
-        </div>
-        <p v-else class="mt-4 text-sm text-muted-foreground">
+        <p v-else-if="isReadKnown(subscriptionState)" class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No active subscriptions to this section.' : 'No subscriptions in this workspace.' }}
         </p>
+        <ReadFailure
+          what="The subscriptions"
+          :state="subscriptionState"
+          :retry="session.refresh"
+          class="mt-4"
+          v-bind="{ 'data-subscriptions-failed': '' }"
+        />
+        <ReadFailure
+          v-if="!props.section"
+          what="The sections"
+          :state="pipelineState"
+          :retry="session.refresh"
+          class="mt-4"
+        />
         <form
           v-if="!props.section && can('subscriptions:manage')"
           class="mt-5 space-y-4 border-t border-border pt-5"

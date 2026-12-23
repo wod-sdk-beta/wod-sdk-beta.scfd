@@ -11,14 +11,17 @@ import {
 } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { activeRun } from './PipelineActivity';
+import { activeRun } from './ConsoleFormat';
 import ContentSourceProfileForm from './ContentSourceProfileForm.vue';
 import type { ContentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { sameSection } from './ContentSourceSections';
-import { Size, Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
+import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PipelineTab } from './PipelineTab';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 
 /** Runs and bounds the source's saved publisher pipelines without creating schedules; `isFlat` drops its card. */
 defineOptions({ name: 'ContentSourceProfilePipelines' });
@@ -30,7 +33,7 @@ const props = defineProps<{
   isFlat?: boolean;
 }>();
 const session = useScfdConsole();
-const { pending } = session;
+const { pending, pipelineState } = session;
 const pipelines = computed(() =>
   session.pipelines.value.filter(
     (pipeline) =>
@@ -76,19 +79,15 @@ function captureProfile(pipeline: PipelineModel) {
   >
     <component :is="isFlat ? 'h3' : 'h2'" class="text-sm font-semibold">Capture</component>
     <p v-if="unavailableReason" class="text-sm text-muted-foreground" role="status">{{ unavailableReason }}</p>
-    <div v-else-if="!schema" class="flex flex-wrap items-center gap-3">
-      <p class="text-sm text-muted-foreground" role="status">
-        {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
-      </p>
-      <Button
-        v-if="capabilityError"
-        :variant="ButtonVariant.Outline"
-        :size="Size.Sm"
-        @click="session.retryCapabilities(source.contentSourceId)"
-      >
-        Retry capture settings
-      </Button>
-    </div>
+    <ReadFailure
+      v-else-if="!schema && capabilityError"
+      what="The capture settings"
+      :state="ReadState.Unavailable"
+      :retry="() => session.retryCapabilities(source.contentSourceId)"
+    />
+    <p v-else-if="!schema" class="text-sm text-muted-foreground" role="status">
+      {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
+    </p>
     <template v-if="schema || unavailableReason">
       <p
         v-if="schema?.fixedUrl && (pipelines.length || !canManage)"
@@ -99,12 +98,15 @@ function captureProfile(pipeline: PipelineModel) {
       <p v-if="!canCapture && !unavailableReason" class="text-sm text-muted-foreground" role="status">
         This source’s reader cannot collect on this server yet.
       </p>
-      <ContentSourceProfileForm
-        v-if="schema && canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"
-        :content-source-id="source.contentSourceId"
-        :schema="schema"
-      />
-      <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">No publisher profiles configured.</p>
+      <ReadFailure what="The profiles" :state="pipelineState" :retry="session.refresh" />
+      <template v-if="isReadKnown(pipelineState)">
+        <ContentSourceProfileForm
+          v-if="schema && canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"
+          :content-source-id="source.contentSourceId"
+          :schema="schema"
+        />
+        <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">No publisher profiles configured.</p>
+      </template>
       <div v-for="pipeline in pipelines" :key="pipeline.id" class="grid min-w-0 gap-3 border-t border-border pt-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <component :is="isFlat ? 'h4' : 'h3'" class="min-w-0 wrap-anywhere text-sm font-semibold">

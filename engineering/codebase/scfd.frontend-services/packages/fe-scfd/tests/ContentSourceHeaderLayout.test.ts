@@ -48,6 +48,7 @@ function mountHeader({
     publisherOf: () => group,
     overviews: ref(overviews),
     pipelines: ref(pipelines),
+    pipelineState: ref('ready'),
     runs: ref([]),
     capabilities: ref({}),
     client: ref(undefined),

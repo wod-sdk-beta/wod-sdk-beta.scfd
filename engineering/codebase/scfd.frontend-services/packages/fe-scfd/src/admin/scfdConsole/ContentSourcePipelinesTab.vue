@@ -4,6 +4,9 @@ import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { type ModelProcessingModeType, type ContentSourceOverviewModel, PlatformInstanceType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { inStageOrder } from './PipelineActivity';
 import { useScfdConsole } from './ScfdConsole';
 import { usePipelineStages } from './UsePipelineStages';
@@ -41,9 +44,15 @@ const pipelineId = computed(() =>
       ? session.focusedPipelineId.value
       : (sections.value[0]?.pipelineId ?? ''),
 );
-const { client, stages, loading, error, refresh } = usePipelineStages(pipelineId);
+const { client, stages, state, isRefreshing, refresh } = usePipelineStages(pipelineId);
 /** The stage cards in stage order (PPC, PFC, PCP), three across when the tab is wide enough. */
 const orderedStages = computed(() => inStageOrder(stages.value));
+
+function stageUpdated() {
+  void refresh();
+  // Settings writes a pipeline's schedules back whole, the stages' too, so the pool reads the change as well.
+  void session.refresh();
+}
 </script>
 
 <template>
@@ -83,17 +92,21 @@ const orderedStages = computed(() => inStageOrder(stages.value));
           @update:model-value="session.focusedPipelineId.value = $event"
         />
       </div>
-      <p v-if="error" class="text-sm text-destructive" role="alert">Stages could not be loaded.</p>
-      <p v-else-if="loading" class="text-sm text-muted-foreground" role="status">Loading stages…</p>
-      <p v-else-if="!stages.length" class="text-sm text-muted-foreground">No stages are configured.</p>
-      <section v-else class="grid min-w-0 gap-4 @4xl:grid-cols-3" aria-label="Section pipelines">
+      <!-- A failed refresh keeps the cards, so an edit under way in one is not lost. -->
+      <ReadFailure what="The stages" :state="state" :retry="refresh" />
+      <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading stages…</p>
+      <p v-else-if="isReadKnown(state) && !stages.length" class="text-sm text-muted-foreground">
+        No stages are configured.
+      </p>
+      <section v-else-if="stages.length" class="grid min-w-0 gap-4 @4xl:grid-cols-3" aria-label="Section pipelines">
         <PipelineStageCard
           v-for="stage in orderedStages"
           :key="`${pipelineId}:${stage.type}`"
           :stage="stage"
           :pipeline-id="pipelineId"
           :unavailable-reason="unavailableReason"
-          @updated="refresh()"
+          :is-refreshing="isRefreshing"
+          @updated="stageUpdated"
         />
       </section>
     </template>

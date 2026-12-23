@@ -86,7 +86,9 @@ describe('subjects list count', () => {
     await flushPromises();
     expect(countOf(wrapper)).toContain('0 of 100 subjects');
     expect(countOf(wrapper)).toContain('Narrow the search');
-    expect(wrapper.text()).toContain('No subject matches.');
+    // The year filter reads only these 100, so an empty list is never put as "none".
+    expect(wrapper.text()).not.toContain('No subject matches.');
+    expect(wrapper.text()).toContain('None of the first 100 subjects has a run in 2024.');
   });
 
   it('shows no count when nothing was found', async () => {

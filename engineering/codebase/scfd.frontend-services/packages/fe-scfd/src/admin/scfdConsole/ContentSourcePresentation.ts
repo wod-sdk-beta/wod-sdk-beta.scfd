@@ -1,9 +1,5 @@
-import {
-  type ContentSourceOverviewModel,
-  ContentSourceOverviewState,
-  ContentSourceStatus,
-  RunStatus,
-} from '../../contracts';
+import { type ContentSourceOverviewModel, ContentSourceOverviewState, ContentSourceStatus } from '../../contracts';
+import { isActiveRun } from './ConsoleFormat';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
 
 /** The state label of a source whose package this host has not loaded. @internal */
@@ -71,8 +67,7 @@ export function contentSourceRunState(source: ContentSourceOverviewModel) {
 /** A source's last collection; an unavailable source's unfinished run gives way to its last success. */
 export function contentSourceLastCollection(source: ContentSourceOverviewModel) {
   const last = source.lastPostFollowUpCapture;
-  const unfinished = last?.status === RunStatus.Running || last?.status === RunStatus.Queued;
-  return source.isAvailable || !unfinished ? last : source.lastSuccessfulPostFollowUpCapture;
+  return source.isAvailable || !last || !isActiveRun(last) ? last : source.lastSuccessfulPostFollowUpCapture;
 }
 
 /** Names a source's state: unavailability first, then enablement, then what it is doing. */

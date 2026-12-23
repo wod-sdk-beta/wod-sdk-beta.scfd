@@ -5,6 +5,8 @@ import { ConsoleIconKey } from './ConsoleIconKey';
 /** One place in the sidebar; its label matches its route's title. */
 export interface ConsoleDestination {
   readonly label: string;
+  /** A shorter label for the phone's bottom bar, where the full one would be cut. */
+  readonly phoneLabel?: string;
   /** The route the destination opens, by its id. */
   readonly route: RouteName;
   readonly icon: ConsoleIconName;
@@ -52,7 +54,13 @@ export const ConsoleSections: readonly ConsoleSection[] = [
   {
     label: 'Collect',
     destinations: [
-      { label: 'Content sources', route: RouteName.Sources, icon: ConsoleIconKey.Sources, within: ContentSourceRoutes },
+      {
+        label: 'Content sources',
+        phoneLabel: 'Sources',
+        route: RouteName.Sources,
+        icon: ConsoleIconKey.Sources,
+        within: ContentSourceRoutes,
+      },
       { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
       { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
       { label: 'Subjects', route: RouteName.Subjects, icon: ConsoleIconKey.Subjects, within: [RouteName.Subject] },

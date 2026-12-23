@@ -5,7 +5,9 @@ import { createDemoScfdClient } from '../../integration/demo/CreateDemoScfdClien
 export function useDemoConsole() {
   const demo = import.meta.env.MODE === 'demo';
   const session = ref(0);
-  const client = shallowRef(import.meta.env.MODE === 'demo' ? createDemoScfdClient() : undefined);
+  /** `?fail=pipelines,runs` opens the demo with those reads failing; Reset demo ends it. */
+  const failing = new URLSearchParams(window.location.search).get('fail')?.split(',') ?? [];
+  const client = shallowRef(import.meta.env.MODE === 'demo' ? createDemoScfdClient(failing) : undefined);
   function reset() {
     if (import.meta.env.MODE !== 'demo') return;
     client.value = createDemoScfdClient();

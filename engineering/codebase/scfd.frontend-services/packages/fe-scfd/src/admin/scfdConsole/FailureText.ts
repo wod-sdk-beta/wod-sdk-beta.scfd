@@ -1,7 +1,9 @@
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { ApiFailureExtensions } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureExtensions, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { HttpStatus } from './HttpStatus';
 
-/** The server's own reason for a failure when it sent one, else the generic text. */
+/** Why a request failed: what to do about a refused session, else the server's own reason, else the generic text. */
 export function failureText(failure: ApiFailure): string {
-  return ApiFailureExtensions.reason(failure);
+  return failure.status === HttpStatus.Unauthorized
+    ? 'Sign in or reconnect to continue.'
+    : ApiFailureExtensions.reason(failure);
 }

@@ -109,6 +109,14 @@ describe('posts rows', () => {
     ]);
   });
 
+  it.each(['rows', 'cards'] as const)('says when a post was removed from its source, on %s', async (view) => {
+    const goneAt = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+    const wrapper = await mountTab(view, [post('gone', { status: 'gone', goneAt }), post('live')]);
+    expect(wrapper.findAll(`time[datetime="${goneAt}"]`)).toHaveLength(1);
+    const said = view === 'rows' ? wrapper.text() : wrapper.get('[data-post-age="removed"]').attributes('aria-label');
+    expect(said).toMatch(/removed\s*3 hours ago/i);
+  });
+
   it('marks a post with no publication time and still gives its collection', async () => {
     const wrapper = await mountTab('rows', [post('one')]);
     const dates = wrapper.get('[role="rowgroup"] > [role="row"]').findAll('[role="cell"]')[3]!;

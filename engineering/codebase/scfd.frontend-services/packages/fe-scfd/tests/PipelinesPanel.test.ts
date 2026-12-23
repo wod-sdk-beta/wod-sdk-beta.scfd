@@ -219,9 +219,9 @@ describe('run history reads', () => {
   it('offers a retry of that section when its history could not be read', async () => {
     const { wrapper, retryRuns } = show([pipelineOf('p1', { name: 'Fashion' })], [], { p1: 'unavailable' });
     const row = rowOf(wrapper, 'p1');
-    expect(row.text()).toContain('Runs could not be read');
+    expect(row.text()).toContain('The runs of Fashion could not be loaded.');
     expect(row.text()).not.toContain('No runs yet');
-    await row.get('button[aria-label="Retry the runs of Fashion"]').trigger('click');
+    await row.get('button[aria-label="Retry: The runs of Fashion"]').trigger('click');
     await flushPromises();
     expect(retryRuns).toHaveBeenCalledWith(['p1']);
   });

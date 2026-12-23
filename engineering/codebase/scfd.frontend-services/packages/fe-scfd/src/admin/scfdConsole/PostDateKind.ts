@@ -6,6 +6,8 @@ export const PostDateKind = {
   Collected: 'collected',
   /** Refers to the date the post was last updated. */
   Updated: 'updated',
+  /** Refers to the date the post went gone at its source. */
+  Removed: 'removed',
   /** Refers to the date a listing becomes available. */
   Available: 'available',
 } as const;

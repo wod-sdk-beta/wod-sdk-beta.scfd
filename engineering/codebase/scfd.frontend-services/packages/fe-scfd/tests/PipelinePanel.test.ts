@@ -196,7 +196,7 @@ describe('run history', () => {
     const { wrapper, fetch } = await show({ tab: 'logs' }, { runsFail: () => failing });
     await vi.waitFor(() => expect(wrapper.find('[data-runs-failed]').exists()).toBe(true));
     const history = wrapper.get('[aria-label="Run history"]');
-    expect(history.text()).toContain('Runs could not be read.');
+    expect(history.text()).toContain('The runs could not be loaded.');
     expect(history.text()).not.toContain('No matching runs.');
     expect(wrapper.get('[aria-label="Run monitor"]').text()).not.toContain('No runs yet.');
 

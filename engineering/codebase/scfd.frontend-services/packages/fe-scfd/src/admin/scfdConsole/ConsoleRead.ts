@@ -1,0 +1,112 @@
+import { ref, shallowRef, type Ref, type ShallowRef } from 'vue';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { ReadState } from './ReadState';
+
+/** How long a read may take before it fails as timed out (milliseconds). @internal */
+const ReadTimeoutMs = 15_000;
+
+/** The signal a read takes: cancelled with `signal`, or timed out, so a hung read always ends. */
+export function timed(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(ReadTimeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** Whether a read has a value to show: its latest, or the last good one. */
+export function isReadKnown(state: ReadState): boolean {
+  return state === ReadState.Ready || state === ReadState.Stale;
+}
+
+/** The state after a failed read: a value already loaded stays on screen as stale. */
+export function stateAfterFailure(previous: ReadState): ReadState {
+  return isReadKnown(previous) ? ReadState.Stale : ReadState.Unavailable;
+}
+
+/** The state of a view that needs several reads: failed or loading while any of them is. */
+export function combinedState(states: readonly ReadState[]): ReadState {
+  const worstFirst = [ReadState.Unavailable, ReadState.Loading, ReadState.Stale];
+  return worstFirst.find((state) => states.includes(state)) ?? ReadState.Ready;
+}
+
+/** Runs one request of the embedding app's client; a client that throws counts as a failed read. */
+export async function settle<T>(read: () => Promise<Result<T, ApiFailure>>): Promise<Result<T, ApiFailure>> {
+  try {
+    return await read();
+  } catch {
+    return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+  }
+}
+
+/** A read the console keeps on screen: its last good value, and how far the latest read got. */
+export interface ReadSlot<T> {
+  readonly data: ShallowRef<T>;
+  readonly state: Ref<ReadState>;
+  /** Runs a read and keeps its answer, unless `signal` was cancelled meanwhile. */
+  land(signal: AbortSignal, read: () => Promise<Result<T, ApiFailure>>): Promise<Result<T, ApiFailure>>;
+  /** Forgets the value, as before the first read. */
+  reset(): void;
+}
+
+export function createReadSlot<T>(empty: T): ReadSlot<T> {
+  const data = shallowRef(empty) as ShallowRef<T>;
+  const state = ref<ReadState>(ReadState.Loading);
+  return {
+    data,
+    state,
+    async land(signal, read) {
+      const result = await settle(read);
+      if (signal.aborted) return result;
+      if (result.ok) data.value = result.value;
+      state.value = result.ok ? ReadState.Ready : stateAfterFailure(state.value);
+      return result;
+    },
+    reset() {
+      data.value = empty;
+      state.value = ReadState.Loading;
+    },
+  };
+}
+
+/** Runs one read at a time, so an answer from before a change can never land after it. */
+export interface LatestRead {
+  readonly isReading: boolean;
+  /** Reads afresh, cancelling the read under way; a caller of the cancelled read waits for this one. */
+  start(): Promise<void>;
+  /** Waits for the read under way, or starts one. */
+  join(): Promise<void>;
+  cancel(): void;
+}
+
+export function createLatestRead(read: (signal: AbortSignal) => Promise<void>): LatestRead {
+  let controller: AbortController | undefined;
+  let current: Promise<void> | undefined;
+
+  async function run(own: AbortController) {
+    try {
+      await read(own.signal);
+    } finally {
+      if (controller === own) current = undefined;
+    }
+    await current;
+  }
+
+  function start() {
+    controller?.abort();
+    controller = new AbortController();
+    current = run(controller);
+    return current;
+  }
+
+  return {
+    get isReading() {
+      return current !== undefined;
+    },
+    start,
+    join: () => current ?? start(),
+    cancel() {
+      controller?.abort();
+      controller = undefined;
+      current = undefined;
+    },
+  };
+}

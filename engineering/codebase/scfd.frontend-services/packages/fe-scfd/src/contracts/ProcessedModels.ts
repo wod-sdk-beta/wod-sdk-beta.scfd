@@ -163,6 +163,8 @@ export interface ContentSourceProcessedPostModel {
   readonly type?: PostType;
   /** The post's rolled-up existence state, such as `live`. */
   readonly status: PostStatus;
+  /** When the post went gone at its source; omitted while it is live. */
+  readonly goneAt?: string;
   /** When the post itself was published at its source; omitted when its reader cannot tell. */
   readonly postedAt?: string;
   /** The locale of the source's post link, or the post's extracted language. */

@@ -11,6 +11,8 @@ import { CatalogKinds, catalogMatches } from './AvailableContentSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 import { plural, ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
 import { CatalogContentSourceState } from '../../contracts';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 
@@ -32,15 +34,13 @@ const sections = computed(() =>
   })).filter((section) => section.entries.length > 0),
 );
 /** The count waits while the catalog first loads, and after a failed read with nothing to show. */
-const counting = computed(
-  () => catalogState.value === ReadState.Loading || catalogState.value === ReadState.Unavailable,
-);
+const counting = computed(() => !isReadKnown(catalogState.value));
 
 const refreshing = ref(false);
 async function refresh() {
   refreshing.value = true;
   try {
-    await session.loadCatalog();
+    await session.refreshCatalog();
   } finally {
     refreshing.value = false;
   }
@@ -63,7 +63,7 @@ onMounted(() => void session.loadCatalog());
           <SearchInput
             v-model="search"
             :shape="SearchInputShape.Pill"
-            :placeholder="`Search ${available.length} sources`"
+            :placeholder="counting ? 'Search sources' : `Search ${available.length} sources`"
             v-bind="{ 'aria-label': 'Search available sources' }"
             is-clearable
           />
@@ -98,32 +98,20 @@ onMounted(() => void session.loadCatalog());
         </div>
       </div>
 
+      <ReadFailure what="The available sources" :state="catalogState" :retry="session.refreshCatalog" />
       <p v-if="catalogState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
         Loading available sources…
       </p>
       <div
-        v-else-if="catalogState === ReadState.Unavailable"
-        class="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
-        role="status"
+        v-else-if="isReadKnown(catalogState) && !available.length"
+        class="rounded-2xl border border-border bg-card p-2"
       >
-        <p>Could not load the available sources.</p>
-        <Button :variant="ButtonVariant.Outline" @click="session.loadCatalog">Retry</Button>
-      </div>
-      <div v-else-if="!available.length" class="rounded-2xl border border-border bg-card p-2">
         <EmptyState
           title="Every registered source is turned on."
           description="A source a later release registers shows up here, off until you turn it on."
         />
       </div>
-      <template v-else>
-        <div
-          v-if="catalogState === ReadState.Stale"
-          class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-          role="status"
-        >
-          <p>Showing the last list. The latest refresh failed.</p>
-          <Button :variant="ButtonVariant.Outline" @click="session.loadCatalog">Retry</Button>
-        </div>
+      <template v-else-if="isReadKnown(catalogState)">
         <EmptyState v-if="!matching.length" title="No source matches" description="Try another search.">
           <template #actions>
             <Button :variant="ButtonVariant.Outline" @click="search = ''">Clear search</Button>

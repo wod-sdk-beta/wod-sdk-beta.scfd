@@ -196,8 +196,14 @@ function calendarWords(schedule: ScheduleModel) {
 
 export function scheduleWords(schedule?: ScheduleModel) {
   if (!schedule || schedule.modeType === ScheduleModeType.Manual) return 'On demand';
+  const longest =
+    schedule.modeType === ScheduleModeType.Adaptive && schedule.maxEvery
+      ? ` to ${intervalWords(schedule.maxEvery)}`
+      : '';
   const cadence =
-    schedule.modeType === ScheduleModeType.Cron ? calendarWords(schedule) : `Every ${intervalWords(schedule.every)}`;
+    schedule.modeType === ScheduleModeType.Cron
+      ? calendarWords(schedule)
+      : `Every ${intervalWords(schedule.every)}${longest}`;
   return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.isEnabled ? '' : 'Off']
     .filter(Boolean)
     .join(' · ');

@@ -294,6 +294,9 @@ function sectionOf(post: ContentSourcePostModel) {
                 <InertPill v-if="post.status === PostStatus.Gone" :variant="InertPillVariant.Outline" class="mt-1">
                   <template #leading><PillIcon :name="Glyph.Deleted" /></template>
                   removed
+                  <time v-if="post.goneAt" :datetime="post.goneAt" :title="dateTimeOf(post.goneAt)">
+                    {{ agoOf(post.goneAt) }}
+                  </time>
                 </InertPill>
               </span>
               <span role="cell">
@@ -379,6 +382,7 @@ function sectionOf(post: ContentSourcePostModel) {
                 :posted-at="post.postedAt"
                 :collected-at="post.firstSeenAt"
                 :last-updated-at="post.lastUpdatedAt"
+                :removed-at="post.goneAt"
                 :listing="post.listing"
                 :variant="InertPillVariant.Frost"
               />

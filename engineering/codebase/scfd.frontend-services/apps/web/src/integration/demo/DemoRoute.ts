@@ -60,6 +60,8 @@ export const DemoSegment = {
   Posts: 'posts',
   /** Refers to the processed segment. */
   Processed: 'processed',
+  /** Refers to the processing segment. */
+  Processing: 'processing',
   /** Refers to the query segment. */
   Query: 'query',
   /** Refers to the reading segment. */

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
+import { timed } from './ConsoleRead';
 import { failureText } from './FailureText';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 import ToggleTileGrid from './ToggleTileGrid.vue';
-import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 
 /** Configures the sizes the media worker generates for new post photos and posters; a failed load offers **Retry**. */
@@ -22,10 +25,7 @@ const presets: readonly { name: ContentSourceImagePreset; label: string }[] = [
 const policy = shallowRef<ContentSourceImagePolicy>();
 const selection = ref<ContentSourceImagePreset[]>([]);
 const failure = ref('');
-/** Whether `failure` is the policy failing to load, which a retry can answer. */
-const loadFailed = ref(false);
-/** Counts the loads asked for, so **Retry** runs the load again. */
-const attempt = ref(0);
+const loadState = ref<ReadState>(ReadState.Loading);
 const status = ref('');
 const saving = ref(false);
 const canEdit = computed(() => session.canOperate.value && session.can('tenants:manage'));
@@ -48,36 +48,29 @@ function setPreset(value: string, on: boolean) {
     .map(({ name }) => name)
     .filter((name) => (name === value ? on : selection.value.includes(name)));
 }
-function retry() {
-  attempt.value += 1;
+async function load() {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  policy.value = undefined;
+  failure.value = '';
+  loadState.value = ReadState.Loading;
+  status.value = '';
+  saving.value = false;
+  const api = session.client.value;
+  if (!canEdit.value || !api) return;
+  if (!api.getContentSourceImagePolicy) {
+    loadState.value = ReadState.Missing;
+    return;
+  }
+  const result = await api.getContentSourceImagePolicy(timed(controller.signal));
+  if (controller.signal.aborted) return;
+  loadState.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
+  if (result.ok) apply(result.value);
+  else failure.value = failureText(result.failure);
 }
-
-watch(
-  [session.client, canEdit, attempt],
-  async ([api, allowed], _before, onCleanup) => {
-    const controller = new AbortController();
-    request = controller;
-    onCleanup(() => controller.abort());
-    policy.value = undefined;
-    failure.value = '';
-    loadFailed.value = false;
-    status.value = '';
-    saving.value = false;
-    if (!allowed || !api) return;
-    if (!api.getContentSourceImagePolicy) {
-      failure.value = 'This connection does not expose the media policy.';
-      return;
-    }
-    const result = await api.getContentSourceImagePolicy(controller.signal);
-    if (controller.signal.aborted) return;
-    if (result.ok) apply(result.value);
-    else {
-      failure.value = failureText(result.failure) || 'The media policy could not be loaded.';
-      loadFailed.value = true;
-    }
-  },
-  { immediate: true },
-);
+watch([session.client, canEdit], load, { immediate: true });
+onScopeDispose(() => request?.abort());
 
 async function save() {
   const api = session.client.value;
@@ -125,10 +118,13 @@ async function save() {
         <p v-if="status" role="status" class="text-sm text-muted-foreground">{{ status }}</p>
       </div>
     </form>
-    <p v-else-if="!failure" role="status" class="text-sm text-muted-foreground">Loading media policy…</p>
-    <div v-if="failure" class="mt-3 flex flex-wrap items-center gap-3">
-      <p role="alert" class="text-sm text-destructive">{{ failure }}</p>
-      <Button v-if="loadFailed" :variant="ButtonVariant.Outline" :size="Size.Sm" @click="retry">Retry</Button>
-    </div>
+    <p v-else-if="loadState === ReadState.Loading" role="status" class="text-sm text-muted-foreground">
+      Loading media policy…
+    </p>
+    <p v-else-if="loadState === ReadState.Missing" role="status" class="text-sm text-muted-foreground">
+      This connection does not expose the media policy.
+    </p>
+    <ReadFailure v-else what="The media policy" :state="loadState" :reason="failure" :retry="load" />
+    <p v-if="policy && failure" role="alert" class="mt-3 text-sm text-destructive">{{ failure }}</p>
   </Card>
 </template>

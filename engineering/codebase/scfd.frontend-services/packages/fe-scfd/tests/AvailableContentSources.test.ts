@@ -436,13 +436,16 @@ describe('Available sources', () => {
       panels: () => h(AvailableContentSources),
     });
     await flushPromises();
-    expect(wrapper.text()).toContain('Could not load the available sources.');
+    expect(wrapper.text()).toContain('The available sources could not be loaded.');
     expect(wrapper.text()).not.toContain('Every registered source is turned on.');
+    const search = wrapper.get('input[aria-label="Search available sources"]');
+    expect(search.attributes('placeholder')).toBe('Search sources');
 
     delete api.failRead;
     await button(wrapper, 'Retry')!.trigger('click');
     await flushPromises();
-    expect(wrapper.text()).not.toContain('Could not load');
+    expect(wrapper.text()).not.toContain('could not be loaded');
+    expect(search.attributes('placeholder')).toBe('Search 3 sources');
     expect(wrapper.findAll('article')).toHaveLength(3);
   });
 

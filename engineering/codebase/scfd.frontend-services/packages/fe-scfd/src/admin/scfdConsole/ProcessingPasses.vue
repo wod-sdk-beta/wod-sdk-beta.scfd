@@ -1,34 +1,37 @@
 <script setup lang="ts">
-import { onScopeDispose, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, watch } from 'vue';
 import type { PostProcessingModel, ProcessedPassModel } from '../../contracts';
 import CaptureProcessingRow from './CaptureProcessingRow.vue';
+import { createLatestRead, createReadSlot } from './ConsoleRead';
 import ProcessingPassRow from './ProcessingPassRow.vue';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 
 /** Every pass that processed the post in one row shape: the AI passes, then the capture processors that read it. */
 defineOptions({ name: 'ProcessingPasses' });
 const props = defineProps<{ contentSourceId: string; postId: string; passes: readonly ProcessedPassModel[] }>();
 const session = useScfdConsole();
-const processors = shallowRef<readonly PostProcessingModel[]>([]);
-let read: AbortController | undefined;
-
-async function load() {
-  read?.abort();
-  processors.value = [];
-  if (!session.canReadPostProcessing?.value) return;
-  const controller = new AbortController();
-  read = controller;
-  const result = await session.readPostProcessing(props.contentSourceId, props.postId, controller.signal);
-  if (controller.signal.aborted || !result.ok) return;
-  processors.value = result.value.filter((item) => item.contentSourceId === props.contentSourceId);
-}
-watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
-onScopeDispose(() => read?.abort());
+const { data, state, land, reset } = createReadSlot<readonly PostProcessingModel[]>([]);
+const processors = computed(() => data.value.filter((item) => item.contentSourceId === props.contentSourceId));
+const read = createLatestRead(async (signal) => {
+  if (session.canReadPostProcessing?.value)
+    await land(signal, () => session.readPostProcessing(props.contentSourceId, props.postId, signal));
+});
+watch(
+  () => [props.contentSourceId, props.postId],
+  () => {
+    reset();
+    void read.start();
+  },
+  { immediate: true },
+);
+onScopeDispose(read.cancel);
 </script>
 
 <template>
   <section
-    v-if="props.passes.length || processors.length"
+    v-if="props.passes.length || processors.length || state === ReadState.Unavailable"
     aria-label="Processing passes"
     class="min-w-0 rounded-2xl border border-border bg-card p-5"
   >
@@ -42,5 +45,6 @@ onScopeDispose(() => read?.abort());
         :result="result"
       />
     </ul>
+    <ReadFailure what="The capture processors" :state="state" :retry="read.start" class="mt-3" />
   </section>
 </template>

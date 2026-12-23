@@ -26,9 +26,10 @@ import { placeText } from './ProcessedWords';
 import { dateOf } from './ContentSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
-import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { HttpStatus } from './HttpStatus';
@@ -46,7 +47,6 @@ const posts = shallowRef<readonly SubjectPostModel[]>([]);
 const next = ref<string>();
 const state = ref<ReadState>(ReadState.Loading);
 const postsFailed = ref(false);
-const retrying = ref(false);
 const appending = ref(false);
 const moreFailed = ref(false);
 let read: AbortController | undefined;
@@ -102,10 +102,8 @@ async function load() {
 /** Reads the first page of posts again after it failed; the subject itself is already shown. */
 async function retryPosts() {
   const controller = read;
-  if (!controller || retrying.value) return;
-  retrying.value = true;
+  if (!controller) return;
   const page = await session.readSubjectPosts(props.subjectId, { limit: PostsPage }, controller.signal);
-  retrying.value = false;
   if (controller.signal.aborted || !page.ok) return;
   postsFailed.value = false;
   posts.value = page.value.data;
@@ -116,7 +114,6 @@ async function more() {
   if (!next.value || appending.value) return;
   const controller = read ?? new AbortController();
   appending.value = true;
-  moreFailed.value = false;
   const page = await session.readSubjectPosts(
     props.subjectId,
     { limit: PostsPage, cursor: next.value },
@@ -124,10 +121,8 @@ async function more() {
   );
   appending.value = false;
   if (controller.signal.aborted) return;
-  if (!page.ok) {
-    moreFailed.value = true;
-    return;
-  }
+  moreFailed.value = !page.ok;
+  if (!page.ok) return;
   posts.value = [...posts.value, ...page.value.data];
   next.value = page.value.hasMore ? page.value.next : undefined;
 }
@@ -210,16 +205,14 @@ function postPlace(post: SubjectPostModel) {
 
       <div class="@container/main min-w-0 @5xl:col-start-1 @5xl:row-start-1">
         <div class="grid items-start gap-5 @2xl/main:grid-cols-2">
-          <div
+          <ReadFailure
             v-if="postsFailed"
-            class="col-span-full flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
+            what="This subject’s posts"
+            :state="ReadState.Unavailable"
+            :retry="retryPosts"
+            class="col-span-full"
             v-bind="{ 'data-posts-failed': '' }"
-          >
-            <span role="status">Could not load this subject's posts.</span>
-            <Button :variant="ButtonVariant.Outline" :size="Size.Sm" :is-disabled="retrying" @click="retryPosts">
-              Retry
-            </Button>
-          </div>
+          />
           <section v-for="row in years" :key="row.year" class="min-w-0" :aria-label="String(row.year)">
             <Card :padding="Padding.Xl" class="grid gap-3">
               <h2 class="flex items-baseline gap-2 text-lg font-semibold">
@@ -277,14 +270,13 @@ function postPlace(post: SubjectPostModel) {
             </Card>
           </section>
           <div v-if="next" class="col-span-full flex flex-wrap items-center gap-3">
-            <template v-if="moreFailed">
-              <span class="text-sm text-muted-foreground" role="status" v-bind="{ 'data-more-failed': '' }">
-                Could not load more posts.
-              </span>
-              <Button :variant="ButtonVariant.Outline" :is-disabled="appending" @click="more">
-                {{ appending ? 'Loading…' : 'Retry' }}
-              </Button>
-            </template>
+            <ReadFailure
+              v-if="moreFailed"
+              what="More posts"
+              :state="ReadState.Unavailable"
+              :retry="more"
+              v-bind="{ 'data-more-failed': '' }"
+            />
             <Button v-else :variant="ButtonVariant.Outline" :is-disabled="appending" @click="more">
               {{ appending ? 'Loading…' : 'Show more posts' }}
             </Button>
@@ -296,10 +288,7 @@ function postPlace(post: SubjectPostModel) {
   <p v-else-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
     Loading the subject…
   </p>
-  <Card v-else-if="state === ReadState.Unavailable" :padding="Padding.Lg" v-bind="{ role: 'status' }">
-    <p class="mb-3 text-sm">Could not load this subject.</p>
-    <Button :variant="ButtonVariant.Outline" @click="load">Retry</Button>
-  </Card>
+  <ReadFailure v-else-if="state === ReadState.Unavailable" what="This subject" :state="state" :retry="load" />
   <Card v-else :padding="Padding.Sm">
     <EmptyState title="Subject not found" description="This subject is not in the workspace you have open.">
       <template #actions>

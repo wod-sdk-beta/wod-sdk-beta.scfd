@@ -34,6 +34,8 @@ const pipeline = { id: 'p1', contentSourceId: 'afisha' } as PipelineModel;
 const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): SubscriptionModel => ({
   id,
   tenantId: 't1',
+  type: fields.pipelineId ? 'channel' : 'tag',
+  rules: [],
   modeType: 'pull',
   status: 'active',
   context: {},
@@ -43,18 +45,23 @@ const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): Subscri
 
 function show(
   subscriptions: readonly SubscriptionModel[],
-  { loaded = true, tenants = [tenant], tenantState = 'ready' } = {},
+  {
+    tenants = [tenant],
+    tenantState = 'ready',
+    subscriptionState = 'ready',
+    pipelineState = 'ready',
+    section = '',
+  } = {},
 ) {
-  const pipelines = [pipeline];
+  const pipelines = pipelineState === 'ready' ? [pipeline] : [];
   session = {
-    loaded: shallowRef(loaded),
     tenants: shallowRef(tenants),
     tenantState: shallowRef(tenantState),
     refresh: vi.fn(),
     subscriptions: shallowRef(subscriptions),
-    subscriptionState: shallowRef('ready'),
-    retrySubscriptions: vi.fn(),
+    subscriptionState: shallowRef(subscriptionState),
     pipelines: shallowRef(pipelines),
+    pipelineState: shallowRef(pipelineState),
     pending: shallowRef(false),
     can: () => false,
     registerTenant: vi.fn(),
@@ -63,7 +70,10 @@ function show(
     sectionLabel: () => 'Events',
     pipelineOf: (id: string) => pipelines.find((row) => row.id === id),
   } as unknown as ScfdConsole;
-  const wrapper = mount(SubscribersPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
+  const wrapper = mount(SubscribersPanel, {
+    props: section ? { section } : {},
+    global: { stubs: { ConsoleLink: LinkStub } },
+  });
   wrappers.push(wrapper);
   return wrapper;
 }
@@ -80,15 +90,17 @@ describe('subscriptions', () => {
   it('reads tag and keyword subscriptions as what they follow, never as removed sources', () => {
     const rows = rowsOf(
       show([
-        subscriptionOf('tag', { filterKey: 'tag:fashion', schema: 'wod.event.v1' }),
-        subscriptionOf('keyword', { filterKey: 'keyword:visa' }),
-        subscriptionOf('selection', { schema: 'wod.event.v1' }),
+        subscriptionOf('tag', { type: 'tag', rules: ['fashion', 'music'], schema: 'wod.event.v1' }),
+        subscriptionOf('keyword', { type: 'keyword', rules: ['visa'] }),
+        subscriptionOf('selection', { type: 'selector', schema: 'wod.event.v1' }),
+        subscriptionOf('named', { type: 'selector', name: 'Autumn fairs' }),
       ]),
     );
     expect(rows.map((row) => row.get('[data-selection]').text())).toEqual([
-      'Tag · fashion',
+      'Tag · fashion, music',
       'Keyword · visa',
       'A selection of posts',
+      'Selector · Autumn fairs',
     ]);
     expect(rows[2]!.get('[data-selection]').attributes('title')).toBe('wod.event.v1');
     for (const row of rows) {
@@ -97,22 +109,47 @@ describe('subscriptions', () => {
     }
   });
 
+  it('names the filter that narrows a section subscription', () => {
+    const [row] = rowsOf(show([subscriptionOf('s1', { pipelineId: 'p1', filterKey: 'tag:music' })]));
+    expect(row!.text()).toContain('pulls its posts · only tag music · since');
+  });
+
   it('keeps the removed-source words for a section the workspace no longer holds', () => {
     const [row] = rowsOf(show([subscriptionOf('s1', { pipelineId: 'gone' })]));
     expect(row!.text()).toContain('A source no longer in this workspace');
     expect(row!.find('[data-selection]').exists()).toBe(false);
   });
+
+  it('never calls a section removed when the sections could not be read', () => {
+    const wrapper = show([subscriptionOf('s1', { pipelineId: 'p1' })], { pipelineState: 'unavailable' });
+    expect(rowsOf(wrapper)[0]!.text()).toContain('Its section could not be loaded');
+    expect(wrapper.text()).not.toContain('no longer in this workspace');
+    expect(wrapper.text()).toContain('The sections could not be loaded.');
+  });
+});
+
+describe('subscribers of one section', () => {
+  it('says the reads failed, never that no one follows the section or that it is gone', () => {
+    const wrapper = show([], { section: 'p1', subscriptionState: 'unavailable', pipelineState: 'unavailable' });
+    expect(wrapper.text()).toContain('The section could not be loaded.');
+    expect(wrapper.get('[data-subscribers-failed]').text()).toContain('The subscribers could not be loaded.');
+    expect(wrapper.get('[data-subscriptions-failed]').text()).toContain('The subscriptions could not be loaded.');
+    expect(wrapper.text()).not.toContain('No subscribers follow this section.');
+    expect(wrapper.text()).not.toContain('No active subscriptions to this section.');
+    expect(wrapper.text()).not.toContain('This section is unavailable in the open workspace.');
+  });
 });
 
 describe('subscribers page while loading', () => {
   it('says the lists are loading until the first read lands, then that they are empty', async () => {
-    const wrapper = show([], { loaded: false, tenants: [] });
+    const wrapper = show([], { tenants: [], tenantState: 'loading', subscriptionState: 'loading' });
     expect(wrapper.text()).toContain('Loading subscribers…');
     expect(wrapper.text()).toContain('Loading subscriptions…');
     expect(wrapper.text()).not.toContain('No subscribers yet.');
     expect(wrapper.text()).not.toContain('No subscriptions in this workspace.');
 
-    (session.loaded as unknown as { value: boolean }).value = true;
+    for (const state of [session.tenantState, session.subscriptionState])
+      (state as unknown as { value: string }).value = 'ready';
     await flushPromises();
     expect(wrapper.text()).not.toContain('Loading');
     expect(wrapper.text()).toContain('No subscribers yet.');
@@ -129,7 +166,7 @@ describe('subscribers page while loading', () => {
   });
 
   it('shows what it already holds while the rest loads', () => {
-    const wrapper = show([], { loaded: false });
+    const wrapper = show([], { subscriptionState: 'loading' });
     expect(wrapper.get('[aria-label="Subscribers"]').text()).toContain('Events');
     expect(wrapper.text()).toContain('Loading subscriptions…');
   });

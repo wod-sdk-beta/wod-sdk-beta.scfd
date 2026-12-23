@@ -478,7 +478,7 @@ describe('processed post page', () => {
     });
     wrappers.push(wrapper);
     await flushPromises();
-    expect(wrapper.text()).toContain('Could not read this processed post');
+    expect(wrapper.text()).toContain('This processed post could not be loaded.');
     const post = wrapper.findAll('a[data-to]').find((link) => link.text() === 'Open the post')!;
     expect(JSON.parse(post.attributes('data-to')!)).toMatchObject({ tab: 'posts', post: 'runway' });
     await wrapper

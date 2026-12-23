@@ -57,7 +57,9 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
       return {
         name: contentSourceTabRoute(place.tab),
         params: { id: place.id },
-        ...(place.tab === ContentSourceTab.Runs && place.day ? { query: { day: place.day } } : {}),
+        ...(place.tab === ContentSourceTab.Runs
+          ? { query: { ...(place.day ? { day: place.day } : {}), ...(place.filter ? { filter: place.filter } : {}) } }
+          : {}),
       };
     case PlaceKind.Pipeline:
       return {

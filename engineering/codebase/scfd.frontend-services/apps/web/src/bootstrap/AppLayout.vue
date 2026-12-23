@@ -134,8 +134,8 @@ const crumbs = computed<TrailItem[]>(() => {
         ? { label: 'Source', href: contentSourceHref }
         : { label: 'Source' },
     ...(tab ? [isPost || isProcessedPost ? { label: tab, href: tabHref } : { label: tab }] : []),
-    ...(isPost ? [{ label: 'Post' }] : []),
-    ...(isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
+    // The post's own title once its page has read it (`pageTitle`); 'Post' while it loads.
+    ...(isPost || isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
   ];
 });
 /** The phone bar's short trail, by `phoneTrailOf`. */

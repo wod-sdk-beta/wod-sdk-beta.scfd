@@ -8,6 +8,8 @@ export const PostTimestampKey = {
   LastCaptured: 'lastCaptured',
   /** Refers to when the post was last checked. */
   LastChecked: 'lastChecked',
+  /** Refers to when the post went gone at its source. */
+  Removed: 'removed',
 } as const;
 
 export type PostTimestampKey = (typeof PostTimestampKey)[keyof typeof PostTimestampKey];

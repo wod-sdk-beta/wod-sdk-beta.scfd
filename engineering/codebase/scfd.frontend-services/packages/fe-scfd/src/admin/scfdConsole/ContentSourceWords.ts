@@ -4,8 +4,6 @@ import {
   type RunModel,
   type ContentSourceAttentionModel,
   type ContentSourcePostFollowUpCaptureModel,
-  type ContentSourcePostFollowUpCaptureStatus,
-  ContentSourceOverviewState,
   RunStatus,
   ContentSourceReadMethod,
   PlatformInstanceType,
@@ -28,6 +26,7 @@ import {
 } from './TimeUnits';
 
 import { CheckChoice } from './CheckChoice';
+import { isActiveRun } from './ConsoleFormat';
 
 /** Defines the tone of a tooltip line. */
 export const TipTone = {
@@ -46,6 +45,9 @@ const NoValue = '—';
 
 /** How a source shows a run that has just happened. @internal */
 const JustNow = 'just now';
+
+/** The age of a day-only value that names today, or a later day where the viewer's clock is behind. @internal */
+const Today = 'today';
 
 /** A day-only value: `2026-11-21`. @internal */
 const DateOnlyRegex = /^\d{4}-\d{2}-\d{2}$/;
@@ -145,15 +147,12 @@ export const ContentSourceControlLabels = {
   Off: 'off',
   SourceOff: 'source off',
   RunNow: 'run now',
-  LastCollection: 'last collection',
   LastSuccessfulCollection: 'last successful collection',
   NextScheduledRun: 'next scheduled run',
   NoCollectionYet: 'no collection yet',
   NotScheduled: 'not scheduled',
   Scheduled: 'scheduled',
   Due: 'due',
-  Queued: 'queued',
-  Running: 'running',
   StartFailed: "couldn't start",
   StopFailed: "couldn't stop",
 } as const;
@@ -176,10 +175,15 @@ export function tipText(lines: readonly TipLine[]) {
   return lines.map(({ text }) => text).join('\n');
 }
 
-/** Parses an instant, or nothing for a missing or unreadable one. @internal */
+/** Whether a value names a day and no time: `2026-11-21`. @internal */
+function isDayOnly(value?: string) {
+  return DateOnlyRegex.test(value ?? '');
+}
+
+/** Parses an instant, or nothing for an unreadable one; a day-only value is that day for every viewer. @internal */
 function instant(value?: string) {
   if (!value) return undefined;
-  const date = new Date(value);
+  const date = new Date(isDayOnly(value) ? `${value}T00:00:00` : value);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
@@ -198,6 +202,13 @@ export function contentSourcePostPlace(venue?: string, city?: string) {
   return [...new Set([venue?.trim(), city?.trim()].filter(Boolean))].join(' · ');
 }
 
+/** The whole days from a day to now; a day-only value has no time to count hours or minutes from. @internal */
+function daysSince(date: Date, now: Date) {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((midnight.getTime() - date.getTime()) / MillisecondsPerDay));
+}
+
 /** A time of day for today (`13:12`), else the day and time (`9 Nov 13:12`). */
 export function clockOf(value?: string, now = new Date()) {
   const date = instant(value);
@@ -209,7 +220,7 @@ export function clockOf(value?: string, now = new Date()) {
 export function whenOf(value?: string, now = new Date()) {
   const date = instant(value);
   if (!date) return NoValue;
-  if (sameDay(date, now)) return `today ${time.format(date)}`;
+  if (sameDay(date, now)) return `${Today} ${time.format(date)}`;
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(date, yesterday)) return `yesterday ${time.format(date)}`;
@@ -220,7 +231,7 @@ export function whenOf(value?: string, now = new Date()) {
 function endInstant(value?: string) {
   const date = instant(value);
   if (!date || !value) return undefined;
-  return DateOnlyRegex.test(value) ? new Date(date.getTime() + MillisecondsPerDay) : date;
+  return isDayOnly(value) ? new Date(date.getTime() + MillisecondsPerDay) : date;
 }
 
 /** Whether a post's event is still on: `ongoing` from its start to its end, `finished` after; no end says nothing. */
@@ -237,20 +248,24 @@ export function ageOf(value?: string, now = new Date(), compact = false) {
   const date = instant(value);
   if (!date) return NoValue;
   const minutes = Math.floor((now.getTime() - date.getTime()) / MillisecondsPerMinute);
-  if (minutes < 1) return JustNow;
-  if (minutes < MinutesPerHour) return `${minutes} min`;
   const hours = Math.floor(minutes / MinutesPerHour);
-  if (hours < HoursPerDay) return compact ? `${hours} h` : plural(hours, 'hour');
+  const days = isDayOnly(value) ? daysSince(date, now) : Math.floor(hours / HoursPerDay);
+  if (days < 1) {
+    if (isDayOnly(value)) return Today;
+    if (minutes < 1) return JustNow;
+    if (minutes < MinutesPerHour) return `${minutes} min`;
+    return compact ? `${hours} h` : plural(hours, 'hour');
+  }
   const months = differenceInMonths(date, now);
   if (months >= MonthsPerYear) return plural(Math.floor(months / MonthsPerYear), 'year');
   if (months > 0) return plural(months, 'month');
-  return plural(Math.floor(hours / HoursPerDay), 'day');
+  return plural(days, 'day');
 }
 
-/** The same count with `ago`: `5 min ago`, `3 hours ago`, `1 year ago`; `just now` stays as it is. */
+/** The same count with `ago`: `5 min ago`, `3 hours ago`, `1 year ago`; `just now` and `today` stay as they are. */
 export function agoOf(value?: string, now = new Date()) {
   const age = ageOf(value, now);
-  return age === JustNow || age === NoValue ? age : `${age} ago`;
+  return age === JustNow || age === Today || age === NoValue ? age : `${age} ago`;
 }
 
 /** When SCFD last updated its stored copy of a post, only when that came more than a minute after it first took it. */
@@ -444,37 +459,14 @@ export function reasonWords(reason?: RunReasonType, maxPages?: number) {
 /** The filter summary's words on the source lists: `12 of 40 sources`, `12 / 40` when narrow. */
 export const ContentSourceListSummaryLabels = { match: '{matched} of {total} sources' } as const;
 
-/** A source's state, as its pill reads. */
-export const StateWords: Record<ContentSourceOverviewState, string> = {
-  [ContentSourceOverviewState.Collecting]: 'collecting',
-  [ContentSourceOverviewState.Healthy]: 'healthy',
-  [ContentSourceOverviewState.NeedsAttention]: 'needs attention',
-  [ContentSourceOverviewState.Idle]: 'idle',
-};
-
 /** A run status in words. */
-export function statusWords(status: ContentSourcePostFollowUpCaptureStatus | RunModel['status']) {
-  return status === RunStatus.Running ? 'running' : codeWords(status);
-}
-
-/** What the last collection found, as one pill reads: `3 hours ago · +4 new · 23 found`. */
-export function lastPostFollowUpCaptureText(collection?: ContentSourcePostFollowUpCaptureModel, now = new Date()) {
-  if (!collection) return ContentSourceControlLabels.NoCollectionYet;
-  if (collection.status === RunStatus.Running) return 'collecting now';
-  if (collection.status === RunStatus.Queued) return 'collection queued';
-  const found = `${agoOf(collection.at, now)} · ${collection.newPosts ? `+${collection.newPosts}` : '0'} new · ${collection.found} found`;
-  return collection.status === RunStatus.Completed ? found : `${found} · ${statusWords(collection.status)}`;
+export function statusWords(status: RunStatus) {
+  return codeWords(status);
 }
 
 /** How the last collection ended when it stopped short: `partial · page limit`; nothing for a clean one. */
 export function lastPostFollowUpCaptureNote(collection?: ContentSourcePostFollowUpCaptureModel) {
-  if (
-    !collection ||
-    collection.status === RunStatus.Completed ||
-    collection.status === RunStatus.Running ||
-    collection.status === RunStatus.Queued
-  )
-    return '';
+  if (!collection || collection.status === RunStatus.Completed || isActiveRun(collection)) return '';
   const status = statusWords(collection.status);
   const reason = collection.reasonType ? codeWords(collection.reasonType) : '';
   return [status, reason.toLowerCase() === status.toLowerCase() ? '' : reason].filter(Boolean).join(' · ');
@@ -605,12 +597,9 @@ export const OverviewWords = {
   /** The accessible name of the attention rows about the whole source, which carry no heading. */
   WholeContentSource: 'Whole source',
   Checking: 'Checking what needs you…',
-  SummaryFailed: 'Could not check what needs you.',
   SummaryUnavailable: 'This server does not report what needs you.',
-  Retry: 'Retry',
   Activity: 'Activity',
   LoadingActivity: 'Loading activity…',
-  ActivityFailed: 'Could not load the activity.',
   FewerNewPosts: 'Fewer new posts',
   MoreNewPosts: 'More',
   FailedRun: 'A run failed',
@@ -620,8 +609,6 @@ export const OverviewWords = {
 export const CategoryWords = {
   Heading: 'Categories',
   Reading: 'Reading this source’s categories…',
-  Failed: 'Could not read this source’s categories.',
-  Retry: 'Retry',
   None: 'This source lists no categories.',
 } as const;
 
@@ -646,7 +633,7 @@ export function shortAgeOf(value?: string, now = new Date()) {
   const date = instant(value);
   if (!date) return NoValue;
   const minutes = Math.floor((now.getTime() - date.getTime()) / MillisecondsPerMinute);
-  return minutes < 1 ? 'just now' : spanWords(minutes, false);
+  return minutes < 1 ? JustNow : spanWords(minutes, false);
 }
 
 /** How long a run took: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both times are known. */
@@ -666,10 +653,7 @@ export function dueInWords(value?: string, now = new Date()) {
 }
 
 /** Why a run stopped, only when that says more than its status; `pageLimit` reads `page limit`. */
-export function distinctReasonWords(
-  status: ContentSourcePostFollowUpCaptureStatus | RunModel['status'],
-  reason?: RunReasonType,
-) {
+export function distinctReasonWords(status: RunStatus, reason?: RunReasonType) {
   const words = reasonWords(reason);
   return words && words.toLowerCase() !== statusWords(status).toLowerCase() ? words : undefined;
 }

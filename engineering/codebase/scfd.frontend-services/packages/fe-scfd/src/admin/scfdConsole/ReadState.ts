@@ -1,14 +1,14 @@
-/** Defines how far a loaded list has got: loading, ready, unavailable, or kept stale after a failed refresh. */
+/** Defines how far a read has got: loading, ready, failed, kept stale after a failed refresh, or without a value. */
 export const ReadState = {
   /** Refers to the loading state. */
   Loading: 'loading',
   /** Refers to the ready state. */
   Ready: 'ready',
-  /** Refers to the unavailable state. */
+  /** Refers to a failed read with no earlier value to show. */
   Unavailable: 'unavailable',
-  /** Refers to the stale state. */
+  /** Refers to a failed read whose last good value stays on screen. */
   Stale: 'stale',
-  /** Refers to the missing state. */
+  /** Refers to a read that has nothing to read: the server has no such value, or does not report it. */
   Missing: 'missing',
 } as const;
 

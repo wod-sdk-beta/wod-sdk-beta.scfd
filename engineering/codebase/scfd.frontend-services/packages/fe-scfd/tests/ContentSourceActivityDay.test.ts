@@ -63,7 +63,7 @@ describe('the Overview’s activity grid', () => {
     const go = vi.fn();
     session = { navigation: ref({ href: () => '/sources/anons/runs', go }) } as unknown as ScfdConsole;
     const wrapper = mount(ContentSourceActivityGrid, {
-      props: { contentSourceId: 'anons', summary, state: 'ready', now },
+      props: { contentSourceId: 'anons', summary, state: 'ready', now, retry: vi.fn() },
       attachTo: document.body,
     });
     wrappers.push(wrapper);
@@ -208,7 +208,8 @@ describe('the Runs tab on one day', () => {
     });
 
     await tag.get('button').trigger('click');
-    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs' });
+    // Dropping the day keeps the chip.
+    expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', filter: 'attention' });
   });
 
   it('reads every day without one, and ignores a malformed day', async () => {

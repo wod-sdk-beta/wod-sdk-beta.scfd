@@ -9,6 +9,9 @@ import {
   ModalTitle,
   ModalSize,
 } from '@wod-sdk-beta/fe/presentation/overlays';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 import { plural } from './ContentSourceWords';
 
@@ -16,7 +19,7 @@ import { plural } from './ContentSourceWords';
 defineOptions({ name: 'ContentPublishersDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
-const { publishers, overviews } = useScfdConsole();
+const { publishers, publisherState, overviews, refresh } = useScfdConsole();
 
 function countOf(contentPublisherId: string) {
   return overviews.value.filter((source) => source.contentPublisherId === contentPublisherId).length;
@@ -52,7 +55,11 @@ function countOf(contentPublisherId: string) {
             </span>
           </li>
         </ul>
-        <p v-else class="text-sm text-muted-foreground">No publishers yet.</p>
+        <p v-else-if="publisherState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+          Loading publishers…
+        </p>
+        <p v-else-if="isReadKnown(publisherState)" class="text-sm text-muted-foreground">No publishers yet.</p>
+        <ReadFailure what="The publishers" :state="publisherState" :retry="refresh" />
       </ModalBody>
     </ModalContent>
   </Modal>

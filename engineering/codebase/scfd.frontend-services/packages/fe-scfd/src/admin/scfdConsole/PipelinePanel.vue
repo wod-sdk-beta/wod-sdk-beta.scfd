@@ -15,11 +15,14 @@ import {
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 import ContentSourceStatePill from './ContentSourceStatePill.vue';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 
-import { activeRun, inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
+import { activeRun } from './ConsoleFormat';
+import { inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
 
 import { autoOffWords } from './PipelineSchedule';
 
@@ -59,9 +62,13 @@ const isInstagram = computed(() => {
 });
 const stage = computed(() => (isInstagram.value ? undefined : props.stage));
 const autoOff = computed(() => (pipeline.value?.autoOff ? autoOffWords(pipeline.value.autoOff) : undefined));
-const { stages, loading, error, refresh } = usePipelineStages(() =>
-  isInstagram.value ? '' : (pipeline.value?.id ?? ''),
-);
+const {
+  stages,
+  state: stageState,
+  isRefreshing,
+  refresh,
+} = usePipelineStages(() => (isInstagram.value ? '' : (pipeline.value?.id ?? '')));
+const { pipelineState } = session;
 const kind = ref<WorkType | typeof AllStages>(AllStages);
 const submitted = shallowRef<RunModel>();
 const isUpdatingPipeline = ref(false);
@@ -123,11 +130,10 @@ const selectedStage = computed(() => stages.value.find((item) => item.type === s
 const orderedStages = computed(() => inStageOrder(stages.value));
 /** Whether the session's own read of this pipeline's runs answered: until it does, an empty history proves nothing. */
 const runState = computed(() => session.runStateOf(props.pipelineId));
-const retryingRuns = ref(false);
 /** What an empty run list says: still reading, unreadable, or truly none. */
 const noRunsWords = computed(() => {
-  if (runState.value === ReadState.Loading || loading.value) return 'Loading runs…';
-  if (runState.value === ReadState.Unavailable) return 'Runs could not be read.';
+  if (runState.value === ReadState.Loading || stageState.value === ReadState.Loading) return 'Loading runs…';
+  if (runState.value === ReadState.Unavailable) return 'No run could be loaded.';
   return filter.value === AllStages ? 'No runs yet.' : 'No runs for this pipeline yet.';
 });
 
@@ -138,14 +144,7 @@ function modelOf(kind?: WorkType) {
 }
 
 async function retryRuns() {
-  if (retryingRuns.value) return;
-  retryingRuns.value = true;
-  try {
-    await session.retryRuns([props.pipelineId]);
-    refresh();
-  } finally {
-    retryingRuns.value = false;
-  }
+  await Promise.all([session.retryRuns([props.pipelineId]), refresh()]);
 }
 
 function workLabel(kind: WorkType) {
@@ -154,7 +153,9 @@ function workLabel(kind: WorkType) {
 
 function stageUpdated(run?: RunModel) {
   if (run) submitted.value = run;
-  refresh();
+  void refresh();
+  // Settings writes a pipeline's schedules back whole, the stages' too, so the pool reads the change as well.
+  void session.refresh();
 }
 
 async function togglePipeline() {
@@ -163,7 +164,7 @@ async function togglePipeline() {
   isUpdatingPipeline.value = true;
   try {
     await session.setPipelinePaused(row.id, row.status === PipelineStatus.Active);
-    refresh();
+    void refresh();
   } finally {
     isUpdatingPipeline.value = false;
   }
@@ -247,8 +248,10 @@ async function togglePipeline() {
       <p v-else role="status" class="text-sm text-muted-foreground">Source details are unavailable.</p>
     </template>
     <template v-else-if="tab === PipelineTab.Overview">
-      <p v-if="error" role="alert" class="text-sm text-muted-foreground">Pipeline status could not be refreshed.</p>
-      <p v-else-if="loading" role="status" class="text-sm text-muted-foreground">Loading pipelines…</p>
+      <ReadFailure what="The stages" :state="stageState" :retry="refresh" />
+      <p v-if="stageState === ReadState.Loading" role="status" class="text-sm text-muted-foreground">
+        Loading pipelines…
+      </p>
       <!-- Wide: the run and its canvas in the main column beside the stage card. Narrow: the stage card first. -->
       <div v-if="selectedStage" class="grid min-w-0 items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
         <aside aria-label="Stage" class="min-w-0 @5xl:col-start-2 @5xl:row-start-1">
@@ -257,6 +260,7 @@ async function togglePipeline() {
             :pipeline-id="pipeline.id"
             :show-detail-link="false"
             :unavailable-reason="unavailableReason"
+            :is-refreshing="isRefreshing"
             @updated="stageUpdated"
           />
         </aside>
@@ -277,7 +281,12 @@ async function togglePipeline() {
           />
         </div>
       </div>
-      <p v-else-if="stage && !loading && !error" class="text-sm text-muted-foreground">This pipeline is unavailable.</p>
+      <p
+        v-else-if="stage && (isReadKnown(stageState) || stageState === ReadState.Missing)"
+        class="text-sm text-muted-foreground"
+      >
+        This pipeline is unavailable.
+      </p>
       <section v-else-if="!stage" class="grid min-w-0 gap-5 @4xl:grid-cols-3" aria-label="Section pipelines">
         <PipelineStageCard
           v-for="entry in orderedStages"
@@ -285,6 +294,7 @@ async function togglePipeline() {
           :stage="entry"
           :pipeline-id="pipeline.id"
           :unavailable-reason="unavailableReason"
+          :is-refreshing="isRefreshing"
           @updated="stageUpdated"
         />
       </section>
@@ -320,13 +330,7 @@ async function togglePipeline() {
             }"
             embedded
           />
-          <p
-            v-else
-            class="text-sm text-muted-foreground"
-            :role="runState === ReadState.Unavailable ? 'alert' : 'status'"
-          >
-            {{ noRunsWords }}
-          </p>
+          <p v-else class="text-sm text-muted-foreground" role="status">{{ noRunsWords }}</p>
         </Card>
       </section>
       <section class="min-w-0" aria-label="Run history">
@@ -346,20 +350,9 @@ async function togglePipeline() {
               <ChoicePicker v-model="kind" :choices="historyChoices" label="Filter history by stage" />
             </div>
           </div>
-          <div
-            v-if="runState === ReadState.Unavailable || runState === ReadState.Stale"
-            class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-            v-bind="{ 'data-runs-failed': '' }"
-          >
-            <span role="alert">
-              {{ runState === ReadState.Stale ? 'Runs could not be refreshed.' : 'Runs could not be read.' }}
-            </span>
-            <Button :size="Size.Sm" :variant="ButtonVariant.Outline" :is-disabled="retryingRuns" @click="retryRuns">
-              Retry
-            </Button>
-          </div>
+          <ReadFailure what="The runs" :state="runState" :retry="retryRuns" v-bind="{ 'data-runs-failed': '' }" />
           <p
-            v-if="!history.length && (runState === ReadState.Loading || loading)"
+            v-if="!history.length && (runState === ReadState.Loading || stageState === ReadState.Loading)"
             class="text-sm text-muted-foreground"
             role="status"
           >
@@ -400,10 +393,21 @@ async function togglePipeline() {
     <PipelineDiscoveries v-else :pipeline-id="pipeline.id" :content-source-id="pipeline.contentSourceId" />
   </div>
   <section v-else class="grid gap-3" aria-label="Pipeline">
-    <BackLink v-if="canRead && session.loaded.value" :to="{ kind: PlaceKind.Pipelines }" label="Pipelines" />
+    <BackLink
+      v-if="canRead && pipelineState !== ReadState.Loading"
+      :to="{ kind: PlaceKind.Pipelines }"
+      label="Pipelines"
+    />
     <h1 class="text-2xl font-semibold">Pipeline</h1>
     <p v-if="!canRead" class="text-sm text-muted-foreground">This session cannot read pipelines.</p>
-    <p v-else-if="!session.loaded.value" class="text-sm text-muted-foreground" role="status">Loading pipeline…</p>
-    <p v-else class="text-sm text-muted-foreground">This pipeline was not found in the open workspace.</p>
+    <p v-else-if="pipelineState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      Loading pipeline…
+    </p>
+    <template v-else>
+      <p v-if="isReadKnown(pipelineState)" class="text-sm text-muted-foreground">
+        This pipeline was not found in the open workspace.
+      </p>
+      <ReadFailure what="The pipelines" :state="pipelineState" :retry="session.refresh" />
+    </template>
   </section>
 </template>

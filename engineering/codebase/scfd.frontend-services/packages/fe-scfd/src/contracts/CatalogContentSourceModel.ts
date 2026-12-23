@@ -54,8 +54,3 @@ export interface CatalogContentSourceModel {
   /** The sources the entry set up on this instance; empty while the entry is `new`. */
   readonly contentSources: readonly CatalogContentSourceSetUpModel[];
 }
-
-/** The body of the switch: turn the entry on or off. */
-export interface CatalogContentSourceSwitch {
-  readonly isTurnedOn: boolean;
-}

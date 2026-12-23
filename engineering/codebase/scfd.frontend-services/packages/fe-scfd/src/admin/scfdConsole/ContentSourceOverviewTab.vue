@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Icon, SeverityIconClasses, SeverityIcons } from '@wod-sdk-beta/fe/foundation/icons';
-import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ContentSourceOverviewModel, type ContentSourceSummaryModel, PlatformInstanceType } from '../../contracts';
@@ -18,47 +17,32 @@ import { ReadState } from './ReadState';
 import { ContentSourceTab } from './ContentSourceTab';
 import { Glyph } from './PostGlyphs';
 import { PlaceKind } from './PlaceKind';
-import { ActivityState } from './ActivityState';
+import { createLatestRead, createReadSlot, isReadKnown, timed } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 
 /** A source's Overview: Categories, Activity and Attention answer "is this source healthy, and does it need me?". */
 defineOptions({ name: 'ContentSourceOverviewTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
 
-const summary = shallowRef<ContentSourceSummaryModel>();
-const state = ref<ActivityState>(ActivityState.Loading);
+const slot = createReadSlot<ContentSourceSummaryModel | undefined>(undefined);
+const { data: summary } = slot;
 const now = ref(new Date());
-let read: AbortController | null = null;
 let clock: ReturnType<typeof setInterval> | undefined;
-
-/** Reads the summary; a failed refresh keeps the last one on screen. */
-async function load() {
-  read?.abort();
-  const client = session.client.value;
-  if (!client?.getContentSourceSummary) {
-    read = null;
-    summary.value = undefined;
-    state.value = ActivityState.Unavailable;
-    return;
-  }
-  const controller = new AbortController();
-  read = controller;
-  if (!summary.value) state.value = ActivityState.Loading;
-  const result = await client.getContentSourceSummary(props.source.contentSourceId, controller.signal);
-  if (read !== controller || controller.signal.aborted) return;
-  read = null;
+/** `missing` on an older server, which reports no summary. */
+const state = computed(() => (session.client.value?.getContentSourceSummary ? slot.state.value : ReadState.Missing));
+const read = createLatestRead(async (signal) => {
+  const api = session.client.value;
+  if (!api?.getContentSourceSummary) return;
+  await slot.land(signal, () => api.getContentSourceSummary!(props.source.contentSourceId, timed(signal)));
   now.value = new Date();
-  if (result.ok) {
-    summary.value = result.value;
-    state.value = ActivityState.Ready;
-  } else if (!summary.value) state.value = ActivityState.Failed;
-}
+});
 
 watch(
   [() => props.source.contentSourceId, () => session.client.value],
   () => {
-    summary.value = undefined;
-    void load();
+    slot.reset();
+    void read.start();
   },
   { immediate: true },
 );
@@ -72,13 +56,13 @@ watch(
         .map((section) => `${section.lastRun?.runId ?? ''}:${section.lastRun?.status ?? ''}`)
         .join('|'),
   ],
-  () => void load(),
+  () => void read.start(),
 );
 onMounted(() => {
   clock = setInterval(() => (now.value = new Date()), 30_000);
 });
 onBeforeUnmount(() => {
-  read?.abort();
+  read.cancel();
   if (clock) clearInterval(clock);
 });
 
@@ -198,24 +182,17 @@ function focusSection(pipelineId?: string) {
             <p v-if="state === ReadState.Loading" class="mt-3 text-sm text-muted-foreground" role="status">
               {{ OverviewWords.Checking }}
             </p>
-            <div
-              v-else-if="state === ActivityState.Failed"
-              class="mt-3 flex flex-wrap items-center gap-3 text-sm"
-              role="status"
-            >
-              <p>{{ OverviewWords.SummaryFailed }}</p>
-              <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="load">{{ OverviewWords.Retry }}</Button>
-            </div>
-            <p v-else-if="state === ReadState.Unavailable" class="mt-3 text-sm text-muted-foreground" role="status">
+            <p v-else-if="state === ReadState.Missing" class="mt-3 text-sm text-muted-foreground" role="status">
               {{ OverviewWords.SummaryUnavailable }}
             </p>
             <p
-              v-else-if="!groups.length"
+              v-else-if="isReadKnown(state) && !groups.length"
               class="mt-3 text-sm text-muted-foreground"
               v-bind="{ 'data-attention-healthy': '' }"
             >
               {{ OverviewWords.NothingNeedsAttention }}
             </p>
+            <ReadFailure what="What needs you" :state="state" :retry="read.start" class="mt-3" />
           </template>
         </Card>
       </aside>
@@ -229,7 +206,7 @@ function focusSection(pipelineId?: string) {
           :summary="summary"
           :state="state"
           :now="now"
-          @retry="load"
+          :retry="read.start"
         />
       </div>
     </div>

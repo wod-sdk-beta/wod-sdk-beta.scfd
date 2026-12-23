@@ -181,6 +181,26 @@ describe('the last collection', () => {
   });
 });
 
+describe('a paused collection', () => {
+  it('reads as paused and can be stopped, never as nothing to run', async () => {
+    const { wrapper, session } = mountHeader({ runs: [run('run-2', 'paused')] });
+    const control = runControl(wrapper);
+    expect(look(control)).toMatchObject({ state: 'running', side: 'end', knob: 'stop' });
+    expect(control.get('[data-knob-words]').text()).toBe('paused');
+    await control.trigger('click');
+    expect(session.stopContentSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(session.collectNow).not.toHaveBeenCalled();
+  });
+
+  it('says it waits for the provider, even when only the overview knows of the run', () => {
+    const paused = { ...source.lastPostFollowUpCapture!, runId: 'run-2', status: 'paused' as const };
+    const { wrapper } = mountHeader({ shown: { lastPostFollowUpCapture: paused } });
+    expect(reading(wrapper).text()).toContain('paused');
+    expect(tooltipOf(wrapper, reading(wrapper))).toContain('It resumes when the provider allows more reads');
+    expect(look(runControl(wrapper))).toMatchObject({ state: 'running', knob: 'stop' });
+  });
+});
+
 describe('the run control', () => {
   it('shows fast-forward at the start and the next run on the end side while scheduled', () => {
     const { wrapper } = mountHeader();

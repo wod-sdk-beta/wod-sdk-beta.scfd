@@ -101,7 +101,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - `AppLayout` trail: `Page › publisher › source › tab › post`, the last the current page. The page is the first crumb on
   every page, never its sidebar section. The publisher leads with its glyph and is left out for a source with no
   publisher or an unknown one; the source leads with its type glyph and carries the type's label, or its name where
-  `contentSourceCrumbOf` says so. The phone's short trail reuses these crumbs.
+  `contentSourceCrumbOf` says so. A post and a subject are named by the title their page sets (`pageTitle`), `Post` or
+  `Subject` until it is read. The phone's short trail reuses these crumbs.
 - `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, the earlier ones trimming first and keeping
   their glyph; otherwise the page's one plain title. A source's page or tab shows its publisher (when it has one) and the
   source, each with its glyph, never the page root or a tab; a post shows the source, linked, then the post's title; any
@@ -120,7 +121,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
   workspace. Home's section has no label, so no heading row in either state: its icons and the ones below hold their
   place when the sidebar collapses.
 - `PhoneNav` is a bottom bar with Home, Sources, Pipelines and Subjects and a More tab that opens a bottom sheet holding
-  the full sidebar, so every other page stays reachable. The frame places the bar below the scrolling region and drops
+  the full sidebar, so every other page stays reachable. A destination whose sidebar label would be cut there gives a
+  `phoneLabel` ("Sources" for "Content sources"). The frame places the bar below the scrolling region and drops
   the sidebar toggle and drawer on phones.
 - `ScfdLogo` draws the logo inline from the vector master: the Relay symbol and, unless `compact`, the lettering beside
   it. The symbol is one element in one square frame in both forms, so the sidebar's rail and its open row draw it
@@ -129,19 +131,30 @@ Defer to `wod-ws/conventions/development/frontend/`.
   so the pair keeps the lockup's proportions and spacing. The root sets `--scfd-ink` and `--scfd-accent` per theme.
 - `SignedOutScreen` draws the logo at 38px, as large as the 28px-high horizontal logo did.
 - `ConsoleSession` shows the frame while the session is connected and the signed-out screen, outside the frame, while not.
+  Its sign-in link returns to the page the reader was on, filters included, taken when the session ended.
 
 ## Console panels
 
-- `HomePanel` shows `—` for a figure until its read answers and when the read failed, so a slow or failed read never
-  shows as zero or as every source being fine. A failed source read says so above the figures with a Retry; a refresh
-  that failed after an earlier one worked keeps the last figures and says they are the last ones.
+- Every read has one `ReadState`: `loading`, `ready`, `stale` (the last refresh failed, the last good value stays),
+  `unavailable` (it never answered) or `missing` (there is nothing to read). A panel says "none" only when `isReadKnown`
+  is true (`ready` or `stale`), so a slow or failed read never shows as an empty list, a zero or a removed item.
+- `ReadFailure` is the one way a failed read shows: "The pipelines could not be loaded.", or "... could not be refreshed.
+  This is the last good read.", with a **Retry** that reads again. It draws nothing while the read is loading or good. A
+  view that needs several reads joins them with `combinedState`. A list paged by `useLoadMore` keeps the SDK's
+  `DataRegion`, which has its own failed state and Retry.
+- A source whose package this host has not loaded (`isAvailable: false`) reads **Not available**, with "This host has not
+  loaded the package that reads this source. Collected posts stay readable." (`ContentSourcePresentation`). It counts as
+  neither running nor needing attention. Its posts, runs and settings stay readable and its pipelines and settings
+  editable, but nothing of it runs: every run control is disabled beside that reason.
+- `HomePanel` shows `—` for a figure until its read answers and when the read failed. A failed read says so on its own
+  card.
 - Each source `HomePanel` lists as needing attention says why: its last collection, linked to the run when it stopped
   short, then a reading pause, a state it cannot be read in, and its failures in a row. A latest collection is toned by
   how it ended and opens its run.
-- The active subscriptions card opens Subscribers; a failed subscriptions read says so on the card, with a Retry that
-  reads only the subscriptions again.
-- The runs `HomePanel` reads span every section: loading until each section's runs answered once, unavailable when one
-  never could be read; the whole refresh failing before the runs were read counts as unavailable too.
+- The active subscriptions card opens Subscribers. It counts every active subscription and names what they follow:
+  sections, and selections by tag, keyword or selector.
+- The runs `HomePanel` reads span every section, so they need the sections too: loading until each section's runs
+  answered once, unavailable when the sections or one section's runs never could be read.
 - `PipelinesPanel` is one row per section of the open workspace: its name and source, a chip per stage toned by that
   stage's own latest run, and the Last run cell. A stage's pipeline goes by its initials in the chips and cells, its full
   name in their tooltips and accessible names.
@@ -150,7 +163,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
   history read (loading, failed with a retry, stale).
 - A section needs attention when a stage's latest run, or its newest run of any kind, needs an operator's eye by
   `isFailedRun`, or when its schedules turned off after failed runs. The filters sit in one strip: the search, the pill
-  group, then the `N of M` summary that clears them.
+  group, then the `N of M` summary that clears them. The search and the pill are kept in the address (`q`, `filter`).
+- `isActiveRun` and `activeRun` (`ConsoleFormat`) are the one place that says which runs still go on: queued, running and
+  paused. A paused run waits for the provider and can be stopped like the others.
 - `PipelineDiscoveries` lists a section's previewed posts a page at a time, filtered by state. From `md` up it is a
   table; below it the SDK `Table` stacks each row into a labelled card. A row names its post (`Untitled post` when the
   preview carried no title) with its stated publication, the catalog page it was seen on, when it was last seen (the
@@ -390,7 +405,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   collection outdates it; the failures in a row. The runs: one in flight; else the last successful collection (when,
   what it gave), then the latest run when it did not succeed, how it ended in warning text, or destructive for a
   failure.
-- The last collection's words show a run in flight ("running", "queued"), else the age of the last successful --
+- The last collection's words show a run in flight ("running", "queued", "paused"), else the age of the last successful --
   completed or partial -- run ("3 h"), or "no collection yet" before the first success; red when the latest run failed, else warning
   while the age shows and the next run is late, as the source falls behind. The tooltip adds the latest run when it did
   not succeed. The console offers no way to turn a source on or off here.
@@ -400,10 +415,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   (`nextPostFollowUpCaptureWords`). `nextRunTiming` tones words and icon: muted by a clock while scheduled, info by an
   hourglass once due, warning by an alert clock from 15 minutes late on -- when the last collection's age turns
   warning too; red stays for failures.
-- Starting spins the knob, then moves it to the end with a stop square by "running" ("queued" while every run waits); a
-  press there stops every run of the source and the knob slides back. The runs it holds are the source's queued and
-  running ones, each with its status: those loaded for its sections, and its last collection while
-  that is active and the loaded runs do not hold it (`stopContentSourceRuns`, § Console session).
+- Starting spins the knob, then moves it to the end with a stop square by "running" ("queued" while every run waits,
+  "paused" when none runs and one waits for the provider); a press there stops every run of the source and the knob
+  slides back. The runs it holds are the source's active ones (`isActiveRun`), each with its status: those loaded for its
+  sections, and its last collection while that is active and the loaded runs do not hold it (`stopContentSourceRuns`,
+  § Console session).
 - A change the server refuses is shown on the control, announced, and never as a notice: a refused start turns the run control red,
   "couldn't start", until the next press tries again; a refused stop keeps the knob at the end, red with an alert,
   "couldn't stop", for 4 seconds. Only a started run that later fails is reported, by the session.
@@ -435,11 +451,13 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   `Reading is paused · rate limited`. A backlog names its failed items only when there are some.
 - A reason that says the same as the status is dropped (`cancelled · cancelled`); a `partial` run's `pageLimit` reads
   `page limit`. The last collection's ending shows only when it stopped short (`partial · page limit`), nothing for a
-  clean one. The last-collection pill reads `3 hours ago · +4 new · 23 found`: its icon says `last collection`, `found`
-  counts the links the collection listed, `new` those never seen before, and the last label names outcomes such as
-  `partial` or `failed`.
+  clean one. The last-collection pill reads `3 h · 4 new`: its icon says `last collection`, `new` counts the posts never
+  seen before, and a last label names every ending but a clean one (`partial`, `failed`, `interrupted`, `cancelled`). A
+  run still going shows its state alone (`running`, `paused`), since its counts are not final.
 - A run's duration, from its start to its end: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both times are
   known. Elapsed time for an icon-led label counts completed units from minutes through calendar months and years.
+- A date stated without a time (`2026-12-23`) is that day for every viewer, whatever their time zone. Its age counts whole
+  days, `today` first, never hours nobody stated.
 - A next run stands `scheduled` while its time is ahead or unknown, `due` once it has passed, `late` from 15 minutes
   past. Its compact words (`nextPostFollowUpCaptureWords`) round the next scheduled time up to the next minute, hour or
   day; once it has passed they read `due`, and `due · 4 min late` from a minute late on.
@@ -478,7 +496,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   the post's first image, its text at the bottom where the blur fades into the image, and the publication and first
   collection ages share a line when they fit. Missing images show the source icon, failed ones an unavailable-image
   icon. A row's dates cell reads the two ages, each with its exact time on hover; the section and dates columns drop
-  when the tab is narrower than 46rem.
+  when the tab is narrower than 46rem. A post gone from its source says when it was removed (`goneAt`), here and on its
+  page.
 - Posts pages load through `useLoadMore`: `Show more` once, then by scroll, which stays automatic across a filter, sort
   or search change. A new or finished collection, tab focus and a return to the tab refresh the head; new posts wait
   behind the `N new` pill while the reader is away from the top.
@@ -498,6 +517,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   whole history. The last counts the server sent are kept across a filter change so the chips stay while the new page
   loads; until the first counts land the chips show a stand-in, not a zero. The filter summary counts the runs the pill
   matches against all of them and clears the pill back to All; the tab has no advanced filters, so no filters button.
+  The pill is kept in the address (`filter`), beside the day.
 - On desktop the Runs pills, the day tag and the count pill (its icon-only refresh inside) are one strip, the pills
   scrolling sideways when the strip is short; below desktop the strip wraps. A `day` (`?day=YYYY-MM-DD`, from the
   Overview's activity grid) narrows the read to the runs that finished on that UTC day, on top of the chip, and shows
@@ -515,7 +535,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   text.
   Catalog sections use the adapter's URLs; custom profiles use its URL schema and run bounds. A source its catalog
   entry set up also reads "Turned on for this instance" with **Turn off**, after a confirm naming every source the
-  entry covers.
+  entry covers. A capture schedule the choices cannot name -- a calendar, an adaptive interval -- shows in its own words
+  as the chosen option, and switching the section off and on keeps it.
 - Settings is wide: the sections take the main column and Reading and Publisher stack in a 22rem column beside it, as
   the post page lays out its panels; narrow, everything stacks. Every panel is an SDK `Card` at the content padding
   step, and the panel's own padding insets the first and last columns. Keep `relative` on the head that turns sr-only on
@@ -542,9 +563,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   section's last run of any kind, so a finished Post Content Processing run refreshes the Processed tab too -- and the
   Overview's summary (§ Source tabs). The section key is one string, since a new array on each overview poll would
   fire every time.
-- `UseContentSourceFilterAddress` keeps the filter bar in the address as Ocharo's `bindAddressFilters` does (keys in
-  § Source page filters and activity). On mount an address holding any of them wins (a shared link); otherwise the
-  bar's state -- a source's remembered browsing -- is written to it. A choice is written at once, replacing the entry so
+- `UseFilterAddress` keeps a page's filters in the address as Ocharo's `bindAddressFilters` does:
+  `bindTextFilterAddress` for filters of one value each (Runs, Pipelines, Subjects), and `UseContentSourceFilterAddress`
+  on top of it for the filter bar (keys in § Source page filters and activity). On mount an address holding any of the
+  owned keys wins (a shared link, a reload, Back); otherwise the page's state -- a source's remembered browsing -- is
+  written to it. A value the page does not know reads as not set. A choice is written at once, replacing the entry so
   the back button does not step through each click; the address changing (back, a link) is read back. Each side acts
   only when the other differs, so a write never reads itself back. With the host's Vue Router it goes through the
   router, without one through `history.replaceState` and `popstate`. Leaving the page removes the owned keys, so a
@@ -577,7 +600,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   circle; without one it is the `xl` circle of the pipeline and processing rows, a card fill and an edge.
 - `ProcessingPasses` lists every pass that processed the post in one row shape (`ProcessingPassRow`): the AI passes
   (tags, extraction) with their final call and its earlier attempts, then the capture processors that read this
-  source's captures of the post, when the host serves them, each with its output.
+  source's captures of the post, when the host serves them, each with its output. A processors read that failed says so.
 - A pass row shows the mark of the provider that answered (a rule's glyph for a rule), the pass and its model, then the
   final call's start time, duration, cost, tokens, prompt and run. The pass's other calls -- a retry after a failure, an
   earlier re-run -- fold into a block with their outcome and cost.
@@ -594,18 +617,23 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   interval, and every mutation the panels run; call it from a component's setup, as `ScfdConsoleProvider` does. The
   provider shares one session with every SCFD panel inside, refreshing every five seconds; key it to start a fresh one.
 - Connecting loads the visible registry before the workspace shows. A refused key or sign-in drops the client; any other
-  failure keeps it, so `retryConnect` can try again without a reload. The pool loads as a snapshot, and an aborted or
-  replaced connection cannot overwrite newer data. The overview shows as soon as it arrives, and a read that hangs
-  fails as timed out.
+  failure keeps it, so `retryConnect` can try again without a reload.
+- `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
+  actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
+  seconds, as failed when it hangs.
+- `refresh()` always reads afresh and cancels the refresh under way, so an answer from before a change never lands after
+  it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone. A pipeline a write
+  answers with is kept at once, so the next edit builds on it even when the read after it fails.
 - `ScfdConnectPanel` is the signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form
   for a console that owns its connection. It shows while the session connects, too; a managed connection that failed
   for a reason other than access offers **Retry**.
-- A mutation runs one at a time -- repeat clicks cannot issue duplicate requests -- and resolves `true` on success.
+- A mutation runs one at a time -- repeat clicks cannot issue duplicate requests -- and resolves `true` on success, after
+  the refresh that shows it.
   `quiet` sends no success or failure notice, so the caller shows the outcome inline; a `success` function words the
   notice from the answer and sends none when it returns nothing.
 - `setCatalogContentSourceTurnedOn` turns a catalog entry on or off for the instance: a `new` entry is set up first, so a
   failure keeps the entry as it was; `name` words the notice when the catalog is not loaded.
-- `stopContentSourceRuns` cancels each queued or running run of a source's sections, one after another, as one action --
+- `stopContentSourceRuns` cancels each active run of a source's sections, one after another, as one action --
   the loaded runs of its pipelines, and its last collection while that is active and not among them -- and resolves
   `true` once all stopped. `collectNow` queues the configured entry stage for each enabled section, including legacy
   capture.
@@ -613,9 +641,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   that ended, or that the loaded runs have lacked for `WatchMissingMs`.
 - `setSectionCollecting`, on, gives a section nobody collects yet its own pipeline from the section's URL, never a typed
   one; an existing pipeline enables its capture and resumes. Off disables its capture schedule only, so the pipeline
-  and its settings stay.
-- A failed tab read (a next page, a head refresh) is reported as a danger notice. The tab's loader calls it once per
-  failure episode, and a 401 and a cancellation never notify. Without a feedback bus the message lands in `failure`.
+  and its settings stay. On and off change nothing else of the schedule: a calendar or an adaptive interval stays. A new
+  interval replaces both, since the service takes one mode at a time.
+- A failed action or tab read (a next page, a head refresh) is one danger notice, once per failure episode; without a
+  feedback bus the message lands in `failure`. A cancellation never notifies. A 401 notifies "Sign in or reconnect to
+  continue." only for a connection the console owns: a managed one shows its host's sign-in screen instead.
 
 ### Source categories and tiles
 
@@ -650,18 +680,22 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 
 - `SubjectsPanel` lists the subjects the open workspace's posts are about -- one event across its editions, one listing
   across its ads -- found by name, type and year, each with the years it ran and its predicted next run. Its calendar
-  view lists the next twelve months' occurrences by month, predicted ones marked.
+  view lists the next twelve months' occurrences by month, predicted ones marked. The search, type, year and view are
+  kept in the address. The search returns the newest 100 subjects and the year narrows only those, so an empty year in a
+  full list says that instead of "no match".
 - `SubjectPanel` shows one subject: its name above the page, then on a wide page the years it ran in a main column,
   newest first -- the occurrences that year with their dates, status and place, and the posts about that year from every
   source with their roles, each linking to its post page -- beside a 22rem side column with its cadence, predicted next
   run, post counts, dates seen and other names. On a narrow page the facts come first, then the years. It names what
   failed to load and offers a retry.
 - `SubscribersPanel` shows who receives posts: the subscribers -- the products that follow SCFD -- and their
-  subscriptions, each naming the source and section it follows, or the tag or keyword it follows when it has no
-  section, with the date it began. An operator registers a subscriber and subscribes it by choosing a source and one of
+  subscriptions, each naming the source and section it follows, or the tags, keywords or selector it follows when it has
+  no section, with the date it began. An operator registers a subscriber and subscribes it by choosing a source and one of
   its sections; nothing here types a URL or a tag.
-- Until the first read lands the lists say they are loading, never that they are empty. A subscription without a section
-  follows its filter key (`tag:{tag}`, `keyword:{word}`); a tag or keyword subscription is live, not a removed source.
+- Until the first read lands the lists say they are loading, never that they are empty. A subscription's `type` says what
+  it follows: a section (`channel`), its `rules` (`tag`, `keyword`) or its named `selector`; one without a section is
+  live, not a removed source. A section subscription may be narrowed by a filter key (`tag:music`), shown as
+  `only tag music`. A section counts as removed only once the sections were read.
 
 ## Demo client
 
@@ -669,8 +703,14 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 never reaches the network. `UseDemoConsole` checks the build mode literally in both uses, so a production build folds
 them away and drops the demo client and its data.
 
-- Seed: twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; only Afisha.uz is
-  collected. A thirteenth, Kultura.uz, belongs to a catalog entry the instance turned off, so the Sources page leaves it
+- The demo refuses what the service refuses, in its words: a subscriber's slug, and the schedules
+  `RegistrationRules.ValidateSchedules` turns down (`DemoScheduleRules`), such as an interval that carries a cron.
+- `?fail=pipelines,runs` opens the demo with those reads answering 503, each named by the last word of its path
+  (`tenants`, `overview`, `content-publishers`, `catalog`, `revisions`, ...); **Reset demo** ends it.
+- olx.uz's Rentals show the rarer states: a capture schedule by calendar, a last run a restart interrupted, and a listing
+  the `rental-terms@2` processor read. One subscription follows two tags instead of a section.
+- Seed: twelve sources of seven publishers, as the iteration 1 mocks show them, all turned on; Afisha.uz and olx.uz's
+  Rentals are collected by capture. A thirteenth, Kultura.uz, belongs to a catalog entry the instance turned off, so the Sources page leaves it
   out. Registered sources the instance never turned on: three publishers of events and two listing sites.
 - `DemoContentSource.history` is the new posts on each of the 13 days before today, oldest first. `pastNewPosts` holds the
   new posts per UTC day the demo keeps no post for, by source -- each `history` and caex.uz's earlier weeks -- so the

@@ -55,6 +55,7 @@ import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';
 
 import { RunsFilter } from './RunsFilter';
+import { bindTextFilterAddress } from './UseFilterAddress';
 
 /** A source's runs, newest first, under the shared filter bar; `day` narrows them to one UTC day. */
 defineOptions({ name: 'ContentSourceRunsTab' });
@@ -65,19 +66,21 @@ const props = defineProps<{
 }>();
 const session = useScfdConsole();
 const filter = ref<string>(RunsFilter.All);
+bindTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } });
 /** The day's `[from, to)` bounds, by the time a run finished. */
 const dayRange = computed(() => activityDayRangeOf(props.day));
-/** Drops the day from the address; the tab stays where it is. */
+/** Drops the day from the address; the chosen chip stays. */
 function clearDay() {
   session.navigation.value?.go({
     kind: PlaceKind.Source,
     id: props.source.contentSourceId,
     tab: ContentSourceTab.Runs,
+    ...(filter.value === RunsFilter.All ? {} : { filter: filter.value }),
   });
 }
 /** Clears the chip back to All and the day with it. */
 function clearAll() {
-  filter.value = 'all';
+  filter.value = RunsFilter.All;
   if (dayRange.value) clearDay();
 }
 const expanded = ref<string>();
@@ -154,7 +157,9 @@ watch(
   () => props.source.contentSourceId,
   () => {
     counts.value = undefined;
-    filter.value = 'all';
+    // The address may already hold the new source's filter; only another source's section is dropped.
+    const isSection = filter.value !== RunsFilter.All && filter.value !== RunsFilter.Attention;
+    if (isSection && !pipelineIds.value.has(filter.value)) filter.value = RunsFilter.All;
   },
 );
 // Until run events arrive over SignalR, a run the session sees start or change state refreshes the head.
@@ -177,20 +182,21 @@ const filters = computed(() => {
       count: pipeline.all,
     }));
   return [
-    { value: 'all', label: 'All', count: known?.all, icon: Glyph.All },
-    { value: 'attention', label: 'Needs attention', count: known?.needsAttention, icon: Glyph.Attention },
+    { value: RunsFilter.All, label: 'All', count: known?.all, icon: Glyph.All },
+    { value: RunsFilter.Attention, label: 'Needs attention', count: known?.needsAttention, icon: Glyph.Attention },
     ...sections,
   ];
 });
 /** The one pill chosen, as the pill group holds it. */
 const filterModel = computed({
   get: () => [filter.value] as readonly string[],
-  set: (values: readonly string[]) => (filter.value = values[0] ?? 'all'),
+  set: (values: readonly string[]) => (filter.value = values[0] ?? RunsFilter.All),
 });
 /** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
   if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
   if (run.status === RunStatus.Running) return [{ text: 'reading the source' }];
+  if (run.status === RunStatus.Paused) return [{ text: 'waiting for the provider' }];
   return runCountParts(run, true);
 }
 const rows = computed(() =>

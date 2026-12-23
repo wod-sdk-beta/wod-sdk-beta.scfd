@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   EmptyState,
   TabsGroup,
@@ -33,6 +32,7 @@ import {
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
 import { GalleryView } from './ContentSourceWords';
 import { PlatformInstanceType } from '../../contracts';
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { ContentSourceTab } from './ContentSourceTab';
 import { PlaceKind } from './PlaceKind';
@@ -137,14 +137,7 @@ function choose(value: string) {
       :body-class="contentSourceBodyClass"
     >
       <template #head>
-        <div
-          v-if="overviewState === ReadState.Stale"
-          class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"
-          role="status"
-        >
-          <p>Showing the last source details. The latest refresh failed.</p>
-          <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry source</Button>
-        </div>
+        <ReadFailure what="The source" :state="overviewState" :retry="session.refresh" />
         <ContentSourceHeader :source="source" />
         <div ref="tab-row" class="min-w-0" :class="contentSourceTabsHeadClass" v-bind="{ 'data-source-tab-row': '' }">
           <TabsGroupList
@@ -188,14 +181,12 @@ function choose(value: string) {
   <p v-else-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
     Loading the source…
   </p>
-  <div
-    v-else-if="overviewState === ReadState.Unavailable || overviewState === ReadState.Stale"
-    class="rounded-2xl border border-border bg-card p-4"
-    role="status"
-  >
-    <p class="mb-3 text-sm">Could not load this source.</p>
-    <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry source</Button>
-  </div>
+  <ReadFailure
+    v-else-if="overviewState !== ReadState.Ready"
+    what="The source"
+    :state="overviewState"
+    :retry="session.refresh"
+  />
   <div v-else-if="turnedOff" class="rounded-2xl border border-border bg-card p-2">
     <EmptyState
       title="This source is turned off"

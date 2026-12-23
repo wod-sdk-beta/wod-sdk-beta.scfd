@@ -13,9 +13,6 @@ import { NoticeTone, type FeedbackBus } from '@wod-sdk-beta/fe/feedback';
 import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
-  type CatalogContentSourceModel,
-  type CursorPage,
-  type DeliveryEvent,
   type SubjectCalendarQuery,
   type SubjectPostsQuery,
   type SubjectSearchQuery,
@@ -23,19 +20,10 @@ import {
   type PipelineUpdate,
   type PostModel,
   type PostRevisionModel,
-  type PostProcessingModel,
   type RunModel,
   type ScheduleModel,
-  type ContentSourceCapabilitiesModel,
-  type ContentPublisherModel,
-  type ContentSourceModel,
-  type ContentSourceOverviewModel,
-  type ContentSourcePostModel,
   type ContentSourcePostQuery,
-  type ContentSourceProcessedPostDetailsModel,
   type ContentSourceProcessedQuery,
-  type SubscriptionModel,
-  type TenantModel,
   RunStatus,
   ScheduleModeType,
   CatalogContentSourceState,
@@ -49,21 +37,17 @@ import { createScfdClient, type ScfdClient } from '../../kit';
 import { failureText } from './FailureText';
 import { sameSection, contentSourceSections, type ContentSourceSection } from './ContentSourceSections';
 import { runProblem } from './ContentSourceWords';
+import { isActiveRun } from './ConsoleFormat';
 import { ContentSourceTab } from './ContentSourceTab';
 import { PipelineTab } from './PipelineTab';
-import { ReadState } from './ReadState';
+import { createConsolePool } from './ConsolePool';
+import { timed } from './ConsoleRead';
 import { CheckChoice } from './CheckChoice';
 import { PlaceKind } from './PlaceKind';
 import { HttpStatus } from './HttpStatus';
 
 /** The failure code of a request the caller cancelled. @internal */
 const CancelledCode = 'cancelled';
-
-/** The `document.visibilityState` of a page nobody sees. @internal */
-const HiddenVisibility = 'hidden';
-
-/** The most posts a source panel reads at once (posts). @internal */
-const ContentSourcePostsLimit = 200;
 
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
@@ -106,6 +90,8 @@ export type ConsolePlace =
       readonly run?: string;
       /** The Runs tab narrowed to one UTC day, `YYYY-MM-DD` (`?day=`); other tabs ignore it. */
       readonly day?: string;
+      /** The Runs tab's chosen chip, `attention` or a section's pipeline (`?filter=`); other tabs ignore it. */
+      readonly filter?: string;
     }
   | { readonly kind: typeof PlaceKind.Pipelines }
   | {
@@ -132,10 +118,10 @@ export interface SectionScheduleUpdate {
   readonly maxPages?: number;
 }
 
-/** A post opened in full: its facts and its revisions, newest first. */
+/** A post opened in full: its facts and its revisions, newest first, or none when they could not be read. */
 export interface PostDetails {
   readonly post: PostModel;
-  readonly revisions: readonly PostRevisionModel[];
+  readonly revisions: readonly PostRevisionModel[] | undefined;
 }
 
 /** Lets panels link to places: the host app resolves each place to its own route. */
@@ -186,11 +172,6 @@ export interface SubscriptionDraft {
   readonly tag?: string;
 }
 
-/** Keeps a previously loaded snapshot visible when its refresh fails. @internal */
-function failedState(previous: ReadState): ReadState {
-  return previous === ReadState.Ready || previous === ReadState.Stale ? ReadState.Stale : ReadState.Unavailable;
-}
-
 /** The time zone a new schedule keeps when the console creates it. @internal */
 const DefaultTimeZone = 'Asia/Tashkent';
 /** A section turned on collects every six hours until an operator changes it. @internal */
@@ -199,26 +180,8 @@ const DefaultCaptureEvery = 'PT6H';
 const CheckEvery: Record<Exclude<SectionCheck, 'off'>, string> = { daily: 'P1D', weekly: 'P7D' };
 
 const ConnectionKey = 'scfd.console.connection';
-const DefaultRefreshMs = 5000;
 /** A watched run the loaded runs lack this long is forgotten. @internal */
 const WatchMissingMs = 10 * 60_000;
-/** How long a refresh read may take before it fails as timed out, so a hung read cannot stall the refresh. @internal */
-const ReadTimeoutMs = 15_000;
-
-/** Presents access failures without losing the server's actionable message. @internal */
-function message(error: ApiFailure) {
-  return error.status === HttpStatus.Unauthorized ? 'Sign in or reconnect to continue.' : failureText(error);
-}
-
-/** The signal a refresh read takes: cancelled with `signal`, or timed out after `ReadTimeoutMs`. @internal */
-function timed(signal: AbortSignal) {
-  return AbortSignal.any([signal, AbortSignal.timeout(ReadTimeoutMs)]);
-}
-
-/** The failure a read gets with no connection. @internal */
-function offline() {
-  return ApiFailureFactory.create('transport');
-}
 
 /** A subscriber's slug from its name: lowercase letters and digits, every other run one hyphen. @internal */
 function slugOf(name: string) {
@@ -230,11 +193,6 @@ function slugOf(name: string) {
     .replace(EdgeHyphens, '')
     .slice(0, SlugMaxLength)
     .replace(EdgeHyphens, '');
-}
-
-/** Orders runs newest first. @internal */
-function newestFirst(a: RunModel, b: RunModel) {
-  return (b.queuedAtUtc ?? '').localeCompare(a.queuedAtUtc ?? '');
 }
 
 /** Creates the console's shared session: connection, pool, data and every mutation; call it from setup. */
@@ -254,58 +212,33 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const pending = ref(false);
   const failure = ref<string | null>(null);
   const notice = ref<string | null>(null);
-  const tenants = shallowRef<readonly TenantModel[]>([]);
-  /** The subscribers read: `unavailable` or `stale` after a failed read, which `refresh` answers. */
-  const tenantState = ref<ReadState>(ReadState.Loading);
-  /** True while the connection is open and the pool may be read. */
-  const ready = ref(false);
   const focusedPipelineId = ref('');
-  /** True once the pool's first refresh finished. */
-  const loaded = ref(false);
-  const sources = shallowRef<readonly ContentSourceModel[]>([]);
-  const contentSourceListState = ref<ReadState>(ReadState.Loading);
-  const pipelines = shallowRef<readonly PipelineModel[]>([]);
-  const runsByPipeline = shallowRef<Readonly<Record<string, readonly RunModel[]>>>({});
-  const runStates = shallowRef<Readonly<Record<string, ReadState>>>({});
-  const overviews = shallowRef<readonly ContentSourceOverviewModel[]>([]);
-  const overviewState = ref<ReadState>(ReadState.Loading);
-  const publishers = shallowRef<readonly ContentPublisherModel[]>([]);
-  /** The instance's source catalog: every registered source and whether this instance turned it on. */
-  const catalog = shallowRef<readonly CatalogContentSourceModel[]>([]);
-  const catalogState = ref<ReadState>(ReadState.Loading);
-  const subscriptions = shallowRef<readonly SubscriptionModel[]>([]);
-  /** The subscriptions read: `unavailable` or `stale` after a failed read, which `retrySubscriptions` answers. */
-  const subscriptionState = ref<ReadState>(ReadState.Loading);
-  const capabilities = shallowRef<Readonly<Record<string, ContentSourceCapabilitiesModel>>>({});
-  const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
   let connectedApiKey = '';
-  let read: AbortController | null = null;
-  let catalogRead: AbortController | null = null;
-  /** The catalog read in flight, which a second caller joins instead of restarting. */
-  let catalogLoad: Promise<void> | null = null;
-  let catalogRequested = false;
   let action: AbortController | null = null;
-  let capabilityRead = new AbortController();
-  const capabilityRequested = new Set<string>();
-  let inflight: Promise<void> | null = null;
-  let again = false;
   let refreshFailed = false;
   let disposed = false;
-  let timer: ReturnType<typeof setInterval> | null = null;
   /** The runs `collectNow` started, by id, watched until they end: their source, and since when they are not loaded. */
   const watchedRuns = new Map<string, { contentSourceId: string; missingSince?: number }>();
 
-  /** Every loaded run of the pool, newest first. */
-  const runs = computed(() =>
-    Object.entries(runsByPipeline.value)
-      .flatMap(([pipelineId, rows]) => rows.map((run) => (run.pipelineId ? run : { ...run, pipelineId })))
-      .sort(newestFirst),
-  );
-  /** The subscriptions that follow a pipeline of the pool. */
-  const visibleSubscriptions = computed(() =>
-    subscriptions.value.filter((item) => pipelines.value.some((pipeline) => pipeline.id === item.pipelineId)),
-  );
+  const pool = createConsolePool({
+    canReadCatalog: () => canOperate.value,
+    refreshIntervalMs: options.refreshIntervalMs,
+    onRefreshed(error) {
+      // A failing refresh reports once, until one succeeds.
+      if (error && !refreshFailed) report(error, 'Could not refresh the workspace.');
+      refreshFailed = error !== undefined;
+      reportWatchedRuns();
+    },
+  });
+  const { runs, capabilities } = pool;
+  const { data: sources } = pool.sources;
+  const { data: pipelines } = pool.pipelines;
+  const { data: overviews } = pool.overviews;
+  const { data: publishers } = pool.publishers;
+  const { data: tenants } = pool.tenants;
+  const { data: catalog } = pool.catalog;
+
   const isOperator = computed(() => options.isOperator);
   const localWorkerEnabled = computed(() => options.localWorkerEnabled);
   const connectionManaged = computed(() => options.connectionManaged === true);
@@ -331,10 +264,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   function runsOf(pipelineId: string) {
     return runs.value.filter((run) => run.pipelineId === pipelineId);
-  }
-
-  function runStateOf(pipelineId: string): ReadState {
-    return runStates.value[pipelineId] ?? ReadState.Loading;
   }
 
   /** The sections a source's adapter lists, on a runtime that enforces them. */
@@ -401,36 +330,17 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return sectionLabel(pipeline.id);
   }
 
-  function clearMessages() {
-    failure.value = null;
-    notice.value = null;
-  }
-
-  /** A failed background refresh reports once until a refresh succeeds. */
-  function reportRefreshFailure(error?: ApiFailure) {
-    const feedback = options.feedback;
-    if (!feedback) {
-      if (error) failure.value = message(error);
-      return;
-    }
-    if (!error) {
-      refreshFailed = false;
-      return;
-    }
-    if (refreshFailed || error.status === HttpStatus.Unauthorized || error.code === CancelledCode) return;
-    refreshFailed = true;
-    feedback.notify({
-      tone: NoticeTone.Danger,
-      title: 'Could not refresh the workspace.',
-      description: failureText(error),
-    });
-  }
-
-  /** Reports a failed tab read as a danger notice, once per failure episode; a 401 and a cancellation never notify. */
-  function reportReadFailure(title: string, error: ApiFailure) {
-    if (error.status === HttpStatus.Unauthorized || error.code === CancelledCode) return;
-    if (options.feedback) options.feedback.notify({ tone: NoticeTone.Danger, title, description: failureText(error) });
-    else failure.value = message(error);
+  /** Reports a failure once: a danger notice on the host's feedback bus, else the session's own message. */
+  function report(error: ApiFailure, title?: string) {
+    if (error.code === CancelledCode) return;
+    const reason = failureText(error);
+    if (!options.feedback) failure.value = reason;
+    // The host of a managed sign-in answers its expiry with its own message.
+    else if (!connectionManaged.value || error.status !== HttpStatus.Unauthorized)
+      options.feedback.notify({
+        tone: NoticeTone.Danger,
+        ...(title ? { title, description: reason } : { title: reason }),
+      });
   }
 
   /** Reports each watched run that ended failed or interrupted once, and forgets the ended or missing ones. */
@@ -465,197 +375,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }
   }
 
-  /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
-  async function loadCapabilities(onlyContentSourceId?: string) {
-    const api = client.value;
-    if (!api || !ready.value) return;
-    const ids = [
-      ...new Set([...sources.value.map((item) => item.id), ...pipelines.value.map((item) => item.contentSourceId)]),
-    ].filter((id) => (!onlyContentSourceId || id === onlyContentSourceId) && !capabilityRequested.has(id));
-    if (!ids.length) return;
-    for (const id of ids) capabilityRequested.add(id);
-    const signal = capabilityRead.signal;
-    await Promise.all(
-      ids.map(async (id) => {
-        const result = await api.getContentSourceCapabilities(id, signal);
-        if (disposed || signal.aborted || client.value !== api) return;
-        if (result.ok) {
-          capabilities.value = { ...capabilities.value, [id]: result.value };
-          capabilityErrors.value = { ...capabilityErrors.value, [id]: '' };
-        } else {
-          capabilityRequested.delete(id);
-          capabilityErrors.value = {
-            ...capabilityErrors.value,
-            [id]: message(result.failure),
-          };
-        }
-      }),
-    );
-  }
-
-  /** Explicitly retries missing metadata without discarding the previous successful description. */
-  function retryCapabilities(contentSourceId: string) {
-    capabilityRequested.delete(contentSourceId);
-    return loadCapabilities(contentSourceId);
-  }
-
-  /** Loads every pipeline's runs; the API lists runs per pipeline only. A read that hangs fails as timed out. */
-  async function loadRuns(api: ScfdClient, signal: AbortSignal, onlyIds?: readonly string[]) {
-    const ids = pipelines.value.map((item) => item.id).filter((id) => !onlyIds || onlyIds.includes(id));
-    const reading = timed(signal);
-    const results = await Promise.all(ids.map((id) => api.listRuns(id, reading)));
-    if (signal.aborted || disposed || client.value !== api) return;
-    const next = { ...runsByPipeline.value };
-    const states = { ...runStates.value };
-    ids.forEach((id, index) => {
-      const result = results[index];
-      if (result?.ok) next[id] = result.value;
-      states[id] = result?.ok ? ReadState.Ready : failedState(states[id] ?? ReadState.Loading);
-    });
-    const currentIds = new Set(pipelines.value.map((item) => item.id));
-    runsByPipeline.value = Object.fromEntries(Object.entries(next).filter(([id]) => currentIds.has(id)));
-    runStates.value = Object.fromEntries(Object.entries(states).filter(([id]) => currentIds.has(id)));
-  }
-
-  /** Retries only the requested histories; failed reads keep their last successful rows. */
-  function retryRuns(ids?: readonly string[]) {
-    const api = client.value;
-    return api && ready.value ? loadRuns(api, capabilityRead.signal, ids) : Promise.resolve();
-  }
-
-  /** Reads the subscriptions again after a failed read; a failure keeps the last successful rows. */
-  async function retrySubscriptions() {
-    const api = client.value;
-    if (!api) return;
-    const signal = capabilityRead.signal;
-    const result = await api.listSubscriptions(timed(signal));
-    if (signal.aborted || disposed || client.value !== api) return;
-    if (result.ok) subscriptions.value = result.value;
-    subscriptionState.value = result.ok ? ReadState.Ready : failedState(subscriptionState.value);
-  }
-
-  /** Loads a snapshot of the pool; a replaced connection cannot overwrite newer data, and a hung read times out. */
-  async function load() {
-    const api = client.value;
-    if (!api || !ready.value) return;
-    read?.abort();
-    const controller = new AbortController();
-    read = controller;
-    const superseded = () => controller.signal.aborted || disposed || client.value !== api;
-    const reading = timed(controller.signal);
-    try {
-      const overviewRead = api.listContentSourceOverview(reading).then((result) => {
-        // The source pages wait on the overview alone, so it lands without waiting for the other lists.
-        if (result.ok && !superseded()) {
-          overviews.value = result.value;
-          overviewState.value = ReadState.Ready;
-        }
-        return result;
-      });
-      const [contentSourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult, tenantResult] =
-        await Promise.all([
-          api.listContentSources(reading),
-          api.listPipelines(reading),
-          overviewRead,
-          api.listContentPublishers(reading),
-          api.listSubscriptions(reading),
-          api.listTenants(reading),
-        ]);
-      if (superseded()) return;
-      if (tenantResult.ok) tenants.value = tenantResult.value;
-      tenantState.value = tenantResult.ok ? ReadState.Ready : failedState(tenantState.value);
-      contentSourceListState.value = contentSourceResult.ok
-        ? ReadState.Ready
-        : failedState(contentSourceListState.value);
-      if (contentSourceResult.ok) sources.value = contentSourceResult.value;
-      if (pipelineResult.ok) pipelines.value = pipelineResult.value;
-      // Capabilities need only the sources and pipelines, so they start before the runs.
-      void loadCapabilities();
-      if (!overviewResult.ok && contentSourceResult.ok) {
-        // A failed summary refresh must not undo a successfully refreshed source gate.
-        const registry = new Map(contentSourceResult.value.map((source) => [source.id, source]));
-        overviews.value = overviews.value.map((overview) => {
-          const source = registry.get(overview.contentSourceId);
-          return source
-            ? {
-                ...overview,
-                ...(overview.contentSourceStatus !== undefined ? { contentSourceStatus: source.status } : {}),
-              }
-            : overview;
-        });
-      }
-      if (!overviewResult.ok) overviewState.value = failedState(overviewState.value);
-      if (publisherResult.ok) publishers.value = publisherResult.value;
-      if (subscriptionResult.ok) subscriptions.value = subscriptionResult.value;
-      subscriptionState.value = subscriptionResult.ok ? 'ready' : failedState(subscriptionState.value);
-      await loadRuns(api, controller.signal);
-      if (superseded()) return;
-      const failedRead = [contentSourceResult, pipelineResult].find((result) => !result.ok);
-      const overviewFailure = options.feedback && !overviewResult.ok ? overviewResult.failure : undefined;
-      reportRefreshFailure(failedRead?.failure ?? overviewFailure);
-      reportWatchedRuns();
-      loaded.value = true;
-      // The sidebar counts the available sources, so an operator's session reads the catalog once, outside the poll.
-      if (!catalogRequested) void loadCatalog();
-    } catch {
-      if (!controller.signal.aborted) {
-        contentSourceListState.value = failedState(contentSourceListState.value);
-        overviewState.value = failedState(overviewState.value);
-        subscriptionState.value = failedState(subscriptionState.value);
-        tenantState.value = failedState(tenantState.value);
-        if (options.feedback) reportRefreshFailure(ApiFailureFactory.create('protocol'));
-        else failure.value = 'The console could not refresh. Try again.';
-      }
-    }
-  }
-
-  /** Reads the instance's source catalog, or joins the read in flight; the Available page calls it on mount. */
-  function loadCatalog(): Promise<void> {
-    return catalogLoad ?? readCatalog();
-  }
-
-  /** Reads the catalog afresh, replacing a read in flight; a switch calls it after the change. */
-  function readCatalog(): Promise<void> {
-    const api = client.value;
-    if (!api || !canOperate.value) return Promise.resolve();
-    catalogRequested = true;
-    catalogRead?.abort();
-    const controller = new AbortController();
-    catalogRead = controller;
-    const reading = (async () => {
-      try {
-        const result = await api.listContentSourceCatalog(controller.signal);
-        if (controller.signal.aborted || disposed || client.value !== api) return;
-        if (result.ok) catalog.value = result.value;
-        catalogState.value = result.ok ? 'ready' : failedState(catalogState.value);
-      } catch {
-        if (!controller.signal.aborted) catalogState.value = failedState(catalogState.value);
-      }
-    })().finally(() => {
-      if (catalogLoad === reading) catalogLoad = null;
-    });
-    catalogLoad = reading;
-    return reading;
-  }
-
-  /** Refreshes the pool; a call during a refresh runs once more after it. */
-  function refresh(): Promise<void> {
-    if (!client.value || !ready.value) return Promise.resolve();
-    if (inflight) {
-      again = true;
-      return inflight;
-    }
-    inflight = load().finally(() => {
-      inflight = null;
-      if (disposed || !client.value) return;
-      if (again) {
-        again = false;
-        void refresh();
-      }
-    });
-    return inflight;
-  }
-
   /** Loads the visible registry; a refused key or sign-in drops the client, another failure keeps it for a retry. */
   async function initialize() {
     const api = client.value;
@@ -665,12 +384,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     action = controller;
     connecting.value = true;
     pending.value = true;
+    pool.close();
     try {
-      ready.value = false;
       const result = await api.listContentSources(timed(controller.signal));
-      if (disposed || controller.signal.aborted || client.value !== api) return;
+      if (controller.signal.aborted) return;
       if (!result.ok) {
-        failure.value = message(result.failure);
+        failure.value = failureText(result.failure);
         const refused =
           result.failure.status === HttpStatus.Unauthorized || result.failure.status === HttpStatus.Forbidden;
         connectFailed.value = !refused;
@@ -682,39 +401,16 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       }
       connectFailed.value = false;
       failure.value = null;
-      resetView();
-      ready.value = true;
-      // The connection starts its own refresh; the session shows while that data arrives.
-      void refresh();
+      refreshFailed = false;
+      focusedPipelineId.value = '';
+      // The pool starts its own refresh; the session shows while that data arrives.
+      pool.open(api);
     } finally {
-      if (!disposed && !controller.signal.aborted) {
+      if (!controller.signal.aborted) {
         connecting.value = false;
         pending.value = false;
       }
     }
-  }
-
-  /** Drops what the previous connection loaded, so a new one starts from empty lists. */
-  function resetView() {
-    read?.abort();
-    refreshFailed = false;
-    capabilityRead.abort();
-    capabilityRead = new AbortController();
-    capabilityRequested.clear();
-    focusedPipelineId.value = '';
-    loaded.value = false;
-    sources.value = [];
-    contentSourceListState.value = ReadState.Loading;
-    pipelines.value = [];
-    runsByPipeline.value = {};
-    runStates.value = {};
-    overviews.value = [];
-    overviewState.value = ReadState.Loading;
-    publishers.value = [];
-    tenants.value = [];
-    tenantState.value = ReadState.Loading;
-    capabilities.value = {};
-    capabilityErrors.value = {};
   }
 
   /** Connects again with the kept client after a failed connect, such as a gateway error during a deploy. */
@@ -774,32 +470,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Cancels requests and removes the current connection and its data. */
   function disconnect() {
     clearConnection();
-    capabilityRead.abort();
-    capabilityRead = new AbortController();
-    capabilityRequested.clear();
-    capabilities.value = {};
-    capabilityErrors.value = {};
     action?.abort();
-    read?.abort();
-    catalogRead?.abort();
-    catalogLoad = null;
-    catalogRequested = false;
+    pool.close();
     client.value = null;
     connectFailed.value = false;
-    catalog.value = [];
-    catalogState.value = ReadState.Loading;
-    sources.value = [];
-    pipelines.value = [];
-    runsByPipeline.value = {};
-    runStates.value = {};
-    overviews.value = [];
-    publishers.value = [];
-    subscriptions.value = [];
-    subscriptionState.value = ReadState.Loading;
-    tenants.value = [];
-    tenantState.value = ReadState.Loading;
-    ready.value = false;
-    loaded.value = false;
     notice.value = null;
     failure.value = null;
     connecting.value = false;
@@ -823,18 +497,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     notice.value = null;
     try {
       const result = await operation(api, controller.signal);
-      if (disposed || controller.signal.aborted || client.value !== api) return false;
+      if (controller.signal.aborted) return false;
       if (!result.ok) {
-        onFailure?.(message(result.failure));
-        if (quiet) {
-          // The caller shows the failure inline.
-        } else if (options.feedback) {
-          // A cancelled action and an expired session are not errors to report.
-          if (result.failure.code !== CancelledCode && result.failure.status !== HttpStatus.Unauthorized)
-            options.feedback.notify({ tone: NoticeTone.Danger, title: failureText(result.failure) });
-        } else failure.value = message(result.failure);
+        onFailure?.(failureText(result.failure));
+        if (!quiet) report(result.failure);
         // A multi-request action or a lost response may already have changed server state.
-        await refresh();
+        await pool.refresh();
         return false;
       }
       const said = typeof success === 'function' ? success() : success;
@@ -842,10 +510,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         // The caller shows the change inline.
       } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: said });
       else notice.value = said;
-      await refresh();
+      // The next edit is built from the pool, so the action ends only once the change was read back.
+      await pool.refresh();
       return true;
     } finally {
-      if (!disposed && !controller.signal.aborted) pending.value = false;
+      if (!controller.signal.aborted) pending.value = false;
     }
   }
 
@@ -860,6 +529,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       if (result.ok && !signal.aborted) tenants.value = [...tenants.value, result.value];
       return result;
     }, 'Subscriber registered.');
+  }
+
+  /** Keeps the pipeline a write answered with, so the next edit builds on it. @internal */
+  function keep(result: Result<PipelineModel, ApiFailure>, signal: AbortSignal) {
+    if (result.ok && !signal.aborted) pool.keepPipeline(result.value);
+    return result;
   }
 
   /** Declares a pipeline from a source and one of its sections; resolves the new pipeline, or nothing on failure. */
@@ -889,18 +564,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         signal,
       );
       if (result.ok && !signal.aborted) created = result.value;
-      return result;
+      return keep(result, signal);
     }, 'Section turned on.');
     return created;
   }
 
   function savePipeline(id: string, update: PipelineUpdate) {
-    return mutate((api, signal) => api.updatePipeline(id, update, signal), 'Section saved.');
+    return mutate(async (api, signal) => keep(await api.updatePipeline(id, update, signal), signal), 'Section saved.');
   }
 
   /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
   async function declareCustomPipeline(contentSourceId: string, url: string, limits: PipelineUpdate['limits']) {
-    if (!canOperate.value || !can('pipelines:manage') || !ready.value) return undefined;
+    if (!canOperate.value || !can('pipelines:manage')) return undefined;
     const profileUrl = url.trim();
     let name = profileUrl;
     try {
@@ -924,7 +599,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         signal,
       );
       if (result.ok && !signal.aborted) created = result.value;
-      return result;
+      return keep(result, signal);
     }, 'Profile saved. No collection is scheduled.');
     return created;
   }
@@ -940,12 +615,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     return mutate((api, signal) => api.startRun(pipelineId, kind, signal), 'Collection queued.');
   }
 
-  function cancelRun(id: string) {
-    return mutate((api, signal) => api.cancelRun(id, signal), 'Collection cancelled.');
-  }
-
   function setPipelinePaused(id: string, paused: boolean) {
-    return mutate((api, signal) => api.setPipelinePaused(id, paused, signal), 'Section updated.');
+    return mutate(
+      async (api, signal) => keep(await api.setPipelinePaused(id, paused, signal), signal),
+      'Section updated.',
+    );
   }
 
   /** A pipeline's saved schedules as an update writes them back. @internal */
@@ -963,32 +637,21 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     }));
   }
 
-  /** Sets one kind's schedule in a row list: an interval at `every`, on or off. @internal */
-  function withSchedule(
-    rows: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[],
-    kind: WorkType,
-    every: string | undefined,
-    enabled: boolean,
-  ) {
-    const index = rows.findIndex((row) => row.type === kind);
-    if (index < 0) {
-      if (enabled && every)
-        rows.push({
-          type: kind,
-          modeType: ScheduleModeType.Interval,
-          every,
-          isEnabled: enabled,
-          timeZone: DefaultTimeZone,
-        });
-      return rows;
-    }
-    const current = rows[index]!;
-    rows[index] = {
-      ...current,
-      isEnabled: enabled,
-      ...(every ? { modeType: ScheduleModeType.Interval, every } : {}),
+  /** Turns one kind's schedule on or off; `every` also makes it a fixed interval, else its rhythm stays. @internal */
+  function withSchedule(rows: ReturnType<typeof scheduleRows>, type: WorkType, isEnabled: boolean, every?: string) {
+    const current = rows.find((row) => row.type === type);
+    if (!every) return rows.map((row) => (row === current ? { ...row, isEnabled } : row));
+    // The server refuses an interval that carries a cron expression or a longest interval.
+    const interval = {
+      type,
+      modeType: ScheduleModeType.Interval,
+      every,
+      isEnabled,
+      timeZone: current?.timeZone ?? DefaultTimeZone,
+      ...(current?.window ? { window: current.window } : {}),
+      ...(current?.stage ? { stage: current.stage } : {}),
     };
-    return rows;
+    return current ? rows.map((row) => (row === current ? interval : row)) : [...rows, interval];
   }
 
   /** The update that keeps a pipeline as saved; a change edits its rows. @internal */
@@ -1032,12 +695,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     const existing = pipelineOf(pipelineId);
     if (!existing) return Promise.resolve(false);
     const capture = existing.schedules.find((row) => row.type === WorkType.Capture);
-    const rows = withSchedule(scheduleRows(existing), 'capture', capture?.every ?? DefaultCaptureEvery, on);
+    const hasRhythm = capture !== undefined && capture.modeType !== ScheduleModeType.Manual;
+    const rows = withSchedule(
+      scheduleRows(existing),
+      WorkType.Capture,
+      on,
+      on && !hasRhythm ? DefaultCaptureEvery : undefined,
+    );
     return mutate(
       async (api, signal) => {
-        const saved = await api.updatePipeline(existing.id, updateOf(existing, rows), signal);
+        const saved = keep(await api.updatePipeline(existing.id, updateOf(existing, rows), signal), signal);
         if (!saved.ok || !on || existing.status !== PipelineStatus.Paused) return saved;
-        return api.setPipelinePaused(existing.id, false, signal);
+        return keep(await api.setPipelinePaused(existing.id, false, signal), signal);
       },
       on ? `${label} is collected.` : `${label} is no longer collected.`,
     );
@@ -1050,21 +719,21 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     let rows = scheduleRows(pipeline);
     if (scheduleUpdate.everyHours !== undefined) {
       const capture = rows.find((row) => row.type === WorkType.Capture);
-      rows = withSchedule(rows, 'capture', `PT${scheduleUpdate.everyHours}H`, capture?.isEnabled ?? true);
+      rows = withSchedule(rows, WorkType.Capture, capture?.isEnabled ?? true, `PT${scheduleUpdate.everyHours}H`);
     }
     if (scheduleUpdate.check !== undefined)
       rows = withSchedule(
         rows,
-        'check',
-        scheduleUpdate.check === CheckChoice.Off ? undefined : CheckEvery[scheduleUpdate.check],
+        WorkType.Check,
         scheduleUpdate.check !== CheckChoice.Off,
+        scheduleUpdate.check === CheckChoice.Off ? undefined : CheckEvery[scheduleUpdate.check],
       );
     const update: PipelineUpdate = {
       ...updateOf(pipeline, rows),
       ...(scheduleUpdate.maxPages !== undefined ? { limits: { maxPages: scheduleUpdate.maxPages } } : {}),
     };
     return mutate(
-      (api, signal) => api.updatePipeline(pipelineId, update, signal),
+      async (api, signal) => keep(await api.updatePipeline(pipelineId, update, signal), signal),
       `${sectionLabel(pipelineId)} saved.`,
     );
   }
@@ -1092,16 +761,15 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Cancels each queued or running run of a source's sections as one action; resolves `true` once all stopped. */
+  /** Cancels each active run of a source's sections as one action; resolves `true` once all stopped. */
   function stopContentSourceRuns(contentSourceId: string, options?: ActionOptions) {
-    const active = (status: RunStatus) => status === RunStatus.Queued || status === RunStatus.Running;
     const ids = pipelines.value
       .filter((pipeline) => pipeline.contentSourceId === contentSourceId)
       .flatMap((pipeline) => runsOf(pipeline.id))
-      .filter((run) => active(run.status))
+      .filter(isActiveRun)
       .map((run) => run.id);
     const last = overviewOf(contentSourceId)?.lastPostFollowUpCapture;
-    if (last && active(last.status) && !runs.value.some((run) => run.id === last.runId)) ids.push(last.runId);
+    if (last && isActiveRun(last) && !runs.value.some((run) => run.id === last.runId)) ids.push(last.runId);
     if (!ids.length) return Promise.resolve(false);
     return mutate(
       async (api, signal) => {
@@ -1129,7 +797,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       },
       isTurnedOn ? `${label} is turned on.` : `${label} is turned off.`,
     );
-    await readCatalog();
+    await pool.refreshCatalog();
     return done;
   }
 
@@ -1141,22 +809,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Reads a source's posts, newest first; the caller holds them. */
-  function readContentSourcePosts(
-    contentSourceId: string,
-    signal?: AbortSignal,
-  ): Promise<Result<readonly ContentSourcePostModel[], ApiFailure>> {
-    const api = client.value;
-    return api
-      ? api.listContentSourcePosts(contentSourceId, ContentSourcePostsLimit, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+  /** Runs one tab read with the open client; it fails without one, and times out when it hangs. @internal */
+  function readWith<T>(
+    signal: AbortSignal | undefined,
+    read: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>> | undefined,
+  ): Promise<Result<T, ApiFailure>> {
+    const reading = client.value ? read(client.value, timed(signal)) : undefined;
+    return reading ?? Promise.resolve(ResultExtensions.fail(ApiFailureFactory.create('transport')));
   }
 
+  /** Reads one page of a source's posts. */
   function queryContentSourcePosts(contentSourceId: string, query: ContentSourcePostQuery, signal?: AbortSignal) {
-    const api = client.value;
-    return api
-      ? api.queryContentSourcePosts(contentSourceId, query, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.queryContentSourcePosts(contentSourceId, query, reading));
   }
 
   /** Reads one page of a source's processed posts. */
@@ -1165,67 +829,49 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     query: ContentSourceProcessedQuery,
     signal?: AbortSignal,
   ) {
-    const api = client.value;
-    return api?.queryContentSourceProcessed
-      ? api.queryContentSourceProcessed(contentSourceId, query, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.queryContentSourceProcessed?.(contentSourceId, query, reading));
   }
 
   /** Reads one processed post in full: its tags, extraction with quotes, and each AI pass. */
-  function readContentSourceProcessedPost(
-    contentSourceId: string,
-    postId: string,
-    signal?: AbortSignal,
-  ): Promise<Result<ContentSourceProcessedPostDetailsModel, ApiFailure>> {
-    const api = client.value;
-    return api?.getContentSourceProcessedPost
-      ? api.getContentSourceProcessedPost(contentSourceId, postId, signal)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+  function readContentSourceProcessedPost(contentSourceId: string, postId: string, signal?: AbortSignal) {
+    return readWith(signal, (api, reading) => api.getContentSourceProcessedPost?.(contentSourceId, postId, reading));
   }
 
   /** Searches the pool's subjects. */
   function searchSubjects(query: SubjectSearchQuery, signal?: AbortSignal) {
-    const subjects = client.value?.subjects;
-    return subjects ? subjects.search(query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.subjects?.search(query, reading));
   }
 
   /** Reads one subject of the pool with its occurrences by year. */
   function readSubject(subjectId: string, signal?: AbortSignal) {
-    const subjects = client.value?.subjects;
-    return subjects ? subjects.get(subjectId, signal) : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.subjects?.get(subjectId, reading));
   }
 
   /** Reads one page of a subject's posts. */
   function readSubjectPosts(subjectId: string, query: SubjectPostsQuery, signal?: AbortSignal) {
-    const subjects = client.value?.subjects;
-    return subjects ? subjects.posts(subjectId, query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.subjects?.posts(subjectId, query, reading));
   }
 
   /** Reads the pool's occurrences in a window. */
   function readSubjectCalendar(query: SubjectCalendarQuery, signal?: AbortSignal) {
-    const subjects = client.value?.subjects;
-    return subjects ? subjects.calendar(query, signal) : Promise.resolve(ResultExtensions.fail(offline()));
+    return readWith(signal, (api, reading) => api.subjects?.calendar(query, reading));
   }
 
-  /** Reads a post's facts and revisions together. */
-  async function readPost(postId: string, signal?: AbortSignal): Promise<Result<PostDetails, ApiFailure>> {
-    const api = client.value;
-    if (!api) return ResultExtensions.fail(offline());
-    const [post, revisions] = await Promise.all([api.getPost(postId, signal), api.listPostRevisions(postId, signal)]);
-    if (!post.ok) return post;
-    return ResultExtensions.ok({ post: post.value, revisions: revisions.ok ? revisions.value : [] });
+  /** Reads a post's facts and revisions together; revisions that could not be read stay undefined. */
+  function readPost(postId: string, signal?: AbortSignal): Promise<Result<PostDetails, ApiFailure>> {
+    return readWith(signal, async (api, reading) => {
+      const [post, revisions] = await Promise.all([
+        api.getPost(postId, reading),
+        api.listPostRevisions(postId, reading),
+      ]);
+      if (!post.ok) return post;
+      return ResultExtensions.ok({ post: post.value, revisions: revisions.ok ? revisions.value : undefined });
+    });
   }
 
   /** Reads derived output for the post's captures from this source. */
-  function readPostProcessing(
-    contentSourceId: string,
-    postId: string,
-    signal?: AbortSignal,
-  ): Promise<Result<readonly PostProcessingModel[], ApiFailure>> {
-    const api = client.value;
-    return api?.listPostProcessing
-      ? api.listPostProcessing(postId, signal, contentSourceId)
-      : Promise.resolve(ResultExtensions.fail(offline()));
+  function readPostProcessing(contentSourceId: string, postId: string, signal?: AbortSignal) {
+    return readWith(signal, (api, reading) => api.listPostProcessing?.(postId, reading, contentSourceId));
   }
 
   function subscribe(draft: SubscriptionDraft) {
@@ -1245,32 +891,15 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     );
   }
 
-  /** Pulls a subscription's next delivery page from `cursor`; resolves the page, or nothing on failure. */
-  async function pull(subscriptionId: string, cursor?: string): Promise<CursorPage<DeliveryEvent> | undefined> {
-    let page: CursorPage<DeliveryEvent> | undefined;
-    await mutate(async (api, signal) => {
-      const result = await api.pull(subscriptionId, cursor || undefined, signal);
-      if (result.ok && !signal.aborted) page = result.value;
-      return result;
-    }, 'Delivery cursor advanced.');
-    return page;
-  }
-
   onMounted(() => {
     if (client.value) void initialize();
     else restoreConnection();
-    timer = setInterval(() => {
-      if (document.visibilityState !== HiddenVisibility) void refresh();
-    }, options.refreshIntervalMs ?? DefaultRefreshMs);
   });
 
   onScopeDispose(() => {
     disposed = true;
-    capabilityRead.abort();
     action?.abort();
-    read?.abort();
-    catalogRead?.abort();
-    if (timer) clearInterval(timer);
+    pool.close();
   });
 
   return {
@@ -1284,23 +913,24 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     failure,
     notice,
     focusedPipelineId,
-    loaded: shallowReadonly(loaded),
     tenants: shallowReadonly(tenants),
-    tenantState: shallowReadonly(tenantState),
+    tenantState: shallowReadonly(pool.tenants.state),
     contentSources: shallowReadonly(sources),
-    contentSourceListState: shallowReadonly(contentSourceListState),
+    contentSourceListState: shallowReadonly(pool.sources.state),
     pipelines: shallowReadonly(pipelines),
+    pipelineState: shallowReadonly(pool.pipelines.state),
     runs,
     overviews: shallowReadonly(overviews),
-    overviewState: shallowReadonly(overviewState),
+    overviewState: shallowReadonly(pool.overviews.state),
     publishers: shallowReadonly(publishers),
+    publisherState: shallowReadonly(pool.publishers.state),
     catalog: shallowReadonly(catalog),
-    catalogState: shallowReadonly(catalogState),
+    catalogState: shallowReadonly(pool.catalog.state),
     availableCount,
-    subscriptions: visibleSubscriptions,
-    subscriptionState: shallowReadonly(subscriptionState),
+    subscriptions: shallowReadonly(pool.subscriptions.data),
+    subscriptionState: shallowReadonly(pool.subscriptions.state),
     capabilities: shallowReadonly(capabilities),
-    capabilityErrors: shallowReadonly(capabilityErrors),
+    capabilityErrors: shallowReadonly(pool.capabilityErrors),
     isOperator,
     localWorkerEnabled,
     navigation: computed(() => options.navigation),
@@ -1310,11 +940,11 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     contentSourceOf,
     pipelineOf,
     runsOf,
-    runStateOf,
-    retryRuns,
-    retrySubscriptions,
-    reportReadFailure,
-    retryCapabilities,
+    runStateOf: pool.runStateOf,
+    retryRuns: pool.retryRuns,
+    /** Reports a failed tab read; the caller asks once per failure episode. */
+    reportReadFailure: (title: string, error: ApiFailure) => report(error, title),
+    retryCapabilities: pool.retryCapabilities,
     sectionsOf,
     overviewOf,
     publisherOf,
@@ -1323,9 +953,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     sectionLabel,
     sectionParts,
     pipelineLabel,
-    clearMessages,
-    refresh,
-    loadCatalog,
+    refresh: pool.refresh,
+    loadCatalog: pool.loadCatalog,
+    refreshCatalog: pool.refreshCatalog,
     connect,
     retryConnect,
     disconnect,
@@ -1335,10 +965,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     savePipeline,
     savePipelineLimits,
     startRun,
-    cancelRun,
     setPipelinePaused,
     subscribe,
-    pull,
     setSectionCollecting,
     setPipelineCollecting,
     saveSectionSchedule,
@@ -1346,7 +974,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     stopContentSourceRuns,
     setCatalogContentSourceTurnedOn,
     setReadingPace,
-    readContentSourcePosts,
     queryContentSourcePosts,
     readPost,
     canReadPostProcessing,

@@ -23,7 +23,7 @@ export interface GalleryPublisher {
   readonly sources: readonly ContentSourceOverviewModel[];
 }
 
-/** The key of the last entry, the sources filed under no publisher. */
+/** The key of the last entry, the sources whose publisher is none or not known. */
 export const OtherPublisherKey = 'other';
 
 /** The element id of a publisher's section on the Sources page. */
@@ -31,10 +31,11 @@ export function publisherElementId(key: string) {
   return `publisher-${key}`;
 }
 
-/** Files sources under their publishers in the publishers' order; sources of none go in a last entry named `Other`. */
+/** Files sources under their publishers, the rest in a last entry: `Other`, or `All sources` with none read. */
 export function galleryPublishersOf(
   publishers: readonly ContentPublisherModel[],
   sources: readonly ContentSourceOverviewModel[],
+  arePublishersRead: boolean,
 ) {
   const known = new Set(publishers.map((publisher) => publisher.id));
   const result: GalleryPublisher[] = publishers.map((publisher) => ({
@@ -50,8 +51,8 @@ export function galleryPublishersOf(
     result.push({
       key: OtherPublisherKey,
       elementId: publisherElementId(OtherPublisherKey),
-      name: 'Other',
-      description: 'Sources not filed under a publisher yet.',
+      name: arePublishersRead ? 'Other' : 'All sources',
+      description: arePublishersRead ? 'Sources not filed under a publisher yet.' : 'Their publishers are not read.',
       sources: other,
     });
   return result;
@@ -74,7 +75,7 @@ export function publisherPlatformInstanceTypesOf(sources: readonly ContentSource
 }
 
 /** The latest outcomes to surface beside a publisher's new post count, in priority order. @internal */
-const PublisherStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'running', 'queued'] as const;
+const PublisherStatuses = ['failed', 'interrupted', 'partial', 'cancelled', 'paused', 'running', 'queued'] as const;
 
 /** A publisher's collection count and latest outcome. */
 export function publisherCollectionState(sources: readonly ContentSourceOverviewModel[]): {

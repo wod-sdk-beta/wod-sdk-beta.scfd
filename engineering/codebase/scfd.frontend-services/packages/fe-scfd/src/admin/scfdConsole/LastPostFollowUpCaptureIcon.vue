@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Activity, Clock, FolderDown } from 'lucide-vue-next';
+import { Activity, Clock, FolderDown, Pause } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
-import type { ContentSourcePostFollowUpCaptureStatus } from '../../contracts';
+import type { RunStatus } from '../../contracts';
 
-/** Identifies a run in flight, or a past run, which always shows the collection icon. */
+/** Identifies an active run by its status, or a past run, which always shows the collection icon. */
 defineOptions({ name: 'LastPostFollowUpCaptureIcon' });
-const props = defineProps<{ status?: ContentSourcePostFollowUpCaptureStatus | undefined }>();
+const props = defineProps<{ status?: RunStatus | undefined }>();
 
-const Icons: Partial<Record<ContentSourcePostFollowUpCaptureStatus, IconAdapter>> = {
+const Icons: Partial<Record<RunStatus, IconAdapter>> = {
   queued: Clock,
   running: Activity,
+  paused: Pause,
 };
 const icon = computed(() => (props.status ? Icons[props.status] : undefined) ?? FolderDown);
 </script>

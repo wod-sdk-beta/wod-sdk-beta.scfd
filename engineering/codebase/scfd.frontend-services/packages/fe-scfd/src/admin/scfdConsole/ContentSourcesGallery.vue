@@ -17,6 +17,8 @@ import { contentSourceRunState } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 import { useContentSourcesView, type ContentSourcesGalleryState } from './UseContentSourcesView';
 import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
+import { combinedState, isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 import { ContentSourcesFilter } from './ContentSourcesFilter';
@@ -83,7 +85,8 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ 'update:browseState': [state: ContentSourcesGalleryState] }>();
 const session = useScfdConsole();
-const { overviews, overviewState, contentSourceListState, publishers, contentSources: sources } = session;
+const { overviews, overviewState, contentSourceListState, contentSources: sources } = session;
+const { publishers, publisherState } = session;
 const saved = useContentSourcesView(session);
 const search = computed({ get: () => saved.value.search, set: (value: string) => (saved.value.search = value) });
 const filter = computed({
@@ -117,14 +120,9 @@ let scroller: HTMLElement | null = null;
 let restorePending = true;
 let pendingPublisher = props.focusPublisher;
 const publishersOpen = ref(false);
-const unavailable = computed(
-  () =>
-    overviewState.value === ReadState.Unavailable ||
-    (activeOnly.value && contentSourceListState.value === ReadState.Unavailable),
-);
-const stale = computed(
-  () =>
-    overviewState.value === ReadState.Stale || (activeOnly.value && contentSourceListState.value === ReadState.Stale),
+/** The page needs the overview; `Active only` also needs the registered sources, which hold each one's status. */
+const listState = computed(() =>
+  activeOnly.value ? combinedState([overviewState.value, contentSourceListState.value]) : overviewState.value,
 );
 
 const active = computed(
@@ -135,7 +133,7 @@ const eligible = computed(() =>
   activeOnly.value ? overviews.value.filter((source) => active.value.has(source.contentSourceId)) : overviews.value,
 );
 const all = computed(() =>
-  galleryPublishersOf(publishers.value, eligible.value).filter(
+  galleryPublishersOf(publishers.value, eligible.value, isReadKnown(publisherState.value)).filter(
     (publisher) => !activeOnly.value || publisher.sources.length > 0,
   ),
 );
@@ -147,7 +145,7 @@ const narrowed = computed(() => query.value !== '' || filter.value !== ContentSo
 /** Whether anything hides a source: the search, a state, or `Active only`; clear is live only then. */
 const filtered = computed(() => narrowed.value || activeOnly.value);
 /** The count waits while the list first loads, and after a failed read with nothing to show. */
-const counting = computed(() => overviewState.value === ReadState.Loading || unavailable.value);
+const counting = computed(() => !isReadKnown(listState.value));
 /** The sources the search keeps, before the state filter, so each chip counts what it would show. */
 const searched = computed(() =>
   eligible.value.filter((source) => {
@@ -297,7 +295,7 @@ watch(overviewState, () => void restoreView());
         <SearchInput
           v-model="search"
           :shape="SearchInputShape.Pill"
-          :placeholder="`Search ${eligible.length} sources`"
+          :placeholder="counting ? 'Search sources' : `Search ${eligible.length} sources`"
           v-bind="{ 'aria-label': 'Search sources' }"
           is-clearable
         />
@@ -349,28 +347,16 @@ watch(overviewState, () => void restoreView());
       </div>
     </div>
 
-    <p v-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-      Loading sources…
-    </p>
-    <div
-      v-else-if="unavailable"
-      class="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
-      role="status"
-    >
-      <p>Could not load the source list.</p>
-      <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry sources</Button>
-    </div>
-    <div v-else-if="!overviews.length" class="rounded-2xl border border-border bg-card p-2">
+    <ReadFailure what="The sources" :state="listState" :retry="session.refresh" />
+    <ReadFailure what="The publishers" :state="publisherState" :retry="session.refresh" />
+    <p v-if="listState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading sources…</p>
+    <div v-else-if="isReadKnown(listState) && !overviews.length" class="rounded-2xl border border-border bg-card p-2">
       <EmptyState
         title="No sources yet"
         description="Sources arrive with SCFD's readers, one adapter release each; nothing is typed in here."
       />
     </div>
-    <template v-else>
-      <div v-if="stale" class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" role="status">
-        <p>Showing the last source list. The latest refresh failed.</p>
-        <Button :variant="ButtonVariant.Outline" @click="session.refresh">Retry sources</Button>
-      </div>
+    <template v-else-if="isReadKnown(listState)">
       <h2 v-if="shown.length" id="content-publishers-heading" class="text-lg font-semibold">Content Publishers</h2>
       <section v-if="!single" aria-labelledby="content-publishers-heading" class="flex min-w-0 flex-col gap-3">
         <ul

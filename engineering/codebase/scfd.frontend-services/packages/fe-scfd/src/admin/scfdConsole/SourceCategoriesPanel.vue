@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
-import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentSourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourcePauseReason, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { CategoryWords } from './ContentSourceWords';
+import { isReadKnown } from './ConsoleRead';
+import ReadFailure from './ReadFailure.vue';
+import { ReadState } from './ReadState';
 import { isSectionOn, useContentSourceSectionRows } from './UseContentSourceSectionRows';
-import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** A source's categories on its Overview: one tile per section, a selected tile meaning it is collected. */
 defineOptions({ name: 'SourceCategoriesPanel' });
@@ -26,6 +28,8 @@ const pauseReason = computed(() =>
 );
 const metadata = computed(() => session.capabilities.value[props.source.contentSourceId]);
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
+/** A tile reads as collected from its pipeline, so without the pipelines no tile can be shown or switched. */
+const { pipelineState } = session;
 const isDisabled = computed(() => !canManage.value || session.pending.value || !!pauseReason.value);
 /** Stands in for the empty state: an unavailable source's reader lists nothing on this host. */
 const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
@@ -61,8 +65,17 @@ async function change(value: string, on: boolean) {
     <Card :padding="Padding.Xl" class="min-w-0">
       <h2 :id="headingId" class="text-lg font-semibold">{{ CategoryWords.Heading }}</h2>
       <div class="mt-3">
+        <p v-if="pipelineState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+          {{ CategoryWords.Reading }}
+        </p>
+        <ReadFailure
+          v-else-if="!isReadKnown(pipelineState)"
+          what="The collected categories"
+          :state="pipelineState"
+          :retry="session.refresh"
+        />
         <ToggleTileGrid
-          v-if="options.length"
+          v-else-if="options.length"
           :options="options"
           :model-value="selected"
           :pending-values="pendingValues"
@@ -70,21 +83,13 @@ async function change(value: string, on: boolean) {
           v-bind="{ 'aria-labelledby': headingId }"
           @toggle="(value: string, on: boolean) => void change(value, on)"
         />
-        <div
+        <ReadFailure
           v-else-if="capabilityError"
-          class="flex flex-wrap items-center gap-3 text-sm"
-          role="status"
+          what="This source’s categories"
+          :state="ReadState.Unavailable"
+          :retry="() => session.retryCapabilities(props.source.contentSourceId)"
           v-bind="{ 'data-categories-failed': '' }"
-        >
-          <p>{{ CategoryWords.Failed }}</p>
-          <Button
-            :variant="ButtonVariant.Outline"
-            :size="Size.Sm"
-            @click="session.retryCapabilities(props.source.contentSourceId)"
-          >
-            {{ CategoryWords.Retry }}
-          </Button>
-        </div>
+        />
         <p v-else class="text-sm text-muted-foreground" role="status">
           {{ unavailableReason || (metadata ? CategoryWords.None : CategoryWords.Reading) }}
         </p>
