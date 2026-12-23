@@ -18,15 +18,22 @@
   selector change, adopt): a repeat of the same item and type writes nothing, and a post whose every link is a source the
   instance turned off in its source catalog gets nothing, an unmatch included. The payload is written as given and a selector
   event stores its verdict json in `matched`. An item suffix such as `:s2`, a selector version, joins the item hash input, so
-  a second unmatch or re-match at one revision stays a distinct item. `AppendRangeAsync` writes a chunk in one round
-  trip, each event through that statement with its own gate and conflict rule, one after another, so the rows get their log
-  ids in the order given; subscribe, a selector change and an adoption all write through it
+  a second unmatch or re-match at one revision stays a distinct item; a verdict a pipeline's find turned carries
+  `:f{linkId}:{pipelineId}`, a pair that is new once. `AppendRangeAsync` writes a chunk in one round trip, each event
+  through that statement with its own gate and conflict rule, one after another, so the rows get their log ids in the order
+  given; a selector change and an adoption write through it. A subscribe writes its backfill in one statement instead
+  (`PostgresBackfillRepository`), with the same gate
 - a subscription can access the shared pool or its tenant's own container; its pipeline must belong to that container
 - a tenant holds one channel subscription per pipeline, schema, filter and context, among those not archived: an equal one is
   refused with `Conflict`, so a subscribe sent again after a lost answer delivers nothing twice. Two equal ones serve nobody,
   since a pull cursor is the reader's own and one log serves any number of readers. A different filter, schema or context
   is its own subscription; the backfill is no part of the comparison
-- live/since backfill and capture writes share the container transaction lock, so joining cannot miss a racing write
+- live/since backfill and capture writes share the container transaction lock, so joining cannot miss a racing write. A
+  subscribe reads, judges and renders the pool before the lock (`ChannelJudge`, `SelectorJudge`) and keeps the events in a
+  temporary table of its session; under the lock it judges only the posts that changed or were found meanwhile and copies
+  the events into the log, so a capture waits under a second for a backfill of 20,000 posts
+- `LockPostsAsync` waits without a command timeout, so a post write behind a long one is late and not lost; the caller's
+  cancellation ends the wait
 - hosts register `IDeliveryPostFilter` implementations; nullable `FilterKey` selects one independently of opaque
   `Context`. Null accepts all posts; unknown keys fail subscription validation
 - capture and backfill snapshots apply the filter; absent or throwing filters withhold new snapshots while raw
@@ -44,6 +51,18 @@
   revisions, a `post.changed` that restores a gone post included, wait until one passes and goes out as its own type
   (`ChannelDeliveryRules.Choose`). An absent or throwing filter decides nothing: no `post.unmatched`, and
   rollup-state changes of a post not yet unmatched still go out
+- a check or an undone merge can change what a post says: a gone link had supplied the text, or links left with the other
+  post. `DeliveryEventWriter.AppendVerdictsAsync` then judges the post once more as a content change, after the lifecycle
+  event and at the same revision, for channels and selectors alike. It sends only a new verdict
+  (`ChannelDeliveryRules.IsVerdictNew`): a holder's log says how it last judged the post, and for a subscription that never
+  saw the post the verdict on the post before the write decides. A post an undone merge gives back has no verdict before it,
+  so a selector that changed during the merge gets it too. A merged post is judged by nobody until it comes back
+- a suspended subscription receives nothing, and nothing written meanwhile is replayed when it turns active: a post that
+  went gone or was edited in between stays as its log last said until the post's next write, and one first found in between
+  reaches it only by a later write or, for a selector, by a selector change. A reader that must miss nothing keeps its
+  subscription active and stops pulling instead; its cursor waits
+- a post whose checked link is gone stays gone when a source without checks lists it (`Posts/posts.md`), so its new
+  finder's subscribers get nothing until a link with checks returns
 - a pull cursor binds its subscription and reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())`;
   transactions that commit late cannot be skipped, and long-running transactions can delay visibility
 - an empty poll preserves its cursor; an older cursor replays the same event identifiers and revision snapshots
@@ -60,19 +79,23 @@
 - a filter whose `IDeliveryPostFilter.ShouldIgnoreTagOnlyUpdate` is true (`marketplace-listing-v1`) goes without the `post.changed` of a
   revision that differs from the subscription's newest received snapshot only in `tags`, `formatType`, `extras.postTags`
   and `extras.listingAi` (`ChannelDeliveryRules.IsTagOnlyUpdate`): whatever wrote the tags, the post's revision rises and nothing is delivered. A
-  changed title, text, price, date, media or state still is; selector subscriptions and other filters are untouched
+  changed title, text, price, date, media or state still is, and so is another set of links: a merge that only adds links
+  reaches every holder as one `post.changed`. Selector subscriptions and other filters are untouched
 - a done `extract-listing` answer is delivered as `post.extracted` (`DeliveryEventWriter.AppendExtractedAsync`), written by the
-  Posts lane in the answer's transaction: to each active channel subscription that already holds the post (an earlier
-  `post.new`, `post.changed` or `post.extracted`), inside its section and passing its filter, and to a selector subscription
+  Posts lane in the answer's transaction: to each active channel subscription that holds the post (its newest content event
+  of it is not `post.unmatched`), inside its section and passing its filter, and to a selector subscription
   that follows it, with `extras.listingAi` on the delivered post (`contract.md` § Listing delivery). The item id adds
   `:ai{promptVersion}:{model}`, so a replay of the same answer is a no-op and another prompt version or model is its own
   event; the reason is `ingest`. A subscription that gets a stored post for the first time in a write receives the stored
   answer about its current title and text after it (`AppendStoredAnswerAsync`). When that answer read an earlier revision its
   item id also adds `:r{revision}`, so the next answer about the present one is not taken for a repeat. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
-  filter sends nothing, so an answer never raises `post.unmatched`; a selector judges the snapshot as it judges any content
-  write (`AppendSelectorsAsync`), and both judge and receive the copy their tenant may see, as `AppendAsync` does
-- `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` runs the same
-  contract cases against the module, HTTP client and in-memory consumer fakes
+  filter sends nothing, so an answer never raises `post.unmatched` on a channel. A selector judges the post without the
+  answer. When its log lacks the post as it is (never seen, unmatched but matching now, or held and refused now), that
+  event goes first and plain, and `post.extracted` follows unless the post is unmatched: no other event holds an answer
+- `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` and
+  `DeliveryVerdictConformance` (finders, and which writes judge again) run the same contract cases against the module, HTTP
+  client and in-memory consumer fakes. Each suite has a host of its own, and the first one's client run is near the
+  host's limit of 600 requests a minute, so new cases go to the second
 
 ### Which pipeline found a post
 
@@ -83,7 +106,7 @@ goes in the order of their ids.
 
 | Writer | Records |
 |---|---|
-| `ModulePostBroker.SaveCaptureAsync` with a run | the run's pipeline, when the run finds links: capture, preview, follow-up, sweep, link or intake |
+| `ModulePostBroker.SaveCaptureAsync` with a run | the run's pipeline, when the run finds links (capture, preview, follow-up, sweep, link or intake) or the capture brought the link: a refresh can read a page whose address, and so its key, moved |
 | the same without a run (operator import) | every pipeline of the source with `is_imported`, only while no run has found the link |
 | `NewPipelines.SaveAsync`: `DeclarePipelineAsync`, the plan sync and the section staging | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
 | `LinkSightingWriter.RecordListedAsync`, on each completed results page | the run's pipeline for every listed link the store already holds, whether the run then reads its page or not |
@@ -92,16 +115,20 @@ goes in the order of their ids.
 - `is_imported` marks a row no run stands behind. A run that finds the link clears it on its own pipeline's row; from then on
   neither an import nor a pipeline declared later adds a row, and the pipelines that owned the link by the import keep it.
   A link without rows whose capture names a run was found by a pipeline nobody recorded, so no new pipeline takes it.
-- A check, a refresh, a metrics pass, an availability observation and a tags or listing answer find nothing: they read
+- A check, a refresh, a metrics pass, an availability observation and a tags or listing answer find no stored link: they read
   known links of the whole source. They deliver to the subscriptions that hold the post or whose pipeline found one of
   its links.
 - A post is in reach of a pipeline when any of its links that is not retired is. A merge and an unmerge move links, and
   their rows go along; a subscription that holds a post keeps receiving it after its links part.
 - `DeliveryEventWriter.AppendFoundAsync` announces a stored post to the pipelines that just found it: `post.new`, reason
   `ingest`, for a live or suspect post their subscriptions never saw, then the post's stored listing answer. A capture that also changes the post does the same
-  through `AppendAsync`, so each subscription gets one event of the write.
-- The section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one live link of the
-  post, whoever found that link (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
+  through `AppendAsync`, so each subscription gets one event of the write. It also judges the post again for the selectors
+  that name one of those pipelines: a verdict that turned goes out at the unchanged revision, an equal one writes nothing.
+- For a channel the section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one live
+  link of the post, whoever found that link (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
+- A selector's pipeline ref reads the rows alone, per link and without the section
+  (`PostgresSelectorRepository.ReadSectionsAsync`): one query for all selectors of a write, none when no selector names a
+  pipeline. Preview, diff, explain, adopt and a selector change read them the same way.
 - Migration 093 filled the stored links from captures, discoveries and checks. A pipeline that found a link and left none of
   these has no row until its next run finds the link; its subscribers keep every post they hold, and a new subscriber
   gets the post then.
@@ -121,14 +148,15 @@ selectors.
   refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
   a group, source or pipeline of the container). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
-  suspect match under the posts lock, and version 1 enters `scfd.subscription_selectors`.
+  suspect match, judged before the posts lock, and version 1 enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` writes nothing for an equal selector, and otherwise raises the version and re-judges one
   window on the same cursor: every post the log has an event of, plus live and suspect posts it has none of, changed since
   the window (30 days by default, at most 365 days and 10,000 such posts, else refused whole). Its item ids carry
   `:s{version}`, and the version row keeps the window, the counts and `updated_by`. The window read takes one row over its
   limit, so a caller sees it was exceeded.
 - Change and adopt judge with `SelectorJudge` before they take the posts lock, 200 posts a round trip. Under the lock
-  they read the window again, judge only the posts that are new to it or have another revision, and write in chunks of 200:
+  they read the window again, judge only the posts that are new to it, have another revision or were found by another
+  pipeline the selector names (a find raises no revision), and write in chunks of 200:
   the lock covers the write, never the judging. The write stays under the lock because a log orders by transaction.
 - State: `SetStateAsync` swaps `active` and `suspended`, takes any state to `archived`, and refuses a way out of
   `archived`; only an active subscription receives writes, and an archived one frees its name.

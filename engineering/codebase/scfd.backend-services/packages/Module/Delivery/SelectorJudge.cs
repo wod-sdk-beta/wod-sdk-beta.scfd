@@ -13,29 +13,51 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal readonly record struct SelectorOutcome(Guid PostId, DeliveryEventType Type, string Reason);
 
 /// <summary>Judges stored posts against one selector and writes what the subscription receives, in chunks.</summary>
-/// <remarks>Judge before the posts lock and again under it: only a post with a newer revision is read twice.</remarks>
+/// <param name="connection">The connection the reads and writes run on.</param>
+/// <param name="listingMaps">The maps a post's listing fields are read by.</param>
+/// <param name="selector">The selector, normalized.</param>
+/// <param name="schema">The subscription's schema, or null.</param>
+/// <param name="context">The subscription's own context.</param>
+/// <param name="isPreparing">Whether every match is prepared as the backfill of a new subscription.</param>
+/// <remarks>Judge before the posts lock and again under it: only a post that moved meanwhile is judged twice.</remarks>
 internal sealed class SelectorJudge(NpgsqlConnection connection, ListingFieldMaps listingMaps, SubscriptionSelector selector, string? schema,
-    IReadOnlyDictionary<string, string> context)
+    IReadOnlyDictionary<string, string> context, bool isPreparing)
 {
-    private readonly Dictionary<Guid, (int Revision, SelectorEvaluation Evaluation)> judged = [];
-    private SelectorScope? scope;
+    private readonly Dictionary<Guid, (int Revision, int Found, SelectorEvaluation Evaluation)> judged = [];
+    private readonly Guid[] pipelines = [.. PostgresSelectorRepository.Pipelines(selector).Distinct()];
 
-    /// <summary>Judges every candidate whose current revision has no verdict yet.</summary>
-    internal async Task JudgeAsync(NpgsqlTransaction? transaction, IEnumerable<SelectorCandidate> candidates, CancellationToken ct)
+    /// <summary>Judges every candidate without a verdict on its current revision and finders.</summary>
+    internal async Task JudgeAsync(NpgsqlTransaction? transaction, IReadOnlyList<SelectorCandidate> candidates, CancellationToken ct)
     {
-        scope ??= await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], ct);
-        var unjudged = candidates.Where(candidate => !judged.TryGetValue(candidate.PostId, out var known) || known.Revision != candidate.Revision)
-            .Select(candidate => candidate.PostId).ToList();
+        var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, ct);
+        // A pipeline that finds a stored post raises no revision, so the finders are compared too.
+        var found = pipelines.Length == 0 || judged.Count == 0 ? new Dictionary<Guid, int>()
+            : await PostgresLinkPipelineRepository.CountFoundAsync(connection, transaction, [.. candidates.Select(candidate => candidate.PostId)], pipelines, ct);
+        var unjudged = candidates.Where(candidate => !judged.TryGetValue(candidate.PostId, out var known) || known.Revision != candidate.Revision
+            || known.Found != found.GetValueOrDefault(candidate.PostId)).Select(candidate => candidate.PostId).ToList();
         foreach (var chunk in unjudged.Chunk(DeliveryEventWriter.BackfillChunkSize))
-            foreach (var post in await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, ct))
-                judged[post.Id] = (post.Revision, SubscriptionSelectorMatcher.Evaluate(
-                    selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, schema, context));
+        {
+            var posts = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, ct);
+            var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], posts.SelectMany(post => post.Links).Select(link => link.Id), ct);
+            foreach (var post in posts)
+                judged[post.Id] = (post.Revision, sections.Values.Sum(section => post.Links.Count(link => section.LinkIds.Contains(link.Id))),
+                    SubscriptionSelectorMatcher.Evaluate(selector, PostgresSelectorRepository.Facts(post, publishers), sections, schema, context));
+            if (isPreparing)
+                await PostgresBackfillRepository.SetRangeAsync(connection, transaction, [.. posts.Where(post => Find(post.Id) == SelectorVerdictType.Match)
+                    .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", PostgresSelectorRepository.Matched(1, judged[post.Id].Evaluation), null))], ct);
+        }
     }
 
     /// <summary>Returns the verdict on a post, or null when it was never judged.</summary>
     internal SelectorVerdictType? Find(Guid postId) => judged.TryGetValue(postId, out var known) ? known.Evaluation.VerdictType : null;
 
     /// <summary>Writes the outcomes under the selector's version and returns the events written of each type.</summary>
+    /// <param name="transaction">The transaction that holds the posts lock.</param>
+    /// <param name="subscriptionId">The subscription whose log takes the events.</param>
+    /// <param name="version">The version of the selector that judged the posts.</param>
+    /// <param name="outcomes">The events to write, in the order they enter the log.</param>
+    /// <param name="at">The time the events are stamped with.</param>
+    /// <param name="ct">Cancels the write.</param>
     internal async Task<IReadOnlyDictionary<DeliveryEventType, int>> AppendRangeAsync(NpgsqlTransaction transaction, Guid subscriptionId, int version,
         IReadOnlyList<SelectorOutcome> outcomes, DateTimeOffset at, CancellationToken ct)
     {

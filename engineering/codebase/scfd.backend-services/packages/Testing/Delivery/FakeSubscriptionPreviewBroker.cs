@@ -19,11 +19,14 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private readonly FakePostBroker posts;
     private readonly IRegistrationBroker registry;
     private readonly TimeProvider time;
+    private readonly FakeLinkFinders finders;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, TimeProvider? clock = null)
     {
         this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
+        finders = new FakeLinkFinders(posts);
+        posts.Captured += (_, _, _, foundBy, runId, linkId) => finders.Record(linkId!.Value, runId, foundBy);
     }
 
     /// <inheritdoc />
@@ -38,12 +41,15 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
         var sources = await registry.ListContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id, source => new PreviewContentSource(source.Name, source.ContentPublisherId)) : [];
-        var scope = FakeDeliveryBroker.ReadScope(registry, [selector]);
         List<PostModel> window;
+        (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) scope;
 
         lock (posts.Gate)
+        {
             window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status != PostStatus.Gone && post.LastUpdatedAtUtc >= since)
                 .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(SubscriptionPreviewRules.MaxPosts + 1)];
+            scope = FakeDeliveryBroker.ReadScope(registry, finders, [selector], window);
+        }
 
         bool truncated = window.Count > SubscriptionPreviewRules.MaxPosts;
         if (truncated) window.RemoveAt(window.Count - 1);

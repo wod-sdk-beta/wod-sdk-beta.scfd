@@ -215,7 +215,10 @@ public sealed class LateFinderDeliveryTests
     }
 
     /// <summary>Stores a done listing answer about a post's present title and text, as the extraction pass does.</summary>
-    private static Task AnswerAsync(PostHost host, PostModel post, string answer) => ((ModulePostBroker)host.Posts).WriteExtractionAsync(
+    internal static Task AnswerAsync(PostHost host, PostModel post, string answer) => AnswerAsync(host.Posts, post, answer);
+
+    /// <summary>Stores the answer through a given post broker.</summary>
+    internal static Task AnswerAsync(IPostBroker posts, PostModel post, string answer) => ((ModulePostBroker)posts).WriteExtractionAsync(
         new PostExtractionRecord(post.Id, PostTagsContent.Hash(post.Base), PostExtractionConstants.ListingUseCase, post.Revision, ExtractionStatus.Done, Error: null,
             PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test", new ValidatedExtraction(JsonSerializer.SerializeToElement(new { answer }), "announcement", []),
             Attempts: 1, RetryAtUtc: null, Claim: null, CostMicroUsd: 5), CancellationToken.None);

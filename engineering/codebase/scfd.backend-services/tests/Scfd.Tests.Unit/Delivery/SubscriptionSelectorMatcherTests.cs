@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
@@ -201,19 +200,35 @@ public sealed class SubscriptionSelectorMatcherTests
     }
 
     [Fact]
-    public void Evaluate_ShouldMatchASectionRef_OnlyInsideItsPathScope()
+    public void Evaluate_ShouldMatchASectionRef_OnlyForALinkItsPipelineFound()
     {
+        var sections = new Dictionary<Guid, SelectorSection> { [PipelineId] = new(PipelineId, new HashSet<Guid> { LinkId }) };
+        var selector = Fashion() with { ContentSources = new SelectorContentSources { Include = [new() { PipelineId = PipelineId }] } };
+        var found = Post("type:event", "domain:style-fashion");
+        var sibling = found with { Links = [new SelectorLink(OtherLinkId, ContentSourceId, ContentPublisherId, "https://example.test/events/2")] };
+
+        Expect(Judge(selector, found, sections: sections), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
+        Expect(Judge(selector, sibling, sections: sections), SelectorVerdictType.NoMatch, "no-content-source");
+        Expect(Judge(selector, found, sections: NoSections), SelectorVerdictType.NoMatch, "no-content-source");
+    }
+
+    [Fact]
+    public void Evaluate_ShouldTakeTheLaterSectionsContext_WhenBothPipelinesFoundTheLink()
+    {
+        var other = Guid.NewGuid();
         var sections = new Dictionary<Guid, SelectorSection>
         {
-            [PipelineId] = new(PipelineId, ContentSourceId, new PipelineScope { Url = "https://example.test/events", IsRestrictedToPath = true }),
+            [PipelineId] = new(PipelineId, new HashSet<Guid> { LinkId }), [other] = new(other, new HashSet<Guid> { LinkId }),
         };
-        var selector = Fashion() with { ContentSources = new SelectorContentSources { Include = [new() { PipelineId = PipelineId }] } };
-        var inside = Post("type:event", "domain:style-fashion");
-        var outside = inside with { Links = [new SelectorLink(LinkId, ContentSourceId, ContentPublisherId, "https://example.test/news/1")] };
+        SubscriptionSelector Selector(Guid first, Guid second) => Fashion() with
+        {
+            ContentSources = new SelectorContentSources { Include = [Section(first), Section(second)] },
+        };
+        static SelectorContentSourceRef Section(Guid id) => new() { PipelineId = id, Context = Context(("found", id.ToString())) };
+        var post = Post("type:event", "domain:style-fashion");
 
-        Expect(Judge(selector, inside, sections: sections), SelectorVerdictType.Match, "type:event", "domain:style-fashion");
-        Expect(Judge(selector, outside, sections: sections), SelectorVerdictType.NoMatch, "no-content-source");
-        Expect(Judge(selector, inside, sections: NoSections), SelectorVerdictType.NoMatch, "no-content-source");
+        Judge(Selector(PipelineId, other), post, sections: sections).Context["found"].Should().Be(other.ToString());
+        Judge(Selector(other, PipelineId), post, sections: sections).Context["found"].Should().Be(PipelineId.ToString());
     }
 
     [Fact]
@@ -221,7 +236,7 @@ public sealed class SubscriptionSelectorMatcherTests
     {
         var sections = new Dictionary<Guid, SelectorSection>
         {
-            [PipelineId] = new(PipelineId, ContentSourceId, new PipelineScope()),
+            [PipelineId] = new(PipelineId, new HashSet<Guid> { LinkId }),
         };
         var selector = Fashion() with
         {

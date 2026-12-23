@@ -64,9 +64,10 @@ internal sealed class SubscriptionOperationsBroker(
         if (windowPosts > SelectorRules.MaxWindowPosts)
             return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
 
-        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
         var sources = await PostgresSelectorRepository.ReadContentSourceNamesAsync(connection, transaction, cancellationToken);
-        var links = await PostgresSelectorRepository.ReadWindowLinksAsync(connection, transaction, since, scope.ContentPublishers, cancellationToken);
+        var links = await PostgresSelectorRepository.ReadWindowLinksAsync(connection, transaction, since, publishers, cancellationToken);
+        var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], links.Values.SelectMany(list => list).Select(link => link.LinkId), cancellationToken);
         var contentSourceOnly = new SubscriptionSelector { ContentSources = selector.ContentSources };
         bool anyContentSourceClause = selector.ContentSources.Include.Count > 0 || selector.ContentSources.Exclude.Count > 0;
 
@@ -78,7 +79,7 @@ internal sealed class SubscriptionOperationsBroker(
         {
             posts++;
             var postLinks = links.TryGetValue(postId, out var found) ? found : [];
-            var admitted = anyContentSourceClause ? Admitted(postLinks, contentSourceOnly, scope.Sections) : postLinks;
+            var admitted = anyContentSourceClause ? Admitted(postLinks, contentSourceOnly, sections) : postLinks;
 
             if (admitted.Count == 0)
             {
@@ -90,7 +91,7 @@ internal sealed class SubscriptionOperationsBroker(
             var provenance = StoreJson.Read(provenanceJson, new Dictionary<string, Guid>());
             Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
-                new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, scope.Sections, subscription.Schema, subscription.Context);
+                new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, sections, subscription.Schema, subscription.Context);
             bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
             bool selectorPasses = evaluation.VerdictType == SelectorVerdictType.Match;
 
@@ -137,9 +138,10 @@ internal sealed class SubscriptionOperationsBroker(
         if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
             return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
 
-        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
+        var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], post.Links.Select(link => link.Id), cancellationToken);
         var evaluation = SubscriptionSelectorMatcher.Evaluate(
-            selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, subscription.Schema, subscription.Context);
+            selector, PostgresSelectorRepository.Facts(post, publishers), sections, subscription.Schema, subscription.Context);
         var newest = await PostgresSubscriptionRepository.ReadNewestContentTypeAsync(connection, transaction, subscriptionId, postId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -180,9 +182,9 @@ internal sealed class SubscriptionOperationsBroker(
         }
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
-        var judge = new SelectorJudge(connection, listingMaps, selector, into.Schema, into.Context);
+        var judge = new SelectorJudge(connection, listingMaps, selector, into.Schema, into.Context, isPreparing: false);
         var early = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, null, into.Id, from, cancellationToken);
-        await judge.JudgeAsync(null, early.Where(candidate => !candidate.WasSeen), cancellationToken);
+        await judge.JudgeAsync(null, [.. early.Where(candidate => !candidate.WasSeen)], cancellationToken);
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
@@ -192,7 +194,7 @@ internal sealed class SubscriptionOperationsBroker(
             return Conflict<SelectorAdoptModel>("The subscription changed while its posts were judged; adopt again.");
 
         var candidates = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, transaction, into.Id, from, cancellationToken);
-        await judge.JudgeAsync(transaction, candidates.Where(candidate => !candidate.WasSeen), cancellationToken);
+        await judge.JudgeAsync(transaction, [.. candidates.Where(candidate => !candidate.WasSeen)], cancellationToken);
         var now = Now();
         int considered = 0, alreadyHeld = 0, pending = 0;
         var outcomes = new List<SelectorOutcome>();

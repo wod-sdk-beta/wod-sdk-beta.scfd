@@ -27,11 +27,11 @@ internal sealed class ModuleSubscriptionPreviewBroker(
         if (await PostgresSubscriptionPreviewReadRepository.ValidateStoreAsync(connection, transaction, selector, cancellationToken) is { } refusal)
             return Invalid(refusal);
 
-        var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], cancellationToken);
         var sources = await PostgresSubscriptionPreviewReadRepository.ReadContentSourcesAsync(connection, transaction, cancellationToken);
         var (read, isTruncated) = await PostgresSubscriptionPreviewReadRepository.ReadPostsAsync(connection, transaction, since,
             SubscriptionPreviewRules.MaxPosts, cancellationToken);
         var links = await PostgresSubscriptionPreviewReadRepository.ReadLinksAsync(connection, transaction, read, sources, cancellationToken);
+        var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], links.Values.SelectMany(list => list).Select(link => link.LinkId), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         PreviewCandidate[] candidates = [.. read.Select(post => new PreviewCandidate(post.Id, post.Revision, post.Title, post.TitleEn, post.LastUpdatedAtUtc,

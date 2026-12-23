@@ -42,35 +42,28 @@ internal sealed partial class ModuleDeliveryBroker(
             return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        if (await ChannelRefusalAsync(connection, null, declaration, cancellationToken) is { } early) return early;
+
+        // As for a selector change: the pool is judged before the posts lock, and under it only what moved meanwhile.
+        var judge = new ChannelJudge(connection, listingMaps, postFilters, declaration);
+        if (declaration.BackfillModeType != BackfillModeType.None)
+        {
+            await PostgresBackfillRepository.CreateAsync(connection, cancellationToken);
+            await judge.JudgeAsync(null, cancellationToken);
+        }
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
 
-        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
-            return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, declaration.PipelineId.Value, cancellationToken)
-            is not { } section)
-            return Missing<SubscriptionModel>("Pipeline not found.");
         // The posts lock is held, so of two equal requests sent at once the second finds the first one's row.
-        if (await PostgresSubscriptionRepository.IsChannelTakenAsync(connection, transaction, declaration, cancellationToken))
-            return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
+        if (await ChannelRefusalAsync(connection, transaction, declaration, cancellationToken) is { } refusal) return refusal;
 
         var now = Now();
         var id = Guid.CreateVersion7(now);
         await PostgresSubscriptionRepository.InsertChannelAsync(connection, transaction, id, declaration, now, cancellationToken);
-
         if (declaration.BackfillModeType != BackfillModeType.None)
-        {
-            var posts = await PostgresSubscriptionRepository.ReadChannelPostIdsAsync(connection, transaction,
-                declaration.PipelineId.Value, declaration.BackfillSinceUtc, cancellationToken);
-            foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
-            {
-                var read = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
-                var events = read.Where(post => DeliveryEventWriter.IsWithinSection(section.ContentSourceId, section.Scope, post)
-                        && postFilters.IsMatch(declaration.FilterKey, post.Base))
-                    .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", null, null)).ToArray();
-                await DeliveryEventWriter.AppendRangeAsync(connection, transaction, id, events, now, cancellationToken);
-            }
-        }
+            await PostgresBackfillRepository.AppendRangeAsync(connection, transaction, id, await judge.JudgeAsync(transaction, cancellationToken), now, cancellationToken);
 
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
@@ -159,7 +152,7 @@ internal sealed partial class ModuleDeliveryBroker(
             return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
 
         var json = StoreJson.Write(selector);
-        var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context);
+        var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context, isPreparing: false);
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
         if (!await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, null, subscriptionId, json, cancellationToken))
@@ -255,20 +248,26 @@ internal sealed partial class ModuleDeliveryBroker(
 
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
 
+        var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        if (await SelectorRefusalAsync(connection, null, declaration, selector, cancellationToken) is { } early) return early;
+
+        // As for a selector change: the pool is judged before the posts lock, and under it only what moved meanwhile.
+        var judge = new SelectorJudge(connection, listingMaps, selector, declaration.Schema, declaration.Context, isPreparing: true);
+        if (declaration.BackfillModeType != BackfillModeType.None)
+        {
+            await PostgresBackfillRepository.CreateAsync(connection, cancellationToken);
+            await judge.JudgeAsync(null, await PostgresSubscriptionRepository.ReadSelectorCandidatesAsync(connection, null, since, cancellationToken), cancellationToken);
+        }
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
 
-        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
-            return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await PostgresSubscriptionRepository.IsNameTakenAsync(connection, transaction, declaration.TenantId, declaration.Name, cancellationToken))
-            return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
-        if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
-            return Invalid<SubscriptionModel>(problem);
+        if (await SelectorRefusalAsync(connection, transaction, declaration, selector, cancellationToken) is { } refusal) return refusal;
 
         var now = Now();
         var id = Guid.CreateVersion7(now);
-        var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
         var json = StoreJson.Write(selector);
 
         try
@@ -277,30 +276,20 @@ internal sealed partial class ModuleDeliveryBroker(
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
+            return NameTaken(declaration);
         }
 
         int considered = 0, newMatches = 0, pending = 0;
 
         if (declaration.BackfillModeType != BackfillModeType.None)
         {
-            var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-            var posts = await PostgresSubscriptionRepository.ReadDeliverablePostIdsAsync(connection, transaction, since, cancellationToken);
-            foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
-            {
-                var events = new List<DeliveryBackfillEvent>();
-                foreach (var post in await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken))
-                {
-                    considered++;
-                    var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                        selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, declaration.Schema, declaration.Context);
-                    if (evaluation.VerdictType == SelectorVerdictType.Pending) pending++;
-                    else if (evaluation.VerdictType == SelectorVerdictType.Match)
-                        events.Add(new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", PostgresSelectorRepository.Matched(1, evaluation), null));
-                }
-                var written = await DeliveryEventWriter.AppendRangeAsync(connection, transaction, id, events, now, cancellationToken);
-                newMatches += written.GetValueOrDefault(DeliveryEventType.PostNew);
-            }
+            var candidates = await PostgresSubscriptionRepository.ReadSelectorCandidatesAsync(connection, transaction, since, cancellationToken);
+            await judge.JudgeAsync(transaction, candidates, cancellationToken);
+            var verdicts = candidates.Select(candidate => (candidate.PostId, Verdict: judge.Find(candidate.PostId))).Where(judged => judged.Verdict is not null).ToList();
+            var matches = verdicts.Where(judged => judged.Verdict == SelectorVerdictType.Match).Select(judged => judged.PostId).ToList();
+            considered = verdicts.Count;
+            pending = verdicts.Count(judged => judged.Verdict == SelectorVerdictType.Pending);
+            newMatches = await PostgresBackfillRepository.AppendRangeAsync(connection, transaction, id, matches, now, cancellationToken);
         }
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
 
@@ -310,6 +299,35 @@ internal sealed partial class ModuleDeliveryBroker(
 
         return Result<SubscriptionModel>.Ok(model);
     }
+
+    /// <summary>Returns why a channel declaration is refused by what is stored, or null.</summary>
+    private static async Task<Result<SubscriptionModel>?> ChannelRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        SubscriptionDeclaration declaration, CancellationToken cancellationToken)
+    {
+        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
+            return Missing<SubscriptionModel>("Active tenant not found.");
+        if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, declaration.PipelineId!.Value, cancellationToken) is null)
+            return Missing<SubscriptionModel>("Pipeline not found.");
+
+        return !await PostgresSubscriptionRepository.IsChannelTakenAsync(connection, transaction, declaration, cancellationToken) ? null
+            : Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
+    }
+
+    /// <summary>Returns why a selector declaration is refused by what is stored, or null.</summary>
+    private static async Task<Result<SubscriptionModel>?> SelectorRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        SubscriptionDeclaration declaration, SubscriptionSelector selector, CancellationToken cancellationToken)
+    {
+        if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
+            return Missing<SubscriptionModel>("Active tenant not found.");
+        if (await PostgresSubscriptionRepository.IsNameTakenAsync(connection, transaction, declaration.TenantId, declaration.Name, cancellationToken))
+            return NameTaken(declaration);
+
+        return await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem
+            ? Invalid<SubscriptionModel>(problem) : null;
+    }
+
+    private static Result<SubscriptionModel> NameTaken(SubscriptionDeclaration declaration) =>
+        Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
     /// <summary>Reads the subscription whose selector may change, or why it may not.</summary>
     private static async Task<Result<SelectorSubscriptionModel>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,

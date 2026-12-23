@@ -20,6 +20,7 @@ public sealed class SelectorModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
+    public string ConnectionString => database;
     private TestDatabase database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()

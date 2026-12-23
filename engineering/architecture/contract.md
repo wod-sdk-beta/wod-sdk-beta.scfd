@@ -280,12 +280,15 @@ the step contract. Every type references the BCL and the kernel only.
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
 - a pipeline subscription receives the posts its own pipeline found, then its section and filter decide. A pipeline finds a
   post when one of its capture, preview, follow-up, sweep, link or intake runs lists or reads one of the post's links;
-  checks, refreshes and metrics find nothing. Several pipelines may read one source, and each of them can find one post:
-  every subscription gets it once
+  checks, refreshes and metrics find no stored link, only one that their own capture brings under a new key. Several
+  pipelines may read one source, and each of them can find one post: every subscription gets it once
+- a selector's pipeline ref takes the same posts, the ones that pipeline found; the section plays no part there
+  (§ Evaluation)
 - the write by which a pipeline first finds a stored post appends `post.new` (reason `ingest`) for its subscribers that
   never saw the post, the post unchanged or not, and the post's stored listing answer after it (§ Listing delivery); a
   later write of any kind reaches every subscription that holds the post
-  or whose pipeline found one of its links. A link moved by a merge or an unmerge takes its pipelines with it
+  or whose pipeline found one of its links. A link moved by a merge or an unmerge takes its pipelines with it. The same
+  write judges the post again for the selectors that name the pipeline
 - a capture an operator imports without a run counts for every pipeline of its source, one declared later included, until
   a run finds the link; the pipelines that own the link by then keep it
 - a backfill, an adoption and a selector's change window take live and suspect posts, each with its `status`: a suspect post
@@ -295,6 +298,12 @@ the step contract. Every type references the BCL and the kernel only.
   the write decides that, never one link's: a check that finds a link gone, or there again, while another link keeps the
   post live tells such a subscriber nothing, and neither does an undone merge about a survivor that stayed. The merged
   post an undone merge gives back counts as gone before it
+- a lifecycle write that also changed the post's content or links (a check whose gone link had supplied the text, an undone
+  merge) is judged once more as a content change, right after its own event and at the same revision. Only a new verdict is
+  sent: `post.unmatched` to a holder it no longer matches, `post.changed` to one it matches again, and the post to a
+  subscription that never saw it and did not match it before the write
+- a post's status comes from its links with checks while it has any. When they are all gone, the post stays gone although a
+  source without checks lists it, and it reaches no new subscriber until one of them returns
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
@@ -441,10 +450,10 @@ decides ends it:
 
 ```text
 input: selector, post facts (envelope, links [linkId, contentSourceId, contentPublisherId, url], primaryLinkId),
-       sections (pipelineId → contentSourceId, PipelineScope), schema, subscription context
+       sections (pipelineId → the linkIds that pipeline found), schema, subscription context
 1  schema == "wod.event.v1" and envelope.Kind != Event          → noMatch [no-schema]
 2  ref matches link: publisher = link.contentPublisherId | source = link.contentSourceId
-                     | section: section.contentSourceId = link.contentSourceId and section.scope.HasUrl(link.url)
+                     | section: section.linkIds holds link.linkId
    eligible = links where (include empty or some include ref matches) and no exclude ref matches
    eligible empty                                                → noMatch [no-content-source]
 3  context link = primaryLinkId if eligible, else first eligible link (post.Links order)
@@ -470,6 +479,8 @@ TokenMatch(topic, term): term's '-' tokens occur as a contiguous run of topic's 
 MostSpecific(set): drop n when another m in set has m starting with n + "/"
 ```
 
+- A section ref names a pipeline and takes the links that pipeline found, imported ones included; its scope and path do not
+  count. Two refs of pipelines that both found the context link both add their context, and the later ref wins.
 - Domain checks use the most specific tagged nodes: `PostTagsOverlay` adds every ancestor, so `domain:style-fashion`
   sits on each beauty post and `except` must see the leaf.
 - Topic terms match whole hyphen tokens: `clothing` matches `designer-clothing`; `textile` does not match `textiles`.
@@ -507,6 +518,17 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 and filter in the verdict's place (`ChannelDeliveryRules.Choose`). One thing differs: a `post.changed` of a post it never
 saw stays `post.changed`, unless its pipeline finds the post with that write or the write brings the post back.
 
+Two writes are judged as content although their own type is none, and append only a verdict the log does not hold yet:
+
+- a lifecycle write that changed the content or the links, after its own event and at the same revision;
+- a pipeline's first find of an unchanged post, for the selectors that name the pipeline. It raises no revision, so its
+  `post.unmatched` or `post.changed` has an item id of its own (§ Event additions). A changed context alone sends nothing:
+  a held post takes it with its next content event.
+
+A `post.extracted` never stands in for another event. When the table names `post.new` or `post.unmatched`, or the log
+still ends in `post.unmatched` while the post matches, that event (`post.changed` in the last case) goes first and without
+the answer; the answer follows as `post.extracted` unless the post is unmatched.
+
 ### Event additions
 
 - `DeliveryEvent.match` (`SubscriptionMatch`): `{ selectorVersion, verdict: match | noMatch | pending, clauses[] }`;
@@ -519,7 +541,9 @@ saw stays `post.changed`, unless its pipeline finds the post with that write or 
 - `DeliveryEvent.context` stays the subscription's own context.
 - Item id: ingest and subscribe-backfill keep `sha256("{postId:N}:{revision}:{type}")`; a selector change and `adopt` use
   `sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")`, so a second unmatch or re-match at the same revision is
-  not swallowed by the item's unique index; a listing answer's `post.extracted` uses
+  not swallowed by the item's unique index; a verdict that a pipeline's find turned uses
+  `sha256("{postId:N}:{revision}:{type}:f{linkId:N}:{pipelineId:N}")`, the first new pipeline by id when the find has more;
+  a listing answer's `post.extracted` uses
   `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")` (§ Listing delivery).
 - Reasons: `ingest` (writes), `backfill` (new matches from subscribe, a change or an adopt), `resync` (an unmatch or
   re-match from a change or an adopt).
@@ -530,9 +554,12 @@ saw stays `post.changed`, unless its pipeline finds the post with that write or 
   other is a `Validation` failure. A subscription stored with another schema keeps reading as `wod.post.v1`.
 - `SubscribeAsync` with a `selector`: `name` required and free (`Conflict` when a non-archived subscription of the tenant
   holds it); `pipelineId` and `filterKey` refused; the selector is
-  normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a publisher, a source or a section (a pipeline's scope), judged per link; an empty include
+  normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a publisher, a source or a section (what a pipeline found), judged per link; an empty include
   means the whole pool, exclude wins. Backfill `Live` or `Since` appends `post.new` (reason `backfill`) for each live or
-  suspect match, under the pool lock.
+  suspect match.
+- Every subscribe with a backfill, a channel's too, reads, judges and renders the pool before it takes the pool lock. Under
+  the lock it judges only the posts that changed or were found meanwhile and copies the prepared events into the log, so a
+  capture waits for that copy alone.
 - `SetSelectorAsync`: only on a selector subscription, not archived. A selector equal to the stored one returns
   `Changed = false` and writes nothing. Otherwise the version rises, and one window re-judges on the same cursor: every
   post the subscription has any event of, plus live and suspect posts it does not hold changed since `windowSinceUtc`
@@ -540,8 +567,8 @@ saw stays `post.changed`, unless its pipeline finds the post with that write or 
   matching arrives as `post.unmatched` (reason `resync`), an unmatched post that matches again as `post.changed`
   (`resync`), a post not held that now matches as `post.new` (`backfill`); a pending post is counted. Item ids carry
   `:s{version}`. Each version and its counts are kept in `scfd.subscription_selectors`, with `updatedBy`.
-- The window is judged before the pool lock is taken, and under the lock only the posts that changed meanwhile are judged
-  again, so captures wait for the write alone. Two changes at once run one after the other.
+- The window is judged before the pool lock is taken, and under the lock only the posts that changed or were found
+  meanwhile are judged again, so captures wait for the write alone. Two changes at once run one after the other.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
 - After a subscribe or a change commits, the module calls each registered selector-change hook with the subscription and
@@ -904,7 +931,8 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
   `tags`, `eventKind`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
-  a changed title, text, price, date, media or state still is (`IDeliveryPostFilter.ShouldIgnoreTagOnlyUpdate`).
+  a changed title, text, price, date, media or state still is, and so is another set of links, as a merge leaves it
+  (`IDeliveryPostFilter.ShouldIgnoreTagOnlyUpdate`).
 - A marketplace profile (`MarketplaceProfiles`) names a consumer's tenant, saved searches, cadence,
   run budget and key name. Setup applies it idempotently, like Ocharo's, through the `marketplace setup|status` verb
   and operator routes (`internal` only):
@@ -953,9 +981,10 @@ since changed raise nothing.
   `externalKey` and `sourceFields`) with `base.extras.listingAi` added. The stored post and its `post.new` and
   `post.changed` snapshots never hold the answer.
 - **Who gets it.** A channel subscription, a marketplace search's `marketplace-listing-v1` one included, that already holds
-  the post (an earlier `post.new`, `post.changed` or `post.extracted` of it) and whose section and filter the post still passes.
-  A failing or absent filter sends nothing, so an answer never raises `post.unmatched`. A selector subscription judges the
-  snapshot as any content write (§ Deliverability). A subscription that never held the post gets nothing: an apartment's
+  the post (the newest content event of it, `post.new`, `post.changed`, `post.extracted` or `post.unmatched`, is not a
+  `post.unmatched`) and whose section and filter the post still passes. A failing or absent filter sends nothing, so an answer never raises
+  `post.unmatched` there. A selector subscription judges the post without the answer; one that lacks the post as it is gets
+  that event first, never the answer inside it (§ Deliverability). A subscription that never held the post gets nothing: an apartment's
   answer does not reach the houses search, whose pipeline never found that ad. A subscription with no filter receives `post.extracted`
   like every other event type, as long as it already holds the post.
 - **A post that arrives after its answer.** A channel subscription that first gets a post whose answer is stored, because its

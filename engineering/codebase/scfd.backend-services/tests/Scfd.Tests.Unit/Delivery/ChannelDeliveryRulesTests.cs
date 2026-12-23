@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -5,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace Scfd.Tests.Unit.Delivery;
 
-/// <summary>Checks what a pipeline subscription receives first of a post it has never seen.</summary>
+/// <summary>Checks what a pipeline subscription receives of a post, and when a verdict or an update is news.</summary>
 public sealed class ChannelDeliveryRulesTests
 {
     private static readonly DeliveryEventType[] ContentTypes = [DeliveryEventType.PostNew, DeliveryEventType.PostChanged, DeliveryEventType.PostExtracted];
@@ -67,6 +68,26 @@ public sealed class ChannelDeliveryRulesTests
     [InlineData(null, PostStatus.Live, false)]
     public void IsReturning_ShouldCompareThePostBeforeAndAfterTheWrite(PostStatus? before, PostStatus? after, bool expected) =>
         ChannelDeliveryRules.IsReturning(before, after).Should().Be(expected);
+
+    [Theory]
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, true, true, false, true)]
+    [InlineData(false, true, false, true, true)]
+    [InlineData(false, true, true, true, false)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(true, false, false, false, true)]
+    [InlineData(null, true, false, true, false)]
+    [InlineData(null, false, false, true, false)]
+    public void IsVerdictNew_ShouldCompareWithTheLog_AndForAnUnseenPostWithTheVerdictBefore(bool? verdict, bool wasSeen, bool isUnmatched, bool wasPassing, bool expected) =>
+        ChannelDeliveryRules.IsVerdictNew(verdict, wasSeen, isUnmatched, wasPassing).Should().Be(expected);
+
+    [Theory]
+    [InlineData("""{"base":{"title":"A","tags":["y"],"extras":{"postTags":{}}},"links":[{"id":"1","status":"suspect"}]}""", true)]
+    [InlineData("""{"base":{"title":"B"},"links":[{"id":"1"}]}""", false)]
+    [InlineData("""{"base":{"title":"A"},"links":[{"id":"1"},{"id":"2"}]}""", false)]
+    [InlineData("""{"base":{"title":"A"},"links":[{"id":"2"}]}""", false)]
+    public void IsTagOnlyUpdate_ShouldAllowOnlyTags_AndNoOtherSetOfLinks(string current, bool expected) =>
+        ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse("""{"base":{"title":"A","tags":["x"]},"links":[{"id":"1"}]}"""), JsonNode.Parse(current)).Should().Be(expected);
 
     private static DeliveryEventType? Choose(DeliveryEventType type, PostStatus? status, bool isArriving = false) =>
         ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status, isArriving);

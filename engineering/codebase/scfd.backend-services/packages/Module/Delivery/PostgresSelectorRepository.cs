@@ -3,7 +3,6 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
-using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -20,12 +19,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
     IReadOnlyDictionary<string, string> Context, bool WasSeen, string? State, bool IsUnmatched);
 
-/// <summary>Represents what a selector needs of the store to judge a post: publishers and section pipelines.</summary>
-/// <param name="ContentPublishers">The content publisher of each source of the container, null for none.</param>
-/// <param name="Sections">The referenced pipelines, by pipeline id.</param>
-internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
-
-/// <summary>Represents a stored post a selector is asked about, with what the subscription's log holds of it.</summary>
+/// <summary>Represents a stored post a subscription is asked about, with what its log holds of the post.</summary>
 /// <param name="PostId">The post.</param>
 /// <param name="Revision">The post's current revision.</param>
 /// <param name="WasSeen">Whether the log holds any event of the post.</param>
@@ -92,31 +86,26 @@ internal static class PostgresSelectorRepository
             """, reader => new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3)), ct, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
     }
 
-    /// <summary>Reads the container's source publishers, hidden sources and pipeline sections.</summary>
-    internal static async Task<SelectorScope> ReadScopeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
-    {
-        var publishers = new Dictionary<Guid, Guid>();
-        await using (var command = connection.Command(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id"))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                publishers[reader.GetGuid(0)] = reader.GetGuid(1);
+    /// <summary>Reads the content publisher of each source of the container.</summary>
+    internal static async Task<IReadOnlyDictionary<Guid, Guid>> ReadContentPublishersAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct) =>
+        (await connection.ListAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
+            reader => (ContentSourceId: reader.GetGuid(0), ContentPublisherId: reader.GetGuid(1)), ct)).ToDictionary(row => row.ContentSourceId, row => row.ContentPublisherId);
 
-        return new SelectorScope(publishers, await ReadSectionsAsync(connection, transaction, selectors, ct));
-    }
-
-    /// <summary>Reads the pipeline sections the selectors name, by pipeline.</summary>
+    /// <summary>Reads which of the links each pipeline the selectors name found; asks nothing when none is named.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        IEnumerable<SubscriptionSelector> selectors, CancellationToken ct)
+        IEnumerable<SubscriptionSelector> selectors, IEnumerable<Guid> linkIds, CancellationToken ct)
     {
-        var pipelines = selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)
-            .Distinct().ToArray();
+        var pipelines = selectors.SelectMany(Pipelines).Distinct().ToArray();
 
         if (pipelines.Length == 0) return new Dictionary<Guid, SelectorSection>();
 
-        return (await connection.ListAsync(transaction, "SELECT id,content_source_id,scope::text FROM scfd.pipelines WHERE id=ANY(@ids)",
-            reader => new SelectorSection(reader.GetGuid(0), reader.GetGuid(1), StoreJson.Read(reader.GetString(2), new PipelineScope())), ct,
-            ("ids", pipelines))).ToDictionary(section => section.PipelineId);
+        return (await PostgresLinkPipelineRepository.ReadFoundAsync(connection, transaction, [.. linkIds], pipelines, ct))
+            .GroupBy(pair => pair.PipelineId, pair => pair.LinkId).ToDictionary(group => group.Key, group => new SelectorSection(group.Key, group.ToHashSet()));
     }
+
+    /// <summary>Returns the pipelines a selector's section refs name.</summary>
+    internal static IEnumerable<Guid> Pipelines(SubscriptionSelector selector) =>
+        Refs(selector).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value);
 
     /// <summary>Returns what a selector judges of a revision: its envelope and links with publishers.</summary>
     internal static SelectorPostFacts Facts(PostModel post, IReadOnlyDictionary<Guid, Guid> publishers) => new()

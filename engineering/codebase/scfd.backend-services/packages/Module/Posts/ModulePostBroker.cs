@@ -90,7 +90,7 @@ internal sealed partial class ModulePostBroker(
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
             link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live };
         }
-        var foundBy = await PostgresLinkPipelineRepository.AddCaptureAsync(connection, transaction, link.Id, contentSourceId, runId, now, cancellationToken);
+        var foundBy = await PostgresLinkPipelineRepository.AddCaptureAsync(connection, transaction, link.Id, newLink, contentSourceId, runId, now, cancellationToken);
 
         var isMissing = link.Status is LinkStatus.Suspect or LinkStatus.Gone;
         // The page was found missing after this read: its text can still be the newest one, its sighting is not.

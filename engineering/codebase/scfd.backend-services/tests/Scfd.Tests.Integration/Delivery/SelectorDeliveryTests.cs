@@ -19,6 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -433,6 +434,122 @@ public sealed class SelectorDeliveryTests
         item.Match!.Clauses.Should().Equal("no-subject");
     }
 
+    [Fact]
+    public async Task SetSelector_ShouldJudgeAgain_WhenAPipelineFindsAPostWhileItWaits()
+    {
+        await using var host = await PostHost.StartAsync();
+        var saved = await SaveAsync(host, "stored", "A stored post.");
+        var second = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/second" },
+        })).Id;
+        await host.ScalarAsync<long>("WITH lost AS (DELETE FROM scfd.post_link_pipelines WHERE pipeline_id=@id RETURNING 1) SELECT count(*) FROM lost", ("id", second));
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+
+        var change = Task.Run(() => host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
+        {
+            Selector = new SubscriptionSelector { ContentSources = new SelectorContentSources { Include = [new() { PipelineId = second }] } },
+        }));
+        await PostsLock.WaitForWaiterAsync(host);
+        await PostgresLinkPipelineRepository.AddRangeAsync(writer, transaction, [new(saved.LinkId, second)], host.Clock.GetUtcNow(), CancellationToken.None);
+        await transaction.CommitAsync();
+
+        PostHost.Value(await change).NewMatches.Should().Be(1, "a find raises no revision, and still turns the verdict");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Subscribe_ShouldJudgeBeforeItTakesThePostsLock(bool isSelector)
+    {
+        await using var host = await PostHost.StartAsync();
+        var seed = await SaveAsync(host, "seed", "A fashion week.", SportsTags);
+        await StoredPostCloner.CloneAsync(host, seed.Post.Id, 1_999, null);
+        await host.ScalarAsync<long>("""
+            WITH found AS (INSERT INTO scfd.post_link_pipelines(link_id,pipeline_id,first_seen_at,is_imported)
+                SELECT id,@pipeline,now(),true FROM scfd.post_links ON CONFLICT DO NOTHING RETURNING 1) SELECT count(*) FROM found
+            """, ("pipeline", host.PipelineId));
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+
+        using var trips = new RoundTripCounter();
+        var subscribing = Task.Run(() => host.Delivery.SubscribeAsync(isSelector ? Declaration(host, Fashion) : Channel(host, "tag:topic:fashion-week")));
+        await PostsLock.WaitForWaiterAsync(host);
+        int before = trips.Count;
+        await transaction.CommitAsync();
+
+        PostHost.Value(await subscribing).Status.Should().Be(SubscriptionStatus.Active);
+        before.Should().BeGreaterThan(20, "the ten chunks are read while captures may still write");
+        (trips.Count - before).Should().BeLessThan(20, "a post that did not change is not read again under the lock");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Subscribe_ShouldJudgeAgain_WhenPostsChangeWhileItWaits(bool isSelector)
+    {
+        await using var host = await PostHost.StartAsync();
+        var kept = await SaveAsync(host, "kept", "A fashion week.", FashionTags);
+        var leaving = await SaveAsync(host, "leaving", "Another fashion week.", FashionTags);
+        var joining = await SaveAsync(host, "joining", "A marathon.", SportsTags);
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+
+        var subscribing = Task.Run(() => host.Delivery.SubscribeAsync(isSelector ? Declaration(host, Fashion) : Channel(host, "tag:topic:fashion-week")));
+        await PostsLock.WaitForWaiterAsync(host);
+        await using (var swap = new NpgsqlCommand("""
+            UPDATE scfd.posts p SET revision=p.revision+1,base=jsonb_set(p.base,'{tags}',other.base->'tags') FROM scfd.posts other
+            WHERE (p.id,other.id) IN ((@leaving,@joining),(@joining,@leaving))
+            """, writer, transaction))
+        {
+            swap.Parameters.AddWithValue("leaving", leaving.Post.Id);
+            swap.Parameters.AddWithValue("joining", joining.Post.Id);
+            (await swap.ExecuteNonQueryAsync()).Should().Be(2);
+        }
+        await transaction.CommitAsync();
+
+        var subscription = PostHost.Value(await subscribing);
+        (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Revision))
+            .Should().BeEquivalentTo([(kept.Post.Id, 1), (joining.Post.Id, 2)]);
+    }
+
+    [Fact]
+    public async Task SaveCapture_ShouldReadTheFindersOnce_HoweverManySelectorsNameAPipeline()
+    {
+        await using var host = await PostHost.StartAsync();
+        async Task<int> CountTripsAsync(string key)
+        {
+            using var trips = new RoundTripCounter();
+            await SaveAsync(host, key, $"The text of {key}.");
+
+            return trips.Count;
+        }
+        async Task SubscribeAsync(string name)
+        {
+            var other = await host.ContentSourceAsync($"{name}.uz");
+            var pipeline = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = other })).Id;
+            PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, new SubscriptionSelector
+            {
+                ContentSources = new SelectorContentSources { Include = [new() { PipelineId = pipeline }] },
+            }) with { Name = name }));
+        }
+        await SubscribeAsync("first");
+        await CountTripsAsync("warm");
+        int one = await CountTripsAsync("one");
+
+        foreach (string name in new[] { "second", "third", "fourth" }) await SubscribeAsync(name);
+
+        (await CountTripsAsync("four")).Should().Be(one, "one read serves every selector");
+    }
+
     // Other refusals run in SelectorDeliveryConformance; taxonomy existence is the module's alone, so it stays here.
     [Fact]
     public async Task SetSelector_ShouldRefuseUnknownTaxonomyKeys()
@@ -600,6 +717,9 @@ public sealed class SelectorDeliveryTests
         TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
         Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
     };
+
+    private static SubscriptionDeclaration Channel(PostHost host, string filter) =>
+        new() { TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = filter };
 
     private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
     {

@@ -42,6 +42,12 @@ public abstract class SubscriptionPreviewConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
+    /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
+    /// <param name="contentSourceId">The pipeline's source.</param>
+    /// <param name="pipelineId">The pipeline.</param>
+    /// <param name="type">What the run did.</param>
+    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+
     /// <summary>A preview counts posts by verdict, source and clause, and names matches and near misses.</summary>
     [Fact]
     public async Task Preview_ShouldCountMatchesPendingAndClauses()
@@ -152,6 +158,36 @@ public abstract class SubscriptionPreviewConformance
         (await MatchedAsync()).Should().Be(0);
     }
 
+    /// <summary>A preview counts, for a pipeline ref, the posts that pipeline found, as a subscribe delivers them.</summary>
+    [Fact]
+    public async Task Preview_ShouldCountForAPipelineRef_OnlyThePostsThatPipelineFound()
+    {
+        var context = await ContextAsync();
+        var pipelines = new List<Guid>();
+        foreach (string name in new[] { "first", "second" })
+            pipelines.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = context.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{context.Unique}.example/{name}", IsRestrictedToPath = true },
+                Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
+            })).Id);
+        string[] tags = ["type:event", "domain:style-fashion"];
+        await SaveAsync(context, context.ContentSource, "of-the-first", "Of the first", tags, runId: await AddRunAsync(context.ContentSource, pipelines[0], WorkType.Capture));
+        var found = await SaveAsync(context, context.ContentSource, "of-the-second", "Of the second", tags, runId: await AddRunAsync(context.ContentSource, pipelines[1], WorkType.Capture));
+        var imported = await SaveAsync(context, context.ContentSource, "imported", "Imported", tags);
+
+        var preview = Value(await Preview.PreviewAsync(Request(context, Fashion with
+        {
+            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { PipelineId = pipelines[1] }] },
+        })));
+
+        preview.Matched.Should().Be(2);
+        preview.Samples.Select(post => post.PostId).Should().BeEquivalentTo([found, imported]);
+        // The window holds every case's posts, so this one takes its own out again.
+        foreach (string key in new[] { "of-the-first", "of-the-second", "imported" })
+            Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410" }))
+                .Status.Should().Be(PostStatus.Gone);
+    }
+
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
@@ -171,7 +207,7 @@ public abstract class SubscriptionPreviewConformance
         })).Id;
 
     /// <summary>Saves a capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>
-    private async Task<Guid> SaveAsync(Context context, Guid source, string key, string title, string[] tags, string? titleEn = null)
+    private async Task<Guid> SaveAsync(Context context, Guid source, string key, string title, string[] tags, string? titleEn = null, Guid? runId = null)
     {
         var capture = new Capture
         {
@@ -179,7 +215,7 @@ public abstract class SubscriptionPreviewConformance
             CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
             ContentType = "text/html", HttpStatus = 200,
         };
-        var saved = Value(await Posts.SaveCaptureAsync(source, null, capture, new PostEnvelope
+        var saved = Value(await Posts.SaveCaptureAsync(source, runId, capture, new PostEnvelope
         {
             Type = PostType.Event, Title = title, Text = capture.ContentProjection,
             Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],

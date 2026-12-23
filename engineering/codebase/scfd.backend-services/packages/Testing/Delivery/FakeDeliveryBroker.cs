@@ -26,6 +26,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private readonly TimeProvider time;
     private readonly Dictionary<string, IDeliveryPostFilter> postFilters;
     private readonly Dictionary<Guid, Entry> subscriptions = [];
+    private readonly FakeLinkFinders finders;
+    private readonly Dictionary<Guid, PostModel> known;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, TimeProvider? clock = null)
@@ -36,8 +38,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
-        posts.Updated += (post, before, type, runId, linkId) => Observe(post, before, type, [], runId, linkId);
-        posts.Captured += Observe;
+        finders = new FakeLinkFinders(posts);
+
+        lock (posts.Gate) known = posts.Snapshot().ToDictionary(post => post.Id);
+
+        posts.Updated += (post, before, type, runId, linkId) => Observe(post, before, type, runId, linkId);
+        posts.Captured += (post, before, type, foundBy, runId, linkId) => ObserveCapture(post, before, type, finders.Record(linkId!.Value, runId, foundBy), runId, linkId);
     }
 
     /// <inheritdoc />
@@ -71,7 +77,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             var entry = new Entry(subscription, pipeline);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
-                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.IsFoundBy(post.Id, pipeline)
+                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && finders.IsFoundBy(post, pipeline)
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)).OrderBy(post => post.Id))
                     AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, null, null, "backfill");
 
@@ -160,7 +166,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
-            var scope = ReadScope(registry, [selector]);
+            var scope = ReadScope(registry, finders, [selector], candidates);
             string suffix = $":s{version}";
             int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
             foreach (var post in candidates)
@@ -248,10 +254,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
             {
-                var scope = ReadScope(registry, [selector]);
                 var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc : null;
-                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post)
-                                 && (since is null || post.FirstSeenAtUtc >= since)).OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id))
+                var candidates = posts.Snapshot().Where(post => IsDeliverable(post) && (since is null || post.FirstSeenAtUtc >= since))
+                    .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
+                var scope = ReadScope(registry, finders, [selector], candidates);
+                foreach (var post in candidates)
                 {
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.ContentPublishers), scope.Sections, subscription.Schema, subscription.Context);
                     if (evaluation.VerdictType == SelectorVerdictType.Match)
@@ -272,57 +279,121 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
     private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
 
-    private void Observe(PostModel post, PostStatus before, DeliveryEventType? written, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    /// <summary>Appends a write that was no capture, and the verdicts a lifecycle write changed.</summary>
+    private void Observe(PostModel post, PostStatus before, DeliveryEventType type, Guid? runId, Guid? linkId)
     {
-        bool isReturning = ChannelDeliveryRules.IsReturning(before, StatusOf(post));
         lock (posts.Gate)
         {
-            foreach (var entry in subscriptions.Values.Where(entry => entry.Subscription.Type == SubscriptionType.Channel && entry.Subscription.Status == SubscriptionStatus.Active))
-            {
-                bool isHeld = entry.Events.Any(item => item.PostId == post.Id);
-                bool isFoundNow = foundBy.Contains(entry.Pipeline!.Id);
-
-                // An unchanged post goes only to the pipelines that found it with this capture.
-                if (written is null ? !isHeld && isFoundNow && IsDeliverable(post) : isHeld || posts.IsFoundBy(post.Id, entry.Pipeline!))
-                    AppendChannel(entry, post, written ?? DeliveryEventType.PostNew, isReturning || isFoundNow, runId, linkId, "ingest");
-            }
-
-            if (written is not { } type) return;
-
-            // A selector follows tags and sources, not one pipeline, so every write reaches it.
-            var selectors = subscriptions.Values.Where(entry => entry.Subscription.Type == SubscriptionType.Selector && entry.Subscription.Status == SubscriptionStatus.Active)
-                .OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
-
-            if (selectors.Count == 0) return;
-
-            var scope = ReadScope(registry, selectors.Select(entry => entry.Subscription.Selector!));
-            var facts = Facts(post, scope.ContentPublishers);
-            foreach (var entry in selectors)
-            {
-                var evaluation = SubscriptionSelectorMatcher.Evaluate(entry.Subscription.Selector!, facts, scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
-                var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
-                if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, StatusOf(post), isReturning) is { } delivered)
-                    AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation, string.Empty);
-            }
+            var previous = known.GetValueOrDefault(post.Id);
+            AppendWrite(post, before, type, [], runId, linkId);
+            // A post an unmerge gives back was out of sight, so nothing of it counts as known.
+            if (type is DeliveryEventType.LinkState or DeliveryEventType.PostUnmerged)
+                AppendVerdicts(post, previous is { MergedInto: null } ? previous : null, runId, linkId);
+            known[post.Id] = post;
         }
+    }
+
+    private void ObserveCapture(PostModel post, PostStatus before, DeliveryEventType? type, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    {
+        lock (posts.Gate)
+        {
+            if (type is { } appended) AppendWrite(post, before, appended, foundBy, runId, linkId);
+            else if (foundBy.Count > 0 && IsDeliverable(post)) AppendFound(post, foundBy, runId, linkId);
+            known[post.Id] = post;
+        }
+    }
+
+    /// <summary>Appends a post write to the channels that follow it, then to every selector.</summary>
+    private void AppendWrite(PostModel post, PostStatus before, DeliveryEventType type, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    {
+        bool isReturning = ChannelDeliveryRules.IsReturning(before, StatusOf(post));
+        foreach (var entry in Channels(post))
+            AppendChannel(entry, post, type, isReturning || foundBy.Contains(entry.Pipeline!.Id), runId, linkId, "ingest");
+
+        foreach (var (entry, evaluation, _) in JudgeSelectors(post, null, null))
+        {
+            var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
+            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, StatusOf(post), isReturning) is { } delivered)
+                AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation, string.Empty);
+        }
+    }
+
+    /// <summary>Judges a post once more, as a content change, after a lifecycle write that changed its content.</summary>
+    private void AppendVerdicts(PostModel post, PostModel? before, Guid? runId, Guid? linkId)
+    {
+        if (before is not null && ChannelDeliveryRules.HasSameContent(before, post, TestWireJson.Options)) return;
+
+        bool isReturning = ChannelDeliveryRules.IsReturning(before?.Status ?? PostStatus.Gone, StatusOf(post));
+        foreach (var entry in Channels(post))
+        {
+            var (wasSeen, isUnmatched, _) = History(entry, post);
+            if (ChannelDeliveryRules.IsVerdictNew(Judge(entry, post), wasSeen, isUnmatched, before is not null && Judge(entry, before) == true))
+                AppendChannel(entry, post, DeliveryEventType.PostChanged, isReturning, runId, linkId, "ingest");
+        }
+        AppendSelectorVerdicts(post, before, null, runId, linkId, string.Empty);
+    }
+
+    /// <summary>Appends an unchanged post to the subscriptions of the pipelines that found it only now.</summary>
+    private void AppendFound(PostModel post, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    {
+        foreach (var entry in Channels(post).Where(entry => foundBy.Contains(entry.Pipeline!.Id) && !History(entry, post).WasSeen))
+            AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, runId, linkId, "ingest");
+        AppendSelectorVerdicts(post, null, foundBy, runId, linkId, $":f{linkId:N}:{foundBy.First():N}");
+    }
+
+    private void AppendSelectorVerdicts(PostModel post, PostModel? before, IReadOnlyCollection<Guid>? foundBy, Guid? runId, Guid? linkId, string suffix)
+    {
+        foreach (var (entry, evaluation, wasPassing) in JudgeSelectors(post, before, foundBy))
+        {
+            var (wasSeen, isUnmatched, _) = History(entry, post);
+            if (ChannelDeliveryRules.IsVerdictNew(SubscriptionSelectorMatcher.IsPassing(evaluation.VerdictType), wasSeen, isUnmatched, wasPassing)
+                && SubscriptionSelectorMatcher.Choose(DeliveryEventType.PostChanged, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated: false,
+                    StatusOf(post), isReturning: false) is { } delivered)
+                AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation,
+                    delivered == DeliveryEventType.PostNew ? string.Empty : suffix);
+        }
+    }
+
+    /// <summary>Lists the active channels that hold the post or whose pipeline found it.</summary>
+    private List<Entry> Channels(PostModel post) => [.. subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
+        && (entry.Events.Any(item => item.PostId == post.Id) || finders.IsFoundBy(post, entry.Pipeline!)))];
+
+    /// <summary>Judges a post, and the one before the write, by the active selectors that name a given finder.</summary>
+    private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(PostModel post, PostModel? before, IReadOnlyCollection<Guid>? foundBy)
+    {
+        var selectors = subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Selector, Status: SubscriptionStatus.Active }
+                && (foundBy is null || Refs(entry.Subscription.Selector!).Any(reference => reference.PipelineId is { } id && foundBy.Contains(id))))
+            .OrderBy(entry => entry.Subscription.CreatedAtUtc).ThenBy(entry => entry.Subscription.Id).ToList();
+
+        if (selectors.Count == 0) return [];
+
+        var scope = ReadScope(registry, finders, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
+        SelectorEvaluation Evaluate(Entry entry, PostModel judged) => SubscriptionSelectorMatcher.Evaluate(
+            entry.Subscription.Selector!, Facts(judged, scope.ContentPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
+
+        return [.. selectors.Select(entry => (entry, Evaluate(entry, post), before is not null && Evaluate(entry, before).VerdictType == SelectorVerdictType.Match))];
+    }
+
+    /// <summary>Judges a post by a channel's section and filter; null when the filter is absent or threw.</summary>
+    private bool? Judge(Entry entry, PostModel post)
+    {
+        var pipeline = entry.Pipeline!;
+        bool isWithinSection = !pipeline.Scope.IsRestrictedToPath || post.Links.Any(link => link.ContentSourceId == pipeline.ContentSourceId && pipeline.Scope.HasUrl(link.Url));
+
+        return isWithinSection ? IsPassing(entry.Subscription.FilterKey, post.Base) : false;
     }
 
     private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, bool isArriving, Guid? runId, Guid? linkId, string reason)
     {
         // A passing revision goes out; a held post's first failing one goes out once as post.unmatched.
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
-        var revision = entry.Events.LastOrDefault(item => item.PostId == post.Id && item.Type is DeliveryEventType.PostNew
-            or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted or DeliveryEventType.PostUnmatched);
-        var pipeline = entry.Pipeline!;
-        bool withinSection = !pipeline.Scope.IsRestrictedToPath || post.Links.Any(link => link.ContentSourceId == pipeline.ContentSourceId && pipeline.Scope.HasUrl(link.Url));
-        var verdict = withinSection ? IsPassing(entry.Subscription.FilterKey, post.Base) : false;
-        bool isUnmatched = revision?.Type == DeliveryEventType.PostUnmatched;
-        bool isStateUpdated = previous?.Data?.GetProperty("status").GetString() != post.Status.ToString().ToLowerInvariant();
+        var verdict = Judge(entry, post);
+        var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
 
         if (verdict == true && type == DeliveryEventType.PostChanged && previous is not null && !isStateUpdated && !isUnmatched
-            && ShouldIgnoreTagOnlyUpdate(entry.Subscription.FilterKey) && IsTagOnlyUpdate(previous.Data!.Value.GetProperty("base"), post.Base)) return;
+            && ShouldIgnoreTagOnlyUpdate(entry.Subscription.FilterKey) && IsTagOnlyUpdate(previous.Data!.Value, post)) return;
 
-        if (ChannelDeliveryRules.Choose(type, verdict, previous is not null, isUnmatched, isStateUpdated, StatusOf(post), isArriving) is not { } delivered) return;
+        if (ChannelDeliveryRules.Choose(type, verdict, wasSeen, isUnmatched, isStateUpdated, StatusOf(post), isArriving) is not { } delivered) return;
 
         type = delivered;
         var itemId = ItemId(post, type, string.Empty);
@@ -377,7 +448,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     private bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && postFilters.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
 
-    private static bool IsTagOnlyUpdate(JsonElement received, PostEnvelope current) =>
+    private static bool IsTagOnlyUpdate(JsonElement received, PostModel current) =>
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonObject.Create(received), JsonSerializer.SerializeToNode(current, TestWireJson.Options));
 
     private bool IsMalformed(SubscriptionDeclaration declaration) =>
@@ -434,17 +505,17 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         PrimaryLinkId = post.FieldSources.TryGetValue("title", out var titleLink) ? titleLink : null,
     };
 
-    /// <summary>Reads the publisher of each source and the section each referenced pipeline names.</summary>
+    /// <summary>Reads the publisher of each source and the links of the posts each referenced pipeline found.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
     internal static (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
-        IRegistrationBroker registry, IEnumerable<SubscriptionSelector> selectors)
+        IRegistrationBroker registry, FakeLinkFinders finders, IEnumerable<SubscriptionSelector> selectors, IReadOnlyCollection<PostModel> judged)
     {
         var publishers = registry.ListContentSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.ContentPublisherId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline })
-                sections[id] = new SelectorSection(pipeline.Id, pipeline.ContentSourceId, pipeline.Scope);
+                sections[id] = new SelectorSection(pipeline.Id, judged.SelectMany(post => finders.LinkIds(post, pipeline)).ToHashSet());
 
         return (publishers, sections);
     }

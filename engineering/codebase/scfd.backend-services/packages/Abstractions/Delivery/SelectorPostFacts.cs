@@ -1,5 +1,4 @@
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
@@ -7,14 +6,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 /// <param name="LinkId">The link's identifier.</param>
 /// <param name="ContentSourceId">The source the link was read from.</param>
 /// <param name="ContentPublisherId">The content publisher of that source.</param>
-/// <param name="Url">The link's URL, tested against a section's path scope.</param>
+/// <param name="Url">The link's URL.</param>
 public sealed record SelectorLink(Guid LinkId, Guid ContentSourceId, Guid ContentPublisherId, string Url);
 
-/// <summary>Represents a pipeline a selector's section ref names: its source and its path scope.</summary>
+/// <summary>Represents a pipeline a selector's section ref names, with the links it found.</summary>
 /// <param name="PipelineId">The pipeline's identifier.</param>
-/// <param name="ContentSourceId">The source the pipeline reads.</param>
-/// <param name="Scope">What part of that source the pipeline collects.</param>
-public sealed record SelectorSection(Guid PipelineId, Guid ContentSourceId, PipelineScope Scope);
+/// <param name="LinkIds">The links the pipeline found, of the posts judged with it.</param>
+public sealed record SelectorSection(Guid PipelineId, IReadOnlySet<Guid> LinkIds);
 
 /// <summary>Represents what a selector judges: one revision's envelope and its live links.</summary>
 /// <remarks>The envelope is the delivered revision's own, so the verdict judges what the event carries.</remarks>

@@ -8,6 +8,11 @@ Contract: `../architecture/contract.md` § Subscription selectors (wire, limits,
 Code: `packages/Abstractions/Delivery/` (selector, rules, matcher), `packages/Module/Delivery/` (delivery, preview,
 operations, extraction demand), `service/Scfd.Api/Subscriptions/SubscriptionsVerb.cs` (the verb).
 
+A source ref names a publisher, a source or a pipeline. A pipeline ref takes the posts whose link that pipeline found, as
+a channel subscription of the pipeline does, wherever the addresses lie: of two pipelines over one source each names its
+own posts and gives them its own context. An imported post belongs to every pipeline of its source. Delivery, `preview`,
+`diff`, `explain` and `adopt` all judge a ref this way.
+
 ## What the selector needs
 
 A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, `topic:`, `timeframe:`; the model's, tier
@@ -100,7 +105,8 @@ read the stored selector with `selector`, edit it and send it back.
   posts it does not hold are refused; the posts it holds never count. Held posts that no longer match arrive as
   `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed` (`resync`), new matches as
   `post.new` (`backfill`).
-- Captures go on while the window is judged and wait only while the events are written.
+- Captures go on while the window is judged and wait only while the events are written; a subscribe with a backfill works
+  the same way.
 - The window judges the tenant's copy of each post, as § Preview does.
 - stdout: `{ subscriptionId, name, selectorVersion, isUpdated, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.updated_by`.

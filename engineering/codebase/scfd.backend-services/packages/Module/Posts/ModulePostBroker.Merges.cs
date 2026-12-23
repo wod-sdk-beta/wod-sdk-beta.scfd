@@ -62,14 +62,18 @@ internal sealed partial class ModulePostBroker
         }
 
         var now = Now();
+        var merged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
         await PostgresPostDuplicateRepository.UnmergeAsync(connection, transaction, mergeId, survivorId, loserId, links, now, cancellationToken);
-        var survivorBefore = await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
+        await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         await ResolveAsync(connection, transaction, loserId, now, true, cancellationToken);
         var survivor = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
         var loser = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
-        await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, survivorBefore, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
+        await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, merged.Status, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
         // A merged post was out of sight, so it returns as a gone one does.
         await DeliveryEventWriter.AppendAsync(connection, transaction, loser, PostStatus.Gone, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
+        // The survivor lost links, and nobody judged the merged post while it was away.
+        await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, survivor, merged, null, null, now, postFilters, cancellationToken);
+        await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, loser, null, null, null, now, postFilters, cancellationToken);
         if (extraction.IsResolvingSubjects)
             foreach (var post in new[] { survivor, loser })
                 await PostgresSubjectRepository.QueueAsync(connection, transaction, post.Id, PostTagsContent.Hash(post.Base), now, null, force: true, cancellationToken);

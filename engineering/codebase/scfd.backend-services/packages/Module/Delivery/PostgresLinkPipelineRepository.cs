@@ -13,7 +13,7 @@ internal readonly record struct LinkPipeline(Guid LinkId, Guid PipelineId);
 /// <remarks>Described in <c>packages/Module/Delivery/delivery.md</c>; every write holds the posts lock.</remarks>
 internal static class PostgresLinkPipelineRepository
 {
-    // A check, refresh or metrics run reads every known link of the source, so it finds nothing for its pipeline.
+    // A check, refresh or metrics run reads every known link of the source, so it finds none of them for its pipeline.
     private static readonly WorkType[] FindingRunTypes =
         [WorkType.Capture, WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture, WorkType.Sweep, WorkType.Link, WorkType.Intake];
 
@@ -21,8 +21,16 @@ internal static class PostgresLinkPipelineRepository
     internal static bool IsFinding(WorkType type) => FindingRunTypes.Contains(type);
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
+    /// <param name="connection">The connection the write runs on.</param>
+    /// <param name="transaction">The post write's transaction.</param>
+    /// <param name="linkId">The captured link.</param>
+    /// <param name="isNewLink">Whether this capture brought the link, which makes a run of any type its finder.</param>
+    /// <param name="contentSourceId">The link's source.</param>
+    /// <param name="runId">The run that captured it, or null for an import.</param>
+    /// <param name="now">The write's time.</param>
+    /// <param name="ct">Cancels the write.</param>
     /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
-    internal static async Task<IReadOnlyList<Guid>> AddCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
+    internal static async Task<IReadOnlyList<Guid>> AddCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, bool isNewLink,
         Guid contentSourceId, Guid? runId, DateTimeOffset now, CancellationToken ct)
     {
         var added = new List<Guid>();
@@ -32,11 +40,11 @@ internal static class PostgresLinkPipelineRepository
             SELECT @link,p.id,@now,CAST(@run AS uuid) IS NULL FROM scfd.pipelines p
             WHERE p.content_source_id=@source AND CASE WHEN CAST(@run AS uuid) IS NULL
                 THEN NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=@link AND NOT f.is_imported)
-                ELSE EXISTS(SELECT 1 FROM scfd.runs r WHERE r.id=@run AND r.pipeline_id=p.id AND r.type=ANY(@finding)) END
+                ELSE EXISTS(SELECT 1 FROM scfd.runs r WHERE r.id=@run AND r.pipeline_id=p.id AND (@new OR r.type=ANY(@finding))) END
             ORDER BY p.id
             ON CONFLICT(link_id,pipeline_id) DO UPDATE SET is_imported=false WHERE known.is_imported AND NOT EXCLUDED.is_imported
             RETURNING new.pipeline_id,old.link_id IS NULL
-            """, ("link", linkId), ("source", contentSourceId), ("run", runId), ("finding", FindingRunTypes.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()), ("now", now));
+            """, ("link", linkId), ("new", isNewLink), ("source", contentSourceId), ("run", runId), ("finding", FindingRunTypes.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()), ("now", now));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             if (reader.GetBoolean(1)) added.Add(reader.GetGuid(0));
@@ -110,6 +118,27 @@ internal static class PostgresLinkPipelineRepository
             WHERE added.is_new ORDER BY l.first_seen_at,l.id
             """, reader => (reader.GetGuid(0), new LinkPipeline(reader.GetGuid(1), reader.GetGuid(2))), ct,
             ("links", found.Select(pair => pair.LinkId).ToArray()), ("pipelines", found.Select(pair => pair.PipelineId).ToArray()), ("now", now));
+    }
+
+    /// <summary>Reads which of the pipelines found which of the links.</summary>
+    internal static async Task<IReadOnlyList<LinkPipeline>> ReadFoundAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid[] linkIds, Guid[] pipelineIds, CancellationToken ct)
+    {
+        return await connection.ListAsync(transaction, """
+            SELECT link_id,pipeline_id FROM scfd.post_link_pipelines WHERE link_id=ANY(@links) AND pipeline_id=ANY(@pipelines)
+            """, Pair, ct, ("links", linkIds), ("pipelines", pipelineIds));
+    }
+
+    /// <summary>Counts, for each post, the pairs of a live link and one of the pipelines that found it.</summary>
+    /// <remarks>Rows are only added while a post keeps its links, so an equal count means the same finders.</remarks>
+    internal static async Task<IReadOnlyDictionary<Guid, int>> CountFoundAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid[] postIds, Guid[] pipelineIds, CancellationToken ct)
+    {
+        return (await connection.ListAsync(transaction, """
+            SELECT l.post_id,count(*)::int FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id
+            WHERE l.post_id=ANY(@posts) AND l.retired_at IS NULL AND f.pipeline_id=ANY(@pipelines) GROUP BY l.post_id
+            """, reader => (PostId: reader.GetGuid(0), Count: reader.GetInt32(1)), ct, ("posts", postIds), ("pipelines", pipelineIds)))
+            .ToDictionary(row => row.PostId, row => row.Count);
     }
 
     private static LinkPipeline Pair(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetGuid(1));

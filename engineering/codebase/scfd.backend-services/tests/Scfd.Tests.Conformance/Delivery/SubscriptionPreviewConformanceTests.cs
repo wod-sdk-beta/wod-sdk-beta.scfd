@@ -2,6 +2,7 @@ using Scfd.Tests.Shared;
 using Scfd.Tests.Conformance.Posts;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -24,6 +25,7 @@ public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPrev
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
+    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     public void Dispose() => scope.Dispose();
 }
 
@@ -35,6 +37,7 @@ public sealed class ClientSubscriptionPreviewConformanceTests(PostClientFixture 
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => fixture.Services.GetRequiredService<ISubscriptionPreviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
+    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>
@@ -48,4 +51,11 @@ public sealed class FakeSubscriptionPreviewConformanceTests : SubscriptionPrevie
     protected override IPostBroker Posts => PostStore;
     protected override ISubscriptionPreviewBroker Preview => PreviewStore;
     protected override TimeProvider Clock => TimeProvider.System;
+    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type)
+    {
+        var run = Guid.CreateVersion7();
+        PostStore.RegisterRun(run, contentSourceId, pipelineId, type);
+
+        return Task.FromResult(run);
+    }
 }

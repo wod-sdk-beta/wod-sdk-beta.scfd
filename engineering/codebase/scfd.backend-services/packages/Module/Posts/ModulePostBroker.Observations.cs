@@ -76,10 +76,13 @@ internal sealed partial class ModulePostBroker
 
         if (next != link.Status)
         {
+            var before = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status, next, observation.Reason, runId, now, cancellationToken);
-            var before = await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
+            await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
             var changed = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, before, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, [], cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, before.Status, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, [], cancellationToken);
+            // Live links resolve the post first, so a link's state can change what the post says.
+            await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, changed, before, runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(changed);

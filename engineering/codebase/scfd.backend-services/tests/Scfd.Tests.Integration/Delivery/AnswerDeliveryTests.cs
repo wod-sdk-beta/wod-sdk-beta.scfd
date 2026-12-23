@@ -1,0 +1,99 @@
+using AwesomeAssertions;
+using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+
+namespace Scfd.Tests.Integration.Delivery;
+
+/// <summary>Checks which events a listing answer brings to a log that lags behind the post it is about.</summary>
+[Collection("Post delivery transactions")]
+public sealed class AnswerDeliveryTests
+{
+    private const string TypesSql = """
+        SELECT COALESCE(string_agg(type || CASE WHEN payload->'base'->'extras' ? 'listingAi' THEN '+answer' ELSE '' END || '@' || revision, ',' ORDER BY id),'')
+        FROM scfd.subscription_event WHERE subscription_id=@id
+        """;
+
+    [Fact]
+    public async Task Answer_ShouldFollowAPlainPostNew_WhenASelectorFirstSeesThePostByIt()
+    {
+        await using var host = await PostHost.StartAsync();
+        var post = await SaveAsync(host, "wanted");
+        var subscription = await SelectAsync(host, BackfillModeType.None);
+
+        await LateFinderDeliveryTests.AnswerAsync(host, post, "first");
+
+        (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@1,post.extracted+answer@1");
+    }
+
+    [Fact]
+    public async Task Answer_ShouldFollowAPlainPostChanged_WhenTheLogStillSaysUnmatched()
+    {
+        await using var host = await PostHost.StartAsync();
+        await SaveAsync(host, "wanted");
+        var subscription = await SelectAsync(host, BackfillModeType.Live);
+        await SaveAsync(host, "other");
+        var post = await SaveWhileSuspendedAsync(host, subscription, "wanted");
+
+        await LateFinderDeliveryTests.AnswerAsync(host, post, "first");
+
+        (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@1,post.unmatched@2,post.changed@3,post.extracted+answer@3");
+    }
+
+    [Fact]
+    public async Task Answer_ShouldSendOnlyAPlainUnmatched_WhenTheHeldPostLeftTheSelector()
+    {
+        await using var host = await PostHost.StartAsync();
+        await SaveAsync(host, "wanted");
+        var subscription = await SelectAsync(host, BackfillModeType.Live);
+        var post = await SaveWhileSuspendedAsync(host, subscription, "other");
+
+        await LateFinderDeliveryTests.AnswerAsync(host, post, "first");
+
+        (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@1,post.unmatched@2");
+    }
+
+    [Fact]
+    public async Task Answer_ShouldReachNoChannel_WhoseNewestContentEventIsUnmatched()
+    {
+        await using var host = await PostHost.StartAsync();
+        await SaveAsync(host, "wanted");
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = "tag:type:wanted", BackfillModeType = BackfillModeType.Live,
+        })).Id;
+        await SaveAsync(host, "other");
+        var post = await SaveWhileSuspendedAsync(host, subscription, "wanted");
+
+        await LateFinderDeliveryTests.AnswerAsync(host, post, "first");
+
+        (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@1,post.unmatched@2", "the reader dropped the post and no event gave it back");
+    }
+
+    /// <summary>Saves the next text of the one post while the subscription is suspended, so its log misses it.</summary>
+    private static async Task<PostModel> SaveWhileSuspendedAsync(PostHost host, Guid subscription, string type)
+    {
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended));
+        var post = await SaveAsync(host, type);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active));
+
+        return post;
+    }
+
+    private static async Task<PostModel> SaveAsync(PostHost host, string kind)
+    {
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        string text = $"An advertisement of the {kind} kind, read at {host.Clock.GetUtcNow():HH}.";
+
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, "ad", text),
+            PostStoreTests.Envelope("An advertisement", text) with { Tags = [new() { Tag = $"type:{kind}", TierLevel = ExtractionTierLevel.SmallModel }, new() { Tag = $"topic:{kind}", TierLevel = ExtractionTierLevel.SmallModel }] })).Post;
+    }
+
+    private static async Task<Guid> SelectAsync(PostHost host, BackfillModeType backfill) => PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    {
+        TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector { Topics = ["wanted"] }, BackfillModeType = backfill,
+    })).Id;
+}

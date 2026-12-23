@@ -40,13 +40,13 @@ internal static class PostgresSubscriptionRepository
     }
 
     /// <summary>Reads whether the tenant exists and is active.</summary>
-    internal static async Task<bool> IsTenantActiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenantId, CancellationToken ct) =>
+    internal static async Task<bool> IsTenantActiveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid tenantId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.tenants WHERE id=@id AND status='active'", ct, ("id", tenantId)) is not null;
 
     /// <summary>Reads the source and scope of a pipeline, or null when there is no such pipeline.</summary>
     internal static async Task<(Guid ContentSourceId, PipelineScope Scope)?> ReadPipelineSectionAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid pipelineId, CancellationToken ct)
+        NpgsqlTransaction? transaction, Guid pipelineId, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, "SELECT content_source_id,scope::text FROM scfd.pipelines WHERE id=@pipeline", ("pipeline", pipelineId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -55,13 +55,13 @@ internal static class PostgresSubscriptionRepository
     }
 
     /// <summary>Reads whether the tenant has a subscription of the name that is not archived.</summary>
-    internal static async Task<bool> IsNameTakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenantId, string? name,
+    internal static async Task<bool> IsNameTakenAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid tenantId, string? name,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND status<>'archived'",
             ct, ("tenant", tenantId), ("name", name)) is not null;
 
     /// <summary>Reads whether the tenant has an unarchived channel subscription that would deliver the same.</summary>
-    internal static async Task<bool> IsChannelTakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<bool> IsChannelTakenAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         SubscriptionDeclaration declaration, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subscriptions
@@ -91,29 +91,31 @@ internal static class PostgresSubscriptionRepository
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", selectorJson), ("now", now));
 
     /// <summary>Reads the deliverable posts a pipeline found that were first seen since the bound, by id.</summary>
-    internal static async Task<List<Guid>> ReadChannelPostIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<List<SelectorCandidate>> ReadChannelCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid pipelineId, DateTimeOffset? sinceUtc, CancellationToken ct)
     {
         return await connection.ListAsync(transaction, $"""
-            SELECT DISTINCT p.id FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
+            SELECT DISTINCT p.id,p.revision FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE f.pipeline_id=@pipeline AND {Deliverable}
               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.id
-            """, reader => reader.GetGuid(0), ct, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
+            """, Unseen, ct, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
     }
 
     /// <summary>Reads the deliverable posts first seen since the lower bound, oldest first.</summary>
-    internal static async Task<List<Guid>> ReadDeliverablePostIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? since,
+    internal static async Task<List<SelectorCandidate>> ReadSelectorCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, DateTimeOffset? since,
         CancellationToken ct)
     {
         return await connection.ListAsync(transaction, $"""
-            SELECT p.id FROM scfd.posts p
+            SELECT p.id,p.revision FROM scfd.posts p
             WHERE {Deliverable}
               AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.first_seen_at,p.id
-            """, reader => reader.GetGuid(0), ct, ("since", since));
+            """, Unseen, ct, ("since", since));
     }
+
+    private static SelectorCandidate Unseen(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetInt32(1), WasSeen: false, IsUnmatched: false);
 
     /// <summary>Reads a page of a subscription's events past the cursor, below the snapshot horizon.</summary>
     internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,

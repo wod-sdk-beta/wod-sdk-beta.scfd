@@ -62,7 +62,7 @@ public sealed record SelectorContentSourceRef
     /// <summary>Gets the source the link belongs to.</summary>
     public Guid? ContentSourceId { get; init; }
 
-    /// <summary>Gets the pipeline whose source and path scope the link must fall in.</summary>
+    /// <summary>Gets the pipeline that must have found the link.</summary>
     public Guid? PipelineId { get; init; }
 
     /// <summary>Gets the event context defaults associated with this reference.</summary>

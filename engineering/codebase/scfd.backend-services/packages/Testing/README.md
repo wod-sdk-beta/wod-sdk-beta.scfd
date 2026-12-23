@@ -10,6 +10,8 @@ The SCFD test kit:
 - `FakePostBroker` and `FakeDeliveryBroker` — captures, provenance, merges and pull delivery over the same registry fake.
 - `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes;
   each host under test registers its `TagQuietFilter`.
+- `DeliveryVerdictConformance` — who found a post and which writes judge it again: selector pipeline refs, checks,
+  unmerges and late finders. A derived class also stores a finished run of a pipeline (`AddRunAsync`).
 - `FakeRunBroker` and `RunBrokerConformance` — queue controls and reading paces without source network calls, and the
   shared run contract, the newest runs of several pipelines or all of them included.
 - `FakeContentSourceOverviewBroker` and `ContentSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,

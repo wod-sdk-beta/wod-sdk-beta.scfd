@@ -1,0 +1,340 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Xunit;
+
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
+
+/// <summary>Specifies who found a post, and which writes judge it again, for every delivery implementation.</summary>
+public abstract class DeliveryVerdictConformance
+{
+    private const string Fashion = "domain:style-fashion";
+    private const string Sports = "domain:sports";
+
+    /// <summary>Gets the registry that creates each case's isolated tenant and source.</summary>
+    protected abstract IRegistrationBroker Registry { get; }
+    /// <summary>Gets the declarations the suite seeds its sources through: no contract call registers one.</summary>
+    protected abstract IContentSourceDeclarer Declarer { get; }
+    /// <summary>Gets the post implementation under test.</summary>
+    protected abstract IPostBroker Posts { get; }
+    /// <summary>Gets the delivery implementation under test; it holds the suites' tag-quiet filter.</summary>
+    protected abstract IDeliveryBroker Delivery { get; }
+    /// <summary>Gets the implementation's clock.</summary>
+    protected abstract TimeProvider Clock { get; }
+    /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
+    /// <param name="contentSourceId">The pipeline's source.</param>
+    /// <param name="pipelineId">The pipeline.</param>
+    /// <param name="type">What the run did.</param>
+    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+
+    /// <summary>A selector's pipeline ref takes what that pipeline found, wherever the addresses lie.</summary>
+    [Fact]
+    public async Task PipelineRef_ShouldTakeOnlyThePosts_ThatItsPipelineFound()
+    {
+        var context = await ContextAsync();
+        var live = await SelectAsync(context, FoundBy(context.Second), "live");
+        await FindAsync(context, context.First, Capture("second/of-the-first"));
+        var found = await FindAsync(context, context.Second, Capture("outside"));
+
+        var late = await SelectAsync(context, FoundBy(context.Second), "late");
+
+        foreach (var subscription in new[] { live, late })
+            (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((found.Post.Id, DeliveryEventType.PostNew));
+    }
+
+    /// <summary>A post takes the context of the pipeline that found it; of two finders the later ref's wins.</summary>
+    [Fact]
+    public async Task PipelineRefs_ShouldGiveThePost_TheContextOfItsFinder()
+    {
+        var context = await ContextAsync();
+        static SelectorContentSourceRef Labeled(Guid pipeline, string label) => new() { PipelineId = pipeline, Context = new Dictionary<string, string> { ["found"] = label } };
+        var subscription = await SelectAsync(context, new SubscriptionSelector
+        {
+            ContentSources = new SelectorContentSources { Include = [Labeled(context.First, "first"), Labeled(context.Second, "second")] },
+        });
+        var capture = Capture("shared");
+        var shared = await FindAsync(context, context.First, capture);
+        var other = await FindAsync(context, context.Second, Capture("other"));
+        await FindAsync(context, context.Second, Later(capture, minutes: 1));
+
+        (await PollAsync(subscription, page => page.Data.Count >= 3))
+            .Select(item => (item.PostId, item.Type, item.Data!.Value.GetProperty("context").GetProperty("found").GetString()))
+            .Should().Equal((shared.Post.Id, DeliveryEventType.PostNew, "first"), (other.Post.Id, DeliveryEventType.PostNew, "second"),
+                (shared.Post.Id, DeliveryEventType.PostChanged, "second"));
+    }
+
+    /// <summary>An imported post reaches a selector through every pipeline of its source.</summary>
+    [Fact]
+    public async Task PipelineRef_ShouldTakeAnImportedPost_OfItsSource()
+    {
+        var context = await ContextAsync();
+        var subscription = await SelectAsync(context, FoundBy(context.Second));
+
+        var imported = await ImportAsync(context, Capture("imported"));
+
+        (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((imported.Post.Id, DeliveryEventType.PostNew));
+    }
+
+    /// <summary>A selector receives a stored post once a pipeline it names finds it, though nothing changed.</summary>
+    [Fact]
+    public async Task PipelineRef_ShouldReceiveAStoredPostOnce_WhenItsPipelineFindsItUnchanged()
+    {
+        var context = await ContextAsync();
+        var subscription = await SelectAsync(context, FoundBy(context.Second));
+        var capture = Capture("stored");
+        var saved = await FindAsync(context, context.First, capture);
+
+        foreach (int minutes in new[] { 1, 2 })
+            (await FindAsync(context, context.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) })).IsUpdated.Should().BeFalse();
+        var mark = await FindAsync(context, context.Second, Capture("mark"));
+
+        (await PollAsync(subscription, page => page.Data.Count >= 2)).Select(item => (item.PostId, item.Type, item.Revision))
+            .Should().Equal((saved.Post.Id, DeliveryEventType.PostNew, 1), (mark.Post.Id, DeliveryEventType.PostNew, 1));
+    }
+
+    /// <summary>A find turns a held post's verdict once, at its revision and with an item id of its own.</summary>
+    [Fact]
+    public async Task PipelineRefs_ShouldTurnTheVerdictOnce_WhenAPipelineFindsAHeldPost()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("held");
+        var saved = await FindAsync(context, context.First, capture);
+        var first = FoundBy(context.First);
+        var losing = await SelectAsync(context, first with { ContentSources = first.ContentSources with { Exclude = [new SelectorContentSourceRef { PipelineId = context.Second }] } }, "losing");
+        var regaining = await SelectAsync(context, first, "regaining");
+        Value(await Delivery.SetSelectorAsync(regaining, new SelectorUpdate { Selector = FoundBy(context.Second) })).Unmatched.Should().Be(1);
+
+        foreach (int minutes in new[] { 1, 2 })
+            await FindAsync(context, context.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) });
+        await RemoveAsync(context, "held", PostStatus.Gone);
+
+        string suffix = $":f{saved.LinkId:N}:{context.Second:N}";
+        (await PollAsync(losing, page => page.Data.Count >= 3)).Select(item => item.ItemId)
+            .Should().Equal(Item(saved.Post.Id, 1, "post.new"), Item(saved.Post.Id, 1, "post.unmatched" + suffix), Item(saved.Post.Id, 2, "link.state"));
+        (await PollAsync(regaining, page => page.Data.Count >= 4)).Select(item => item.ItemId)
+            .Should().Equal(Item(saved.Post.Id, 1, "post.new"), Item(saved.Post.Id, 1, "post.unmatched:s2"), Item(saved.Post.Id, 1, "post.changed" + suffix),
+                Item(saved.Post.Id, 2, "link.state"));
+    }
+
+    /// <summary>A refresh run that saves a link under a new key found it: its own pipeline receives the post.</summary>
+    [Fact]
+    public async Task RefreshRun_ShouldBeAFinder_OfTheLinkItsCaptureBrought()
+    {
+        var context = await ContextAsync();
+        var first = await FollowAsync(context, context.First);
+        var second = await FollowAsync(context, context.Second);
+        var run = await AddRunAsync(context.ContentSource, context.Second, WorkType.Refresh);
+
+        var brought = Value(await Posts.SaveCaptureAsync(context.ContentSource, run, Capture("second/another-key"), Envelope("Another key", Fashion)));
+        var mark = await FindAsync(context, context.First, Capture("mark"));
+
+        (await PollAsync(second, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((brought.Post.Id, DeliveryEventType.PostNew));
+        (await PollAsync(first, page => page.Data.Count >= 1)).Select(item => item.PostId).Should().Equal(mark.Post.Id);
+    }
+
+    /// <summary>A check that leaves the post other content judges it again; an equal verdict sends nothing more.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldJudgeThePostAgain_WhenAGoneLinkLeavesOtherContent()
+    {
+        var context = await ContextAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var older = Capture("older") with { OriginKey = origin };
+        await ImportAsync(context, older, Sports);
+        var saved = await ImportAsync(context, Later(Capture("newer") with { OriginKey = origin }, minutes: 1), Fashion);
+        saved.Post.Links.Should().HaveCount(2);
+        var losing = new[] { await FollowAsync(context, context.First, "tag:" + Fashion), await SelectAsync(context, Tagged("style-fashion"), "losing") };
+        var every = await FollowAsync(context, context.First);
+        var channel = await FollowAsync(context, context.First, "tag:" + Sports);
+        var selector = await SelectAsync(context, Tagged("sports"), "gaining");
+
+        await RemoveAsync(context, "newer", PostStatus.Live);
+        await ImportAsync(context, Capture("mark"), Fashion, Sports);
+
+        async Task<IEnumerable<(DeliveryEventType, int?)>> OfThePostAsync(Guid subscription) =>
+            (await PollAsync(subscription, page => page.Data.Any(item => item.PostId != saved.Post.Id))).Where(item => item.PostId == saved.Post.Id).Select(item => (item.Type, item.Revision));
+        foreach (var subscription in losing)
+            (await OfThePostAsync(subscription)).Should().Equal((DeliveryEventType.PostNew, 2), (DeliveryEventType.LinkState, 3), (DeliveryEventType.PostUnmatched, 3));
+        (await OfThePostAsync(every)).Should().Equal((DeliveryEventType.PostNew, 2), (DeliveryEventType.LinkState, 3));
+        (await OfThePostAsync(channel)).Should().Equal((DeliveryEventType.PostChanged, 3));
+        (await OfThePostAsync(selector)).Should().Equal((DeliveryEventType.PostNew, 3));
+    }
+
+    /// <summary>An undone merge judges the survivor again by the content it is left with.</summary>
+    [Fact]
+    public async Task Unmerge_ShouldJudgeTheSurvivorAgain_WhenItLosesTheContentOfTheOther()
+    {
+        var context = await ContextAsync();
+        var survivor = await ImportAsync(context, Capture("survivor"), Sports);
+        var loser = await ImportAsync(context, Later(Capture("loser"), minutes: 1), Fashion);
+        var subscription = await FollowAsync(context, context.First, "tag:" + Sports);
+
+        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        Value(await Posts.UnmergeAsync(merge.Id));
+
+        (await PollAsync(subscription, page => page.Data.Count >= 4)).Select(item => (item.PostId, item.Type, item.Revision)).Should().Equal(
+            (survivor.Post.Id, DeliveryEventType.PostNew, 1), (survivor.Post.Id, DeliveryEventType.PostUnmatched, 2),
+            (survivor.Post.Id, DeliveryEventType.PostUnmerged, 3), (survivor.Post.Id, DeliveryEventType.PostChanged, 3));
+    }
+
+    /// <summary>An undone merge gives a post back to the selector that came to match it meanwhile.</summary>
+    [Fact]
+    public async Task Unmerge_ShouldGiveThePostBack_WhenTheSelectorTakesItAgain()
+    {
+        var context = await ContextAsync();
+        var survivor = await ImportAsync(context, Capture("survivor"), Fashion);
+        var loser = await ImportAsync(context, Capture("loser"), Fashion);
+        var subscription = await SelectAsync(context, Tagged("style-fashion"));
+        Value(await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) with { Topics = ["marathon"] } })).Unmatched.Should().Be(2);
+        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        Value(await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) })).Rematched.Should().Be(1, "a merged post is not judged");
+
+        Value(await Posts.UnmergeAsync(merge.Id));
+
+        var events = (await PollAsync(subscription, page => page.Data.Count(item => item.PostId == loser.Post.Id) >= 5)).Where(item => item.PostId == loser.Post.Id).ToList();
+        events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostMerged,
+            DeliveryEventType.PostUnmerged, DeliveryEventType.PostChanged);
+        events[4].Revision.Should().Be(events[3].Revision, "the content follows the lifecycle event of its revision");
+    }
+
+    /// <summary>A merge that only adds links is new content: a filter that ignores tag answers gets it, once.</summary>
+    [Fact]
+    public async Task Merge_ShouldReachATagQuietFilter_WhenTheSurvivorOnlyGainsLinks()
+    {
+        var context = await ContextAsync();
+        var quiet = await FollowAsync(context, context.First, PostDeliveryBrokerConformance.TagQuietFilter.Key);
+        var loser = await ImportAsync(context, Capture("loser"), Fashion);
+        var survivor = await ImportAsync(context, Later(Capture("survivor"), minutes: 1), Fashion);
+
+        Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        var mark = await ImportAsync(context, Capture("mark"));
+
+        var events = (await PollAsync(quiet, page => page.Data.Any(item => item.PostId == mark.Post.Id))).Where(item => item.PostId == survivor.Post.Id).ToList();
+        events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
+        events.Select(item => item.Data!.Value.GetProperty("links").GetArrayLength()).Should().Equal(1, 2);
+        JsonElement.DeepEquals(events[0].Data!.Value.GetProperty("base"), events[1].Data!.Value.GetProperty("base")).Should().BeTrue("the merge changed no field");
+    }
+
+    /// <summary>A post whose checked link is gone stays gone when a source without checks lists it too.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldKeepAGonePostGone_WhenASourceWithoutChecksListsIt()
+    {
+        var context = await ContextAsync();
+        var lister = await SourceAsync();
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = lister })).Id;
+        var subscription = await FollowAsync(context, pipeline);
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var saved = await ImportAsync(context, Capture("checked") with { OriginKey = origin });
+        await RemoveAsync(context, "checked", PostStatus.Gone);
+
+        var listed = await ImportAsync(context with { ContentSource = lister }, Later(Capture("listed") with { OriginKey = origin }, minutes: 20));
+        var mark = await ImportAsync(context with { ContentSource = lister }, Capture("mark"));
+
+        (listed.Post.Id, listed.Post.Status).Should().Be((saved.Post.Id, PostStatus.Gone));
+        (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => item.PostId).Should().Equal(mark.Post.Id);
+    }
+
+    /// <summary>Declares a checked source with two pipelines, the second limited to the <c>second/</c> path.</summary>
+    private async Task<Context> ContextAsync()
+    {
+        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + unique, Name = "Verdict conformance" })).Id;
+        var source = await SourceAsync();
+        async Task<Guid> DeclareAsync(string name, bool isRestricted) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = source, Name = name, Scope = new PipelineScope { Url = Address(name), IsRestrictedToPath = isRestricted },
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
+        })).Id;
+
+        return new Context(tenant, source, await DeclareAsync("first", isRestricted: false), await DeclareAsync("second", isRestricted: true));
+    }
+
+    private async Task<Guid> SourceAsync()
+    {
+        string host = Guid.NewGuid().ToString("N") + ".example";
+
+        return Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
+        })).Id;
+    }
+
+    private async Task<Guid> FollowAsync(Context context, Guid pipeline, string? filter = null) => Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    {
+        TenantId = context.Tenant, PipelineId = pipeline, FilterKey = filter,
+    })).Id;
+
+    private async Task<Guid> SelectAsync(Context context, SubscriptionSelector selector, string name = "selected") => Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    {
+        TenantId = context.Tenant, Name = name, Selector = selector.ContentSources.Include.Count > 0 ? selector
+            : selector with { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] } },
+    })).Id;
+
+    private static SubscriptionSelector FoundBy(Guid pipeline) =>
+        new() { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { PipelineId = pipeline }] } };
+
+    private static SubscriptionSelector Tagged(string domain) => new() { Domains = [new SelectorDomain { Key = domain }] };
+
+    /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
+    private async Task<CaptureSaveResult> FindAsync(Context context, Guid pipeline, Capture capture) => Value(await Posts.SaveCaptureAsync(context.ContentSource,
+        await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion)));
+
+    /// <summary>Saves a capture as an import does: without a run.</summary>
+    private async Task<CaptureSaveResult> ImportAsync(Context context, Capture capture, params string[] tags) =>
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags)));
+
+    private async Task RemoveAsync(Context context, string key, PostStatus expected) => Value(await Posts.ObserveLinkAsync(context.ContentSource,
+        new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).Status.Should().Be(expected);
+
+    // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
+    private async Task<IReadOnlyList<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            var page = Value(await Delivery.PullAsync(subscriptionId));
+
+            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(60)) return page.Data;
+
+            await Task.Delay(50);
+        }
+    }
+
+    private readonly string unique = Guid.NewGuid().ToString("N");
+
+    private string Address(string path) => $"https://fixture.example/{unique}/{path}";
+
+    private Capture Capture(string key) => new()
+    {
+        ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(-30),
+        Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {unique}", ContentType = "text/html", HttpStatus = 200,
+    };
+
+    private static Capture Later(Capture capture, int minutes) =>
+        capture with { ContentProjection = $"{capture.ContentProjection} later", CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) };
+
+    private static PostEnvelope Envelope(string text, params string[] tags) => new()
+    {
+        Type = PostType.Event, Title = text, Text = text, Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
+        Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
+    };
+
+    /// <summary>Returns the item id of an event, given its type and suffix as one text.</summary>
+    private static string Item(Guid postId, int revision, string typeAndSuffix) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{typeAndSuffix}"))).ToLowerInvariant();
+
+    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
+    private sealed record Context(Guid Tenant, Guid ContentSource, Guid First, Guid Second);
+}

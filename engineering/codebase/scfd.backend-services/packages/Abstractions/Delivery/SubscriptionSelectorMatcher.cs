@@ -117,6 +117,9 @@ public static class SubscriptionSelectorMatcher
         return verdict == SelectorVerdictType.NoMatch ? DeliveryEventType.PostUnmatched : isStateUpdated ? type : null;
     }
 
+    /// <summary>Returns a verdict as a channel's filter gives it: null when the selector cannot judge yet.</summary>
+    internal static bool? IsPassing(SelectorVerdictType verdict) => verdict == SelectorVerdictType.Pending ? null : verdict == SelectorVerdictType.Match;
+
     /// <summary>Tells whether the tag value names one of the selector's values.</summary>
     private static bool IsHolding<TEnum>(IReadOnlyList<TEnum> values, string tag) where TEnum : struct, Enum =>
         values.Any(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()) == tag);
@@ -130,8 +133,7 @@ public static class SubscriptionSelectorMatcher
     private static bool IsMatch(SelectorContentSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         reference.ContentPublisherId is { } publisher ? link.ContentPublisherId == publisher
         : reference.ContentSourceId is { } source ? link.ContentSourceId == source
-        : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section)
-            && section.ContentSourceId == link.ContentSourceId && section.Scope.HasUrl(link.Url);
+        : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section) && section.LinkIds.Contains(link.LinkId);
 
     private static IReadOnlyDictionary<string, string> MergeContext(IReadOnlyDictionary<string, string> subscriptionContext,
         IReadOnlyList<SelectorContentSourceRef> matched)

@@ -41,6 +41,9 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   supporting link for each resolved field
 - a first direct 404 marks a link suspect; another independent check confirms gone; 410 confirms immediately;
   a refusal never supplies negative evidence and a source with no check capability abstains
+- the links with a check capability decide a post's status while it has any. Once they are all gone the post stays gone,
+  also when a source without checks lists it: that sighting proves only its own link. It is live again when a link with
+  checks is seen or captured, and until then it reaches no new subscriber (`Delivery/delivery.md`)
 - a link ends on its newest read, whatever order workers store their results in. Reads are compared by the time their
   page was read (`Capture.CapturedAtUtc`, `LinkObservation.ObservedAtUtc`), in the microseconds PostgreSQL keeps, never
   by the time they were stored

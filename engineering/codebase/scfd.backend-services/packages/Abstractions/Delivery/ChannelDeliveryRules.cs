@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -47,11 +48,31 @@ internal static class ChannelDeliveryRules
         _ => false,
     };
 
+    /// <summary>Tells whether a post judged again has a verdict its subscription does not know yet.</summary>
+    /// <param name="verdict">The verdict on the post now, or null when it cannot be judged.</param>
+    /// <param name="wasSeen">Whether the subscription already holds the post.</param>
+    /// <param name="isUnmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
+    /// <param name="wasPassing">Whether the post passed before the write; it decides for a post never seen.</param>
+    internal static bool IsVerdictNew(bool? verdict, bool wasSeen, bool isUnmatched, bool wasPassing) =>
+        verdict is { } isPassing && isPassing != (wasSeen ? !isUnmatched : wasPassing);
+
+    /// <summary>Tells whether a write left what subscriptions judge as it was: the post's content and its links.</summary>
+    /// <param name="before">The post before the write.</param>
+    /// <param name="after">The post after the write.</param>
+    /// <param name="wire">The options an event's payload is written with.</param>
+    internal static bool HasSameContent(PostModel before, PostModel after, JsonSerializerOptions wire) =>
+        before.Links.Select(link => link.Id).ToHashSet().SetEquals(after.Links.Select(link => link.Id))
+        && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(before.Base, wire), JsonSerializer.SerializeToElement(after.Base, wire));
+
     /// <summary>Tells whether a revision differs from the received one only by tags and Layer 2 answers.</summary>
-    /// <param name="received">The <c>base</c> of the subscription's newest event of the post; changed by the call.</param>
-    /// <param name="current">The post's current <c>base</c>; changed by the call.</param>
+    /// <param name="received">The payload of the subscription's newest event of the post; changed by the call.</param>
+    /// <param name="current">The post as an event carries it now; changed by the call.</param>
+    /// <remarks>Another set of links is new content, whatever the links say.</remarks>
     internal static bool IsTagOnlyUpdate(JsonNode? received, JsonNode? current) =>
-        Core(received) is { } before && Core(current) is { } after && JsonNode.DeepEquals(before, after);
+        Core(received?["base"]) is { } before && Core(current?["base"]) is { } after && JsonNode.DeepEquals(before, after)
+        && LinkIds(received).SetEquals(LinkIds(current));
+
+    private static HashSet<string?> LinkIds(JsonNode? post) => [.. (post?["links"] as JsonArray ?? []).Select(link => link?["id"]?.GetValue<string>())];
 
     private static JsonObject? Core(JsonNode? node)
     {
