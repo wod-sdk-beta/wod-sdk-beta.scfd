@@ -33,6 +33,18 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 - `ContentSourceCatalogConstants` holds the reason a run, a capture write or a resume is refused for a source the instance turned off
 - `ContentSourceRouteConstants.Catalog` lists every registered entry and whether it is on; an entry's key follows the route (`api/content-sources/catalog/{key}`)
 
+### Pipeline plans
+
+- `PipelinePlanDeclaration` is what a source's adapter declares to collect: one target per pipeline, each with its start URL, limits and cadence. The startup sync does not read plans yet
+- it holds no switch: turning a pipeline, a schedule or a stage on or off is the operator's
+- one plan per source, and a loaded package declares the source; the same instance registered twice counts once, and the registration order never matters
+- a target key is lowercase snake_case of 1–64 characters, unique in its source, stored as declared and never renamed or reused
+- a selection states one or more members and no two targets of a plan select the same; a different selection takes a new key
+- `ExternalCategoryKey` is the snake_case name of a member of the category enum the package binds to the source, the `external_key` of the category's stored row
+- a target's URL is an absolute https URL on the source's host, and no two targets of a plan start from the same one
+- a target declares one or more operations, one per kind: capture, check, refresh, Post Preview Capture or Post FollowUp Capture, on a manual, interval or cron cadence
+- names, limits and cadences pass the rules `DeclarePipelineAsync` applies, each cadence as if it were turned on
+
 ### Model processing and implied tags
 
 - `ModelProcessingModeType.Off`: nothing from the source is ever sent to a model -- no queue, no operator run, no eval item

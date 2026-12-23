@@ -12,6 +12,16 @@ OLX's photos are served from `*.olxcdn.com`, so the adapter declares that domain
 host's Files worker copies the first six photos of each ad into private storage, paced two seconds apart per image host
 and inside `robots.txt` (`engineering/deployment/deployment.md` § Private source media).
 
+## Pipeline plan
+
+`OlxPipelinePlan.Declaration` declares the seven searches as [pipeline targets](../../packages/Abstractions/README.md#pipeline-plans)
+of `olx_uz_website`, each with the category it selects, the region `tashkent` and one start URL, newest ads first. No
+host registers the plan yet; the marketplace setup still writes these pipelines.
+
+- Every target keeps 60 ads, 70 requests and 20 minutes per run, captures every 2 hours and checks every 24 hours.
+- A target key is snake_case (`apartments_rent`). The section and marketplace search keys (`apartments-rent`) are other
+  identifiers and are never read as a target key.
+
 ## Reader notes
 
 - Seller: `isBusiness` gives `business` or `private`; else the seller badge among the ad's attributes (`Бизнес`, `Частное лицо`, `Biznes`, `Jismoniy shaxs`); else `unknown`. A badge is compared single-spaced, lowercased and with `ё` as `е`.

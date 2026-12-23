@@ -25,6 +25,13 @@ It references SCFD's contract project in this repository and ships inside the se
 
 `AfishaContentPackage.Declaration` declares Afisha as data: the organization, brand and publisher `afisha` ("Afisha Uzbekistan") and one source `afisha_website` (name `Afisha`, `https://www.afisha.uz/`, platform `Other`, read method `Page`) that both of Afisha's channels use, with the logo embedded (`Declarations/afisha.svg`). `AddAfishaContentPackage` registers it as one `ContentPackageDeclaration` of the set a consumer resolves; a second call adds nothing.
 
+## Pipeline plan
+
+`AfishaPipelinePlan.Declaration` declares `fashion` and `exhibitions` as [pipeline targets](../../packages/Abstractions/README.md#pipeline-plans)
+of `afisha_website`, in the Russian edition. `concerts` stays a supported section and is no target. Both capture at 01:00,
+07:00, 13:00 and 19:00 Tashkent time and check every 24 hours. No host registers the plan yet; the Ocharo setup and the
+section registration still write these pipelines.
+
 ## Reader notes
 
 - `AfishaEventProjector` completes the page's JSON-LD place with the schedule's city: Afisha's JSON-LD writes the address as one string, so the shared rules see a venue and an address but no city.
