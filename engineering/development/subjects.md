@@ -108,6 +108,11 @@ A host with `MatchModel` set asks one model question for an event post, under th
   one day an announcement comes first. When an answer comes for a post older than one already resolved, or a re-run
   replaces one, the event's posts are all told again in that order. So an update reaches the runs announced before it, and
   never one announced after it.
+- **When a text is told**: a page tells a text when it changes to it. A post with several pages, or one that was ever
+  merged, also changes its text when another page takes its turn: a page is gone, a merge, an undone merge, a price
+  change of the older page. That repeats old words, so the text is told when the post, or a post now merged into it,
+  first showed it, on that post's dates. What the post stated before counts as its earlier statement only when it was
+  told before the present text.
 - **A run that already passed** is history: only a post that states that very run by its dates, or the dates it was moved
   off, changes it. A post told after such a run passed gets a run of its own on a date that run once had. An update or a
   cancellation that names no date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`;
@@ -127,8 +132,7 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - a place or status that no live post states any more falls back to what another post states, else the place is empty
     and the status `scheduled`
   - a `place` update that names no venue leaves the event's place alone; the parts another one leaves out stay
-  - an unmerge tells both posts again in their places of the order, so a later update still holds; the text it gives a
-    post back is no edit
+  - an unmerge tells both posts again in their places of the order, so a later update still holds
   - each change keeps the prior dates, place or status in `history` with its post
 - **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
   relation is no news. A repeat of the date an update moved a run away from attaches to the moved run, also once it passed.
@@ -246,8 +250,16 @@ dotnet Scfd.Api.dll subjects report
 
 - An answer that comes after the run it changes has passed leaves that run as it is, unless it states its dates.
 - Stated days that overlap count as one run. Once the run on them has passed, longer days of another post that still go
-  on get no run of their own (`SubjectOrderTests` with days passing, seeds 1437, 1788, 2590 and 2881).
+  on get no run of their own, also when one post states both (`SubjectOrderTests` with days passing, seeds 1437, 1788, 2590,
+  2881 and 501674).
+- An update that names several dates can leave a trace. Which status a run keeps when its date is also another post's run
+  depends on which post was answered first (shuffled seed 601070); its place and status do not reach a cancelled run when the
+  other date has passed (seed 400867); and after an undone merge the event can keep what the merge made of it (seeds 1365,
+  1385, 1761, 1805 and 2367; 5 of 1,500 made-up histories).
 - An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.
+- The author of a post with several pages, or one ever merged, who goes back to a text the post had before is not heard
+  as making a new statement. When such a post shows an older text again its run stays where it is, but the run's `history` can
+  repeat an entry.
 - A post tagged `event` in a domain nobody wants keeps the run or the listing its old text stated: no new answer comes.
 - Tags that name neither type and were done while the layer was off take no post off its subject until they are done again.
 - A corrected `announcement` changes the event's dates, place and status; its prices and registration only fill gaps.

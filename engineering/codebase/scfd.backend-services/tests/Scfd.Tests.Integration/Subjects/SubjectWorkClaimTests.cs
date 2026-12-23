@@ -58,9 +58,10 @@ public sealed class SubjectWorkClaimTests
         var hash = await HashAsync(host, post);
         var run = Guid.NewGuid();
         await QueueAsync(host, post, hash, now);
+        (await QueueAsync(host, post, hash, now)).Should().Be(0, "an automatic same-content re-queue changes no waiting row");
         var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
 
-        (await QueueAsync(host, post, hash, now.AddSeconds(1))).Should().Be(0, "an automatic same-content re-queue changes nothing");
+        (await QueueAsync(host, post, hash, now.AddSeconds(1))).Should().Be(1, "the worker may have read the post before this answer");
         (await QueueAsync(host, post, hash, now.AddSeconds(2), run)).Should().Be(1, "a re-run re-arms the claimed row");
         (await RowAsync(host, post)).Should().Be($"{run}:0:w1:", "the lease stays with its worker");
 

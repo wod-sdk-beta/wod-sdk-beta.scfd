@@ -51,7 +51,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - done tags rule use cases out (`PostExtractionConstants.RuledOutBy`): a post with a relation or open flag of one, or a
     waiting resolution, is queued (`ModulePostBroker.QueueLeaveAsync`), and its resolution drops both, settles the subject
     (`SubjectResolver.LeaveAsync`) and skips the stored answer, before any match advice is asked
-  - an unmerge queues both posts; it and a leaving post re-arm the row even for the content a worker holds (`force`)
+  - an unmerge queues both posts; it and a leaving post also re-arm a waiting row of the same content (`force`). A row a
+    worker holds is re-armed by every queue but `backfill`, since the worker may have read the post already
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
   `Неделя моды в Ташкенте` and `Tashkent Fashion Week` share `fashion tashkent week`.
   - Cyrillic is transliterated to Uzbek Latin; apostrophes (`oʻ`, `gʻ`) drop, `kh` reads `x` and `zh` reads `j`, so
@@ -76,9 +77,11 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 - What live posts state (`SubjectResolver.Statements.cs`): `ReadStatementsAsync` reads each live post's answer for the
   content its relation holds, and `Settle` checks every run after the post was applied. The rules are in
   `engineering/development/subjects.md` § How a post binds.
-  - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before an edit (`Previous`: the last
-    text answered before the revision that brought this one); `IsNews` compares the two, so a changed statement overrules
-    other posts and a repeated one does not. A revision an undone merge wrote to give a post its own text back is no edit
+  - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before (`Previous`: its latest answer
+    about another text, kept only when that was told first); `IsNews` compares the two, so a changed statement overrules
+    other posts and a repeated one does not
+  - `ToldJoin` dates a text by the latest revision that brought it; for a post with several pages, or one ever merged,
+    by the first, its own or a merged-in post's (`engineering/development/subjects.md` § How a post binds)
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
   - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first, or
     the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order` and each on

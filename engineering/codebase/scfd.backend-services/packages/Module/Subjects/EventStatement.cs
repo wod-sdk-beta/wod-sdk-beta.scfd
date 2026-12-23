@@ -61,10 +61,19 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
         return editedAt ?? (posted < firstSeenAt ? posted.Value : firstSeenAt);
     }
 
-    /// <summary>Returns what a post stated before an edit, if there was one.</summary>
-    internal static EventStatement? BeforeEdit(Guid postId, Guid? occurrenceId, SubjectEdit? edit, DateTimeOffset firstSeenAt, string? postedAt) =>
-        edit is null ? null : new(postId, occurrenceId, edit.Role, PostExtractionDefinitions.Parse<ExtractEventAnswer>(edit.Json),
-            TellingTime(edit.Role, firstSeenAt, postedAt, null), null);
+    /// <summary>Returns what a post tells with its present text.</summary>
+    internal static EventStatement Told(Guid postId, Guid? occurrenceId, string role, ExtractEventAnswer? answer, SubjectTelling telling) =>
+        new(postId, occurrenceId, role, answer, TellingTime(role, telling.FirstSeenAt, telling.PostedAt, telling.EditedAt), null);
+
+    /// <summary>Returns what a post told with the text it had before, on the post's own date; none without one.</summary>
+    internal static EventStatement? ToldEarlier(Guid postId, Guid? occurrenceId, SubjectTelling telling, DateTimeOffset firstSeenAt, string? postedAt) =>
+        telling is { EarlierRole: { } role, EarlierJson: { } json }
+            ? new(postId, occurrenceId, role, PostExtractionDefinitions.Parse<ExtractEventAnswer>(json), TellingTime(role, firstSeenAt, postedAt, null), null)
+            : null;
+
+    /// <summary>Returns the statement with what the post told before it.</summary>
+    /// <remarks>A text older than that one is no change of it: the post only shows old words again.</remarks>
+    internal EventStatement After(EventStatement? earlier) => earlier is null || earlier.IsAfter(this) ? this : this with { Previous = earlier };
 }
 
 /// <summary>Represents the resolving post's statement beside those of the event's other live posts.</summary>

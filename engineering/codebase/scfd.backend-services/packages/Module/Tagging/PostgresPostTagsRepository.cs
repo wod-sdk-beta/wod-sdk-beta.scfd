@@ -308,7 +308,7 @@ internal static class PostgresPostTagsRepository
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL
             """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));
 
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>

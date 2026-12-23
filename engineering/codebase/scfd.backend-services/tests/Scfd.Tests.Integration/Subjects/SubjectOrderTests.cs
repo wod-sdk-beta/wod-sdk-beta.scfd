@@ -8,6 +8,7 @@ using Npgsql;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -29,6 +30,9 @@ public sealed class SubjectOrderTests
 
     /// <summary>Holds the sets of posts to answer in the order they were posted and in another.</summary>
     private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19];
+
+    /// <summary>Holds the merges to make and undo, with and without a merged page that goes and comes back.</summary>
+    private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58];
 
     /// <summary>The day the dates below are counted from.</summary>
     private static readonly DateOnly FirstDay = new(2026, 11, 19);
@@ -52,6 +56,12 @@ public sealed class SubjectOrderTests
     [Fact]
     public async Task Event_ShouldShowTheSameRuns_WhateverOrderTheAnswersComeIn() =>
         (await BrokenAsync(ShuffledSeeds, ShuffleAsync)).Should().BeEmpty();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Event_ShouldShowTheRunsItHad_OnceEveryMergeIsUndone(bool isChecked) =>
+        (await BrokenAsync(UndoneSeeds, (host, seed) => UndoAsync(host, seed, isChecked))).Should().BeEmpty();
 
     /// <summary>Plays each seed on one of three hosts; returns what broke.</summary>
     private static async Task<IReadOnlyCollection<string>> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
@@ -104,6 +114,97 @@ public sealed class SubjectOrderTests
             }
 
             return string.Join(" | ", (await RunsAsync(host)).Select(run => run.Told));
+        }
+    }
+
+    /// <summary>Merges posts and undoes every merge; returns how the runs differ from those before, or null.</summary>
+    /// <param name="host">The host.</param>
+    /// <param name="seed">The order.</param>
+    /// <param name="isChecked">Whether a merged page may be found gone, and seen again, before its merge is undone.</param>
+    private static async Task<string?> UndoAsync(TagsHost host, int seed, bool isChecked)
+    {
+        await ClearAsync(host);
+        var random = new Random(seed);
+        var dates = DatesFrom(Today(host), isTimed: false);
+        var posts = new List<(Guid Id, string Key)>();
+        var log = new StringBuilder($"seed {seed}\n");
+        for (int index = 0, count = 3 + random.Next(2); index < count; index++)
+        {
+            Said said;
+            do
+                said = Draw(random, dates);
+            while (!said.IsTelling);
+            string key = $"u{index + 1}-{seed}";
+            posts.Add(((await host.EventAsync(key, said.Answer)).PostId, key));
+            log.AppendLine($"  {key} says {said}");
+        }
+
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+        string before = await ShownAsync();
+        log.AppendLine($"    = {before}");
+        await host.ExecuteAsync("UPDATE scfd.post_links SET check_capability='full'");
+        var open = new List<(Guid MergeId, int Into, int From)>();
+        for (int step = 0, steps = 1 + random.Next(4); step < steps || open.Count > 0; step++)
+        {
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+            var free = Enumerable.Range(0, posts.Count).Where(at => open.All(one => one.Into != at && one.From != at)).ToList();
+            if (step < steps && free.Count > 1 && (open.Count == 0 || random.Next(2) == 0))
+            {
+                int into = free[random.Next(free.Count)], from = free.Where(at => at != into).ElementAt(random.Next(free.Count - 1));
+                open.Add((PostHost.Value(await host.Posts.MergeAsync(posts[into].Id, posts[from].Id)).Id, into, from));
+                log.AppendLine($"  {posts[from].Key} is merged into {posts[into].Key}");
+            }
+            else
+            {
+                var one = open[random.Next(open.Count)];
+                string key = posts[one.From].Key;
+                if (isChecked && random.Next(2) == 0)
+                {
+                    foreach (var (signal, reason) in new[] { (LinkSignalType.StrongNegative, "direct_410"), (LinkSignalType.Present, "seen_again") })
+                    {
+                        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+                            new() { ExternalKey = key, SignalType = signal, Reason = reason }));
+                        await AnswerAsync();
+                        host.Clock.Advance(TimeSpan.FromMinutes(1));
+                    }
+
+                    log.AppendLine($"  the page of {key} goes and comes back");
+                }
+
+                PostHost.Value(await host.Posts.UnmergeAsync(one.MergeId));
+                open.Remove(one);
+                log.AppendLine($"  {key} is back");
+            }
+
+            await AnswerAsync();
+            log.AppendLine($"    = {await ShownAsync()}");
+        }
+
+        string after = await ShownAsync();
+
+        return after == before ? null : $"{log}    ! was {before}";
+
+        async Task<string> ShownAsync() => string.Join(" | ", (await RunsAsync(host)).Select(run => run.Told));
+
+        // Gives each live post's text the answer it already has, then resolves what took a merged post in.
+        async Task AnswerAsync()
+        {
+            string hash = PostTagsContent.SqlHash("p.base");
+            await host.ExecuteAsync($"""
+                INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe_type,status,created_at)
+                SELECT p.id,{hash},p.revision,'event',jsonb_build_array(jsonb_build_object('node','style-fashion','primary',true)),'upcoming','done',@now
+                FROM scfd.posts p WHERE p.merged_into IS NULL
+                ON CONFLICT DO NOTHING;
+                INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)
+                SELECT p.id,x.content_hash,x.use_case,p.revision,x.role,x.answer,'done',@now,@now FROM scfd.posts p
+                CROSS JOIN LATERAL (SELECT * FROM scfd.post_extractions x WHERE x.content_hash={hash} AND x.status='done' LIMIT 1) x
+                WHERE p.merged_into IS NULL
+                    AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions y WHERE y.post_id=p.id AND y.content_hash=x.content_hash)
+                """, ("now", host.Clock.GetUtcNow()));
+            foreach (var one in open)
+                await host.Subjects().ResolveAsync(posts[one.Into].Id);
+            while (await host.Subjects().ProcessDueAsync() > 0) { }
+            await RollAsync(host);
         }
     }
 

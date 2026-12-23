@@ -1,12 +1,18 @@
+using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
+using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
@@ -753,6 +759,133 @@ public sealed class SubjectCorrectionTests
         await ReplayAsync(host);
     }
 
+    // Two pages make one post, by one origin or by a merge. One page is corrected; later the other changes its price only.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Capture_ShouldNotTellTheOldTextAsNews_WhenTheOtherPageOfThePostChangesItsPrice(bool isMerged)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        string? origin = isMerged ? null : "fair-1";
+        string corrected = Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall");
+        var post = await CaptureAsync(host, "a", "Day twenty", 50_000, origin);
+        await AnswerAsync(host, post, Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var other = await CaptureAsync(host, "b", isMerged ? "Day twenty-one" : "Day twenty", 50_000, origin);
+        if (isMerged)
+        {
+            await host.ExtractAsync(other, "extract-event", corrected, "style-fashion/womens-fashion");
+            PostHost.Value(await host.Posts.MergeAsync(post, other));
+        }
+        else
+        {
+            other.Should().Be(post, "the pages name one origin");
+            await CaptureAsync(host, "b", "Day twenty-one", 50_000, origin);
+        }
+
+        await AnswerAsync(host, post, corrected);
+        await host.EventAsync("moved", Postponed("2026-12-27"));
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        await CaptureAsync(host, "a", "Day twenty", 60_000, origin);
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-27 postponed Old Hall [");
+        await ReplayAsync(host);
+    }
+
+    // The merge drops the survivor's own text, its venue with it; the dates a later post told stay.
+    [Theory]
+    [InlineData("announcement")]
+    [InlineData("update")]
+    public async Task Merge_ShouldNotTellTheMergedPostsOldTextAsNews(string survivorRole)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (survivor, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        if (survivorRole == "update")
+            (survivor, _) = await host.EventAsync("place", Event(Fair, null, role: "update", changes: ["place"], venue: "New Hall"));
+        var (moved, _) = await host.EventAsync("moved", Postponed("2026-12-27"));
+        await host.EventAsync("moved-again", Postponed("2026-12-30"));
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        PostHost.Value(await host.Posts.MergeAsync(survivor, moved));
+        await AnswerAsync(host, survivor, Postponed("2026-12-27"));
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-30 postponed ");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Merge_ShouldKeepTheRun_WhenTheMergedUpdateIsTheNewest(bool isIntoAnnouncement)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        await host.EventAsync("repeat", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var (moved, _) = await host.EventAsync("moved", Postponed("2026-12-27"));
+        string runs = await RunsAsync(host);
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        PostHost.Value(await host.Posts.MergeAsync(isIntoAnnouncement ? fair : moved, isIntoAnnouncement ? moved : fair));
+        if (isIntoAnnouncement)
+            await AnswerAsync(host, fair, Postponed("2026-12-27"));
+        else
+            (await host.Subjects().ResolveAsync(moved)).ValueOrThrow();
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await RunsAsync(host)).Should().Be(runs);
+        await ReplayAsync(host);
+    }
+
+    // The older post is merged into the newer one; later the older page's text is the post's again.
+    [Theory]
+    [InlineData("price")]
+    [InlineData("gone")]
+    public async Task Merge_ShouldNotTellTheMergedPostsTextAsNews_WhenItSurfacesLater(string how)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        string first = Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall");
+        var older = await CaptureAsync(host, "older", "Day twenty", 50_000, null);
+        await AnswerAsync(host, older, first);
+        var newer = await CaptureAsync(host, "newer", "Day twenty-one", 50_000, null);
+        await AnswerAsync(host, newer, Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall"));
+        PostHost.Value(await host.Posts.MergeAsync(newer, older));
+        (await host.Subjects().ResolveAsync(newer)).ValueOrThrow();
+        await host.EventAsync("moved", Postponed("2026-12-27"));
+        host.Clock.Advance(TimeSpan.FromHours(6));
+
+        if (how == "price")
+            await CaptureAsync(host, "older", "Day twenty", 60_000, null);
+        else
+            await GoneAsync(host, "newer");
+        await AnswerAsync(host, newer, first);
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-27 postponed Old Hall [");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Check_ShouldNotTellTheOlderTextAsNews_WhenThePageOfTheNewerTextIsGone()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        // A second page of the same announcement, joined by an operator, that states the corrected day.
+        string corrected = Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall");
+        var (copy, _) = await host.EventAsync("copy", corrected);
+        PostHost.Value(await host.Posts.MergeAsync(fair, copy));
+        await AnswerAsync(host, fair, corrected);
+        await host.EventAsync("moved", Postponed("2026-12-27"));
+
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await GoneAsync(host, "copy");
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_links WHERE external_key='copy'")).Should().Be("gone");
+        (await RunsAsync(host)).Should().StartWith("2026-12-27 postponed Old Hall [");
+        await ReplayAsync(host);
+    }
+
     [Fact]
     public async Task Unmerge_ShouldQueueBothPostsAgain_WhenAWorkerHoldsTheirRow()
     {
@@ -769,6 +902,31 @@ public sealed class SubjectCorrectionTests
 
         (await host.ScalarAsync<string>("SELECT string_agg(attempts || ':' || COALESCE(lease_owner,'free') || ':' || (queued_at>@now),',' ORDER BY lease_owner) FROM scfd.post_work",
             ("now", host.Clock.GetUtcNow()))).Should().Be("0:worker:true,0:free:false", "the worker may have read the post while it was merged");
+    }
+
+    [Theory]
+    [InlineData(PostTagsConstants.WorkKind)]
+    [InlineData(PostExtractionConstants.EventUseCase)]
+    public async Task Unmerge_ShouldLeaveTheWorkQueued_WhenAWorkerSettlesTheRowItReadAsMerged(string kind)
+    {
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer());
+        var keep = (await host.SaveAsync("keep", "Fair", "The first notice of the fair, long enough to be a post of its own.")).Post.Id;
+        var away = (await host.SaveAsync("away", "Fair", "Another notice of the fair, long enough to be a post of its own.")).Post.Id;
+        if (kind != PostTagsConstants.WorkKind)
+            await host.Tags.ProcessDueAsync();
+        var merge = PostHost.Value(await host.Posts.MergeAsync(keep, away));
+        var store = host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        var claim = (await PostgresPostWorkRepository.ClaimAsync(store, [kind], "worker", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10,
+            CancellationToken.None)).Single(row => row.PostId == away);
+
+        // The worker has read the post as merged away and drops its row; the unmerge commits in between.
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        await PostgresPostWorkRepository.SettleAsync(store, claim, null, null, CancellationToken.None);
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", away), ("kind", kind)))
+            .Should().Be(1, "the post is live again and still waits for this work");
     }
 
     [Fact]
@@ -934,6 +1092,30 @@ public sealed class SubjectCorrectionTests
         return post;
     }
 
+    /// <summary>Captures a page about the fair a minute later; pages that name one origin make one post.</summary>
+    private static async Task<Guid> CaptureAsync(TagsHost host, string key, string day, decimal price, string? origin)
+    {
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        string text = $"{day} of a long enough text about the book fair in the city, with its halls and hours.";
+        string page = $"https://mstar.uz/{key}", body = $"{text} {price}";
+        var capture = new Capture
+        {
+            ExternalKey = key, OriginKey = origin, Url = page, RequestUrl = page, FinalUrl = page, CapturedAtUtc = host.Clock.GetUtcNow(),
+            Body = Encoding.UTF8.GetBytes(body), ContentProjection = body, HttpStatus = 200, ContentType = "text/html",
+        };
+        var envelope = PostStoreTests.Envelope("Fair", text) with { Prices = [new() { Amount = price, Currency = "UZS" }] };
+
+        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).Post.Id;
+    }
+
+    /// <summary>Finds the page of <paramref name="key"/> gone, as a link check the source declares does.</summary>
+    private static async Task GoneAsync(TagsHost host, string key)
+    {
+        await host.ExecuteAsync("UPDATE scfd.post_links SET check_capability='full'");
+        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new() { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+    }
+
     /// <summary>Gives a saved post its answer a quarter of an hour later, as after a failed one, and resolves it.</summary>
     private static async Task AnswerAsync(TagsHost host, Guid post, string answer)
     {
@@ -968,6 +1150,9 @@ public sealed class SubjectCorrectionTests
 
     private static string Cancelled(object[] runs) =>
         Event(Fair, null, runs, role: "update", changes: ["status"], relationStatus: "cancelled", status: "cancelled");
+
+    private static string Postponed(string day) =>
+        Event(Fair, null, [Run(day)], role: "update", changes: ["dates", "status"], relationStatus: "postponed", venue: "Old Hall");
 
     private static Task<SubjectResolveOutcome> CorrectAsync(TagsHost host, Guid post, string key, string answer) =>
         host.ReviseAsync(post, key, "extract-event", answer);

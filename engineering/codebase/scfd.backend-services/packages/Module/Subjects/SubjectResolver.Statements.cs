@@ -62,10 +62,9 @@ internal sealed partial class SubjectResolver
         if (binding is { WasAway: true })
             binding = null;
         bool isSameText = binding is not null && binding.ContentHash.AsSpan().SequenceEqual(post.ContentHash);
-        var previous = isSameText ? null : EventStatement.BeforeEdit(post.PostId, binding?.OccurrenceId, post.Edit, post.FirstSeenAt, post.PostedAt);
+        var earlier = isSameText ? null : EventStatement.ToldEarlier(post.PostId, binding?.OccurrenceId, post.Telling, post.FirstSeenAt, post.PostedAt);
 
-        return new(new(post.PostId, binding?.OccurrenceId, saved.Role, answer,
-                EventStatement.TellingTime(saved.Role, post.FirstSeenAt, post.PostedAt, post.Edit?.At), previous),
+        return new(EventStatement.Told(post.PostId, binding?.OccurrenceId, saved.Role, answer, post.Telling).After(earlier),
             binding is not null, isSameText && saved.UpdatedAt <= binding!.UpdatedAt,
             await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, subjectId, post.PostId, ct));
     }

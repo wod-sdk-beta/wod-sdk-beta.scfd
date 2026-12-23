@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -22,17 +23,34 @@ internal static class PostgresSubjectRepository
         "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text,o.history::text,"
         + "o.created_at,o.updated_at";
 
-    /// <summary>Joins as <c>edit</c> when a text replaced one with an event answer, and that answer.</summary>
-    /// <remarks>An undone merge that gives a post back a text it had is no edit: the post told that text before.</remarks>
-    private static string EditJoin(string postId, string contentHash) => $"""
-        LEFT JOIN LATERAL (SELECT v.at,a.role,a.answer::text AS answer FROM scfd.post_revisions v
-            JOIN scfd.post_extractions a ON a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
-                AND a.content_hash<>v.content_hash AND a.created_at<=v.at
-            WHERE v.post_id={postId} AND v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text']
-                AND NOT (EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.undone_at=v.at AND v.post_id IN (m.survivor_id,m.loser_id))
-                    AND EXISTS(SELECT 1 FROM scfd.post_revisions had WHERE had.post_id=v.post_id AND had.revision<v.revision
-                        AND had.content_hash=v.content_hash))
-            ORDER BY v.at DESC,a.created_at DESC LIMIT 1) edit ON true
+    /// <summary>Joins as <c>told</c> when a post told a text, as <c>earlier</c> the answer of its text before it.</summary>
+    /// <remarks>Its columns are <see cref="ToldColumns"/>; a revision older than the text hashes counts for no text.</remarks>
+    private static string ToldJoin(string postId, string contentHash) => $"""
+        -- A page tells a text when it changes to it. A post of several pages, or one that was ever merged, also changes its text when
+        -- another page takes its turn: that repeats old words, so its text is told when it, or a post merged into it, first showed it.
+        LEFT JOIN LATERAL (
+            SELECT v.post_id,v.at,o.first_seen_at,o.base->'postedAt'->>'value' AS posted_at,
+                CASE WHEN EXISTS(SELECT 1 FROM scfd.post_extractions a WHERE a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
+                    AND a.content_hash<>v.content_hash AND a.created_at<=v.at) THEN v.at END AS edited_at
+            FROM (SELECT {postId} AS id UNION ALL SELECT m.loser_id FROM scfd.post_merges m WHERE m.survivor_id={postId} AND m.undone_at IS NULL) shower
+            JOIN scfd.posts o ON o.id=shower.id
+            JOIN scfd.post_revisions v ON v.post_id=shower.id
+            WHERE v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text','{PostRevisionConstants.Created}']
+            ORDER BY CASE WHEN (SELECT count(*) FROM scfd.post_links l WHERE l.post_id={postId})>1
+                    OR EXISTS(SELECT 1 FROM scfd.post_merges m WHERE {postId} IN (m.survivor_id,m.loser_id)) THEN v.at END,
+                v.at DESC
+            LIMIT 1) told ON true
+        LEFT JOIN LATERAL (
+            SELECT a.role,a.answer::text AS answer FROM scfd.post_extractions a
+            WHERE a.post_id={postId} AND a.use_case='extract-event' AND a.status='done' AND a.content_hash<>{contentHash}
+                AND (told.post_id<>{postId} OR a.created_at<=told.at)
+            ORDER BY a.created_at DESC LIMIT 1) earlier ON true
+        """;
+
+    /// <summary>Holds the columns <see cref="ReadTelling"/> reads, for a post aliased <c>p</c>.</summary>
+    private const string ToldColumns = """
+        COALESCE(told.first_seen_at,p.first_seen_at),CASE WHEN told.post_id IS NULL THEN p.base->'postedAt'->>'value' ELSE told.posted_at END,
+        told.edited_at,earlier.role,earlier.answer
         """;
 
     /// <summary>Serializes resolution and operator changes.</summary>
@@ -47,13 +65,13 @@ internal static class PostgresSubjectRepository
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
                 p.last_updated_at,p.base->'postedAt'->>'value',l.content_source_id,s.name,l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
-                    NULLIF(btrim(p.base->'author'->>'name'),'')),edit.at,edit.role,edit.answer
+                    NULLIF(btrim(p.base->'author'->>'name'),'')),{ToldColumns}
             FROM scfd.posts p
             LEFT JOIN LATERAL (SELECT l.content_source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
             LEFT JOIN scfd.content_sources s ON s.id=l.content_source_id
-            {EditJoin("p.id", PostTagsContent.SqlHash("p.base"))}
+            {ToldJoin("p.id", PostTagsContent.SqlHash("p.base"))}
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -65,7 +83,7 @@ internal static class PostgresSubjectRepository
         string? author = reader.IsDBNull(9) ? null : reader.GetString(9);
         return new SubjectPost(postId, reader.GetFieldValue<byte[]>(1), reader.GetBoolean(0),
             reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4),
-            ReadEdit(reader, 10), source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
+            ReadTelling(reader, 10), source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
             reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? AuthorKey(id, author) : null);
     }
 
@@ -119,30 +137,31 @@ internal static class PostgresSubjectRepository
         var statements = new List<EventStatement>();
         await using var command = connection.Command(transaction, $"""
             SELECT r.post_id,r.occurrence_id,COALESCE(x.role,r.role_type),x.answer::text,p.first_seen_at,p.base->'postedAt'->>'value',
-                edit.at,edit.role,edit.answer
+                {ToldColumns}
             FROM scfd.subject_relations r
             JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL
             LEFT JOIN scfd.post_extractions x ON x.post_id=r.post_id AND x.content_hash=r.content_hash AND x.use_case=r.use_case AND x.status='done'
-            {EditJoin("r.post_id", "r.content_hash")}
+            {ToldJoin("r.post_id", "r.content_hash")}
             WHERE r.subject_id=@subject AND r.post_id IS DISTINCT FROM CAST(@except AS uuid)
             ORDER BY r.created_at,r.post_id
             """, ("subject", subjectId), ("except", exceptPostId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var (postId, role, edit) = (reader.GetGuid(0), reader.GetString(2), ReadEdit(reader, 6));
+            var (postId, telling) = (reader.GetGuid(0), ReadTelling(reader, 6));
             var (firstSeenAt, postedAt) = (reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetString(5));
-            statements.Add(new(postId, reader.IsDBNull(1) ? null : reader.GetGuid(1), role,
-                reader.IsDBNull(3) ? null : PostExtractionDefinitions.Parse<ExtractEventAnswer>(reader.GetString(3)),
-                EventStatement.TellingTime(role, firstSeenAt, postedAt, edit?.At), EventStatement.BeforeEdit(postId, null, edit, firstSeenAt, postedAt)));
+            statements.Add(EventStatement.Told(postId, reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetString(2),
+                    reader.IsDBNull(3) ? null : PostExtractionDefinitions.Parse<ExtractEventAnswer>(reader.GetString(3)), telling)
+                .After(EventStatement.ToldEarlier(postId, null, telling, firstSeenAt, postedAt)));
         }
 
         return statements;
     }
 
-    /// <summary>Reads the columns of <see cref="EditJoin"/>; none for a post's first answered text.</summary>
-    private static SubjectEdit? ReadEdit(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
-        : new(reader.GetFieldValue<DateTimeOffset>(start), reader.GetString(start + 1), reader.GetString(start + 2));
+    /// <summary>Reads <see cref="ToldColumns"/> from the column at <paramref name="start"/>.</summary>
+    private static SubjectTelling ReadTelling(NpgsqlDataReader reader, int start) => new(reader.GetFieldValue<DateTimeOffset>(start),
+        reader.IsDBNull(start + 1) ? null : reader.GetString(start + 1), reader.IsDBNull(start + 2) ? null : reader.GetFieldValue<DateTimeOffset>(start + 2),
+        reader.IsDBNull(start + 3) ? null : reader.GetString(start + 3), reader.IsDBNull(start + 4) ? null : reader.GetString(start + 4));
 
     /// <summary>Reads the subjects kept apart from any of <paramref name="subjectIds"/>.</summary>
     internal static async Task<HashSet<Guid>> ReadKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
@@ -478,7 +497,7 @@ internal static class PostgresSubjectRepository
     /// <param name="contentHash">The hash of its title and text.</param>
     /// <param name="now">The queue time.</param>
     /// <param name="runId">The re-run that asks, if any; it re-arms the row, and the run's progress waits for it.</param>
-    /// <param name="force">Whether to re-arm a row of the same content, which a worker may have read already.</param>
+    /// <param name="force">Whether to re-arm a waiting row of the same content; one a worker holds always is.</param>
     /// <param name="ct">The token that cancels the write.</param>
     /// <returns>The number of rows queued or re-armed.</returns>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
@@ -490,7 +509,7 @@ internal static class PostgresSubjectRepository
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL OR @force
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL OR CAST(@run AS uuid) IS NOT NULL OR @force
             """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("force", force));
 

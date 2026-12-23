@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents a post as resolution reads it: location, content hash, times, title link, author key.</summary>
-/// <remarks><c>PostedAt</c> is the source's own date; <c>Edit</c> is set when the text replaced an answered one.</remarks>
+/// <remarks><c>PostedAt</c> is the source's own date.</remarks>
 internal sealed record SubjectPost(
     Guid PostId,
     byte[] ContentHash,
@@ -15,7 +15,7 @@ internal sealed record SubjectPost(
     DateTimeOffset FirstSeenAt,
     DateTimeOffset LastUpdatedAt,
     string? PostedAt,
-    SubjectEdit? Edit,
+    SubjectTelling Telling,
     Guid? ContentSourceId,
     string? ContentSource,
     string? ExternalKey,
@@ -25,8 +25,9 @@ internal sealed record SubjectPost(
 /// <summary>Represents one done extraction answer resolution reads.</summary>
 internal sealed record SubjectAnswer(string UseCase, string Role, string Json, DateTimeOffset UpdatedAt);
 
-/// <summary>Represents the edit that brought a post's text, with the event answer of the text before it.</summary>
-internal sealed record SubjectEdit(DateTimeOffset At, string Role, string Json);
+/// <summary>Represents when a post's text was told, and the event answer of the text it had before, if any.</summary>
+/// <remarks>Its dates are the first shower's; <c>EditedAt</c> is set when the text replaced an answered one.</remarks>
+internal sealed record SubjectTelling(DateTimeOffset FirstSeenAt, string? PostedAt, DateTimeOffset? EditedAt, string? EarlierRole, string? EarlierJson);
 
 /// <summary>Represents a post's existing binding for one use case.</summary>
 /// <remarks><c>WasAway</c> tells that a merge took the post away since it was bound, and was undone.</remarks>

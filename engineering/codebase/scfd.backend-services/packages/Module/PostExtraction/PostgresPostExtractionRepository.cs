@@ -99,7 +99,7 @@ internal static class PostgresPostExtractionRepository
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
                 is_explicit=scfd.post_work.is_explicit OR EXCLUDED.is_explicit
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR @force
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR scfd.post_work.lease_owner IS NOT NULL OR @force
             """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("explicit", explicitRow), ("force", force));
 
