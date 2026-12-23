@@ -888,6 +888,7 @@ public abstract class PostDeliveryBrokerConformance
         return new Context(tenant.Id, source.Id, pipeline.Id);
     }
 
+    // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
     private async Task<CursorPage<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
@@ -895,7 +896,7 @@ public abstract class PostDeliveryBrokerConformance
         {
             var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(60)) return page;
 
             await Task.Delay(50);
         }
