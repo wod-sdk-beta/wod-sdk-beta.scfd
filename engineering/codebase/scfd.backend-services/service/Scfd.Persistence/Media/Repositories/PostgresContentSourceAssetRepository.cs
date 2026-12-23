@@ -53,13 +53,12 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                 JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN limits lim ON lim.content_source_id=s.content_source_id
-                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
-                    THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
+                CROSS JOIN LATERAL {Images("p")} m
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
                 WHERE s.status='active' AND l.content_source_id=ANY(@eligible)
                     AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
-                    AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
+                    AND m.position<=COALESCE(lim.max_images,@images)
                     AND length(m.value->>'url')<=2000
                     AND ((cs.platform_instance_type<>'instagram' AND sh.host IS NOT NULL
                             AND (starts_with(m.value->>'url','https://' || sh.host || '/')
@@ -103,10 +102,9 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                     AND a.content_source_id=ANY(@eligible)
                     AND ((a.kind='favicon' AND {SourceOn}) OR (a.kind<>'favicon' AND EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
-                            THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
+                        CROSS JOIN LATERAL {Images("p")} m
                         WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
-                            AND m.value->>'type'='image' AND m.value->>'url'=a.origin_url
+                            AND m.value->>'url'=a.origin_url
                             AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.content_source_id=a.content_source_id),@images)
                             -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
                             -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
@@ -130,6 +128,15 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             ? new ContentSourceAsset(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2) == "favicon", reader.GetString(3), reader.GetString(4), reader.GetBoolean(5))
             : null;
     }
+
+    /// <summary>Returns the SQL of a post's images as <c>(value,position)</c>, numbered without other media.</summary>
+    /// <param name="alias">The alias of the <c>scfd.posts</c> row.</param>
+    private static string Images(string alias) => $"""
+        (SELECT e.value,row_number() OVER (ORDER BY e.position) AS position
+         FROM jsonb_array_elements(CASE WHEN jsonb_typeof({alias}.base->'media')='array'
+             THEN {alias}.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY e(value,position)
+         WHERE e.value->>'type'='image')
+        """;
 
     /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>
     /// <param name="alias">The alias of the <c>scfd.content_sources</c> row.</param>

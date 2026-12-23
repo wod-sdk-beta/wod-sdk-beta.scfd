@@ -255,6 +255,22 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
+    public async Task Queue_ShouldCopyAnImage_WhenVideosFillThePositionsBeforeIt()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        var videos = Enumerable.Range(1, PostMediaCopyConstants.MaxImagesPerPost)
+            .Select(index => ("video", $"https://scontent.example.cdninstagram.com/clip-{index}.mp4"));
+        await fixture.CaptureMediaAsync(lane, [.. videos, ("image", CdnImage)]);
+
+        await fixture.QueueAssetsAsync();
+
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE kind='image'"))
+            .Should().Be(1, "the limit counts images, and the post holds one");
+        (await fixture.ClaimAssetAsync()).Should().NotBeNull("the claim counts the same way as the queue");
+    }
+
+    [Fact]
     public async Task Instagram_copies_respect_shared_host_backoff_source_switches_and_existing_web_rules()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -685,7 +701,10 @@ public sealed partial class ContentSourceAssetsTests
             return (await new HostSourceDeclarer(Host.Services).DeclareAsync(spec, handle)).Id.ToString();
         }
 
-        public async Task CaptureAsync(Lane lane, params string[] images)
+        public Task CaptureAsync(Lane lane, params string[] images) =>
+            CaptureMediaAsync(lane, [.. images.Select(image => ("image", image))]);
+
+        public async Task CaptureMediaAsync(Lane lane, (string Type, string Url)[] items)
         {
             string url = "https://www.instagram.com/p/" + Guid.NewGuid().ToString("N") + "/";
             await DataAsync(await Client.PostAsJsonAsync("/api/posts/captures", new
@@ -694,7 +713,7 @@ public sealed partial class ContentSourceAssetsTests
                 capture = new { externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
                     body = Convert.ToBase64String(Encoding.UTF8.GetBytes(url)), contentProjection = url, contentType = "text/plain" },
                 envelope = new { schema = "wod.post.v1", type = "other", title = url, text = url,
-                    media = images.Select(image => new { type = "image", url = image }).ToArray(),
+                    media = items.Select(item => new { type = item.Type, url = item.Url }).ToArray(),
                     extraction = new { normVersion = "norm@1", rulesVersion = "rules@1" } },
             }));
         }
