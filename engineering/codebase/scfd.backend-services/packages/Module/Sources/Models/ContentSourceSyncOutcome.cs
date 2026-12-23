@@ -15,9 +15,6 @@ internal sealed record ContentSourceSyncOutcome
     /// <summary>Gets the number of sources inserted.</summary>
     public int Added { get; init; }
 
-    /// <summary>Gets the number of registered sources whose values changed.</summary>
+    /// <summary>Gets the number of stored sources whose values changed.</summary>
     public int Updated { get; init; }
-
-    /// <summary>Gets the number of unregistered sources that were registered again.</summary>
-    public int Restored { get; init; }
 }

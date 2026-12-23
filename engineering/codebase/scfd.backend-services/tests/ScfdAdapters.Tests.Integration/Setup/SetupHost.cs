@@ -1,11 +1,14 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -16,6 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 
 namespace ScfdAdapters.Tests.Integration.Setup;
 
@@ -40,6 +44,9 @@ internal sealed class SetupHost : IAsyncDisposable
 
     /// <summary>Gets the clock the host's rows are stamped with.</summary>
     internal FakeTimeProvider Clock { get; }
+
+    /// <summary>Gets the sources this host may collect from, as its sync left them.</summary>
+    internal IReadOnlySet<Guid> EligibleSourceIds => Provider.GetRequiredService<EligibleContentSources>().Ids;
 
     /// <summary>Creates a migrated test database for a host.</summary>
     internal static Task<string> NewDatabaseAsync() => ContentSourcePostgres.NewDatabaseAsync();
@@ -66,6 +73,16 @@ internal sealed class SetupHost : IAsyncDisposable
 
         return new SetupHost(provider, connectionString, clock);
     }
+
+    /// <summary>Composes a boot over a Files store that outlives it, so a restart finds the logos it uploaded.</summary>
+    /// <param name="files">The store every boot of the database shares.</param>
+    /// <param name="compose">The sources and packages this boot loads.</param>
+    internal static Action<IServiceCollection> Sharing(InMemoryFiles files, Action<IServiceCollection> compose) => services =>
+    {
+        services.Replace(ServiceDescriptor.Singleton<IFileStoreBroker>(files.Store));
+        services.Replace(ServiceDescriptor.Singleton<IFileUploadsBroker>(files.Uploads));
+        compose(services);
+    };
 
     /// <summary>Adds a package of two sources that no setup provisions, to show setup leaves them alone.</summary>
     /// <param name="services">The host's services.</param>
@@ -109,6 +126,18 @@ internal sealed class SetupHost : IAsyncDisposable
 
         return (T)(await command.ExecuteScalarAsync())!;
     }
+
+    /// <summary>Reads the ids of the stored sources no setup provisions.</summary>
+    internal Task<Guid[]> UnrelatedSourceIdsAsync() => ScalarAsync<Guid[]>(
+        $"SELECT array_agg(id ORDER BY key) FROM scfd.content_sources WHERE content_publisher_key = '{UnrelatedPublisher}'");
+
+    /// <summary>Reads the unrelated publisher and source rows with their <c>xmin</c>, every column included.</summary>
+    internal Task<string> UnrelatedRowsAsync() => ScalarAsync<string>($"""
+        SELECT string_agg(line, E'\n' ORDER BY line) FROM (
+            SELECT t.xmin::text || t::text AS line FROM scfd.content_publishers t WHERE t.key = '{UnrelatedPublisher}'
+            UNION ALL
+            SELECT t.xmin::text || t::text FROM scfd.content_sources t WHERE t.content_publisher_key = '{UnrelatedPublisher}') AS stored
+        """);
 
     /// <summary>Reads the settings row of a stored source, column by column.</summary>
     /// <param name="sourceKey">The source's key.</param>

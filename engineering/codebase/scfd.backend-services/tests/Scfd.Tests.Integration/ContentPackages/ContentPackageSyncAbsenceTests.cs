@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>A registry the host does not load stays as stored, and its return reuses its ids and settings.</summary>
+/// <summary>A registry the host does not load stays as stored but cannot run, until its return reuses its ids.</summary>
 public sealed class ContentPackageSyncAbsenceTests
 {
     private const string CatalogKey = "test.absent";
@@ -33,10 +33,10 @@ public sealed class ContentPackageSyncAbsenceTests
             await SetOperatorStateAsync(both, connectionString, absentSource);
         }
 
-        var absentBefore = await ContentStoreProbe.RowsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey);
+        var absentBefore = await ContentStoreProbe.RowVersionsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey);
         absentBefore.Should().Contain(row => row.StartsWith("content_source_settings|") && row.Contains("\"manual\""), "the operator's setting is stored");
         absentBefore.Should().Contain(row => row.StartsWith("catalog_sources|"), "the operator's switch is stored");
-        var everythingBefore = await ContentStoreProbe.AllRowsAsync(connectionString);
+        var everythingBefore = await ContentStoreProbe.AllRowVersionsAsync(connectionString);
         var absentId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", absentSource));
         var presentId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", presentSource));
         clock.Advance(TimeSpan.FromHours(1));
@@ -47,8 +47,8 @@ public sealed class ContentPackageSyncAbsenceTests
 
             summary.Should().BeEquivalentTo(new ContentPackageSyncSummary { AcceptedContentSourceIds = [presentId] });
             present.Eligible.Ids.Should().BeEquivalentTo([presentId], "the absent source cannot run on this host");
-            (await ContentStoreProbe.RowsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey)).Should().Equal(absentBefore);
-            (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(everythingBefore);
+            (await ContentStoreProbe.RowVersionsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey)).Should().Equal(absentBefore);
+            (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Equal(everythingBefore);
         }
 
         clock.Advance(TimeSpan.FromHours(1));
@@ -57,8 +57,9 @@ public sealed class ContentPackageSyncAbsenceTests
 
         back.Should().BeEquivalentTo(new ContentPackageSyncSummary { AcceptedContentSourceIds = first.AcceptedContentSourceIds });
         back.AcceptedContentSourceIds.Should().Contain(absentId);
-        (await ContentStoreProbe.RowsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey)).Should().Equal(absentBefore);
-        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(everythingBefore);
+        returned.Eligible.Ids.Should().BeEquivalentTo(first.AcceptedContentSourceIds, "the returned source can run again under the same id");
+        (await ContentStoreProbe.RowVersionsOwnedByAsync(connectionString, absentPublisher, absentSource, CatalogKey)).Should().Equal(absentBefore);
+        (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Equal(everythingBefore);
     }
 
     private static async Task SetOperatorStateAsync(SyncHost host, string connectionString, string sourceKey)

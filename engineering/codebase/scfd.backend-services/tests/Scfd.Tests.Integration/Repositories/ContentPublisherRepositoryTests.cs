@@ -51,15 +51,15 @@ public sealed class ContentPublisherRepositoryTests
 
         var stored = (await host.RunAsync<IContentPublisherRepository, ContentPublisherEntity?>(r => r.GetByIdAsync(publisher.Id)))!;
         stored.LogoFileId.Should().Be(logo);
-        (await repository.UpsertRangeAsync([stored with { IsRegistered = false, Name = "Renamed" }]))
+        (await repository.UpsertRangeAsync([stored with { Description = "Rewritten", Name = "Renamed" }]))
             .Outcomes().Should().Equal((UpsertActionType.Updated, stored.Id));
-        var retired = (await repository.GetByKeyAsync(stored.Key))!;
-        retired.Id.Should().Be(stored.Id);
-        retired.Name.Should().Be("Renamed");
-        retired.IsRegistered.Should().BeFalse();
-        (await repository.UpsertRangeAsync([retired with { IsRegistered = true }]))
+        var renamed = (await repository.GetByKeyAsync(stored.Key))!;
+        renamed.Id.Should().Be(stored.Id);
+        renamed.Name.Should().Be("Renamed");
+        renamed.Description.Should().Be("Rewritten");
+        (await repository.UpsertRangeAsync([renamed with { Name = publisher.Name }]))
             .Outcomes().Should().Equal((UpsertActionType.Updated, stored.Id));
-        (await repository.GetByIdAsync(stored.Id))!.IsRegistered.Should().BeTrue();
+        (await repository.GetByIdAsync(stored.Id))!.Name.Should().Be(publisher.Name);
     }
 
     [Fact]
@@ -99,16 +99,16 @@ public sealed class ContentPublisherRepositoryTests
         var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
         var publisher = RepositoryRows.Publisher("original");
         (await repository.UpsertRangeAsync([publisher])).Outcomes().Should().ContainSingle();
-        var retired = publisher with { IsRegistered = false };
+        var renamed = publisher with { Name = "renamed" };
         await using (var transaction = await context.Database.BeginTransactionAsync())
         {
-            (await repository.UpsertRangeAsync([retired])).Outcomes().Should().Equal((UpsertActionType.Updated, publisher.Id));
+            (await repository.UpsertRangeAsync([renamed])).Outcomes().Should().Equal((UpsertActionType.Updated, publisher.Id));
             await transaction.RollbackAsync();
         }
 
-        (await repository.GetByIdAsync(publisher.Id))!.IsRegistered.Should().BeTrue();
-        (await repository.UpsertRangeAsync([retired])).Outcomes().Should().Equal((UpsertActionType.Updated, publisher.Id));
-        (await repository.GetByIdAsync(publisher.Id))!.IsRegistered.Should().BeFalse();
+        (await repository.GetByIdAsync(publisher.Id))!.Name.Should().Be(publisher.Name);
+        (await repository.UpsertRangeAsync([renamed])).Outcomes().Should().Equal((UpsertActionType.Updated, publisher.Id));
+        (await repository.GetByIdAsync(publisher.Id))!.Name.Should().Be(renamed.Name);
     }
 
     [Fact]

@@ -92,15 +92,12 @@ public sealed class ContentPublisherUpsertRangeTests
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    public async Task UpsertRangeAsync_ShouldRejectTheTaker_WhenAnotherPublisherReleasesTheNameInTheSameCall(
-        bool isTakerFirst, bool isHolderRegistered)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpsertRangeAsync_ShouldRejectTheTaker_WhenAnotherPublisherReleasesTheNameInTheSameCall(bool isTakerFirst)
     {
         await using var host = await RepositoryHost.StartAsync();
-        var holder = RepositoryRows.Publisher("holder") with { Name = "Afisha", IsRegistered = isHolderRegistered };
+        var holder = RepositoryRows.Publisher("holder") with { Name = "Afisha" };
         (await Shared.UpsertAsync(host, [holder])).Outcomes().Should().ContainSingle();
 
         var taker = RepositoryRows.Publisher("taker") with { Name = "AFISHA" };

@@ -71,7 +71,6 @@ public sealed class ContentPackageSyncLogoTests
 
         host.Parts.FileUploads.Uploads.Should().Be(1);
         summary.ContentPublishersUpdated.Should().Be(1);
-        summary.ContentPublishersRestored.Should().Be(0);
         (await LogoOfAsync(connectionString)).Should().NotBe(oldLogo);
     }
 

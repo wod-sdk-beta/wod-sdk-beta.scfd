@@ -385,7 +385,7 @@ public sealed class ContentUpsertRangeValidatorTests
     private static ContentPublisherEntity Publisher(string key) => new()
     {
         Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = key, Description = "A publisher.",
-        LogoFileId = Guid.CreateVersion7(), IsRegistered = true,
+        LogoFileId = Guid.CreateVersion7(),
     };
 
     private static ContentSourceEntity Source(string key) => new()
@@ -394,7 +394,6 @@ public sealed class ContentUpsertRangeValidatorTests
         ContentPublisherId = Guid.CreateVersion7(),
         ContentPublisherKey = new OrganizationKey("market"), Url = new Uri($"https://{key}.example/"),
         PlatformInstanceType = PlatformInstanceType.Other, ReadMethod = ContentSourceReadMethod.Page,
-        IsRegistered = true,
     };
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]

@@ -263,7 +263,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 Name = spec.Name,
                 Description = spec.Description,
                 LogoFileId = Guid.CreateVersion7(now),
-                IsRegistered = true,
                 CreatedAt = now,
                 UpdatedAt = now,
             };

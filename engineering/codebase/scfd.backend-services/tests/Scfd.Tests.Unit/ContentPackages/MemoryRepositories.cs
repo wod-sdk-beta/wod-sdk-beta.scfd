@@ -23,13 +23,19 @@ namespace Scfd.Tests.Unit.ContentPackages;
 
 using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
-/// <summary>Holds rows in a list and counts the writes.</summary>
+/// <summary>Holds rows in a list, records each upsert's range and counts the writes.</summary>
 internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateRepository<T>, IUpsertRangeRepository<T, Guid>
     where T : class, IEntityWithId<Guid>, ICreatedTimeAuditable, IUpdatedTimeAuditable
 {
     public List<T> Rows { get; } = [];
 
     public int Writes { get; private set; }
+
+    /// <summary>Gets the range each upsert call received, in call order.</summary>
+    public List<IReadOnlyList<T>> UpsertCalls { get; } = [];
+
+    /// <summary>Gets or sets an error that fails each upsert as a whole, as a violated constraint does.</summary>
+    public AppError? UpsertError { get; set; }
 
     /// <summary>Gets the clock that stamps upserted rows.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -71,6 +77,10 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
         UpsertRangeOptions options = default,
         CancellationToken cancellationToken = default)
     {
+        UpsertCalls.Add([.. entities]);
+        if (UpsertError is not null)
+            return Task.FromResult(UpsertRangeResultFactory.Fail<Guid>(entities.Count, [RangeWriteFailureModel.Write(UpsertError)]));
+
         var (validIndices, rejections) = Validate(entities, options, cancellationToken);
         if (rejections.Count > 0 && options.ValidationProcessingMethod == RangeProcessingMethod.Atomic)
             return Task.FromResult(UpsertRangeResultFactory.Fail<Guid>(entities.Count, rejections));
@@ -159,7 +169,6 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
         Name = proposed.Name,
         Description = proposed.Description,
         LogoFileId = proposed.LogoFileId,
-        IsRegistered = proposed.IsRegistered,
     };
 }
 
@@ -199,7 +208,6 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
     {
         Name = proposed.Name,
         ReadMethod = proposed.ReadMethod,
-        IsRegistered = proposed.IsRegistered,
     };
 }
 

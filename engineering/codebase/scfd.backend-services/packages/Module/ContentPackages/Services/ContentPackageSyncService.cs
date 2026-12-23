@@ -59,13 +59,12 @@ internal sealed class ContentPackageSyncService(
         // One lock covers the whole sync, so hosts on one database sync one after another.
         await db.Database.AcquireTransactionLocksAsync([AdvisoryLocks.ContentPackageSyncKey], cancellationToken);
 
-        var publisherPlan = await publishers.PlanAsync(publisherSpecs, logos, cancellationToken);
-        if ((await publishers.ApplyAsync(publisherPlan, cancellationToken)).IsFailure(out var publisherError, out var publisherOutcome))
+        if ((await publishers.ApplyAsync(publisherSpecs, logos, cancellationToken))
+            .IsFailure(out var publisherError, out var publisherOutcome))
             return Result<ContentPackageSyncSummary>.Fail(publisherError);
 
-        if ((await sources.PlanAsync(sourceSpecs, publisherOutcome.StoredIds, cancellationToken)).IsFailure(out var planError, out var sourcePlan))
-            return Result<ContentPackageSyncSummary>.Fail(planError);
-        if ((await sources.ApplyAsync(sourcePlan, cancellationToken)).IsFailure(out var sourceError, out var sourceOutcome))
+        if ((await sources.ApplyAsync(sourceSpecs, publisherOutcome.StoredIds, cancellationToken))
+            .IsFailure(out var sourceError, out var sourceOutcome))
             return Result<ContentPackageSyncSummary>.Fail(sourceError);
 
         if (categories.Plan(bindings, sourceOutcome.Accepted).IsFailure(out var bindingError, out var categoryPlan))
@@ -77,10 +76,8 @@ internal sealed class ContentPackageSyncService(
         {
             ContentPublishersAdded = publisherOutcome.Added,
             ContentPublishersUpdated = publisherOutcome.Updated,
-            ContentPublishersRestored = publisherOutcome.Restored,
             ContentSourcesAdded = sourceOutcome.Added,
             ContentSourcesUpdated = sourceOutcome.Updated,
-            ContentSourcesRestored = sourceOutcome.Restored,
             CategoriesAdded = categoryOutcome.Added,
             CategoriesUpdated = categoryOutcome.Updated,
             AddedContentSourceIds = sourceOutcome.InsertedIds,

@@ -11,9 +11,6 @@ internal sealed record ContentPublisherSyncOutcome
     /// <summary>Gets the number of publishers inserted.</summary>
     public int Added { get; init; }
 
-    /// <summary>Gets the number of registered publishers whose values changed.</summary>
+    /// <summary>Gets the number of stored publishers whose values changed.</summary>
     public int Updated { get; init; }
-
-    /// <summary>Gets the number of unregistered publishers that were registered again.</summary>
-    public int Restored { get; init; }
 }

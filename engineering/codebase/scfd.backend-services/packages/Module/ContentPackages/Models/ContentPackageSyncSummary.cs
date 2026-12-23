@@ -9,17 +9,11 @@ public sealed record ContentPackageSyncSummary
     /// <summary>Gets the number of publishers updated.</summary>
     public int ContentPublishersUpdated { get; init; }
 
-    /// <summary>Gets the number of publishers restored.</summary>
-    public int ContentPublishersRestored { get; init; }
-
     /// <summary>Gets the number of sources added.</summary>
     public int ContentSourcesAdded { get; init; }
 
     /// <summary>Gets the number of sources updated.</summary>
     public int ContentSourcesUpdated { get; init; }
-
-    /// <summary>Gets the number of sources restored.</summary>
-    public int ContentSourcesRestored { get; init; }
 
     /// <summary>Gets the number of category rows added.</summary>
     public int CategoriesAdded { get; init; }

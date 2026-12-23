@@ -26,7 +26,6 @@ public sealed class ContentSourceCategoryEntityTests
         PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri("https://stage.example/"),
         ReadMethod = ContentSourceReadMethod.Page,
-        IsRegistered = true,
     };
 
     [Fact]

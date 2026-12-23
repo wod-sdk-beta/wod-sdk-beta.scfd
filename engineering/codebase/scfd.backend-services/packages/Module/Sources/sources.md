@@ -2,11 +2,15 @@
 
 `ContentSourceEntity` maps to `scfd.content_sources`. `IContentSourceRepository` and
 `PostgresContentSourceRepository` read and write that identity, which pipelines and categories reference.
-[Package sync](../ContentPackages/content-packages.md) proposes each declared source under the stored id of its
-accepted publisher and upserts the range once. `PlanAsync` fails the sync at the `Sources` stage when a publisher
-is not accepted. `ApplyAsync` returns every accepted source as a copy with its stored id, the ids it inserted
-and the counts. A source that no declaration names is never written. A changed publisher, platform or URL fails
-the range and the whole sync.
+In the [package sync](../ContentPackages/content-packages.md), `ContentSourceSyncService.ApplyAsync` proposes each
+declared source under the stored id of its accepted publisher and upserts the range once. It fails the sync at the
+`Sources` stage, before writing a source, when a publisher is not accepted. It returns every accepted source as a copy
+with its stored id, the ids it inserted and the counts. A source that no declaration names is never written. A changed
+publisher, platform or URL fails the range and the whole sync.
+
+A row says what is stored. [`EligibleContentSources`](Services/EligibleContentSources.cs) says what this host may run:
+the ids its last committed sync accepted, held in memory. A source whose package is not loaded keeps its row, settings,
+posts and history, and stays readable.
 
 `ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. The row has its own ID and a unique
 `ContentSourceId`. A source can have no settings. Loading settings also loads `ContentSource`, while reading a

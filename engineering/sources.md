@@ -61,9 +61,9 @@ holds the steps and counts. The host runs them after the store migration and ver
 5. Commit, then publish the accepted source ids as the host's eligible set.
 6. Reconcile the catalog and the source sections, then seed the pipeline stages, over the accepted sources only.
 
-- An absent package writes nothing. A registry the host does not load stays as stored: rows, registration flag,
-  timestamps, settings and switches. Its sources are not accepted, so this host runs no pipeline for them and a setup
-  verb naming one answers `Conflict` naming the key. The registry's return reuses its ids and settings.
+- An absent package writes nothing. A registry the host does not load stays as stored and readable: rows, posts,
+  history, timestamps, settings and switches. Its sources are not accepted, so this host runs no pipeline for them
+  and a setup verb naming one answers `Conflict` naming the key. The registry's return reuses its ids and settings.
 - A host with no package syncs nothing and runs no pipeline. The eligible set starts empty and a failed sync leaves the
   previous one; the planner, the scheduler and the work claimer read only that set, so a host collects only for the sources
   its last sync accepted.
@@ -76,7 +76,7 @@ holds the steps and counts. The host runs them after the store migration and ver
 - A broken composition rule, a changed publisher, platform or URL on a stored source, a parent the store does not hold, a
   name or address another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole
   sync. It rolls back and the serving host does not start: startup throws before the catalog and pipeline steps.
-- Events: `2102` `Information` reports the insert, update and restore counts of each vector. `2103` `Error` reports a failed
+- Events: `2102` `Information` reports the insert and update counts of each vector. `2103` `Error` reports a failed
   sync with the `Phase` (the failed stage), the source and publisher key when known, the `ErrorType` and at most ten
   failures as position, kind, type and field codes; it carries no error text and no value. `2104` `Error` reports a commit
   whose acknowledgement was lost; reconcile the stored rows by key before the next start. `2101`, the repositories'

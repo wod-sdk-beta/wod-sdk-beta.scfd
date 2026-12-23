@@ -14,10 +14,6 @@ internal sealed record StoreRow(string Version, JsonElement Columns)
     /// <param name="column">The column's name.</param>
     internal string Text(string column) => Columns.GetProperty(column).ToString();
 
-    /// <summary>Reads a boolean column.</summary>
-    /// <param name="column">The column's name.</param>
-    internal bool Flag(string column) => Columns.GetProperty(column).GetBoolean();
-
     /// <summary>Lists the columns whose value differs from the same row at an earlier moment.</summary>
     /// <param name="earlier">The row as it was.</param>
     internal IReadOnlyList<string> ChangedColumns(StoreRow earlier) =>

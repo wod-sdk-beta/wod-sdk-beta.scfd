@@ -23,9 +23,6 @@ internal sealed record ContentPublisherEntity : IEntityWithId<Guid>, IHasKey<Org
     /// <summary>Gets or sets the publisher's logo file identifier.</summary>
     public required Guid LogoFileId { get; set; }
 
-    /// <summary>Gets or sets whether the publisher is registered in this host.</summary>
-    public required bool IsRegistered { get; set; }
-
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 

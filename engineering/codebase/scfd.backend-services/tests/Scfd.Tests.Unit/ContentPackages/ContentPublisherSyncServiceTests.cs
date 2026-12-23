@@ -12,134 +12,141 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 
 namespace Scfd.Tests.Unit.ContentPackages;
 
-/// <summary>The publisher sync: every declaration goes in, absence writes nothing, a restoration counts once.</summary>
+/// <summary>The publisher sync: every declaration goes in, absence writes nothing, ids come from the store.</summary>
 public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 {
     private readonly MemoryContentPublisherRepository store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
     private readonly ServiceProvider files = new ServiceCollection().AddFakeFiles().BuildServiceProvider();
 
     [Fact]
-    public async Task PlanAsync_ShouldProposeEveryDeclaredPublisherInOrder_AndWriteNothing()
+    public async Task ApplyAsync_ShouldUpsertEveryDeclaredPublisherInOneRange_InDeclarationOrder()
+    {
+        var logos = Logos("market", "fair");
+
+        Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market"), SyncSamples.Publisher("fair", name: "Fair")], logos));
+
+        var sent = store.UpsertCalls.Should().ContainSingle().Subject;
+        sent.Should().BeEquivalentTo([Expected("market", "Market", logos), Expected("fair", "Fair", logos)],
+            options => options.WithStrictOrdering().Excluding(row => row.Id));
+        sent.Select(row => row.Id).Should().OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ShouldMakeNoCall_WhenNothingIsDeclared()
     {
         var gone = Stored("gone");
 
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market"), SyncSamples.Publisher("fair")], Logos("market", "fair"));
+        var outcome = Applied(await Sync().ApplyAsync([], new Dictionary<OrganizationKey, Guid>()));
 
-        plan.Inputs.Select(row => row.Key.Value).Should().Equal("market", "fair");
-        plan.Inputs.Should().OnlyContain(row => row.IsRegistered && row.Id != Guid.Empty && row.Id != gone.Id);
-        plan.UnregisteredKeys.Should().BeEmpty();
-        store.Writes.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task PlanAsync_ShouldNameTheDeclaredKeysStoredUnregistered_AndNoOther()
-    {
-        Stored("market", isRegistered: false);
-        Stored("fair");
-        Stored("legacy", isRegistered: false);
-
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market"), SyncSamples.Publisher("fair")], Logos("market", "fair"));
-
-        plan.UnregisteredKeys.Should().BeEquivalentTo([new OrganizationKey("market")]);
-    }
-
-    [Fact]
-    public async Task PlanAsync_ShouldPlanNothing_WhenNothingIsDeclared()
-    {
-        Stored("gone");
-
-        var plan = await Sync().PlanAsync([], new Dictionary<OrganizationKey, Guid>());
-
-        plan.Inputs.Should().BeEmpty();
-        plan.UnregisteredKeys.Should().BeEmpty();
+        outcome.StoredIds.Should().BeEmpty();
+        (outcome.Added + outcome.Updated).Should().Be(0);
+        store.UpsertCalls.Should().BeEmpty();
+        store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
     }
 
     [Fact]
     public async Task ApplyAsync_ShouldInsertANewPublisher_AndReturnItsId()
     {
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market")], Logos("market"));
-
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market")], Logos("market")));
 
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
-        outcome.Restored.Should().Be(0);
         outcome.StoredIds[new OrganizationKey("market")].Should().Be(store.Rows.Single().Id);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountAnOrdinaryUpdate_WhenARegisteredPublisherChanged()
+    public async Task ApplyAsync_ShouldCountAnUpdate_WhenAStoredPublisherChanged()
     {
         var row = Stored("market");
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market", name: "Renamed")], Logos("market", row.LogoFileId));
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market", name: "Renamed")], Logos("market", row.LogoFileId)));
 
         outcome.Updated.Should().Be(1);
         outcome.Added.Should().Be(0);
-        outcome.Restored.Should().Be(0);
+        outcome.StoredIds[row.Key].Should().Be(row.Id);
         store.Rows.Single().Should().Match<ContentPublisherEntity>(next => next.Id == row.Id && next.Name == "Renamed");
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountOneRestoration_AndNoOrdinaryUpdate_WhenAnUnregisteredPublisherReturns()
+    public async Task ApplyAsync_ShouldReturnTheStoredIdAndWriteNothing_WhenNothingChanged()
     {
-        var row = Stored("market", isRegistered: false);
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market", name: "Renamed")], Logos("market", row.LogoFileId));
+        var row = Stored("market");
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market")], Logos("market", row.LogoFileId)));
 
-        outcome.Restored.Should().Be(1);
+        store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
+        outcome.Added.Should().Be(0);
         outcome.Updated.Should().Be(0);
         outcome.StoredIds[row.Key].Should().Be(row.Id);
-        store.Rows.Single().IsRegistered.Should().BeTrue();
+        store.Writes.Should().Be(0);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountNothingAndWriteNothing_WhenNothingChanged_AndKeepTheStoredId()
+    public async Task ApplyAsync_ShouldCountEachChangeOnce_AndReturnEveryStoredId_WhenOneRangeMixesThem()
     {
-        var row = Stored("market");
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market")], Logos("market", row.LogoFileId));
-        plan.Inputs.Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
+        var unchanged = Stored("market");
+        var changed = Stored("fair");
+        var logos = Logos("market", "fair", "stall");
+        logos[unchanged.Key] = unchanged.LogoFileId;
+        logos[changed.Key] = changed.LogoFileId;
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().ApplyAsync(
+            [SyncSamples.Publisher("market"), SyncSamples.Publisher("fair", name: "Renamed"), SyncSamples.Publisher("stall")], logos));
 
-        outcome.Added.Should().Be(0);
-        outcome.Updated.Should().Be(0);
-        outcome.Restored.Should().Be(0);
-        outcome.StoredIds[row.Key].Should().Be(row.Id);
-        store.Writes.Should().Be(0);
+        outcome.Added.Should().Be(1);
+        outcome.Updated.Should().Be(1);
+        outcome.StoredIds.Should().BeEquivalentTo(new Dictionary<OrganizationKey, Guid>
+        {
+            [unchanged.Key] = unchanged.Id,
+            [changed.Key] = changed.Id,
+            [new OrganizationKey("stall")] = store.Rows.Single(row => row.Key.Value == "stall").Id,
+        });
     }
 
     [Fact]
     public async Task ApplyAsync_ShouldLeaveAnAbsentPublisherUntouched_AndCountItNowhere()
     {
         var gone = Stored("gone");
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market")], Logos("market"));
+        var before = gone with { };
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market")], Logos("market")));
 
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
-        outcome.Restored.Should().Be(0);
-        store.Rows.Single(row => row.Key == gone.Key).Should().Be(gone);
+        outcome.StoredIds.Keys.Should().Equal(new OrganizationKey("market"));
+        store.UpsertCalls.Single().Select(row => row.Key.Value).Should().Equal("market");
+        store.Rows.Single(row => row.Key == gone.Key).Should().Be(before);
         store.Rows.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ShouldCountAReturningPublisherAsUnchanged_AfterASyncThatLeftItOut()
+    {
+        var logos = Logos("market", "fair");
+        var first = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market")], logos));
+        Applied(await Sync().ApplyAsync([SyncSamples.Publisher("fair")], logos));
+
+        var returned = Applied(await Sync().ApplyAsync([SyncSamples.Publisher("market")], logos));
+
+        var key = new OrganizationKey("market");
+        returned.StoredIds[key].Should().Be(first.StoredIds[key]);
+        (returned.Added + returned.Updated).Should().Be(0);
+        store.Writes.Should().Be(2, "only the two inserts wrote");
     }
 
     [Fact]
     public async Task ApplyAsync_ShouldFailAtThePublishersStageWithTheFailedKey_WhenTheRangeIsRejected()
     {
-        var plan = await Sync().PlanAsync([SyncSamples.Publisher("market"), SyncSamples.Publisher("fair", name: "")], Logos("market", "fair"));
+        var failed = await Sync().ApplyAsync(
+            [SyncSamples.Publisher("market"), SyncSamples.Publisher("fair", name: "")], Logos("market", "fair"));
 
-        var failed = await Sync().ApplyAsync(plan);
-
-        var error = failed.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
-            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Publishers);
         error.ContentPublisherKey.Should().Be(new OrganizationKey("fair"));
         error.ContentSourceKey.Should().BeNull();
@@ -151,12 +158,17 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldMakeNoCall_WhenThePlanIsEmpty()
+    public async Task ApplyAsync_ShouldReturnTheStoresFailureWithoutAKey_WhenItNamesNoInput()
     {
-        var outcome = Applied(await Sync().ApplyAsync(new ContentPublisherSyncPlan()));
+        store.UpsertError = ContentPublisherErrors.RangeNameTaken();
 
-        outcome.StoredIds.Should().BeEmpty();
-        store.Writes.Should().Be(0);
+        var failed = await Sync().ApplyAsync([SyncSamples.Publisher("market")], Logos("market"));
+
+        var error = Failed(failed);
+        error.StageType.Should().Be(ContentPackageSyncStageType.Publishers);
+        error.ContentPublisherKey.Should().BeNull();
+        error.Type.Should().Be(AppErrorType.Conflict);
+        error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(store.UpsertError);
     }
 
     [Fact]
@@ -190,16 +202,23 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
             scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), new FakeTimeProvider(SyncSamples.Now));
     }
 
-    private ContentPublisherEntity Stored(string key, bool isRegistered = true, Guid? logoFileId = null)
+    private ContentPublisherEntity Stored(string key, Guid? logoFileId = null)
     {
         var row = new ContentPublisherEntity
         {
             Id = Guid.CreateVersion7(), Key = new OrganizationKey(key), Name = "Market", Description = $"The {key} market.",
-            LogoFileId = logoFileId ?? Guid.CreateVersion7(), IsRegistered = isRegistered, CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
+            LogoFileId = logoFileId ?? Guid.CreateVersion7(), CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
         };
         store.Rows.Add(row);
         return row;
     }
+
+    /// <summary>Builds the row the sync proposes for a sample publisher; its id is a fresh proposal, so none is set.</summary>
+    private static ContentPublisherEntity Expected(string key, string name, IReadOnlyDictionary<OrganizationKey, Guid> logos) => new()
+    {
+        Id = Guid.Empty, Key = new OrganizationKey(key), Name = name, Description = $"The {key} market.",
+        LogoFileId = logos[new OrganizationKey(key)], CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
+    };
 
     private static Dictionary<OrganizationKey, Guid> Logos(params string[] keys) =>
         keys.ToDictionary(key => new OrganizationKey(key), _ => Guid.CreateVersion7());
@@ -208,4 +227,8 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
     private static ContentPublisherSyncOutcome Applied(Result<ContentPublisherSyncOutcome> result) =>
         result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Success>().Subject.Value;
+
+    private static ContentPackageSyncError Failed(Result<ContentPublisherSyncOutcome> result) =>
+        result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
+            .Should().BeOfType<ContentPackageSyncError>().Subject;
 }

@@ -80,25 +80,16 @@ public sealed class SetupLookupTests
     [Theory]
     [InlineData("marketplace")]
     [InlineData("ocharo")]
-    public async Task Setup_never_changes_is_registered_of_a_stored_publisher_or_source(string verb)
+    public async Task Setup_never_changes_the_stored_row_of_a_publisher_or_source_nothing_declares(string verb)
     {
         await using var host = await SetupHost.StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), Packages(verb));
-        var legacy = await new HostSourceDeclarer(host.Services).DeclareSiteAsync("legacy.example");
-        await SyncGateHost.ScalarAsync<object?>(host, "UPDATE scfd.content_publishers SET is_registered = false "
-            + "WHERE id = (SELECT content_publisher_id FROM scfd.content_sources WHERE id = @id)", ("id", legacy.Id));
-        await SyncGateHost.ScalarAsync<object?>(host, "UPDATE scfd.content_sources SET is_registered = false WHERE id = @id", ("id", legacy.Id));
+        await new HostSourceDeclarer(host.Services).DeclareSiteAsync("legacy.example");
         var before = await StoreSnapshot.TakeAsync(host);
 
         var setup = await SetupHost.RunAsync(host, verb, SetupArguments(verb));
 
         setup.Exit.Should().Be(0, setup.Error);
-        var after = await StoreSnapshot.TakeAsync(host);
-        foreach (string table in new[] { "content_publishers", "content_sources" })
-        {
-            Registered(before, table).Should().ContainValue(false, "a stored source nothing declares stays unregistered")
-                .And.ContainValue(true);
-            Registered(after, table).Should().BeEquivalentTo(Registered(before, table), table);
-        }
+        (await StoreSnapshot.TakeAsync(host)).ChangedSince(before).Should().NotContain(SourceTables);
     }
 
     [Fact]
@@ -148,10 +139,6 @@ public sealed class SetupLookupTests
         changed.Should().ContainSingle().Which.Text("content_source_id").Should().Be(id);
         changed[0].ChangedColumns(earlier[id]).Should().BeEquivalentTo(["model_processing_mode_type", "updated_at"]);
     }
-
-    /// <summary>Reads each row's key and whether it is registered, for a table that has both.</summary>
-    private static Dictionary<string, bool> Registered(StoreSnapshot snapshot, string table) =>
-        snapshot.Rows(table).ToDictionary(row => row.Text("key"), row => row.Flag("is_registered"));
 
     private static string Unavailable(string key) => $"The content source '{key}' is not available: its package is not loaded on this host.";
 

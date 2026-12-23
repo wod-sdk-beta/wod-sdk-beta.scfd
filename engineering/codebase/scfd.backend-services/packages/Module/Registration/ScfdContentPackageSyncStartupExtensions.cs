@@ -27,8 +27,8 @@ public static class ScfdContentPackageSyncStartupExtensions
         }
 
         var summary = ((Result<ContentPackageSyncSummary>.Success)result).Value;
-        logger.Synced(summary.ContentPublishersAdded, summary.ContentPublishersUpdated, summary.ContentPublishersRestored,
-            summary.ContentSourcesAdded, summary.ContentSourcesUpdated, summary.ContentSourcesRestored,
+        logger.Synced(summary.ContentPublishersAdded, summary.ContentPublishersUpdated,
+            summary.ContentSourcesAdded, summary.ContentSourcesUpdated,
             summary.CategoriesAdded, summary.CategoriesUpdated, (long)clock.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }

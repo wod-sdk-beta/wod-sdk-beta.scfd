@@ -73,7 +73,6 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
             Name = spec.Name,
             Description = spec.Description,
             LogoFileId = ((Result<FileModel>.Success)uploaded).Value.Id.Value,
-            IsRegistered = true,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -120,7 +119,6 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
             PlatformInstanceType = spec.PlatformInstanceType,
             Url = spec.Url,
             ReadMethod = spec.ReadMethod,
-            IsRegistered = true,
             CreatedAt = now,
             UpdatedAt = now,
         };

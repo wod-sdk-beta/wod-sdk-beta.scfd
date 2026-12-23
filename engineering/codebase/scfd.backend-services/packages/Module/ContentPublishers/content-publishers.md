@@ -4,21 +4,21 @@
 maps to `scfd.content_publishers`. Its [repository interface](../../SourceCollection.Aggregates/ContentPublishers/Repositories/IContentPublisherRepository.cs) and
 [PostgreSQL implementation](Repositories/PostgresContentPublisherRepository.cs) serve the [startup sync](../ContentPackages/content-packages.md),
 which is the one writer, and the registration broker's reads. The publisher keeps its `OrganizationKey` and ID. Sync can change its name,
-description, logo and registration status. PostgreSQL enforces unique keys and case-insensitive names.
+description and logo. PostgreSQL enforces unique keys and case-insensitive names. A row says what is stored: a
+publisher whose package this host does not load keeps its row and stays readable.
 
 ## Startup sync
 
 [ContentPublisherSyncService](Services/ContentPublisherSyncService.cs) serves the [startup sync](../ContentPackages/content-packages.md)
-in three steps. Each takes the declared publisher specs from the coordinator's one snapshot.
+in two steps. Each takes the declared publisher specs from the coordinator's one snapshot.
 
 - `UploadLogosAsync` runs before the transaction. It keeps a stored logo whose SHA-256 matches and uploads when the
   publisher is new, the hash differs or Files answers `AppErrorType.FileNotFound`. Another lookup failure stops
   the sync at the `Logos` stage without an upload. It restores a deleted file before keeping its id, and a failed
   restore stops at the same stage.
-- `PlanAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, and lists the declared
-  keys stored with `IsRegistered = false`.
-- `ApplyAsync` upserts the range once and returns each key's stored id with the counts. `Inserted` is added,
-  `Updated` of a listed key is restored and any other `Updated` is updated. An absent publisher is never written.
+- `ApplyAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, upserts the range once
+  and returns each key's stored id with the counts. `Inserted` is added and `Updated` is updated. An absent publisher is
+  never written, and an empty declaration makes no call.
 
 ## Logo upload
 

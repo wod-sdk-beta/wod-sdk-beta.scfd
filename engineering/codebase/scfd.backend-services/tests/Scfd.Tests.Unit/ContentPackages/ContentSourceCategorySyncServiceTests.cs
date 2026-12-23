@@ -26,7 +26,7 @@ public sealed class ContentSourceCategorySyncServiceTests
     {
         Id = Guid.CreateVersion7(), Key = Key, ContentPublisherId = Guid.CreateVersion7(), ContentPublisherKey = new OrganizationKey("market"),
         Name = "Market website", PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri("https://market.example/"),
-        ReadMethod = ContentSourceReadMethod.Page, IsRegistered = true,
+        ReadMethod = ContentSourceReadMethod.Page,
     };
 
     [Fact]

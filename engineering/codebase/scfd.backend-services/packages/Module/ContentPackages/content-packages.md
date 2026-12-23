@@ -35,11 +35,11 @@ declarations, distinct by reference, and runs these steps in order:
    Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more. The
    upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
 4. The coordinator begins the transaction on `ScfdDbContext` and takes the sync lock through the SDK's transaction
-   locks before any plan reads the store. The lock has one holder per database until commit or rollback.
-5. Each vector builds a plan and applies it. A plan is the ordered input entities and the declared keys that were
-   stored with `IsRegistered = false` when it read the store under the lock. It never plans a write for an absent row.
-   `ApplyAsync` upserts the range once with atomic validation and writing, every declaration included, and
-   reads nothing back. A vector with nothing declared makes no call.
+   locks before the first range. The lock has one holder per database until commit or rollback.
+5. Each vector builds one input entity per declaration, in declaration order, and upserts the range once with atomic
+   validation and writing. Publisher and source `ApplyAsync` take the declarations and the parent ids; the category
+   vector builds a plan first and then applies it. A row no declaration names is never written. The sync reads nothing
+   back, since the range answers with each input's stored id and action. A vector with nothing declared makes no call.
 6. Publishers come first. Each source takes its publisher's stored id and key from the accepted publisher map,
    unchanged publishers included; a candidate id is a proposal only. Each category is built from the accepted source,
    a copy that holds the stored id, for every routed member including retired ones.
@@ -56,16 +56,16 @@ the primary key violation propagates as an exception.
 
 ## Counts
 
-The plan's registered state under the lock and the range's action give each count.
+The range's action gives each count.
 
-| Action and stored state | Count |
+| Action | Count |
 |---|---|
 | `Inserted` | `Added`, and the id joins `AddedContentSourceIds` for a source |
-| `Updated`, the key was stored with `IsRegistered = false` | `Restored`, never an ordinary update |
-| `Updated`, any other | `Updated` |
+| `Updated` | `Updated` |
 | `Unchanged` | none; the id still joins the accepted ids and the parent maps |
 
-`Retired` exists nowhere: an absent declaration writes nothing and counts nothing.
+An absent declaration writes nothing and counts nothing. When it returns, its key matches the stored row, which
+counts as `Updated` or `Unchanged` like any other. Nothing is retired or restored.
 
 ## Failure
 
@@ -73,22 +73,26 @@ The plan's registered state under the lock and the range's action give each coun
 `Sources`, `Categories`, `Settings` or `Commit`), the source and publisher key when known, the originating range's
 `RangeWriteFailureModel` list and, outside a range, the typed cause. Its type comes from the cause and its message
 names the stage only. It carries no metadata. A range input position maps back to its declared key through the
-plan's ordered inputs. [Startup sync](../../../../../sources.md#startup-sync) lists the log event.
+range's ordered inputs. [Startup sync](../../../../../sources.md#startup-sync) lists the log event.
 
 ## Identity and updates
 
+A row says what is stored. [`EligibleContentSources`](../Sources/Services/EligibleContentSources.cs), held in memory per
+host and published after the commit, says what this host may run. No stored column does.
+
 | Feature | Stable identity | Allowed changes |
 |---|---|---|
-| [Publisher](../ContentPublishers/content-publishers.md) | Organization key | Name, description, logo file and registration |
-| [Source](../Sources/sources.md) | Source key, publisher ID and key, platform and URL | Name, read method and registration |
+| [Publisher](../ContentPublishers/content-publishers.md) | Organization key | Name, description and logo file |
+| [Source](../Sources/sources.md) | Source key, publisher ID and key, platform and URL | Name and read method |
 | [Category](../ContentSourceCategories/content-source-categories.md) | Source ID and key, external enum member | Route |
 
 A registry writes only its own records. A publisher, source or category the loaded declarations do not name stays
-exactly as stored, including its registration flag, timestamps, settings and operator switches. Redeclaration
+exactly as stored and readable, with its timestamps, settings, operator switches, posts and history. Redeclaration
 under the same identity reuses the stored ID. A changed publisher, platform or URL on a held source key, a
 foreign parent or a name another key holds fails the whole sync and rolls it back; no source is left as stored
 while the rest commits. A source of another registry or a binding of another registry's source is rejected by
 the composition rules, even when its row is stored.
 
-[Unit tests](../../../tests/Scfd.Tests.Unit/ContentPackages) check the plans against in-memory repositories.
+[Unit tests](../../../tests/Scfd.Tests.Unit/ContentPackages) check each sync's range and counts against in-memory
+repositories.
 [Integration tests](../../../tests/Scfd.Tests.Integration/ContentPackages) exercise the combined transaction on PostgreSQL.

@@ -21,7 +21,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>The OLX and Afisha startup sync on Postgres: first run, replay, changes, restoration and settings.</summary>
+/// <summary>The OLX and Afisha startup sync on Postgres: first run, replay, changes, returns and settings.</summary>
 public sealed class ContentPackageSyncTests
 {
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
@@ -39,8 +39,7 @@ public sealed class ContentPackageSyncTests
         summary.ContentPublishersAdded.Should().Be(2);
         summary.ContentSourcesAdded.Should().Be(2);
         summary.CategoriesAdded.Should().Be(RoutedOlxMembers);
-        (summary.ContentPublishersUpdated + summary.ContentPublishersRestored + summary.ContentSourcesUpdated + summary.ContentSourcesRestored
-            + summary.CategoriesUpdated).Should().Be(0);
+        (summary.ContentPublishersUpdated + summary.ContentSourcesUpdated + summary.CategoriesUpdated).Should().Be(0);
         var sources = await host.RunAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(repository => repository.GetAllAsync());
         sources.Select(source => source.Key.Value).Should().BeEquivalentTo(["olx_uz_website", "afisha_website"]);
         summary.AddedContentSourceIds.Should().BeEquivalentTo(sources.Select(source => source.Id));
@@ -116,8 +115,8 @@ public sealed class ContentPackageSyncTests
         var summary = await host.SyncedAsync();
 
         summary.ContentPublishersUpdated.Should().Be(1);
-        (summary.ContentPublishersAdded + summary.ContentPublishersRestored + summary.ContentSourcesAdded + summary.ContentSourcesUpdated
-            + summary.ContentSourcesRestored + summary.CategoriesAdded + summary.CategoriesUpdated).Should().Be(0);
+        (summary.ContentPublishersAdded + summary.ContentSourcesAdded + summary.ContentSourcesUpdated + summary.CategoriesAdded
+            + summary.CategoriesUpdated).Should().Be(0);
         var after = await ContentStoreProbe.AllRowsAsync(connectionString);
         after.Except(before).Should().ContainSingle().Which.Should().StartWith("content_publishers|");
         before.Except(after).Should().ContainSingle().Which.Should().StartWith("content_publishers|");
@@ -181,78 +180,56 @@ public sealed class ContentPackageSyncTests
         var summary = await host.SyncedAsync();
 
         summary.CategoriesAdded.Should().Be(1);
-        (summary.ContentSourcesAdded + summary.ContentSourcesUpdated + summary.ContentSourcesRestored).Should().Be(0);
+        (summary.ContentSourcesAdded + summary.ContentSourcesUpdated).Should().Be(0);
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Where(row => row.StartsWith("content_sources|")).Should().Equal(sourcesBefore);
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_source_categories WHERE content_source_id = @id", ("id", sourceId)))
             .Should().Be(RoutedOlxMembers);
     }
 
-    [Fact]
-    public async Task Sync_ShouldRestoreALegacyUnregisteredPublisherAndSourceOnce_WithNoOrdinaryUpdate_AndNotAgainOnReplay()
-    {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
-        await host.SyncedAsync();
-        var publisherId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));
-        var sourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
-        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET is_registered = false WHERE key = @key", ("key", OlxConstants.OrganizationKey));
-        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET is_registered = false WHERE key = @key", ("key", OlxConstants.SourceKey));
-        // A legacy row also differs in its name; the restoration still counts once and no ordinary update.
-        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET name = 'Legacy name' WHERE key = @key", ("key", OlxConstants.SourceKey));
-        clock.Advance(TimeSpan.FromHours(1));
-
-        var restored = await host.SyncedAsync();
-
-        restored.ContentPublishersRestored.Should().Be(1);
-        restored.ContentSourcesRestored.Should().Be(1);
-        (restored.ContentPublishersUpdated + restored.ContentSourcesUpdated + restored.ContentPublishersAdded + restored.ContentSourcesAdded
-            + restored.CategoriesAdded + restored.CategoriesUpdated).Should().Be(0);
-        (await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey)))
-            .Should().Be(publisherId);
-        (await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey)))
-            .Should().Be(sourceId);
-        (await ContentStoreProbe.ScalarAsync<bool>(connectionString, "SELECT is_registered FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey)))
-            .Should().BeTrue();
-
-        clock.Advance(TimeSpan.FromHours(1));
-        var replay = await host.SyncedAsync();
-
-        (replay.ContentPublishersRestored + replay.ContentSourcesRestored + replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
-    }
-
     [Theory]
     [InlineData(true, false)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
     [InlineData(false, true)]
-    public async Task Sync_ShouldRestoreOnlyTheRetiredRowOnce_WhenTheRowOfTheOtherTableIsStoredAsRegistered(bool isPublisherRetired, bool isOtherRowStale)
+    [InlineData(true, true)]
+    public async Task Sync_ShouldUpdateOnlyTheStaleRowsOnce_AndRunTheSameSourceAgain_WhenAPackageReturns(bool isPublisherStale, bool isSourceStale)
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
-        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
-        await host.SyncedAsync();
-        var ids = await IdsAsync(connectionString);
-        var (retired, other) = isPublisherRetired
-            ? (("content_publishers", OlxConstants.OrganizationKey), ("content_sources", OlxConstants.SourceKey))
-            : (("content_sources", OlxConstants.SourceKey), ("content_publishers", OlxConstants.OrganizationKey));
-        await ContentStoreProbe.ExecuteAsync(connectionString, $"UPDATE scfd.{retired.Item1} SET is_registered = false WHERE key = @key", ("key", retired.Item2));
-        if (isOtherRowStale)
-            await ContentStoreProbe.ExecuteAsync(connectionString, $"UPDATE scfd.{other.Item1} SET name = 'Stale name' WHERE key = @key", ("key", other.Item2));
+        SyncHost first;
+        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+            await first.SyncedAsync();
+
+        var ids = await OlxIdsAsync(connectionString);
+        var sourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
+        if (isPublisherStale)
+            await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = 'Stale name' WHERE key = @key", ("key", OlxConstants.OrganizationKey));
+        if (isSourceStale)
+            await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET name = 'Stale name' WHERE key = @key", ("key", OlxConstants.SourceKey));
+        var stale = await ContentStoreProbe.AllRowVersionsAsync(connectionString);
         clock.Advance(TimeSpan.FromHours(1));
 
-        var summary = await host.SyncedAsync();
+        await using (var without = await SyncHost.StartAsync(connectionString, olx: false, afisha: true, clock, first.Parts.Files))
+        {
+            await without.SyncedAsync();
 
-        var (publisherRestored, sourceRestored) = (summary.ContentPublishersRestored, summary.ContentSourcesRestored);
-        (publisherRestored, sourceRestored).Should().Be(isPublisherRetired ? (1, 0) : (0, 1), "only the retired row is restored, and once");
-        var otherUpdated = isPublisherRetired ? summary.ContentSourcesUpdated : summary.ContentPublishersUpdated;
-        var retiredUpdated = isPublisherRetired ? summary.ContentPublishersUpdated : summary.ContentSourcesUpdated;
-        (retiredUpdated, otherUpdated).Should().Be((0, isOtherRowStale ? 1 : 0), "a restoration is no ordinary update, and a stale row beside it is one");
+            without.Eligible.Ids.Should().ContainSingle().Which.Should().NotBe(sourceId, "the absent source cannot run on this host");
+            (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Contain(stale, "no row of the absent package is written");
+        }
+
+        clock.Advance(TimeSpan.FromHours(1));
+        await using var returned = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, first.Parts.Files);
+
+        var summary = await returned.SyncedAsync();
+
+        (summary.ContentPublishersUpdated, summary.ContentSourcesUpdated).Should().Be((isPublisherStale ? 1 : 0, isSourceStale ? 1 : 0));
         (summary.ContentPublishersAdded + summary.ContentSourcesAdded + summary.CategoriesAdded + summary.CategoriesUpdated).Should().Be(0);
-        (await IdsAsync(connectionString)).Should().Be(ids, "both rows keep their ids and are registered again");
+        (await OlxIdsAsync(connectionString)).Should().Be(ids, "both rows keep their ids");
+        returned.Eligible.Ids.Should().Equal([sourceId]);
+        var updated = await ContentStoreProbe.AllRowVersionsAsync(connectionString);
         clock.Advance(TimeSpan.FromHours(1));
 
-        var replay = await host.SyncedAsync();
+        var replay = await returned.SyncedAsync();
 
-        (replay.ContentPublishersRestored + replay.ContentSourcesRestored + replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
+        (replay.ContentPublishersUpdated + replay.ContentSourcesUpdated).Should().Be(0);
+        (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Equal(updated);
     }
 
     [Fact]
@@ -356,7 +333,7 @@ public sealed class ContentPackageSyncTests
         source.ToString().Should().NotContain(settings.CapabilityPolicy);
     }
 
-    private static Task<string> IdsAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString, """
-        SELECT (SELECT id || ':' || is_registered FROM scfd.content_publishers) || '|' || (SELECT id || ':' || is_registered FROM scfd.content_sources)
-        """);
+    private static Task<string> OlxIdsAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString,
+        "SELECT (SELECT id FROM scfd.content_publishers WHERE key = @publisher) || '|' || (SELECT id FROM scfd.content_sources WHERE key = @source)",
+        ("publisher", OlxConstants.OrganizationKey), ("source", OlxConstants.SourceKey));
 }

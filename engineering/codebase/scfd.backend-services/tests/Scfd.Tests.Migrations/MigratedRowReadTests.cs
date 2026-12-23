@@ -694,13 +694,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
 
         // The column takes no NULL and no blank value now, and the old check is replaced, not joined by a second one.
         var missing = await FluentActions.Awaiting(() => ExecuteAsync("""
-            INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
-            VALUES (gen_random_uuid(), 'no_description', 'No description', NULL, now(), now(), true, gen_random_uuid())
+            INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, logo_file_id)
+            VALUES (gen_random_uuid(), 'no_description', 'No description', NULL, now(), now(), gen_random_uuid())
             """)).Should().ThrowAsync<PostgresException>();
         missing.Which.SqlState.Should().Be("23502");
         await FluentActions.Awaiting(() => ExecuteAsync("""
-            INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
-            VALUES (gen_random_uuid(), 'blank_description', 'Blank description', '  ', now(), now(), true, gen_random_uuid())
+            INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, logo_file_id)
+            VALUES (gen_random_uuid(), 'blank_description', 'Blank description', '  ', now(), now(), gen_random_uuid())
             """)).Should().ThrowAsync<PostgresException>().Where(failure => failure.ConstraintName == "ck_content_publishers_description");
         (await ScalarAsync("SELECT count(*)::text FROM pg_constraint WHERE conrelid = 'scfd.content_publishers'::regclass AND conname LIKE 'ck_content_publishers_description%'"))
             .Should().Be("1");

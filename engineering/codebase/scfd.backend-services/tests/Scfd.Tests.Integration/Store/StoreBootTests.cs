@@ -103,12 +103,12 @@ public sealed class StoreBootTests
 
         var partition = await host.ScalarAsync<string>(
             """
-            WITH publisher AS (INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, is_registered, logo_file_id)
-                               VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), true, gen_random_uuid()) RETURNING id),
+            WITH publisher AS (INSERT INTO scfd.content_publishers (id, key, name, description, created_at, updated_at, logo_file_id)
+                               VALUES (gen_random_uuid(), 'mstar_uz', 'mstar.uz', 'The mstar.uz site.', now(), now(), gen_random_uuid()) RETURNING id),
                  content_source AS (INSERT INTO scfd.content_sources (id, key, name, content_publisher_id, content_publisher_key,
-                     platform_instance_type, url, read_method, is_registered, created_at, updated_at)
+                     platform_instance_type, url, read_method, created_at, updated_at)
                             VALUES (gen_random_uuid(), 'mstar_uz_website', 'mstar.uz', (SELECT id FROM publisher), 'mstar_uz',
-                     'other', 'https://mstar.uz/', 'sitemap', true, now(), now()) RETURNING id),
+                     'other', 'https://mstar.uz/', 'sitemap', now(), now()) RETURNING id),
                  source AS (INSERT INTO scfd.content_source_settings (id, content_source_id, state_since, created_at, updated_at,
                      robots_policy_type, retention_class, capability_policy, status, model_processing_mode_type)
                             VALUES (uuidv7(), (SELECT id FROM content_source), now(), now(), now(),

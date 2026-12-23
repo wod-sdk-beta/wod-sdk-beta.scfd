@@ -45,25 +45,21 @@ internal static partial class ContentPackageSyncLogExtensions
     /// <param name="logger">The sync boundary's logger.</param>
     /// <param name="publisherInsertedCount">The number of publishers inserted.</param>
     /// <param name="publisherUpdatedCount">The number of publishers updated.</param>
-    /// <param name="publisherRestoredCount">The number of publishers restored.</param>
     /// <param name="sourceInsertedCount">The number of sources inserted.</param>
     /// <param name="sourceUpdatedCount">The number of sources updated.</param>
-    /// <param name="sourceRestoredCount">The number of sources restored.</param>
     /// <param name="categoryInsertedCount">The number of category rows inserted.</param>
     /// <param name="categoryUpdatedCount">The number of category rows updated.</param>
     /// <param name="elapsedMs">The duration of the sync.</param>
     [LoggerMessage(EventId = 2102, Level = LogLevel.Information, Message = "Content packages synced: publishers "
-        + "{PublisherInsertedCount} inserted, {PublisherUpdatedCount} updated, {PublisherRestoredCount} restored; sources "
-        + "{SourceInsertedCount} inserted, {SourceUpdatedCount} updated, {SourceRestoredCount} restored; categories "
+        + "{PublisherInsertedCount} inserted, {PublisherUpdatedCount} updated; sources "
+        + "{SourceInsertedCount} inserted, {SourceUpdatedCount} updated; categories "
         + "{CategoryInsertedCount} inserted, {CategoryUpdatedCount} updated in {ElapsedMs}ms")]
     public static partial void Synced(
         this ILogger logger,
         int publisherInsertedCount,
         int publisherUpdatedCount,
-        int publisherRestoredCount,
         int sourceInsertedCount,
         int sourceUpdatedCount,
-        int sourceRestoredCount,
         int categoryInsertedCount,
         int categoryUpdatedCount,
         long elapsedMs);

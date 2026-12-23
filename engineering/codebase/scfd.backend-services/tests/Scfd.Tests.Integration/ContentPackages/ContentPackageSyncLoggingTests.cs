@@ -29,7 +29,7 @@ public sealed class ContentPackageSyncLoggingTests
         first.Properties["PublisherInsertedCount"].Should().Be(2);
         first.Properties["SourceInsertedCount"].Should().Be(2);
         first.Properties["PublisherUpdatedCount"].Should().Be(0);
-        first.Properties["SourceRestoredCount"].Should().Be(0);
+        first.Properties["SourceUpdatedCount"].Should().Be(0);
         first.Properties.Should().ContainKey("ElapsedMs");
 
         await host.SyncedAsync();

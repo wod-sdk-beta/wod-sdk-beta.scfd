@@ -141,10 +141,9 @@ source keys and unique `(platform_instance_type, url)` pairs. Pipelines referenc
 `ContentSourceModel` carries the registered source and its host state to SCFD clients.
 
 The [package sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
-may update a source's name, read method and registration status. A changed publisher, platform or URL on the
-same key currently produces a conflict in the summary and leaves the source row unchanged.
-At [cutover](../planning/version-track/v0.4/upsert-range.md#one-failure-at-the-sync-boundary), the conflict
-fails the whole sync and stops startup.
+may update a source's name and read method. A changed publisher, platform or URL on the same key
+[fails the whole sync](../planning/version-track/v0.4/upsert-range.md#one-failure-at-the-sync-boundary) and stops
+startup. A stored row never says whether this host may collect from it: the sources the sync accepted do.
 
 An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
 until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").

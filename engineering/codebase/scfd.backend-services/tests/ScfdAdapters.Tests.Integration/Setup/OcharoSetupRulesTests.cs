@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -65,23 +66,39 @@ public sealed class OcharoSetupRulesTests
     }
 
     [Fact]
-    public async Task Setup_ShouldNeverChangeIsRegistered_ForTheSourceItProvisionsOrAnotherStoredOne()
+    public async Task Setup_ShouldWriteNoPublisherOrSourceRow_AndLeaveAnAbsentPackagesSourcesIneligible_UntilItReturns()
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
-        await host.ExecuteAsync("UPDATE scfd.content_sources SET is_registered = false WHERE key IN ('afisha_website', 'unrelated_a')");
-        await host.ExecuteAsync("UPDATE scfd.content_publishers SET is_registered = false WHERE key IN ('afisha', 'unrelated')");
-        const string Flags = """
-            SELECT (SELECT string_agg(key || '=' || is_registered, ',' ORDER BY key) FROM scfd.content_sources)
-                || '|' || (SELECT string_agg(key || '=' || is_registered, ',' ORDER BY key) FROM scfd.content_publishers)
-            """;
-        string before = await host.ScalarAsync<string>(Flags);
+        string connectionString = await SetupHost.NewDatabaseAsync();
+        var clock = SetupHost.NewClock();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        Guid[] absent;
+        string stored;
+        await using (var full = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Loaded)))
+        {
+            absent = await full.UnrelatedSourceIdsAsync();
+            stored = await full.UnrelatedRowsAsync();
+            full.EligibleSourceIds.Should().Contain(absent);
+        }
 
-        before.Should().Be("afisha_website=false,unrelated_a=false,unrelated_b=true|afisha=false,unrelated=false");
-        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
-        host.Clock.Advance(TimeSpan.FromHours(6));
-        Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(contentPublisherIds: ["afisha"])));
+        clock.Advance(TimeSpan.FromHours(6));
+        await using (var host = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Provisioned)))
+        {
+            var rows = await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources");
 
-        (await host.ScalarAsync<string>(Flags)).Should().Be(before, "setup registers nothing and unregisters nothing");
+            Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync()));
+            host.Clock.Advance(TimeSpan.FromHours(6));
+            Value(await host.RunAsync<OcharoContentSourceProvisioner, Result<OcharoSetup>>(setup => setup.EnsureAsync(contentPublisherIds: ["afisha"])));
+
+            (await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources"))
+                .Should().Equal(rows, "setup writes neither the row it provisions nor another stored one");
+            (await host.UnrelatedRowsAsync()).Should().Be(stored);
+            host.EligibleSourceIds.Should().NotBeEmpty().And.NotContain(absent);
+        }
+
+        clock.Advance(TimeSpan.FromHours(6));
+        await using var returned = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Loaded));
+        returned.EligibleSourceIds.Should().Contain(absent);
+        (await returned.UnrelatedRowsAsync()).Should().Be(stored);
     }
 
     [Fact]
@@ -114,9 +131,11 @@ public sealed class OcharoSetupRulesTests
 
     private static void Loaded(IServiceCollection services)
     {
-        services.AddOcharoEventContentSources().AddAfishaContentPackage();
+        Provisioned(services);
         SetupHost.AddUnrelatedPackage(services);
     }
+
+    private static void Provisioned(IServiceCollection services) => services.AddOcharoEventContentSources().AddAfishaContentPackage();
 
     private static void NotLoaded(IServiceCollection services)
     {

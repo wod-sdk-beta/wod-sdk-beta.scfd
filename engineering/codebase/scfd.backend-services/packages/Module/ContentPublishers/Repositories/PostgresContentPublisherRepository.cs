@@ -48,26 +48,26 @@ internal sealed class PostgresContentPublisherRepository(
     private const string UpsertSql =
         """
         INSERT INTO scfd.content_publishers AS stored
-            (id, key, name, description, logo_file_id, is_registered, created_at, updated_at)
-        SELECT i.id, i.key, i.name, i.description, i.logo_file_id, i.is_registered, $7, $7
-        FROM unnest($1, $2, $3, $4, $5, $6)
-            WITH ORDINALITY AS i (id, key, name, description, logo_file_id, is_registered, position)
+            (id, key, name, description, logo_file_id, created_at, updated_at)
+        SELECT i.id, i.key, i.name, i.description, i.logo_file_id, $6, $6
+        FROM unnest($1, $2, $3, $4, $5)
+            WITH ORDINALITY AS i (id, key, name, description, logo_file_id, position)
         ORDER BY i.position
         ON CONFLICT (key) DO UPDATE
         SET name = EXCLUDED.name, description = EXCLUDED.description, logo_file_id = EXCLUDED.logo_file_id,
-            is_registered = EXCLUDED.is_registered, updated_at = EXCLUDED.updated_at
-        WHERE (stored.name, stored.description, stored.logo_file_id, stored.is_registered)
-            IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id, EXCLUDED.is_registered)
+            updated_at = EXCLUDED.updated_at
+        WHERE (stored.name, stored.description, stored.logo_file_id)
+            IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id)
         RETURNING stored.key, OLD.id IS NULL AS is_inserted
         """;
 
     private const string ReadbackSql =
         """
         SELECT i.position - 1 AS sent_index, s.id,
-            (s.name, s.description, s.logo_file_id, s.is_registered)
-                IS NOT DISTINCT FROM (i.name, i.description, i.logo_file_id, i.is_registered) AS is_current
-        FROM unnest($1, $2, $3, $4, $5)
-            WITH ORDINALITY AS i (key, name, description, logo_file_id, is_registered, position)
+            (s.name, s.description, s.logo_file_id)
+                IS NOT DISTINCT FROM (i.name, i.description, i.logo_file_id) AS is_current
+        FROM unnest($1, $2, $3, $4)
+            WITH ORDINALITY AS i (key, name, description, logo_file_id, position)
         LEFT JOIN scfd.content_publishers s ON s.key = i.key
         ORDER BY i.position
         """;
@@ -128,7 +128,6 @@ internal sealed class PostgresContentPublisherRepository(
             Column(rows, static row => row.Name),
             Column(rows, static row => row.Description),
             Column(rows, static row => row.LogoFileId),
-            Column(rows, static row => row.IsRegistered),
             new NpgsqlParameter<DateTimeOffset> { TypedValue = now });
     }
 
@@ -140,8 +139,7 @@ internal sealed class PostgresContentPublisherRepository(
             Column(rows, static row => row.Key.Value),
             Column(rows, static row => row.Name),
             Column(rows, static row => row.Description),
-            Column(rows, static row => row.LogoFileId),
-            Column(rows, static row => row.IsRegistered));
+            Column(rows, static row => row.LogoFileId));
     }
 
     /// <inheritdoc />

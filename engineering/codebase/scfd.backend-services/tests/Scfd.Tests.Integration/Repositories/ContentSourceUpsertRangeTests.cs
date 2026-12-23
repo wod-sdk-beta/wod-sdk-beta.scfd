@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Integration.ContentPackages;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -100,35 +101,37 @@ public sealed class ContentSourceUpsertRangeTests
     }
 
     [Fact]
-    public async Task UpsertRangeAsync_ShouldRestoreTheSameRow_WhenARetiredSourceIsRegisteredAgain()
+    public async Task UpsertRangeAsync_ShouldNotRewriteTheStoredRow_WhenTheSameSourceReturnsLaterUnderANewId()
     {
         await using var host = await RepositoryHost.StartAsync();
         var publisher = await StorePublisherAsync(host, "parent");
-        var source = RepositoryRows.Source(publisher, "retired") with { IsRegistered = false };
+        var source = RepositoryRows.Source(publisher, "returning");
         (await Shared.UpsertAsync(host, [source])).Outcomes().Should().ContainSingle();
+        var before = await ContentStoreProbe.AllRowVersionsAsync(host.ConnectionString);
+        host.Clock.Advance(TimeSpan.FromHours(1));
 
-        var result = await Shared.UpsertAsync(host, [source with { Id = Guid.CreateVersion7(), IsRegistered = true }]);
+        var result = await Shared.UpsertAsync(host, [source with { Id = Guid.CreateVersion7() }]);
 
-        result.Outcomes().Should().Equal((UpsertActionType.Updated, source.Id));
-        (await ReadAsync(host, source))!.IsRegistered.Should().BeTrue();
+        result.Outcomes().Should().Equal((UpsertActionType.Unchanged, source.Id));
+        (await ContentStoreProbe.AllRowVersionsAsync(host.ConnectionString)).Should().Equal(before);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UpsertRangeAsync_ShouldRejectTheAddress_WhenARetiredSourceHoldsIt(bool isTakerFirst)
+    public async Task UpsertRangeAsync_ShouldRejectTheAddress_WhenAStoredSourceOutsideTheRangeHoldsIt(bool isTakerFirst)
     {
         await using var host = await RepositoryHost.StartAsync();
         var publisher = await StorePublisherAsync(host, "parent");
-        var retired = RepositoryRows.Source(publisher, "retired") with { IsRegistered = false };
-        (await Shared.UpsertAsync(host, [retired])).Outcomes().Should().ContainSingle();
+        var holder = RepositoryRows.Source(publisher, "holder");
+        (await Shared.UpsertAsync(host, [holder])).Outcomes().Should().ContainSingle();
 
-        var taker = RepositoryRows.Source(publisher, "taker") with { Url = retired.Url };
+        var taker = RepositoryRows.Source(publisher, "taker") with { Url = holder.Url };
         var valid = RepositoryRows.Source(publisher, "valid");
         var result = await Shared.UpsertAsync(host, isTakerFirst ? [taker, valid] : [valid, taker]);
 
         result.Causes().Positions().Should().Equal((RangeWriteFailureType.Write, isTakerFirst ? 0 : 1));
-        (await KeysAsync(host)).Should().Equal("retired");
+        (await KeysAsync(host)).Should().Equal("holder");
     }
 
     [Fact]

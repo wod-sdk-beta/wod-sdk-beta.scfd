@@ -297,7 +297,6 @@ public sealed class ContentSourceCategoryStoreTests
         PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri("https://source.example/"),
         ReadMethod = ContentSourceReadMethod.Page,
-        IsRegistered = true,
     };
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
@@ -342,12 +341,12 @@ public sealed class ContentSourceCategoryStoreTests
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
             await db.Database.ExecuteSqlAsync($"""
                 WITH publisher AS (
-                    INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,is_registered,logo_file_id)
-                    VALUES(gen_random_uuid(),'fixture','Fixture','Test publisher',now(),now(),true,gen_random_uuid()) RETURNING id,key
+                    INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+                    VALUES(gen_random_uuid(),'fixture','Fixture','Test publisher',now(),now(),gen_random_uuid()) RETURNING id,key
                 )
                 INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,
-                    platform_instance_type,url,read_method,is_registered,created_at,updated_at)
-                SELECT s.id,s.key,s.key,p.id,p.key,'other','https://example.test/' || s.key,'page',s.key <> 'gone_source',now(),now()
+                    platform_instance_type,url,read_method,created_at,updated_at)
+                SELECT s.id,s.key,s.key,p.id,p.key,'other','https://example.test/' || s.key,'page',now(),now()
                 FROM publisher p CROSS JOIN (VALUES ({OlxId},{OlxKey.Value}), ({StageId},{StageKey.Value}),
                     (gen_random_uuid(),'gone_source')) AS s(id,key)
                 """);

@@ -39,12 +39,17 @@ internal static class ContentStoreProbe
     internal static async Task<string[]> AllRowsAsync(string connectionString) =>
         await ReadAsync(connectionString, table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t");
 
-    /// <summary>Reads the rows one registry owns, as sorted JSON lines, its switch included.</summary>
+    /// <summary>Reads every row of the content tables with its <c>xmin</c>, so a rewrite of equal values shows.</summary>
+    /// <param name="connectionString">The test database.</param>
+    internal static async Task<string[]> AllRowVersionsAsync(string connectionString) =>
+        await ReadAsync(connectionString, table => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t");
+
+    /// <summary>Reads the rows one registry owns with their <c>xmin</c>, as sorted lines, its switch included.</summary>
     /// <param name="connectionString">The test database.</param>
     /// <param name="publisherKey">The registry's publisher key.</param>
     /// <param name="sourceKey">The registry's source key.</param>
     /// <param name="catalogKey">The catalog key an operator switched.</param>
-    internal static async Task<string[]> RowsOwnedByAsync(string connectionString, string publisherKey, string sourceKey, string catalogKey)
+    internal static async Task<string[]> RowVersionsOwnedByAsync(string connectionString, string publisherKey, string sourceKey, string catalogKey)
     {
         var filters = new Dictionary<string, string>
         {
@@ -56,7 +61,7 @@ internal static class ContentStoreProbe
         };
 
         return await ReadAsync(connectionString,
-            table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t WHERE {filters[table]}");
+            table => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t WHERE {filters[table]}");
     }
 
     private static async Task<string[]> ReadAsync(string connectionString, Func<string, string> queryOf)

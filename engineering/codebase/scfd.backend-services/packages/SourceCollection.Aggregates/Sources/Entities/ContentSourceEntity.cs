@@ -39,9 +39,6 @@ internal sealed record ContentSourceEntity : IEntityWithId<Guid>, IHasKey<Conten
     /// <summary>Gets or sets the way the source is read.</summary>
     public required ContentSourceReadMethod ReadMethod { get; set; }
 
-    /// <summary>Gets or sets whether the source is registered in this host.</summary>
-    public required bool IsRegistered { get; set; }
-
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 

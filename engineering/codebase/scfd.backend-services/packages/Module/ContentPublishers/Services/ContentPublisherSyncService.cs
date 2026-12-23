@@ -47,7 +47,7 @@ internal sealed class ContentPublisherSyncService(
     }
 
     /// <inheritdoc />
-    public async Task<ContentPublisherSyncPlan> PlanAsync(
+    public async Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
         CancellationToken cancellationToken = default)
@@ -67,54 +67,30 @@ internal sealed class ContentPublisherSyncService(
                 LogoFileId = logoFileIds.TryGetValue(spec.Key, out var logo)
                     ? logo
                     : throw new ArgumentException($"Upload the logo of content publisher {spec.Key.Value} first.", nameof(logoFileIds)),
-                IsRegistered = true,
                 CreatedAt = now,
                 UpdatedAt = now,
             }),
         ];
         if (inputs.Length == 0)
-            return new ContentPublisherSyncPlan();
-
-        var declared = inputs.Select(input => input.Key).ToFrozenSet();
-
-        return new ContentPublisherSyncPlan
-        {
-            Inputs = inputs,
-            UnregisteredKeys = (await publishers.GetAllAsync(cancellationToken))
-                .Where(row => !row.IsRegistered && declared.Contains(row.Key))
-                .Select(row => row.Key)
-                .ToFrozenSet(),
-        };
-    }
-
-    /// <inheritdoc />
-    public async Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(ContentPublisherSyncPlan plan, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-
-        if (plan.Inputs.Count == 0)
             return Result<ContentPublisherSyncOutcome>.Ok(new() { StoredIds = FrozenDictionary<OrganizationKey, Guid>.Empty });
 
         var read = ContentRangeOutcomes.Read(
-            await publishers.UpsertRangeAsync(plan.Inputs, UpsertRangeOptions.Default, cancellationToken), plan.Inputs.Count);
+            await publishers.UpsertRangeAsync(inputs, UpsertRangeOptions.Default, cancellationToken), inputs.Length);
         if (read is RangeRead.Failure { Error: var failures })
             return Result<ContentPublisherSyncOutcome>.Fail(ContentPackageSyncErrors.RangeFailed(
-                ContentPackageSyncStageType.Publishers, failures, null, ContentRangeOutcomes.FirstFailed(failures, plan.Inputs)?.Key));
+                ContentPackageSyncStageType.Publishers, failures, null, ContentRangeOutcomes.FirstFailed(failures, inputs)?.Key));
 
         var outcomes = ((RangeRead.Success)read).Value;
-        int added = 0, updated = 0, restored = 0;
+        int added = 0, updated = 0;
         Dictionary<OrganizationKey, Guid> storedIds = [];
         for (var index = 0; index < outcomes.Count; index++)
         {
-            var key = plan.Inputs[index].Key;
+            var key = inputs[index].Key;
             storedIds[key] = outcomes[index].StoredValue;
             switch (outcomes[index].ActionType)
             {
                 case UpsertActionType.Inserted:
                     added++;
-                    break;
-                case UpsertActionType.Updated when plan.UnregisteredKeys.Contains(key):
-                    restored++;
                     break;
                 case UpsertActionType.Updated:
                     updated++;
@@ -122,7 +98,7 @@ internal sealed class ContentPublisherSyncService(
             }
         }
 
-        return Result<ContentPublisherSyncOutcome>.Ok(new() { StoredIds = storedIds, Added = added, Updated = updated, Restored = restored });
+        return Result<ContentPublisherSyncOutcome>.Ok(new() { StoredIds = storedIds, Added = added, Updated = updated });
     }
 
     private async Task<Result<Guid>> ResolveLogoAsync(ContentPublisherSpec spec, CancellationToken cancellationToken)

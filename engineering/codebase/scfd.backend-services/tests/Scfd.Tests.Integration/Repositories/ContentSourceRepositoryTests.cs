@@ -79,7 +79,7 @@ public sealed class ContentSourceRepositoryTests
     }
 
     [Fact]
-    public async Task UpsertRangeAsync_ShouldPreserveTheSourceIdentityAndAllowDeregistration()
+    public async Task UpsertRangeAsync_ShouldPreserveTheSourceIdentityAndAcceptItsMutableFields()
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
@@ -103,7 +103,7 @@ public sealed class ContentSourceRepositoryTests
         (await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([source with { Id = Guid.NewGuid() }]))
             .Outcomes().Should().Equal((UpsertActionType.Unchanged, source.Id));
 
-        var accepted = source with { Name = "Changed", IsRegistered = false, ReadMethod = ContentSourceReadMethod.Feed, CreatedAt = default };
+        var accepted = source with { Name = "Changed", ReadMethod = ContentSourceReadMethod.Feed, CreatedAt = default };
         (await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([accepted]))
             .Outcomes().Should().Equal((UpsertActionType.Updated, source.Id));
         var stored = (await ReadAsync(host, source))!;
@@ -112,7 +112,6 @@ public sealed class ContentSourceRepositoryTests
         stored.Url.Should().Be(source.Url);
         stored.CreatedAt.Should().Be(before.CreatedAt);
         stored.Name.Should().Be("Changed");
-        stored.IsRegistered.Should().BeFalse();
         stored.ReadMethod.Should().Be(ContentSourceReadMethod.Feed);
     }
 

@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -22,6 +22,13 @@ are below. The [guarded upgrade](../../../deployment/deployment.md#upgrade-a-leg
 [synthetic rehearsal](#synthetic-upgrade-2026-12-18) and the rehearsal on
 [restored copies of Haven, Ocharo and BirBir](#guarded-upgrade-on-restored-copies-2026-12-18).
 Haven's maintenance window, disk capacity and package choices remain open.
+
+**The registration flag is gone (2026-12-23).** `IsRegistered` and both `is_registered` columns are dropped
+([migration 092](../../../codebase/scfd.backend-services/packages/Module/Migrations/092-host-source-availability/Apply.sql)).
+A row says what is stored. [`EligibleContentSources`][eligible] says what this host may run. Nothing is retired or
+restored, so no restored count exists. The publisher and source sync services build their rows inside `ApplyAsync`;
+their plan records are deleted and the category plan stays. The dated probes, rehearsals and results below ran with
+the flag and are kept as evidence.
 
 ### When implementation starts
 
@@ -73,7 +80,7 @@ Haven's maintenance window, disk capacity and package choices remain open.
   mode. If none qualify, issue no SQL (developer 2026-12-15). See [processing rules](#processing-rules).
 - Registry test projects run [ContentPackageChecks][checks] over the shipped specs, declaration keys, references,
   logo contents and category bindings. Production sync consumes these declarations without running spec validators.
-- Repositories validate the **entities** and each entire input range. The sync plan resolves stored parents
+- Repositories validate the **entities** and each entire input range. The sync resolves stored parents
   under the lock. SQL enforces the final identities and constraints. These checks depend on database
   state or on the assembled write set and remain necessary after package tests pass.
 - Entity validators live in `Scfd.SourceCollection.Aggregates`. Their [shared key rule][key-rule] comes from
@@ -100,7 +107,8 @@ Haven's maintenance window, disk capacity and package choices remain open.
 
 ## Before the build
 
-The state this design replaced, kept as the reason for each rule.
+The state this design replaced, kept as the reason for each rule. Its links open today's files, which hold neither
+`ContentSourceSyncPlan` nor `IsRegistered`.
 
 - the sync inserts new publishers in one `CreateRangeAsync`, then updates the rest one `UpdateAsync` each --
   [`ContentPublisherSyncService.cs`](../../../codebase/scfd.backend-services/packages/Module/ContentPublishers/Services/ContentPublisherSyncService.cs)
@@ -121,7 +129,7 @@ For example, a package supplies a new URL under the existing OLX source key. The
 the conflict. The old source stays registered if it was registered before this run.
 The [coordinator][sync] copies those conflicts into a successful summary. The [category planner][category-plan]
 looks up the key again and can update categories on the old source. A conflict exists in memory for that run.
-There is no stored rejection state. `IsRegistered` records membership and pipeline switches control collection.
+There was no stored rejection state. `IsRegistered` recorded membership and pipeline switches controlled collection.
 
 Separately, the coordinator can return a failure on an upload, repository or settings operation.
 [The startup extension][startup] logs and returns it. [API startup][host], [Marketplace setup][marketplace]
@@ -157,7 +165,7 @@ and repeating the valid sync succeeded with zero settings rows remaining.
 
 **Confirmed (2026-12-16).** A registry writes only its own records. Each host uses exactly the packages
 loaded for this startup. There is no expected package list. Package absence never changes a stored row,
-including `IsRegistered`, operator switches, category routes, timestamps, settings, pipeline state or history.
+including its operator switches, category routes, timestamps, settings, pipeline state or history.
 An empty host succeeds with no Files calls or sync writes and no runnable pipelines. Archive and cleanup
 belong to a [separate backlog item](../../backlog.md#sources).
 
@@ -165,7 +173,7 @@ The current [integration test][sync-tests] requires the opposite. In a PostgreSQ
 Afisha and then only OLX retired Afisha's publisher and source. Reversing the test and removing OLX
 retired its publisher and source too. Reintroducing OLX restored both. The complete contents of all
 917 OLX category rows and the OLX settings row stayed identical across those boots. Replace the retirement
-assertions. Reappearance must reuse the IDs and manual settings without changing either flag.
+assertions. Reappearance must reuse the IDs and manual settings.
 
 **A second writer after sync.** A separate PostgreSQL 19 probe stamped OLX settings with `test.olx` and
 left its catalog switch absent. On an Afisha-only host with no catalog offering that key, sync left the
@@ -215,21 +223,19 @@ distributed registries share a writable store.
 
 #### Registration and counts
 
-Remove the global comparison of stored and declared keys from both planners. Omission leaves a publisher
-or source untouched, even when the rest of its registry loads. Remove `Retired` from both plans and the
-publisher and source retirement counts from the [summary][summary] and [log event][startup]. A retired
-category enum member retains its historical row and follows the separate category rules.
+Omission leaves a publisher or source untouched, even when the rest of its registry loads. No stored and declared
+keys are compared, and the [summary][summary] and [log event][startup] count neither retirements nor restorations.
+A retired category enum member retains its historical row and follows the separate category rules.
 
 | Current input and stored state | Result |
 |---|---|
 | No declaration | No write or counter. The host cannot run this source. |
 | New key | Count `Inserted` as added. Use the stored ID. |
-| Present again after absence, identical data and still registered | Return `Unchanged` and reuse the ID. |
-| Present and registered with changed mutable data | Count `Updated` as an ordinary update. |
-| Previously retired row with `IsRegistered = false` | Set it to true on the same ID. Count the update once as restored, even if metadata also changed. |
+| Present again after absence, identical data | Return `Unchanged` and reuse the ID. |
+| Changed mutable data, after an absence or not | Count `Updated` and keep the ID. |
 
 Publish the eligible source IDs only after commit. Hold them in a Module singleton that starts empty.
-Intersect this set with enabled pipelines and catalog switches at dispatch. Stored `IsRegistered` alone
+Intersect this set with enabled pipelines and catalog switches at dispatch. A stored row alone
 cannot make a pipeline runnable. Other hosts keep their own eligible sets. Delivery, search, tagging and
 extraction of stored posts continue. Test hosts that create sources directly supply their eligible IDs.
 
@@ -275,7 +281,7 @@ startup.
 3. **Transaction.** Take the sync lock in the scoped transaction and re-read the relevant store state.
    Retain ordered inputs and original keys for each range. Include every current declaration on repeat
    syncs. Never generate a retirement because an entry disappeared from this host's input.
-4. **Publishers.** Upsert the publisher range. Zip accepted, registered keys with returned IDs, including
+4. **Publishers.** Upsert the publisher range. Zip accepted keys with returned IDs, including
    [unchanged parents](#existing-publishers-and-new-sources). No fallback query for absent or rejected parents.
 5. **Sources.** Build each source with that verified publisher ID and key. Fail on a missing accepted parent
    or immutable mismatch. Replace the successful `Conflicts` path with a failure. Build the corresponding
@@ -316,30 +322,31 @@ in a single write command. The shared SDK writer may group larger workloads sepa
    Missing, duplicate, unexpected or inconsistent rows fail the range.
 4. Merge both results and validation errors by original input position. With no valid rows, issue no SQL.
 
-The publisher pair below ran on PostgreSQL 19.0. A replay with new candidate IDs returned the stored IDs and left the
-unchanged row's `updated_at` alone. Sources add the immutable columns to the `WHERE`, as
+The publisher pair below matches the repository. It first ran on PostgreSQL 19.0 with the former `is_registered`
+column, where a replay with new candidate IDs returned the stored IDs and left the unchanged row's `updated_at`
+alone. Sources add the immutable columns to the `WHERE`, as
 `(stored.content_publisher_id, …) = (EXCLUDED.content_publisher_id, …)`. A source moved to another publisher then
 returned no row. Bind the two enum columns as arrays of the mapped CLR enums and the URL as `AbsoluteUri`.
 
 ```sql
 INSERT INTO scfd.content_publishers AS stored
-    (id, key, name, description, logo_file_id, is_registered, created_at, updated_at)
-SELECT i.id, i.key, i.name, i.description, i.logo_file_id, i.is_registered, @now, @now
-FROM unnest(@ids, @keys, @names, @descriptions, @logos, @registered)
-    WITH ORDINALITY AS i (id, key, name, description, logo_file_id, is_registered, position)
+    (id, key, name, description, logo_file_id, created_at, updated_at)
+SELECT i.id, i.key, i.name, i.description, i.logo_file_id, @now, @now
+FROM unnest(@ids, @keys, @names, @descriptions, @logos)
+    WITH ORDINALITY AS i (id, key, name, description, logo_file_id, position)
 ORDER BY i.position
 ON CONFLICT (key) DO UPDATE
 SET name = EXCLUDED.name, description = EXCLUDED.description, logo_file_id = EXCLUDED.logo_file_id,
-    is_registered = EXCLUDED.is_registered, updated_at = EXCLUDED.updated_at
-WHERE (stored.name, stored.description, stored.logo_file_id, stored.is_registered)
-    IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id, EXCLUDED.is_registered)
+    updated_at = EXCLUDED.updated_at
+WHERE (stored.name, stored.description, stored.logo_file_id)
+    IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.description, EXCLUDED.logo_file_id)
 RETURNING stored.key, OLD.id IS NULL AS is_inserted;
 
 SELECT i.position - 1 AS sent_index, s.id,
-    (s.name, s.description, s.logo_file_id, s.is_registered)
-        IS NOT DISTINCT FROM (i.name, i.description, i.logo_file_id, i.is_registered) AS is_current
-FROM unnest(@keys, @names, @descriptions, @logos, @registered)
-    WITH ORDINALITY AS i (key, name, description, logo_file_id, is_registered, position)
+    (s.name, s.description, s.logo_file_id)
+        IS NOT DISTINCT FROM (i.name, i.description, i.logo_file_id) AS is_current
+FROM unnest(@keys, @names, @descriptions, @logos)
+    WITH ORDINALITY AS i (key, name, description, logo_file_id, position)
 LEFT JOIN scfd.content_publishers s ON s.key = i.key
 ORDER BY i.position;
 ```
@@ -639,7 +646,7 @@ that project. Apply the [input index checks](#input-index) to both projections.
 **Confirmed (2026-12-17).** Keep `Result<ContentPackageSyncSummary>` at the host boundary. Map each
 expected failure to one internal `ContentPackageSyncError : AppError` with the failing stage, source key
 when known and original `RangeWriteFailureModel` list. Keep the typed cause for failures outside a range.
-A plan conflict may identify a source before a range exists. A deferred commit failure can span ranges.
+A missing parent may identify a source before a range exists. A deferred commit failure can span ranges.
 Neither requires a fabricated index. Keep internal diagnostics out of API metadata and logs. Remove
 `Conflicts` from successful summaries. A successful atomic sync has no rejected items.
 
@@ -685,12 +692,12 @@ Keep each row's ID, identity and creation time on conflict. Compare only the mut
 
 | Row | Mutable fields | Additional identity checks |
 |---|---|---|
-| Publisher | `Name`, `Description`, `LogoFileId`, `IsRegistered` | Match organization key |
-| Source | `Name`, `ReadMethod`, `IsRegistered` | Preserve publisher ID and key, platform instance type and URL |
+| Publisher | `Name`, `Description`, `LogoFileId` | Match organization key |
+| Source | `Name`, `ReadMethod` | Preserve publisher ID and key, platform instance type and URL |
 | Category | `Route` | Preserve source ID, source key and the stored `external_key` derived from the member |
 
-Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in SQL as well as
-in the plan. Command 2 must verify the stored identity before classifying a skipped update as `Unchanged`.
+Reject an immutable mismatch as a conflict before updating any mutable field. Enforce this in preflight and
+in the write's SQL. Command 2 must verify the stored identity before classifying a skipped update as `Unchanged`.
 The ID projection can use a SQL equality flag for this check. If the check fails, roll back the write set.
 Keep `external_key` even when no callers display it. Matching on `(content_source_key, external_key)` lets
 sync change a route without changing the row ID or losing its history.
@@ -698,14 +705,15 @@ sync change a route without changing the row ID or losing its history.
 #### Ownership checks
 
 - **Publisher names.** Allow a rename to an unused name and case changes on the same key. Check all proposed
-  names together against each other and their owners at the start of the operation, including retired rows.
+  names together against each other and their owners at the start of the operation, including rows no loaded
+  package declares.
   Use PostgreSQL `lower(name)` with the index's collation in one set query. Reject another key's name even if
   the owner is giving it up in this call. Reject swaps in both input orders. Keep the
   unique index as the final guard against races. Future transfer support is on the WoD Data backlog.
 - **Source addresses.** Check the submitted and stored `(platform_instance_type, url)` pairs together,
   using the [stored URL representation][url] and the [address constraint][addresses]. A distinct key
-  cannot reuse a retired source's address. The original key can restore its own address. Check this
-  separately from duplicate source keys and immutable changes under the same key.
+  cannot reuse a stored source's address, even when no loaded package declares that source. The original key keeps
+  its own address. Check this separately from duplicate source keys and immutable changes under the same key.
 - **Category routes.** Within one source, A moving from `/old` to `/new` and B taking `/old` is a transfer.
   A and B exchanging their routes is a swap. Retirement alone preserves the row and does not release its route.
   [Migration 091][routes] permits temporary duplicates inside one transaction. Routes must be unique at commit.
@@ -735,9 +743,8 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
 - The [coordinator][sync] takes one lock for the whole sync after the unit begins, through Core's generic
   `AcquireTransactionLocksAsync` (developer, 2026-12-22). Hosts on one database sync one after another. This
   replaces the scheduler lock the sync hook took: the three stores have no other writer, and the settings step
-  only inserts rows for sources of the same transaction. Keep Files uploads outside. Read current rows again
-  under the lock, plan and apply all three ranges, run the settings hook and commit on the same connection
-  and transaction.
+  only inserts rows for sources of the same transaction. Keep Files uploads outside. Apply all three ranges under
+  the lock, run the settings hook and commit on the same connection and transaction.
 - [Advisory locks](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS) protect cooperating
   writers only. Route remaining setup writes through sync or serialize their read and write under the same lock.
   [ModuleRegistrationBroker][broker] locks source re-declarations. Its publisher and source insert paths
@@ -765,13 +772,12 @@ conflicting inserts and no-op reads. It cannot decide which of two conflicting d
   The coordinator exits without committing on failure. A repository never commits the caller's transaction.
   If a future caller needs to continue after a failed range, require a savepoint before the first command and
   roll back to it before returning failure. SCFD stops the entire operation.
-- The current planner can report skipped declarations in a successful summary. A stored identity mismatch
-  must fail the atomic operation before dependent rows are planned. Fail startup on a failed sync result,
-  cancellation or exception. No automatic retries. A lost commit acknowledgement leaves the outcome unknown.
-- Use stored IDs to link children, including after concurrent inserts. Derive counts from returned actions.
-  The coordinator uses its read under the lock and the applied state to classify an `Updated` row moving
-  from `IsRegistered = false` to true as restored. Exclude that row from the ordinary update count.
-  The repository needs no copy of the plan. Publish [counts](#registration-and-counts) only after commit.
+- A stored identity mismatch fails the atomic operation before dependent rows are built. No declaration is skipped
+  in a successful summary. Fail startup on a failed sync result, cancellation or exception. No automatic retries.
+  A lost commit acknowledgement leaves the outcome unknown.
+- Use stored IDs to link children, including after concurrent inserts. Derive counts from returned actions alone:
+  `Inserted` is added, `Updated` is updated and `Unchanged` counts nothing. Publish
+  [counts](#registration-and-counts) only after commit.
 
 ### 11. Tracking and audit timestamps (decided)
 
@@ -779,7 +785,7 @@ SCFD returns stored IDs. Do not attach the proposed entity or reuse a tracked co
 A future entity-returning range should return detached stored snapshots. Core's existing single-row
 EF methods can still return tracked entities.
 
-Use a clean scoped context with no pending or tracked rows for the affected keys. Read plans without tracking.
+Use a clean scoped context with no pending or tracked rows for the affected keys. Read stored rows without tracking.
 Throw `InvalidOperationException` on pending changes before the first command, as the current update path does.
 Never clear unrelated tracked work. [SaveChanges interceptors](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors#savechanges-interception)
 apply when EF saves tracked changes, including batched updates. A direct `NpgsqlBatch` bypasses that call.
@@ -927,11 +933,10 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
   Observe bound values for preflight, writes and readback. No invalid row may reach any of them.
 - Test an unmapped category alone, between valid rows and in a duplicate group. Verify atomic rejection,
   per-item filtering, exact input positions and one diagnostic containing all applicable errors.
-- Replace the retirement-on-absence [planner tests][planners] and the Afisha case in
+- Replace the retirement-on-absence [sync tests][planners] and the Afisha case in
   [ContentPackageSyncTests][sync-tests]. Remove OLX on a separate restart. Compare every category row
   directly in PostgreSQL while the enum mapping is absent. Check IDs, routes, timestamps and settings
-  on return. Seed a legacy unregistered publisher and source separately. Verify one restoration per row,
-  zero ordinary updates for those rows and no additional restoration on replay.
+  on return: an unchanged declaration that returns writes nothing and counts nothing.
 - Reuse an existing publisher by key. Reject a declaration with zero or multiple publishers, two distinct
   claims to one publisher in either order, foreign sources and foreign category bindings. Verify an
   isolated source referencing another publisher fails even when the publisher's row exists. Check before
@@ -945,27 +950,28 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
   absent and verify no passive pipeline or stage was created. Repeat with an existing operator switch.
   Update the [catalog test][catalog-test] that expects a global off record for an unoffered key. Verify
   a different host can still collect and both empty and partial hosts leave absent data unchanged.
-- Run two syncs against one database. Verify the second plans from committed rows. Race the setup path against
+- Run two syncs against one database. Verify the second reads committed rows. Race the setup path against
   sync, verify one identity per key and preserve operator settings. Include only stored IDs from `Inserted`
   in `AddedContentSourceIds`. Include unchanged parents in the input and verify settings for existing sources.
   Use an existing ID after a concurrent insert only when the stored identity matches.
-- Reproduce the [startup cases](#startup-failure-path) with an unchanged source plan except for a conflict.
+- Reproduce the [startup cases](#startup-failure-path) with unchanged sources except for one conflict.
   Verify rollback of publisher changes, untouched categories and settings, stable membership, no pipeline
-  writes and one failure event. Check missing and retired parents and a missing source for a category binding.
+  writes and one failure event. Check missing parents and a missing source for a category binding.
   Test a returned failure separately from an exception through API startup and both setup verbs.
 - Verify the [single failure](#one-failure-at-the-sync-boundary) retains multiple field errors and
   input positions. Reject empty failure lists, missing slots, duplicate or out-of-bounds positions, mismatched
   slot indices and provisional successes after rollback. Cover a commit failure without a single responsible row.
 - Force a deferred category failure at commit. Verify all three ranges roll back, earlier validation details
   survive where applicable, and telemetry reports no committed writes or fabricated item blame.
-- Exercise an unused publisher rename, case-only rename, retired holder, swap, release and transfer, and
-  duplicate submitted names in both orders. Include a competing writer.
-- Exercise two source keys claiming the same address, a retired owner and a valid restoration.
+- Exercise an unused publisher rename, case-only rename, a holder no package declares, swap, release and transfer,
+  and duplicate submitted names in both orders. Include a competing writer.
+- Exercise two source keys claiming the same address, an owner no package declares and that owner's return.
   Verify the conflict is caught before a write and the final constraint still covers a concurrent claim.
 - Write A, then skip B on an immutable mismatch in the same range. Assert zero committed changes both
   locally and with SCFD's coordinator. Exercise failure returned without an exception.
 
 [ownership]: #registry-ownership
+[eligible]: ../../../codebase/scfd.backend-services/packages/Module/Sources/Services/EligibleContentSources.cs
 [olx-pin]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/OlxContentPackageTests.cs
 [afisha-pin]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/AfishaContentPackageTests.cs
 [package-tests]: ../../../codebase/scfd.backend-services/tests/ScfdAdapters.Tests.Unit/Declarations/ContentPackageDeclarationTests.cs

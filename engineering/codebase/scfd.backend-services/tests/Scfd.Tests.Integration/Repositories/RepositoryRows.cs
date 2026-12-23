@@ -21,7 +21,6 @@ internal static class RepositoryRows
         Name = key,
         Description = "Repository test publisher",
         LogoFileId = Guid.CreateVersion7(),
-        IsRegistered = true,
     };
 
     /// <summary>Builds a registered website source of a publisher.</summary>
@@ -35,7 +34,6 @@ internal static class RepositoryRows
         PlatformInstanceType = PlatformInstanceType.Other,
         Url = new Uri($"https://example.test/{key}"),
         ReadMethod = ContentSourceReadMethod.Page,
-        IsRegistered = true,
     };
 
     /// <summary>Builds the settings row of a source with the standard retention.</summary>

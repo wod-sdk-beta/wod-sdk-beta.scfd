@@ -15,19 +15,13 @@ internal interface IContentPublisherSyncService
     Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
         IReadOnlyList<ContentPublisherSpec> specs, CancellationToken cancellationToken = default);
 
-    /// <summary>Proposes every declared publisher and reads which of them are stored unregistered; writes nothing.</summary>
+    /// <summary>Upserts the declared publishers in one atomic range. An empty declaration makes no call.</summary>
     /// <param name="specs">The declared publishers, one per key.</param>
-    /// <param name="logoFileIds">The logo file id of each publisher, from <see cref="UploadLogosAsync"/>.</param>
-    /// <param name="cancellationToken">The token that cancels the read.</param>
-    /// <returns>The plan.</returns>
-    Task<ContentPublisherSyncPlan> PlanAsync(
+    /// <param name="logoFileIds">The stored logo file ids from <see cref="UploadLogosAsync"/>.</param>
+    /// <param name="cancellationToken">The token that cancels the write.</param>
+    /// <returns>The stored identities and change counts, or the failure that stopped the sync.</returns>
+    Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
         CancellationToken cancellationToken = default);
-
-    /// <summary>Upserts a plan's publishers in one atomic range; an empty plan makes no call.</summary>
-    /// <param name="plan">The plan to write.</param>
-    /// <param name="cancellationToken">The token that cancels the write.</param>
-    /// <returns>The stored ids and counts, or the failure of the range.</returns>
-    Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(ContentPublisherSyncPlan plan, CancellationToken cancellationToken = default);
 }

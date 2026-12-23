@@ -18,9 +18,6 @@ public sealed record ContentPublisherDto
     /// <summary>Gets the publisher's logo file identifier.</summary>
     public required Guid LogoFileId { get; init; }
 
-    /// <summary>Gets whether the publisher is registered in this host.</summary>
-    public required bool IsRegistered { get; init; }
-
     /// <summary>Gets when the publisher record was created.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 

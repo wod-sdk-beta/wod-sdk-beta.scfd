@@ -57,21 +57,21 @@ internal sealed class PostgresContentSourceRepository(
         """
         INSERT INTO scfd.content_sources AS stored
             (id, key, content_publisher_id, content_publisher_key, platform_instance_type, url,
-             name, read_method, is_registered, created_at, updated_at)
+             name, read_method, created_at, updated_at)
         SELECT i.id, i.key, i.content_publisher_id, i.content_publisher_key, i.platform_instance_type, i.url,
-            i.name, i.read_method, i.is_registered, $10, $10
-        FROM unnest($1, $2, $3, $4, $5, $6, $7, $8, $9) WITH ORDINALITY
+            i.name, i.read_method, $9, $9
+        FROM unnest($1, $2, $3, $4, $5, $6, $7, $8) WITH ORDINALITY
             AS i (id, key, content_publisher_id, content_publisher_key, platform_instance_type, url,
-                  name, read_method, is_registered, position)
+                  name, read_method, position)
         ORDER BY i.position
         ON CONFLICT (key) DO UPDATE
-        SET name = EXCLUDED.name, read_method = EXCLUDED.read_method, is_registered = EXCLUDED.is_registered,
+        SET name = EXCLUDED.name, read_method = EXCLUDED.read_method,
             updated_at = EXCLUDED.updated_at
         WHERE (stored.content_publisher_id, stored.content_publisher_key, stored.platform_instance_type, stored.url)
                 = (EXCLUDED.content_publisher_id, EXCLUDED.content_publisher_key, EXCLUDED.platform_instance_type,
                    EXCLUDED.url)
-            AND (stored.name, stored.read_method, stored.is_registered)
-                IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.read_method, EXCLUDED.is_registered)
+            AND (stored.name, stored.read_method)
+                IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.read_method)
         RETURNING stored.key, OLD.id IS NULL AS is_inserted
         """;
 
@@ -79,12 +79,12 @@ internal sealed class PostgresContentSourceRepository(
         """
         SELECT i.position - 1 AS sent_index, s.id,
             (s.content_publisher_id, s.content_publisher_key, s.platform_instance_type, s.url,
-             s.name, s.read_method, s.is_registered)
+             s.name, s.read_method)
                 IS NOT DISTINCT FROM (i.content_publisher_id, i.content_publisher_key, i.platform_instance_type, i.url,
-                                      i.name, i.read_method, i.is_registered) AS is_current
-        FROM unnest($1, $2, $3, $4, $5, $6, $7, $8) WITH ORDINALITY
+                                      i.name, i.read_method) AS is_current
+        FROM unnest($1, $2, $3, $4, $5, $6, $7) WITH ORDINALITY
             AS i (key, content_publisher_id, content_publisher_key, platform_instance_type, url,
-                  name, read_method, is_registered, position)
+                  name, read_method, position)
         LEFT JOIN scfd.content_sources s ON s.key = i.key
         ORDER BY i.position
         """;
@@ -201,6 +201,5 @@ internal sealed class PostgresContentSourceRepository(
     [
         Column(rows, static row => row.Name),
         Column(rows, static row => row.ReadMethod),
-        Column(rows, static row => row.IsRegistered),
     ];
 }

@@ -80,7 +80,6 @@ public sealed class EntityRelationshipTests
             PlatformInstanceType = default,
             Url = new Uri("https://www.olx.uz/"),
             ReadMethod = default,
-            IsRegistered = true,
         };
 
         Assert.Empty(source.Categories);

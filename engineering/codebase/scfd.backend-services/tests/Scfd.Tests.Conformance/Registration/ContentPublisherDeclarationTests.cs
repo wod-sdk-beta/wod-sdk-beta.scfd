@@ -40,7 +40,7 @@ public abstract class ContentPublisherDeclarationRules
         }));
 
         publisher.Should().Match<ContentPublisherDto>(value => value.Name == $"Afisha {unique}"
-            && value.Description == "Tashkent's listings" && value.IsRegistered && value.UpdatedAt == value.CreatedAt);
+            && value.Description == "Tashkent's listings" && value.UpdatedAt == value.CreatedAt);
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain($"'AFISHA {unique}'".ToUpperInvariant()).And.Contain($"'afisha_{unique}'").And.Contain($"'other_{unique}'");
         Value(await Broker.ListContentPublishersAsync()).Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);

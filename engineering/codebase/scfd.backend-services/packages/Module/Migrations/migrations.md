@@ -376,6 +376,10 @@ rows intact and avoid a general checksum repair.
 - `091-category-route-transfers` checks unique routes per source at commit. A swap or a transfer to a
   new member can complete in one transaction. The source and member pair remains immediately unique.
   Rollback restores the immediate route check and keeps the rows.
+- `092-host-source-availability` drops `is_registered` from `scfd.content_publishers` and `scfd.content_sources`.
+  A row says what is stored; what a host may run is its in-memory `EligibleContentSources`, filled by its own sync.
+  Rollback adds both columns with `true` for the stored rows and no default on future writes. The previous flag values
+  cannot be reconstructed from the current host.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

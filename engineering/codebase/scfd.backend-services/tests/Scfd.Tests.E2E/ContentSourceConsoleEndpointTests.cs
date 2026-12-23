@@ -44,7 +44,7 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var listed = (await DataAsync(await admin.GetAsync($"/api/content-publishers"))).EnumerateArray().ToList();
 
         listed.Select(value => value.GetProperty("id").GetString()).Should().Contain(contentPublisherId);
-        Keys(listed.Single(value => value.GetProperty("id").GetString() == contentPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "logoFileId", "isRegistered", "createdAt", "updatedAt");
+        Keys(listed.Single(value => value.GetProperty("id").GetString() == contentPublisherId)).Should().BeEquivalentTo("id", "key", "name", "description", "logoFileId", "createdAt", "updatedAt");
 
         var health = await DataAsync(await admin.PutAsJsonAsync($"/api/content-sources/{lane.ContentSourceId}/reading", new { minDelayMs = 5000 }));
 
