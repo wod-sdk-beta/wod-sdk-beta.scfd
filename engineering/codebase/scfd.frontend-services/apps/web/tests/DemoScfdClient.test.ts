@@ -129,6 +129,37 @@ describe('standalone demo client', () => {
     expect(slugged.ok && slugged.value.slug).toBe('ocharo-events');
   });
 
+  it('refuses an equal subscription in the service’s words, and accepts one that receives something else', async () => {
+    const api = createDemoScfdClient();
+    const seeded = await api.listSubscriptions();
+    if (!seeded.ok) throw new Error('Demo subscriptions missing');
+    const { tenantId, pipelineId } = seeded.value[0]!;
+    const equal = { tenantId, pipelineId: pipelineId!, schema: 'wod.event.v1' };
+    const answer = async (body: Parameters<typeof api.subscribe>[0]) => {
+      const result = await api.subscribe(body);
+      return result.ok ? 'created' : [result.failure.status, result.failure.problem?.['title']];
+    };
+    const held = [409, 'The tenant already has this subscription: the same pipeline, schema, filter and context.'];
+    expect(await answer(equal)).toEqual(held);
+
+    const second = await api.registerTenant({ slug: 'second', name: 'Second' });
+    if (!second.ok) throw new Error('Demo tenant missing');
+    const others: Parameters<typeof api.subscribe>[0][] = [
+      { ...equal, tenantId: second.value.id },
+      { tenantId, pipelineId: equal.pipelineId },
+      { ...equal, filterKey: 'tag:music' },
+      { ...equal, context: { search: 'flats' } },
+      { ...equal, context: { search: 'houses' } },
+      { ...equal, context: { search: 'flats', catalog: 'one' } },
+    ];
+    for (const other of others) {
+      expect(await answer(other)).toBe('created');
+      expect(await answer(other)).toEqual(held);
+    }
+    const listed = await api.listSubscriptions();
+    expect(listed.ok && listed.value).toHaveLength(seeded.value.length + others.length);
+  });
+
   it('refuses the schedules the service refuses, in its words', async () => {
     const api = createDemoScfdClient();
     const pipelines = await api.listPipelines();

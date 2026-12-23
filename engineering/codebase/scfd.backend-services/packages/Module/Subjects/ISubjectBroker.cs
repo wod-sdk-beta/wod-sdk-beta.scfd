@@ -234,7 +234,7 @@ public sealed record SubjectYearModel
     /// <summary>Gets the year.</summary>
     public required int Year { get; init; }
 
-    /// <summary>Gets the occurrences starting that year, earliest first.</summary>
+    /// <summary>Gets the occurrences with a day in that year, earliest first.</summary>
     public required IReadOnlyList<SubjectOccurrenceModel> Occurrences { get; init; }
 }
 

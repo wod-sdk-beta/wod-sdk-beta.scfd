@@ -19,6 +19,12 @@ public sealed class ContentSourceSettingsRepositoryTests
     {
         typeof(IContentSourceSettingsRepository).Should().NotBeAssignableTo<IWriteRepository<ContentSourceSettingsEntity, Guid>>()
             .And.NotBeAssignableTo<IUpdateRepository<ContentSourceSettingsEntity>>();
+        // A write declared on the interface itself inherits neither, so its own methods are named too.
+        typeof(IContentSourceSettingsRepository).GetMethods().Select(method => method.Name).Should().BeEquivalentTo(
+            nameof(IContentSourceSettingsRepository.GetByContentSourceIdAsync),
+            nameof(IContentSourceSettingsRepository.ListContentSourceIdsWithoutSettingsAsync),
+            nameof(IContentSourceSettingsRepository.CreateRangeAsync),
+            nameof(IContentSourceSettingsRepository.UpdateModelProcessingModeAsync));
     }
 
     [Fact]

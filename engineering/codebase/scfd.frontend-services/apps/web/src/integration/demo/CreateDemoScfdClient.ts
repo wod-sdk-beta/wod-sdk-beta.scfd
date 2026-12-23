@@ -101,6 +101,9 @@ interface DemoContentSource {
 
 /** The demo's answer to a run of a source whose package it has not loaded, as the service words it. @internal */
 const DemoUnloadedTitle = 'This host has not loaded the package of the source.';
+/** The demo's answer to a subscription equal to a held one, as the service words it. @internal */
+const DemoHeldSubscriptionTitle =
+  'The tenant already has this subscription: the same pipeline, schema, filter and context.';
 
 /** A tenant slug the service accepts, at most `TenantSlugMaxLength` characters. @internal */
 const TenantSlug = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
@@ -1935,14 +1938,28 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       return reply(served(row));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Subscriptions) {
+      const asked = body as Pick<SubscriptionModel, 'tenantId' | 'pipelineId' | 'schema' | 'filterKey'> &
+        Partial<Pick<SubscriptionModel, 'context'>>;
+      const context = Object.entries(asked.context ?? {});
+      const isHeld = subscriptions.some(
+        (held) =>
+          held.status !== SubscriptionStatus.Archived &&
+          held.tenantId === asked.tenantId &&
+          held.pipelineId === asked.pipelineId &&
+          held.schema === asked.schema &&
+          held.filterKey === asked.filterKey &&
+          Object.keys(held.context).length === context.length &&
+          context.every(([key, value]) => held.context[key] === value),
+      );
+      if (isHeld) return Response.json({ title: DemoHeldSubscriptionTitle }, { status: 409 });
       const row: SubscriptionModel = {
-        ...(body as Pick<SubscriptionModel, 'tenantId' | 'pipelineId'>),
+        ...asked,
         id: id(),
         type: SubscriptionType.Channel,
         rules: [],
         modeType: 'pull',
         status: 'active',
-        context: {},
+        context: Object.fromEntries(context),
         createdAtUtc: now(),
       };
       subscriptions.push(row);

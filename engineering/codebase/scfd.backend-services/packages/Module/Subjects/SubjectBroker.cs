@@ -13,6 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -75,14 +76,17 @@ internal sealed partial class SubjectBroker(
 
         var occurrences = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken);
         var relations = await PostgresSubjectRepository.ReadRelationsAsync(connection, subject.Id, cancellationToken);
+        var years = occurrences.SelectMany(row => Enumerable.Range(row.Starts.Year, (row.Ends ?? row.Starts).Year - row.Starts.Year + 1))
+            .Distinct().Order();
 
         return Result<SubjectDetailModel>.Ok(new SubjectDetailModel
         {
             Subject = Model(subject),
             RequestedId = subject.Id == subjectId ? null : subjectId,
-            Years = [.. occurrences.GroupBy(row => row.Starts.Year).OrderBy(group => group.Key).Select(group => new SubjectYearModel
+            Years = [.. years.Select(year => new SubjectYearModel
             {
-                Year = group.Key, Occurrences = [.. group.OrderBy(row => row.Starts).Select(Model)],
+                Year = year,
+                Occurrences = [.. occurrences.Where(row => SubjectQueryRules.IsInYear(SubjectEventLog.Model(row), year)).OrderBy(row => row.Starts).Select(Model)],
             })],
             Relations = relations,
         });

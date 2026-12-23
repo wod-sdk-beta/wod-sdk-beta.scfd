@@ -173,7 +173,7 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
   year SCFD first saw it; a year with posts but no occurrence still lists. Only surviving posts count: not merged into
   another, not purged.
 - An occurrence is in every year it has a day in (`SubjectQueryRules.IsInYear`), and its posts go with it: the search, the
-  years, the timeline and the posts of a year agree, so a fair over the New Year shows in both.
+  years, the timeline, the posts of a year and `subjects show` agree, so a fair over the New Year shows in both.
 - `SubjectSummaryModel.Years` and `SubjectYearSummaryModel` mark the year that holds the predicted next occurrence;
   `OccurrenceModel.IsPredicted` marks an occurrence no source has announced yet.
 - Values: `OccurrenceModel.Status` is `scheduled`, `cancelled`, `postponed`, `held` or `unknown`;

@@ -229,6 +229,35 @@ public sealed class SubjectsVerbTests
     }
 
     [Fact]
+    public async Task Show_ShouldListARunUnderEveryYearItHasADayIn()
+    {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var host = Build(new Dictionary<string, string?>
+        {
+            ["DB_CONNECTION"] = database,
+            [$"{SubjectConstants.SectionName}:Enabled"] = "true",
+        });
+        await host.ConfigureAsync();
+        var (source, _) = await ContentSourcesAsync(host.Services);
+        var post = await PostAsync(host.Services, source, "fashion.example", "new-year", "Yangi yil yarmarkasi");
+        // The run lasts from 28 December 2025 into January 2026.
+        await ExtractAsync(database, post, Event("Tashkent New Year Fair", null, "2025-12-28", "Tashkent"));
+        var subject = Outcome(await RunAsync(host.Services, ["resolve", "--post", post.ToString()])).GetProperty("subjectId").GetGuid();
+
+        var show = await RunAsync(host.Services, ["show", "--id", subject.ToString()]);
+        var second = await RunAsync(host.Services, ["posts", "--id", subject.ToString(), "--year", "2026"]);
+
+        show.Exit.Should().Be(0, show.Error);
+        using var detail = JsonDocument.Parse(show.Output);
+        detail.RootElement.GetProperty("years").EnumerateArray()
+            .Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("occurrences").EnumerateArray().Single().GetProperty("starts").GetString()))
+            .Should().Equal((2025, "2025-12-28"), (2026, "2025-12-28"));
+        second.Exit.Should().Be(0, second.Error);
+        using var page = JsonDocument.Parse(second.Output);
+        page.RootElement.GetProperty("data").EnumerateArray().Select(row => row.GetProperty("postId").GetGuid()).Should().Equal(post);
+    }
+
+    [Fact]
     public async Task Backfill_refuses_while_the_layer_is_off()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();

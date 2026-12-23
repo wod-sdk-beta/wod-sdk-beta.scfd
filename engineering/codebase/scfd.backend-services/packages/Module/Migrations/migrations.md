@@ -4,8 +4,9 @@ The embedded `scfd` migration set has one `NNN-name/{Apply,Rollback}.sql` pair p
 pending migrations. Deployed hosts verify the schema after the migration job. Never edit an applied pair.
 A change takes the next free number. Source readers add no schema.
 
-- A file runs in one transaction unless headed `-- @no-transaction`, which `CREATE INDEX CONCURRENTLY` needs. Either
-  way every statement can run again, so a rerun after an interrupted run finishes the rest.
+- Pending files up to the next one headed `-- @no-transaction`, which `CREATE INDEX CONCURRENTLY` needs, commit together
+  in one transaction and hold their locks until then; a headed file runs alone and bare. Either way every statement can
+  run again, so a rerun after an interrupted run finishes the rest.
 - The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
 
 ## Guarded 037 repair
@@ -394,7 +395,8 @@ rows intact and avoid a general checksum repair.
   - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
     row. Rollback drops the table; a later Apply fills it again.
   - The foreign keys are added after the fill, so writers of `scfd.post_links` and `scfd.pipelines` wait only for their check,
-    under a second at 250,000 links, and not for the fill.
+    under a second at 250,000 links, and not for the fill. That holds for a store at 091. An upgrade from 084 commits 085 to
+    094 together, so the locks of 090 last through the fill: 2.6 s on Haven's 18,685 links.
 - `094-link-last-read` adds `last_read_at` to `scfd.link_schedule`: when the link's newest saved text was read, changed
   or not. Neither stored time says that: `post_links.latest_captured_at` moves only with a changed capture and is joined
   to its `captures` row, and `link_schedule.last_seen_at` also moves with a check that read no text. The column sits on
@@ -423,7 +425,8 @@ rows intact and avoid a general checksum repair.
 - `098-schedule-turned-off` adds the nullable `scfd.schedules.turned_off_at`, when an operator turned the schedule off. A standing
   row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued. Rows of a
   pipeline that went off by itself stay NULL, and so does a row the scheduler stopped for a cron or time zone it cannot
-  read: that row keeps its `next_due_at`, which every save that turns a row off clears. Its Rollback drops the column.
+  read: that row keeps its `next_due_at`, which every save that turns a row off clears. Its Rollback drops
+  the column; a later Apply writes `last_queued_at` again, not the time the operator chose.
 - `099-work-item-open-index` builds `scfd.ix_work_item_open` concurrently: the queued and running items in claim order
   (`priority DESC, due_at, id`), so a claim stops at the first item it can work on (`../Engine/engine.md` § Claims and
   completion). 001's claim index holds one state and starts with the host, which gives no such order. Rollback drops it.
@@ -437,7 +440,7 @@ rows intact and avoid a general checksum repair.
   - It rebuilds `scfd.ix_post_work_due` concurrently on (`kind`, `not_before`, `post_id`), the order a claim reads. Measured on
     100,000 due rows of two kinds queued at one instant: a claim of 10 took 55 ms before and 0.5 ms with the index and a query
     per kind; either alone changes nothing. A claim scans the table while the index builds.
-  - Rollback drops the columns and restores 012's key.
+  - Rollback drops the columns and restores 012's key. A later Apply fills the current revisions only.
 - `102-robots-per-origin` adds `scfd.host_state.robots`: what the `robots.txt` of each of a host's origins (scheme, host,
   port) answered, by origin, or the redirect its read stopped at (`sources/Collection/README.md` § Fetching). It drops the
   four `robots_*` columns, which held one answer for the whole host, and copies nothing: each origin's file is read again
@@ -446,17 +449,24 @@ rows intact and avoid a general checksum repair.
   section found in March is new to the section that finds it today. A stored row takes the discovery's own first sighting,
   the only one known, and a later sighting never changes it.
   - `scfd.ix_discovery_scopes_first_seen` (`pipeline_id`, `first_seen_at DESC`, `discovery_id DESC`) is the order a page of a
-    section's discoveries reads. Measured on 120,000 rows of two sections: a page of 50 read 5,645 buffers in 52 ms before and
-    164 buffers in 0.2 ms with it, the first page and one in the middle alike.
+    section's discoveries reads. Measured on 120,000 rows of two sections: an unfiltered page of 50 read 5,645 buffers in
+    52 ms before and 164 buffers in 0.2 ms with it, the first page and one in the middle alike.
+  - A page filtered by status keeps no such gain: the status stands in `scfd.discoveries`, and the query read all of it,
+    2,950 buffers for `failed` and 4,283 for `pending` on 120,000 rows, in 10 to 14 ms.
   - It drops 008's `ix_discovery_scopes_recent`, which no query read: none orders a section by its last sighting.
   - Filling 120,000 rows took 3.7 s and the build 0.5 s; both indexes are built and dropped concurrently.
-  - Rollback drops the column with its index and builds 008's index again.
+  - An older host that writes a new discovery while 103 runs can leave its row unfilled, which fails 103 once at
+    `SET NOT NULL`; a second run fills the row and succeeds.
+  - Rollback drops the column with its index and builds 008's index again. A later Apply takes the discovery's first
+    sighting for every section.
 - `104-subject-names` adds `scfd.subject_names`: a row per name a subject is found by, its keys and its names in lower case,
   each kind under its own trigram index (`../Subjects/subjects.md` § Finding a subject by name). A trigger on
   `scfd.subjects` writes the rows and a deleted subject takes them along, so the Apply fills the standing ones once, after
   the trigger holds the table; an older release writes subjects as before. The trigger deletes a lost name's row; the lint
   reads that as a delete of the migration's own, so the file says why and carries the contract marker. Rollback drops the
   table, the trigger and its function; the names stand in `scfd.subjects`.
+  - The fill holds the subjects against writers: 1.4 s for 15,317 of them, 11 to 23 s for 60,000 on a busy machine. A larger
+    store needs a longer `Command Timeout` than the driver's 30 s.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

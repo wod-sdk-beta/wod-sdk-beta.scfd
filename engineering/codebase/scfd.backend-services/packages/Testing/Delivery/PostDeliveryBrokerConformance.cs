@@ -564,6 +564,8 @@ public abstract class PostDeliveryBrokerConformance
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SubscribeAsync(declaration with { BackfillModeType = BackfillModeType.None })).Type
             .Should().Be(AppErrorType.Conflict, "the backfill only sets where a log starts");
+        var neighbour = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-next-" + Guid.NewGuid().ToString("N"), Name = "Posts neighbour" }));
+        Value(await Delivery.SubscribeAsync(declaration with { TenantId = neighbour.Id })).TenantId.Should().Be(neighbour.Id, "the first tenant's row is not its own");
         Value(await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Suspended));
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict, "a suspended one can be turned on again");
         // Each of these receives something else, so it is a subscription of its own.

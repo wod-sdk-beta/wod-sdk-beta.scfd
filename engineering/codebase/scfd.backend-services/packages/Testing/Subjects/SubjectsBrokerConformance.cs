@@ -118,16 +118,23 @@ public abstract class SubjectsBrokerConformance
             Relations = [Relation(opens, occurrence, SubjectRoleType.Announcement, Clock.GetUtcNow())],
         };
         await SeedAsync(fair);
+        // A fair with no post, so only its dates can keep it in a year's search.
+        var unposted = new SubjectSeed
+        {
+            Name = $"Unposted New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow(),
+            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
+        };
+        await SeedAsync(unposted);
 
         foreach (int year in new[] { 2017, 2018 })
         {
-            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().Contain(fair.Id, "it has a day in {0}", year);
+            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
             Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
         }
 
         foreach (int year in new[] { 2016, 2019 })
         {
-            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().NotContain(fair.Id, "it has no day in {0}", year);
+            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
             Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Should().BeEmpty();
         }
 
