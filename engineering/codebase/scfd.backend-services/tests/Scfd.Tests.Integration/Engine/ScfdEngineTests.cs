@@ -50,6 +50,24 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
+    public async Task Worker_ShouldRunAStoredRun_WhenItsFrozenDocumentHasNoSelection()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        // A run queued before the document held the member.
+        await host.ExecuteAsync("UPDATE scfd.runs SET frozen=frozen-'selection'");
+
+        await host.DrainAsync();
+
+        var finished = EngineHost.Data(await runs.GetAsync(run.Id));
+        (finished.Status, finished.Captured).Should().Be((RunStatus.Completed, 1));
+    }
+
+    [Fact]
     public async Task PostFollowUpCapture_ShouldKeepTheBatchBacklogWhenTheHostGoesOffline()
     {
         await using var host = await EngineHost.StartAsync();

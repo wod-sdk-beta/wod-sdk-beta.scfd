@@ -108,6 +108,8 @@ an operator's.
 - The step takes the scheduler's lock, then the source's pipeline rows, after the source rows are written. That order cannot
   deadlock while no holder of the scheduler's lock writes `content_publishers`, `content_sources` or
   `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a waiting sync. A host with no plan never takes the lock.
+- A plan with a check also takes the posts lock, between the two: a check schedule the step adds makes the source's
+  stored links checkable (`Posts/posts.md`), and a capture's save holds that lock while it waits for a pipeline row.
 - `DeclarePipelineAsync` takes no scheduler lock. When it declares a planned URL while the sync runs, the sync fails with a
   `Conflict` and rolls back; the next start adopts the pipeline.
 

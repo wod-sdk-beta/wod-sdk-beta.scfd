@@ -60,6 +60,9 @@ calls the adapter's brokers.
 - the scheduler holds one transaction advisory lock, advances each stored due time past now and coalesces downtime
 - interval/adaptive-minimum and five/six-field cron schedules use their IANA time zone and optional daily window
 - each run freezes its source, pipeline, adapter and steps; query parameters are applied before work is queued
+- a run of a planned pipeline also freezes the target's `selection`, read from `scfd.pipelines.plan` under the queue's
+  row lock; a pipeline no plan declared and a run stored before the member have none, and a later plan changes no queued
+  run
 - work is claimed under row locks with a unique owner and an expiry; a dead worker's expired claim can be reclaimed
 - network and extraction run outside transactions; completion locks the run and validates the current claim before writes
 - capture persistence is idempotent if a worker dies after ingest but before frontier completion; negative checks deduplicate by run

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -51,11 +52,16 @@ internal static class RunPlanner
         CancellationToken ct,
         QueueOutcome? outcome = null)
     {
+        PipelineTargetSelection? selection;
         await using (NpgsqlCommand gate = connection.Command(transaction,
-            "SELECT status FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
+            "SELECT status, plan->'selection' FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
+        await using (NpgsqlDataReader reader = await gate.ExecuteReaderAsync(ct))
         {
-            if (await gate.ExecuteScalarAsync(ct) is not "active")
+            if (!await reader.ReadAsync(ct) || reader.GetString(0) != "active")
                 return Result<Guid>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
+
+            selection = reader.IsDBNull(1) ? null
+                : JsonSerializer.Deserialize<PipelineTargetSelection>(reader.GetString(1), JsonOptionsConstants.Default);
         }
 
         if (!source.IsTurnedOn)
@@ -147,6 +153,7 @@ internal static class RunPlanner
         {
             Type = kind, Stage = stage,
             CatalogEntry = kind == WorkType.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
+            Selection = selection,
         };
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await connection.ExecuteAsync(transaction,

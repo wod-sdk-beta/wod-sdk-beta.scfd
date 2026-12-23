@@ -1,13 +1,19 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Scfd.Tests.Integration.Posts;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -203,6 +209,110 @@ public sealed class LinkCheckQueueTests
 
         (await host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p", ("p", registration.PipelineId)))
             .Should().BeFalse("a listing the host still serves does not hide that it refuses every detail");
+    }
+
+    [Theory]
+    [InlineData("added")]
+    [InlineData("declared on another pipeline")]
+    [InlineData("turned on")]
+    public async Task Links_ShouldBecomeCheckable_WhenACheckScheduleIsDeclaredLater(string arrival)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(schedules: arrival == "turned on" ? [ManualCheck() with { IsEnabled = false }] : []);
+        PublishTwoEvents(host);
+        (await RunAsync(host, registration.PipelineId, WorkType.Capture)).Captured.Should().Be(2);
+        // A stored row can stand over links saved unchecked, so turning it on upgrades them too.
+        if (arrival == "turned on")
+            await host.ExecuteAsync("UPDATE scfd.post_links SET check_capability='none'");
+        Guid checking = registration.PipelineId;
+
+        if (arrival == "declared on another pipeline")
+            checking = (await host.RegisterAsync(schedules: [ManualCheck()], pipelineScope: new() { Url = "https://mstar.uz/other" })).PipelineId;
+        else
+            await SetSchedulesAsync(host, checking, ManualCheck());
+
+        host.Fetcher.Set(Second, string.Empty, status: 410);
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        await RunAsync(host, checking, WorkType.Check);
+        (await StatusAsync(host, Second)).Should().Be("gone");
+        (await StatusAsync(host, First)).Should().Be("live");
+    }
+
+    [Theory]
+    [InlineData("https://mstar.uz/", ContentSourceReadMethod.Api)] // no adapter reads it
+    [InlineData("https://www.olx.uz/import", ContentSourceReadMethod.Page)] // an adapter serves the host, no run reads an import
+    public async Task Links_ShouldStayUnchecked_WhenNothingCanCheckTheSource(string address, ContentSourceReadMethod readMethod)
+    {
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>());
+        using var scope = host.Services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var url = new Uri(address);
+        var source = EngineHost.Data(await registry.Declarer(host.Services).DeclareContentSourceAsync(new()
+        {
+            Spec = ContentSourceSpecs.Web(url.Host, readMethod) with { Url = url, ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(url.Host) },
+        }));
+        var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new() { ContentSourceId = source.Id, Name = "Offline fixture" }));
+        var ad = new Uri(url, "/ad").AbsoluteUri;
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.Id, null, new Capture
+        {
+            ExternalKey = "1", Url = ad, RequestUrl = ad, FinalUrl = ad, CapturedAtUtc = host.Clock.GetUtcNow(),
+            Body = "text"u8.ToArray(), ContentProjection = "text", HttpStatus = 200, ContentType = "text/html",
+        }, PostStoreTests.Envelope("The fixture", "text")));
+
+        await SetSchedulesAsync(host, pipeline.Id, ManualCheck());
+
+        (await host.ScalarAsync<string>("SELECT check_capability FROM scfd.post_links")).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Links_ShouldBecomeCheckable_WhenOneIsBeingSavedWhileTheScheduleIsAdded()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        PublishTwoEvents(host);
+        await RunAsync(host, registration.PipelineId, WorkType.Capture);
+        // A capture's save in flight: it holds the posts lock and its new link is not committed.
+        await using var saving = new NpgsqlConnection(host.ConnectionString);
+        await saving.OpenAsync();
+        await using var transaction = await saving.BeginTransactionAsync();
+        await ExecuteAsync(saving, """
+            SELECT pg_advisory_xact_lock(hashtextextended('posts',0));
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+            SELECT gen_random_uuid(),content_source_id,post_id,'in-flight',url || '/in-flight',url_key,role_type,state_since,first_seen_at,last_updated_at,'none'
+            FROM scfd.post_links LIMIT 1
+            """);
+
+        var updating = Task.Run(() => SetSchedulesAsync(host, registration.PipelineId, ManualCheck()));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!updating.IsCompleted && await host.ScalarAsync<long>(AdvisoryWaiters) == 0)
+            await Task.Delay(10, deadline.Token);
+        updating.IsCompleted.Should().BeFalse("the update waits for the save in flight");
+        // The save also records the pipeline that found its link, which takes a key share of the pipeline row.
+        await ExecuteAsync(saving, "SELECT 1 FROM scfd.pipelines FOR KEY SHARE");
+        await transaction.CommitAsync();
+        await updating.WaitAsync(TimeSpan.FromSeconds(30));
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_links WHERE check_capability='full'")).Should().Be(3);
+    }
+
+    // pg_locks spans the whole server, so the count keeps to this test's database.
+    private const string AdvisoryWaiters = """
+        SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND NOT granted
+            AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+        """;
+
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task SetSchedulesAsync(EngineHost host, Guid pipelineId, params ScheduleDeclaration[] schedules)
+    {
+        using var scope = host.Services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var pipeline = EngineHost.Data(await registry.GetPipelineAsync(pipelineId));
+        EngineHost.Data(await registry.UpdatePipelineAsync(pipelineId, new() { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules }));
     }
 
     /// <summary>Registers a pipeline with a check row and captures two events, both due a check in six hours.</summary>

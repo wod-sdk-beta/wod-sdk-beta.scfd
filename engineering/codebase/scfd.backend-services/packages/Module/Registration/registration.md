@@ -27,6 +27,8 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run.
+- A declaration or update with a check schedule also takes the posts lock, before the pipeline row, and a check
+  schedule added or turned on writes `scfd.post_links.check_capability` (`Posts/posts.md`).
 - The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
   writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).
   `PipelineModel.TargetKey` names the target; an update that would change such a pipeline's scope key answers `Conflict`.

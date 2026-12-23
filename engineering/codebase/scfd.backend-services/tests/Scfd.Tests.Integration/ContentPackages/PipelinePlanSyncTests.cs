@@ -2,14 +2,19 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
@@ -196,6 +201,38 @@ public sealed class PipelinePlanSyncTests
         adopted.Schedules.Select(row => (row.Type, row.Every, row.IsEnabled)).Should().Equal(
             (WorkType.Capture, TimeSpan.FromHours(3), true), (WorkType.Check, null, false));
         (await ColumnsAsync(connectionString, $"p.id = '{legacy.Id}' AND s.type = 'capture'")).Should().Be(stored);
+    }
+
+    [Theory]
+    [InlineData("stalls")]
+    [InlineData("legacy")]
+    public async Task Sync_ShouldMakeStoredLinksCheckable_WhenThePlanAddsACheckSchedule(string path)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        // The target adopts the row at its own URL; beside another URL it is a new row of the same source.
+        await using (var before = await StartAsync(connectionString, files, services =>
+        {
+            PlanSamples.Load(services);
+            services.AddScfdPosts().AddScfdDelivery();
+        }))
+        {
+            var sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
+            await ValueAsync(before, registry => registry.DeclarePipelineAsync(new() { ContentSourceId = sourceId, Scope = new() { Url = PlanSamples.Origin + path } }));
+            var url = PlanSamples.Origin + path + "/1";
+            var saved = await before.RunAsync<IPostBroker, Result<CaptureSaveResult>>(posts => posts.SaveCaptureAsync(sourceId, null, new Capture
+            {
+                ExternalKey = "1", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
+                Body = "text"u8.ToArray(), ContentProjection = "text", HttpStatus = 200, ContentType = "text/html",
+            }, PostStoreTests.Envelope("A stall", "text")));
+            saved.Should().BeOfType<Result<CaptureSaveResult>.Success>();
+        }
+        (await ScalarAsync<string>(connectionString, "SELECT check_capability FROM scfd.post_links")).Should().Be("none");
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+        await host.SyncedAsync();
+
+        (await ScalarAsync<string>(connectionString, "SELECT check_capability FROM scfd.post_links")).Should().Be("full");
     }
 
     [Fact]

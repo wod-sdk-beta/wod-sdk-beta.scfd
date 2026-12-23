@@ -278,16 +278,17 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             StageOptions = schedule.Stage is null ? null : StoreJson.Write(schedule.Stage),
             CreatedAt = now,
         }).ToList();
-        db.Pipelines.Add(pipeline);
-        db.Schedules.AddRange(schedules);
-
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
+        db.Pipelines.Add(pipeline);
+        db.Schedules.AddRange(schedules);
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
         {
             var stored = (NpgsqlTransaction)transaction.GetDbTransaction();
             await PostgresLinkPipelineRepository.AddImportedAsync(stored.Connection!, stored, pipeline.ContentSourceId, pipeline.Id, now, cancellationToken);
+            if (schedules.Any(row => row.Type == WorkType.Check))
+                await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
@@ -304,6 +305,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
         await db.Database.ExecuteSqlRawAsync(
             AdvisoryLocks.LockScheduler, cancellationToken);
+        // Before the pipeline row: a capture that holds the posts lock waits for a key share of that row.
+        if (update.Schedules.Any(spec => spec.Type == WorkType.Check))
+            await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
         var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
 
@@ -357,6 +361,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             }
         }
         bool isTurnedOn = false;
+        bool enablesCheck = false;
         foreach (var spec in update.Schedules)
         {
             var row = schedules.SingleOrDefault(candidate => candidate.Type == spec.Type);
@@ -386,6 +391,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 && !(existed && previous.IsEnabled && previous.ModeType != ScheduleModeType.Manual && previous.Stage?.IsDisabled is not true)
                 && spec.IsEnabled && spec.ModeType != ScheduleModeType.Manual && (stage ?? previous.Stage)?.IsDisabled is not true)
                 isTurnedOn = true;
+            if (spec.Type == WorkType.Check && (!existed || spec.IsEnabled && !previous.IsEnabled))
+                enablesCheck = true;
             row.ModeType = spec.ModeType;
             row.EveryInterval = spec.Every;
             row.MaxInterval = spec.MaxEvery;
@@ -414,7 +421,11 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             pipeline.Limits = StoreJson.Write(limits);
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
+        {
+            if (enablesCheck)
+                await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+        }
 
         return result;
     }

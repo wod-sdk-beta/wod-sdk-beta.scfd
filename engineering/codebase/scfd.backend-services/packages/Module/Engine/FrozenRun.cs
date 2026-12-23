@@ -12,4 +12,7 @@ internal sealed record FrozenRun(PipelineModel Pipeline, ContentSourceModel Cont
     public PipelineStageOptions? Stage { get; init; }
 
     public string? CatalogEntry { get; init; }
+
+    /// <summary>Gets what the pipeline's plan target selects; null for a pipeline no plan declared.</summary>
+    public PipelineTargetSelection? Selection { get; init; }
 }
