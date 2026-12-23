@@ -63,7 +63,7 @@ internal static partial class RentalTermEvidence
     private static string DateText(string quote)
     {
         // Only the raw quote shows a name's capital letter and tells "may" from "May".
-        string text = PhoneNumber().Replace(Normalize(VerbMay().Replace(NamedPlace().Replace(quote, " "), " ")), " ");
+        string text = PhoneNumber().Replace(Normalize(VerbMay().Replace(NamedPlace().Replace(quote, DayOrHouse), " ")), " ");
         char[] rest = text.ToCharArray();
         foreach (TextAmount money in TextAmountReader.Read(text))
             if (money.Currency is not null)
@@ -71,6 +71,10 @@ internal static partial class RentalTermEvidence
 
         return ShortGaps(NotADate().Replace(ShortGaps(new string(rest)), " "));
     }
+
+    /// <summary>Keeps the number after a name when the next one is the day after it; drops a house number.</summary>
+    private static string DayOrHouse(Match place) =>
+        NumberOf(place.Value) + 1 == NumberOf(place.Groups["next"].Value) ? place.Value : " ";
 
     private static List<StatedDate> StatedDates(string text)
     {
@@ -178,10 +182,10 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(TextAmountReader.PhonePattern, PatternOptions)]
     private static partial Regex PhoneNumber();
 
-    // "Навои 12, 15 декабря": of two numbers parted by a comma, the one after a name is a house.
-    [GeneratedRegex(@"(?<=(?<!\p{L})(?!(?i:" + MonthStemPattern + @"\p{L}*|со?|во?|на|по|до|от|on|from|(?:дат|числ|дн|sana|сана|kun|кун|пон|вторн|сред|четв|пятн|субб|воскр|mon|tue|wed|thu|fri|sat|sun"
-        + @"|показ|концерт|спектакл|сеанс|выставк|ярмарк|мероприят|show|concert)\p{L}*)(?!\p{L}))\p{Lu}[\p{L}'’‘ʻʼ`]{2,30}\s)[0-9]{1,3}"
-        + @"(?=,\s?[0-9]{1,2}(?:\s?[-–—−]\s?[0-9]{1,2})?(?:(?:\s?-?\s?(?:го|е|th|st|nd|rd))?[\s-]{0,2}(?i:" + MonthStemPattern + @")|[./][0-9]{1,2}(?![0-9])))", PatternOptions)]
+    // "Навои 12, 15 декабря": of two numbers parted by a comma, the one after a name is a house or the day before.
+    [GeneratedRegex(@"(?<=(?<![\p{L}'’‘ʻʼ`])(?!(?i:" + MonthStemPattern + @"\p{L}*|со?|во?|на|по|до|от|on|from|(?:дат|числ|дн|sana|сана|kun|кун|пон|вторн|сред|четв|пятн|субб|воскр|mon|tue|wed|thu|fri|sat|sun"
+        + @"|показ|концерт|спектакл|сеанс|выставк|ярмарк|мероприят|show|concert|konsert|ko['’‘ʻʼ`]?rgazma|yarmarka|tadbir)\p{L}*)(?!\p{L}))\p{Lu}[\p{L}'’‘ʻʼ`]{2,30}\s)[0-9]{1,3}"
+        + @"(?=,\s?(?<next>[0-9]{1,2})(?:\s?[-–—−]\s?[0-9]{1,2})?(?:(?:\s?-?\s?(?:го|е|th|st|nd|rd))?[\s-]{0,2}(?i:" + MonthStemPattern + @")|[./][0-9]{1,2}(?![0-9])))", PatternOptions)]
     private static partial Regex NamedPlace();
 
     // "You may bring 2 guests", but "See you May 5".

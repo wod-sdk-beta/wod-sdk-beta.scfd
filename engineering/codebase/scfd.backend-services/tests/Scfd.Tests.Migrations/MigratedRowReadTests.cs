@@ -346,6 +346,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             "ck_subject_relations_changes,post_revisions.changed,subject_relations.changes,subject_relations_changes_not_null");
 
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        await provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(CancellationToken.None);
         (await DocumentsAsync()).Should().Be(latest, "the migrations leave the documents as the app writes them");
         (await ScalarAsync(Names)).Should().Be(
             "ck_subject_relations_updates,post_revisions.updated_fields,subject_relations.updates,subject_relations_updates_not_null");
@@ -481,6 +482,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             .And.NotContain("\"isPriceNegotiable\":").And.NotContain("\"hasTimeConflict\":").And.NotContain("\"isReviewRequired\":");
 
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        await provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(CancellationToken.None);
         Lines(await DocumentsAsync()).Should().Equal(Lines(latest), "the migration leaves the documents as the app writes them");
         const string Records = "SELECT string_agg(target || ':' || path_count, ',' ORDER BY target) FROM (SELECT target," +
             "count(*) AS path_count FROM scfd.reader_key_rewrites GROUP BY target) AS counted";
@@ -603,6 +605,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
                 .Concat(oldPaths.Select(path => "subscription_event.payload:base." + path)));
 
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(applied);
+        await provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(CancellationToken.None);
         Lines(await DocumentsAsync()).Should().Equal(Lines(latest), "the migration leaves the documents as the app writes them");
         const string Records = "SELECT string_agg(target || ':' || path_count, ',' ORDER BY target) FROM (SELECT target," +
             "count(*) AS path_count FROM scfd.opengraph_key_rewrites GROUP BY target) AS counted";

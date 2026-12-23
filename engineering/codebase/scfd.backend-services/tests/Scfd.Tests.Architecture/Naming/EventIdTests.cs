@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Scfd.Tests.Architecture.Naming;
 
-/// <summary>Every SCFD log event has its own id, inside a range of the allocation table and not retired.</summary>
+/// <summary>Every SCFD log event has its own id, inside one range of the allocation table and not retired.</summary>
 /// <remarks>Reads every project in <c>packages</c>, <c>sources</c>, <c>delivery</c> and <c>service</c>.</remarks>
 public sealed partial class EventIdTests
 {
@@ -33,6 +33,17 @@ public sealed partial class EventIdTests
         Assert.Empty(events.Where(declared => !ranges.Any(range => declared.Id >= range.First && declared.Id <= range.Last
                 && !range.Retired.Contains(declared.Id)))
             .Select(declared => $"{declared.Id}: {declared.Name}"));
+    }
+
+    [Fact]
+    public void AllocatedRanges_ShouldNotOverlap()
+    {
+        var ranges = AllocatedRanges();
+
+        Assert.NotEmpty(ranges);
+        Assert.Empty(ranges.SelectMany((range, index) => ranges.Skip(index + 1)
+            .Where(other => range.First <= other.Last && other.First <= range.Last)
+            .Select(other => $"{range.First}-{range.Last} and {other.First}-{other.Last}")));
     }
 
     /// <summary>Reads the rows of the allocation table: the range, then the retired ids in the last cell.</summary>

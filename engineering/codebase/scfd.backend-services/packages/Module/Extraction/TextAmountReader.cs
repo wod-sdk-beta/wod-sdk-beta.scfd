@@ -203,8 +203,8 @@ internal static partial class TextAmountReader
         int start = Math.Max(0, first.Index - LabelWindow);
         Match label = Label().Match(text, start, first.Index - start);
 
-        // "Комната 100-150$" may be a price; a number below 100 or far below the price is not.
-        return label.Groups["place"].Success || (label.Success && (min < 100m || min * 3m < max));
+        // "Комната 100-150$" and "Дача 80 - 100$" may be prices; a number far below the price is not.
+        return label.Groups["place"].Success || (label.Success && min * 3m < max);
     }
 
     private static Term[] TermsOf(Match match)

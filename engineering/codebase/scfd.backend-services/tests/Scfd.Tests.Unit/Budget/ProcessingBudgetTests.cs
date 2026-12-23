@@ -245,6 +245,35 @@ public sealed class ProcessingBudgetTests
         record.Exception.Should().BeNull("an exception's message can hold input");
     }
 
+    [Theory]
+    [InlineData(null, 1201)]
+    [InlineData(10, 1203)]
+    public async Task Read_ShouldWarnOnceAtTheStartOfAStreak_WithALimitOrWithoutOne(int? limit, int eventId)
+    {
+        var log = new FakeLog();
+        log.Break(throws: true);
+        var logger = new FakeLogger<ProcessingBudget>();
+        using var host = BuildLogging(log, options => options.LimitUsd = limit, runner: true, prices: null, warnings: null, logger);
+
+        await FailThreeReadsAsync(host, log);
+
+        logger.Collector.GetSnapshot().Select(record => (record.Id.Id, record.Level)).Should().Equal((eventId, LogLevel.Warning));
+
+        log.Mend();
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        await host.Budget.ReadAsync();
+
+        logger.Collector.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 1207).Which.Message.Should().Contain("after 3 failed reads");
+
+        log.Break(throws: true);
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        await FailThreeReadsAsync(host, log);
+
+        // The last good reading is kept only where a limit makes it matter.
+        logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).Select(record => record.Id.Id)
+            .Should().Equal(eventId, limit is null ? eventId : 1202);
+    }
+
     [Fact]
     public async Task Read_ShouldNotSwallowACancelledCall()
     {
@@ -304,6 +333,19 @@ public sealed class ProcessingBudgetTests
         FluentActions.Invoking(() => provider.GetRequiredService<IOptions<ProcessingBudgetOptions>>().Value)
             .Should().Throw<OptionsValidationException>().Which.Failures.Should().ContainSingle();
         services.Count(descriptor => descriptor.ServiceType == typeof(IProcessingBudget)).Should().Be(1);
+    }
+
+    /// <summary>Reads three times, two minutes apart, so that each read asks the log.</summary>
+    private static async Task FailThreeReadsAsync(Host host, FakeLog log)
+    {
+        int asked = log.Queries.Count;
+        await host.Budget.ReadAsync();
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        await host.Budget.ReadAsync();
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        await host.Budget.ReadAsync();
+
+        log.Queries.Should().HaveCount(asked + 3);
     }
 
     private static IReadOnlyCollection<string> Failures(Action<ProcessingBudgetOptions> change)
@@ -374,6 +416,10 @@ public sealed class ProcessingBudgetTests
         private DateTimeOffset current = now;
 
         public override DateTimeOffset GetUtcNow() => current;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => current.Ticks;
 
         internal void Advance(TimeSpan by) => current += by;
 

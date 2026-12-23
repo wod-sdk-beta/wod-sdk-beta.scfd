@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
@@ -23,6 +24,8 @@ internal sealed partial class ProcessingBudget(
     private BudgetStatus? logged;
     // The models this process already warned about; touched under the refresh lock only.
     private readonly HashSet<string> warned = new(StringComparer.Ordinal);
+    // Touched under the refresh lock only.
+    private readonly FailureStreak readFailures = new(new UtcClock(time));
 
     /// <inheritdoc />
     public async Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
@@ -73,6 +76,8 @@ internal sealed partial class ProcessingBudget(
                     return Unreadable(settings, now, "the inference log refused the read");
 
                 rows = BudgetCalculator.Rows(totals);
+                if (readFailures.End() is { } recovery)
+                    LogReadRecovered(recovery.FailureCount, (long)recovery.Elapsed.TotalMilliseconds);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -115,18 +120,24 @@ internal sealed partial class ProcessingBudget(
 
     private BudgetReading Unreadable(ProcessingBudgetOptions settings, DateTimeOffset now, string why)
     {
+        // The log is read about once a minute, as often as a streak repeats its line, so only the first is written.
+        bool shouldWrite = readFailures.ShouldWrite(why) && readFailures.FailureCount == 1;
+
         if (settings.LimitUsd is null)
         {
-            LogReadFailedUnguarded(why);
+            if (shouldWrite)
+                LogReadFailedUnguarded(why);
             return BudgetCalculator.Compose(settings, now, []);
         }
         if (lastGood is { } good)
         {
-            LogReadFailedReadingKept(why, good.ReadAtUtc);
+            if (shouldWrite)
+                LogReadFailedReadingKept(why, good.ReadAtUtc);
             return good;
         }
 
-        LogReadFailedCallsHeld(why);
+        if (shouldWrite)
+            LogReadFailedCallsHeld(why);
         return BudgetCalculator.Compose(settings, now, []) with { Status = BudgetStatus.Hard, HasReadFailed = true };
     }
 
@@ -145,7 +156,8 @@ internal sealed partial class ProcessingBudget(
 
     private sealed record Held(BudgetReading Reading, DateTimeOffset ExpiresAtUtc);
 
-    [LoggerMessage(EventId = 1201, Level = LogLevel.Debug, Message = "The AI spend guard is off and could not read the inference log: {Reason}")]
+    [LoggerMessage(EventId = 1201, Level = LogLevel.Warning,
+        Message = "The AI spend guard has no limit and could not read the inference log ({Reason}); the spend it shows is not known")]
     private partial void LogReadFailedUnguarded(string reason);
 
     [LoggerMessage(EventId = 1202, Level = LogLevel.Warning,
@@ -165,4 +177,8 @@ internal sealed partial class ProcessingBudget(
 
     [LoggerMessage(EventId = 1206, Level = LogLevel.Warning, Message = "The AI spend guard could not read the model prices ({ExceptionType})")]
     private partial void LogPriceReadFailed(string exceptionType);
+
+    [LoggerMessage(EventId = 1207, Level = LogLevel.Information,
+        Message = "The AI spend guard reads the inference log again after {FailureCount} failed reads in {ElapsedMs}ms")]
+    private partial void LogReadRecovered(int failureCount, long elapsedMs);
 }

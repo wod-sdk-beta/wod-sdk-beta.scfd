@@ -114,10 +114,11 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   otherwise as after any tags; a run over listed or all sources asks only for what the demand wants, one over named
   posts for any post tagged with the use case's subject type
 - a scrub batch skips a row another host holds, and a scrubbed row no longer matches, so hosts and repeats never overlap
-- a new link's check capability is `full` when its source declares a check schedule on a pipeline, else `none`
-- a check schedule added or turned on later (a pipeline declaration, an update, the plan's sync) makes the source's
-  `none` links `full` in the same transaction, under the posts lock, when its adapter has a `check` plan and it is no
-  import source (`StoredLinkChecks`)
+- a link's check capability is `full` when a pipeline of its source declares a check schedule and a check run can read
+  the source: its adapter has a `check` plan and it is no import source (`StoredLinkChecks.CanCheck`); else `none`. A
+  host without the source's adapter, such as a public one, trusts the schedule. A new link takes the capability as it is
+  saved; a check schedule added or turned on later (a pipeline declaration, an update, the plan's sync) gives it to the
+  source's stored links in the same transaction, under the posts lock
 - duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
   best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart;
   each rule (URL, declared origin, content, text) is a `UNION ALL` branch with its own index, since one `OR` reads the store

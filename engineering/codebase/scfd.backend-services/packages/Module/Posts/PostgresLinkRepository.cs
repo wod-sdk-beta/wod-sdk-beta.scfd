@@ -138,17 +138,18 @@ internal static class PostgresLinkRepository
     }
 
     /// <summary>Inserts a link of a post for a capture, with a check capability of full or none.</summary>
+    /// <remarks>Pass <c>StoredLinkChecks.CanCheck</c> of the source as <paramref name="canCheck"/>.</remarks>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid contentSourceId, Guid postId,
-        Capture capture, byte[] urlKey, DateTimeOffset now, CancellationToken ct) =>
+        Capture capture, byte[] urlKey, bool canCheck, DateTimeOffset now, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
-                CASE WHEN EXISTS (SELECT 1 FROM scfd.pipelines p JOIN scfd.schedules sc ON sc.pipeline_id=p.id
+                CASE WHEN @can_check AND EXISTS (SELECT 1 FROM scfd.pipelines p JOIN scfd.schedules sc ON sc.pipeline_id=p.id
                                   WHERE p.content_source_id=s.content_source_id AND sc.type='check') THEN 'full' ELSE 'none' END
             FROM scfd.content_source_settings s WHERE s.content_source_id=@source
             """, ct, ("id", linkId), ("source", contentSourceId),
             ("post", postId), ("external", capture.ExternalKey), ("url", capture.Url),
-            ("key", urlKey),
+            ("key", urlKey), ("can_check", canCheck),
             ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
 
     /// <summary>Starts the link's check schedule: first check six hours after the capture.</summary>

@@ -200,8 +200,9 @@ readable. Register an updated event prompt through the command above to start as
     numbers, percents and phone numbers name no day.
   - Nor does a number that belongs to a floor, a rating, an area or a version (`4/9 этаж`, `Рейтинг 4.9`), to an address
     or a room (`дом 12, 15 декабря`), to a count (`Dec 12 artists`), or `24/7`. A place's number stays a day when the month
-    follows it (`Модный дом 12 декабря`). Of two numbers parted by a comma, the one after a capitalized name is a house
-    (`Навои 12, 15 декабря`), unless the word names a day, a month or a show.
+    follows it (`Модный дом 12 декабря`). Of two numbers parted by a comma, the one after a capitalized word is a house
+    (`Навои 12, 15 декабря`), unless the word names a day, a month or a show, or the second number is the day after it
+    (`Фестиваль 14, 15 декабря`).
   - A month without a day does not back the very number the quote gives to something else (`декабрь 12 мастеров` is not the
     12th). `may` after `you`, `we` or the like is a verb.
   - It reads no weekday, relative phrase or spelled-out number. A range passes on its start or its end.

@@ -76,8 +76,8 @@ offer states a price. `TextAmountReader` reads them; the check of a model's quot
   bound.
 - A number that names a place is no lower bound either. After `№`, `кв`, `дом`, `д.`, `эт` or the like, a number of up to
   three digits never is (`Кв. 45 - 400$` reads 400). After a room (`комната`, `зал`, `стенд`) or a name, which is a
-  capitalized word that does not speak of a price, it is one only from 100 up and from a third of the price up:
-  `Комната 100-150$` is a range, `Юнусабад 19 - 150$` and `Сумки 20-50$` read their second number.
+  capitalized word that does not speak of a price, it is one only from a third of the price up: `Комната 100-150$`,
+  `Дача 80 - 100$` and `Сумки 20-50$` are ranges, `Юнусабад 19 - 150$` reads 150.
 - Left unread, because the size has two readings: `1,250 млн` (1.25 or 1250 million), `1 млн 500 сум`,
   `2 тысячи 500 USD`, a signed amount that touches an unknown letter (`$2B`) or stands before an area, a short scale or a
   count (`$100 м2`, `$2 bn`, `$1 500 чел`), and two currencies around one number (`$700 000 сум`).
@@ -87,7 +87,8 @@ offer states a price. `TextAmountReader` reads them; the check of a model's quot
   (`12-14 100 $`, `с 10 до 19 100 000 сум`, `19-30 100 000 сум`), an area or a percent, a room count (`2к$450` reads 450),
   and the people or seats after a price (`$50 500 мест` reads 50).
 - Known misreadings: any other number right before a three-digit price joins it (`Юнусабад 11 400 $` reads 11400), since
-  `комната 2 000 $` is written the same way.
+  `комната 2 000 $` is written the same way. A house number from a third of the price up reads as a range
+  (`Юнусабад 19 - 50$`), and a real range wider than that after a name loses its low end (`Сумки 10-50$` reads 50).
 - Cost: reading takes time in proportion to the text, whatever it holds (`HostileTextTests`). A pattern repeats only
   parts that cannot match the same characters two ways, a run of blanks is atomic, and a chain of slashes or thousands
   has a bound.

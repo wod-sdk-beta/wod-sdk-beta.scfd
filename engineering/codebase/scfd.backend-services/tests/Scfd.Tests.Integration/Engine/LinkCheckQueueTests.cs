@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Scfd.Tests.Integration.ContentPackages;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
@@ -11,6 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -239,11 +241,16 @@ public sealed class LinkCheckQueueTests
     }
 
     [Theory]
-    [InlineData("https://mstar.uz/", ContentSourceReadMethod.Api)] // no adapter reads it
-    [InlineData("https://www.olx.uz/import", ContentSourceReadMethod.Page)] // an adapter serves the host, no run reads an import
-    public async Task Links_ShouldStayUnchecked_WhenNothingCanCheckTheSource(string address, ContentSourceReadMethod readMethod)
+    [InlineData("https://ads.example/", ContentSourceReadMethod.Page, "none")] // its adapter plans no checks
+    [InlineData("https://www.olx.uz/import", ContentSourceReadMethod.Page, "none")] // an adapter serves the host, no run reads an import
+    [InlineData("https://mstar.uz/", ContentSourceReadMethod.Api, "full")] // this host lacks the adapter: a worker that has it runs the schedule
+    public async Task Links_ShouldGetOneCapability_WhetherSavedBeforeOrUnderACheckSchedule(string address, ContentSourceReadMethod readMethod, string expected)
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>());
+        await using var host = await EngineHost.StartAsync(services =>
+        {
+            services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+        });
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var url = new Uri(address);
@@ -252,16 +259,23 @@ public sealed class LinkCheckQueueTests
             Spec = ContentSourceSpecs.Web(url.Host, readMethod) with { Url = url, ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(url.Host) },
         }));
         var pipeline = EngineHost.Data(await registry.DeclarePipelineAsync(new() { ContentSourceId = source.Id, Name = "Offline fixture" }));
-        var ad = new Uri(url, "/ad").AbsoluteUri;
-        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.Id, null, new Capture
-        {
-            ExternalKey = "1", Url = ad, RequestUrl = ad, FinalUrl = ad, CapturedAtUtc = host.Clock.GetUtcNow(),
-            Body = "text"u8.ToArray(), ContentProjection = "text", HttpStatus = 200, ContentType = "text/html",
-        }, PostStoreTests.Envelope("The fixture", "text")));
 
+        await SaveAsync("before");
         await SetSchedulesAsync(host, pipeline.Id, ManualCheck());
+        await SaveAsync("after");
 
-        (await host.ScalarAsync<string>("SELECT check_capability FROM scfd.post_links")).Should().Be("none");
+        (await host.ScalarAsync<string>("SELECT string_agg(external_key || ':' || check_capability, ',' ORDER BY external_key) FROM scfd.post_links"))
+            .Should().Be($"after:{expected},before:{expected}");
+
+        async Task SaveAsync(string key)
+        {
+            var ad = new Uri(url, "/" + key).AbsoluteUri;
+            EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IPostBroker>().SaveCaptureAsync(source.Id, null, new Capture
+            {
+                ExternalKey = key, Url = ad, RequestUrl = ad, FinalUrl = ad, CapturedAtUtc = host.Clock.GetUtcNow(),
+                Body = "text"u8.ToArray(), ContentProjection = key, HttpStatus = 200, ContentType = "text/html",
+            }, PostStoreTests.Envelope("The fixture", key)));
+        }
     }
 
     [Fact]

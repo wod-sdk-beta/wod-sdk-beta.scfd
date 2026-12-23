@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -15,10 +16,12 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -31,6 +34,8 @@ internal sealed partial class ModulePostBroker(
     PostExtractionGate extraction,
     ImpliedTagResolver implied,
     ListingFieldMaps listingMaps,
+    ScfdDbContext db,
+    IEnumerable<ISourceAdapter> adapters,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
@@ -78,7 +83,9 @@ internal sealed partial class ModulePostBroker(
                 await PostgresPostRepository.InsertAsync(connection, transaction, postId.Value, Kind(envelope), now, envelope, capture.PublishedAtUtc, cancellationToken);
             }
             var linkId = Guid.CreateVersion7(now);
-            await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture), now, cancellationToken);
+            var source = await db.ContentSourceSettings.AsNoTracking().SingleAsync(row => row.ContentSourceId == contentSourceId, cancellationToken);
+            await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture),
+                StoredLinkChecks.CanCheck(adapters, source.ToModel()), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
             link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live };
         }
