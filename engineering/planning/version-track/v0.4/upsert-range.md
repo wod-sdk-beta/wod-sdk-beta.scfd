@@ -26,9 +26,9 @@ Haven's maintenance window, disk capacity and package choices remain open.
 **The registration flag is gone (2026-12-23).** `IsRegistered` and both `is_registered` columns are dropped
 ([migration 092](../../../codebase/scfd.backend-services/packages/Module/Migrations/092-host-source-availability/Apply.sql)).
 A row says what is stored. [`EligibleContentSources`][eligible] says what this host may run. Nothing is retired or
-restored, so no restored count exists. The publisher and source sync services build their rows inside `ApplyAsync`;
-their plan records are deleted and the category plan stays. The dated probes, rehearsals and results below ran with
-the flag and are kept as evidence.
+restored, so no restored count exists. The publisher, source and category sync services build their rows inside
+`SyncAsync`; their plan records are deleted. The dated probes, rehearsals and results below ran with the flag and
+are kept as evidence.
 
 ### When implementation starts
 

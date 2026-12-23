@@ -7,7 +7,7 @@ The source and member identify the row. Its route can change without changing th
 Retired members keep their rows. Internal mappings stay in the declarations.
 
 The [startup sync](../ContentPackages/content-packages.md) proposes a row for every routed member of every
-bound enum, retired members included, under the accepted source's stored id. `ApplyAsync` upserts the range once and
+bound enum, retired members included, under the accepted source's stored id. `SyncAsync` upserts the range once and
 counts `Inserted` as added and `Updated` as a route update. A binding whose source the source range did
 not accept fails the sync at the `Categories` stage. The sync deletes no row.
 

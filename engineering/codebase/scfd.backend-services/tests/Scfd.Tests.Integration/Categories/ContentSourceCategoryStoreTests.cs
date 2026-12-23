@@ -255,7 +255,6 @@ public sealed class ContentSourceCategoryStoreTests
         (await repository.CountAsync()).Should().Be(1);
         (await repository.ExistsAsync(otherId)).Should().BeFalse();
         (await repository.GetByIdAsync(otherId)).Should().BeNull();
-        (await repository.GetBySourceIdAsync(StageId)).Should().BeEmpty();
         var other = Staged(StageExternalType.Theatre);
         (await repository.UpsertRangeAsync([other])).Causes().Positions().Should().Equal((RangeWriteFailureType.Validation, 0));
         (await repository.UpsertRangeAsync([other with { Id = otherId }])).Causes().Positions()
@@ -272,7 +271,6 @@ public sealed class ContentSourceCategoryStoreTests
         scope.ServiceProvider.GetRequiredService<ScfdDbContext>().Model.FindEntityType(typeof(ContentSourceCategoryEntity)).Should().BeNull();
         var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
         (await repository.GetAllAsync()).Should().BeEmpty();
-        (await repository.GetBySourceIdAsync(StageId)).Should().BeEmpty();
         (await repository.GetByIdAsync(Guid.NewGuid())).Should().BeNull();
         (await repository.CountAsync()).Should().Be(0);
         (await repository.ExistsAsync(Guid.NewGuid())).Should().BeFalse();

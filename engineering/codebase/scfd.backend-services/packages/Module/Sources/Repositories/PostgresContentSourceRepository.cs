@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
@@ -10,12 +9,9 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
-
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Accesses content sources in the SCFD store.</summary>
 /// <param name="context">The SCFD context, which maps the sources.</param>
@@ -93,23 +89,7 @@ internal sealed class PostgresContentSourceRepository(
     protected override string TableName => ContentSourceEntityConfiguration.TableName;
 
     /// <inheritdoc />
-    public Task<ContentSourceEntity?> GetByKeyAsync(ContentSourceKey key, CancellationToken cancellationToken = default) =>
-        Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ContentSourceEntity>> GetByPublisherIdAsync(Guid contentPublisherId, CancellationToken cancellationToken = default) =>
-        await Rows.Where(row => row.ContentPublisherId == contentPublisherId)
-            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
-
-    /// <inheritdoc />
-    protected override RangeValidation ValidateRange(
-        IReadOnlyList<ContentSourceEntity> entities,
-        IValidator<ContentSourceEntity> validator,
-        UpsertRangeOptions options,
-        CancellationToken cancellationToken)
-    {
-        return ContentUpsertRangeValidator.Validate(entities, validator, options, cancellationToken);
-    }
+    protected override string KeyPropertyName => nameof(ContentSourceEntity.Key);
 
     /// <inheritdoc />
     protected override ContentSourceKey KeyOf(ContentSourceEntity row) => row.Key;

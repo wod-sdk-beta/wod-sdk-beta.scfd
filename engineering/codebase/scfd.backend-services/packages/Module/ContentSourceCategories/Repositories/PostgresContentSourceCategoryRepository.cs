@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
@@ -10,12 +9,10 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 
 using MemberKey = (ContentSourceKey ContentSourceKey, string ExternalKey);
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Accesses content source categories in the SCFD store.</summary>
 /// <param name="context">The SCFD context, which maps the category root and each source's closed type.</param>
@@ -31,7 +28,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
         IContentSourceCategoryRepository
 {
     /// <summary>Holds the deferred unique constraint on a source's final routes.</summary>
-    private const string RouteConstraint = "ux_content_source_categories_source_route";
+    internal const string RouteConstraint = "ux_content_source_categories_source_route";
 
     // Routes may move between members of one range, so only the commit decides whether they are unique.
     private const string PreflightSql =
@@ -77,6 +74,9 @@ internal sealed class PostgresContentSourceCategoryRepository(
     /// <inheritdoc />
     protected override string TableName => ContentSourceCategoryEntityConfiguration.TableName;
 
+    /// <inheritdoc />
+    protected override string KeyPropertyName => nameof(ContentSourceCategoryEntity.ExternalKey);
+
     protected override bool IsMapped => sources.Count > 0;
 
     protected override IQueryable<ContentSourceCategoryEntity> Rows
@@ -88,25 +88,9 @@ internal sealed class PostgresContentSourceCategoryRepository(
         }
     }
 
-    private bool Maps(ContentSourceCategoryEntity row) =>
+    /// <inheritdoc />
+    protected override bool Maps(ContentSourceCategoryEntity row) =>
         sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey;
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ContentSourceCategoryEntity>> GetBySourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        IsMapped
-            ? await Rows.Where(row => row.ContentSourceId == contentSourceId)
-                .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken)
-            : [];
-
-    /// <inheritdoc />
-    protected override RangeValidation ValidateRange(
-        IReadOnlyList<ContentSourceCategoryEntity> entities,
-        IValidator<ContentSourceCategoryEntity> validator,
-        UpsertRangeOptions options,
-        CancellationToken cancellationToken)
-    {
-        return ContentUpsertRangeValidator.Validate(entities, validator, Maps, options, cancellationToken);
-    }
 
     /// <inheritdoc />
     protected override MemberKey KeyOf(ContentSourceCategoryEntity row) => (row.ContentSourceKey, row.ExternalKey);

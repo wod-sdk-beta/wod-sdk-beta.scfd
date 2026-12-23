@@ -20,7 +20,7 @@ internal interface IContentPublisherSyncService
     /// <param name="logoFileIds">The stored logo file ids from <see cref="UploadLogosAsync"/>.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>The stored identities and change counts, or the failure that stopped the sync.</returns>
-    Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(
+    Task<Result<ContentPublisherSyncOutcome>> SyncAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
         CancellationToken cancellationToken = default);

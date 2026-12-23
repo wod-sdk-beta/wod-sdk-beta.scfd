@@ -1,6 +1,5 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Ranges;
-using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -156,7 +155,8 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
     protected override RangeValidation Validate(
         IReadOnlyList<ContentPublisherEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
         ContentUpsertRangeValidator.Validate(
-            entities, new FluentValidationAdapter<ContentPublisherEntity>([new ContentPublisherValidator()]), options, cancellationToken);
+            entities, new FluentValidationAdapter<ContentPublisherEntity>([new ContentPublisherValidator()]), static row => row.Key,
+            nameof(ContentPublisherEntity.Key), static _ => true, options, cancellationToken);
 
     protected override bool HasSameKey(ContentPublisherEntity stored, ContentPublisherEntity proposed) => stored.Key == proposed.Key;
 
@@ -174,17 +174,11 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
 
 internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSourceEntity>, IContentSourceRepository
 {
-    public Task<ContentSourceEntity?> GetByKeyAsync(ContentSourceKey key, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Rows.SingleOrDefault(row => row.Key == key));
-
-    public Task<IReadOnlyList<ContentSourceEntity>> GetByPublisherIdAsync(Guid contentPublisherId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContentSourceEntity>>([.. Rows.Where(row => row.ContentPublisherId == contentPublisherId)
-            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)]);
-
     protected override RangeValidation Validate(
         IReadOnlyList<ContentSourceEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
         ContentUpsertRangeValidator.Validate(
-            entities, new FluentValidationAdapter<ContentSourceEntity>([new ContentSourceValidator()]), options, cancellationToken);
+            entities, new FluentValidationAdapter<ContentSourceEntity>([new ContentSourceValidator()]), static row => row.Key,
+            nameof(ContentSourceEntity.Key), static _ => true, options, cancellationToken);
 
     protected override bool HasSameKey(ContentSourceEntity stored, ContentSourceEntity proposed) => stored.Key == proposed.Key;
 
@@ -213,10 +207,6 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
 
 internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<ContentSourceCategoryEntity>, IContentSourceCategoryRepository
 {
-    public Task<IReadOnlyList<ContentSourceCategoryEntity>> GetBySourceIdAsync(Guid contentSourceId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ContentSourceCategoryEntity>>([.. Rows.Where(row => row.ContentSourceId == contentSourceId)
-            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id)]);
-
     public async Task<Result> UpdateRangeAsync(IEnumerable<ContentSourceCategoryEntity> categories, CancellationToken cancellationToken = default)
     {
         foreach (var category in categories)
@@ -228,7 +218,8 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
     protected override RangeValidation Validate(
         IReadOnlyList<ContentSourceCategoryEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
         ContentUpsertRangeValidator.Validate(
-            entities, new FluentValidationAdapter<ContentSourceCategoryEntity>([new ContentSourceCategoryValidator()]), static _ => true,
+            entities, new FluentValidationAdapter<ContentSourceCategoryEntity>([new ContentSourceCategoryValidator()]),
+            static row => (row.ContentSourceKey, row.ExternalKey), nameof(ContentSourceCategoryEntity.ExternalKey), static _ => true,
             options, cancellationToken);
 
     protected override bool HasSameKey(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>

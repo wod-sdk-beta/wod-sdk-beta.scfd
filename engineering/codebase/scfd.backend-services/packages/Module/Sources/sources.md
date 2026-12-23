@@ -2,7 +2,7 @@
 
 `ContentSourceEntity` maps to `scfd.content_sources`. `IContentSourceRepository` and
 `PostgresContentSourceRepository` read and write that identity, which pipelines and categories reference.
-In the [package sync](../ContentPackages/content-packages.md), `ContentSourceSyncService.ApplyAsync` proposes each
+In the [package sync](../ContentPackages/content-packages.md), `ContentSourceSyncService.SyncAsync` proposes each
 declared source under the stored id of its accepted publisher and upserts the range once. It fails the sync at the
 `Sources` stage, before writing a source, when a publisher is not accepted. It returns every accepted source as a copy
 with its stored id, the ids it inserted and the counts. A source that no declaration names is never written. A changed

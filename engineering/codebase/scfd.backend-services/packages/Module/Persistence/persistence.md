@@ -74,8 +74,8 @@ repository keeps its own create and update.
 - Validation checks the entire range before any write. An invalid, repeated or unmapped input and an identity
   change fail it, each as an indexed failure. Each outcome is `Inserted`, `Updated` or `Unchanged`; an update copies
   only the fields the repository permits, and an `Unchanged` row keeps its audit times.
-- A read returns detached rows. Source lists by publisher and category lists by source sort by creation time
-  then ID. Registration changes preserve row IDs. The publisher, source and category repositories expose no delete.
+- A read returns detached rows. Registration changes preserve row IDs. The publisher, source and category
+  repositories expose no delete.
 - [Repository conformance](../../../tests/Scfd.Tests.Integration/Repositories/ContentRepositoryConformance.cs)
   covers all three stores against PostgreSQL. Integration tests cover transaction rollback, route transfers
   and settings ownership.

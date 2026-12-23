@@ -5,8 +5,8 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Validators;
 
-using Package = (int Index, string Label, ContentPublisherSpec[] Publishers, ContentSourceSpec[] Sources,
-    ContentSourceCategoryBinding[] Bindings);
+using Package = (ContentPackageDeclaration Declaration, string Label, ContentPublisherSpec[] Publishers,
+    ContentSourceSpec[] Sources, ContentSourceCategoryBinding[] Bindings);
 using Finding = (int Position, FieldError Error);
 
 /// <summary>Checks the registered package declarations as one composition before any sync step runs.</summary>
@@ -25,6 +25,7 @@ internal static class ContentPackageCompositionRules
         var packages = DistinctPackages(declarations);
         Finding[] findings =
         [
+            .. MissingEntries(packages),
             .. PublisherCounts(packages),
             .. ForeignPublishers(packages),
             .. ForeignSources(packages),
@@ -52,11 +53,30 @@ internal static class ContentPackageCompositionRules
             var label = publishers.Length == 0
                 ? $"declaration {index}"
                 : $"declaration {index} ({string.Join(", ", publishers.Select(spec => spec.Key.Value))})";
-            packages.Add((index, label, publishers, [.. declaration.ContentSources.OfType<ContentSourceSpec>()],
+            packages.Add((declaration, label, publishers, [.. declaration.ContentSources.OfType<ContentSourceSpec>()],
                 [.. (declaration.CategoryBindings ?? []).OfType<ContentSourceCategoryBinding>()]));
         }
 
         return [.. packages];
+    }
+
+    // The other rules read each list without its nulls; the sync itself would dereference them.
+    private static IEnumerable<Finding> MissingEntries(Package[] packages)
+    {
+        for (var position = 0; position < packages.Length; position++)
+        {
+            var (declaration, label, _, _, _) = packages[position];
+            (string Collection, IEnumerable<object?> Entries)[] lists =
+            [
+                (nameof(ContentPackageDeclaration.ContentPublishers), declaration.ContentPublishers),
+                (nameof(ContentPackageDeclaration.ContentSources), declaration.ContentSources),
+                (nameof(ContentPackageDeclaration.CategoryBindings), declaration.CategoryBindings ?? []),
+            ];
+            foreach (var (collection, entries) in lists)
+                if (entries.Any(entry => entry is null))
+                    yield return (position, Error("MissingItem", collection,
+                        $"Supply every entry of {collection} in {label}; it holds a null one."));
+        }
     }
 
     private static IEnumerable<Finding> PublisherCounts(Package[] packages)

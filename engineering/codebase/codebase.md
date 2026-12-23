@@ -48,8 +48,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
-- Tests include `Scfd.Tests.Unit` (package logic and sync plans), `Scfd.Tests.Architecture` (Module entities and the EF
-  model), `Eca.Tests.Architecture` (contract isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
+- Tests include `Scfd.Tests.Unit` (package logic and content syncs), `Scfd.Tests.Architecture` (Module entities and
+  the EF model), `Eca.Tests.Architecture` (contract isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
   rules), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in

@@ -26,13 +26,13 @@ public sealed class ContentSourceSyncServiceTests
     private readonly Guid acceptedPublisherId = Guid.CreateVersion7();
 
     [Fact]
-    public async Task ApplyAsync_ShouldUpsertEveryDeclaredSourceInOneRange_UnderItsPublishersStoredId()
+    public async Task SyncAsync_ShouldUpsertEveryDeclaredSourceInOneRange_UnderItsPublishersStoredId()
     {
         var fairId = Guid.CreateVersion7();
         var publishers = Publishers();
         publishers[Fair] = fairId;
 
-        Applied(await Sync().ApplyAsync(
+        Applied(await Sync().SyncAsync(
             [
                 SyncSamples.Source("market_website", "market"),
                 SyncSamples.Source("fair_website", "fair", url: "https://fair.example/", name: "Fair website"),
@@ -52,19 +52,19 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldSendTheParentFromThePublisherMap_NotFromAStoredRow()
+    public async Task SyncAsync_ShouldSendTheParentFromThePublisherMap_NotFromAStoredRow()
     {
         var stored = Stored("market_website", publisherId: Guid.CreateVersion7());
 
-        await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers());
+        await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
         store.UpsertCalls.Single().Single().ContentPublisherId.Should().Be(acceptedPublisherId).And.NotBe(stored.ContentPublisherId);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldFailAtTheSourcesStageBeforeAnyWrite_WhenAPublisherIsNotStored()
+    public async Task SyncAsync_ShouldFailAtTheSourcesStageBeforeAnyWrite_WhenAPublisherIsNotStored()
     {
-        var failed = await Sync().ApplyAsync(
+        var failed = await Sync().SyncAsync(
             [SyncSamples.Source("market_website", "market"), SyncSamples.Source("fair_website", "fair", url: "https://fair.example/")],
             Publishers());
 
@@ -80,9 +80,9 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldInsertANewSource_ReportItsIdAsInserted_AndAcceptItUnderThatId()
+    public async Task SyncAsync_ShouldInsertANewSource_ReportItsIdAsInserted_AndAcceptItUnderThatId()
     {
-        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers()));
+        var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers()));
 
         var stored = store.Rows.Single();
         outcome.Added.Should().Be(1);
@@ -91,11 +91,11 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldAcceptAnUnchangedSourceUnderItsStoredId_WithoutCountingOrWritingIt()
+    public async Task SyncAsync_ShouldAcceptAnUnchangedSourceUnderItsStoredId_WithoutCountingOrWritingIt()
     {
         var row = Stored("market_website");
 
-        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers()));
+        var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers()));
 
         store.UpsertCalls.Single().Single().Id.Should().NotBe(row.Id, "a candidate id is only a proposal");
         outcome.Accepted[row.Key].Id.Should().Be(row.Id);
@@ -105,11 +105,11 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountAnUpdate_WhenTheNameOrReadMethodChanged()
+    public async Task SyncAsync_ShouldCountAnUpdate_WhenTheNameOrReadMethodChanged()
     {
         var row = Stored("market_website");
 
-        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Source("market_website", "market", name: "Renamed") with
+        var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market", name: "Renamed") with
         {
             ReadMethod = ContentSourceReadMethod.Sitemap,
         }], Publishers()));
@@ -123,12 +123,12 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountEachChangeOnce_AndListOnlyNewIdsAsInserted_WhenOneRangeMixesThem()
+    public async Task SyncAsync_ShouldCountEachChangeOnce_AndListOnlyNewIdsAsInserted_WhenOneRangeMixesThem()
     {
         var unchanged = Stored("market_website");
         var changed = Stored("market_blog", url: BlogUrl);
 
-        var outcome = Applied(await Sync().ApplyAsync(
+        var outcome = Applied(await Sync().SyncAsync(
             [
                 SyncSamples.Source("market_website", "market"),
                 SyncSamples.Source("market_blog", "market", url: BlogUrl, name: "Renamed"),
@@ -150,12 +150,12 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldLeaveAnAbsentSourceUntouched_AndCountItNowhere()
+    public async Task SyncAsync_ShouldLeaveAnAbsentSourceUntouched_AndCountItNowhere()
     {
         var gone = Stored("gone_website", url: "https://gone.example/");
         var before = gone with { };
 
-        var outcome = Applied(await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers()));
+        var outcome = Applied(await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers()));
 
         outcome.Added.Should().Be(1);
         outcome.Updated.Should().Be(0);
@@ -165,13 +165,13 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountAReturningSourceAsUnchanged_AfterASyncThatLeftItOut()
+    public async Task SyncAsync_ShouldCountAReturningSourceAsUnchanged_AfterASyncThatLeftItOut()
     {
         ContentSourceSpec website = SyncSamples.Source("market_website", "market");
-        var first = Applied(await Sync().ApplyAsync([website], Publishers()));
-        Applied(await Sync().ApplyAsync([SyncSamples.Source("market_blog", "market", url: BlogUrl)], Publishers()));
+        var first = Applied(await Sync().SyncAsync([website], Publishers()));
+        Applied(await Sync().SyncAsync([SyncSamples.Source("market_blog", "market", url: BlogUrl)], Publishers()));
 
-        var returned = Applied(await Sync().ApplyAsync([website], Publishers()));
+        var returned = Applied(await Sync().SyncAsync([website], Publishers()));
 
         returned.Accepted[website.Key].Id.Should().Be(first.Accepted[website.Key].Id);
         returned.InsertedIds.Should().BeEmpty();
@@ -180,11 +180,11 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldFailAtTheSourcesStageWithTheSourceKey_WhenTheUrlChanged_AndWriteNothing()
+    public async Task SyncAsync_ShouldFailAtTheSourcesStageWithTheSourceKey_WhenTheUrlChanged_AndWriteNothing()
     {
         Stored("market_website");
 
-        var failed = await Sync().ApplyAsync(
+        var failed = await Sync().SyncAsync(
             [SyncSamples.Source("market_website", "market", url: "https://moved.example/", name: "Renamed")], Publishers());
 
         var error = Failed(failed);
@@ -198,20 +198,20 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldFailAtTheSourcesStage_WhenTheProposedParentDiffersFromTheStoredOne()
+    public async Task SyncAsync_ShouldFailAtTheSourcesStage_WhenTheProposedParentDiffersFromTheStoredOne()
     {
         Stored("market_website", publisherId: Guid.CreateVersion7());
 
-        var failed = await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers());
+        var failed = await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
         Failed(failed).ContentSourceKey.Should().Be(new ContentSourceKey("market_website"));
         store.Writes.Should().Be(0);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldWriteNothing_WhenOneOfTwoSourcesIsInvalid()
+    public async Task SyncAsync_ShouldWriteNothing_WhenOneOfTwoSourcesIsInvalid()
     {
-        var failed = await Sync().ApplyAsync(
+        var failed = await Sync().SyncAsync(
             [SyncSamples.Source("market_website", "market"), SyncSamples.Source("market_blog", "market", url: BlogUrl, name: "")],
             Publishers());
 
@@ -223,11 +223,11 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldReturnTheStoresFailureWithoutAKey_WhenItNamesNoInput()
+    public async Task SyncAsync_ShouldReturnTheStoresFailureWithoutAKey_WhenItNamesNoInput()
     {
         store.UpsertError = ContentSourceSyncErrors.RangeAddressTaken();
 
-        var failed = await Sync().ApplyAsync([SyncSamples.Source("market_website", "market")], Publishers());
+        var failed = await Sync().SyncAsync([SyncSamples.Source("market_website", "market")], Publishers());
 
         var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Sources);
@@ -238,11 +238,11 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldMakeNoCall_WhenNothingIsDeclared()
+    public async Task SyncAsync_ShouldMakeNoCall_WhenNothingIsDeclared()
     {
         var gone = Stored("gone_website");
 
-        var outcome = Applied(await Sync().ApplyAsync([], Publishers()));
+        var outcome = Applied(await Sync().SyncAsync([], Publishers()));
 
         outcome.Accepted.Should().BeEmpty();
         outcome.InsertedIds.Should().BeEmpty();

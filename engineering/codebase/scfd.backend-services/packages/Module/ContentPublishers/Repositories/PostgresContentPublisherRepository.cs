@@ -10,12 +10,9 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
-
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Accesses content publishers in the SCFD store.</summary>
 /// <param name="context">The SCFD context, which maps the publishers.</param>
@@ -76,18 +73,11 @@ internal sealed class PostgresContentPublisherRepository(
     protected override string TableName => ContentPublisherEntityConfiguration.TableName;
 
     /// <inheritdoc />
-    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
+    protected override string KeyPropertyName => nameof(ContentPublisherEntity.Key);
 
     /// <inheritdoc />
-    protected override RangeValidation ValidateRange(
-        IReadOnlyList<ContentPublisherEntity> entities,
-        IValidator<ContentPublisherEntity> validator,
-        UpsertRangeOptions options,
-        CancellationToken cancellationToken)
-    {
-        return ContentUpsertRangeValidator.Validate(entities, validator, options, cancellationToken);
-    }
+    public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
+        Rows.SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
     /// <inheritdoc />
     protected override OrganizationKey KeyOf(ContentPublisherEntity row) => row.Key;

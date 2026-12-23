@@ -1,5 +1,4 @@
 using System.Reflection;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
@@ -15,8 +14,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 
-using RangeRead = Result<IReadOnlyList<UpsertOutcomeModel<Guid>>, IReadOnlyList<RangeWriteFailureModel>>;
-
 /// <summary>Provides the sync of each bound source's external category members into the store.</summary>
 internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRepository categories, TimeProvider clock)
     : IContentSourceCategorySyncService
@@ -25,9 +22,10 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         typeof(ContentSourceCategorySyncService).GetMethod(nameof(InputsOf), BindingFlags.NonPublic | BindingFlags.Static)!;
 
     /// <inheritdoc />
-    public Result<ContentSourceCategorySyncPlan> Plan(
+    public async Task<Result<ContentSourceCategorySyncOutcome>> SyncAsync(
         IReadOnlyList<ContentSourceCategoryBinding> bindings,
-        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources)
+        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         ArgumentNullException.ThrowIfNull(sources);
@@ -38,7 +36,7 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         {
             // A source comes only from the source range's answer, so a category never lands on a stale row.
             if (!sources.TryGetValue(binding.ContentSourceKey, out var source))
-                return Result<ContentSourceCategorySyncPlan>.Fail(ContentPackageSyncErrors.CauseFailed(
+                return Result<ContentSourceCategorySyncOutcome>.Fail(ContentPackageSyncErrors.CauseFailed(
                     ContentPackageSyncStageType.Categories,
                     ContentSourceCategoryErrors.BindingSourceNotStored(binding.ContentSourceKey.Value),
                     binding.ContentSourceKey,
@@ -48,32 +46,11 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
                 InputsOfBinding.MakeGenericMethod(binding.ExternalCategoryType).Invoke(null, [source, now])!);
         }
 
-        return Result<ContentSourceCategorySyncPlan>.Ok(new ContentSourceCategorySyncPlan { Inputs = inputs });
-    }
+        if ((await ContentRangeOutcomes.UpsertRangeAsync(categories, inputs, ContentPackageSyncStageType.Categories,
+                static category => (category.ContentSourceKey, null), cancellationToken)).IsFailure(out var error, out var range))
+            return Result<ContentSourceCategorySyncOutcome>.Fail(error);
 
-    /// <inheritdoc />
-    public async Task<Result<ContentSourceCategorySyncOutcome>> ApplyAsync(
-        ContentSourceCategorySyncPlan plan,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-
-        if (plan.Inputs.Count == 0)
-            return Result<ContentSourceCategorySyncOutcome>.Ok(new ContentSourceCategorySyncOutcome());
-
-        var read = ContentRangeOutcomes.Read(
-            await categories.UpsertRangeAsync(plan.Inputs, UpsertRangeOptions.Default, cancellationToken), plan.Inputs.Count);
-        if (read is RangeRead.Failure { Error: var failures })
-            return Result<ContentSourceCategorySyncOutcome>.Fail(ContentPackageSyncErrors.RangeFailed(
-                ContentPackageSyncStageType.Categories, failures, ContentRangeOutcomes.FirstFailed(failures, plan.Inputs)?.ContentSourceKey, null));
-
-        var outcomes = ((RangeRead.Success)read).Value;
-
-        return Result<ContentSourceCategorySyncOutcome>.Ok(new ContentSourceCategorySyncOutcome
-        {
-            Added = outcomes.Count(outcome => outcome.ActionType == UpsertActionType.Inserted),
-            Updated = outcomes.Count(outcome => outcome.ActionType == UpsertActionType.Updated),
-        });
+        return Result<ContentSourceCategorySyncOutcome>.Ok(new() { Added = range.InsertedIds.Count, Updated = range.Updated });
     }
 
     private static List<ContentSourceCategoryEntity> InputsOf<TExternal>(ContentSourceEntity source, DateTimeOffset now)

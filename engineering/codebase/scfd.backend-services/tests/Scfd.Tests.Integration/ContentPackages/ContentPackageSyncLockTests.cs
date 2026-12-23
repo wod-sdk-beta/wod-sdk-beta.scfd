@@ -5,7 +5,6 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -131,8 +130,8 @@ public sealed class ContentPackageSyncLockTests
         summary.ContentPublishersUpdated.Should().Be(1, "the stale name is written back, whichever came first");
         (summary.ContentPublishersAdded, summary.ContentSourcesAdded).Should().Be((1, 1));
         (await ModeOfAsync(world.First, world.OlxSourceId)).Should().Be(ModelProcessingModeType.Manual, "the operator's mode survives the sync");
-        var extra = await world.First.RunAsync<IContentSourceRepository, ContentSourceEntity?>(repository => repository.GetByKeyAsync(new(ExtraSourceKey)));
-        (await ModeOfAsync(world.First, extra!.Id)).Should().Be(ModelProcessingModeType.Off, "the sync seeds the default for the source it inserted");
+        var extraId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", ExtraSourceKey));
+        (await ModeOfAsync(world.First, extraId)).Should().Be(ModelProcessingModeType.Off, "the sync seeds the default for the source it inserted");
         (await ContentStoreProbe.ScalarAsync<string>(connectionString, "SELECT name FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey)))
             .Should().NotBe(StaleName, "the sync's own write is not lost to the mode change");
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) - count(DISTINCT key) FROM scfd.content_publishers")).Should().Be(0);

@@ -1,6 +1,4 @@
-using System.Collections.Frozen;
 using System.Security.Cryptography;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
@@ -15,8 +13,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
-
-using RangeRead = Result<IReadOnlyList<UpsertOutcomeModel<Guid>>, IReadOnlyList<RangeWriteFailureModel>>;
 
 /// <summary>Provides the sync of the declared content publishers into the store, by key.</summary>
 internal sealed class ContentPublisherSyncService(
@@ -47,7 +43,7 @@ internal sealed class ContentPublisherSyncService(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentPublisherSyncOutcome>> ApplyAsync(
+    public async Task<Result<ContentPublisherSyncOutcome>> SyncAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
         CancellationToken cancellationToken = default)
@@ -71,34 +67,16 @@ internal sealed class ContentPublisherSyncService(
                 UpdatedAt = now,
             }),
         ];
-        if (inputs.Length == 0)
-            return Result<ContentPublisherSyncOutcome>.Ok(new() { StoredIds = FrozenDictionary<OrganizationKey, Guid>.Empty });
+        if ((await ContentRangeOutcomes.UpsertRangeAsync(publishers, inputs, ContentPackageSyncStageType.Publishers,
+                static publisher => (null, publisher.Key), cancellationToken)).IsFailure(out var error, out var range))
+            return Result<ContentPublisherSyncOutcome>.Fail(error);
 
-        var read = ContentRangeOutcomes.Read(
-            await publishers.UpsertRangeAsync(inputs, UpsertRangeOptions.Default, cancellationToken), inputs.Length);
-        if (read is RangeRead.Failure { Error: var failures })
-            return Result<ContentPublisherSyncOutcome>.Fail(ContentPackageSyncErrors.RangeFailed(
-                ContentPackageSyncStageType.Publishers, failures, null, ContentRangeOutcomes.FirstFailed(failures, inputs)?.Key));
-
-        var outcomes = ((RangeRead.Success)read).Value;
-        int added = 0, updated = 0;
-        Dictionary<OrganizationKey, Guid> storedIds = [];
-        for (var index = 0; index < outcomes.Count; index++)
+        return Result<ContentPublisherSyncOutcome>.Ok(new()
         {
-            var key = inputs[index].Key;
-            storedIds[key] = outcomes[index].StoredValue;
-            switch (outcomes[index].ActionType)
-            {
-                case UpsertActionType.Inserted:
-                    added++;
-                    break;
-                case UpsertActionType.Updated:
-                    updated++;
-                    break;
-            }
-        }
-
-        return Result<ContentPublisherSyncOutcome>.Ok(new() { StoredIds = storedIds, Added = added, Updated = updated });
+            StoredIds = inputs.Zip(range.StoredIds).ToDictionary(pair => pair.First.Key, pair => pair.Second),
+            Added = range.InsertedIds.Count,
+            Updated = range.Updated,
+        });
     }
 
     private async Task<Result<Guid>> ResolveLogoAsync(ContentPublisherSpec spec, CancellationToken cancellationToken)

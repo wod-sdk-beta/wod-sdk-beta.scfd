@@ -1,5 +1,3 @@
-using System.Collections.Frozen;
-using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
@@ -13,13 +11,11 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 
-using RangeRead = Result<IReadOnlyList<UpsertOutcomeModel<Guid>>, IReadOnlyList<RangeWriteFailureModel>>;
-
 /// <summary>Provides the sync of the declared content sources into the store, by key.</summary>
 internal sealed class ContentSourceSyncService(IContentSourceRepository sources, TimeProvider clock) : IContentSourceSyncService
 {
     /// <inheritdoc />
-    public async Task<Result<ContentSourceSyncOutcome>> ApplyAsync(
+    public async Task<Result<ContentSourceSyncOutcome>> SyncAsync(
         IReadOnlyList<ContentSourceSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> publisherIds,
         CancellationToken cancellationToken = default)
@@ -54,45 +50,17 @@ internal sealed class ContentSourceSyncService(IContentSourceRepository sources,
             });
         }
 
-        if (inputs.Count == 0)
-            return Result<ContentSourceSyncOutcome>.Ok(new() { Accepted = FrozenDictionary<ContentSourceKey, ContentSourceEntity>.Empty });
-
-        var read = ContentRangeOutcomes.Read(
-            await sources.UpsertRangeAsync(inputs, UpsertRangeOptions.Default, cancellationToken), inputs.Count);
-        if (read is RangeRead.Failure { Error: var failures })
-        {
-            var failed = ContentRangeOutcomes.FirstFailed(failures, inputs);
-            return Result<ContentSourceSyncOutcome>.Fail(ContentPackageSyncErrors.RangeFailed(
-                ContentPackageSyncStageType.Sources, failures, failed?.Key, failed?.ContentPublisherKey));
-        }
-
-        var outcomes = ((RangeRead.Success)read).Value;
-        int added = 0, updated = 0;
-        Dictionary<ContentSourceKey, ContentSourceEntity> accepted = [];
-        List<Guid> insertedIds = [];
-        for (var index = 0; index < outcomes.Count; index++)
-        {
-            var input = inputs[index];
-            var storedId = outcomes[index].StoredValue;
-            accepted[input.Key] = input with { Id = storedId };
-            switch (outcomes[index].ActionType)
-            {
-                case UpsertActionType.Inserted:
-                    added++;
-                    insertedIds.Add(storedId);
-                    break;
-                case UpsertActionType.Updated:
-                    updated++;
-                    break;
-            }
-        }
+        if ((await ContentRangeOutcomes.UpsertRangeAsync(sources, inputs, ContentPackageSyncStageType.Sources,
+                static source => (source.Key, source.ContentPublisherKey), cancellationToken)).IsFailure(out var error, out var range))
+            return Result<ContentSourceSyncOutcome>.Fail(error);
 
         return Result<ContentSourceSyncOutcome>.Ok(new()
         {
-            Accepted = accepted,
-            InsertedIds = insertedIds,
-            Added = added,
-            Updated = updated,
+            // A later vector refers to a source by its stored id, so the accepted copy holds it.
+            Accepted = inputs.Zip(range.StoredIds, (input, storedId) => input with { Id = storedId }).ToDictionary(source => source.Key),
+            InsertedIds = range.InsertedIds,
+            Added = range.InsertedIds.Count,
+            Updated = range.Updated,
         });
     }
 }

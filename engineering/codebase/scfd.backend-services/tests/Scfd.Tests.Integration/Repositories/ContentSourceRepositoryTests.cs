@@ -18,7 +18,7 @@ using RangeResult = Result<
     IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
     IReadOnlyList<RangeWriteFailureModel>>;
 
-/// <summary>The content source repository over the module's store: reads by key and publisher, range upserts.</summary>
+/// <summary>The content source repository over the module's store: reads and range upserts.</summary>
 public sealed class ContentSourceRepositoryTests
 {
     [Fact]
@@ -116,22 +116,7 @@ public sealed class ContentSourceRepositoryTests
     }
 
     [Fact]
-    public async Task GetByPublisherIdAsync_ShouldOrderByCreationBeforeId()
-    {
-        await using var host = await RepositoryHost.StartAsync();
-        var publisher = await CreatePublisherAsync(host);
-        await using var scope = host.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceRepository>();
-        var first = RepositoryRows.Source(publisher, "early") with { Id = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff") };
-        var second = RepositoryRows.Source(publisher, "late");
-        (await repository.UpsertRangeAsync([first])).Outcomes().Should().ContainSingle();
-        ((FakeTimeProvider)scope.ServiceProvider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromHours(1));
-        (await repository.UpsertRangeAsync([second])).Outcomes().Should().ContainSingle();
-        (await repository.GetByPublisherIdAsync(publisher.Id)).Select(row => row.Id).Should().Equal(first.Id, second.Id);
-    }
-
-    [Fact]
-    public async Task GetByKeyAsyncAndGetByPublisherIdAsync_ShouldReadTheUpsertedSources()
+    public async Task UpsertRangeAsync_ShouldStoreEveryNewSourceUnderItsPublisher()
     {
         await using var host = await RepositoryHost.StartAsync();
         var publisher = await CreatePublisherAsync(host);
@@ -141,9 +126,9 @@ public sealed class ContentSourceRepositoryTests
         var written = await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([first, second]);
 
         written.Outcomes().Should().Equal((UpsertActionType.Inserted, first.Id), (UpsertActionType.Inserted, second.Id));
-        (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByKeyAsync(second.Key)))!.Id.Should().Be(second.Id);
-        (await host.RunAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(sources => sources.GetByPublisherIdAsync(publisher.Id)))
-            .Select(source => source.Key).Should().BeEquivalentTo([first.Key, second.Key]);
+        (await host.RunAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(sources => sources.GetAllAsync()))
+            .Select(source => (source.Key, source.Id, source.ContentPublisherId))
+            .Should().BeEquivalentTo([(first.Key, first.Id, publisher.Id), (second.Key, second.Id, publisher.Id)]);
     }
 
     [Fact]
@@ -155,7 +140,7 @@ public sealed class ContentSourceRepositoryTests
         var result = await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([source]);
 
         result.Causes().Should().ContainSingle().Which.Error.Should().BeOfType<ValidationError>();
-        (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByKeyAsync(source.Key))).Should().BeNull();
+        (await host.RunAsync<IContentSourceRepository, int>(sources => sources.CountAsync())).Should().Be(0);
     }
 
     [Fact]
@@ -166,7 +151,7 @@ public sealed class ContentSourceRepositoryTests
 
         var result = await host.RunAsync<IContentSourceRepository, RangeResult>(async sources =>
         {
-            var stored = await sources.GetByKeyAsync(source.Key);
+            var stored = await sources.GetByIdAsync(source.Id);
             return await sources.UpsertRangeAsync([stored! with { Name = "" }]);
         });
 
@@ -175,7 +160,7 @@ public sealed class ContentSourceRepositoryTests
     }
 
     private static Task<ContentSourceEntity?> ReadAsync(RepositoryHost host, ContentSourceEntity source) =>
-        host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByKeyAsync(source.Key));
+        host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByIdAsync(source.Id));
 
     private static async Task<ContentPublisherEntity> CreatePublisherAsync(RepositoryHost host)
     {

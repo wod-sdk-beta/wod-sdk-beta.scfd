@@ -9,7 +9,6 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
@@ -52,8 +51,8 @@ public sealed class ContentPackageSyncTests
         }
 
         var olx = sources.Single(source => source.Key.Value == "olx_uz_website");
-        var categories = await host.RunAsync<IContentSourceCategoryRepository, int>(async repository => (await repository.GetBySourceIdAsync(olx.Id)).Count);
-        categories.Should().Be(RoutedOlxMembers);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_source_categories WHERE content_source_id = @id", ("id", olx.Id)))
+            .Should().Be(RoutedOlxMembers);
     }
 
     [Fact]
@@ -158,12 +157,12 @@ public sealed class ContentPackageSyncTests
         summary.ContentPublishersUpdated.Should().Be(1);
         await using var verify = host.Services.CreateAsyncScope();
         var stored = verify.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
-        var sources = verify.ServiceProvider.GetRequiredService<IContentSourceRepository>();
+        var sources = await verify.ServiceProvider.GetRequiredService<IContentSourceRepository>().GetAllAsync();
         (await stored.GetByKeyAsync(existing.Key))!.Id.Should().Be(existing.Id);
-        (await sources.GetByKeyAsync(new(OlxConstants.SourceKey)))!.ContentPublisherId.Should().Be(existing.Id);
+        sources.Single(source => source.Key.Value == OlxConstants.SourceKey).ContentPublisherId.Should().Be(existing.Id);
         var afisha = await stored.GetByKeyAsync(new(AfishaContentPackage.OrganizationKey));
         afisha.Should().NotBeNull();
-        (await sources.GetByKeyAsync(new(AfishaContentPackage.SourceKey)))!.ContentPublisherId.Should().Be(afisha!.Id);
+        sources.Single(source => source.Key.Value == AfishaContentPackage.SourceKey).ContentPublisherId.Should().Be(afisha!.Id);
     }
 
     [Fact]
@@ -274,7 +273,7 @@ public sealed class ContentPackageSyncTests
         var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await host.SyncedAsync();
-        var afishaId = (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(repository => repository.GetByKeyAsync(new(AfishaContentPackage.SourceKey))))!.Id;
+        var afishaId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", AfishaContentPackage.SourceKey));
         await host.RunAsync<IContentSourceSettingsRepository, Result>(async repository =>
         {
             var row = (await repository.GetByContentSourceIdAsync(afishaId))!;

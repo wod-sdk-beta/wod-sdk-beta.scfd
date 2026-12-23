@@ -259,7 +259,7 @@ public sealed class ContentSourceUpsertRangeTests
     }
 
     private static Task<ContentSourceEntity?> ReadAsync(RepositoryHost host, ContentSourceEntity source) =>
-        host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByKeyAsync(source.Key));
+        host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByIdAsync(source.Id));
 
     private static async Task<IReadOnlyList<string>> KeysAsync(RepositoryHost host) =>
         [.. (await host.RunAsync<IContentSourceRepository, IReadOnlyList<ContentSourceEntity>>(r => r.GetAllAsync()))

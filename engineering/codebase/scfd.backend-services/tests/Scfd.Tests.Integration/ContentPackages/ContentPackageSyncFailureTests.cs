@@ -76,6 +76,7 @@ public sealed class ContentPackageSyncFailureTests
     [InlineData("a declaration without a publisher")]
     [InlineData("a source of a foreign publisher")]
     [InlineData("a binding of a foreign source")]
+    [InlineData("a null binding")]
     public async Task Sync_ShouldFailAtTheCompositionStageBeforeFilesAndBeforeAnySql_WhenTheDeclarationsBreakARule(string breakage)
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -249,6 +250,7 @@ public sealed class ContentPackageSyncFailureTests
         "a binding of a foreign source" => PackageSamples.Package(
             [PackageSamples.Publisher("other_publisher", "Other")], [],
             [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey))]),
+        "a null binding" => PackageSamples.Package([PackageSamples.Publisher("other_publisher", "Other")], [], [null!]),
         _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
     };
 }

@@ -36,10 +36,10 @@ declarations, distinct by reference, and runs these steps in order:
    upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
 4. The coordinator begins the transaction on `ScfdDbContext` and takes the sync lock through the SDK's transaction
    locks before the first range. The lock has one holder per database until commit or rollback.
-5. Each vector builds one input entity per declaration, in declaration order, and upserts the range once with atomic
-   validation and writing. Publisher and source `ApplyAsync` take the declarations and the parent ids; the category
-   vector builds a plan first and then applies it. A row no declaration names is never written. The sync reads nothing
-   back, since the range answers with each input's stored id and action. A vector with nothing declared makes no call.
+5. Each vector's `SyncAsync` builds one row per declaration, in declaration order, and upserts the range once through
+   `ContentRangeOutcomes`, with atomic validation and writing. A row no declaration names is never written. The sync
+   reads nothing back, since the range answers with each input's stored id and action. A vector with nothing declared
+   makes no call.
 6. Publishers come first. Each source takes its publisher's stored id and key from the accepted publisher map,
    unchanged publishers included; a candidate id is a proposal only. Each category is built from the accepted source,
    a copy that holds the stored id, for every routed member including retired ones.

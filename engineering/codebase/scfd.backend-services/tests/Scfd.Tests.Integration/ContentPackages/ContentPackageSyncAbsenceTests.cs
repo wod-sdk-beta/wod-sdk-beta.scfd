@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
-using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
@@ -66,8 +65,8 @@ public sealed class ContentPackageSyncAbsenceTests
     {
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "INSERT INTO scfd.catalog_sources (key, is_turned_on, updated_at, updated_by) VALUES (@key, true, now(), 'operator')", ("key", CatalogKey));
-        var id = (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(
-            repository => repository.GetByKeyAsync(new(sourceKey))))!.Id;
+        var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString,
+            "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", sourceKey));
         await host.RunAsync<IContentSourceSettingsRepository, object>(async repository =>
         {
             var row = (await repository.GetByContentSourceIdAsync(id))!;

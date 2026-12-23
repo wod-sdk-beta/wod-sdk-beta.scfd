@@ -17,16 +17,16 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   own tests check its specs before it ships (`ContentSourceSpecChecks`, `ContentPublisherSpecChecks` and
   `ContentSourceRegistrationChecks`), so the database-state rules are the sync's: the publisher is stored, the key and address are not held
   and the retention class is seeded.
-- `IContentSourceModeService` (internal, `Sources/Services`) updates only a source's model processing mode and `updated_at`
-  under the scheduler lock, in one transaction; setup calls it when `modelProcessing` is asked, and a source without settings
-  answers `NotFound`.
+- `IContentSourceModeService` (internal, `Sources/Services`) updates only a source's model processing mode and
+  `updated_at`, in one statement without the scheduler lock: a processing run reads the mode again when it executes.
+  Setup calls it when `modelProcessing` is asked, and a source without settings answers `NotFound`.
 
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules`
   (migration `001-baseline`). Reads only: `scfd.content_source_settings`, `scfd.content_publishers` (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
-  cadence edit cannot race a frozen run; the mode change takes it too.
+  cadence edit cannot race a frozen run.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources.

@@ -16,7 +16,7 @@ in two steps. Each takes the declared publisher specs from the coordinator's one
   publisher is new, the hash differs or Files answers `AppErrorType.FileNotFound`. Another lookup failure stops
   the sync at the `Logos` stage without an upload. It restores a deleted file before keeping its id, and a failed
   restore stops at the same stage.
-- `ApplyAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, upserts the range once
+- `SyncAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, upserts the range once
   and returns each key's stored id with the counts. `Inserted` is added and `Updated` is updated. An absent publisher is
   never written, and an empty declaration makes no call.
 

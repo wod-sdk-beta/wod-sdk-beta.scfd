@@ -256,6 +256,26 @@ public sealed class ContentPackageCompositionRulesTests
         error!.Type.Should().Be(AppErrorType.Validation);
     }
 
+    [Theory]
+    [InlineData(nameof(ContentPackageDeclaration.ContentPublishers))]
+    [InlineData(nameof(ContentPackageDeclaration.ContentSources))]
+    [InlineData(nameof(ContentPackageDeclaration.CategoryBindings))]
+    public void Validate_ShouldRejectANullEntry_NamingThePackageAndTheCollection(string collection)
+    {
+        var package = collection switch
+        {
+            nameof(ContentPackageDeclaration.ContentPublishers) => Afisha with { ContentPublishers = [.. Afisha.ContentPublishers, null!, null!] },
+            nameof(ContentPackageDeclaration.ContentSources) => Afisha with { ContentSources = [null!, .. Afisha.ContentSources] },
+            _ => Afisha with { CategoryBindings = [null!] },
+        };
+
+        var field = Fields(ContentPackageCompositionRules.Validate([Olx, package])).Should().ContainSingle().Which;
+
+        field.Code.Should().Be("MissingItem");
+        field.Property.Should().Be(collection);
+        field.Message.Should().Contain("declaration 1 (afisha)").And.Contain(collection);
+    }
+
     [Fact]
     public void Validate_ShouldRejectANullInput_AndANullDeclaration()
     {

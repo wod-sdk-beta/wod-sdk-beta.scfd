@@ -33,6 +33,8 @@ internal static class ScfdModelContributions
     /// <param name="declarations">The registered content packages.</param>
     /// <returns>One contribution per binding.</returns>
     public static IEnumerable<IScfdModelContribution> FromBindings(IEnumerable<ContentPackageDeclaration> declarations) =>
-        declarations.SelectMany(declaration => declaration.CategoryBindings).Select(binding => (IScfdModelContribution)Activator.CreateInstance(
-            typeof(ContentSourceCategoryContribution<>).MakeGenericType(binding.ExternalCategoryType), binding.ContentSourceKey)!);
+        // Null lists and entries are skipped: the model is built before the composition rules check the declarations.
+        declarations.SelectMany(declaration => (declaration.CategoryBindings ?? []).OfType<ContentSourceCategoryBinding>())
+            .Select(binding => (IScfdModelContribution)Activator.CreateInstance(
+                typeof(ContentSourceCategoryContribution<>).MakeGenericType(binding.ExternalCategoryType), binding.ContentSourceKey)!);
 }

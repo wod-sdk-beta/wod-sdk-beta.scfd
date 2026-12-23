@@ -30,63 +30,57 @@ public sealed class ContentSourceCategorySyncServiceTests
     };
 
     [Fact]
-    public void Plan_ShouldProposeARowPerRoutedMember_UnderTheAcceptedSourcesStoredId()
+    public async Task SyncAsync_ShouldStoreARowPerRoutedMember_UnderTheAcceptedSourcesStoredId()
     {
         var storedId = Guid.CreateVersion7();
 
-        var plan = Planned(Sync().Plan([Binding()], new Dictionary<ContentSourceKey, ContentSourceEntity> { [Key] = source with { Id = storedId } }));
+        Applied(await Sync().SyncAsync([Binding()], new Dictionary<ContentSourceKey, ContentSourceEntity> { [Key] = source with { Id = storedId } }));
 
-        plan.Inputs.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
+        store.Rows.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
             .Should().BeEquivalentTo([SyncCategoryType.Stalls, SyncCategoryType.Fruit]);
-        plan.Inputs.Should().OnlyContain(row => row.ContentSourceId == storedId && row.ContentSourceKey == Key);
+        store.Rows.Should().OnlyContain(row => row.ContentSourceId == storedId && row.ContentSourceKey == Key);
     }
 
     [Fact]
-    public void Plan_ShouldFailAtTheCategoriesStageWithTheSourceKey_WhenTheBoundSourceIsNotAccepted()
+    public async Task SyncAsync_ShouldFailAtTheCategoriesStageBeforeAnyWrite_WhenOneBoundSourceIsNotAccepted()
     {
-        var failed = Sync().Plan([Binding()], new Dictionary<ContentSourceKey, ContentSourceEntity>());
+        var missing = new ContentSourceKey("missing_website");
 
-        var error = failed.Should().BeOfType<Result<ContentSourceCategorySyncPlan>.Failure>().Subject.Error
-            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(missing)], Accepted());
+
+        var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
-        error.ContentSourceKey.Should().Be(Key);
+        error.ContentSourceKey.Should().Be(missing);
         error.Type.Should().Be(AppErrorType.Conflict);
         error.Cause.Should().NotBeNull();
+        store.Rows.Should().BeEmpty();
     }
 
     [Fact]
-    public void Plan_ShouldPlanNothing_WhenNoBindingIsDeclared()
-    {
-        Planned(Sync().Plan([], new Dictionary<ContentSourceKey, ContentSourceEntity> { [Key] = source })).Inputs.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Plan_ShouldProposeRowsForEveryBinding_WhenTwoSourcesAreBound()
+    public async Task SyncAsync_ShouldStoreRowsForEveryBinding_WhenTwoSourcesAreBound()
     {
         var otherKey = new ContentSourceKey("other_website");
         var sources = Accepted();
         sources[otherKey] = source with { Id = Guid.CreateVersion7(), Key = otherKey };
 
-        var plan = Planned(Sync().Plan([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(otherKey)], sources));
+        Applied(await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(otherKey)], sources));
 
-        plan.Inputs.Select(row => row.ContentSourceKey).Should().Equal(Key, Key, otherKey, otherKey);
+        store.Rows.Select(row => row.ContentSourceKey).Should().Equal(Key, Key, otherKey, otherKey);
     }
 
     [Fact]
-    public void Plan_ShouldKeepTheMemberOrder_WhenTheEnumDeclaresSeveralMembers()
+    public async Task SyncAsync_ShouldKeepTheMemberOrder_WhenTheEnumDeclaresSeveralMembers()
     {
-        var plan = Planned(Sync().Plan([Binding()], Accepted()));
+        Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
-        plan.Inputs.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
+        store.Rows.Cast<ContentSourceCategoryEntity<SyncCategoryType>>().Select(row => row.External)
             .Should().Equal(SyncCategoryType.Stalls, SyncCategoryType.Fruit);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountARowPerMemberAsAdded_WhenTheStoreHoldsNone()
+    public async Task SyncAsync_ShouldCountARowPerMemberAsAdded_WhenTheStoreHoldsNone()
     {
-        var plan = Planned(Sync().Plan([Binding()], Accepted()));
-
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
         outcome.Added.Should().Be(2);
         outcome.Updated.Should().Be(0);
@@ -94,13 +88,12 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
+    public async Task SyncAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
     {
         var stale = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
         store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls), stale]);
-        var plan = Planned(Sync().Plan([Binding()], Accepted()));
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
         outcome.Updated.Should().Be(1);
         outcome.Added.Should().Be(0);
@@ -108,58 +101,50 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldCountNothingAndWriteNothing_WhenEveryMemberIsStoredUnchanged()
+    public async Task SyncAsync_ShouldCountNothingAndWriteNothing_WhenEveryMemberIsStoredUnchanged()
     {
         store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls),
             new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit)]);
-        var plan = Planned(Sync().Plan([Binding()], Accepted()));
 
-        var outcome = Applied(await Sync().ApplyAsync(plan));
+        var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
         (outcome.Added + outcome.Updated).Should().Be(0);
         store.Writes.Should().Be(0);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldFailAtTheCategoriesStageWithTheSourceKey_WhenARowIsRejected()
+    public async Task SyncAsync_ShouldFailAtTheCategoriesStageWithTheRejectedRowsSourceKey_WhenARowIsRejected()
     {
-        var plan = new ContentSourceCategorySyncPlan
-        {
-            Inputs = [new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls) { Route = string.Empty }],
-        };
+        var invalid = new ContentSourceKey("Invalid-key");
+        var sources = Accepted();
+        sources[invalid] = source with { Id = Guid.CreateVersion7(), Key = invalid };
 
-        var failed = await Sync().ApplyAsync(plan);
+        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(invalid)], sources);
 
-        var error = failed.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>().Subject.Error
-            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
-        error.ContentSourceKey.Should().Be(Key);
-        error.Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(0);
+        error.ContentSourceKey.Should().Be(invalid, "the key is the first rejected row's, not the first row's");
+        error.Failures.Cast<IndexedRangeWriteFailureModel>().Select(failure => failure.InputIndex).Should().Equal(2, 3);
         store.Rows.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldWriteNothing_WhenOneOfTwoRowsIsInvalid()
+    public async Task SyncAsync_ShouldWriteNothing_WhenOneOfTwoRowsConflicts()
     {
-        var plan = new ContentSourceCategorySyncPlan
-        {
-            Inputs =
-            [
-                new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls),
-                new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = string.Empty },
-            ],
-        };
+        var elsewhere = source with { Id = Guid.CreateVersion7() };
+        var held = new ContentSourceCategoryEntity<SyncCategoryType>(elsewhere, SyncCategoryType.Fruit);
+        store.Rows.Add(held);
 
-        var failed = await Sync().ApplyAsync(plan);
+        var failed = await Sync().SyncAsync([Binding()], Accepted());
 
-        failed.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>();
-        store.Rows.Should().BeEmpty();
+        Failed(failed).Failures.Should().ContainSingle().Which.Should().BeOfType<IndexedRangeWriteFailureModel>().Which.InputIndex.Should().Be(1);
+        store.Rows.Should().ContainSingle().Which.Should().Be(held);
     }
 
     [Fact]
-    public async Task ApplyAsync_ShouldMakeNoCall_WhenThePlanIsEmpty()
+    public async Task SyncAsync_ShouldMakeNoCall_WhenNoBindingIsDeclared()
     {
-        var outcome = Applied(await Sync().ApplyAsync(new ContentSourceCategorySyncPlan()));
+        var outcome = Applied(await Sync().SyncAsync([], Accepted()));
 
         (outcome.Added + outcome.Updated).Should().Be(0);
         store.Writes.Should().Be(0);
@@ -171,8 +156,9 @@ public sealed class ContentSourceCategorySyncServiceTests
 
     private Dictionary<ContentSourceKey, ContentSourceEntity> Accepted() => new() { [Key] = source };
 
-    private static ContentSourceCategorySyncPlan Planned(Result<ContentSourceCategorySyncPlan> result) =>
-        result.Should().BeOfType<Result<ContentSourceCategorySyncPlan>.Success>().Subject.Value;
+    private static ContentPackageSyncError Failed(Result<ContentSourceCategorySyncOutcome> result) =>
+        result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Failure>().Subject.Error
+            .Should().BeOfType<ContentPackageSyncError>().Subject;
 
     private static ContentSourceCategorySyncOutcome Applied(Result<ContentSourceCategorySyncOutcome> result) =>
         result.Should().BeOfType<Result<ContentSourceCategorySyncOutcome>.Success>().Subject.Value;

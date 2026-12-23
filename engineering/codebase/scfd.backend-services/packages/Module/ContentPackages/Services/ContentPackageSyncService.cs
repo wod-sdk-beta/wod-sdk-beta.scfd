@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -26,8 +27,6 @@ internal sealed class ContentPackageSyncService(
     EligibleContentSources eligible,
     ILogger<ContentPackageSyncService> logger) : IContentPackageSyncService
 {
-    private const string RouteIndex = "ux_content_source_categories_source_route";
-
     /// <inheritdoc />
     public async Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default)
     {
@@ -59,17 +58,16 @@ internal sealed class ContentPackageSyncService(
         // One lock covers the whole sync, so hosts on one database sync one after another.
         await db.Database.AcquireTransactionLocksAsync([AdvisoryLocks.ContentPackageSyncKey], cancellationToken);
 
-        if ((await publishers.ApplyAsync(publisherSpecs, logos, cancellationToken))
+        if ((await publishers.SyncAsync(publisherSpecs, logos, cancellationToken))
             .IsFailure(out var publisherError, out var publisherOutcome))
             return Result<ContentPackageSyncSummary>.Fail(publisherError);
 
-        if ((await sources.ApplyAsync(sourceSpecs, publisherOutcome.StoredIds, cancellationToken))
+        if ((await sources.SyncAsync(sourceSpecs, publisherOutcome.StoredIds, cancellationToken))
             .IsFailure(out var sourceError, out var sourceOutcome))
             return Result<ContentPackageSyncSummary>.Fail(sourceError);
 
-        if (categories.Plan(bindings, sourceOutcome.Accepted).IsFailure(out var bindingError, out var categoryPlan))
-            return Result<ContentPackageSyncSummary>.Fail(bindingError);
-        if ((await categories.ApplyAsync(categoryPlan, cancellationToken)).IsFailure(out var categoryError, out var categoryOutcome))
+        if ((await categories.SyncAsync(bindings, sourceOutcome.Accepted, cancellationToken))
+            .IsFailure(out var categoryError, out var categoryOutcome))
             return Result<ContentPackageSyncSummary>.Fail(categoryError);
 
         var summary = new ContentPackageSyncSummary
@@ -90,11 +88,14 @@ internal sealed class ContentPackageSyncService(
                     ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Settings, hookError, null, null));
         }
 
+        // Checked outside the try: a cancelled start commits nothing and leaves no commit outcome to reconcile.
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             await transaction.CommitAsync(cancellationToken);
         }
-        catch (PostgresException exception) when (exception is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: RouteIndex })
+        catch (PostgresException exception) when (exception is
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PostgresContentSourceCategoryRepository.RouteConstraint })
         {
             // The route check is deferred, so only the commit can find two categories of one source on one route.
             return Result<ContentPackageSyncSummary>.Fail(ContentPackageSyncErrors.CauseFailed(

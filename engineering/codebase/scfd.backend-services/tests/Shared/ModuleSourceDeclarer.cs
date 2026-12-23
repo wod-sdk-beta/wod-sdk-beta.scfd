@@ -94,7 +94,7 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
         var settings = scope.GetRequiredService<IContentSourceSettingsRepository>();
         var registry = scope.GetRequiredService<IRegistrationBroker>();
 
-        // The scheduler lock keeps a declaration from racing a queued run, as the sync's own transaction does.
+        // The scheduler lock keeps a declaration from racing a queued run.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
 
@@ -103,7 +103,7 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
                 $"The content source '{spec.Key.Value}' breaks the declaration rule 'publisher-naming': "
                 + $"No publisher declared in code has the key '{spec.ContentPublisherKey.Value}'."));
 
-        var held = await sources.GetByKeyAsync(spec.Key, cancellationToken);
+        var held = await db.ContentSources.AsNoTracking().SingleOrDefaultAsync(row => row.Key == spec.Key, cancellationToken);
         if (held is not null && (held.PlatformInstanceType != spec.PlatformInstanceType
             || held.Url.AbsoluteUri != spec.Url.AbsoluteUri || held.ContentPublisherId != publisher.Id))
             return Result<ContentSourceModel>.Fail(RegistrationErrors.ContentSourceExists(spec.Key.Value));

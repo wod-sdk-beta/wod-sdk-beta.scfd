@@ -13,7 +13,7 @@ internal interface IContentSourceSyncService
     /// <param name="publisherIds">The stored ids returned for this host's publishers.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>The stored identities and change counts, or the failure that stopped the sync.</returns>
-    Task<Result<ContentSourceSyncOutcome>> ApplyAsync(
+    Task<Result<ContentSourceSyncOutcome>> SyncAsync(
         IReadOnlyList<ContentSourceSpec> specs,
         IReadOnlyDictionary<OrganizationKey, Guid> publisherIds,
         CancellationToken cancellationToken = default);

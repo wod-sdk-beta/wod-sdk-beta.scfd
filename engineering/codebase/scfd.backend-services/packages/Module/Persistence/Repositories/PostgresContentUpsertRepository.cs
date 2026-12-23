@@ -9,10 +9,10 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 
-using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 using WrittenRange = (
     IReadOnlyList<(int InputIndex, UpsertOutcomeModel<Guid> Outcome)> Outcomes,
     IReadOnlyList<RangeWriteFailureModel> Failures);
@@ -41,6 +41,9 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
     /// <summary>Gets the name of the repository's table.</summary>
     protected abstract string TableName { get; }
 
+    /// <summary>Gets the name of the property a repeated key is reported under.</summary>
+    protected abstract string KeyPropertyName { get; }
+
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<Result<UpsertOutcomeModel<Guid>, IndexedRangeWriteFailureModel>>,
         IReadOnlyList<RangeWriteFailureModel>>> UpsertRangeAsync(
@@ -53,7 +56,8 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         RequireNoPendingChanges();
 
         var started = clock.GetTimestamp();
-        var (validIndices, rejections) = ValidateRange(entities, rowValidator, options, cancellationToken);
+        var (validIndices, rejections) = ContentUpsertRangeValidator.Validate(
+            entities, rowValidator, KeyOf, KeyPropertyName, Maps, options, cancellationToken);
         if (rejections.Count > 0 && options.ValidationProcessingMethod == RangeProcessingMethod.Atomic)
             return UpsertRangeResultFactory.Fail<Guid>(entities.Count, rejections);
 
@@ -86,17 +90,10 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         return UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections);
     }
 
-    /// <summary>Validates the complete range before any of it reaches SQL.</summary>
-    /// <param name="entities">The proposed rows in input order.</param>
-    /// <param name="validator">The row validator.</param>
-    /// <param name="options">The range's policies.</param>
-    /// <param name="cancellationToken">Cancels validation.</param>
-    /// <returns>The eligible input indices and the rejections, both in input order.</returns>
-    protected abstract RangeValidation ValidateRange(
-        IReadOnlyList<TEntity> entities,
-        IValidator<TEntity> validator,
-        UpsertRangeOptions options,
-        CancellationToken cancellationToken);
+    /// <summary>Tells whether the host maps a proposed row's type.</summary>
+    /// <param name="row">The proposed row.</param>
+    /// <returns>Whether the row can be written.</returns>
+    protected virtual bool Maps(TEntity row) => true;
 
     /// <summary>Gets the unique key of a proposed row.</summary>
     /// <param name="row">The proposed row.</param>
