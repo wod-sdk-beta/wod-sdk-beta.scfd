@@ -19,6 +19,9 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
     private const string ListingUseCase = PostExtractionConstants.ListingUseCase;
     private const int DayRank = 2;
 
+    /// <summary>Holds the day of the post that is told again; none takes today.</summary>
+    private DateOnly? toldOn;
+
     /// <summary>Gets the occurrences this resolver added, changed and removed.</summary>
     internal OccurrenceChanges Changes { get; } = new();
 
@@ -73,8 +76,7 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         subject.PrimaryDomain ??= Primary(domains);
 
         var said = await ReadStatementsAsync(post, answer, saved, subject.Id, bindings.FirstOrDefault(row => row.SubjectId == subject.Id), ct);
-        var (target, updates, about) = ApplyEvent(post, subject, rows, answer, said);
-        Settle(subject, rows, said with { Current = said.Current with { OccurrenceId = target?.Id } }, about, post.PostId);
+        var (target, updates, bound) = Tell(subject, rows, said);
         Recompute(subject, rows);
         if (target is not null && Changes.IsRemoved(target))
             target = null;
@@ -85,6 +87,9 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
         var left = await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, updates, null,
             confidence, now, ct);
+        foreach (var (postId, runId) in bound.Where(row => row.Key != post.PostId))
+            await PostgresSubjectRepository.RebindAsync(connection, transaction, postId, subject.Id,
+                runId is { } id && !Changes.Removed.Contains(id) ? id : null, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, rows, post.PostId, now, Changes), ct);
         foreach (var subjectId in left)
             await LeaveAsync(post, subjectId, ct);
@@ -155,9 +160,10 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
     }
 
     /// <summary>Applies the post in its role; returns its run, its updates and every run it tells about.</summary>
-    private (OccurrenceEntity? Target, List<string> Updates, List<OccurrenceEntity> About) ApplyEvent(SubjectPost post, SubjectEntity subject,
-        List<OccurrenceEntity> rows, ExtractEventAnswer answer, EventStatements said)
+    private (OccurrenceEntity? Target, List<string> Updates, List<OccurrenceEntity> About) ApplyEvent(SubjectEntity subject,
+        List<OccurrenceEntity> rows, EventStatements said)
     {
+        var (postId, answer) = (said.Current.PostId, said.Current.Answer!);
         var facts = EventFacts(answer);
         var (spans, editionYear) = (said.Current.Spans, said.Current.EditionYear);
         var updates = new List<string>();
@@ -174,27 +180,28 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
                     if (match is null && Closest(outdated, span) is { } corrected)
                     {
                         outdated.Remove(corrected);
-                        MoveDates(match = corrected, span, post.PostId);
+                        MoveDates(match = corrected, span, postId);
                         match.Label = Label(answer.EditionLabel) ?? match.Label;
                     }
                     else if (match is null)
                         rows.Add(match = NewOccurrence(subject, span, said.Current));
                     else if (match.IsPredicted)
-                        Confirm(match, span, said.Current.Place, post.PostId);
-                    else if (CanRestate(match, span, rows, said))
-                        MoveDates(match, span, post.PostId);
+                        Confirm(match, span, said.Current.Place, postId);
+                    else if (CanChange(match, said.Current) && CanRestate(match, span, rows, said))
+                        MoveDates(match, span, postId);
                     about.Add(match);
                 }
                 target = about.FirstOrDefault() ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null);
+                about.RemoveAll(row => !CanChange(row, said.Current));
                 break;
 
             case "update":
                 updates = [.. (answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()).Distinct()];
                 bool isMoving = said.Current.IsMoving;
-                about = isMoving ? MoveRuns(subject, rows, said, post.PostId) : [];
-                target = about.FirstOrDefault() ?? Target(rows, said, post, isStrict: !isMoving);
+                about = isMoving ? MoveRuns(subject, rows, said, postId) : [];
+                target = about.FirstOrDefault() ?? Target(rows, said, isStrict: !isMoving);
                 if (target is null && spans.Count > 0)
-                    rows.Add(target = NewOccurrence(subject, spans[0], said.Current));
+                    rows.Add(target = NewOccurrence(subject, Main(said.Current), said.Current));
                 if (said.Current.Status != OccurrenceStatus.Postponed)
                     about.AddRange(spans.Select(span => Find(rows, span, said.Current, said)).OfType<OccurrenceEntity>());
                 if (target is not null)
@@ -204,16 +211,16 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
                 if (about.Count > 0 || !Changes.Live(rows).Any(row => !row.IsPredicted))
                     foreach (var (update, key) in new[] { ("price", "prices"), ("registration", "registration"), ("deadline", "registration"), ("place", "place") })
                         if (updates.Contains(update))
-                            Overwrite(subject.Facts, facts, key, rows, target, said, post.PostId);
+                            Overwrite(subject.Facts, facts, key, rows, target, said, postId);
                 SubjectJson.FillMissing(subject.Facts, facts);
                 break;
 
             case "report":
-                target = Target(rows, said, post, isStrict: true);
+                target = Target(rows, said, isStrict: true);
                 if (target is null && spans.Count > 0)
                     rows.Add(target = NewOccurrence(subject, spans[0], said.Current));
                 else if (target is { IsPredicted: true })
-                    Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), said.Current.Place, post.PostId);
+                    Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), said.Current.Place, postId);
                 if (target is not null)
                     about.Add(target);
                 SubjectJson.FillMissing(subject.Facts, facts);
@@ -405,15 +412,14 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
     /// <summary>Finds the run an update or report is about, by dates or name, else the nearest to the post's date.</summary>
     /// <param name="rows">The event's occurrences.</param>
     /// <param name="said">What the event's live posts state.</param>
-    /// <param name="post">The post.</param>
     /// <param name="isStrict">Whether a stated date that no run has is a run of its own.</param>
-    private OccurrenceEntity? Target(List<OccurrenceEntity> rows, EventStatements said, SubjectPost post, bool isStrict)
+    private OccurrenceEntity? Target(List<OccurrenceEntity> rows, EventStatements said, bool isStrict)
     {
         bool isReport = said.Current.Role == "report";
         var (spans, editionYear) = (said.Current.Spans, said.Current.EditionYear);
         // A repeat stays with its run: a run other posts added since is no news of this one.
         var held = said.IsRepeat ? Changes.Live(rows).FirstOrDefault(row => row.Id == said.Current.OccurrenceId) : null;
-        if (held is not null || said is { IsRepeat: true, AwaySince: null } && spans.Count == 0)
+        if (held is not null || said.IsRepeat && spans.Count == 0)
             return held;
 
         // A report of the days a run was moved off is about those days, not about the moved run.
@@ -431,7 +437,7 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         if (bound is not null)
             return bound;
 
-        var reference = spans.Count > 0 ? spans[0].Starts : post.PostedOn ?? DateOnly.FromDateTime(post.FirstSeenAt.UtcDateTime);
+        var reference = spans.Count > 0 ? spans[0].Starts : said.Current.ToldOn;
         var real = OfEdition(edition.Where(row => !row.IsPredicted && IsWithinUpdateWindow(row, reference)), editionYear);
 
         if (isReport)
@@ -497,11 +503,10 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         if (SubjectJson.IsSame(previous, value))
             return;
         // Resolved again with the same text, an older update does not undo a later one.
-        if (said.IsRepeat || said is { IsBound: true, Previous: null }
-            && rows.Any(row => Earlier(row, $"facts.{key}").Any(was => SubjectJson.IsSame(was, value))))
+        if (said.IsRepeat)
             return;
 
-        if (target is not null)
+        if (target is not null && !Earlier(target, $"facts.{key}").Any(was => SubjectJson.IsSame(was, previous)))
             SubjectEntityRules.Record(target, Changes, $"facts.{key}", previous, value, postId, now);
         facts[key] = value.DeepClone();
     }

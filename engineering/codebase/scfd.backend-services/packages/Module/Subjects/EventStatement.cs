@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -9,7 +10,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="OccurrenceId">The run the post is bound to, if any.</param>
 /// <param name="Role">The post's role.</param>
 /// <param name="Answer">The post's answer; none when it cannot be read.</param>
-internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Role, ExtractEventAnswer? Answer)
+/// <param name="ToldAt">When the post told this, whenever it was answered.</param>
+/// <param name="Previous">What the post told before it was edited, if it was.</param>
+internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Role, ExtractEventAnswer? Answer, DateTimeOffset ToldAt,
+    EventStatement? Previous)
 {
     /// <summary>Gets the dates the post states.</summary>
     internal IReadOnlyList<EventSpan> Spans { get; } = SubjectResolver.Spans(Answer?.Occurrences);
@@ -30,23 +34,49 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
     /// <summary>Gets the year of the edition the post names, if any.</summary>
     internal int? EditionYear { get; } = SubjectNames.Year(Answer?.EditionLabel);
 
+    /// <summary>Gets the day the post told this.</summary>
+    internal DateOnly ToldOn => DateOnly.FromDateTime(ToldAt.UtcDateTime);
+
+    /// <summary>Gets the statement's place in the order the event's posts told theirs.</summary>
+    internal (DateTimeOffset, bool, Guid) Order => (ToldAt, Role == "update", PostId);
+
+    /// <summary>Gets how early a statement is asked for a value no other holds: last update, then first post.</summary>
+    internal (bool, long) Rank => Role == "update" ? (false, -ToldAt.UtcTicks) : (true, ToldAt.UtcTicks);
+
     /// <summary>Whether the post is an update that gives a run new dates.</summary>
     internal bool IsMoving => HasUpdate(SubjectPostUpdateType.Dates) || Role == "update" && Status == OccurrenceStatus.Postponed;
 
     /// <summary>Whether the post is an update that lists this kind of change.</summary>
     internal bool HasUpdate(SubjectPostUpdateType type) => Role == "update" && Answer?.Relation?.Updates?.Contains(type) == true;
+
+    /// <summary>Whether the post told this after another told its own.</summary>
+    internal bool IsAfter(EventStatement other) => Order.CompareTo(other.Order) > 0;
+
+    /// <summary>Returns when a post told its text: at its edit, else on its post date or when it was first seen.</summary>
+    /// <remarks>Of posts dated the same day, an announcement comes first.</remarks>
+    internal static DateTimeOffset TellingTime(string role, DateTimeOffset firstSeenAt, string? postedAt, DateTimeOffset? editedAt)
+    {
+        var posted = ContentSourcePostDates.Boundary(postedAt, null, end: role != "announcement");
+
+        return editedAt ?? (posted < firstSeenAt ? posted.Value : firstSeenAt);
+    }
+
+    /// <summary>Returns what a post stated before an edit, if there was one.</summary>
+    internal static EventStatement? BeforeEdit(Guid postId, Guid? occurrenceId, SubjectEdit? edit, DateTimeOffset firstSeenAt, string? postedAt) =>
+        edit is null ? null : new(postId, occurrenceId, edit.Role, PostExtractionDefinitions.Parse<ExtractEventAnswer>(edit.Json),
+            TellingTime(edit.Role, firstSeenAt, postedAt, null), null);
 }
 
 /// <summary>Represents the resolving post's statement beside those of the event's other live posts.</summary>
 /// <param name="Current">What the post states now.</param>
-/// <param name="Previous">What its earlier text stated; none for a post new to the event or an unchanged text.</param>
 /// <param name="IsBound">Whether the post was already bound to the event.</param>
 /// <param name="IsRepeat">Whether the event was already resolved with this very answer.</param>
-/// <param name="AwaySince">When the post was merged into another, if that was undone since its last resolution.</param>
-/// <param name="Others">The other live posts' statements, updates first, then the latest bound first.</param>
-internal sealed record EventStatements(EventStatement Current, EventStatement? Previous, bool IsBound, bool IsRepeat,
-    DateTimeOffset? AwaySince, IReadOnlyList<EventStatement> Others)
+/// <param name="Others">The other live posts' statements.</param>
+internal sealed record EventStatements(EventStatement Current, bool IsBound, bool IsRepeat, IReadOnlyList<EventStatement> Others)
 {
+    /// <summary>Whether a post told later was answered first, or this post's text got another answer.</summary>
+    internal bool IsOutOfOrder => !IsRepeat && (IsBound && Current.Previous is null || Others.Any(by => by.Answer is not null && by.IsAfter(Current)));
+
     /// <summary>Gets every live statement, the resolving post's first.</summary>
     internal IEnumerable<EventStatement> All => Others.Prepend(Current);
 }

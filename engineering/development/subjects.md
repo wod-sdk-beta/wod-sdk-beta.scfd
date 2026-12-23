@@ -75,12 +75,14 @@ A host with `MatchModel` set asks one model question for an event post, under th
 - After extraction: a done `extract-event` or `extract-listing` answer queues `subject-resolve` for its post and content
   in the answer's transaction, while the layer is enabled. An answer for text the post no longer has queues nothing.
 - On a content change: the new title or text is tagged, then extracted, then resolved again; the post's binding moves
-  with its content, and the old content's relation to another subject drops. A post that turned from an event into a
-  listing, or back, leaves its old subject once the new answer has resolved.
-- On done tags that name neither an event nor a listing: no extraction follows, so the post leaves its event at once. A
-  post whose new text has no done tags yet, or whose tags failed, keeps its relation until they are done.
+  with its content, and the old content's relation to another subject drops. A post that turned from a listing into an
+  event leaves its listing once the new answer has resolved.
+- On done tags that name no event: the post leaves its event and closes its open event flag at once, whether anyone wants
+  its new type or not, and asks no match model. Tags that name no listing either take it off its listing the same way, its
+  offer included. A post whose new text has no done tags yet, or whose tags failed, keeps its relation until they are done.
 - On an unmerge: both posts are resolved again, so a post given back states its runs again.
-- On enabling the layer over stored answers: `subjects backfill` queues every answered post with no relation or flag.
+- On enabling the layer over stored answers: `subjects backfill` queues every answered post with no relation or flag,
+  unless its done tags rule the answer out.
 - On a re-run (`ai-operations.md`): a re-run's done extraction queues resolution carrying the run, so
   `processing status` follows it until the post is resolved again.
 
@@ -101,7 +103,13 @@ A host with `MatchModel` set asks one model question for an event post, under th
   date, whose stated date no run has makes a run of its own. A post that names an edition year only ever touches a run of
   that year; with none known it attaches to the event alone. A run is of the year its label names, else of every year from
   its start to its end: `2026` and `2027` both name a run from 25 December to 5 January.
-- **A run that already passed** is history: only a post that states that very run by its dates changes it. An update or a
+- **Order**: an event shows what its live posts told in the order they told it, whatever order their answers came in. A
+  post tells its text at its edit, else on the date its source gives it, never later than SCFD first saw it; of posts of
+  one day an announcement comes first. When an answer comes for a post older than one already resolved, or a re-run
+  replaces one, the event's posts are all told again in that order. So an update reaches the runs announced before it, and
+  never one announced after it.
+- **A run that already passed** is history: only a post that states that very run by its dates, or the dates it was moved
+  off, changes it. A post told after such a run passed gets a run of its own on a date that run once had. An update or a
   cancellation that names no date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`;
   with none ahead it changes nothing. One exception: a postponement that names a new date, with no run ahead, moves the
   nearest passed run that was not held or cancelled.
@@ -119,12 +127,13 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - a place or status that no live post states any more falls back to what another post states, else the place is empty
     and the status `scheduled`
   - a `place` update that names no venue leaves the event's place alone; the parts another one leaves out stay
-  - a post given back by an unmerge regains what its runs lost while it was away, unless a later update changed it
+  - a post given back by an unmerge is told again in its place of the order, so a later update still holds
   - each change keeps the prior dates, place or status in `history` with its post
 - **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
-  relation is no news. A repeat of the date an update moved a run away from attaches to the moved run.
-- **Leaving an event**: a post that now names another event, or became a listing, takes along the runs only it stated. The
-  worker does the same once a day for posts merged or purged since. A post that corrects the city stays with its event
+  relation is no news. A repeat of the date an update moved a run away from attaches to the moved run, also once it passed.
+- **Leaving an event**: a post that now names another event, or is no event any more, takes along the runs only it stated.
+  The worker does the same once a day for each event not settled since a post of it was merged or purged, however long
+  ago that was. A post that corrects the city stays with its event
   while no other post tells about it.
 - **Cadence**: from two or more stated starts — ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, else
   irregular — with a confidence; one `predicted` occurrence follows the last real one, on or after today: when the next
@@ -213,7 +222,7 @@ dotnet Scfd.Api.dll subjects calendar --from 2026-01-01 --to 2026-12-31 --domain
 dotnet Scfd.Api.dll subjects report
 ```
 
-- `resolve` prints the outcome per answer: `created`, `bound`, `left` (the tags name neither type) or `unsure`, the subject, occurrence, role, updates,
+- `resolve` prints the outcome per answer: `created`, `bound`, `left` (the tags name its type no more) or `unsure`, the subject, occurrence, role, updates,
   confidence and, when unsure, the reason (`weak-match`, `ambiguous`, `no-name`). A dry run rolls every write back.
 - `show` prints the subject, its occurrences by year (history included) and each relation's post id, role, source and,
   for a listing, its offer; a merged id reads as the subject it was merged into.
@@ -233,8 +242,12 @@ dotnet Scfd.Api.dll subjects report
 
 ## Not yet
 
-- A re-run keeps no earlier answer of an unchanged text. When another live post still states the old place, status or
-  overlapping dates, a corrected answer changes the run only once the post's text changes.
+- An answer that comes after the run it changes has passed leaves that run as it is, unless it states its dates.
+- Stated days that overlap count as one run. Once the run on them has passed, longer days of another post that still go
+  on get no run of their own (`SubjectOrderTests` with days passing, seeds 1437, 1788, 2590 and 2881).
+- An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.
+- A post tagged `event` in a domain nobody wants keeps the run or the listing its old text stated: no new answer comes.
+- Tags that name neither type and were done while the layer was off take no post off its subject until they are done again.
 - A corrected `announcement` changes the event's dates, place and status; its prices and registration only fill gaps.
 - Per-subscription routing of subject events, and a subscription choosing posts, subjects or both, wait for the selector
   (S09); the change feed is the pool's.

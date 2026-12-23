@@ -7,13 +7,15 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents a post as resolution reads it: location, content hash, times, title link, author key.</summary>
+/// <remarks><c>PostedAt</c> is the source's own date; <c>Edit</c> is set when the text replaced an answered one.</remarks>
 internal sealed record SubjectPost(
     Guid PostId,
     byte[] ContentHash,
     bool IsCurrent,
     DateTimeOffset FirstSeenAt,
     DateTimeOffset LastUpdatedAt,
-    DateOnly? PostedOn,
+    string? PostedAt,
+    SubjectEdit? Edit,
     Guid? ContentSourceId,
     string? ContentSource,
     string? ExternalKey,
@@ -23,9 +25,12 @@ internal sealed record SubjectPost(
 /// <summary>Represents one done extraction answer resolution reads.</summary>
 internal sealed record SubjectAnswer(string UseCase, string Role, string Json, DateTimeOffset UpdatedAt);
 
+/// <summary>Represents the edit that brought a post's text, with the event answer of the text before it.</summary>
+internal sealed record SubjectEdit(DateTimeOffset At, string Role, string Json);
+
 /// <summary>Represents a post's existing binding for one use case.</summary>
-/// <remarks><c>AwaySince</c> is when the post was merged away, if that merge was undone after the last binding.</remarks>
-internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[] ContentHash, DateTimeOffset UpdatedAt, DateTimeOffset? AwaySince);
+/// <remarks><c>WasAway</c> tells that a merge took the post away since it was bound, and was undone.</remarks>
+internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[] ContentHash, DateTimeOffset UpdatedAt, bool WasAway);
 
 /// <summary>Represents one run an answer states: its first and last day, precision and certainty.</summary>
 internal sealed record EventSpan(DateOnly Starts, DateOnly? Ends, string Precision, string Certainty)

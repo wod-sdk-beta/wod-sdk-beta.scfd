@@ -41,10 +41,11 @@ internal sealed partial class SubjectBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var outcome = await ResolveAsync(connection, transaction, postId, null, cancellationToken, advice);
-        if (outcome is Result<SubjectResolveModel>.Success && !dryRun)
-            await transaction.CommitAsync(cancellationToken);
-        else
+        // A refused resolution may still have closed a flag.
+        if (dryRun)
             await transaction.RollbackAsync(cancellationToken);
+        else
+            await transaction.CommitAsync(cancellationToken);
 
         return outcome is Result<SubjectResolveModel>.Success { Value: var resolved } ? Result<SubjectResolveModel>.Ok(resolved with { IsDryRun = dryRun })
             : outcome;
@@ -191,7 +192,7 @@ internal sealed partial class SubjectBroker(
             into.Facts["priceSpread"] = SubjectResolver.Spread(
                 await PostgresSubjectRepository.ReadOffersAsync(connection, transaction, into.Id, cancellationToken));
         else
-            resolver.Recompute(into, intoRows);
+            await resolver.SettleAsync(into, intoRows, null, cancellationToken);
         from.MergedInto = into.Id;
 
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).DistinctBy(row => row.Id),
@@ -302,14 +303,13 @@ internal sealed partial class SubjectBroker(
             var resolver = new SubjectResolver(connection, transaction, options, now);
             await resolver.SettleAsync(subject, rows, null, ct);
             var events = SubjectEventLog.Diff(before, subject, rows, null, now, resolver.Changes);
-            if (events.Count == 0)
-                continue;
 
+            // Saved even when nothing changed: that marks the event as settled.
             await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, resolver.Changes, now, ct);
             await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
             await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
             await transaction.CommitAsync(ct);
-            changed++;
+            changed += events.Count > 0 ? 1 : 0;
         }
 
         return changed;
@@ -331,20 +331,18 @@ internal sealed partial class SubjectBroker(
         var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
         var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, time.GetUtcNow());
         var outcomes = new List<SubjectResolveOutcome>();
-        if (tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) is null)
-        {
-            foreach (var subjectId in await resolver.LeaveAsync(post, ct))
-                outcomes.Add(new SubjectResolveOutcome { UseCase = PostExtractionConstants.EventUseCase, Outcome = "left", SubjectId = subjectId });
-
-            return outcomes.Count > 0 ? Result<SubjectResolveModel>.Ok(new SubjectResolveModel { PostId = postId, Outcomes = outcomes })
-                : Result<SubjectResolveModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
-        }
+        var ruledOut = tags is null ? [] : PostExtractionConstants.RuledOutBy(tags.SubjectType);
+        foreach (string useCase in ruledOut)
+            foreach (var subjectId in await resolver.LeaveAsync(post, useCase, ct))
+                outcomes.Add(new SubjectResolveOutcome { UseCase = useCase, Outcome = "left", SubjectId = subjectId });
 
         var answers = await PostgresSubjectRepository.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
+        answers.RemoveAll(answer => ruledOut.Contains(answer.UseCase));
 
-        if (answers.Count == 0)
-            return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict(
-                "Extract the post first: its current title and text have no done extraction answer."));
+        if (answers.Count == 0 && outcomes.Count == 0)
+            return Result<SubjectResolveModel>.Fail(tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) is null
+                ? AppErrorFactory.Validation("The post's tags name neither an event nor a listing.")
+                : AppErrorFactory.Conflict("Extract the post first: its current title and text have no done extraction answer."));
 
         foreach (var answer in answers)
             outcomes.Add(await resolver.ResolveAsync(post, answer, tags?.Domains ?? [], advice, ct));

@@ -15,6 +15,7 @@ using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -294,6 +295,35 @@ public sealed class PostTagsQueueTests
         (await host.ScalarAsync<string>("SELECT status || ':' || model FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("done:anthropic/m3");
         host.Caller.Requests.Should().HaveCount(15, "one more answer from each of the two");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Process_ShouldWaitUnpaid_WhenTheGuardLeavesOnlyARouteTheTextMayNotAsk()
+    {
+        await using var host = await TagsHost.StartAsync(configure: services =>
+        {
+            services.Configure<PostTagsOptions>(options => (options.Models, options.MaxInvalidAnswers) = (["anthropic/m1", "anthropic/m2"], 3));
+            services.Configure<ProcessingBudgetOptions>(options => (options.LimitUsd, options.SoftShare) = (0.1m, 0.5m));
+        });
+        await PriceAsync(host, 2);
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = request => request.Model.Model == "m1" ? ScriptedAiModelCaller.Error(AiErrorKind.Unavailable)
+            : ScriptedAiModelCaller.Answer("{}", inputTokens: 20_000, outputTokens: 0);
+        await PassDaysAsync(host, 3);
+        host.Caller.Requests.CountBy(request => request.Model.Model).Should().BeEquivalentTo(new Dictionary<string, int> { ["m1"] = 3, ["m2"] = 3 });
+
+        await PassDaysAsync(host, 2);
+
+        host.Caller.Requests.Should().HaveCount(6, "past half the limit only the last route is asked, and this text used up its answers");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("5:budgetExhausted:free:due");
+
+        host.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 5, 0, TimeSpan.Zero));
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer());
+        await PassDaysAsync(host, 1);
+
+        (await host.ScalarAsync<string>("SELECT status || ':' || model FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
+            .Should().Be("done:anthropic/m1", "the next window has spent nothing");
         (await RowAsync(host, saved.Post.Id)).Should().Be("none");
     }
 

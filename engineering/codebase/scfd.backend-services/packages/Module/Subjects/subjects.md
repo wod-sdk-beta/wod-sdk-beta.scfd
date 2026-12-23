@@ -38,14 +38,15 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
-  moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag, unless their done tags name neither type. The worker re-checks the post
+  moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag, unless their done tags rule the answer out. The worker re-checks the post
   and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
   on; it claims and settles rows through the shared queue (`PostgresPostWorkRepository`, `../Tagging/tagging.md` § Claim and
   settle), so a row re-queued or re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its
   row, a failure sets the retry time and error, and the lease is released. A post whose text went back to one with a done
   extraction queues its resolution from the post write (`ModulePostBroker.QueueFollowUpAsync`).
-  - done tags that name neither type queue a bound post (`ModulePostBroker.QueueLeaveAsync`), and the resolution takes it off
-    its event (`SubjectResolver.LeaveAsync`)
+  - done tags rule use cases out (`PostExtractionConstants.RuledOutBy`): a post with a relation or open flag of one is
+    queued (`ModulePostBroker.QueueLeaveAsync`), and its resolution drops both, settles the subject
+    (`SubjectResolver.LeaveAsync`) and skips the stored answer, before any match advice is asked
   - an unmerge queues both posts; it and a leaving post re-arm the row even for the content a worker holds (`force`)
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
   `Неделя моды в Ташкенте` and `Tashkent Fashion Week` share `fashion tashkent week`.
@@ -69,30 +70,31 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 - What live posts state (`SubjectResolver.Statements.cs`): `ReadStatementsAsync` reads each live post's answer for the
   content its relation holds, and `Settle` checks every run after the post was applied. The rules are in
   `engineering/development/subjects.md` § How a post binds.
-  - the resolving post's earlier text comes from the answer for its relation's `content_hash`; `IsNews` compares the two,
-    so a changed statement overrules other posts and a repeated one does not
+  - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before an edit (`Previous`: the last
+    text answered before the revision that brought this one); `IsNews` compares the two, so a changed statement overrules
+    other posts and a repeated one does not
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
-  - an update has no earlier text on its first resolution or a re-run; its value is new unless the run's `history` shows
-    the run already lost it (`Earlier`)
+  - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first, or
+    the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order` and each on
+    its own day, and `Adopt` gives the stored runs what came out: ids stay, a run's `history` gains only what changes now,
+    and a run that has passed changes only by a post that states it. A date the run showed only for want of the late answer
+    is marked `isRetold` there, so no later post takes it for a move
   - `Find` is `Match`, plus the run a live update that moves dates (`IsMoving`) took off the stated days, so a repeat of the old
     date adds no run
   - `CanChange` guards a run that passed; `MoveRuns` holds the one exception, a postponement with no run ahead
-  - `AwaySince` is when a since undone merge took the post away; `HasLost` reads from a run's `history` what it lost since, so
-    a post given back regains it though its answer is a repeat
+  - a post given back by an undone merge (`WasAway`) is no repeat: it is told anew, in its place
   - `TrySettleDates` keeps, moves or withdraws a run ahead, never onto dates another run is on, and onto a stated date before an
     estimated one; `SettleStatus` and `SettlePlace` do the same per value, the
     place part by part
-  - known limit: an update's estimated date gets a run only while the event has no run it could be about. Merged away and given
-    back later, such a post attaches to the nearest run instead, so here the order of the changes still shows.
-    A re-run of an unchanged text keeps no earlier answer to compare with, so a `place` update extracted again may put its place back
-    into the event's facts, and the runs, over another post's
 - Rebinding (`BindAsync`) drops the post's other relations of the same use case, and those of a use case that has no done
-  answer for the current content, and returns their subjects; `LeaveAsync` settles each event among them.
+  answer for the current content, and returns their subjects; `LeaveAsync` settles each: an event's runs, a listing's
+  `priceSpread`.
 - Cadence (`SubjectCadence`): from two or more distinct stated starts, else `unknown`; one `predicted` occurrence while
   the cadence's confidence reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once
   that date has passed, and none once both have passed. A real run replaces it. Resolution and merge recompute it, and
-  the worker re-checks stored predictions, and events with a merged or purged post, once a UTC day
-  (`SubjectBroker.RollPredictionsAsync`), each in its own transaction under its container's lock.
+  the worker re-checks stored predictions, and events with a post merged or purged since they were saved last, once a UTC
+  day (`SubjectBroker.RollPredictionsAsync`), each in its own transaction under its container's lock. Whatever saves an
+  event settles it first, so its `updated_at` says from when it holds; the pass saves it also when nothing changed.
   - the median gap picks the period: ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, each within its
     configured tolerance; anything else is `irregular`
   - confidence is the mean fit of every gap to the period (1 on the period, 0 at the tolerance's edge), scaled by the
@@ -114,7 +116,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   author's latest price per currency and period, latest by the relation's last update.
 - Unsure (#9): a best candidate under `MinMatchConfidence`, or two within `AmbiguityMargin`, binds nothing and upserts a
   `scfd.subject_flags` row (`match`, `weak-match` or `ambiguous`, the candidate and its confidence); a name with no
-  key flags `name` / `no-name`. A later binding of the post closes its flags.
+  key flags `name` / `no-name`. A later binding of the post, or tags that rule the use case out, closes its flags.
 - Corrections: `merge` folds one subject into another of the same type (relations, occurrences of the same edition,
   aliases, facts, keep-apart pairs) and marks it `merged_into`; `split` records a keep-apart pair, which a merge then
   refuses, and resolution never binds a post to a subject kept apart from the one it is already bound to. An occurrence

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -23,6 +22,15 @@ internal static class PostgresSubjectRepository
         "o.id,o.subject_id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text,o.history::text,"
         + "o.created_at,o.updated_at";
 
+    /// <summary>Joins as <c>edit</c> when a text replaced one with an event answer, and that answer.</summary>
+    private static string EditJoin(string postId, string contentHash) => $"""
+        LEFT JOIN LATERAL (SELECT v.at,a.role,a.answer::text AS answer FROM scfd.post_revisions v
+            JOIN scfd.post_extractions a ON a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
+                AND a.content_hash<>v.content_hash AND a.created_at<=v.at
+            WHERE v.post_id={postId} AND v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text']
+            ORDER BY v.at DESC,a.created_at DESC LIMIT 1) edit ON true
+        """;
+
     /// <summary>Serializes resolution and operator changes within a container.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
         connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
@@ -35,12 +43,13 @@ internal static class PostgresSubjectRepository
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
                 p.last_updated_at,p.base->'postedAt'->>'value',l.content_source_id,s.name,l.external_key,l.url,
                 COALESCE(NULLIF(btrim(p.base->'author'->>'url'),''),NULLIF(btrim(p.base->'author'->>'handle'),''),
-                    NULLIF(btrim(p.base->'author'->>'name'),''))
+                    NULLIF(btrim(p.base->'author'->>'name'),'')),edit.at,edit.role,edit.answer
             FROM scfd.posts p
             LEFT JOIN LATERAL (SELECT l.content_source_id,l.external_key,l.url FROM scfd.post_links l WHERE l.post_id=p.id
                 ORDER BY COALESCE(l.id::text=COALESCE(p.field_prov->>'title',p.field_prov->>'text'),false) DESC,l.retired_at IS NULL DESC,l.first_seen_at,l.id
                 LIMIT 1) l ON true
             LEFT JOIN scfd.content_sources s ON s.id=l.content_source_id
+            {EditJoin("p.id", PostTagsContent.SqlHash("p.base"))}
             WHERE p.id=@post
             """, ("post", postId));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -51,8 +60,8 @@ internal static class PostgresSubjectRepository
         Guid? source = reader.IsDBNull(5) ? null : reader.GetGuid(5);
         string? author = reader.IsDBNull(9) ? null : reader.GetString(9);
         return new SubjectPost(postId, reader.GetFieldValue<byte[]>(1), reader.GetBoolean(0),
-            reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3), PostedOn(reader.IsDBNull(4) ? null : reader.GetString(4)),
-            source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
+            reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4),
+            ReadEdit(reader, 10), source, reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
             reader.IsDBNull(8) ? null : reader.GetString(8), source is { } id && author is not null ? AuthorKey(id, author) : null);
     }
 
@@ -83,18 +92,18 @@ internal static class PostgresSubjectRepository
         var bindings = new List<SubjectBinding>();
         await using var command = connection.Command(transaction, """
             SELECT r.subject_id,r.occurrence_id,r.content_hash,r.updated_at,
-                (SELECT min(m.created_at) FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)
+                EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)
             FROM scfd.subject_relations r WHERE r.post_id=@post AND r.use_case=@useCase ORDER BY r.created_at,r.subject_id
             """, ("post", postId), ("useCase", useCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             bindings.Add(new(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetFieldValue<byte[]>(2),
-                reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4)));
+                reader.GetFieldValue<DateTimeOffset>(3), reader.GetBoolean(4)));
 
         return bindings;
     }
 
-    /// <summary>Reads what an event's live posts state, updates first, then the latest bound first.</summary>
+    /// <summary>Reads what an event's live posts state.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The caller's transaction.</param>
     /// <param name="subjectId">The event.</param>
@@ -104,20 +113,32 @@ internal static class PostgresSubjectRepository
         Guid? exceptPostId, CancellationToken ct)
     {
         var statements = new List<EventStatement>();
-        await using var command = connection.Command(transaction, """
-            SELECT r.post_id,r.occurrence_id,COALESCE(x.role,r.role_type),x.answer::text FROM scfd.subject_relations r
+        await using var command = connection.Command(transaction, $"""
+            SELECT r.post_id,r.occurrence_id,COALESCE(x.role,r.role_type),x.answer::text,p.first_seen_at,p.base->'postedAt'->>'value',
+                edit.at,edit.role,edit.answer
+            FROM scfd.subject_relations r
             JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL
             LEFT JOIN scfd.post_extractions x ON x.post_id=r.post_id AND x.content_hash=r.content_hash AND x.use_case=r.use_case AND x.status='done'
+            {EditJoin("r.post_id", "r.content_hash")}
             WHERE r.subject_id=@subject AND r.post_id IS DISTINCT FROM CAST(@except AS uuid)
-            ORDER BY COALESCE(x.role,r.role_type)='update' DESC,r.created_at DESC,r.post_id
+            ORDER BY r.created_at,r.post_id
             """, ("subject", subjectId), ("except", exceptPostId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            statements.Add(new(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetString(2),
-                reader.IsDBNull(3) ? null : PostExtractionDefinitions.Parse<ExtractEventAnswer>(reader.GetString(3))));
+        {
+            var (postId, role, edit) = (reader.GetGuid(0), reader.GetString(2), ReadEdit(reader, 6));
+            var (firstSeenAt, postedAt) = (reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetString(5));
+            statements.Add(new(postId, reader.IsDBNull(1) ? null : reader.GetGuid(1), role,
+                reader.IsDBNull(3) ? null : PostExtractionDefinitions.Parse<ExtractEventAnswer>(reader.GetString(3)),
+                EventStatement.TellingTime(role, firstSeenAt, postedAt, edit?.At), EventStatement.BeforeEdit(postId, null, edit, firstSeenAt, postedAt)));
+        }
 
         return statements;
     }
+
+    /// <summary>Reads the columns of <see cref="EditJoin"/>; none for a post's first answered text.</summary>
+    private static SubjectEdit? ReadEdit(NpgsqlDataReader reader, int start) => reader.IsDBNull(start) ? null
+        : new(reader.GetFieldValue<DateTimeOffset>(start), reader.GetString(start + 1), reader.GetString(start + 2));
 
     /// <summary>Reads the subjects kept apart from any of <paramref name="subjectIds"/>.</summary>
     internal static async Task<HashSet<Guid>> ReadKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
@@ -190,17 +211,19 @@ internal static class PostgresSubjectRepository
             UPDATE scfd.subjects SET merged_into=@into,updated_at=@now WHERE merged_into=@from
             """, ct, ("from", fromId), ("into", intoId), ("now", now));
 
-    /// <summary>Reads open events with a passed prediction, or a run ahead and a post since merged or purged.</summary>
+    /// <summary>Reads open events with a passed prediction, or not settled since a post of theirs went.</summary>
+    /// <remarks>Every settlement saves the event; the five minutes cover one that ran while the post went.</remarks>
     internal static async Task<List<Guid>> ReadStaleEventsAsync(NpgsqlDataSource dataSource, DateOnly today, CancellationToken ct)
     {
         var stale = new List<Guid>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
-            SELECT DISTINCT o.subject_id FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
-            WHERE e.merged_into IS NULL AND e.subject_type=@type AND (o.is_predicted AND o.starts<@today
-                OR NOT o.is_predicted AND COALESCE(o.ends,o.starts+366)>=@today AND EXISTS(SELECT 1 FROM scfd.subject_relations r
-                    JOIN scfd.posts p ON p.id=r.post_id WHERE r.subject_id=e.id AND (p.merged_into IS NOT NULL OR p.purged_at IS NOT NULL)))
-            ORDER BY o.subject_id
+            SELECT e.id FROM scfd.subjects e WHERE e.merged_into IS NULL AND e.subject_type=@type
+              AND (EXISTS(SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted AND o.starts<@today)
+                OR EXISTS(SELECT 1 FROM scfd.subject_relations r JOIN scfd.posts p ON p.id=r.post_id
+                    WHERE r.subject_id=e.id AND (p.merged_into IS NOT NULL OR p.purged_at IS NOT NULL)
+                      AND GREATEST(p.last_updated_at,p.purged_at)>=e.updated_at-interval '5 minutes'))
+            ORDER BY e.id
             """, ("today", today), ("type", SubjectConstants.EventType));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -399,14 +422,24 @@ internal static class PostgresSubjectRepository
         return left;
     }
 
-    /// <summary>Drops a post's bindings of one use case.</summary>
+    /// <summary>Points a bound post at the run it is about now; its binding is as old as before.</summary>
+    internal static Task<int> RebindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, Guid subjectId, Guid? occurrenceId,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.subject_relations SET occurrence_id=CAST(@occurrence AS uuid)
+            WHERE post_id=@post AND subject_id=@subject AND occurrence_id IS DISTINCT FROM CAST(@occurrence AS uuid)
+            """, ct, ("post", postId), ("subject", subjectId), ("occurrence", occurrenceId));
+
+    /// <summary>Drops a post's bindings of one use case and closes its open flags.</summary>
     /// <returns>The subjects whose binding was dropped.</returns>
     internal static async Task<List<Guid>> UnbindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string useCase,
-        CancellationToken ct)
+        DateTimeOffset now, CancellationToken ct)
     {
         var left = new List<Guid>();
-        await using var command = connection.Command(transaction,
-            "DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase RETURNING subject_id", ("post", postId), ("useCase", useCase));
+        await using var command = connection.Command(transaction, """
+            DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase RETURNING subject_id;
+            UPDATE scfd.subject_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
+            """, ("post", postId), ("useCase", useCase), ("now", now));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             left.Add(reader.GetGuid(0));
@@ -414,13 +447,15 @@ internal static class PostgresSubjectRepository
         return left;
     }
 
-    /// <summary>Whether a post is bound to an event, or has a resolution waiting or running that may bind it.</summary>
+    /// <summary>Whether a post has a binding or open flag of some use cases, or a resolution that may make one.</summary>
     /// <remarks>One statement: a worker's binding is committed before its queue row goes, so one of the two shows.</remarks>
-    internal static async Task<bool> IsBoundOrQueuedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct) =>
+    internal static async Task<bool> IsBoundOrQueuedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string[] useCases,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
-            SELECT 1 WHERE EXISTS(SELECT 1 FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase)
+            SELECT 1 WHERE EXISTS(SELECT 1 FROM scfd.subject_relations WHERE post_id=@post AND use_case=ANY(@useCases))
+                OR EXISTS(SELECT 1 FROM scfd.subject_flags WHERE post_id=@post AND use_case=ANY(@useCases) AND resolved_at IS NULL)
                 OR EXISTS(SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind)
-            """, ct, ("post", postId), ("useCase", PostExtractionConstants.EventUseCase), ("kind", SubjectConstants.WorkKind)) is not null;
+            """, ct, ("post", postId), ("useCases", useCases), ("kind", SubjectConstants.WorkKind)) is not null;
 
     /// <summary>Records an unsure resolution for review; the post's existing bindings stay.</summary>
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,
@@ -470,7 +505,7 @@ internal static class PostgresSubjectRepository
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_relations r WHERE r.post_id=p.id AND r.content_hash=x.content_hash AND r.use_case=x.use_case)
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_flags f WHERE f.post_id=p.id AND f.content_hash=x.content_hash AND f.use_case=x.use_case)
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=x.content_hash AND t.status='done'
-                      AND t.subject_type NOT IN ('event','listing'))
+                      AND t.subject_type<>'event' AND x.use_case<>'extract-' || t.subject_type)
                 GROUP BY p.id,{hash}
                 ORDER BY answered DESC,p.id LIMIT @limit)
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
@@ -586,12 +621,4 @@ internal static class PostgresSubjectRepository
         MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13), CreatedAt = reader.GetFieldValue<DateTimeOffset>(14),
         UpdatedAt = reader.GetFieldValue<DateTimeOffset>(15),
     };
-
-    private static DateOnly? PostedOn(string? value)
-    {
-        if (value is not { Length: >= 10 })
-            return null;
-
-        return DateOnly.TryParseExact(value[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
-    }
 }

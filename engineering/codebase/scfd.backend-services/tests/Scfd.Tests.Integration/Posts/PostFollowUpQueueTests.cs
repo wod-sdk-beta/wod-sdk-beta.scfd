@@ -175,7 +175,61 @@ public sealed class PostFollowUpQueueTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldTakeThePostOffItsEvent_WhenTheSameTextIsNoEventAnyMore()
+    public async Task TextChanged_ShouldTakeThePostOffItsEvent_WhenItBecameAListingNobodyWants()
+    {
+        await using var host = await StartEventsAsync();
+        var post = await BoundAsync(host);
+        await RewriteAsync(host, "Flat", Plain);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])));
+
+        await DrainAsync(host);
+
+        (await EventAsync(host, post)).Should().Be("free:none");
+        (await QueueAsync(host)).Should().Be("none");
+        host.Caller.Requests.Should().HaveCount(3, "nobody asks for the listing's answer");
+    }
+
+    [Fact]
+    public async Task TextChanged_ShouldTakeThePostOffItsListing_WhenTheNewTagsNameNeitherEventNorListing()
+    {
+        await using var host = await StartAsync();
+        var post = await SaveAsync(host, Plain, 500m);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])),
+            ScriptedAiModelCaller.Answer(SubjectsHost.Listing(500m)), ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "none")));
+        await DrainAsync(host);
+        (await OfferAsync(host, post)).Should().StartWith("500");
+
+        await SaveAsync(host, Closed, 500m);
+        await DrainAsync(host);
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations")).Should().Be(0);
+        (await host.ScalarAsync<string>("SELECT facts->>'priceSpread' FROM scfd.subjects")).Should().Be("[]");
+        (await QueueAsync(host)).Should().Be("none");
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("listing")]
+    public async Task TextChanged_ShouldCloseTheFlagOfThePost_WhenTheNewTagsNameNoEvent(string subjectType)
+    {
+        await using var host = await StartEventsAsync();
+        var saved = await host.SaveAsync("fw", "Fashion week", Week);
+        await host.ExtractAsync(saved.Post.Id, "extract-event", SubjectsHost.Event(" "), "style-fashion");
+        (await host.Subjects().ResolveAsync(saved.Post.Id)).ValueOrThrow().Outcomes.Single().Reason.Should().Be("no-name");
+        await host.ExecuteAsync("DELETE FROM scfd.post_work");
+        await RewriteAsync(host, "Gallery", Closed);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: subjectType)));
+
+        await DrainAsync(host);
+
+        (await host.Subjects().ReportAsync()).ValueOrThrow().Flags.Should().BeEmpty();
+        (await QueueAsync(host)).Should().Be("none");
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("listing")]
+    public async Task Rerun_ShouldTakeThePostOffItsEvent_WhenTheSameTextIsNoEventAnyMore(string subjectType)
     {
         await using var host = await StartEventsAsync();
         var post = await BoundAsync(host);
@@ -187,7 +241,7 @@ public sealed class PostFollowUpQueueTests
         {
             PostIds = [post], UseCases = [PostTagsConstants.UseCase],
         })).ValueOrThrow();
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "none")));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: subjectType)));
 
         await DrainAsync(host);
 

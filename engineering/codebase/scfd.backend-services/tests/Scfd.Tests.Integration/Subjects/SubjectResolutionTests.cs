@@ -220,6 +220,27 @@ public sealed class SubjectResolutionTests
     }
 
     [Theory]
+    [InlineData("none")]
+    [InlineData("listing")]
+    public async Task Advice_ShouldNotBeAsked_WhenTheTagsNameNoEvent(string subjectType)
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"));
+        var post = await host.PostAsync("recap", "Recap of the evening.");
+        await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
+            status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
+        (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(1);
+        await host.ExecuteAsync("UPDATE scfd.post_tags SET subject_type=@type WHERE post_id=@post", ("type", subjectType), ("post", post));
+
+        (await host.Subjects().ProcessDueAsync()).Should().Be(1);
+
+        advisor.Seen.Should().BeEmpty("the post is no event any more, whatever its stored answer says");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", post))).Should().Be(0);
+        (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(0, "its tags rule the answer out");
+    }
+
+    [Theory]
     [InlineData(BudgetStatus.Open, 1)]
     [InlineData(BudgetStatus.Hard, 0)]
     public async Task Advice_ShouldStopAtTheHardSpendLimit(BudgetStatus status, int calls)

@@ -10,6 +10,7 @@ using Scfd.Tests.Integration.Tagging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
@@ -20,8 +21,17 @@ public sealed class SubjectOrderTests
 {
     private const string Fair = "Navoi Book Fair";
 
-    /// <summary>Holds the orders to run: each kind of broken rule the resolver had, a few times.</summary>
+    /// <summary>Holds the orders to run with no day passing.</summary>
     private static readonly int[] Seeds = [33, 70, 96, 106, 137, 209, 304, 368, 545, 557];
+
+    /// <summary>Holds the orders to run with days passing, answers that come late and posts that become listings.</summary>
+    private static readonly int[] TimedSeeds = [13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307];
+
+    /// <summary>Holds the sets of posts to answer in the order they were posted and in another.</summary>
+    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19];
+
+    /// <summary>The day the dates below are counted from.</summary>
+    private static readonly DateOnly FirstDay = new(2026, 11, 19);
 
     /// <summary>The dates posts state: runs ahead that share days, one under way, one that passed and an estimate.</summary>
     private static readonly Span[] Dates =
@@ -32,46 +42,120 @@ public sealed class SubjectOrderTests
     ];
 
     [Fact]
-    public async Task Event_ShouldShowWhatItsLivePostsState_AfterAnyOrderOfChanges()
+    public async Task Event_ShouldShowWhatItsLivePostsState_AfterAnyOrderOfChanges() =>
+        (await BrokenAsync(Seeds, (host, seed) => PlayAsync(host, seed, isTimed: false))).Should().BeEmpty();
+
+    [Fact]
+    public async Task Event_ShouldShowWhatItsLivePostsState_WhenDaysPassAndAnswersComeLate() =>
+        (await BrokenAsync(TimedSeeds, (host, seed) => PlayAsync(host, seed, isTimed: true))).Should().BeEmpty();
+
+    [Fact]
+    public async Task Event_ShouldShowTheSameRuns_WhateverOrderTheAnswersComeIn() =>
+        (await BrokenAsync(ShuffledSeeds, ShuffleAsync)).Should().BeEmpty();
+
+    /// <summary>Plays each seed on one of three hosts; returns what broke.</summary>
+    private static async Task<IReadOnlyCollection<string>> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
     {
         var broken = new ConcurrentBag<string>();
-        var queue = new ConcurrentQueue<int>(Seeds);
+        var queue = new ConcurrentQueue<int>(seeds);
 
         await Task.WhenAll(Enumerable.Range(0, 3).Select(async _ =>
         {
             await using var host = await StartAsync(options => options.Enabled = true);
             while (queue.TryDequeue(out int seed))
-                if (await PlayAsync(host, seed) is { } failure)
+                if (await play(host, seed) is { } failure)
                     broken.Add(failure);
         }));
 
-        broken.Should().BeEmpty();
+        return broken;
     }
 
-    /// <summary>Plays one order of changes; returns the first broken rule with the order so far, or null.</summary>
-    private static async Task<string?> PlayAsync(TagsHost host, int seed)
+    /// <summary>Answers posts as they were posted, then in another order; returns how the runs differ, or null.</summary>
+    private static async Task<string?> ShuffleAsync(TagsHost host, int seed)
     {
-        await host.ExecuteAsync("""
-            TRUNCATE scfd.subject_events,scfd.subject_flags,scfd.subject_keep_apart,scfd.subject_relations,scfd.subject_occurrences,scfd.subjects CASCADE;
-            DELETE FROM scfd.post_extractions; DELETE FROM scfd.post_work
-            """);
         var random = new Random(seed);
-        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
-        var posts = new List<Post>();
-        var log = new StringBuilder($"seed {seed}\n");
-        for (int step = 0, steps = 3 + random.Next(4); step < steps; step++)
+        var dates = DatesFrom(Today(host), isTimed: false);
+        var posts = new List<(Guid Id, string Key, Said Said)>();
+        for (int index = 0, count = 2 + random.Next(3); index < count; index++)
         {
+            Said said;
+            do
+                said = Draw(random, dates);
+            while (!said.IsTelling);
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+            posts.Add((await host.PostAsync($"p{index + 1}-{seed}", $"p{index + 1} {seed}"), $"p{index + 1}", said));
+        }
+
+        string posted = await AnswerAsync(posts);
+        var shuffled = posts.OrderBy(_ => random.Next()).ToList();
+        string late = await AnswerAsync(shuffled);
+
+        return late == posted ? null : $"seed {seed}\n{string.Join("\n", posts.Select(post => $"  {post.Key} says {post.Said}"))}\n    = {posted}\n  answered {
+            string.Join(", ", shuffled.Select(post => post.Key))}\n    = {late}\n    ! the order of the answers changes the runs";
+
+        async Task<string> AnswerAsync(List<(Guid Id, string Key, Said Said)> order)
+        {
+            await ClearAsync(host);
+            foreach (var post in order)
+            {
+                host.Clock.Advance(TimeSpan.FromMinutes(1));
+                await host.ExtractAsync(post.Id, "extract-event", post.Said.Answer, "style-fashion");
+                await host.Subjects().ResolveAsync(post.Id);
+            }
+
+            return string.Join(" | ", (await RunsAsync(host)).Select(run => run.Told));
+        }
+    }
+
+    private static Task ClearAsync(TagsHost host) => host.ExecuteAsync("""
+        TRUNCATE scfd.subject_events,scfd.subject_flags,scfd.subject_keep_apart,scfd.subject_relations,scfd.subject_occurrences,scfd.subjects CASCADE;
+        DELETE FROM scfd.post_extractions; DELETE FROM scfd.post_work
+        """);
+
+    private static DateOnly Today(TagsHost host) => DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+
+    /// <summary>Plays one order of changes; returns the first broken rule with the order so far, or null.</summary>
+    /// <param name="host">The host.</param>
+    /// <param name="seed">The order.</param>
+    /// <param name="isTimed">Whether days pass between the changes and some answers come after later posts.</param>
+    private static async Task<string?> PlayAsync(TagsHost host, int seed, bool isTimed)
+    {
+        await ClearAsync(host);
+        var (random, retags) = (new Random(seed), new Random(~seed));
+        var dates = DatesFrom(Today(host), isTimed);
+        var posts = new List<Post>();
+        var waiting = new Queue<Post>();
+        int saved = 0;
+        var log = new StringBuilder($"seed {seed}\n");
+        for (int step = 0, steps = isTimed ? 5 + random.Next(5) : 3 + random.Next(4); step < steps; step++)
+        {
+            if (isTimed && step > 0 && random.Next(2) == 0 && await PassDaysAsync(host, random.Next(1, 30), posts, log) is { } changed)
+                return changed;
+
+            var today = Today(host);
             var before = await RunsAsync(host);
             var (live, away) = (posts.Where(post => post.MergeId is null).ToList(), posts.Where(post => post.MergeId is not null).ToList());
             int change = random.Next(10);
             Said? told = null;
-            bool isNew = false;
+            bool isNew = false, isRetold = false;
             host.Clock.Advance(TimeSpan.FromMinutes(1));
-            if (away.Count > 0 && change < 3)
+            if (waiting.Count > 0 && change % 2 == 0)
+            {
+                var post = waiting.Dequeue();
+                told = post.Said;
+                log.AppendLine($"  {post.Key} is answered");
+                await host.ExtractAsync(post.Id, "extract-event", told.Answer, "style-fashion");
+                if ((await host.Subjects().ResolveAsync(post.Id)).ValueOrThrow().Outcomes.Single().Outcome == "unsure")
+                    continue;
+
+                posts.Add(post);
+                isRetold = true;
+            }
+            else if (away.Count > 0 && change < 3)
             {
                 var post = away[random.Next(away.Count)];
                 PostHost.Value(await host.Posts.UnmergeAsync(post.MergeId!.Value));
-                (post.MergeId, told) = (null, post.Said);
+                (post.MergeId, told, isRetold) = (null, post.Said, true);
                 log.AppendLine($"  {post.Key} is back");
             }
             else if (live.Count > 1 && change < 5)
@@ -87,15 +171,31 @@ public sealed class SubjectOrderTests
             else if (live.Count > 0 && (change < 8 || posts.Count == 4))
             {
                 var post = live[random.Next(live.Count)];
-                post.Say(told = Draw(random));
-                log.AppendLine($"  {post.Key} now says {told}");
-                await host.ReviseAsync(post.Id, post.Key, "extract-event", told.Answer);
+                if (isTimed && retags.Next(5) == 0)
+                {
+                    posts.Remove(post);
+                    log.AppendLine($"  {post.Key} is a listing now");
+                    await TagListingAsync(host, post);
+                }
+                else
+                {
+                    post.Say(told = Draw(random, dates));
+                    log.AppendLine($"  {post.Key} now says {told}");
+                    await host.ReviseAsync(post.Id, post.Key, "extract-event", told.Answer);
+                }
             }
             else
             {
-                told = Draw(random);
-                string key = $"p{posts.Count + 1}-{seed}";
+                told = Draw(random, dates);
+                string key = $"p{(isTimed ? ++saved : posts.Count + 1)}-{seed}";
                 log.AppendLine($"  {key} says {told}");
+                if (isTimed && random.Next(3) == 0)
+                {
+                    waiting.Enqueue(new(await host.PostAsync(key, $"{key} {seed}"), key, told));
+                    log.AppendLine("    and waits for its answer");
+                    continue;
+                }
+
                 var (id, outcome) = await host.EventAsync(key, told.Answer);
                 if (outcome.Outcome == "unsure")
                     continue;
@@ -110,7 +210,7 @@ public sealed class SubjectOrderTests
             string shown = string.Join(" | ", runs);
             log.AppendLine($"    = {shown}");
             live = posts.Where(post => post.MergeId is null).ToList();
-            string? broken = Broken(live, runs, before, told, isNew, today) ?? await BrokenFeedAsync(host, runs);
+            string? broken = Broken(live, runs, before, told, isNew, isRetold, today) ?? await BrokenFeedAsync(host, runs);
             if (broken is not null)
                 return $"{log}    ! {broken}";
 
@@ -127,10 +227,42 @@ public sealed class SubjectOrderTests
         return null;
     }
 
+    /// <summary>Gives a post a text whose tags name a listing, which nobody extracts.</summary>
+    private static async Task TagListingAsync(TagsHost host, Post post)
+    {
+        await host.PostAsync(post.Key, $"{post.Key} {Guid.NewGuid():N}");
+        await host.ExecuteAsync($"""
+            INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe_type,status,created_at)
+            SELECT p.id,{PostTagsContent.SqlHash("p.base")},p.revision,'listing','[]','upcoming','done',@now FROM scfd.posts p WHERE p.id=@post
+            """, ("post", post.Id), ("now", host.Clock.GetUtcNow()));
+        await host.Subjects().ResolveAsync(post.Id);
+    }
+
+    /// <summary>Lets days pass and resolves every live post again; returns what that changed, or null.</summary>
+    private static async Task<string?> PassDaysAsync(TagsHost host, int days, List<Post> posts, StringBuilder log)
+    {
+        string before = await StateAsync();
+        host.Clock.Advance(TimeSpan.FromDays(days));
+        await RollAsync(host);
+        foreach (var post in posts.Where(post => post.MergeId is null))
+            await host.Subjects().ResolveAsync(post.Id);
+        await RollAsync(host);
+        string after = await StateAsync();
+        log.AppendLine($"  {days} days pass, it is {Today(host):yyyy-MM-dd}");
+
+        return after == before ? null : $"{log}    ! time alone changes {before} to {after}";
+
+        async Task<string> StateAsync() => $"{string.Join(" | ", await RunsAsync(host))} after "
+            + $"{await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events WHERE type<>'occurrence.predicted'")} events";
+    }
+
     /// <summary>Returns the first rule the runs break against what the live posts state, or null.</summary>
-    private static string? Broken(List<Post> live, List<Run> runs, List<Run> before, Said? told, bool isNew, DateOnly today)
+    private static string? Broken(List<Post> live, List<Run> runs, List<Run> before, Said? told, bool isNew, bool isRetold, DateOnly today)
     {
         var touched = before.Where(run => run.Last < today && told?.Dates.Any(run.IsOn) != true && runs.All(now => now.ToString() != run.ToString())).ToList();
+        // A post told again may state the days the run was on before.
+        if (isRetold)
+            touched.RemoveAll(run => runs.Any(now => now.Id == run.Id && now.Earlier.Concat(run.Earlier).Any(was => told!.Dates.Any(was.IsOn))));
         // A postponement to a new date, with no run ahead, moves the one that passed last.
         if (touched.Count > (told is { Role: "update", Status: "postponed", Dates.Length: > 0 } && before.All(run => run.Last < today) ? 1 : 0))
             return $"a post that does not state {touched[0]} changed it";
@@ -217,23 +349,28 @@ public sealed class SubjectOrderTests
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("""
             SELECT o.id,o.starts,o.ends,o.status,o.place->>'venue',
-                COALESCE((SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),'')
+                COALESCE((SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),''),
+                ARRAY(SELECT concat_ws('/',h->'from'->>'starts',h->'from'->>'ends') FROM jsonb_array_elements(o.history) h WHERE h->>'field'='dates')
             FROM scfd.subject_occurrences o WHERE NOT o.is_predicted ORDER BY o.starts,o.ends,o.id
             """, connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             runs.Add(new(reader.GetGuid(0), reader.GetFieldValue<DateOnly>(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateOnly>(2),
-                reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5)));
+                reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5), [.. reader.GetFieldValue<string[]>(6).Select(Span.Read)]));
 
         return runs;
     }
 
+    /// <summary>Returns the dates counted from a day; with days passing, an estimate matches too much to judge.</summary>
+    private static Span[] DatesFrom(DateOnly today, bool isTimed) =>
+        [.. Dates.Where(date => !isTimed || date.IsStated).Select(date => date.Plus(today.DayNumber - FirstDay.DayNumber))];
+
     /// <summary>Draws what a post says: mostly an announcement or an update, on none, one or two dates.</summary>
-    private static Said Draw(Random random)
+    private static Said Draw(Random random, Span[] days)
     {
         int count = random.Next(10) switch { < 2 => 0, < 8 => 1, _ => 2 };
         string? venue = random.Next(3) switch { 0 => null, 1 => "Old Hall", _ => "New Hall" };
-        var dates = Enumerable.Range(0, count).Select(_ => Dates[random.Next(Dates.Length)]).DistinctBy(date => date.Starts).OrderBy(date => date.Starts).ToArray();
+        var dates = Enumerable.Range(0, count).Select(_ => days[random.Next(days.Length)]).DistinctBy(date => date.Starts).OrderBy(date => date.Starts).ToArray();
         switch (random.Next(10))
         {
             case < 5:
@@ -242,7 +379,7 @@ public sealed class SubjectOrderTests
                 string[] changes = [.. new[] { "dates", "place", "status" }.Where(_ => random.Next(2) == 0)];
                 return new("update", dates, venue, !changes.Contains("status") ? null : random.Next(2) == 0 ? "cancelled" : "postponed", changes);
             default:
-                return random.Next(2) == 0 ? new("mention", dates, venue, null, []) : new("report", [dates.FirstOrDefault(date => date.IsStated) ?? Dates[0]], venue, "held", []);
+                return random.Next(2) == 0 ? new("mention", dates, venue, null, []) : new("report", [dates.FirstOrDefault(date => date.IsStated) ?? days[0]], venue, "held", []);
         }
     }
 
@@ -256,6 +393,15 @@ public sealed class SubjectOrderTests
         internal DateOnly First => DateOnly.Parse(Starts);
 
         internal DateOnly Last => DateOnly.Parse(Ends ?? Starts);
+
+        internal static Span Read(string dates) => new(dates.Split('/')[0], dates.Split('/').ElementAtOrDefault(1));
+
+        internal bool IsOn(Span other) => First <= other.Last && other.First <= Last;
+
+        internal Span Plus(int days) => days == 0 ? this : this with
+        {
+            Starts = $"{First.AddDays(days):yyyy-MM-dd}", Ends = Ends is null ? null : $"{Last.AddDays(days):yyyy-MM-dd}",
+        };
 
         public override string ToString() => Starts + (Ends is null ? "" : "/" + Ends) + (IsStated ? "" : "~");
     }
@@ -299,7 +445,7 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Represents a stored run.</summary>
-    private sealed record Run(Guid Id, DateOnly Starts, DateOnly? Ends, string Status, string? Venue, string History)
+    private sealed record Run(Guid Id, DateOnly Starts, DateOnly? Ends, string Status, string? Venue, string History, Span[] Earlier)
     {
         internal DateOnly Last => Ends ?? Starts;
 

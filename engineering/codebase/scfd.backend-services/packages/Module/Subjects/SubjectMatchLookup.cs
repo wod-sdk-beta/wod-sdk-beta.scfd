@@ -44,6 +44,11 @@ internal static class SubjectMatchLookup
                 return null;
 
             post = current;
+            // A post its tags rule out as an event only leaves its event, which needs no advice.
+            var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, null, postId, post.ContentHash, ct);
+            if (tags is not null && PostExtractionConstants.RuledOutBy(tags.SubjectType).Contains(PostExtractionConstants.EventUseCase))
+                return null;
+
             var answers = await PostgresSubjectRepository.ReadAnswersAsync(connection, null, postId, post.ContentHash, ct);
             var saved = answers.FirstOrDefault(row => row.UseCase == PostExtractionConstants.EventUseCase);
 
@@ -55,7 +60,7 @@ internal static class SubjectMatchLookup
             if (mode != ModelProcessingModeType.Auto && (expectedHash is not null || mode != ModelProcessingModeType.Manual))
                 return null;
 
-            if (await CanResolveAloneAsync(connection, options, time.GetUtcNow(), post, extract, ct))
+            if (await CanResolveAloneAsync(connection, options, time.GetUtcNow(), post, extract, tags?.Domains ?? [], ct))
                 return null;
 
             answer = saved;
@@ -121,11 +126,10 @@ internal static class SubjectMatchLookup
 
     /// <summary>Whether the resolver binds the post on its own, read in a transaction that writes nothing.</summary>
     private static async Task<bool> CanResolveAloneAsync(NpgsqlConnection connection, SubjectOptions options, DateTimeOffset now, SubjectPost post,
-        ExtractEventAnswer extract, CancellationToken ct)
+        ExtractEventAnswer extract, IReadOnlyList<PostTagsDomain> domains, CancellationToken ct)
     {
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, post.PostId, post.ContentHash, ct);
-        return await new SubjectResolver(connection, transaction, options, now).CanBindEventAsync(post, extract, tags?.Domains ?? [], ct);
+        return await new SubjectResolver(connection, transaction, options, now).CanBindEventAsync(post, extract, domains, ct);
     }
 
     private static string? MatchableUrl(string? value) =>
