@@ -28,6 +28,22 @@ export const declared: readonly TouchAllowance[] = [
     kind: 'difference',
   },
   {
+    id: 'filter-pills',
+    why: 'ContentSourceFilterPills: under touch a pill grows to 36px, so its inset stays 4px (`frontend-guidelines.md` § Source page filters and activity)',
+    matches: (element) => element.tag === 'button' && element.touchChange === 'filter-pills',
+    props: ['min-height'],
+    values: { 'min-height': '36px' },
+    kind: 'difference',
+  },
+  {
+    id: 'filter-pills track',
+    why: 'ContentSourceFilterPills: under touch the track grows to 44px like the fields beside it (`frontend-guidelines.md` § Source page filters and activity)',
+    matches: (element) => element.role === 'group' && element.touchChange === 'filter-pills',
+    props: ['min-height'],
+    values: { 'min-height': '44px' },
+    kind: 'difference',
+  },
+  {
     id: 'dense',
     why: 'ContentSourceRunsTab: the runs table is a dense list; in its card layout the targets sit 4px apart and keep a 24px reach each',
     matches: (element) => element.touchChange === 'dense',

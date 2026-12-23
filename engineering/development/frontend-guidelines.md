@@ -242,9 +242,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
   past its strip: when the strip is narrower than the pills (the sort group at 320px), the track shrinks to it and its
   pills scroll sideways inside it, the edge with more to scroll to fading out, so the page never scrolls sideways. A bar
   may still swap a wide group for its dropdown before that.
-- Touch: the track grows to 44px like the fields beside it and the pills to 36px, so the inset stays 4px. Each pill's
-  44px hit area reaches the track's edge, and `--coarse-hit-gap-x` (the 4px gap plus two 1px borders) keeps it off its
-  neighbours'.
+- Touch: the track grows to 44px like the fields beside it and the pills to 36px (`data-touch-change="filter-pills"`,
+  `min-height` only), so the inset stays 4px. Each pill's 44px hit area reaches the track's edge, and
+  `--coarse-hit-gap-x` (the 4px gap plus two 1px borders) keeps it off its neighbours'.
 - `ContentSourceActivityGrid` draws the cells in `CalendarHeatmap`. Hovering or focusing a day shows its card, the date over
   one line per figure; a click opens the Runs tab on that day. On a touch screen a tap shows the card, held open, and
   its Open button opens the day the same way. The grid scrolls sideways inside the card on a narrow screen and opens on
@@ -512,7 +512,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   behind the `N new` pill while the reader is away from the top.
 - Touch on Posts: a finger has no hover, so under `(hover: none)` a card's image arrows and photo dots show at rest
   (`data-touch-change="reveal"`, opacity only); the arrows keep their 32px look and reach 44px through
-  `CoarseHitArea`. Everything else looks as under a mouse at the same width.
+  `CoarseHitArea`. A card's date pills grow by half their gap only (`--coarse-hit-gap-y: 8px`), which keeps them off
+  the title link above. Everything else looks as under a mouse at the same width.
 - `ContentSourceProcessedTab` is what the AI passes made of the posts, one card per tagged post under the same filter bar;
   its summary counts the matches against every processed post. Pages load through `useLoadMore`, 30 to 90 cards at a
   time: the first page ends in `Show more`, and once pressed the grid loads on by scroll. The tab reads again when it
@@ -537,8 +538,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   is 44px high in itself, so opening a run does not depend on a finger finding the time pill. It, the section and the
   finding sit 4px apart: every hit area grows by half the gap only, so neighbours never overlap, and each keeps at least
   a 24px reach (WCAG 2.5.8 by spacing). The table's 48px rows leave room for the full
-  44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never grow
-  taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
+  44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px and never grow
+  upward (`--coarse-hit-gap-y: 0`), so they take nothing from the link above. The target is 20px high, 4px of it below
+  the text, and sits above the finding's hit area.
 - `ContentSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
   is collected and checked for changes, where it stops), how the source is read (on or off and its model processing mode
   as text, its pace, and the pause, failures in a row and last refusal that hold it back), and its publisher and name as

@@ -40,9 +40,9 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
     :is-multiple="!isSingle"
     :variant="ToggleGroupVariant.Pill"
     :model-value="isSingle ? (model[0] ?? null) : model"
-    class="h-10 max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-input bg-field p-0.75 pointer-coarse:h-11 [--coarse-hit-gap-x:6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    class="h-10 max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-input bg-field p-0.75 pointer-coarse:min-h-11 [--coarse-hit-gap-x:6px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     :style="mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined"
-    v-bind="{ 'aria-label': props.label }"
+    v-bind="{ 'aria-label': props.label, 'data-touch-change': 'filter-pills' }"
     @update:model-value="choose"
   >
     <ToggleInput
@@ -51,9 +51,9 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
       :value="item.value"
       :variant="ToggleInputVariant.Ghost"
       :tone="Tone.Neutral"
-      class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground data-[pressed=true]:bg-foreground data-[pressed=true]:text-background pointer-coarse:h-9"
+      class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground data-[pressed=true]:bg-foreground data-[pressed=true]:text-background pointer-coarse:min-h-9"
       :class="{ 'opacity-60': item.count === 0 && !model.includes(item.value) }"
-      v-bind="{ 'aria-label': named(item), 'data-filter-option': item.value }"
+      v-bind="{ 'aria-label': named(item), 'data-filter-option': item.value, 'data-touch-change': 'filter-pills' }"
     >
       <PillIcon :name="item.icon" :size="15" />
       <span class="inline-flex items-center gap-1.5 whitespace-nowrap">

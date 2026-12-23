@@ -388,7 +388,9 @@ function sectionOf(post: ContentSourcePostModel) {
                 <Icon :icon="MapPin" :size="12" />
                 {{ contentSourcePostPlace(post.venue, post.city) }}
               </p>
+              <!-- The pills' touch reach stops at half their gap, short of the card's title link above. -->
               <PostCardDates
+                class="[--coarse-hit-gap-y:8px]"
                 :posted-at="post.postedAt"
                 :collected-at="post.firstSeenAt"
                 :last-updated-at="post.lastUpdatedAt"

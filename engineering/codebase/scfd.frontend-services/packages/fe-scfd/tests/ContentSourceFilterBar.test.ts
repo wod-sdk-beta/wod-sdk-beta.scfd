@@ -69,7 +69,7 @@ describe('ContentSourceFilterBar', () => {
     expect(track.classes()).toEqual(
       expect.arrayContaining([
         'h-10',
-        'pointer-coarse:h-11',
+        'pointer-coarse:min-h-11',
         'rounded-full',
         'border',
         'border-input',
@@ -89,7 +89,7 @@ describe('ContentSourceFilterBar', () => {
       expect(option.classes()).toEqual(
         expect.arrayContaining([
           'h-8',
-          'pointer-coarse:h-9',
+          'pointer-coarse:min-h-9',
           'text-muted-foreground',
           'hover:text-foreground',
           'data-[pressed=true]:bg-foreground',

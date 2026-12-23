@@ -387,7 +387,7 @@ const countingRuns = computed(
                   </Tooltip>
                 </td>
                 <td
-                  class="min-w-0 truncate @min-[46rem]:px-3 @max-[46rem]:order-3 @max-[46rem]:col-span-full"
+                  class="min-w-0 truncate @min-[46rem]:px-3 @max-[46rem]:order-3 @max-[46rem]:col-span-full @max-[46rem]:overflow-visible"
                   role="cell"
                 >
                   <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
@@ -399,17 +399,20 @@ const countingRuns = computed(
                       <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
                     </ConsoleLink>
                   </Tooltip>
+                  <!-- The bottom padding keeps the target's middle clear of the link above; the text does not move. -->
                   <Tooltip :content="WorkLabels[run.type]" :open-delay="200">
                     <span
-                      class="relative block w-fit max-w-full truncate rounded text-xs text-muted-foreground [--coarse-hit-gap-y:0px]"
+                      class="relative z-[1] -mb-1 block w-fit max-w-full rounded pb-1 text-xs text-muted-foreground [--coarse-hit-gap-y:0px]"
                       :class="[CoarseHitArea.After, FocusRing.Flush]"
                       v-bind="{ tabindex: 0, 'data-run-stage': run.type }"
                     >
-                      <template v-if="WorkInitials[run.type]">
-                        <span aria-hidden="true">{{ WorkInitials[run.type] }}</span>
-                        <span class="sr-only">{{ WorkLabels[run.type] }}</span>
-                      </template>
-                      <template v-else>{{ WorkLabels[run.type] }}</template>
+                      <span class="block truncate">
+                        <template v-if="WorkInitials[run.type]">
+                          <span aria-hidden="true">{{ WorkInitials[run.type] }}</span>
+                          <span class="sr-only">{{ WorkLabels[run.type] }}</span>
+                        </template>
+                        <template v-else>{{ WorkLabels[run.type] }}</template>
+                      </span>
                     </span>
                   </Tooltip>
                 </td>
