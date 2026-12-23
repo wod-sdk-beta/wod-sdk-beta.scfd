@@ -28,6 +28,7 @@ class BackendRunnerTests(unittest.TestCase):
             ok = runner.run_suite(self.project, self.folder)
         command = call.call_args.args[0]
         self.assertIn("--no-build", command)
+        self.assertEqual(command[command.index("--configuration") + 1], "Debug")
         self.assertIn("--blame-hang-timeout", command)
         return ok
 
@@ -72,6 +73,43 @@ class BackendRunnerTests(unittest.TestCase):
         output = str(self.report.call_args_list)
         self.assertIn("Failed `Sources.Test`", output)
         self.assertNotIn("secret", output)
+
+    def test_both_unit_gates_include_range_data_and_every_unit_and_architecture_project(self):
+        selected = runner.unit_projects(runner.SOLUTION)
+        self.assertIn("Be.Data.Tests.Unit", {project.stem for project in selected})
+        expected = [project for folder in (runner.ROOT / "tests", runner.ROOT / "to-extract")
+                    for tier in ("Unit", "Architecture") for project in folder.rglob(f"*.Tests.{tier}.csproj")]
+        self.assertCountEqual(selected, expected)
+
+    def test_prebuilt_gate_runs_new_solution_tiers_and_explicit_suites_without_rebuilding(self):
+        solution = self.folder / "Test.slnx"
+        solution.write_text("""<Solution><Folder Name="/Tests/">
+            <Project Path="New/New.Tests.Unit.csproj" />
+            <Project Path="Checks/Checks.Tests.Architecture.csproj" />
+            <Project Path="Host/Host.csproj" />
+            <Project Path="Shared/Scfd.Tests.Shared.csproj" />
+        </Folder></Solution>""", encoding="utf-8")
+        (self.folder / "Integration").mkdir()
+        (self.folder / "Integration" / "Other.Tests.Integration.csproj").touch()
+        with patch.object(runner, "ROOT", self.folder), patch.object(runner, "SOLUTION", solution), \
+                patch("sys.argv", ["runner", "--prebuilt", "Release", "--unit", "Integration"]), \
+                patch.object(subprocess, "run") as command, patch.object(runner, "run_suite", return_value=True) as suite:
+            self.assertEqual(runner.main(), 0)
+        command.assert_not_called()
+        self.assertCountEqual([entry.args[0].stem for entry in suite.call_args_list],
+                              ["New.Tests.Unit", "Checks.Tests.Architecture", "Other.Tests.Integration"])
+        self.assertTrue(all(entry.args[2] == "Release" for entry in suite.call_args_list))
+
+    def test_prebuilt_gate_rejects_missing_or_duplicate_project_selection(self):
+        solution = self.folder / "Empty.slnx"
+        solution.write_text("<Solution/>", encoding="utf-8")
+        self.project.touch()
+        for args in ([], ["--unit"], ["--solution"], [".", "."]):
+            with self.subTest(args=args), patch.object(runner, "ROOT", self.folder), \
+                    patch.object(runner, "SOLUTION", solution), patch("sys.stderr"), \
+                    patch("sys.argv", ["runner", "--prebuilt", "Release", *args]), self.assertRaises(SystemExit) as error:
+                runner.main()
+            self.assertEqual(error.exception.code, 2)
 
     def test_restore_and_build_once_then_collect_every_suite_after_a_failure(self):
         for name in ("One", "Two"):

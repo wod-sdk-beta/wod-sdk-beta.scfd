@@ -42,10 +42,10 @@ def test_name(test):
     return re.sub(r"[^a-zA-Z0-9_.+]", "_", test.get("testName", "").partition("(")[0])[:240]
 
 
-def run_suite(project, results):
+def run_suite(project, results, configuration="Debug"):
     started = time.monotonic()
     result = subprocess.run([
-        "dotnet", "test", str(project), "--no-build", "--blame-hang-timeout", "5m",
+        "dotnet", "test", str(project), "--no-build", "--configuration", configuration, "--blame-hang-timeout", "5m",
         "--results-directory", str(results), "--logger", "trx;LogFileName=tests.trx",
     ], cwd=ROOT)
     elapsed = time.monotonic() - started
@@ -83,31 +83,46 @@ def run_suite(project, results):
     return ok
 
 
+def unit_projects(solution):
+    """Select the solution's unit and architecture tiers, including projects awaiting SDK extraction."""
+    return sorted(ROOT / path for project in ET.parse(solution).iter("Project")
+                  if (path := project.attrib["Path"].replace("\\", "/")).endswith(
+                      (".Tests.Unit.csproj", ".Tests.Architecture.csproj")))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--solution", action="store_true", help="also compile all hosts and tools")
-    parser.add_argument("directories", nargs="+")
+    build = parser.add_mutually_exclusive_group()
+    build.add_argument("--solution", action="store_true", help="also compile all hosts and tools")
+    build.add_argument("--prebuilt", choices=("Debug", "Release"), help="reuse an existing build")
+    parser.add_argument("--unit", action="store_true", help="include all unit and architecture projects")
+    parser.add_argument("directories", nargs="*")
     args = parser.parse_args()
-    projects = []
+    projects = unit_projects(SOLUTION) if args.unit else []
+    if args.unit and not projects:
+        parser.error("no unit or architecture projects in the solution")
     for directory in args.directories:
         matches = list((ROOT / directory).glob("*.csproj"))
         if len(matches) != 1 or matches[0] in projects:
             parser.error(f"expected one distinct test project in {directory}")
         projects.append(matches[0])
+    if not projects or len({project.stem for project in projects}) != len(projects):
+        parser.error("expected at least one test project with a distinct name per suite")
 
     # Keep this invocation's TRX files and hang diagnostics apart from stale local results.
     results = ROOT / "TestResults"
     results.mkdir(exist_ok=True)
     run = Path(tempfile.mkdtemp(dir=results))
-    target = build_target(projects, args.solution, run)
-    for step, flags in (("restore", []), ("build", ["--no-restore"])):
-        started = time.monotonic()
-        result = subprocess.run(["dotnet", step, str(target), *flags], cwd=ROOT)
-        report(f"- `dotnet {step}` took {time.monotonic() - started:.1f}s (exit {result.returncode})")
-        if result.returncode:
-            return result.returncode
+    if not args.prebuilt:
+        target = build_target(projects, args.solution, run)
+        for step, flags in (("restore", []), ("build", ["--no-restore"])):
+            started = time.monotonic()
+            result = subprocess.run(["dotnet", step, str(target), *flags], cwd=ROOT)
+            report(f"- `dotnet {step}` took {time.monotonic() - started:.1f}s (exit {result.returncode})")
+            if result.returncode:
+                return result.returncode
 
-    outcomes = [run_suite(project, run / project.stem) for project in projects]
+    outcomes = [run_suite(project, run / project.stem, args.prebuilt or "Debug") for project in projects]
     return 0 if all(outcomes) else 1
 
 

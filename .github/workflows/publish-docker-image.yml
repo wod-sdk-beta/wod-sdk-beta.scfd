@@ -45,7 +45,7 @@ jobs:
         [{"name": "Backend unit", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
           "run": ["python3 -B -m unittest discover -s tools/tests",
-                  "python3 tools/run-backend-tests.py --solution tests/Scfd.Tests.Unit to-extract/eca/tests/Eca.Tests.Unit to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit to-extract/be/tests/Be.Data.Abstractions.Tests.Unit to-extract/be/tests/Be.Testing.Enums.Tests.Unit to-extract/eca/tests/Eca.Abstractions.Tests.Unit to-extract/eca/tests/Eca.Testing.Tests.Unit to-extract/ore/tests/Ore.Testing.Tests.Unit to-extract/platforms/tests/Platforms.Tests.Unit to-extract/countries/tests/Countries.Tests.Unit tests/Scfd.Collection.Tests.Unit tests/ScfdAdapters.Tests.Unit tests/Scfd.Tests.Architecture to-extract/eca/tests/Eca.Tests.Architecture tests/Scfd.Collection.Tests.Architecture"],
+                  "python3 tools/run-backend-tests.py --solution --unit"],
           "paths": ["engineering/codebase/scfd.backend-services/**",
                     "engineering/deployment/deploy.yml"]},
          {"name": "Backend integration", "dir": "engineering/codebase/scfd.backend-services",
