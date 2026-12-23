@@ -32,7 +32,7 @@ public sealed class OcharoPipelineTests
     [Fact]
     public async Task Instagram_flows_through_the_engine_into_review_delivery_without_turning_post_time_into_event_time()
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
@@ -101,7 +101,7 @@ public sealed class OcharoPipelineTests
     public async Task Afisha_flows_through_public_engine_into_filtered_durable_delivery()
     {
         var fetcher = new FixtureFetcher();
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();

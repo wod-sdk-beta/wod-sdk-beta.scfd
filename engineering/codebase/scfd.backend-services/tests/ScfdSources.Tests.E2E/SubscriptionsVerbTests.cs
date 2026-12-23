@@ -477,7 +477,7 @@ public sealed class SubscriptionsVerbTests
 
         internal static async Task<World> StartAsync()
         {
-            string database = await ContentSourcePostgres.NewDatabaseAsync();
+            var database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ApplicationName = typeof(Program).Assembly.GetName().Name,
@@ -494,7 +494,7 @@ public sealed class SubscriptionsVerbTests
             builder.WebHost.UseTestServer();
             builder.Configure();
             builder.Services.AddFakeFiles();
-            var host = builder.Build();
+            var host = builder.BuildOwning(database);
             await host.ConfigureAsync();
 
             await using var scope = host.Services.CreateAsyncScope();

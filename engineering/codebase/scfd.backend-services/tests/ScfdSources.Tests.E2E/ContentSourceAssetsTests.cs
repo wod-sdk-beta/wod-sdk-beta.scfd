@@ -715,7 +715,7 @@ public sealed partial class ContentSourceAssetsTests
 
         public static async Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters)
         {
-            string database = await ContentSourcePostgres.NewDatabaseAsync();
+            var database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Development" });
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -742,7 +742,7 @@ public sealed partial class ContentSourceAssetsTests
             builder.Services.AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFileUploadsBroker>(files).AddSingleton<IFileStoreBroker>(files);
             // Added after the host's own adapters, so the last one that serves a source is the fixture's.
             foreach (var adapter in adapters) builder.Services.AddSingleton(adapter);
-            var host = builder.Build();
+            var host = builder.BuildOwning(database);
             await host.ConfigureAsync();
             await host.StartAsync();
 

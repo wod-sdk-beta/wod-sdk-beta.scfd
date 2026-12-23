@@ -166,7 +166,7 @@ public sealed class RentalTermsProcessingTests
 
     private static async Task<Host> StartAsync()
     {
-        string connection = await ContentSourcePostgres.NewDatabaseAsync();
+        var connection = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var chat = new ScriptedChatClient();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -186,10 +186,14 @@ public sealed class RentalTermsProcessingTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success { Value: var value }
         ? value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed record Host(ServiceProvider Provider, string Connection, FakeTimeProvider Clock, ScriptedChatClient Chat)
+    private sealed record Host(ServiceProvider Provider, TestDatabase Connection, FakeTimeProvider Clock, ScriptedChatClient Chat)
         : IAsyncDisposable
     {
-        public ValueTask DisposeAsync() => Provider.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await Provider.DisposeAsync();
+            await Connection.DisposeAsync();
+        }
     }
 
     private sealed class ScriptedChatClient : IChatClient

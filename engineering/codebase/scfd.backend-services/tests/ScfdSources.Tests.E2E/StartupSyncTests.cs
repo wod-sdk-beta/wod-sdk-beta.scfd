@@ -23,7 +23,7 @@ public sealed class StartupSyncTests
     [Fact]
     public async Task Startup_ShouldStopOnAFailedSync_BeforeTheCatalogSectionAndStageSteps()
     {
-        var world = await WorldAsync();
+        await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync { FailureText = RawText };
         await using var host = await StartAsync(world, sync);
 
@@ -37,7 +37,7 @@ public sealed class StartupSyncTests
     [Fact]
     public async Task Startup_ShouldStopOnAThrownSync_BeforeTheCatalogSectionAndStageSteps()
     {
-        var world = await WorldAsync();
+        await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync { Thrown = new TimeoutException(RawText), Accepted = [world.Live.Id] };
         await using var host = await StartAsync(world, sync);
 
@@ -51,7 +51,7 @@ public sealed class StartupSyncTests
     [Fact]
     public async Task Startup_ShouldDoNothing_WhenTheSyncAcceptsNoSource()
     {
-        var world = await WorldAsync();
+        await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync();
         await using var host = await StartAsync(world, sync);
 
@@ -64,7 +64,7 @@ public sealed class StartupSyncTests
     [Fact]
     public async Task Startup_ShouldReconcileOnlyAcceptedSources_AndLeaveAnAbsentStampedSourceAsStored()
     {
-        var world = await WorldAsync();
+        await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync { Accepted = [world.Live.Id] };
         await using var host = await StartAsync(world, sync);
 
@@ -83,7 +83,7 @@ public sealed class StartupSyncTests
     [Fact]
     public async Task Startup_ShouldKeepAnOperatorSwitchOfAnAbsentSource_WhileAnAcceptedOneIsRecorded()
     {
-        var world = await WorldAsync();
+        await using var world = await WorldAsync();
         await world.Execute("INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,false,'operator')", ("key", AbsentKey));
         var sync = new FakeContentPackageSync { Accepted = [world.Live.Id] };
         await using var host = await StartAsync(world, sync);
@@ -96,7 +96,7 @@ public sealed class StartupSyncTests
 
     private static async Task<World> WorldAsync()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         var adapter = new SectionAdapter();
         await using var prepared = await SyncGateHost.BuildAsync(new FakeContentPackageSync(), database, "internal", null, null);
         var declarer = new HostSourceDeclarer(prepared.Services);
@@ -137,10 +137,10 @@ public sealed class StartupSyncTests
         : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
 
     /// <summary>The stored data of a host that ran before: two Instagram sources, one of them stamped and absent.</summary>
-    private sealed class World(string database, ContentSourceModel live, ContentSourceModel absent, Guid livePipeline, Guid absentPipeline,
-        SectionAdapter adapter)
+    private sealed class World(TestDatabase database, ContentSourceModel live, ContentSourceModel absent, Guid livePipeline,
+        Guid absentPipeline, SectionAdapter adapter) : IAsyncDisposable
     {
-        internal string Database { get; } = database;
+        internal string Database => database.ConnectionString;
         internal ContentSourceModel Live { get; } = live;
         internal ContentSourceModel Absent { get; } = absent;
         internal Guid LivePipeline { get; } = livePipeline;
@@ -185,6 +185,8 @@ public sealed class StartupSyncTests
                 command.Parameters.AddWithValue(name, value);
             await command.ExecuteNonQueryAsync();
         }
+
+        public ValueTask DisposeAsync() => database.DisposeAsync();
     }
 
     /// <summary>A catalog that offers one entry and finds both sources under it.</summary>

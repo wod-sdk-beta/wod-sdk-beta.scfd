@@ -15,7 +15,7 @@ namespace Scfd.Tests.E2E;
 /// <summary>Boots the real API — its store boot, self-test and migrations — over a fresh PostgreSQL database.</summary>
 public sealed class ScfdApiFixture : IAsyncLifetime
 {
-    private string database = null!;
+    private TestDatabase database = null!;
 
     /// <summary>Holds the public host the target allows beside <c>localhost</c>, like <c>AllowedHosts</c>.</summary>
     public const string PublicHost = "harvest.example.test";
@@ -97,7 +97,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Host.DisposeAsync();
-        PostgresServer.ClearPool(database);
+        await database.DisposeAsync();
     }
 }
 

@@ -31,9 +31,10 @@ public sealed class OcharoRegistryHostTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = operatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",

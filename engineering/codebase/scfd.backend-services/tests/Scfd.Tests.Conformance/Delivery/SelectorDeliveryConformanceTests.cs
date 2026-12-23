@@ -20,17 +20,23 @@ public sealed class SelectorModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
     public ServiceProvider Services { get; private set; } = null!;
+    private TestDatabase database = null!;
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("selector_conformance");
+        database = (await PostgresServer.SharedAsync()).NewDatabase("selector_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery().AddScfdSubscriptionPreview();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");
     }
-    async Task IAsyncLifetime.DisposeAsync() => await Services.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await database.DisposeAsync();
+    }
 }
 
 /// <summary>Runs the shared selector rules over the PostgreSQL module.</summary>

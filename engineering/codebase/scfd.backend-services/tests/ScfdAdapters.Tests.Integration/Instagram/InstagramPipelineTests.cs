@@ -444,7 +444,7 @@ public sealed class InstagramPipelineTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,
+    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
         ProviderHandler http, FakeLoggerProvider logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
     {
         public IServiceProvider Services => scope.ServiceProvider;
@@ -458,7 +458,7 @@ public sealed class InstagramPipelineTests
 
         public static async Task<Fixture> CreateAsync()
         {
-            string database = await ContentSourcePostgres.NewDatabaseAsync();
+            var database = await ContentSourcePostgres.NewDatabaseAsync();
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 9, 0, 0, TimeSpan.Zero));
             var http = new ProviderHandler();
             var logs = new FakeLoggerProvider();
@@ -587,6 +587,7 @@ public sealed class InstagramPipelineTests
         {
             await scope.DisposeAsync();
             await provider.DisposeAsync();
+            await database.DisposeAsync();
         }
     }
 

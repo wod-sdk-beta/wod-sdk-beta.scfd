@@ -13,21 +13,22 @@ public static class ScfdTestDatabase
     private static readonly Lazy<Task<string>> Template = new(CreateTemplateAsync);
 
     /// <summary>Clones the current schema before the fixture runs its usual host startup and seeds its data.</summary>
-    public static async Task<string> CreateMigratedAsync(string prefix)
+    public static async Task<TestDatabase> CreateMigratedAsync(string prefix)
     {
         var server = await PostgresServer.SharedAsync();
         var template = await Template.Value;
-        var database = new NpgsqlConnectionStringBuilder(server.NewDatabase(prefix));
+        var database = server.NewDatabase(prefix);
         using var names = new NpgsqlCommandBuilder();
-        await ExecuteAsync(server, $"CREATE DATABASE {names.QuoteIdentifier(database.Database!)} TEMPLATE {template}");
+        var name = names.QuoteIdentifier(new NpgsqlConnectionStringBuilder(database).Database!);
+        await server.ExecuteAsync($"CREATE DATABASE {name} TEMPLATE {template}");
 
-        return database.ConnectionString;
+        return database;
     }
 
     private static async Task<string> CreateTemplateAsync()
     {
         var server = await PostgresServer.SharedAsync();
-        // PostgreSQL refuses to clone a database with even one idle connection.
+        // PostgreSQL refuses to clone a database with even one idle connection. The template lasts as long as the server.
         var template = new NpgsqlConnectionStringBuilder(server.NewDatabase("scfd_template")) { Pooling = false };
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = template.ConnectionString);
@@ -44,16 +45,8 @@ public static class ScfdTestDatabase
 
         using var names = new NpgsqlCommandBuilder();
         var name = names.QuoteIdentifier(template.Database!);
-        await ExecuteAsync(server, $"ALTER DATABASE {name} ALLOW_CONNECTIONS false");
+        await server.ExecuteAsync($"ALTER DATABASE {name} ALLOW_CONNECTIONS false");
 
         return name;
-    }
-
-    private static async Task ExecuteAsync(PostgresServer server, string sql)
-    {
-        await using var connection = new NpgsqlConnection(server.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
     }
 }

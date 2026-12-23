@@ -10,6 +10,8 @@ namespace Scfd.Tests.Integration;
 /// <summary>The module wired as a Form 1 consumer wires it, over a fresh database on the tier's server.</summary>
 public sealed class ModuleHost : IAsyncDisposable
 {
+    private TestDatabase? owned;
+
     private ModuleHost(ServiceProvider services, string connectionString, FakeTimeProvider clock)
     {
         Services = services;
@@ -27,11 +29,12 @@ public sealed class ModuleHost : IAsyncDisposable
     public FakeTimeProvider Clock { get; }
 
     /// <summary>Builds the host over <paramref name="connectionString"/> or a fresh database; boots nothing.</summary>
-    /// <param name="connectionString">The database, or null for a fresh one.</param>
+    /// <param name="connectionString">The caller's database, or null for a fresh one the host owns.</param>
     /// <param name="operatorKey">The operator key the module accepts.</param>
     public static async Task<ModuleHost> CreateAsync(string? connectionString = null, string? operatorKey = null)
     {
-        connectionString ??= (await PostgresServer.SharedAsync()).NewDatabase("integration");
+        var fresh = connectionString is null ? (await PostgresServer.SharedAsync()).NewDatabase("integration") : null;
+        connectionString ??= fresh!.ConnectionString;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options =>
@@ -41,14 +44,16 @@ public sealed class ModuleHost : IAsyncDisposable
         });
         services.AddFakeFiles();
         services.AddScfdApiKeys();
-        return new ModuleHost(services.BuildServiceProvider(validateScopes: true), connectionString, clock);
+        return new ModuleHost(services.BuildServiceProvider(validateScopes: true), connectionString, clock) { owned = fresh };
     }
 
     /// <summary>Builds the host over a fresh database and boots its store.</summary>
     /// <param name="operatorKey">The operator key the module accepts.</param>
     public static async Task<ModuleHost> StartAsync(string? operatorKey = null)
     {
-        var host = await CreateAsync(await ScfdTestDatabase.CreateMigratedAsync("integration"), operatorKey);
+        var database = await ScfdTestDatabase.CreateMigratedAsync("integration");
+        var host = await CreateAsync(database, operatorKey);
+        host.owned = database;
         await host.Services.MigrateScfdOnStartupAsync("test");
 
         return host;
@@ -70,6 +75,7 @@ public sealed class ModuleHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        PostgresServer.ClearPool(ConnectionString);
+        if (owned is not null)
+            await owned.DisposeAsync();
     }
 }

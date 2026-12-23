@@ -66,9 +66,9 @@ public sealed class ContentSourceCatalogImportTests
 
     private static async Task<ImportHost> StartAsync()
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -78,19 +78,19 @@ public sealed class ContentSourceCatalogImportTests
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateAndSyncAsync("catalog-import-fixture");
 
-        return new ImportHost(provider, provider.CreateAsyncScope(), connectionString);
+        return new ImportHost(provider, provider.CreateAsyncScope(), database);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed class ImportHost(ServiceProvider provider, AsyncServiceScope scope, string connectionString) : IAsyncDisposable
+    private sealed class ImportHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
     {
         internal T Scoped<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
 
@@ -101,7 +101,7 @@ public sealed class ContentSourceCatalogImportTests
         {
             await scope.DisposeAsync();
             await provider.DisposeAsync();
-            PostgresServer.ClearPool(connectionString);
+            await database.DisposeAsync();
         }
     }
 }

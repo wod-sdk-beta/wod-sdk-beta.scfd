@@ -22,7 +22,7 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 namespace Scfd.Tests.Integration.Sources;
 
 /// <summary>Module with posts, delivery, the engine (no worker) and the Sources reads over a fresh database.</summary>
-internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock) : IAsyncDisposable
+internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
 {
     internal FakeTimeProvider Clock { get; } = clock;
     internal IServiceProvider Services => services;
@@ -35,16 +35,16 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
 
     internal static async Task<ContentSourceHost> StartAsync(DateTimeOffset start)
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("sources");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("sources");
         var clock = new FakeTimeProvider(start);
         var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        registration.AddScfd().Configure(options => options.ConnectionString = database);
         registration.AddFakeFiles();
         registration.AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
         registration.AddScfdEngine();
         var provider = registration.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
-        var host = new ContentSourceHost(provider, provider.CreateAsyncScope(), connectionString, clock);
+        var host = new ContentSourceHost(provider, provider.CreateAsyncScope(), database, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).Id;
 
         return host;
@@ -52,7 +52,7 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
 
     internal async Task<int> ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
@@ -62,7 +62,7 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
 
     internal async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(connectionString);
+        await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
@@ -89,6 +89,6 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
-        PostgresServer.ClearPool(connectionString);
+        await database.DisposeAsync();
     }
 }

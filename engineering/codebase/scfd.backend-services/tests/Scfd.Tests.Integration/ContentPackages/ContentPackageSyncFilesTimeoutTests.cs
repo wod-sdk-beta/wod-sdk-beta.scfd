@@ -25,7 +25,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
     [InlineData("restore")]
     public async Task Sync_ShouldFailAtTheLogosStageWithOneSafeEvent_WhenAFilesCallTimesOut(string call)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString);
         // HttpClient reports its own timeout as a cancellation nobody asked for, and its message can name the URL.
         Action timeOut = () => throw new TaskCanceledException($"https://files.invalid/{Marker}", new TimeoutException(Marker));
@@ -71,7 +71,7 @@ public sealed class ContentPackageSyncFilesTimeoutTests
     [Fact]
     public async Task Sync_ShouldStayCancelledAndLogNoError_WhenTheCallerCancelsDuringAFilesCall()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString);
         using var shutdown = new CancellationTokenSource();
         host.Parts.FileUploads.Called = () =>

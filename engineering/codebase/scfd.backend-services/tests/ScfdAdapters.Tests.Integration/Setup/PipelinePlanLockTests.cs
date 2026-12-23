@@ -35,7 +35,7 @@ public sealed class PipelinePlanLockTests
     [MemberData(nameof(Holders))]
     public async Task Sync_ShouldFinishBesideAHolderOfTheSchedulerLock_WhenItAlreadyWroteTheSourceRows(string holder)
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), services => services.AddScfdListingContentSources());
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), services => services.AddScfdListingContentSources());
         var pipeline = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync()))
             .Single(row => row.TargetKey == OlxPipelinePlan.ApartmentsRent);
         // Stale values make the sync write, and so lock, one row of each table it writes before the pipelines.

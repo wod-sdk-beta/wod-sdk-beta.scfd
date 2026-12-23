@@ -31,9 +31,11 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
+    private TestDatabase database = null!;
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("source_conformance");
+        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("source_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
@@ -44,13 +46,18 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
         await Services.MigrateScfdOnStartupAsync("test");
     }
 
-    async Task IAsyncLifetime.DisposeAsync() => await Services.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await database.DisposeAsync();
+    }
 }
 
 /// <summary>Forms 2 and 3: every HTTP broker against the service host, worker off, on the operator key.</summary>
 public sealed class ContentSourceClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;
+    private TestDatabase database = null!;
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
     public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
@@ -62,7 +69,8 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        string connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("source_client_conformance");
+        database = (await PostgresServer.SharedAsync()).NewDatabase("source_client_conformance");
+        string connectionString = ConnectionString = database;
         host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -88,5 +96,6 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
     {
         await Services.DisposeAsync();
         await host.DisposeAsync();
+        await database.DisposeAsync();
     }
 }

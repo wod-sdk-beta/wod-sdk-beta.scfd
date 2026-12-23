@@ -72,10 +72,11 @@ public sealed class PostTagsVerbTests
     [Fact]
     public async Task Prompt_saves_versions_under_the_code_schema_and_refuses_unbound_drafts()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
 
@@ -116,7 +117,7 @@ public sealed class PostTagsVerbTests
     public async Task Run_backfill_and_report_drive_the_pass_with_a_scripted_model()
     {
         var caller = new ScriptedAiModelCaller();
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",

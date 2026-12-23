@@ -35,7 +35,7 @@ public sealed class AfishaSectionCrawlTests
     {
         var fetcher = new ReplayFetcher(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html")));
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
@@ -170,9 +170,9 @@ public sealed class AfishaSectionCrawlTests
 
     private static async Task<ServiceProvider> BuildAsync(ReplayFetcher fetcher, TimeProvider clock)
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
-        var services = new ServiceCollection().AddLogging().AddSingleton(clock);
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
+        var services = new ServiceCollection().AddLogging().AddSingleton(clock).AddSingleton(_ => database);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -180,6 +180,8 @@ public sealed class AfishaSectionCrawlTests
         services.AddOcharoEventContentSources().AddAfishaContentPackage();
         services.AddSingleton<IPageFetcher>(fetcher);
         ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        // Resolved first, so the provider, which disposes last created first, drops the database after its users.
+        provider.GetRequiredService<TestDatabase>();
         await provider.MigrateAndSyncAsync("afisha-section-replay");
 
         return provider;

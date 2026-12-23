@@ -35,30 +35,32 @@ internal sealed class EngineHost : IAsyncDisposable
 {
     private readonly Action<IServiceCollection>? configure;
 
-    private EngineHost(ServiceProvider services, string connectionString, FakeTimeProvider clock, FixtureFetcher fetcher,
+    private readonly TestDatabase database;
+
+    private EngineHost(ServiceProvider services, TestDatabase database, FakeTimeProvider clock, FixtureFetcher fetcher,
         Action<IServiceCollection>? configure)
     {
         Services = services;
-        ConnectionString = connectionString;
+        this.database = database;
         Clock = clock;
         Fetcher = fetcher;
         this.configure = configure;
     }
 
     internal ServiceProvider Services { get; private set; }
-    internal string ConnectionString { get; }
+    internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; }
     internal FixtureFetcher Fetcher { get; }
 
     internal static async Task<EngineHost> StartAsync(Action<IServiceCollection>? configure = null)
     {
-        var connection = await ScfdTestDatabase.CreateMigratedAsync("engine");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("engine");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock);
-        var provider = BuildServices(connection, clock, fetcher, configure);
+        var provider = BuildServices(database, clock, fetcher, configure);
         await provider.MigrateScfdOnStartupAsync("engine-fixtures");
 
-        return new(provider, connection, clock, fetcher, configure);
+        return new(provider, database, clock, fetcher, configure);
     }
 
     internal async Task RestartAsync()
@@ -155,7 +157,11 @@ internal sealed class EngineHost : IAsyncDisposable
     internal static T Data<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
 
-    public async ValueTask DisposeAsync() => await Services.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await database.DisposeAsync();
+    }
 
     internal sealed class FixtureFetcher(TimeProvider clock) : IPageFetcher
     {

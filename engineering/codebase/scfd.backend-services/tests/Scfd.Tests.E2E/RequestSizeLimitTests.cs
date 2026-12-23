@@ -15,14 +15,21 @@ public sealed class KestrelApiFixture : IAsyncLifetime
     /// <summary>Gets the API host listening on a free local port.</summary>
     public WebApiTestHost<Program> Host { get; private set; } = null!;
 
+    private TestDatabase database = null!;
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        Host = ScfdApiFixture.CreateHost((await PostgresServer.SharedAsync()).NewDatabase("size_limits"));
+        database = (await PostgresServer.SharedAsync()).NewDatabase("size_limits");
+        Host = ScfdApiFixture.CreateHost(database);
         Host.UseKestrel(0);
         Host.StartServer();
     }
 
-    async Task IAsyncLifetime.DisposeAsync() => await Host.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await Host.DisposeAsync();
+        await database.DisposeAsync();
+    }
 }
 
 /// <summary>Checks the routes' request body limits over Kestrel: a byte over is refused, a body at it passes.</summary>

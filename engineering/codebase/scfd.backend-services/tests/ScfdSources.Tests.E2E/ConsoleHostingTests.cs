@@ -29,9 +29,10 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
             EnvironmentName = "Development",
             WebRootPath = _webRoot,
         });
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -40,7 +41,7 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        _host = builder.Build();
+        _host = builder.BuildOwning(database);
         await _host.ConfigureAsync();
         await _host.StartAsync();
     }

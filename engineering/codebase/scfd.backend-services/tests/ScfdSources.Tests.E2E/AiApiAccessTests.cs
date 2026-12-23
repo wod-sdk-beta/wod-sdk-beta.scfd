@@ -31,7 +31,7 @@ public sealed class AiApiAccessTests
     [Fact]
     public async Task Ai_api_refuses_a_tenant_token_with_ai_scopes_and_serves_the_operator()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         string tenantId;
         await using (var seed = await StartAsync(database, new Dictionary<string, string?>()))
         {

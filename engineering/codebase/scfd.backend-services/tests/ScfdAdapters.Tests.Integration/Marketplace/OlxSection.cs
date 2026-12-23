@@ -48,7 +48,7 @@ internal sealed class OlxSection : IAsyncDisposable
     {
         var clock = SetupHost.NewClock();
         var origin = new FakeOrigin(clock);
-        var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
+        var host = await SetupHost.StartAsync(clock, services =>
         {
             services.AddScfdListingContentSources();
             services.AddSingleton<IPageFetcher>(origin);

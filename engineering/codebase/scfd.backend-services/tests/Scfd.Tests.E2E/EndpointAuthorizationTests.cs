@@ -114,7 +114,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
     /// <summary>Uses the shared deployed host, or boots the real-estate host over its own fresh database.</summary>
     private async Task<BootedHost> HostAsync(string hostName)
     {
-        if (hostName == ApiHost) return new BootedHost(() => fixture.Host.CreateClient(), fixture.Host.Services, null);
+        if (hostName == ApiHost) return new BootedHost(() => fixture.Host.CreateClient(), fixture.Host.Services, null, null);
 
         var database = (await PostgresServer.SharedAsync()).NewDatabase("estate_access");
         var realEstate = new WebApiTestHost<RealEstateProgram>
@@ -131,15 +131,22 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         // Building a client starts the host, which applies the migration set and maps its routes.
         using var client = realEstate.CreateClient();
 
-        return new BootedHost(() => realEstate.CreateClient(), realEstate.Services, realEstate);
+        return new BootedHost(() => realEstate.CreateClient(), realEstate.Services, realEstate, database);
     }
 
     /// <summary>One route and method a host maps: its allowlist name, filled path and metadata.</summary>
     private sealed record MappedEndpoint(string Name, string Method, string Path, bool IsAuthorized, bool IsAnonymousAllowed);
 
-    /// <summary>A booted host under test; it disposes the host only when the test booted it.</summary>
-    private sealed record BootedHost(Func<HttpClient> CreateClient, IServiceProvider Services, IAsyncDisposable? Owned) : IAsyncDisposable
+    /// <summary>A booted host under test; it disposes the host and its database only when the test booted it.</summary>
+    private sealed record BootedHost(Func<HttpClient> CreateClient, IServiceProvider Services, IAsyncDisposable? Owned,
+        TestDatabase? Database) : IAsyncDisposable
     {
-        public ValueTask DisposeAsync() => Owned?.DisposeAsync() ?? ValueTask.CompletedTask;
+        public async ValueTask DisposeAsync()
+        {
+            if (Owned is not null)
+                await Owned.DisposeAsync();
+            if (Database is not null)
+                await Database.DisposeAsync();
+        }
     }
 }

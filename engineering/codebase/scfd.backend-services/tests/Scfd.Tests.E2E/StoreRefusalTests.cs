@@ -9,7 +9,7 @@ public sealed class StoreRefusalTests
     [Fact]
     public async Task Boot_ShouldFailNamingTheEncoding_WhenTheDatabaseIsNotUtf8()
     {
-        var connectionString = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("e2e_ascii", "SQL_ASCII");
+        await using var connectionString = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("e2e_ascii", "SQL_ASCII");
         await using var host = ScfdApiFixture.CreateHost(connectionString);
 
         var boot = () => host.CreateClient();

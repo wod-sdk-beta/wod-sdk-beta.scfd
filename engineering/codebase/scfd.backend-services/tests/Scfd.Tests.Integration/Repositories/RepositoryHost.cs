@@ -21,12 +21,12 @@ using RangeResult = Result<
 /// <summary>The module over a fresh migrated database, composed with the test source's categories.</summary>
 internal sealed class RepositoryHost : IAsyncDisposable
 {
-    private readonly string connectionString;
+    private readonly TestDatabase database;
 
-    private RepositoryHost(ServiceProvider services, string connectionString)
+    private RepositoryHost(ServiceProvider services, TestDatabase database)
     {
         Services = services;
-        this.connectionString = connectionString;
+        this.database = database;
     }
 
     /// <summary>Gets the key of the source whose categories the model maps.</summary>
@@ -36,7 +36,7 @@ internal sealed class RepositoryHost : IAsyncDisposable
     public ServiceProvider Services { get; }
 
     /// <summary>Gets the connection string of the host's database.</summary>
-    public string ConnectionString => connectionString;
+    public string ConnectionString => database.ConnectionString;
 
     /// <summary>Gets the clock that stamps the host's rows.</summary>
     public FakeTimeProvider Clock => (FakeTimeProvider)Services.GetRequiredService<TimeProvider>();
@@ -48,16 +48,16 @@ internal sealed class RepositoryHost : IAsyncDisposable
     /// <param name="configure">The test's registrations.</param>
     public static async Task<RepositoryHost> StartAsync(Action<IServiceCollection> configure)
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("repositories");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("repositories");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdContentSourceCategories<RepositoryCategoryType>(CategorySourceKey);
         configure(services);
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
-        return new RepositoryHost(provider, connectionString);
+        return new RepositoryHost(provider, database);
     }
 
     /// <summary>Runs one call on a repository resolved in a scope of its own.</summary>
@@ -96,6 +96,6 @@ internal sealed class RepositoryHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        PostgresServer.ClearPool(connectionString);
+        await database.DisposeAsync();
     }
 }

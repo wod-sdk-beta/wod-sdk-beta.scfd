@@ -208,9 +208,9 @@ public sealed class ContentSourceCatalogSetupTests
 
     private static async Task<CatalogHost> StartAsync(bool everyMarketplaceSite = false)
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         var services = new ServiceCollection().AddLogging();
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -223,13 +223,13 @@ public sealed class ContentSourceCatalogSetupTests
         var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateAndSyncAsync("catalog-fixture");
 
-        return new CatalogHost(provider, provider.CreateAsyncScope(), connectionString);
+        return new CatalogHost(provider, provider.CreateAsyncScope(), database);
     }
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed class CatalogHost(ServiceProvider provider, AsyncServiceScope scope, string connectionString) : IAsyncDisposable
+    private sealed class CatalogHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
     {
         internal ServiceProvider Provider { get; } = provider;
 
@@ -239,7 +239,7 @@ public sealed class ContentSourceCatalogSetupTests
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
 
@@ -250,7 +250,7 @@ public sealed class ContentSourceCatalogSetupTests
         {
             await Scope.DisposeAsync();
             await Provider.DisposeAsync();
-            PostgresServer.ClearPool(connectionString);
+            await database.DisposeAsync();
         }
     }
 }

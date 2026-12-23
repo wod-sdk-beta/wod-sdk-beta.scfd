@@ -21,7 +21,7 @@ public sealed class ContentSourceCatalogSectionsTests
     [Fact]
     public async Task BootStaging_ShouldSkipAContentSourceTheInstanceTurnedOff_AndStageItOnceItsEntryIsOn()
     {
-        string database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);
@@ -51,7 +51,7 @@ public sealed class ContentSourceCatalogSectionsTests
     [Fact]
     public async Task BootStaging_ShouldStageOnlyAcceptedContentSources_AndDoNothingForAnEmptyList()
     {
-        string database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);

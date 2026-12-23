@@ -26,7 +26,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldKeepTheStoredLogoAndUploadNothing_WhenTheFileHoldsTheSameBytes()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await host.SyncedAsync();
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
@@ -45,7 +45,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldUploadTheNewBytesAndStoreTheNewFile_WhenTheDeclaredLogoChanged()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         Guid oldLogo;
         SyncHost first;
         await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
@@ -77,7 +77,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldUploadAgain_WhenFilesConfirmsTheStoredFileIsMissing()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         Guid oldLogo;
         await using (var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
         {
@@ -98,7 +98,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldRestoreTheStoredLogoAndUploadNothing_WhenItsFileWasDeleted()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await host.SyncedAsync();
         var logo = await LogoOfAsync(connectionString);
@@ -117,12 +117,12 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldRestoreTheUploadedFile_WhenAFreshDatabaseMeetsTheSameLogoDeleted()
     {
-        var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
+        await using var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
         await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, clock);
         await earlier.SyncedAsync();
         var logo = await LogoOfAsync(earlierConnectionString);
         await DeleteFileAsync(earlier, logo);
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, earlier.Parts.Files);
 
         await host.SyncedAsync();
@@ -135,7 +135,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenADeletedLogoCannotBeRestored()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var first = await host.SyncedAsync();
         await DeleteFileAsync(host, await LogoOfAsync(connectionString));
@@ -157,7 +157,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldMakeItsLastFilesCallBeforeItsTransactionBegins_WhenItLooksUpRestoresAndUploads()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         await earlier.SyncedAsync();
         await DeleteFileAsync(earlier, await LogoOfAsync(connectionString));
@@ -176,7 +176,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldStopWithoutAnUpload_WhenTheLogoLookupFailsForAnotherReason()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var first = await host.SyncedAsync();
         var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
@@ -199,7 +199,7 @@ public sealed class ContentPackageSyncLogoTests
     [Fact]
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenTheLogoUploadFails()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         host.Parts.FileUploads.Failure = AppErrorFactory.ExternalUnavailable("Files refused the upload.");
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);

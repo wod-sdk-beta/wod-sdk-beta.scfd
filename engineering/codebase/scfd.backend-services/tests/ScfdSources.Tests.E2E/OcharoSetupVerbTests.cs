@@ -83,15 +83,15 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Selected_Instagram_publishers_switch_between_hourly_collection_and_manual_tests()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
-        await using (var deployed = await StartAsync(database, []))
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using (var deployed = await StartAsync(database, [], null))
         {
             var original = await Run(deployed.Services, ["setup", "--publisher", "afisha", "--schedules", "--selector"]);
 
             original.Exit.Should().Be(0, original.Error);
         }
 
-        await using var host = await StartAsync(database, EverySource.OcharoSpecsOf("afisha", "art_time"));
+        await using var host = await StartAsync(database, EverySource.OcharoSpecsOf("afisha", "art_time"), null);
         var hourly = await Run(host.Services,
             ["setup", "--publisher", "afisha", "--publisher", "art_time", "--instagram-hourly", "--selector"]);
 
@@ -279,7 +279,8 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Setup_ShouldSayWhatItLeftAlone_WhenAnOperatorArchivedTheSubscriptions()
     {
-        await using var host = await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecsOf(SelectorPublishers));
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var host = await StartAsync(database, EverySource.OcharoSpecsOf(SelectorPublishers), null);
         var first = Last((await Run(host.Services, SelectorSetup())).Output);
         first.GetProperty("selectorStatus").GetString().Should().Be("active");
         Guid selector = first.GetProperty("selectorSubscriptionId").GetGuid();
@@ -303,7 +304,8 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Setup_WithSelector_ShouldCreateOneSubscription_AndReuseIt()
     {
-        await using var host = await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecsOf(SelectorPublishers));
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var host = await StartAsync(database, EverySource.OcharoSpecsOf(SelectorPublishers), null);
 
         var first = await Run(host.Services, SelectorSetup());
         var again = await Run(host.Services, SelectorSetup());
@@ -399,8 +401,8 @@ public sealed class OcharoSetupVerbTests
     [Fact]
     public async Task Setup_WithSelector_ShouldBindEachLoadedPublisher_AndSkipTheOnesTheFileListsButNoPackageLoads()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
-        await using var deployed = await StartAsync(database, []);
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var deployed = await StartAsync(database, [], null);
 
         var first = await Run(deployed.Services, ["setup", "--publisher", "afisha", "--selector"]);
 
@@ -411,7 +413,7 @@ public sealed class OcharoSetupVerbTests
 
         stored.Selector!.ContentSources.Include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("afisha");
 
-        await using var grown = await StartAsync(database, EverySource.OcharoSpecsOf("anons", "caex"));
+        await using var grown = await StartAsync(database, EverySource.OcharoSpecsOf("anons", "caex"), null);
         var more = await Run(grown.Services, ["setup", "--publisher", "caex", "--publisher", "anons", "--selector", "--selector-reset"]);
 
         more.Exit.Should().Be(0, more.Error);
@@ -495,11 +497,17 @@ public sealed class OcharoSetupVerbTests
         output.ToString().Should().BeEmpty();
     }
 
-    private static async Task<WebApplication> StartAsync() =>
-        await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecs);
+    /// <summary>Starts a host over a database of its own, which goes when the host does.</summary>
+    private static async Task<WebApplication> StartAsync()
+    {
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
+
+        return await StartAsync(database, EverySource.OcharoSpecs, database);
+    }
 
     /// <summary>Starts a host over a database that loads the deployed packages and those of the given sources.</summary>
-    private static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages)
+    private static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages,
+        TestDatabase? owned)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -518,7 +526,7 @@ public sealed class OcharoSetupVerbTests
         builder.Configure();
         builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(packages);
-        var host = builder.Build();
+        var host = builder.BuildOwning(owned);
         await host.ConfigureAsync();
 
         return host;

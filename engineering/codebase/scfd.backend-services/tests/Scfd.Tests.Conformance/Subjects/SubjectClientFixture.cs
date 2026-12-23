@@ -18,6 +18,7 @@ namespace Scfd.Tests.Conformance.Subjects;
 public sealed class SubjectClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program> host = null!;
+    private TestDatabase database = null!;
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
     public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
@@ -27,7 +28,7 @@ public sealed class SubjectClientFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("subject_client_conformance");
+        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("subject_client_conformance");
         host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -51,5 +52,6 @@ public sealed class SubjectClientFixture : IAsyncLifetime
     {
         await Services.DisposeAsync();
         await host.DisposeAsync();
+        await database.DisposeAsync();
     }
 }

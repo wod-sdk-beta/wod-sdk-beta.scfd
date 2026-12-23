@@ -15,9 +15,11 @@ public sealed class SubjectModuleFixture : IAsyncLifetime
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
 
+    private TestDatabase database = null!;
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("subject_conformance");
+        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("subject_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
@@ -26,5 +28,9 @@ public sealed class SubjectModuleFixture : IAsyncLifetime
         await Services.MigrateScfdOnStartupAsync("test");
     }
 
-    async Task IAsyncLifetime.DisposeAsync() => await Services.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await database.DisposeAsync();
+    }
 }

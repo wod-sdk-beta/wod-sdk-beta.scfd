@@ -26,7 +26,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Setup_ShouldLeaveEqualPlans_WhenHavenAndListingsRunInOppositeOrders()
     {
-        string havenFirst = await SetupHost.NewDatabaseAsync(), listingsFirst = await SetupHost.NewDatabaseAsync();
+        await using TestDatabase havenFirst = await SetupHost.NewDatabaseAsync(), listingsFirst = await SetupHost.NewDatabaseAsync();
         foreach (var (connectionString, profiles) in new (string, MarketplaceProfile[])[]
         {
             (havenFirst, [MarketplaceProfiles.Haven, MarketplaceProfiles.Listings]),
@@ -59,7 +59,7 @@ public sealed class PlannedSetupTests
                 SELECT (to_jsonb(p) - 'failures_since')::text AS line FROM scfd.pipelines p
                 UNION ALL SELECT (to_jsonb(s) - 'is_enabled' - 'next_due_at')::text FROM scfd.schedules s) AS stored
             """;
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var rows = await PipelinePlanSnapshot.RowsAsync(host.ConnectionString);
         var stored = await host.ScalarAsync<string>(values);
         host.Clock.Advance(TimeSpan.FromHours(6));
@@ -84,7 +84,7 @@ public sealed class PlannedSetupTests
                 SELECT 'pipeline ' || id AS line FROM scfd.pipelines UNION ALL SELECT 'schedule ' || id FROM scfd.schedules
                 UNION ALL SELECT 'subscription ' || id FROM scfd.subscriptions) AS stored
             """;
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: true);
         var listings = await SetupAsync(host, MarketplaceProfiles.Listings, schedules: true);
         var ocharo = await OcharoAsync(host, schedules: true);
@@ -101,7 +101,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Setup_ShouldAnswerConflictAndChangeNoRow_WhenTheTargetIsNotPlannedOnThisHost()
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), services =>
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), services =>
         {
             Compose(services);
             services.RemoveAll<PipelinePlanDeclaration>();
@@ -126,7 +126,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task OcharoSetup_ShouldGiveTheSamePlan_WhenBootRunsBeforeOrAfterIt()
     {
-        string bootFirst = await SetupHost.NewDatabaseAsync(), setupFirst = await SetupHost.NewDatabaseAsync();
+        await using TestDatabase bootFirst = await SetupHost.NewDatabaseAsync(), setupFirst = await SetupHost.NewDatabaseAsync();
         await using (var host = await StartAsync(bootFirst))
         {
             await host.Provider.ReconcileScfdContentSourceSectionsAsync([.. host.EligibleSourceIds], CancellationToken.None);
@@ -147,7 +147,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Setup_ShouldKeepTheOperatorsSwitchAndValues_WhenAnotherProductAsksForSchedules()
     {
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: true);
         haven.Searches.Should().OnlyContain(search => search.SchedulesLeftOff.Count == 0);
         // The operator turns the apartments' capture off before it ever ran, and tunes the pipeline.
@@ -185,7 +185,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task StageSave_ShouldRecordWhenTheOperatorTurnedTheStageOff()
     {
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var pipeline = await PipelineAsync(host, OlxPipelinePlan.HousesRent);
         await host.EnableStageAsync(pipeline.Id, WorkType.PostPreviewCapture, TimeSpan.FromMinutes(10));
         (await StageAsync()).TurnedOffAtUtc.Should().BeNull();
@@ -214,7 +214,7 @@ public sealed class PlannedSetupTests
     public async Task Setup_ShouldKeepTheSubscription_WhenItIsSuspendedOrArchived(SubscriptionStatus status)
     {
         const string rows = "SELECT string_agg(s.xmin::text || row_to_json(s)::text, E'\\n' ORDER BY s.id) FROM scfd.subscriptions s";
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: false);
         var ocharo = await OcharoAsync(host, schedules: false, selector: true);
         haven.Searches.Should().OnlyContain(search => search.SubscriptionStatus == SubscriptionStatus.Active);
@@ -237,7 +237,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Setup_ShouldKeepTheActiveSubscription_WhenAnEarlierReleaseLeftARetiredOneBesideIt()
     {
-        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        await using var host = await StartAsync();
         var first = (await SetupAsync(host, MarketplaceProfiles.Haven, schedules: false)).Searches[0];
         await host.ValueAsync<IDeliveryBroker, SubscriptionModel>(delivery => delivery.SetStateAsync(first.SubscriptionId, SubscriptionStatus.Archived));
         var model = await host.ValueAsync<IDeliveryBroker, SubscriptionModel>(delivery => delivery.GetSubscriptionAsync(first.SubscriptionId));
@@ -256,7 +256,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Restart_ShouldAdoptALegacySearch_AndKeepItsIdSubscriptionHistoryAndSwitch()
     {
-        string connectionString = await SetupHost.NewDatabaseAsync();
+        await using var connectionString = await SetupHost.NewDatabaseAsync();
         var clock = SetupHost.NewClock();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         var target = OlxPipelinePlan.Declaration.Targets.Single(row => row.Key == OlxPipelinePlan.ApartmentsRent);
@@ -303,6 +303,8 @@ public sealed class PlannedSetupTests
     }
 
     private static void Compose(IServiceCollection services) => services.AddScfdListingContentSources().AddOcharoEventContentSources();
+
+    private static Task<SetupHost> StartAsync() => SetupHost.StartAsync(SetupHost.NewClock(), Compose);
 
     private static Task<SetupHost> StartAsync(string connectionString) => SetupHost.StartAsync(connectionString, SetupHost.NewClock(), Compose);
 

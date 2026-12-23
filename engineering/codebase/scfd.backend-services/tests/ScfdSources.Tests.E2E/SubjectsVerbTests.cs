@@ -62,7 +62,7 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Verbs_resolve_read_correct_and_report_subjects_without_post_text()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -167,7 +167,7 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Verbs_list_an_subjects_posts_and_the_calendar_without_post_text()
     {
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -231,7 +231,8 @@ public sealed class SubjectsVerbTests
     [Fact]
     public async Task Backfill_refuses_while_the_layer_is_off()
     {
-        await using var host = Build(new Dictionary<string, string?> { ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync() });
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var host = Build(new Dictionary<string, string?> { ["DB_CONNECTION"] = database });
         await host.ConfigureAsync();
 
         var run = await RunAsync(host.Services, ["backfill"]);

@@ -39,7 +39,7 @@ public sealed class EventContractPagesTests
     [Fact]
     public async Task Pages_ShouldEqualTheCheckedInContract()
     {
-        string database = (await PostgresServer.SharedAsync()).NewDatabase("contract");
+        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("contract");
         // Shared AI on with Ocharo's wanted pair and the scripted caller, for cases 11 and 12; tagging stays off.
         var caller = new ScriptedAiModelCaller();
         await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?>

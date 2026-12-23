@@ -39,7 +39,7 @@ public sealed class OlxPipelineTests
     [Fact]
     public async Task Olx_ShouldTraverseFilteredPages_ArchiveListings_AndKeepUnknownChecksInconclusive()
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -129,7 +129,7 @@ public sealed class OlxPipelineTests
     [InlineData(true)]
     public async Task Olx_ShouldFailAParseThatMissesImagesAndPrice_InACategoryThatAlwaysCarriesThem(bool complete)
     {
-        string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var connectionString = await ContentSourcePostgres.NewDatabaseAsync();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var fetcher = new FixtureFetcher(clock)
         {

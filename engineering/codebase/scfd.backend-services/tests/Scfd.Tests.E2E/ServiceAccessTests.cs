@@ -26,7 +26,7 @@ public sealed class ServiceAccessTests
     [Fact]
     public async Task Shared_api_accepts_bound_service_tokens_and_isolates_tenants()
     {
-        string database = (await PostgresServer.SharedAsync()).NewDatabase("service_access");
+        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("service_access");
         (string Tenant, string Subscription) haven;
         (string Tenant, string Subscription) events;
         await using (var seed = ScfdApiFixture.CreateHost(database))

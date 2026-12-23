@@ -14,7 +14,7 @@ internal static class SyncGateHost
 {
     /// <summary>Builds a host whose sync answers as <paramref name="sync"/>; a verb runs on its services.</summary>
     /// <param name="sync">The scripted sync.</param>
-    /// <param name="database">The connection string of the database to use, or null for a fresh one.</param>
+    /// <param name="database">The caller's database to run over, or null for a fresh one the host owns.</param>
     /// <param name="audience">The <c>Scfd:Sources:Audience</c> value.</param>
     /// <param name="settings">Further configuration, or none.</param>
     /// <param name="configure">Further services, or none.</param>
@@ -26,7 +26,8 @@ internal static class SyncGateHost
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
-        database ??= await ContentSourcePostgres.NewDatabaseAsync();
+        var owned = database is null ? await ContentSourcePostgres.NewDatabaseAsync() : null;
+        database ??= owned!.ConnectionString;
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DatabaseSettings:ConnectionString"] = database,
@@ -44,7 +45,7 @@ internal static class SyncGateHost
         sync.ReplaceSyncIn(builder.Services);
         configure?.Invoke(builder.Services);
 
-        return builder.Build();
+        return builder.BuildOwning(owned);
     }
 
     /// <summary>Reads one value from a database the host runs over.</summary>

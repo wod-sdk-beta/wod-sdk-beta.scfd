@@ -35,6 +35,8 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <summary>Holds the key of the publisher of the two sources no setup provisions.</summary>
     internal const string UnrelatedPublisher = "unrelated";
 
+    private TestDatabase? owned;
+
     private SetupHost(ServiceProvider provider, string connectionString, FakeTimeProvider clock)
     {
         Provider = provider;
@@ -54,8 +56,8 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <summary>Gets the sources this host may collect from, as its sync left them.</summary>
     internal IReadOnlySet<Guid> EligibleSourceIds => Provider.GetRequiredService<EligibleContentSources>().Ids;
 
-    /// <summary>Creates a migrated test database for a host.</summary>
-    internal static Task<string> NewDatabaseAsync() => ContentSourcePostgres.NewDatabaseAsync();
+    /// <summary>Creates a migrated test database for hosts that share it; the test disposes it.</summary>
+    internal static Task<TestDatabase> NewDatabaseAsync() => ContentSourcePostgres.NewDatabaseAsync();
 
     /// <summary>Starts a clock a test moves on between two setups.</summary>
     internal static FakeTimeProvider NewClock() => new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
@@ -78,6 +80,18 @@ internal sealed class SetupHost : IAsyncDisposable
         await provider.MigrateAndSyncAsync("setup-rules-fixture");
 
         return new SetupHost(provider, connectionString, clock);
+    }
+
+    /// <summary>Boots such a host over a database of its own, which goes when the host does.</summary>
+    /// <param name="clock">The clock the host's rows are stamped with.</param>
+    /// <param name="compose">The sources and packages this boot loads.</param>
+    internal static async Task<SetupHost> StartAsync(FakeTimeProvider clock, Action<IServiceCollection> compose)
+    {
+        var database = await NewDatabaseAsync();
+        var host = await StartAsync(database, clock, compose);
+        host.owned = database;
+
+        return host;
     }
 
     /// <summary>Composes a boot over a Files store that outlives it, so a restart finds the logos it uploaded.</summary>
@@ -221,7 +235,8 @@ internal sealed class SetupHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Provider.DisposeAsync();
-        PostgresServer.ClearPool(ConnectionString);
+        if (owned is not null)
+            await owned.DisposeAsync();
     }
 
     private static ContentSourceSpec UnrelatedSpec(string key, string url) => new()

@@ -32,17 +32,18 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private readonly string _keys = Path.Combine(Path.GetTempPath(), "harvest-identity-" + Guid.NewGuid().ToString("N"));
     private readonly string _operator = Guid.NewGuid().ToString("D");
     private WebApplication _host = null!;
+    private TestDatabase _database = null!;
     private Guid _tenant;
     private Guid _foreignTenant;
 
     public async Task InitializeAsync()
     {
-        var connection = (await PostgresServer.SharedAsync()).NewDatabase("identity_console");
+        _database = (await PostgresServer.SharedAsync()).NewDatabase("identity_console");
         var organizationKey = _organization.ToString("D");
         var configuredTenant = Guid.NewGuid();
         var settings = new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = connection,
+            ["DatabaseSettings:ConnectionString"] = _database,
             [HostConfiguration.OperatorApiKeySetting] = ScfdApiFixture.OperatorKey,
             ["Scfd:Console:IsIdentityEnabled"] = "true",
             ["Scfd:Console:OperatorSubjectIds:0"] = _operator,
@@ -83,7 +84,11 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         bindings[organizationKey] = _tenant;
     }
 
-    public async Task DisposeAsync() => await _host.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _host.DisposeAsync();
+        await _database.DisposeAsync();
+    }
 
     [Fact]
     public async Task AnonymousConsole_ShouldExposeSignIn_WithoutGrantingRegistryAccess()

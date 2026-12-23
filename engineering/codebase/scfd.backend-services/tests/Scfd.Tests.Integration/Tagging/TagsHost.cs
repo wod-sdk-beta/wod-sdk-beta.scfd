@@ -30,14 +30,14 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 namespace Scfd.Tests.Integration.Tagging;
 
 /// <summary>The module with the post-tags pass over one database, the AI module and a scripted caller.</summary>
-internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock,
+internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
     ScriptedAiModelCaller caller) : IAsyncDisposable
 {
     internal const string SystemTemplate = "Tag the post against this taxonomy:\n{{taxonomy}}";
     internal const string UserTemplate =
         "{{title}}\n{{sourceCategory}}\n{{dates}}\n{{place}}\n{{postedAt}}\n{{language}}\n{{text}}";
 
-    internal string ConnectionString { get; } = connectionString;
+    internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; } = clock;
     internal ScriptedAiModelCaller Caller { get; } = caller;
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -57,18 +57,18 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     internal static async Task<TagsHost> StartAsync(bool enabled = true, bool ai = true, bool register = true,
         Action<IServiceCollection>? configure = null)
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("tags");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("tags");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero));
         var caller = new ScriptedAiModelCaller(clock);
         var collection = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        collection.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        collection.AddScfd().Configure(options => options.ConnectionString = database);
         collection.AddFakeFiles();
         collection.AddScfdPosts().AddScfdDelivery();
         if (ai)
         {
             collection.AddAi().Configure(options =>
             {
-                options.ConnectionString = connectionString;
+                options.ConnectionString = database;
                 options.RetriesPerModel = 0;
                 options.RetryDelay = TimeSpan.Zero;
             });
@@ -82,7 +82,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             (await provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(AiModuleConstants.MigrationSetName)
                 .ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow();
 
-        var host = new TagsHost(provider, provider.CreateAsyncScope(), connectionString, clock, caller);
+        var host = new TagsHost(provider, provider.CreateAsyncScope(), database, clock, caller);
         host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
         host.ContentSourceId = await host.ContentSourceAsync("mstar.uz");
         host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -164,6 +164,6 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
-        PostgresServer.ClearPool(ConnectionString);
+        await database.DisposeAsync();
     }
 }

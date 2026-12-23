@@ -310,12 +310,12 @@ public sealed class ContentSourceCategoryStoreTests
     /// <summary>The module over a fresh database, composed with OLX's categories and the test source's.</summary>
     private sealed class CategoryHost : IAsyncDisposable
     {
-        private readonly string connectionString;
+        private readonly TestDatabase database;
 
-        private CategoryHost(ServiceProvider services, string connectionString, FakeTimeProvider clock)
+        private CategoryHost(ServiceProvider services, TestDatabase database, FakeTimeProvider clock)
         {
             Services = services;
-            this.connectionString = connectionString;
+            this.database = database;
             Clock = clock;
         }
 
@@ -325,10 +325,10 @@ public sealed class ContentSourceCategoryStoreTests
 
         public static async Task<CategoryHost> StartAsync(bool composeStage = true)
         {
-            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("categories");
+            var database = await ScfdTestDatabase.CreateMigratedAsync("categories");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
             var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-            services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+            services.AddScfd().Configure(options => options.ConnectionString = database);
             services.AddFakeFiles();
             services.AddScfdContentSourceCategories<OlxExternalCategoryType>(OlxKey);
             if (composeStage)
@@ -349,7 +349,7 @@ public sealed class ContentSourceCategoryStoreTests
                     (gen_random_uuid(),'gone_source')) AS s(id,key)
                 """);
 
-            return new CategoryHost(provider, connectionString, clock);
+            return new CategoryHost(provider, database, clock);
         }
 
         public async Task InsertCategoryAsync(string source, string external, string route)
@@ -379,7 +379,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<List<(string ContentSourceKey, string ExternalKey, string Route)>> RowsAsync()
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(
                 "SELECT content_source_key, external_key, route FROM scfd.content_source_categories ORDER BY content_source_key, external_key", connection);
@@ -393,7 +393,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<List<string>> ColumnAsync(string sql)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             await using var reader = await command.ExecuteReaderAsync();
@@ -406,7 +406,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         public async Task<T> ScalarAsync<T>(string sql)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
 
@@ -416,7 +416,7 @@ public sealed class ContentSourceCategoryStoreTests
         public async ValueTask DisposeAsync()
         {
             await Services.DisposeAsync();
-            PostgresServer.ClearPool(connectionString);
+            await database.DisposeAsync();
         }
     }
 }

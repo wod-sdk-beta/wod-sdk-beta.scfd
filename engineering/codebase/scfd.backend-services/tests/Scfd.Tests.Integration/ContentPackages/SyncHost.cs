@@ -51,8 +51,8 @@ internal sealed class SyncHost : IAsyncDisposable
     /// <summary>Gets the sources this host may collect from, as its last committed sync left them.</summary>
     internal EligibleContentSources Eligible => Services.GetRequiredService<EligibleContentSources>();
 
-    /// <summary>Creates a migrated test database and returns its connection string.</summary>
-    internal static Task<string> CreateDatabaseAsync() => ScfdTestDatabase.CreateMigratedAsync("package_sync");
+    /// <summary>Creates a migrated test database; the test disposes it, after every host it boots over it.</summary>
+    internal static Task<TestDatabase> CreateDatabaseAsync() => ScfdTestDatabase.CreateMigratedAsync("package_sync");
 
     /// <summary>Boots the module over a database with the packages this boot loads.</summary>
     /// <param name="connectionString">The test database.</param>
@@ -136,6 +136,5 @@ internal sealed class SyncHost : IAsyncDisposable
     {
         await Services.DisposeAsync();
         Parts.Sql.Dispose();
-        PostgresServer.ClearPool(ConnectionString);
     }
 }

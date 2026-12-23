@@ -80,7 +80,7 @@ public sealed class StoreBootTests
     [Fact]
     public async Task MigrateScfdOnStartup_ShouldRefuseAndApplyNothing_WhenTheDatabaseIsNotUtf8()
     {
-        var connectionString = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("ascii", "SQL_ASCII");
+        await using var connectionString = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("ascii", "SQL_ASCII");
         await using var host = await ModuleHost.CreateAsync(connectionString);
 
         var boot = () => host.Services.MigrateScfdOnStartupAsync("test");

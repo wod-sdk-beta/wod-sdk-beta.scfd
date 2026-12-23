@@ -14,7 +14,7 @@ public sealed class ContentSourceSettingsQueryTests
     [Fact]
     public async Task ListContentSourceIdsWithoutSettingsAsync_ShouldAnswerTheSourcesWithoutARow_InOneQuery()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await host.SyncedAsync();
         var olx = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
@@ -32,7 +32,7 @@ public sealed class ContentSourceSettingsQueryTests
     [Fact]
     public async Task ListContentSourceIdsWithoutSettingsAsync_ShouldAnswerNothingAndRunNoQuery_WhenNoSourceIsGiven()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         host.Parts.Sql.Reset();
 

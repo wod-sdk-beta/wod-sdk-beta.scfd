@@ -27,7 +27,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldFailAtTheSourcesStageAndRollBackEverything_WhenTheStoredUrlPublisherDescriptionAndRouteDiffer()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var first = await host.SyncedAsync();
         await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_sources SET url = 'https://moved.example/' WHERE key = @key", ("key", OlxConstants.SourceKey));
@@ -53,7 +53,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldFailAtTheSourcesStageAndRollBackEverything_WhenTheStoredSourceBelongsToAnotherPublisher()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         await host.SyncedAsync();
         var other = RepositoryRows.Publisher("other_publisher");
@@ -79,7 +79,7 @@ public sealed class ContentPackageSyncFailureTests
     [InlineData("a null binding")]
     public async Task Sync_ShouldFailAtTheCompositionStageBeforeFilesAndBeforeAnySql_WhenTheDeclarationsBreakARule(string breakage)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
             services.AddSingleton(Broken(breakage)));
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
@@ -103,7 +103,7 @@ public sealed class ContentPackageSyncFailureTests
     [InlineData(false)]
     public async Task Sync_ShouldFailAtTheCompositionStage_WhenASourceNamesAnotherPackagesPublisherThatIsAlreadyStored(bool isTheOwnerLoaded)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using (var earlier = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
             await earlier.SyncedAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: isTheOwnerLoaded, afisha: false, clock, configure: services =>
@@ -131,7 +131,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldFailAtTheSettingsStage_WhenAStoredSourceHasNoSettings()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var first = await host.SyncedAsync();
         await ContentStoreProbe.ExecuteAsync(connectionString,
@@ -150,7 +150,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldRollBackAllThreeRangesAndSettings_WhenAHookVetoesTheAppliedWrites()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         host.Parts.Reading.Veto = AppErrorFactory.Conflict("Rejected after settings were written.");
@@ -167,7 +167,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldFailAtTheCommitStageAndRollBackAllThreeRanges_WhenTwoRoutesCollideAtCommit()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var first = await host.SyncedAsync();
         // A stale row under another member name keeps the route the declared member re-inserts.
@@ -191,7 +191,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldPropagateCancellation_AndWriteAndPublishNothing()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         using var cancellation = new CancellationTokenSource();
@@ -208,7 +208,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldLogTheUnknownOutcomeOnceAndPropagate_WhenTheCommitAcknowledgementIsLost()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
         host.Parts.LostCommit.IsArmed = true;
 
@@ -227,7 +227,7 @@ public sealed class ContentPackageSyncFailureTests
     [Fact]
     public async Task Sync_ShouldPublishTheEligibleIdsOnlyAfterTheCommit_AndKeepThePreviousSetWhenALaterSyncFails()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
 
         var first = await host.SyncedAsync();

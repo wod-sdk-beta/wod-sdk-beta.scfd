@@ -20,7 +20,7 @@ public sealed class ContentPackageSyncHostsTests
     [Fact]
     public async Task Hosts_ShouldScheduleAndClaimOnlyTheirOwnSourcesWork_AndLeaveTheOthersRowsUntouched()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var alpha = await StartAsync(connectionString, "alpha");
         await using var beta = await StartAsync(connectionString, "beta");
         await alpha.SyncedAsync();

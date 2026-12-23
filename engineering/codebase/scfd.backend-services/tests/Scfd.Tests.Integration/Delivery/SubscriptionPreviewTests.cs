@@ -283,7 +283,7 @@ public sealed class SubscriptionPreviewTests
         result.Should().BeOfType<Result<SubscriptionPreviewModel>.Failure>().Which.Error.Type.Should().Be(type);
 
     /// <summary>The module wired as a Form 1 consumer wires it, with the preview, over a fresh database.</summary>
-    private sealed class PreviewHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock) : IAsyncDisposable
+    private sealed class PreviewHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
     {
         internal FakeTimeProvider Clock { get; } = clock;
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -295,15 +295,15 @@ public sealed class SubscriptionPreviewTests
 
         internal static async Task<PreviewHost> StartAsync()
         {
-            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("preview");
+            var database = await ScfdTestDatabase.CreateMigratedAsync("preview");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
             var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-            registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+            registration.AddScfd().Configure(options => options.ConnectionString = database);
             registration.AddFakeFiles();
             registration.AddScfdPosts().AddScfdSubscriptionPreview();
             var provider = registration.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("test");
-            var host = new PreviewHost(provider, provider.CreateAsyncScope(), connectionString, clock);
+            var host = new PreviewHost(provider, provider.CreateAsyncScope(), database, clock);
             host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
             host.ContentSourceId = await host.ContentSourceAsync("mstar.uz");
             host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -351,7 +351,7 @@ public sealed class SubscriptionPreviewTests
 
         internal async Task<T> ScalarAsync<T>(string sql)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
 
@@ -360,7 +360,7 @@ public sealed class SubscriptionPreviewTests
 
         internal async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new NpgsqlConnection(database);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
@@ -371,6 +371,7 @@ public sealed class SubscriptionPreviewTests
         {
             await scope.DisposeAsync();
             await services.DisposeAsync();
+            await database.DisposeAsync();
         }
     }
 }

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -23,7 +24,7 @@ public sealed class ContentPackageSyncLockTests
     [Fact]
     public async Task Sync_ShouldWaitForTheSyncLockAndWriteOnlyAfterItsRelease_WhenAnotherConnectionHoldsIt()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await using var rival = await SyncLockHolder.AcquireAsync(connectionString);
 
@@ -48,7 +49,7 @@ public sealed class ContentPackageSyncLockTests
     [Fact]
     public async Task Sync_ShouldComplete_WhenAnotherConnectionHoldsTheSchedulerLock()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await using var scheduler = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         await scheduler.OpenAsync();
@@ -106,7 +107,8 @@ public sealed class ContentPackageSyncLockTests
 
     private async Task<World> WorldAsync()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var database = await SyncHost.CreateDatabaseAsync();
+        var connectionString = database.ConnectionString;
         var first = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await first.SyncedAsync();
         var olxSourceId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", OlxConstants.SourceKey));
@@ -118,7 +120,7 @@ public sealed class ContentPackageSyncLockTests
         var second = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock, first.Parts.Files, services =>
             services.AddSingleton(PackageSamples.Package([PackageSamples.Publisher("extra_publisher", "Extra")], [PackageSamples.Source(ExtraSourceKey, "extra_publisher")])));
 
-        return new World(connectionString, first, second, olxSourceId, identities);
+        return new World(database, first, second, olxSourceId, identities);
     }
 
     private static async Task AssertOutcomeAsync(World world, Result change, Result<ContentPackageSyncSummary> sync)
@@ -141,9 +143,9 @@ public sealed class ContentPackageSyncLockTests
     }
 
     /// <summary>Holds two hosts over one database: the first has synced, the second loads one more package.</summary>
-    private sealed class World(string connectionString, SyncHost first, SyncHost second, Guid olxSourceId, string[] identities) : IAsyncDisposable
+    private sealed class World(TestDatabase database, SyncHost first, SyncHost second, Guid olxSourceId, string[] identities) : IAsyncDisposable
     {
-        internal string ConnectionString { get; } = connectionString;
+        internal string ConnectionString => database.ConnectionString;
 
         internal SyncHost First { get; } = first;
 
@@ -157,6 +159,7 @@ public sealed class ContentPackageSyncLockTests
         {
             await Second.DisposeAsync();
             await First.DisposeAsync();
+            await database.DisposeAsync();
         }
     }
 }

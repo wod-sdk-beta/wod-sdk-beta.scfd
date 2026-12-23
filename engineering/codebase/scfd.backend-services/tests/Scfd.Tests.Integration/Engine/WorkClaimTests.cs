@@ -31,12 +31,12 @@ public sealed class WorkClaimTests
     [Fact]
     public async Task Claim_ShouldStopAtTheFirstItemThatFits_WhenTheQueueIsLong()
     {
-        var host = await StartAsync(items: 2000);
+        await using var host = await StartAsync(items: 2000);
 
         (await ClaimAsync(host, ClaimPoolType.Shared)).Should().NotBeNull();
 
         // A closed connection reports what it read.
-        await host.DisposeAsync();
+        await host.Services.DisposeAsync();
         (await host.ScalarAsync<long>(QueueIndexReads)).Should().BeInRange(1, 20);
     }
 
@@ -46,12 +46,12 @@ public sealed class WorkClaimTests
     [InlineData("SELECT 1", "Parallel")]
     public async Task Claim_ShouldNotReadTheQueue_WhenNoLaneOrRunOfThePoolIsOpen(string close, string pool)
     {
-        var host = await StartAsync(items: 2000);
+        await using var host = await StartAsync(items: 2000);
         await host.ExecuteAsync(close);
 
         (await ClaimAsync(host, Enum.Parse<ClaimPoolType>(pool))).Should().BeNull();
 
-        await host.DisposeAsync();
+        await host.Services.DisposeAsync();
         (await host.ScalarAsync<long>(QueueIndexReads)).Should().Be(0);
     }
 

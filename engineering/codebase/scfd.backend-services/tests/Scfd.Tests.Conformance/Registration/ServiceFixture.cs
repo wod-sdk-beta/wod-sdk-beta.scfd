@@ -26,6 +26,7 @@ public sealed class ServiceFixture : IAsyncLifetime
 
     private readonly Uri? runningHost = Environment.GetEnvironmentVariable(BaseUrlVariable) is { Length: > 0 } url ? new Uri(url) : null;
     private WebApiTestHost<Program>? host;
+    private TestDatabase? database;
 
     /// <summary>Gets the clock the service stamps rows with.</summary>
     public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
@@ -52,12 +53,12 @@ public sealed class ServiceFixture : IAsyncLifetime
         }
         else
         {
-            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("conformance_service");
+            database = await ScfdTestDatabase.CreateMigratedAsync("conformance_service");
             host = new WebApiTestHost<Program>
             {
                 ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["DatabaseSettings:ConnectionString"] = connectionString,
+                    ["DatabaseSettings:ConnectionString"] = database,
                     [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
                     ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
@@ -81,5 +82,7 @@ public sealed class ServiceFixture : IAsyncLifetime
         await Services.DisposeAsync();
         if (host is not null)
             await host.DisposeAsync();
+        if (database is not null)
+            await database.DisposeAsync();
     }
 }

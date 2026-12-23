@@ -24,7 +24,7 @@ public sealed class InstagramRegistrationTests
     {
         var providerCalls = new NoCollectionBroker();
         var services = new ServiceCollection().AddLogging();
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdInstagram();

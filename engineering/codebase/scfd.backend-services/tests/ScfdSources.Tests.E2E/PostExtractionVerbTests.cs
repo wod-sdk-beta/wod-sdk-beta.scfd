@@ -88,10 +88,11 @@ public sealed class PostExtractionVerbTests
     [Fact]
     public async Task Prompt_saves_versions_per_use_case_under_the_code_schema_and_refuses_unbound_drafts()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
 
@@ -142,10 +143,11 @@ public sealed class PostExtractionVerbTests
     [Fact]
     public async Task Prompt_allows_the_attributes_section_and_seller_variables_for_listing_only()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
         const string listingUser = "{{title}}\n{{section}}\n{{seller}}\n{{attributes}}\n{{text}}";
@@ -169,10 +171,11 @@ public sealed class PostExtractionVerbTests
     [Fact]
     public async Task Prompt_replaces_an_older_code_schema_of_the_listing_use_case_in_place()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
         await using (var scope = host.Services.CreateAsyncScope())
@@ -205,10 +208,11 @@ public sealed class PostExtractionVerbTests
     [Fact]
     public async Task Prompt_refuses_a_listing_use_case_stored_without_kept_outputs_and_leaves_it_as_it_is()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
         const string olderSchema = """{"type":"object","properties":{"title":{"type":"string"}},"required":["title"],"additionalProperties":false}""";
@@ -240,7 +244,7 @@ public sealed class PostExtractionVerbTests
     public async Task Run_backfill_and_report_drive_extraction_with_a_scripted_model()
     {
         var caller = new ScriptedAiModelCaller();
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",

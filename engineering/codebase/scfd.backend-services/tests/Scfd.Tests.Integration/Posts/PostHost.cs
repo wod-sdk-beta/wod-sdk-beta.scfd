@@ -18,9 +18,9 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Posts;
 
-internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope, string connectionString, FakeTimeProvider clock) : IAsyncDisposable
+internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
 {
-    internal string ConnectionString { get; } = connectionString;
+    internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; } = clock;
     internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
@@ -31,15 +31,15 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
 
     internal static async Task<PostHost> StartAsync(string? publisher = null)
     {
-        var connectionString = await ScfdTestDatabase.CreateMigratedAsync("posts");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("posts");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
         var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        registration.AddScfd().Configure(options => options.ConnectionString = database);
         registration.AddFakeFiles();
         registration.AddScfdPosts().AddScfdDelivery();
         var provider = registration.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
-        var host = new PostHost(provider, provider.CreateAsyncScope(), connectionString, clock);
+        var host = new PostHost(provider, provider.CreateAsyncScope(), database, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
         host.ContentSourceId = await host.ContentSourceAsync("mstar.uz", publisher);
         host.PipelineId = Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -77,6 +77,6 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
-        PostgresServer.ClearPool(ConnectionString);
+        await database.DisposeAsync();
     }
 }

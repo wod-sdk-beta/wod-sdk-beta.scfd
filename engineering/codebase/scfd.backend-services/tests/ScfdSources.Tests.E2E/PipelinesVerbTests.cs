@@ -1480,9 +1480,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = "hv_" + new string('p', 32),
             ["Scfd:Worker:Enabled"] = isWorkerEnabled ? "true" : "false",
             ["AllowedHosts"] = "localhost",
@@ -1491,7 +1492,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         builder.WebHost.UseTestServer();
         builder.Configure();
         builder.Services.AddFakeFiles();
-        var host = builder.Build();
+        var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
 
         return host;

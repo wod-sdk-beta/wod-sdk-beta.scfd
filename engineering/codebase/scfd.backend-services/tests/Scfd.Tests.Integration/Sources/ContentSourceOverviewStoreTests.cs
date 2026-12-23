@@ -188,7 +188,7 @@ public sealed class ContentSourceOverviewStoreTests
     [Fact]
     public async Task PostCounts_ShouldNotReadTheCaptures()
     {
-        string store = await ScfdTestDatabase.CreateMigratedAsync("sources");
+        await using var store = await ScfdTestDatabase.CreateMigratedAsync("sources");
 
         (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.PostCountsSql))
             .Should().Contain("post_link_pipelines").And.NotContain("captures");

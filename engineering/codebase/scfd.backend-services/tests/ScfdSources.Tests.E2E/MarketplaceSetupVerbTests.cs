@@ -214,9 +214,10 @@ public sealed class MarketplaceSetupVerbTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DatabaseSettings:ConnectionString"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = "hv_MarketSetupVerbTestOperator00000",
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -226,7 +227,7 @@ public sealed class MarketplaceSetupVerbTests
         builder.Configure();
         builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(EverySource.MarketplaceSpecsOf(MarketplaceProfiles.Haven));
-        var host = builder.Build();
+        var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
 
         return host;

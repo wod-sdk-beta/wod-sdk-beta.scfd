@@ -21,6 +21,7 @@ namespace Scfd.Tests.Conformance.Posts;
 public sealed class PostClientFixture : IAsyncLifetime
 {
     private WebApiTestHost<Program>? host;
+    private TestDatabase? database;
     public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;
@@ -45,7 +46,8 @@ public sealed class PostClientFixture : IAsyncLifetime
         }
         else
         {
-            var connectionString = ConnectionString = (await PostgresServer.SharedAsync()).NewDatabase("post_client_conformance");
+            database = (await PostgresServer.SharedAsync()).NewDatabase("post_client_conformance");
+            var connectionString = ConnectionString = database;
             host = new WebApiTestHost<Program>
             {
                 ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -74,5 +76,6 @@ public sealed class PostClientFixture : IAsyncLifetime
     {
         await Services.DisposeAsync();
         if (host is not null) await host.DisposeAsync();
+        if (database is not null) await database.DisposeAsync();
     }
 }

@@ -26,7 +26,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldInsertEachTargetWithItsSchedulesOff_WhenTheDatabaseIsFresh()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit));
 
         var summary = await host.SyncedAsync();
@@ -50,7 +50,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldChangeNoRow_WhenItRunsTwice()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
             await first.SyncedAsync();
@@ -74,7 +74,7 @@ public sealed class PipelinePlanSyncTests
         };
         var reversed = PlanSamples.Plan([.. new[] { PlanSamples.Stalls, PlanSamples.Fruit }.Reverse()
             .Select(target => target with { Operations = [.. target.Operations.Reverse()] })]);
-        string forward = await SyncHost.CreateDatabaseAsync(), backward = await SyncHost.CreateDatabaseAsync();
+        await using TestDatabase forward = await SyncHost.CreateDatabaseAsync(), backward = await SyncHost.CreateDatabaseAsync();
 
         await using (var host = await StartAsync(forward, files: null, services =>
         {
@@ -97,7 +97,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldKeepTheOperatorsValue_WhenTheDeclarationChanges()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
         {
@@ -139,7 +139,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldFollowTheDeclaration_WhenTheRowStillHoldsTheOldValue()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
             await first.SyncedAsync();
@@ -174,7 +174,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldAdoptTheLegacyRow_AndKeepItsIdAndSwitch_WhenItHoldsTheRoute()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         Guid sourceId;
         PipelineModel legacy;
@@ -208,7 +208,7 @@ public sealed class PipelinePlanSyncTests
     [InlineData("legacy")]
     public async Task Sync_ShouldMakeStoredLinksCheckable_WhenThePlanAddsACheckSchedule(string path)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         // The target adopts the row at its own URL; beside another URL it is a new row of the same source.
         await using (var before = await StartAsync(connectionString, files, services =>
@@ -238,7 +238,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldWriteNothingAndWarnOnce_WhenAStoredTargetIsNoLongerDeclared()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
         {
@@ -278,7 +278,7 @@ public sealed class PipelinePlanSyncTests
     [InlineData("adapter", "NoAdapter")]
     public async Task Sync_ShouldFailAndRollBack_WhenATargetCannotBeApplied(string broken, string code)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
         {
@@ -320,7 +320,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldFailAtTheCompositionStage_WhenAPlanNamesASourceNoLoadedPackageDeclares()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         // No package at all: the check comes before the empty set returns early.
         await using var host = await StartAsync(connectionString, files: null, services => services.AddSingleton(PlanSamples.Plan(PlanSamples.Stalls)));
 
@@ -333,7 +333,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task UpdatePipeline_ShouldAnswerConflict_WhenItMovesAPlannedPipelineToAnotherScope()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls));
         await host.SyncedAsync();
         var planned = (await PipelinesAsync(host)).Single();

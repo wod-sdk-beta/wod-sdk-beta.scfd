@@ -12,7 +12,7 @@ public sealed class ContentSourceSettingsClockTests
     [Fact]
     public async Task Sync_ShouldStampTheSettingsByTheClockThatStampsTheSource()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var now = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
         // The provider under the clock answers another time, so a row stamped by it shows.
         await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: true, new FakeTimeProvider(now.AddDays(1)),

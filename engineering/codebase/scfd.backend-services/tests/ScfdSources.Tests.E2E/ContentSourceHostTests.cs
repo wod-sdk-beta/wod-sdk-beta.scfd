@@ -25,7 +25,7 @@ public sealed class ContentSourceHostTests
     public async Task Public_catalog_uses_generic_site_support_for_declared_sources_and_reserves_source_changes_for_operators()
     {
         const string operatorKey = "hv_PublicCatalogTestOperator0000000";
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ApplicationName = typeof(Program).Assembly.GetName().Name,
@@ -94,7 +94,7 @@ public sealed class ContentSourceHostTests
     public async Task Private_host_reuses_public_api_and_requires_operator_for_source_setup()
     {
         const string operatorKey = "hv_SourceHostTestOperator0000000000";
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         var instagramSpecs = OcharoContentSourceRegistry.Current.Routes(includeInstagram: true)
             .Where(route => route.Channel.AdapterKey == InstagramSourceAdapter.AdapterKey)
             .Select(route => OcharoContentSourceProvisioner.SpecOf(route)!).ToArray();
@@ -188,7 +188,7 @@ public sealed class ContentSourceHostTests
     public async Task Private_host_exposes_the_api_without_serving_a_console()
     {
         const string operatorKey = "hv_SourceConsoleOperator00000000000";
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>

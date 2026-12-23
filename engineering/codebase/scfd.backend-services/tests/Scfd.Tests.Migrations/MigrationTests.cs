@@ -32,7 +32,7 @@ public sealed class MigrationTests : IAsyncLifetime
     private const int LintCutoff = 10;
 
     private ServiceProvider services = null!;
-    private string connectionString = null!;
+    private TestDatabase connectionString = null!;
 
     private IMigrationRunnerService Runner =>
         services.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
@@ -53,7 +53,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await services.DisposeAsync();
-        PostgresServer.ClearPool(connectionString);
+        await connectionString.DisposeAsync();
     }
 
     [Fact]

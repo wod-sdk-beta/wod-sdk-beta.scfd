@@ -80,10 +80,11 @@ public sealed class RentalTermsPromptVerbTests
     [Fact]
     public async Task Local_host_migrates_ai_and_saves_private_file_and_stdin_as_immutable_versions()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
         var checks = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
@@ -138,10 +139,11 @@ public sealed class RentalTermsPromptVerbTests
     [Fact]
     public async Task Registration_refuses_a_rewrite_use_case_without_replacing_it()
     {
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
         {
             [AiEnabledSetting] = "true",
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
         });
         await host.ConfigureAsync();
         await using var scope = host.Services.CreateAsyncScope();

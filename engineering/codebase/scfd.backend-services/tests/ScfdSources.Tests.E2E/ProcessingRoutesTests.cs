@@ -127,9 +127,10 @@ public sealed class ProcessingRoutesTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["DB_CONNECTION"] = await ContentSourcePostgres.NewDatabaseAsync(),
+            ["DB_CONNECTION"] = database,
             ["Scfd:Operator:ApiKey"] = OperatorKey,
             ["Scfd:Worker:Enabled"] = "false",
             ["AllowedHosts"] = "localhost",
@@ -142,7 +143,7 @@ public sealed class ProcessingRoutesTests
         builder.Configure();
         builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
-        var host = builder.Build();
+        var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
         await host.StartAsync();
         if (ai)

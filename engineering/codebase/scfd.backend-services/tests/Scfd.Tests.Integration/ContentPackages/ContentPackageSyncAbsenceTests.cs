@@ -23,7 +23,7 @@ public sealed class ContentPackageSyncAbsenceTests
         var (absentPublisher, absentSource, presentSource) = olxIsAbsent
             ? (OlxConstants.OrganizationKey, OlxConstants.SourceKey, AfishaContentPackage.SourceKey)
             : (AfishaContentPackage.OrganizationKey, AfishaContentPackage.SourceKey, OlxConstants.SourceKey);
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         ContentPackageSyncSummary first;
         SyncHost both;
         await using (both = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock))

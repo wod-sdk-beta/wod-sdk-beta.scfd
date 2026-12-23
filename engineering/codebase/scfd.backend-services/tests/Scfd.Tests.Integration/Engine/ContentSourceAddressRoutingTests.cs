@@ -136,7 +136,7 @@ public sealed class ContentSourceAddressRoutingTests
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(0);
     }
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,
+    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
         PublisherAdapter adapter) : IAsyncDisposable
     {
         internal PublisherAdapter Adapter { get; } = adapter;
@@ -202,6 +202,7 @@ public sealed class ContentSourceAddressRoutingTests
         {
             await scope.DisposeAsync();
             await provider.DisposeAsync();
+            await database.DisposeAsync();
         }
     }
 

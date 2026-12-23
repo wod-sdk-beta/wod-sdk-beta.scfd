@@ -52,9 +52,10 @@ public sealed class DeploymentVerbsTests
     [Fact]
     public async Task Deployment_migrate_applies_the_scfd_set_and_supports_the_rollback_check()
     {
+        await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("verbs", "UTF8");
         var settings = new Dictionary<string, string?>
         {
-            ["DB_CONNECTION"] = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("verbs", "UTF8"),
+            ["DB_CONNECTION"] = database,
             ["Scfd:Worker:Enabled"] = "false",
         };
         var applied = await Run(["migrate"], settings);
@@ -75,7 +76,7 @@ public sealed class DeploymentVerbsTests
     [Fact]
     public async Task Deployed_boot_refuses_an_unmigrated_database_without_creating_tables()
     {
-        string database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("unmigrated", "UTF8");
+        await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("unmigrated", "UTF8");
         var builder = WebApplication.CreateBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {

@@ -23,31 +23,50 @@ public sealed class PostgresServer
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
     public static Task<PostgresServer> SharedAsync() => SharedServer.Value;
 
-    /// <summary>Releases only the fixture's pooled connections, leaving concurrent fixtures alone.</summary>
-    public static void ClearPool(string connectionString)
+    /// <summary>Drops a database and ends its sessions; a drop that fails is printed, never thrown.</summary>
+    /// <param name="connectionString">The database's connection string.</param>
+    public static async Task DropAsync(string connectionString)
     {
-        using var connection = new NpgsqlConnection(connectionString);
-        NpgsqlConnection.ClearPool(connection);
+        using var pooled = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(pooled);
+        using var names = new NpgsqlCommandBuilder();
+        var name = names.QuoteIdentifier(pooled.Database);
+        try
+        {
+            await (await SharedAsync()).ExecuteAsync($"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+        }
+        catch (NpgsqlException error)
+        {
+            // A throw from a disposal would replace the failure of the test that is unwinding.
+            await Console.Error.WriteLineAsync($"Could not drop the test database {name}: {error.Message}");
+        }
     }
 
-    /// <summary>Returns the connection string of a database that does not exist yet; SCFD's boot creates it.</summary>
+    /// <summary>Names a database that does not exist yet; SCFD's boot creates it.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
-    public string NewDatabase(string prefix) =>
-        new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString;
+    public TestDatabase NewDatabase(string prefix) =>
+        new(new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString);
 
-    /// <summary>Creates a database with an encoding and the C locale, and returns its connection string.</summary>
+    /// <summary>Creates a database with an encoding and the C locale.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
     /// <param name="encoding">The database encoding.</param>
-    public async Task<string> CreateDatabaseAsync(string prefix, string encoding)
+    public async Task<TestDatabase> CreateDatabaseAsync(string prefix, string encoding)
     {
-        var builder = new NpgsqlConnectionStringBuilder(NewDatabase(prefix));
+        var database = NewDatabase(prefix);
+        var name = new NpgsqlConnectionStringBuilder(database).Database;
+        await ExecuteAsync($"CREATE DATABASE \"{name}\" ENCODING '{encoding}' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0");
+
+        return database;
+    }
+
+    /// <summary>Runs one statement over the server's own database.</summary>
+    /// <param name="sql">The statement.</param>
+    internal async Task ExecuteAsync(string sql)
+    {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"CREATE DATABASE \"{builder.Database}\" ENCODING '{encoding}' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0";
+        await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
-
-        return builder.ConnectionString;
     }
 
     private static async Task<PostgresServer> StartAsync()

@@ -208,7 +208,11 @@ public sealed class PublisherUpgradeTests
             SELECT count(*) FROM publishers
             """)).Should().Be(Keys.Length);
 
-        return await SyncGateHost.BuildAsync(new FakeContentPackageSync(), database, "internal", settings, configure);
+        return await SyncGateHost.BuildAsync(new FakeContentPackageSync(), database, "internal", settings, services =>
+        {
+            services.AddSingleton(_ => database);
+            configure?.Invoke(services);
+        });
     }
 
     private static string DatabaseName(WebApplication host) =>

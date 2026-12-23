@@ -58,7 +58,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     private static readonly DateTimeOffset Stamp = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private const string StampText = "2026-02-03T04:05:06+00:00";
 
-    private string connectionString = null!;
+    private TestDatabase connectionString = null!;
     private ServiceProvider? services;
 
     public async Task InitializeAsync()
@@ -70,7 +70,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     {
         if (services is not null)
             await services.DisposeAsync();
-        PostgresServer.ClearPool(connectionString);
+        await connectionString.DisposeAsync();
     }
 
     [Fact]

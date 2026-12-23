@@ -12,8 +12,10 @@ public sealed class ScfdTestDatabaseTests
         var databases = await Task.WhenAll(
             ScfdTestDatabase.CreateMigratedAsync("parallel"),
             ScfdTestDatabase.CreateMigratedAsync("parallel"));
-        await using var first = await ModuleHost.CreateAsync(databases[0]);
-        await using var second = await ModuleHost.CreateAsync(databases[1]);
+        await using var firstDatabase = databases[0];
+        await using var secondDatabase = databases[1];
+        await using var first = await ModuleHost.CreateAsync(firstDatabase);
+        await using var second = await ModuleHost.CreateAsync(secondDatabase);
 
         (await first.Services.MigrateScfdOnStartupAsync()).Should().BeEmpty();
         (await second.Services.MigrateScfdOnStartupAsync()).Should().BeEmpty();

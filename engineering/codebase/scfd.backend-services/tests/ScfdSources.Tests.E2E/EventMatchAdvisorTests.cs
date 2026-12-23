@@ -29,7 +29,7 @@ public sealed class EventMatchAdvisorTests
     public async Task Advise_ShouldLogAndPriceItsOnlyCall()
     {
         var caller = new ScriptedAiModelCaller();
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(database, caller);
         await host.ConfigureAsync();
         await using var scope = host.Services.CreateAsyncScope();

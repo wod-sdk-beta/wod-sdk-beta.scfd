@@ -29,7 +29,7 @@ public sealed class AfishaScheduledStagesTests
     {
         var clock = SetupHost.NewClock();
         var origin = new FakeOrigin(clock);
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
+        await using var host = await SetupHost.StartAsync(clock, services =>
         {
             services.AddOcharoEventContentSources();
             services.AddSingleton<IPageFetcher>(origin);
@@ -74,7 +74,7 @@ public sealed class AfishaScheduledStagesTests
     {
         var clock = SetupHost.NewClock();
         var origin = new FakeOrigin(clock);
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
+        await using var host = await SetupHost.StartAsync(clock, services =>
         {
             services.AddOcharoEventContentSources();
             services.AddSingleton<IPageFetcher>(origin);

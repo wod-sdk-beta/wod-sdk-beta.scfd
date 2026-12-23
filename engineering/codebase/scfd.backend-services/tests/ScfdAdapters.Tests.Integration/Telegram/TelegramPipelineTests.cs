@@ -141,7 +141,8 @@ public sealed class TelegramPipelineTests
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, PreviewFetcher fetcher, Guid pipelineId) : IAsyncDisposable
+    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, PreviewFetcher fetcher,
+        Guid pipelineId) : IAsyncDisposable
     {
         internal PreviewFetcher Fetcher { get; } = fetcher;
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -149,9 +150,9 @@ public sealed class TelegramPipelineTests
         internal static async Task<Fixture> StartAsync()
         {
             var fetcher = new PreviewFetcher();
-            string connectionString = await ContentSourcePostgres.NewDatabaseAsync();
+            var database = await ContentSourcePostgres.NewDatabaseAsync();
             var services = new ServiceCollection().AddLogging();
-            services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+            services.AddScfd().Configure(options => options.ConnectionString = database);
             services.AddFakeFiles();
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
@@ -178,7 +179,7 @@ public sealed class TelegramPipelineTests
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
             }));
 
-            return new(provider, scope, fetcher, pipeline.Id);
+            return new(provider, scope, database, fetcher, pipeline.Id);
         }
 
         internal async Task<RunModel> RunAsync()
@@ -205,6 +206,7 @@ public sealed class TelegramPipelineTests
         {
             await scope.DisposeAsync();
             await provider.DisposeAsync();
+            await database.DisposeAsync();
         }
     }
 

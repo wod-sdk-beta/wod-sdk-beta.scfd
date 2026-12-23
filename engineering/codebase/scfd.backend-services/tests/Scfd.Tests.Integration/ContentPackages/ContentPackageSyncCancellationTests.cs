@@ -15,7 +15,7 @@ public sealed class ContentPackageSyncCancellationTests
     [Fact]
     public async Task Sync_ShouldCommitNothingAndReportNoCommitOutcome_WhenTheStartIsCancelledBeforeTheCommit()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         using var start = new CancellationTokenSource();
         // The last hook runs after every write, so the commit is the next step.
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock,

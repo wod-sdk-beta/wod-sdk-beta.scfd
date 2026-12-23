@@ -15,15 +15,21 @@ public sealed class ModuleFixture : IAsyncLifetime
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
+    private TestDatabase database = null!;
+
     async Task IAsyncLifetime.InitializeAsync()
     {
-        var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("conformance_module");
+        database = (await PostgresServer.SharedAsync()).NewDatabase("conformance_module");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
-        services.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");
     }
 
-    async Task IAsyncLifetime.DisposeAsync() => await Services.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await database.DisposeAsync();
+    }
 }

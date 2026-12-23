@@ -209,7 +209,7 @@ public sealed class ListingRouteTests
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Development",
         });
-        string database = await ContentSourcePostgres.NewDatabaseAsync();
+        var database = await ContentSourcePostgres.NewDatabaseAsync();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
@@ -229,7 +229,7 @@ public sealed class ListingRouteTests
         builder.Configure();
         builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(caller);
-        var host = builder.Build();
+        var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
         using var draft = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new PromptDraft
         {
@@ -373,7 +373,6 @@ public sealed class ListingRouteTests
         public async ValueTask DisposeAsync()
         {
             await Host.DisposeAsync();
-            PostgresServer.ClearPool(Database);
         }
     }
 }

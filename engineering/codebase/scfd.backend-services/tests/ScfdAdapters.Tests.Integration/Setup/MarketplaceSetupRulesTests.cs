@@ -23,7 +23,7 @@ public sealed class MarketplaceSetupRulesTests
     [Fact]
     public async Task Setup_ShouldFailNamingTheKeyAndChangeNoRow_WhenThePackageIsNotLoaded()
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), NotLoaded);
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), NotLoaded);
         (await host.ScalarAsync<long>($"SELECT count(*) FROM scfd.content_sources WHERE key = '{Key}'")).Should().Be(0, "no sync stored the source");
         var before = await SchemaSnapshot.TakeAsync(host.ConnectionString);
 
@@ -37,7 +37,7 @@ public sealed class MarketplaceSetupRulesTests
     [Fact]
     public async Task Setup_ShouldFailNamingTheKeyAndChangeNoRow_WhenTheSourceIsStoredButThisHostDidNotLoadItsPackage()
     {
-        string connectionString = await SetupHost.NewDatabaseAsync();
+        await using var connectionString = await SetupHost.NewDatabaseAsync();
         var clock = SetupHost.NewClock();
         await using (await SetupHost.StartAsync(connectionString, clock, Loaded))
         {
@@ -57,7 +57,7 @@ public sealed class MarketplaceSetupRulesTests
     [Fact]
     public async Task Setup_ShouldWriteNoPublisherSourceOrCategoryRow_WhenItRunsTwiceWithTheClockMovedOn()
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), Loaded);
         var first = Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
         var before = await SchemaSnapshot.TakeAsync(host.ConnectionString, Declared);
         before["content_sources"].Should().NotStartWith("0:", "the sync stored sources, so the comparison reads rows");
@@ -73,7 +73,7 @@ public sealed class MarketplaceSetupRulesTests
     [Fact]
     public async Task Setup_ShouldWriteNoPublisherOrSourceRow_AndLeaveAnAbsentPackagesSourcesIneligible_UntilItReturns()
     {
-        string connectionString = await SetupHost.NewDatabaseAsync();
+        await using var connectionString = await SetupHost.NewDatabaseAsync();
         var clock = SetupHost.NewClock();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         Guid[] absent;
@@ -109,7 +109,7 @@ public sealed class MarketplaceSetupRulesTests
     [Fact]
     public async Task Setup_ShouldChangeOnlyTheModelProcessingModeAndUpdatedAtOfThatSourcesSettings_WhenAModeIsGiven()
     {
-        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), SetupHost.NewClock(), Loaded);
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), Loaded);
         Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
         var settings = await host.SettingsOfAsync(Key);
         var rest = await RestOfSettingsAsync(host);
