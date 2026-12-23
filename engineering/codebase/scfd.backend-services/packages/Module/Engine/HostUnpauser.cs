@@ -32,7 +32,7 @@ internal sealed partial class HostUnpauser(
 
         (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)? host = null;
         await using (NpgsqlCommand read = connection.Command(transaction,
-            "SELECT paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key=@host FOR UPDATE", ("host", hostKey)))
+            "SELECT paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key=@host FOR NO KEY UPDATE", ("host", hostKey)))
         await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
         {
             if (await reader.ReadAsync(ct))
@@ -44,7 +44,7 @@ internal sealed partial class HostUnpauser(
         await using (NpgsqlCommand read = connection.Command(transaction,
             """
             SELECT lane,paused_until,consecutive_failures,last_challenge_type FROM scfd.host_lane
-            WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) ORDER BY lane FOR UPDATE
+            WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) ORDER BY lane FOR NO KEY UPDATE
             """, ("host", hostKey), ("lane", lane)))
         await using (NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct))
         {

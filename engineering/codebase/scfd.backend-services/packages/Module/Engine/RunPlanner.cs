@@ -21,6 +21,9 @@ internal static class RunPlanner
     /// <remarks>A row of the unique index over a run's targets holds 2,704 bytes, its run and step included.</remarks>
     internal const int MaxAddressLength = 2500;
 
+    /// <summary>Holds how many due links one read takes while a check or refresh run is filled.</summary>
+    private const int DueLinkPage = 2000;
+
     /// <summary>Queues a pipeline's run of one kind, or returns its active one.</summary>
     /// <remarks>Refuses a source this host has not loaded, before it creates or reuses a run.</remarks>
     /// <param name="connection">The open connection.</param>
@@ -137,11 +140,12 @@ internal static class RunPlanner
             }
         }
         // A full or new walk and a Post FollowUp Capture batch end by their own measure, so no request budget applies.
+        // A batch counts listings, and one page can hold several captures, so none of them may cut it.
         bool wholeWalk = stage?.WalkType is DiscoveryWalkType.Full or DiscoveryWalkType.New;
         var limits = kind switch
         {
             WorkType.PostPreviewCapture => pipeline.Limits with { MaxPages = null, MaxRequests = wholeWalk ? null : pipeline.Limits.MaxRequests },
-            WorkType.PostFollowUpCapture => pipeline.Limits with { MaxItems = stage!.BatchSize, MaxRequests = null },
+            WorkType.PostFollowUpCapture => pipeline.Limits with { MaxItems = null, MaxRequests = null },
             _ => pipeline.Limits,
         };
         if (adapter is IContentSourceRunLimitsResolver resolver)
@@ -204,35 +208,9 @@ internal static class RunPlanner
         }
         else if (kind is WorkType.Check or WorkType.Refresh)
         {
-            var links = new List<(Guid Id, string Url, string ExternalKey)>();
-            // Several pipelines of one source share its links: a link another active one's run still holds is left to it.
-            await using (NpgsqlCommand known = connection.Command(transaction,
-                """
-                SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
-                WHERE l.content_source_id=@source AND l.retired_at IS NULL
-                  AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
-                  AND l.check_capability <> 'none'
-                  AND NOT EXISTS (
-                    SELECT 1 FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=w.pipeline_id
-                    WHERE w.state IN ('queued','running') AND r.type IN ('check','refresh')
-                      AND p.status='active' AND p.content_source_id=@source AND w.payload->>'linkId'=l.id::text)
-                ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @limit
-                """, ("source", source.Id), ("refresh", kind == WorkType.Refresh),
-                ("now", now), ("limit", pipeline.Limits.MaxProbes ?? pipeline.Limits.MaxItems ?? 2000)))
-            {
-                await using NpgsqlDataReader reader = await known.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct))
-                    links.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
-            }
-
-            foreach ((Guid linkId, string url, string externalKey) in links)
-            {
-                if (!IsInScope(url, source, pipeline.Scope, descriptor))
-                    continue;
-
+            foreach ((Guid linkId, string url, string externalKey) in await ReadDueLinksAsync(connection, transaction, frozen, now, ct))
                 await EnqueueAsync(connection, transaction, frozen, runId,
                     new StepTarget { StepKey = steps[0], Target = url, Payload = JsonSerializer.SerializeToElement(new { linkId, externalKey }) }, now, ct);
-            }
         }
         else
         {
@@ -246,6 +224,38 @@ internal static class RunPlanner
             """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)));
 
         return Result<Guid>.Ok(runId);
+    }
+
+    /// <summary>Reads the known links a check or refresh run takes, the longest due first.</summary>
+    /// <remarks>Reads on past the links outside the pipeline's scope, so they never use up its limit.</remarks>
+    private static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDueLinksAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, FrozenRun frozen, DateTimeOffset now, CancellationToken ct)
+    {
+        int limit = frozen.Pipeline.Limits.MaxProbes ?? frozen.Pipeline.Limits.MaxItems ?? 2000;
+        var links = new List<(Guid Id, string Url, string ExternalKey)>();
+        for (int read = DueLinkPage, skip = 0; read == DueLinkPage && links.Count < limit; skip += read)
+        {
+            // Several pipelines of one source share its links: a link another active one's run still holds is left to it.
+            await using NpgsqlCommand known = connection.Command(transaction,
+                """
+                SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
+                WHERE l.content_source_id=@source AND l.retired_at IS NULL
+                  AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
+                  AND l.check_capability <> 'none'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=w.pipeline_id
+                    WHERE w.state IN ('queued','running') AND r.type IN ('check','refresh')
+                      AND p.status='active' AND p.content_source_id=@source AND w.payload->>'linkId'=l.id::text)
+                ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @page OFFSET @skip
+                """, ("source", frozen.ContentSource.Id), ("refresh", frozen.Type == WorkType.Refresh),
+                ("now", now), ("page", DueLinkPage), ("skip", skip));
+            await using NpgsqlDataReader reader = await known.ExecuteReaderAsync(ct);
+            for (read = 0; await reader.ReadAsync(ct); read++)
+                if (links.Count < limit && IsInScope(reader.GetString(1), frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
+                    links.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
+        }
+
+        return links;
     }
 
     internal static PipelineStageOptions? StageOptions(PipelineModel pipeline, WorkType kind) =>

@@ -13,7 +13,7 @@ calls the adapter's brokers.
   and `auto_off_*`, `scfd.runs`, `scfd.work_item` (the frontier), lane backoff and resource usage attribution, and the operator's reading pace (`scfd.host_state.min_delay_ms`, `IRunBroker.SetReadingPaceAsync`:
   1000–60000 ms per resolved host; it returns the source's health from `Sources/`). An adapter may declare a
   `SourceUrl` and matching `HostKey` separately from the source identity; legacy host sources use their handle.
-- Rules: claim by `(host_key, lane)` with `FOR UPDATE SKIP LOCKED` from two pools (the shared pool takes one running item per
+- Rules: claim by `(host_key, lane)` with `FOR NO KEY UPDATE SKIP LOCKED` from two pools (the shared pool takes one running item per
   lane; the parallel pool takes up to a run's own `parallel` items); leases, never boot-time interrupts; fenced result
   writes; no transaction spans network I/O; `UNIQUE (pipeline_id, kind, scheduled_for)` makes scheduling idempotent.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
@@ -55,7 +55,8 @@ calls the adapter's brokers.
   clear the cursor rows, start at the entry page and drop the pipeline's request budget (the byte and time budgets and the
   engine's own request ceiling still apply), so a `full` run ends `exhausted` at the last page; `new` also stops paging at the
   first catalog page that saved no new listing (`pending` for the first time, or reset to `pending` by a changed fingerprint)
-- a Post FollowUp Capture run takes at most its `BatchSize` pending items (1–500) and is not cut by the pipeline's request budget
+- a Post FollowUp Capture run takes at most its `BatchSize` pending listings (1–500); the pipeline's item limit and request budget
+  cut none of them, since one listing's page can hold several captures
 - a scheduled Post FollowUp Capture slot with no pending item queues no run and still advances `next_due_at`; a manual Post FollowUp Capture records `no_items`
 - the scheduler holds one transaction advisory lock, advances each stored due time past now and coalesces downtime
 - interval/adaptive-minimum and five/six-field cron schedules use their IANA time zone and optional daily window
@@ -71,7 +72,8 @@ calls the adapter's brokers.
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
 - request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
-- a refusal pauses its lane and normally ends the run
+- a refusal pauses its lane and normally ends the run; a run that a refusal or a limit ends blocks its other items and closes
+  their open attempts as `interrupted`
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
@@ -99,7 +101,7 @@ calls the adapter's brokers.
   failed; one refused after a gone ad ends `failed` and counts. Catalog pages alone do not reset a preview run a refusal
   ended: a host that refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
   scheduler lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the
-  record and sets `failures_since`
+  record and sets `failures_since`; a row whose stage is disabled collects nothing, so it stays as it was saved
 - a page result's follow-up targets are admitted in groups: details with no link yet, listings and other
   targets, known details not read within the run's schedule interval (6 h with none), known details read since; each
   group keeps page order except the stale one, which goes least recently read first -- a page-limited run reaches new
@@ -108,7 +110,8 @@ calls the adapter's brokers.
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
 - the pipelines of a source share its links: a check or refresh leaves out a link that another active pipeline's queued or running
-  check item holds; a paused pipeline's item holds nothing back
+  check item holds; a paused pipeline's item holds nothing back. It reads past the links outside its pipeline's scope until its
+  limit is filled, so another section's links never use it up
 - a check that could not read its link moves the link's next check on by 6 h, doubled for each failure in a row (`link_schedule.fail_count`)
   up to 48 h, and is no check: `check_count`, the missing count and the run's `unchanged` stay; an observation resets the count
 - a page found gone is evidence on the link the source holds for it, whatever kind of run read it: the link of the listing it was
@@ -125,16 +128,17 @@ calls the adapter's brokers.
 ## Scheduling
 
 - a transaction that holds an advisory lock opens no second connection, since its waiters can empty the pool (`PoolOfOneTests`)
-- lock order, for a transaction that takes more than one of them: the scheduler lock, the posts lock, the pipeline rows. A
-  pipeline row is locked `FOR NO KEY UPDATE`, which waits for no foreign-key lock: an import, a finished item and any other
-  insert that names a pipeline holds one until its commit. A statement that locks several rows takes them by id. So a tick, which
-  locks one row after another in due order, never waits for an import that holds the same rows, and the scheduler lock keeps the
-  other writers of several rows apart from it (`PipelineLockOrderTests`)
-- one transaction takes two of them the other way round: a finished results page stores rows that name its pipeline, then takes
-  the posts lock when the page lists stored links its pipeline had not found. Only a write of another URL waits for those
-  rows, as it takes the full row lock (`scope_key` is in a unique constraint), and can deadlock with the page. The plan's sync
-  then runs its step once more (`ContentPackages/content-packages.md` § Pipeline plans); an operator's update that moves a
-  pipeline and lists a check fails and can be sent again; a page that lost is read again after its lease
+- lock order, for a transaction that takes more than one of them: the scheduler lock, the posts lock, the pipeline rows by id. The
+  engine locks a row `FOR NO KEY UPDATE`, which waits for no foreign-key lock. An import, a finished item and any other insert that
+  names a pipeline holds one until its commit, and so does a run that ends, on its pipeline and its schedule row. So a tick, which
+  locks the due schedule rows and one pipeline row after another in due order, waits for none of them, and the scheduler lock
+  keeps the other writers of several rows apart from it (`PipelineLockOrderTests`)
+- a completion takes its run, its item, the listings of a results page by their keys, the posts lock, and only then the host's lane
+  and the rows that name its pipeline. A write of another URL takes the pipeline row's full lock (`scope_key` is in a unique
+  constraint) under the posts lock, so it waits for a completion or the completion for it, never both. A capture is saved on a
+  connection of its own that takes the posts lock itself, so the completion holds neither that lock nor its pipeline's key then
+- an operator's update that moves a pipeline and lists a check, like the plan's sync, makes the source's links checkable before the
+  row takes its full lock: a processing result holds its link and then names the pipeline
 - `IPipelineScheduleService.TurnOnAsync` is a product setup's one write to a stored pipeline, Ocharo's `instagramHourly` aside: under the scheduler lock it turns on the
   asked capture and check rows as they are stored then, never one an operator turned off (`turned_off_at`), a manual one, capture
   beside a live stage, or any row of a pipeline that went off automatically (`ScheduleSwitchRules`). It clears the row's next
@@ -151,7 +155,7 @@ calls the adapter's brokers.
   lists with `no_items` runs; a manual run records `no_items`; a scheduled Post Content Processing slot with no reading to
   process passes the same way
 - a full or new walk and a Post FollowUp Capture batch end by their own measure: the pipeline's request budget is dropped, and
-  the engine's own request default still bounds both
+  a batch's item limit too; the engine's own defaults still bound both
 - a stage with its own gap or parallel fetches freezes `pace` into the plan, so work already queued keeps the pace it was queued with
 - page admission runs under the run's row lock and counts the whole frontier, queued work included
 - a target outside the pipeline's scope, or with an address over `RunPlanner.MaxAddressLength` (2,500 bytes), is skipped, never cut:
@@ -187,6 +191,8 @@ calls the adapter's brokers.
   catalog page is finished, a discovery counts a failed attempt, a link's next check moves on
 - an operator-paused source holds its runs that have not started; a run that already started finishes its work
 - completion locks the run before its claim, as cancellation does; a cancelled or expired result writes nothing
+- `RandomWriteEngineTests` makes random writes from three hosts, one at a time and at once, and reads `EngineRules` after them: what
+  this page promises about the stored rows, as SQL. `SCFD_RANDOM_ENGINE=8` plays 8 times as many seeds, each 8 times as long
 - a refusal by the post store, or data PostgreSQL rejects (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls
   the completion back; a fresh owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run
   as usual, so the claim does not wait out its lease; any other store error keeps the lease, and the item is claimed again

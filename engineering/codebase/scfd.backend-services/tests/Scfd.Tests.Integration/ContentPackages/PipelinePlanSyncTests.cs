@@ -299,7 +299,7 @@ public sealed class PipelinePlanSyncTests
     }
 
     [Fact]
-    public async Task Sync_ShouldNotWaitForACompletingListing_ThatWaitsForThePostsLockItself()
+    public async Task Sync_ShouldNotWaitForACompletingItem_ThatHoldsItsPipelinesKey()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
@@ -309,7 +309,7 @@ public sealed class PipelinePlanSyncTests
         await using var completion = new NpgsqlConnection(connectionString);
         await completion.OpenAsync();
         await using var held = await completion.BeginTransactionAsync();
-        // As a completing listing: its new work items hold their pipeline's key, and then it asks for the posts lock.
+        // As a completing item: the rows it writes hold their pipeline's key until its commit.
         await using (var insert = new NpgsqlCommand("SELECT 1 FROM scfd.pipelines FOR KEY SHARE", completion, held))
             await insert.ExecuteNonQueryAsync();
 
@@ -551,12 +551,14 @@ public sealed class PipelinePlanSyncTests
         var planned = (await PipelinesAsync(host)).Single();
         var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
 
-        var moved = await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(planned.Id, new()
+        foreach (var scope in new PipelineScope[] { new() { Url = PlanSamples.Origin + "elsewhere" }, planned.Scope with { IsRestrictedToPath = true } })
         {
-            Name = planned.Name, Scope = new() { Url = PlanSamples.Origin + "elsewhere" }, Schedules = [],
-        }));
+            var moved = await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry =>
+                registry.UpdatePipelineAsync(planned.Id, new() { Name = planned.Name, Scope = scope, Schedules = [] }));
 
-        moved.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+            moved.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        }
+
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
         await UpdateAsync(host, planned, new() { Name = "Stalls", Scope = planned.Scope, Schedules = [] });
         (await PipelinesAsync(host)).Single().Name.Should().Be("Stalls");

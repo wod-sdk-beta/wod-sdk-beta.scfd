@@ -304,7 +304,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         // Before the pipeline row, as in a capture's save.
         if (update.Schedules.Any(spec => spec.Type == WorkType.Check))
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
-        // No key lock: a completing listing holds a key share of this row while it waits for the posts lock.
+        // No key lock: a completing item holds a key share of this row until it commits.
         var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR NO KEY UPDATE").SingleOrDefaultAsync(cancellationToken);
 
@@ -418,13 +418,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         pipeline.ScopeKey = scopeKey!;
         if (update.Limits is not null)
             pipeline.Limits = StoreJson.Write(limits);
+        // Before the row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
+        if (enablesCheck)
+            await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
-        {
-            if (enablesCheck)
-                await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-        }
 
         return result;
     }

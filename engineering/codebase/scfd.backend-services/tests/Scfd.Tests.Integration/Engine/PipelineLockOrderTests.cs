@@ -2,21 +2,25 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Integration.Posts;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace Scfd.Tests.Integration.Engine;
 
-/// <summary>Writers that meet at the pipeline rows of one source all end, in whatever order they reach them.</summary>
+/// <summary>Writers that meet at the rows of one source all end, in whatever order they reach them.</summary>
 public sealed class PipelineLockOrderTests
 {
     private const string RowWaiters =
@@ -64,11 +68,76 @@ public sealed class PipelineLockOrderTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.schedules WHERE is_enabled")).Should().Be(turnsOff ? 1 : 3);
     }
 
+    [Fact]
+    public async Task Tick_ShouldQueueASecondSection_WhileARefusalEndsARunWhoseSlotIsDueAgain()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var hourly = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };
+        var refused = (await host.RegisterAsync(schedules: [hourly])).PipelineId;
+        (await TickAsync(host)).Should().Be(1);
+        host.Clock.Advance(TimeSpan.FromMinutes(61));
+        var side = (await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/side.xml" }, schedules: [hourly])).PipelineId;
+        host.Fetcher.Set("https://mstar.uz/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse
+        {
+            OutcomeType = FetchOutcomeType.Challenge, ResourceUsage = new() { Requests = 1 },
+        }));
+        // The tick locks both due schedule rows and waits here for the second section's pipeline row.
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand($"SELECT 1 FROM scfd.pipelines WHERE id='{side}' FOR NO KEY UPDATE", rival, held))
+            await take.ExecuteNonQueryAsync();
+        var ticking = Task.Run(() => TickAsync(host));
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+
+        // The refusal pauses the lane the second section is queued on and ends its run, which names the first schedule row.
+        var refusing = Task.Run(() => host.ProcessAsync());
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 2);
+        await held.RollbackAsync();
+
+        (await refusing).Should().BeTrue("a refusal lost to a deadlock leaves its lane open");
+        (await ticking).Should().Be(2, "the slot of the refused section finds its run ended");
+        (await host.ScalarAsync<string>("SELECT string_agg(state,' ' ORDER BY id) FROM scfd.work_item WHERE pipeline_id=@id", ("id", refused)))
+            .Should().Be("blocked queued");
+        (await host.ScalarAsync<bool>("SELECT paused_until>@now FROM scfd.host_lane", ("now", host.Clock.GetUtcNow()))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Pages_ShouldBothFinish_WhenTheyListTheSameAdsInOppositeOrder()
+    {
+        const string catalog = "https://mstar.uz/sitemap.xml";
+        await using var host = await EngineHost.StartAsync();
+        var first = (await host.RegisterAsync()).PipelineId;
+        var second = (await host.RegisterAsync(pipelineScope: new() { Url = catalog })).PipelineId;
+        // A lane of its own lets one worker complete the second page beside the first.
+        await host.ExecuteAsync("UPDATE scfd.pipelines SET step_overrides='{\"enumerate\":{\"lane\":\"second\"}}' WHERE id=@id", ("id", second));
+        host.Fetcher.Set(catalog, (_, _) => Task.FromResult(host.Fetcher.Response(catalog, "<urlset>" + string.Concat((host.Fetcher.Calls.Count % 2 == 0 ? new[] { 1, 3, 2 } : [2, 3, 1])
+            .Select(ad => $"<url><loc>https://mstar.uz/events/{ad}</loc></url>")) + "</urlset>", "application/xml")));
+        await StartAsync(host, first, WorkType.PostPreviewCapture);
+        await host.DrainAsync();
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await StartAsync(host, first, WorkType.PostPreviewCapture);
+        await StartAsync(host, second, WorkType.PostPreviewCapture);
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand("SELECT 1 FROM scfd.discoveries WHERE url LIKE '%/3' FOR NO KEY UPDATE", rival, held))
+            await take.ExecuteNonQueryAsync();
+
+        var reading = Task.Run(() => host.ProcessAsync());
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+        var readingBeside = Task.Run(() => host.ProcessAsync());
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 2);
+        await held.RollbackAsync();
+
+        (await Task.WhenAll(reading, readingBeside)).Should().OnlyContain(isRead => isRead);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discovery_scopes")).Should().Be(6);
+    }
+
     [Theory]
-    [InlineData(WorkType.Capture, true)]
-    [InlineData(WorkType.PostPreviewCapture, true)]
-    [InlineData(WorkType.PostPreviewCapture, false)]
-    public async Task PlanSync_ShouldMoveAPipeline_WhileAListingOfItCompletes(WorkType type, bool isSyncTheVictim)
+    [InlineData(WorkType.Capture)]
+    [InlineData(WorkType.PostPreviewCapture)]
+    public async Task PlanSync_ShouldMoveAPipeline_WhileAListingOfItCompletes(WorkType type)
     {
         const string listing = "https://mstar.uz/sitemap.xml";
         const string ad = "https://mstar.uz/events/1";
@@ -95,23 +164,50 @@ public sealed class PipelineLockOrderTests
 
         var syncing = Task.Run(() => SyncPlanAsync(host, moved));
         await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+        // The listing waits for the posts lock before it names its pipeline, so the sync can take the row in full.
         var completing = Task.Run(() => host.ProcessAsync());
-        // PostgreSQL ends the session whose wait turns one second old inside the deadlock.
-        await UntilAsync(async () => await host.ScalarAsync<long>(AdvisoryWaiters + (isSyncTheVictim ? " AND query_start<clock_timestamp()-interval '1.5 s'" : "")) == 1);
+        await UntilAsync(async () => await host.ScalarAsync<long>(AdvisoryWaiters) == 1);
         await held.RollbackAsync();
 
         (await syncing).Updated.Should().Be(1, "a sync that ends in a deadlock stops the host's start");
-        if (isSyncTheVictim)
-            (await completing).Should().BeTrue();
-        else
-        {
-            (await FluentActions.Awaiting(() => completing).Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.DeadlockDetected);
-            host.Clock.Advance(TimeSpan.FromMinutes(1));
-            (await host.DrainAsync()).Should().BePositive("the listing is read again once its lease has run out");
-        }
+        (await completing).Should().BeTrue("a listing that ends in a deadlock is read again");
         (await host.ScalarAsync<string>("SELECT scope->>'url' FROM scfd.pipelines WHERE id=@id", ("id", planned))).Should().Be(moved);
         (await host.ScalarAsync<string>("SELECT state FROM scfd.work_item WHERE pipeline_id=@id AND target=@listing", ("id", planned), ("listing", listing))).Should().Be("done");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines WHERE pipeline_id=@id", ("id", planned))).Should().Be(1, "the listing names the finder's ad");
+    }
+
+    [Fact]
+    public async Task UpdatePipeline_ShouldMoveItAndListACheck_WhileAReadingOfItsSourceIsSaved()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        var source = await host.ScalarAsync<Guid>("SELECT content_source_id FROM scfd.pipelines");
+        (await ImportAsync(host, source)).Should().BeOfType<Result<CaptureSaveResult>.Success>();
+        await host.ExecuteAsync("UPDATE scfd.post_links SET check_capability='none'");
+        // A saved reading holds its link first and the pipeline's key after it.
+        await using var reading = new NpgsqlConnection(host.ConnectionString);
+        await reading.OpenAsync();
+        await using var held = await reading.BeginTransactionAsync();
+        await using (var link = new NpgsqlCommand("SELECT 1 FROM scfd.post_links FOR NO KEY UPDATE", reading, held))
+            await link.ExecuteNonQueryAsync();
+
+        var updating = Task.Run(async () =>
+        {
+            using var scope = host.Services.CreateScope();
+
+            return await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().UpdatePipelineAsync(pipeline, new PipelineUpdate
+            {
+                Scope = new() { Url = "https://mstar.uz/moved.xml" },
+                Schedules = [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2) }],
+            });
+        });
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+        await using (var name = new NpgsqlCommand($"SELECT 1 FROM scfd.pipelines WHERE id='{pipeline}' FOR KEY SHARE", reading, held))
+            await name.ExecuteNonQueryAsync();
+        await held.CommitAsync();
+
+        (await updating).Should().BeOfType<Result<PipelineModel>.Success>();
+        (await host.ScalarAsync<string>("SELECT check_capability FROM scfd.post_links")).Should().Be("full");
     }
 
     private static async Task StartAsync(EngineHost host, Guid pipeline, WorkType type)

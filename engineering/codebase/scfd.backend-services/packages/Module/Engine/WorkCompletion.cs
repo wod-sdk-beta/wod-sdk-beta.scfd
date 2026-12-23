@@ -44,7 +44,7 @@ internal sealed class WorkCompletion(
         await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT r.id FROM scfd.runs r WHERE r.id=@run AND r.status IN ('queued','running')
-              AND NOT r.is_cancellation_requested FOR UPDATE
+              AND NOT r.is_cancellation_requested FOR NO KEY UPDATE
             """, ("run", claim.Item.RunId)))
         {
             if (await fence.ExecuteScalarAsync(ct) is not Guid)
@@ -54,7 +54,7 @@ internal sealed class WorkCompletion(
         await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT id FROM scfd.work_item WHERE id=@id AND state='running' AND lease_owner=@owner
-              AND lease_until>@now FOR UPDATE
+              AND lease_until>@now FOR NO KEY UPDATE
             """, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("now", now)))
         {
             if (await fence.ExecuteScalarAsync(ct) is not Guid)
@@ -137,6 +137,16 @@ internal sealed class WorkCompletion(
             await sightings.RecordDetailAsync(connection, transaction, claim.Item, clock.GetUtcNow(), ct);
         }
 
+        // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
+        bool isPageFinished = claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null
+            && !IsHostRefusal(result.OutcomeType) && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout);
+        PostgresDiscoveryRepository.StoredListings listings = isPageFinished
+            ? await PostgresDiscoveryRepository.StoreListingsAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct)
+            : new([], false);
+        // The posts lock comes before every row that names the pipeline, as for the other writers of a pipeline.
+        if (result.OutcomeType == FetchOutcomeType.Ok)
+            await sightings.RecordListedAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct);
+
         if (claim.Frozen.Type == WorkType.PostContentProcessing)
         {
             savedResults = await PostgresProcessingRepository.CompleteAsync(connection, transaction, claim.Frozen, claim.Item,
@@ -144,14 +154,10 @@ internal sealed class WorkCompletion(
             if (processingOutput is not null && savedResults > 0)
                 captured++;
         }
-        // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
-        else if (claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null
-            && !IsHostRefusal(result.OutcomeType) && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout))
+        else if (isPageFinished)
         {
-            var (found, isPageLimit) = await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen,
-                claim.Item, result.Next, now, ct);
-            discovered = found;
-            if (isPageLimit)
+            discovered = listings.Ids.Count;
+            if (await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, listings, now, ct))
                 await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.runs SET completion_reason_type=COALESCE(completion_reason_type,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
@@ -190,9 +196,6 @@ internal sealed class WorkCompletion(
                     "UPDATE scfd.runs SET completion_reason_type=coalesce(completion_reason_type,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
         }
-
-        if (result.OutcomeType == FetchOutcomeType.Ok)
-            await sightings.RecordListedAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct);
 
         if (resumableCapture)
             now = clock.GetUtcNow();
@@ -274,6 +277,8 @@ internal sealed class WorkCompletion(
                 """
                 UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
                   WHERE run_id=@run AND state IN ('queued','running');
+                UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Run ended.'
+                  WHERE run_id=@run AND finished_at IS NULL;
                 UPDATE scfd.runs SET completion_reason_type=@reason,is_enumeration_complete=false WHERE id=@run
                 """, ct, ("run", claim.Item.RunId), ("now", now), ("message", StoredText.Clean(result.Message) ?? "Run limit reached."),
                 ("reason", SnakeCaseEnum<RunReasonType>.ToText(limit ?? RunReasonType.SourceOutcome)));

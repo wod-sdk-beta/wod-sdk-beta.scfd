@@ -22,7 +22,7 @@ and `IFileUploadsBroker`. After migration or store verification, the host calls
 a scope, calls `IContentPackageSyncService.SyncAsync`, logs the one outcome and returns
 `Result<ContentPackageSyncSummary>`. A failed result is returned, never thrown. An exception is logged once, by its
 type alone, and propagates; a cancelled start logs nothing. Startup requires either to stop the host, and nothing
-retries it; only a deadlock in the pipeline step is met with one more pass, before the commit ([below](#pipeline-plans)).
+retries it.
 
 [ContentPackageSyncService](Services/ContentPackageSyncService.cs) takes one snapshot of the registered
 declarations, distinct by reference, and runs these steps in order:
@@ -113,13 +113,11 @@ an operator's.
   the source rows are written. It cannot deadlock with a holder of the scheduler's lock while none of them writes
   `content_publishers`, `content_sources` or `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a
   waiting sync. A host with no plan takes neither lock.
-- The posts lock comes before any pipeline row because a capture's save and a finished work item hold or wait for the same
-  rows under it. The rows are locked `FOR NO KEY UPDATE`: a finished work item holds their key while it waits for the posts lock.
-- A target that moves to another URL still takes its row's full lock, since `scope_key` is in a unique constraint. It then
-  deadlocks with a results page of that pipeline that stored its rows and waits for the posts lock. PostgreSQL ends one of
-  the two. When it is the sync, the step rolls back to its savepoint, which gives up its locks, and runs once more behind
-  the page; a second deadlock stops the start. When it is the page, the engine reads it again once its lease has run out
-  (`PipelineLockOrderTests`). A commit is never repeated.
+- The posts lock comes before any pipeline row because a capture's save and a finished work item name the same rows under it.
+  The rows are locked `FOR NO KEY UPDATE`: a run that is queued or ends holds their key until it commits.
+- A target that moves to another URL still takes its row's full lock, since `scope_key` is in a unique constraint. The step
+  makes the source's stored links checkable before it, as a finished reading holds its link and then names its pipeline. So
+  the sync waits for a finished item, or the item for it, never both (`Engine/engine.md` § Scheduling, `PipelineLockOrderTests`).
 - A pipeline the step adds gets the source's imported posts in the same transaction (`Delivery/delivery.md`), and a check
   schedule it adds makes the source's stored links checkable (`Posts/posts.md`).
 - `DeclarePipelineAsync` takes the posts lock and no scheduler lock, so it and the sync run one after the other: a planned URL

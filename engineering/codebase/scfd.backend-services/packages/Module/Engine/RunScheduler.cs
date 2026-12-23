@@ -65,7 +65,7 @@ internal sealed partial class RunScheduler(
               AND p.content_source_id=ANY(@eligible)
               AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
             ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
-            FOR UPDATE OF s SKIP LOCKED
+            FOR NO KEY UPDATE OF s SKIP LOCKED
             """, ("now", now), ("eligible", loaded.ToArray())))
         {
             await using NpgsqlDataReader reader = await query.ExecuteReaderAsync(cancellationToken);

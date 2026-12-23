@@ -25,7 +25,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   (migration `001-baseline`). Reads only: `scfd.content_source_settings`, `scfd.content_publishers` (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR NO KEY UPDATE` on the pipeline it updates (a finished work item holds
-  the row's key while it waits for the posts lock) and `FOR UPDATE` on the settings the section staging reads. A pipeline
+  the row's key until it commits) and `FOR UPDATE` on the settings the section staging reads. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run.
 - Every write that can add a pipeline takes the posts lock before it reads or writes a pipeline row: a declaration, the plan

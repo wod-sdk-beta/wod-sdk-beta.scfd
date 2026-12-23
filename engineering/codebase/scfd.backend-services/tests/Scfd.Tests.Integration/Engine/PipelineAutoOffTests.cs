@@ -428,6 +428,28 @@ public sealed class PipelineAutoOffTests
         Warnings(logger).Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task AFailedManualRunOnAPipelineThatIsAlreadyOff_ShouldLeaveARowSavedOnWithItsStageDisabled()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.PostPreviewCapture)]);
+        using var scope = host.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 1)).ValueOrThrow();
+        Block(host);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        var record = (await StateAsync(host, registration.PipelineId)).Off;
+        record.Should().NotBeNull();
+        var pipeline = (await Registry(host).GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await Registry(host).GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
+        (await scope.ServiceProvider.GetRequiredService<PipelineStages>().SaveAsync(pipeline, source,
+            Stage(WorkType.PostPreviewCapture) with { Stage = new() { BatchSize = 1, IsDisabled = true } }, seedOnly: false, CancellationToken.None)).ValueOrThrow();
+
+        (await RunAsync(host, registration.PipelineId)).Status.Should().Be(RunStatus.Failed);
+
+        (await StateAsync(host, registration.PipelineId)).Off.Should().Be(record, "no schedule of the pipeline ran, so none was turned off");
+        (await IsEnabledAsync(host, registration.PipelineId, "post_preview_capture")).Should().BeTrue("the operator saved it so");
+    }
+
     private static ScheduleDeclaration Interval(WorkType kind, int hours = 1) => new()
     {
         Type = kind, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(hours),

@@ -114,7 +114,8 @@ public sealed partial class PipelineAutoOff(
         await using (NpgsqlCommand off = connection.Command(transaction,
             $"""
             UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL
-            WHERE pipeline_id=@pipeline AND type IN ({Kinds}) AND is_enabled AND mode_type<>'manual' RETURNING type
+            WHERE pipeline_id=@pipeline AND type IN ({Kinds}) AND is_enabled AND mode_type<>'manual'
+              AND stage_options->>'isDisabled' IS DISTINCT FROM 'true' RETURNING type
             """, ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await off.ExecuteReaderAsync(ct);

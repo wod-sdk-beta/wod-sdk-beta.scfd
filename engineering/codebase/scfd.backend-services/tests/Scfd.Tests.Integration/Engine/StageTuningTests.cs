@@ -179,6 +179,28 @@ public sealed class StageTuningTests
     }
 
     [Fact]
+    public async Task PostFollowUpCapture_ShouldFinishAListing_WhenItsPageHoldsMoreCapturesThanTheBatchHasListings()
+    {
+        await using var host = await StartAsync();
+        PublishAds(host, Host, 2);
+        foreach (int index in new[] { 1, 2 })
+            host.Fetcher.Set($"https://{Host}/events/{index}", $$"""
+                <script type='application/ld+json'>[{"@type":"Event","@id":"#one","name":"The fixture {{index}} one","startDate":"2026-11-01"},
+                {"@type":"Event","@id":"#two","name":"The fixture {{index}} two","startDate":"2026-11-02"}]</script>
+                """);
+        var registration = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 1)]);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+
+        foreach (int listing in new[] { 1, 2 })
+        {
+            var run = await RunAsync(host, registration.PipelineId, WorkType.PostFollowUpCapture);
+
+            (run.Status, run.Captured).Should().Be((RunStatus.Completed, 2));
+            (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured'")).Should().Be(listing, "each run takes the next listing");
+        }
+    }
+
+    [Fact]
     public async Task ScheduledPostFollowUpCaptureSlot_ShouldInsertNoRunWhenNothingIsDue_AndStillAdvanceItsNextDueTime()
     {
         await using var host = await StartAsync();
@@ -274,6 +296,29 @@ public sealed class StageTuningTests
         foreach (var claim in claims.Append(shared))
             await engine.ExecuteAsync(claim, CancellationToken.None);
         (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Parallel, CancellationToken.None)).Should().NotBeNull("finished claims free the run's slots");
+    }
+
+    [Fact]
+    public async Task ParallelRun_ShouldCloseEveryAttempt_WhenARefusalEndsItWhileAnotherItemRuns()
+    {
+        await using var host = await StartAsync();
+        PublishAds(host, Host, 3);
+        var registration = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 3, parallel: 2)]);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        var run = await RunAsync(host, registration.PipelineId, WorkType.PostFollowUpCapture, drain: false);
+        using var scope = host.Services.CreateScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        var working = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Parallel, CancellationToken.None))!;
+        var refused = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Parallel, CancellationToken.None))!;
+        host.Fetcher.Set(refused.Item.Target, (_, _) => Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.Blocked, ResourceUsage = new() { Requests = 1 } }));
+
+        await engine.ExecuteAsync(refused, CancellationToken.None);
+        await engine.ExecuteAsync(working, CancellationToken.None);
+
+        (await scope.ServiceProvider.GetRequiredService<PipelineStages>().AuditAsync(run.Id, 0, 10, CancellationToken.None))
+            .Should().HaveCount(2).And.OnlyContain(attempt => attempt.FinishedAtUtc != null, "no work goes on in a run that ended");
+        (await host.ScalarAsync<string>("SELECT state FROM scfd.work_item WHERE id=@id", ("id", working.Item.WorkItemId))).Should().Be("blocked");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.runs WHERE id=@id", ("id", run.Id))).Should().Be("failed");
     }
 
     [Fact]

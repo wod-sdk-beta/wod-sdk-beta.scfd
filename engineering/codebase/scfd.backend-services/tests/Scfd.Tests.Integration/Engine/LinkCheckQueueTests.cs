@@ -81,6 +81,29 @@ public sealed class LinkCheckQueueTests
         (await host.DrainAsync()).Should().Be(2, "nobody works a paused pipeline's run, so its links are due to the others");
     }
 
+    [Fact]
+    public async Task CheckRun_ShouldReachItsOwnLinks_BehindEveryLinkOfAnotherSection()
+    {
+        await using var host = await EngineHost.StartAsync();
+        await StartWithTwoLinksAsync(host, new(), ManualCheck());
+        var section = await host.RegisterAsync(schedules: [ManualCheck()], limits: new() { MaxProbes = 1 },
+            pipelineScope: new() { Url = "https://mstar.uz/events", IsRestrictedToPath = true });
+        // More links than one read takes, each due before the section's own.
+        await host.ExecuteAsync("""
+            WITH foreign_links AS (
+                INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,role_type,state_since,first_seen_at,last_updated_at,check_capability)
+                SELECT gen_random_uuid(),l.content_source_id,l.post_id,'news-'||n,'https://mstar.uz/news/'||n,decode(md5(n::text),'hex'),l.role_type,l.state_since,
+                    l.first_seen_at,l.last_updated_at,'full' FROM (SELECT * FROM scfd.post_links LIMIT 1) l CROSS JOIN generate_series(1,2001) n RETURNING id)
+            INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at) SELECT id,@due,@due FROM foreign_links
+            """, ("due", host.Clock.GetUtcNow().AddDays(-1)));
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        host.Fetcher.Calls.Clear();
+
+        (await RunAsync(host, section.PipelineId, WorkType.Check)).Status.Should().Be(RunStatus.Completed);
+
+        host.Fetcher.Calls.Should().Equal(First);
+    }
+
     [Theory]
     [InlineData("redirect")]
     [InlineData("network_error")]

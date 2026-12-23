@@ -81,40 +81,44 @@ internal static class PostgresDiscoveryRepository
             await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, page, now, ct);
     }
 
-    internal static async Task<(int Found, bool IsPageLimit)> CompleteCatalogAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, FrozenRun frozen, StepItem item, IReadOnlyList<StepTarget> next,
-        DateTimeOffset now, CancellationToken ct)
+    /// <summary>Stores the listings a catalog page names, before any row that names the pipeline.</summary>
+    /// <remarks>Goes by their keys, so two pages that name the same listings never wait for each other.</remarks>
+    internal static async Task<StoredListings> StoreListingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
+        StepItem item, IReadOnlyList<StepTarget> next, DateTimeOffset now, CancellationToken ct)
     {
-        await CompletePageAsync(connection, transaction, item, now, ct);
-        int found = 0;
-        bool isPageLimit = false;
-        bool anyNew = false;
-        // A target no run could queue is left out: saved, it would stay due for ever.
-        StepTarget[] admitted = [.. next.Where(target => RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
-            && Address(target.Target).Length <= RunPlanner.MaxAddressLength)];
-        // Listings go first, so a walk that stops at a page with nothing new knows it before it queues the next page.
-        foreach (var target in admitted)
+        var ids = new List<Guid>();
+        bool hasNew = false;
+        foreach (var (target, externalKey) in Admitted(frozen, next, StepRoleType.Detail).Select(target => (Target: target, Key: ExternalKeyOf(target)))
+            .OrderBy(listing => listing.Key, StringComparer.Ordinal))
         {
-            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
-
-            if (role != StepRoleType.Detail)
-                continue;
-
-            anyNew |= await StoreListingAsync(connection, transaction, item, target, Address(target.Target), now, ct);
-            found++;
+            var (id, isNew) = await StoreListingAsync(connection, transaction, item, target, externalKey, now, ct);
+            ids.Add(id);
+            hasNew |= isNew;
         }
 
-        if (frozen.Stage?.WalkType == DiscoveryWalkType.New && !anyNew)
-            return (found, isPageLimit);
+        return new(ids, hasNew);
+    }
 
-        foreach (var target in admitted)
+    /// <summary>Finishes a catalog page: its listings join the pipeline and its further pages are queued.</summary>
+    /// <returns>Whether the run's page limit left a page out.</returns>
+    internal static async Task<bool> CompleteCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
+        StepItem item, IReadOnlyList<StepTarget> next, StoredListings listings, DateTimeOffset now, CancellationToken ct)
+    {
+        await CompletePageAsync(connection, transaction, item, now, ct);
+        await connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
+            SELECT DISTINCT @pipeline,id,@catalog,@now,@now FROM unnest(@listings) id
+            ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at
+            """, ct, ("pipeline", item.PipelineId), ("listings", listings.Ids.ToArray()), ("catalog", item.Target), ("now", now));
+
+        // A walk for new listings stops at a page that holds none, before it queues the next page.
+        if (frozen.Stage?.WalkType == DiscoveryWalkType.New && !listings.HasNew)
+            return false;
+
+        bool isPageLimit = false;
+        foreach (var target in Admitted(frozen, next, StepRoleType.Enumerate))
         {
             string address = Address(target.Target);
-            var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
-
-            if (role != StepRoleType.Enumerate)
-                continue;
-
             int added = await connection.ExecuteAsync(transaction, """
                 INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
@@ -125,8 +129,17 @@ internal static class PostgresDiscoveryRepository
                     target with { Target = address }, now, ct) == RunPlanner.EnqueueResultType.PageLimit;
         }
 
-        return (found, isPageLimit);
+        return isPageLimit;
     }
+
+    /// <summary>Lists a page's targets of one role that a run could queue; any other would stay due for ever.</summary>
+    private static IEnumerable<StepTarget> Admitted(FrozenRun frozen, IReadOnlyList<StepTarget> next, StepRoleType role) =>
+        next.Where(target => frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType == role
+            && RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
+            && Address(target.Target).Length <= RunPlanner.MaxAddressLength);
+
+    private static string ExternalKeyOf(StepTarget target) =>
+        StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + Key(Address(target.Target));
 
     /// <summary>Marks a catalog page as read; the next run starts at the entry page when none is left.</summary>
     internal static Task<int> CompletePageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, DateTimeOffset now,
@@ -135,12 +148,11 @@ internal static class PostgresDiscoveryRepository
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
 
-    /// <summary>Saves one listing; true when it is new or goes back to pending.</summary>
-    private static async Task<bool> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        StepTarget target, string address, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Saves one listing; tells its id and whether it is new or goes back to pending.</summary>
+    private static async Task<(Guid Id, bool IsNew)> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+        StepTarget target, string externalKey, DateTimeOffset now, CancellationToken ct)
     {
         var observation = target.Discovery;
-        string externalKey = StoredText.Clean(observation?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
         await using var command = connection.Command(transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
@@ -168,19 +180,16 @@ internal static class PostgresDiscoveryRepository
                         next_detail_at=CASE WHEN {{ListingWakes}} AND (saved.detail_state IN ('captured','gone') OR saved.next_detail_at='infinity')
                             THEN excluded.next_detail_at ELSE saved.next_detail_at END
                 RETURNING id,detail_state
-            ), scoped AS (
-                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
-                SELECT @pipeline,id,@catalog,@now,@now FROM recorded
-                ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at
             )
-            SELECT EXISTS(SELECT 1 FROM recorded WHERE detail_state='pending')
-               AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending')
+            SELECT id,detail_state='pending' AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending') FROM recorded
             """, ("id", Guid.CreateVersion7(now)), ("source", item.ContentSourceId),
-            ("pipeline", item.PipelineId), ("external", externalKey), ("url", address), ("catalog", item.Target), ("now", now),
+            ("external", externalKey), ("url", Address(target.Target)), ("now", now),
             ("title", StoredText.Clean(observation?.Title)), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
             ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", StoredText.CleanJson(observation?.NativeFields)));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
 
-        return await command.ExecuteScalarAsync(ct) is true;
+        return (reader.GetGuid(0), reader.GetBoolean(1));
     }
 
     // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come.
@@ -194,7 +203,7 @@ internal static class PostgresDiscoveryRepository
             WHERE d.content_source_id=@source AND d.detail_state IN ('pending','failed')
               AND d.next_detail_at<=@now AND NOT EXISTS (
                 SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
-            ORDER BY d.next_detail_at,d.id LIMIT @batch FOR UPDATE OF d SKIP LOCKED
+            ORDER BY d.next_detail_at,d.id LIMIT @batch FOR NO KEY UPDATE OF d SKIP LOCKED
             """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.ContentSource.Id),
             ("now", now), ("batch", frozen.Stage!.BatchSize)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -281,6 +290,11 @@ internal static class PostgresDiscoveryRepository
     internal static Guid? PayloadId(StepItem item, string name) =>
         item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
             ? id : null;
+
+    /// <summary>Represents the listings a catalog page stored.</summary>
+    /// <param name="Ids">The id of each listing, one per target.</param>
+    /// <param name="HasNew">Whether one of them is new or went back to pending.</param>
+    internal readonly record struct StoredListings(IReadOnlyList<Guid> Ids, bool HasNew);
 
     internal static string Address(string url) =>
         new Uri(url).GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);

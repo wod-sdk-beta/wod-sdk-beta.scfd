@@ -86,7 +86,7 @@ internal sealed partial class WorkClaimer(
           AND (r.type='post_content_processing' OR {HostIsOpen})
           AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
           AND {poolRule}
-        ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
+        ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR NO KEY UPDATE OF r,w,h SKIP LOCKED
         """;
 
     /// <summary>Claims one due item from a pool, or returns null when no lane of it can work.</summary>

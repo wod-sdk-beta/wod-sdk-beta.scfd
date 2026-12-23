@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -27,10 +26,7 @@ internal sealed class PipelinePlanSyncService(
     IEnumerable<ISourceAdapter> adapters,
     IUtcClock clock)
 {
-    private const string Savepoint = "pipeline_plans";
-
     /// <summary>Writes each declared target in the caller's transaction, one pipeline and its schedule rows.</summary>
-    /// <remarks>A deadlock with a completing listing rolls these writes back and repeats them once.</remarks>
     /// <param name="plans">The registered plans, which passed <see cref="PipelinePlanRules.Validate"/>.</param>
     /// <param name="sources">The accepted sources by key.</param>
     /// <param name="cancellationToken">The token that cancels the sync.</param>
@@ -44,30 +40,11 @@ internal sealed class PipelinePlanSyncService(
         ArgumentNullException.ThrowIfNull(sources);
 
         var normalized = PipelinePlanRules.Normalize(plans);
-        var transaction = db.Database.CurrentTransaction!;
-        await transaction.CreateSavepointAsync(Savepoint, cancellationToken);
-        try
-        {
-            return await WriteAsync(normalized, sources, cancellationToken);
-        }
-        catch (Exception exception) when (exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })
-        {
-            // The rollback gives up the posts lock the listing waits for, so the second pass runs behind it.
-            await transaction.RollbackToSavepointAsync(Savepoint, cancellationToken);
-            db.ChangeTracker.Clear();
-
-            return await WriteAsync(normalized, sources, cancellationToken);
-        }
-    }
-
-    private async Task<Result<PipelinePlanSyncOutcome>> WriteAsync(IReadOnlyList<PipelinePlanDeclaration> normalized,
-        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources, CancellationToken cancellationToken)
-    {
         // The scheduler's gate, then the pipeline rows: the order of every other writer. No holder of the gate waits for a source row.
         if (normalized.Count > 0)
         {
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
-            // A new pipeline takes stored links. The posts lock comes before any pipeline row, as in a capture.
+            // A new pipeline takes stored links. The posts lock comes before any pipeline row, as in a completion.
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
         }
 
@@ -101,7 +78,7 @@ internal sealed class PipelinePlanSyncService(
             return Fail(PipelinePlanErrors.NoAdapter(plan.ContentSourceKey.Value));
 
         var descriptor = adapter.Describe(source);
-        // No key lock: a completing listing holds a key share of its pipeline's row while it waits for the posts lock.
+        // No key lock: a completing item holds a key share of its pipeline's row.
         var pipelines = await RelationalQueryableExtensions.FromSql(db.Pipelines,
             $"SELECT * FROM scfd.pipelines WHERE content_source_id = {contentSourceId} ORDER BY id FOR NO KEY UPDATE").ToListAsync(ct);
         var ids = pipelines.Select(row => row.Id).ToArray();
@@ -147,13 +124,15 @@ internal sealed class PipelinePlanSyncService(
             updated++;
         }
 
+        // Before a row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
+        if (addsCheck)
+            await StoredLinkChecks.EnableAsync(db, adapters, source, ct);
+
         // The rows are written one by one, so each that moves leaves its address first and the next may take it.
         var moved = pipelines.Where(row => db.Entry(row) is { State: EntityState.Modified } entry && entry.Property(item => item.ScopeKey).IsModified)
             .Select(row => row.Id).ToArray();
         if (moved.Length > 0)
             await db.Database.ExecuteSqlAsync($"UPDATE scfd.pipelines SET scope_key = id::text WHERE id = ANY({moved})", ct);
-        if (addsCheck)
-            await StoredLinkChecks.EnableAsync(db, adapters, source, ct);
 
         return Result<PipelinePlanSyncOutcome>.Ok(new PipelinePlanSyncOutcome { Added = added, Updated = updated });
     }
