@@ -28,15 +28,30 @@ internal static class PostgresSubjectReadRepository
     /// <summary>The last year of an occurrence <c>o</c>; one without an end date ends in the year it starts.</summary>
     private const string LastYear = "CAST(extract(year FROM COALESCE(o.ends,o.starts)) AS integer)";
 
-    /// <summary>The year a relation is about: occurrence start, else posted year, else first-seen year.</summary>
-    private const string PostYear = $$"""
-        COALESCE({{FirstYear}},
-            CASE WHEN p.base->'postedAt'->>'value' ~ '^[0-9]{4}' THEN CAST(left(p.base->'postedAt'->>'value',4) AS integer) END,
+    /// <summary>The year a post <c>p</c> is from: its posted year, else its first-seen year.</summary>
+    /// <remarks>The key of <c>ix_posts_year</c>; another wording of it would open every post's document.</remarks>
+    private const string OwnYear = """
+        COALESCE(CASE WHEN p.base->'postedAt'->>'value' ~ '^[0-9]{4}' THEN CAST(left(p.base->'postedAt'->>'value',4) AS integer) END,
             CAST(extract(year FROM p.first_seen_at AT TIME ZONE 'UTC') AS integer))
         """;
 
+    /// <summary>The year a relation is about: its occurrence's first year, else <see cref="OwnYear"/>.</summary>
+    private const string PostYear = $"COALESCE({FirstYear},{OwnYear})";
+
     /// <summary>The last year a relation is about: its occurrence's, else <see cref="PostYear"/>.</summary>
     private const string PostLastYear = $"COALESCE({LastYear},{PostYear})";
+
+    /// <summary>Whether a day of an occurrence <c>o</c> falls in <c>@year</c>.</summary>
+    private const string InYear = "o.starts<make_date(@year+1,1,1) AND COALESCE(o.ends,o.starts)>=make_date(@year,1,1)";
+
+    /// <summary>Selects the subjects of <c>@year</c>: by an occurrence, a post of one, or a post without one.</summary>
+    internal const string YearSubjectsSql = $"""
+        SELECT o.subject_id FROM scfd.subject_occurrences o WHERE {InYear}
+        UNION ALL
+        SELECT r.subject_id FROM scfd.subject_occurrences o JOIN scfd.subject_relations r ON r.occurrence_id=o.id {LivePost} WHERE {InYear}
+        UNION ALL
+        SELECT r.subject_id FROM scfd.subject_relations r {LivePost} WHERE r.occurrence_id IS NULL AND {OwnYear}=@year
+        """;
 
     /// <summary>The domain filter over a primary-domain column: equal, or under it.</summary>
     private const string DomainFilter =
@@ -59,9 +74,22 @@ internal static class PostgresSubjectReadRepository
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
         int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
     {
+        // Under a filter many close names can still leave the page short, and the search would pay for them twice.
+        if (text is not null && year is null && subjectType is null && domain is null
+            && await HitsAsync(connection, keys, text, null, null, null, limit, PostgresSubjectNameRepository.CloseFloor, ct) is var close
+            && close.Count == limit)
+            return close;
+
+        return await HitsAsync(connection, keys, text, year, subjectType, domain, limit, PostgresSubjectNameRepository.SearchFloor, ct);
+    }
+
+    /// <summary>Reads the best subjects that score <paramref name="floor"/> or more, or the newest without a text.</summary>
+    private static async Task<List<SubjectHit>> HitsAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
+        int? year, string? subjectType, string? domain, int limit, double floor, CancellationToken ct)
+    {
         var hits = new List<SubjectHit>();
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, PostgresSubjectNameRepository.SearchFloor, ct);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, floor, ct);
         var (score, matches) = text is null
             ? ("CAST(NULL AS real)", "")
             : ("m.score", $"JOIN ({PostgresSubjectNameRepository.SearchMatchesSql}) m ON m.subject_id=e.id");
@@ -70,11 +98,7 @@ internal static class PostgresSubjectReadRepository
             FROM scfd.subjects e {matches}
             WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
-              AND (CAST(@year AS integer) IS NULL
-                OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id
-                    AND o.starts<make_date(@year+1,1,1) AND COALESCE(o.ends,o.starts)>=make_date(@year,1,1))
-                OR EXISTS (SELECT 1 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
-                    WHERE r.subject_id=e.id AND @year BETWEEN {PostYear} AND {PostLastYear}))
+              AND (CAST(@year AS integer) IS NULL OR e.id IN ({YearSubjectsSql}))
             ORDER BY score DESC NULLS LAST,e.last_seen_at DESC,e.id LIMIT @limit
             """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);

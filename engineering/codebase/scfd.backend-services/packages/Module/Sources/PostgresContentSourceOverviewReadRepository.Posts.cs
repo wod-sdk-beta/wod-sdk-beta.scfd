@@ -31,7 +31,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         if (ids.Length == 0)
             return [];
 
-        await using var command = ReadPosts(connection, null, source, limit, ids, null, "", DateTimeOffset.MaxValue, media: true, listing: true);
+        await using var command = ReadPosts(connection, null, source.Id, ids, isExact: false);
         await using var reader = await command.ExecuteReaderAsync(ct);
         var posts = new List<ContentSourcePostModel>();
         while (await reader.ReadAsync(ct))
@@ -71,11 +71,11 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         ContentSourcePostQuery query, ContentSourcePostQuerySelection selection, ListingFieldMaps listingMaps, CancellationToken ct)
     {
         await WithoutJitAsync(connection, transaction, ct);
-        await using (var scan = ReadPosts(connection, transaction, source, 0, [], query.PostId, query.Search?.Trim() ?? "",
-            selection.AsOf, media: false, listing: false))
+        await using (var scan = connection.Command(transaction, PostsScanSql,
+            ("source", source.Id), ("post_id", query.PostId), ("search", query.Search?.Trim() ?? "")))
         await using (var reader = await scan.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                selection.Add(ReadPost(reader, listingMaps), reader.GetBoolean(SearchHitColumn));
+                selection.Add(ReadPostFacts(reader), reader.GetBoolean(SearchHitColumn));
 
         var page = selection.Complete();
 
@@ -83,8 +83,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             return page;
 
         var items = new Dictionary<Guid, ContentSourcePostModel>(page.Items.Count);
-        await using (var hydrate = ReadPosts(connection, transaction, source, page.Items.Count,
-            [.. page.Items.Select(post => post.PostId)], query.PostId, "", selection.AsOf, media: true, listing: true))
+        await using (var hydrate = ReadPosts(connection, transaction, source.Id, [.. page.Items.Select(post => post.PostId)],
+            isExact: query.PostId is not null))
         await using (var reader = await hydrate.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
@@ -104,6 +104,23 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             })],
         };
     }
+
+    /// <summary>Reads one row of <see cref="PostsScanSql"/> as the filter set sees a post.</summary>
+    private static ContentSourcePostModel ReadPostFacts(NpgsqlDataReader reader) => new()
+    {
+        PostId = reader.GetGuid(0),
+        Revision = reader.GetInt32(1),
+        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
+        Title = reader.GetString(3),
+        Url = reader.GetString(4),
+        Type = StoredKind(reader.GetString(5)),
+        Status = Enum.Parse<PostStatus>(reader.GetString(6), true),
+        PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
+        Language = reader.IsDBNull(8) ? null : reader.GetString(8),
+        PipelineId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
+        GoneAt = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
+        LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(12),
+    };
 
     private static ContentSourcePostModel ReadPost(NpgsqlDataReader reader, ListingFieldMaps listingMaps)
     {

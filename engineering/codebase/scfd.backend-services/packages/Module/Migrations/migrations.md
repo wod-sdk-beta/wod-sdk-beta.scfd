@@ -501,6 +501,9 @@ rows intact and avoid a general checksum repair.
   - It takes 43 s for that store, nearly all in one statement, so `Command Timeout` must be above the driver's 30 s. It locks the
     rows it rewrites and keeps their tables from schema changes only, but commits with `104` and `105`, so `104`'s lock holds the
     writers of `scfd.subjects` for that time.
+- `107-post-year-index` indexes the year a post without an occurrence counts in, its posted year or else its first-seen year, for the
+  year of a subject search (`../Subjects/subjects.md` § Searching by year). It is built concurrently, so it blocks no writer, and a
+  retry drops an unfinished build first. 144 kB and 0.4 s for 18,685 posts. Rollback drops it; the search then reads each document.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

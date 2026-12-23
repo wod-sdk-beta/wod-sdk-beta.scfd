@@ -10,6 +10,9 @@ internal static class PostgresSubjectNameRepository
     /// <summary>Holds the lowest score a subject search returns.</summary>
     internal const double SearchFloor = 0.35;
 
+    /// <summary>Holds the score a search tries first: a page full of such names needs no lower one.</summary>
+    internal const double CloseFloor = 0.6;
+
     /// <summary>Reads each name key similar to one of <c>@keys</c>, with its subject and score.</summary>
     internal const string KeyMatchesSql = """
         SELECT n.subject_id,similarity(n.name,k) AS score
@@ -19,8 +22,11 @@ internal static class PostgresSubjectNameRepository
     /// <summary>Reads each subject a search for <c>@keys</c> or <c>@text</c> finds, with its best score.</summary>
     internal const string SearchMatchesSql = """
         SELECT subject_id,max(score) AS score FROM (
-            SELECT n.subject_id,GREATEST(similarity(n.name,k),word_similarity(k,n.name)) AS score
-            FROM unnest(CAST(@keys AS text[])) k JOIN scfd.subject_names n ON n.is_key AND (n.name % k OR n.name %> k)
+            -- Subjects share names, so each name is scored once; %> comes first since it alone keeps most of them.
+            SELECT unnest(named.ids) AS subject_id,named.score FROM (
+                SELECT array_agg(n.subject_id) AS ids,GREATEST(similarity(n.name,k),word_similarity(k,n.name)) AS score
+                FROM unnest(CAST(@keys AS text[])) k JOIN scfd.subject_names n ON n.is_key AND (n.name %> k OR n.name % k)
+                GROUP BY n.name,k) named
             UNION ALL
             SELECT n.subject_id,similarity(n.name,t)
             FROM unnest(ARRAY[lower(CAST(@text AS text))]) t JOIN scfd.subject_names n ON NOT n.is_key AND n.name % t) found

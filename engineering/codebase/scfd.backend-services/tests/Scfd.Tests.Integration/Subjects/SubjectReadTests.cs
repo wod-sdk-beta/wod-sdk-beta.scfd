@@ -59,6 +59,32 @@ public sealed class SubjectReadTests
     }
 
     [Fact]
+    public async Task Search_ShouldKeepTheSubjectsOfAYear_ByTheirOccurrencesAndByTheirPosts()
+    {
+        await using var host = await StartAsync();
+        var (_, spanning) = await host.EventAsync("winter", Event("Winter Market", null, [Run("2024-12-20", "2025-01-10")]));
+        var (_, collected) = await host.EventAsync("poetry", Event("Poetry Evening"));
+        var (old, posted) = await host.EventAsync("archive", Event("Archive Night", city: "Samarkand"));
+        var (guest, moved) = await host.EventAsync("jazz", Event("Jazz Parade", city: "Bukhara"));
+        var (gone, purged) = await host.EventAsync("circus", Event("Circus Gala", city: "Navoi"));
+        await host.ExecuteAsync("""
+            UPDATE scfd.posts SET base=jsonb_set(base,'{postedAt}','{"value":"2019-05-01T10:00:00+05:00"}') WHERE id=@old;
+            UPDATE scfd.subject_relations SET occurrence_id=(SELECT id FROM scfd.subject_occurrences WHERE subject_id=@spanning AND NOT is_predicted) WHERE post_id=@guest;
+            UPDATE scfd.posts SET purged_at=first_seen_at WHERE id=@gone;
+            """, ("old", old), ("spanning", spanning.SubjectId!.Value), ("guest", guest), ("gone", gone));
+        Guid[] running = [spanning.SubjectId.Value, moved.SubjectId!.Value];
+
+        async Task<IEnumerable<Guid>> InYearAsync(int year) => (await host.Reads().SearchAsync(null, year)).ValueOrThrow().Select(hit => hit.Id);
+
+        (await InYearAsync(2018)).Should().BeEmpty();
+        (await InYearAsync(2019)).Should().Equal([posted.SubjectId!.Value], "the post names its year");
+        (await InYearAsync(2024)).Should().BeEquivalentTo(running, "a post of an occurrence counts in each of its years");
+        (await InYearAsync(2025)).Should().BeEquivalentTo(running);
+        (await InYearAsync(2026)).Should().Equal([collected.SubjectId!.Value], "only a post without an occurrence and a stated year counts when it was first seen");
+        (await host.Reads().SearchAsync(null, null)).ValueOrThrow().Should().Contain(hit => hit.Id == purged.SubjectId && hit.Years.Count == 0);
+    }
+
+    [Fact]
     public async Task Calendar_ShouldIncludeThePredictedRun_EarliestFirst()
     {
         await using var host = await StartAsync();

@@ -125,6 +125,18 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   beyond `scheduled` carries over.
 - Facts keep no evidence quotes and no post text; the verbs print none.
 
+## Searching by year
+
+`YearSubjectsSql` selects the subjects `YearsAsync` lists the year for, in three parts: those with an occurrence in the
+year, those with a surviving post of such an occurrence, and those with a surviving post of the year that belongs to no
+occurrence. A post is of its posted year, or of its first-seen year when it states none (`OwnYear`).
+
+- `ix_posts_year` (107) holds that year for every post, so no search opens a post's document for it. The planner takes the
+  index only for the same expression: a change of `OwnYear` needs a new index with it. It is not partial: the lookup of
+  similar texts, which also asks for surviving posts, then began with a scan of all of them.
+- Measured on 18,685 posts and 15,317 subjects: a search by year took 700 ms before and 32 ms with it. The index holds
+  144 kB and builds in 0.4 s; 2,000 posts written with and without it took the same time.
+
 ## Finding a subject by name
 
 The resolver's candidates, the event match lookup and both subject searches compare a name with the names of every
@@ -139,6 +151,13 @@ subject. `PostgresSubjectNameRepository` holds the two statements they share; bo
   0.2, what a city and an edition can add, for the resolver. At a floor of zero the resolver takes every open event.
 - The sought names reach both statements through `unnest`, so PostgreSQL plans without seeing them and takes the
   index. It prices comparing two texts like comparing two numbers, so for a common word it would read every name.
+- A search scores each distinct key once and gives the score to every subject that holds it, since listings share names:
+  15,317 subjects of the Haven store hold 6,067 keys. `%>` stands before `%` because the index hands over candidates
+  that are checked again, and for a word inside longer names only `%>` holds. A search still costs one check per
+  name that holds the word, so it grows with the word, not with the page: 240 ms when nearly all 15,317 hold it.
+- A search without a filter first asks for names at `CloseFloor` (0.6). When they fill the page it is the best page, as
+  every other subject scores less; else the search runs again at its own floor. The first try is cheap unless it finds
+  many, and then it fills the page. A filter can leave a page short however many it finds, so a filtered search runs once.
 - The match lookup also takes the events with a run on the post's dates and those with its registration link. Both
   read a table without an index, which costs a fraction of the name lookup.
 - Equal scores go by the newest `last_seen_at`, then by id.

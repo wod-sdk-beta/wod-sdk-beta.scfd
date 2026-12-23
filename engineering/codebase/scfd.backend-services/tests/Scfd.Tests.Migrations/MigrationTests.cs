@@ -2989,6 +2989,25 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PostYearIndex_ShouldHoldEveryPost_AndReplaceAnUnfinishedBuild()
+    {
+        const string name = "107-post-year-index";
+        const string built = "SELECT count(to_regclass('scfd.ix_posts_year'))";
+        var rolledBack = Migrations.SkipWhile(migration => migration != name).ToArray();
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 106, CancellationToken.None)).Should().Equal(rolledBack.Reverse());
+        (await ScalarAsync<long>(built)).Should().Be(0);
+        await ExecuteAsync(MigrationSql(name, "Rollback"));
+        // An index of the same name stands in for a concurrent build that was cut short.
+        await ExecuteAsync("CREATE INDEX ix_posts_year ON scfd.posts (id)");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(rolledBack);
+
+        (await ScalarAsync<bool>("SELECT indisvalid AND indpred IS NULL AND pg_get_indexdef(indexrelid) LIKE '%postedAt%' FROM pg_index WHERE indexrelid=to_regclass('scfd.ix_posts_year')"))
+            .Should().BeTrue("a partial index would let every lookup of surviving posts start from all of them");
+    }
+
+    [Fact]
     public async Task RefusalTimes_ShouldStartUnknown_AndRollBackWithTheAttemptCountsKept()
     {
         const string columns = "table_name IN ('scfd.discoveries', 'scfd.host_lane') AND column_name IN ('refused_at', 'recovered_at')";

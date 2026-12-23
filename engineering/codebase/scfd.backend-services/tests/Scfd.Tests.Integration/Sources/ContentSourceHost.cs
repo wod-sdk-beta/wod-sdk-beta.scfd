@@ -24,6 +24,7 @@ namespace Scfd.Tests.Integration.Sources;
 /// <summary>Module with posts, delivery, the engine (no worker) and the Sources reads over a fresh database.</summary>
 internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
 {
+    internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; } = clock;
     internal IServiceProvider Services => services;
     internal IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();

@@ -34,7 +34,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         await using (var scan = ProcessedScan(connection, transaction, contentSourceId, search))
         await using (var reader = await scan.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
-                selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(12));
+                selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(SearchHitColumn));
 
         var page = selection.Complete();
 
@@ -82,7 +82,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         Tags = new ProcessedTagsModel
         {
             Status = ExtractionStatus.Done,
-            SubjectType = StoredOrNone<PostSubjectType>(reader.IsDBNull(11) ? null : reader.GetString(11)),
+            SubjectType = StoredOrNone<PostSubjectType>(reader.IsDBNull(12) ? null : reader.GetString(12)),
             Answer = new ProcessedAnswerModel { AnsweredAt = DateTimeOffset.MinValue },
         },
     };

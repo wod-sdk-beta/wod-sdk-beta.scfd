@@ -94,15 +94,19 @@ implementation. Content publishers and display names are the registry's (`Regist
 - `ContentSourceOverviewRules.SeriesStart` is midnight UTC `OverviewDays` − 1 days before today; `DailySeries` drops days
   outside the window and counts a missing day zero; a host's pause that has ended reads as none, its stored pause reason
   reads in snake_case or in the member name an older writer left, and a lane backs off only for a challenge it recorded.
-- Post list reads: a scan of every post (no ids, no exact post, no media) starts from the source's links
-  (`ContentSourceLinksStart`: each post's first link by `first_seen_at`, then id, the row `PostsStart`'s lateral join
-  picks, so both starts select the same posts with the same link); a newest-first list, named posts and one exact post
-  start from the posts; without media the event dates, images and places are left out. A filtered page reads over one
-  repeatable-read snapshot: a scan of every post feeds the selection, which settles the page, and the page's posts are
-  then read again with their images, listings and event dates. A list scan's estimate passes the JIT thresholds, so
-  `WithoutJitAsync` turns JIT off for the transaction.
-- Each post's pipeline is that of its first capture, read by one join over the captures, not one search per post. So the
-  newest-first list reads its page's ids first (`NewestPostIdsAsync`) and reads only those posts' captures.
+- Post list reads: a filtered page reads over one repeatable-read snapshot. `PostsScanSql` feeds the selection what it
+  filters, sorts and counts by, for every post of the source or the exact one; the selection settles the page, and
+  `PostsSql` reads the page's posts in full, with their images, listings and event dates. The newest-first list needs no
+  selection: it reads its page's ids (`NewestPostIdsAsync`), then `PostsSql`. Both statements take a post's first link of
+  the source by `first_seen_at`, then id.
+- Both scans come from `ScanSql`, which opens each stored document once, through `jsonb_to_record`: every `->>` on
+  `posts.base` decompresses the whole document again, some 4 kB of it a post, and that was most of a scan's time. The
+  scan starts from the source's links and grows with the source: 9,735 posts take 130 to 180 ms.
+- The selection stays in C#, over the scan's rows. An adapter names a post's section from its address
+  (`IContentSourceConfigurationProvider.ReadPostFilter`) and a posted date reads in the adapter's time zone, which SQL
+  could only repeat. Carrying the rows is 10 to 20 ms of the read.
+- A list scan's estimate passes the JIT thresholds, so `WithoutJitAsync` turns JIT off for the transaction.
+- Each post's pipeline is that of its first capture, read by one join over the captures, not one search per post.
 - Processed page reads in two phases over one snapshot: `ProcessedScanSql` gives the general filter set every processed
   post's filter, sort and facet fields, each with the subject type of the tags answer it picks (the done answer about
   the current title and text, else the newest done one; the content hash is worked out only for a post with more than

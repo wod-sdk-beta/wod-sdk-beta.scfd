@@ -89,6 +89,31 @@ public sealed class SubjectNameLookupTests
         (await CandidatesAsync(connection, ["ы"], floor: 0.2)).Should().HaveCount(20).And.OnlyContain(row => row.Score == 0, "a floor of zero keeps every event");
     }
 
+    [Fact]
+    public async Task Search_ShouldReturnTheBestPage_WhetherOrNotCloseNamesFillIt()
+    {
+        await using var host = await StartAsync();
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        var random = new Random(11);
+        await SeedAsync(connection, random, count: 500);
+        int filled = 0, lower = 0;
+        for (int query = 0; query < 60; query++)
+        {
+            string text = Name(random);
+            string[] keys = [.. new[] { SubjectNames.Key(text) }.Where(key => key.Length > 0)];
+
+            var hits = await PostgresSubjectReadRepository.SearchAsync(connection, keys, text, null, null, null, 5, CancellationToken.None);
+
+            hits.Select(hit => (hit.Id, hit.Score)).Should().Equal((await ScoredAsync(connection, "true", 5, keys, text, 0.35))
+                .Select(row => (row.Id, (decimal?)Math.Round((decimal)row.Score, 3))), "of the text {0}", text);
+            filled += hits.Count == 5 && hits[^1].Score >= 0.6m ? 1 : 0;
+            lower += hits.Count == 5 && hits[^1].Score < 0.6m ? 1 : 0;
+        }
+
+        (filled, lower).Should().Match<(int Filled, int Lower)>(pages => pages.Filled > 10 && pages.Lower > 10, "both ways must be taken");
+    }
+
     [Theory]
     [InlineData("Poetry Evening", null, null, null, true)]
     [InlineData("Unrelated Title", "2026-11-14", "Teplo Store", null, true)]

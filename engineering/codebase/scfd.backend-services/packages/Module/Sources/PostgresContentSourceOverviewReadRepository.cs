@@ -30,116 +30,129 @@ internal sealed record SummaryRuns(ContentSourcePostFollowUpCaptureModel? LastSu
 /// <summary>Holds the SQL of the Sources overview read model; the broker keeps the rules and the mapping.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
-    /// <summary>The column of <see cref="ReadPosts"/> that tells whether the title or text holds the search.</summary>
-    private const int SearchHitColumn = 24;
+    /// <summary>The column of <see cref="PostsSql"/> that holds the source of the duplicate reference link.</summary>
+    private const int ReferenceContentSourceColumn = 24;
 
-    /// <summary>The column of <see cref="ReadPosts"/> that holds the source of the duplicate reference link.</summary>
-    private const int ReferenceContentSourceColumn = 25;
+    /// <summary>The column of both scans that tells whether the title or text holds the search.</summary>
+    private const int SearchHitColumn = 11;
 
-    /// <summary>Starts a whole-source scan from the source's links; both starts select the same link.</summary>
-    private const string ContentSourceLinksStart = """
+    /// <summary>Selects what the filter set reads of every post of a source, or of the exact one.</summary>
+    internal static readonly string PostsScanSql = ScanSql("p.last_updated_at", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
+
+    /// <summary>Selects the filter set's fields for the posts <see cref="ProcessedSql"/> selects.</summary>
+    internal static readonly string ProcessedScanSql = ScanSql("t.subject_type", $"""
+        JOIN LATERAL (
+            SELECT a.subject_type FROM (
+                SELECT t.subject_type,t.content_hash,t.created_at,count(*) OVER () AS answers
+                FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
+            ) a
+            ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
+            LIMIT 1
+        ) t ON true
+        """, "");
+
+    /// <summary>Scans the source's posts from their first links; each stored document is opened once.</summary>
+    /// <param name="column">The column only this scan reads.</param>
+    /// <param name="join">The join that column needs, or empty.</param>
+    /// <param name="filter">One more condition on the post, or empty.</param>
+    private static string ScanSql(string column, string join, string filter) => $"""
+        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(b.title),''),fl.url),fl.url,p.kind,p.status,
+            b."postedAt"->>'value',coalesce(nullif(fl.locale,''),nullif(b.language->>'code','und')),fc.pipeline_id,
+            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                WHERE g.post_id=p.id AND g.content_source_id=@source) END,
+            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(b.title),''),fl.url)),lower(@search))>0
+                OR strpos(lower(COALESCE(b.text,'')),lower(@search))>0),
+            {column}
         FROM scfd.post_links fl
         JOIN scfd.posts p ON p.id=fl.post_id
+        -- Every ->> on the column would decompress the whole document again.
+        CROSS JOIN LATERAL jsonb_to_record(p.base) b(title text,text text,"postedAt" jsonb,language jsonb)
+        {join}
+        -- Each post's first capture, read in one pass of the captures instead of one search per post.
+        LEFT JOIN (
+            SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
+            JOIN scfd.captures c ON c.link_id=l.id
+            LEFT JOIN scfd.runs r ON r.id=c.run_id
+            WHERE l.content_source_id=@source
+            ORDER BY l.post_id,c.captured_at,c.id
+        ) fc ON fc.post_id=p.id
+        WHERE p.merged_into IS NULL AND fl.content_source_id=@source {filter}
+            AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
+                AND e.content_source_id=fl.content_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
         """;
 
-    /// <summary>Keeps each post's first link of the source, for <see cref="ContentSourceLinksStart"/>.</summary>
-    private const string ContentSourceLinksFilter = """
-        AND fl.content_source_id=@source
-        AND NOT EXISTS (SELECT 1 FROM scfd.post_links e WHERE e.post_id=fl.post_id
-            AND e.content_source_id=fl.content_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
-        """;
+    /// <summary>Opens the command that reads the named posts of a source in full.</summary>
+    private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid contentSourceId, Guid[] ids, bool isExact) =>
+        connection.Command(transaction, PostsSql, ("source", contentSourceId), ("ids", ids), ("exact", isExact),
+            ("images", PostQueryConstants.MaxPostImages),
+            ("asset_prefix", $"/api/content-sources/{contentSourceId:D}/{ContentSourceRouteConstants.Assets}/"));
 
-    /// <summary>Starts from the posts, each with its first link of the source.</summary>
-    private const string PostsStart = """
+    /// <summary>Selects the named posts in full, each with its first link of the source, newest first.</summary>
+    private const string PostsSql = """
+        SELECT p.id,p.base->>'title',p.kind,p.status,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
+            (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1),
+            fl.url,
+            COALESCE(
+                (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='end' LIMIT 1),
+                (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1)),
+            p.base->'postedAt'->>'value',
+            ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
+                    ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
+                    THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
+                LEFT JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL
+                ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END),
+            coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
+            CASE WHEN p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,
+            CASE WHEN @exact THEN ARRAY(
+                SELECT f.flag
+                FROM jsonb_array_elements_text(
+                    CASE WHEN jsonb_typeof(reading.fields->'flags')='array' THEN reading.fields->'flags'
+                         WHEN jsonb_typeof(p.base->'flags')='array' THEN p.base->'flags'
+                         ELSE '[]'::jsonb END) f(flag)
+                WHERE f.flag IN ('source_warning:photos_not_extracted','source_warning:photos_incomplete')
+                   OR (f.flag='source_warning:phone_reveal_required' AND NOT EXISTS (
+                       SELECT 1 FROM jsonb_array_elements(
+                           CASE WHEN jsonb_typeof(reading.contacts)='array' THEN reading.contacts
+                                WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts'
+                                ELSE '[]'::jsonb END) contact WHERE contact->>'type'='phone'))
+                UNION ALL
+                SELECT 'photo_copy_failed'
+                WHERE EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
+                        THEN p.base->'media' ELSE '[]'::jsonb END) m
+                    JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
+                    WHERE m->>'type'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
+            ) ELSE ARRAY[]::text[] END,
+            jsonb_path_query_first(p.base,'$.location.mentions[*] ? (@.type == "venue").text') #>> '{}',
+            jsonb_path_query_first(p.base,'$.location.mentions[*] ? (@.type == "city").text') #>> '{}',
+            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                WHERE g.post_id=p.id AND g.content_source_id=@source) END,
+            dr.content_source_id
         FROM scfd.posts p
         JOIN LATERAL (
             SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.post_id=p.id AND l.content_source_id=@source
             ORDER BY l.first_seen_at,l.id LIMIT 1
         ) fl ON true
+        LEFT JOIN scfd.link_readings reading ON (p.kind='listing' OR @exact) AND reading.link_id=fl.id
+        LEFT JOIN scfd.post_duplicates d ON d.link_id=fl.id
+        LEFT JOIN scfd.post_links dr ON dr.id=d.reference_link_id
+            AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
+        -- Each post's first capture, read in one pass of the captures instead of one search per post.
+        LEFT JOIN (
+            SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
+            JOIN scfd.captures c ON c.link_id=l.id
+            LEFT JOIN scfd.runs r ON r.id=c.run_id
+            WHERE l.content_source_id=@source AND l.post_id=ANY(@ids)
+            ORDER BY l.post_id,c.captured_at,c.id
+        ) fc ON fc.post_id=p.id
+        WHERE p.merged_into IS NULL AND p.id=ANY(@ids)
+        ORDER BY p.first_seen_at DESC,p.id DESC
         """;
-
-    private static readonly string ScanPostsSql = ContentSourcePostsSql(ContentSourceLinksStart, ContentSourceLinksFilter);
-
-    private static readonly string PostsSql = ContentSourcePostsSql(PostsStart, "");
-
-    /// <summary>Reads a source's posts; without media the event dates, images and places are left out.</summary>
-    private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, ContentSourceModel source,
-        int limit, Guid[] ids, Guid? exact, string search, DateTimeOffset asOf, bool media, bool listing) =>
-        connection.Command(transaction, ids.Length == 0 && exact is null && !media ? ScanPostsSql : PostsSql,
-            ("source", source.Id), ("limit", limit), ("images", PostQueryConstants.MaxPostImages),
-            ("asset_prefix", $"/api/content-sources/{source.Id:D}/{ContentSourceRouteConstants.Assets}/"), ("as_of", asOf),
-            ("ids", ids), ("exact", exact.HasValue), ("post_id", exact ?? Guid.Empty), ("search", search), ("media", media), ("listing", listing));
-
-    private static string ContentSourcePostsSql(string start, string filter) => $$"""
-            SELECT p.id,p.base->>'title',p.kind,p.status,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
-                CASE WHEN @media THEN (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1) END,
-                fl.url,
-                CASE WHEN @media THEN COALESCE(
-                    (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='end' LIMIT 1),
-                    (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
-                        THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1)) END,
-                p.base->'postedAt'->>'value',
-                CASE WHEN @media THEN (SELECT ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
-                        ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
-                        THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
-                    LEFT JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
-                    WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL
-                    ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END)) ELSE ARRAY[]::text[] END,
-                coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
-                CASE WHEN @listing AND p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
-                dr.id,dr.post_id,dr.url,d.match,d.similarity,
-                CASE WHEN @media AND @exact THEN ARRAY(
-                    SELECT f.flag
-                    FROM jsonb_array_elements_text(
-                        CASE WHEN jsonb_typeof(reading.fields->'flags')='array' THEN reading.fields->'flags'
-                             WHEN jsonb_typeof(p.base->'flags')='array' THEN p.base->'flags'
-                             ELSE '[]'::jsonb END) f(flag)
-                    WHERE f.flag IN ('source_warning:photos_not_extracted','source_warning:photos_incomplete')
-                       OR (f.flag='source_warning:phone_reveal_required' AND NOT EXISTS (
-                           SELECT 1 FROM jsonb_array_elements(
-                               CASE WHEN jsonb_typeof(reading.contacts)='array' THEN reading.contacts
-                                    WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts'
-                                    ELSE '[]'::jsonb END) contact WHERE contact->>'type'='phone'))
-                    UNION ALL
-                    SELECT 'photo_copy_failed'
-                    WHERE EXISTS (
-                        SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
-                            THEN p.base->'media' ELSE '[]'::jsonb END) m
-                        JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
-                        WHERE m->>'type'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
-                ) ELSE ARRAY[]::text[] END,
-                CASE WHEN @media THEN jsonb_path_query_first(p.base,
-                    '$.location.mentions[*] ? (@.type == "venue").text') #>> '{}' END,
-                CASE WHEN @media THEN jsonb_path_query_first(p.base,
-                    '$.location.mentions[*] ? (@.type == "city").text') #>> '{}' END,
-                CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                    WHERE g.post_id=p.id AND g.content_source_id=@source) END,
-                (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'), ''),fl.url)),lower(@search))>0
-                    OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
-                dr.content_source_id
-            {{start}}
-            LEFT JOIN scfd.link_readings reading ON ((@listing AND p.kind='listing') OR (@media AND @exact))
-                AND reading.link_id=fl.id
-            LEFT JOIN scfd.post_duplicates d ON d.link_id=fl.id
-            LEFT JOIN scfd.post_links dr ON dr.id=d.reference_link_id
-                AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
-            -- Each post's first capture, read in one pass of the captures instead of one search per post.
-            LEFT JOIN (
-                SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
-                JOIN scfd.captures c ON c.link_id=l.id
-                LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.content_source_id=@source AND (cardinality(@ids)=0 OR l.post_id=ANY(@ids))
-                    AND (NOT @exact OR l.post_id=@post_id)
-                ORDER BY l.post_id,c.captured_at,c.id
-            ) fc ON fc.post_id=p.id
-            WHERE p.merged_into IS NULL AND p.first_seen_at<=@as_of
-                AND (NOT @exact OR p.id=@post_id)
-                AND (cardinality(@ids)=0 OR p.id=ANY(@ids))
-                {{filter}}
-            ORDER BY p.first_seen_at DESC,p.id DESC LIMIT NULLIF(@limit,0)
-            """;
 
     /// <summary>Turns JIT off for the transaction; compiling a list scan costs more than the scan.</summary>
     private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
@@ -440,35 +453,6 @@ internal static partial class PostgresContentSourceOverviewReadRepository
 
     private static string Literals(IEnumerable<RunStatus> statuses) =>
         string.Join(",", statuses.Select(status => $"'{SnakeCaseEnum<RunStatus>.ToText(status)}'"));
-
-    /// <summary>Selects the filter set's fields for the posts <see cref="ProcessedSql"/> selects.</summary>
-    internal static readonly string ProcessedScanSql = $"""
-        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url),fl.url,p.kind,p.status,
-            p.base->'postedAt'->>'value',coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')),fc.pipeline_id,
-            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
-                WHERE g.post_id=p.id AND g.content_source_id=@source) END,
-            t.subject_type,
-            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url)),lower(@search))>0
-                OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0)
-        {ContentSourceLinksStart}
-        JOIN LATERAL (
-            SELECT a.subject_type FROM (
-                SELECT t.subject_type,t.content_hash,t.created_at,count(*) OVER () AS answers
-                FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
-            ) a
-            ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
-            LIMIT 1
-        ) t ON true
-        LEFT JOIN LATERAL (
-            SELECT r.pipeline_id FROM scfd.post_links l
-            JOIN scfd.captures c ON c.link_id=l.id
-            LEFT JOIN scfd.runs r ON r.id=c.run_id
-            WHERE l.post_id=p.id AND l.content_source_id=@source
-            ORDER BY c.captured_at,c.id LIMIT 1
-        ) fc ON true
-        WHERE p.merged_into IS NULL
-            {ContentSourceLinksFilter}
-        """;
 
     /// <summary>Selects the named processed posts of a source, each with its tags answer and extraction.</summary>
     internal static readonly string ProcessedSql = $"""
