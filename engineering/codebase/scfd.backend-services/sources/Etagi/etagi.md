@@ -36,10 +36,10 @@ A value the ad does not publish is null. Names in parentheses are the state's ke
 
 | Field | Source |
 |---|---|
-| `externalId`, `url`, `locale` | object ID, canonical ad URL, `settings.lang` (`ru`) |
+| `externalId`, `url`, `localeType` | object ID, canonical ad URL, `settings.lang` (`ru`) |
 | `title`, `pageTitle`, `description`, `status` | the `object_title` block (else `title`), the page `title`, `notes`, `status` |
-| `transaction`, `realtyClass`, `objectType`, `objectTypeText`, `objectTypeId`, `ticketTypeId`, `propertyId` | `action_sl` (`sale` or `lease`), `class`, `type`, `type_text`, `object_type_id`, `ticket_type_id`, `_object_id` |
-| `priceAmount`, `priceCurrency`, `pricePerSquareMetre`, `priceText`, `pricePeriodText`, `deposit` | `price`, `ui.activeCurrency.selected` (`UE`), `price_m2`, the shown price and its period (`мес.` on rent), `deposit` |
+| `transactionType`, `realtyClass`, `objectType`, `objectTypeText`, `objectTypeId`, `ticketTypeId`, `propertyId` | `action_sl` (`sale` or `lease`), `class`, `type`, `type_text`, `object_type_id`, `ticket_type_id`, `_object_id` |
+| `priceAmount`, `priceCurrencyType`, `pricePerSquareMetre`, `priceText`, `pricePeriodText`, `deposit` | `price`, `ui.activeCurrency.selected` (`UE`), `price_m2`, the shown price and its period (`мес.` on rent), `deposit` |
 | `areaSquareMetres`, `totalAreaSquareMetres`, `kitchenAreaSquareMetres`, `ceilingHeightMetres` | `square`, `square_total`, `square_kitchen`, `additional_meta.ceiling_height` |
 | `roomCount`, `floor`, `buildingFloors`, `buildingYear`, `deadlineYear`, `onDeadline` | `rooms`, `floor`, `floors`, `building_year`, `deadline_y`, `ondeadline` |
 | `repairTypeId`, `repairText`, `wallId`, `wallsText` | `keep`, the "Ремонт" characteristic, `wall_id`, `meta.walls` |

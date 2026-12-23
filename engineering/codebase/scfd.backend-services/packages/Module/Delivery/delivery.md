@@ -135,7 +135,7 @@ goes in the order of their ids.
 
 ### Selector subscriptions
 
-A selector subscription (`kind='selector'`, with `name`, `selector jsonb` and `selector_version`, migration
+A selector subscription (`type='selector'`, with `name`, `selector jsonb` and `selector_version`, migration
 `018-subscription-selectors`) follows Layer 1 tags and sources over the shared pool instead of one pipeline.
 `PostgresSelectorRepository` reads and writes what it needs; the rules live in `engineering/architecture/contract.md` § Subscription
 selectors.

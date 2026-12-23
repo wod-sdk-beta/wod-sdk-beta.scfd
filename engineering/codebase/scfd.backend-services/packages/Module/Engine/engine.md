@@ -15,7 +15,7 @@ calls the adapter's brokers.
   `SourceUrl` and matching `HostKey` separately from the source identity; legacy host sources use their handle.
 - Rules: claim by `(host_key, lane)` with `FOR NO KEY UPDATE SKIP LOCKED` from two pools (the shared pool takes one running item per
   lane; the parallel pool takes up to a run's own `parallel` items); leases, never boot-time interrupts; fenced result
-  writes; no transaction spans network I/O; `UNIQUE (pipeline_id, kind, scheduled_for)` makes scheduling idempotent.
+  writes; no transaction spans network I/O; `UNIQUE (pipeline_id, type, scheduled_for)` makes scheduling idempotent.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
   for another route.
 - Eligibility: a host schedules, claims and starts work only for sources in `EligibleContentSources`, which its own startup
@@ -49,7 +49,7 @@ calls the adapter's brokers.
   with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs on the lane. The worker
   is a dispatcher: one shared slot, plus `Scfd:Worker:ParallelSlots` (default 16, 1–64) slots for parallel claims, each claim
   a task in its own scope; it claims again when a claim ends or the poll interval passes
-- a run's stage settings are frozen with it: `walk`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
+- a run's stage settings are frozen with it: `walkType`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
   or parallel fetches freezes `pace` into its work items' plan, which the fetch lane reads (`Capabilities/capabilities.md`)
 - a Post Preview Capture run's walk: `resume` reads from its cursor under the pipeline's page, item and request budgets; `full` and `new`
   clear the cursor rows, start at the entry page and drop the pipeline's request budget (the byte and time budgets and the

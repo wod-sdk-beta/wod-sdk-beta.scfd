@@ -304,7 +304,7 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
   estimate on its next resolve. A stated date carries no `certaintyType` value; it reads as `stated`.
 - The answer used is the one about the same title and text as the post's applied tags, so the kind and the estimate
   always come from one reading; a new text keeps the old estimate until its own answers are done.
-- `wod.event.v1` emits `starts.certainty` and `ends.certainty`, `stated` or `estimated` (`../architecture/contract.md`).
+- `wod.event.v1` emits `starts.certaintyType` and `ends.certaintyType`, `stated` or `estimated` (`../architecture/contract.md`).
 - Prompts never read an estimate as the post's own: the `dates` variable of both passes leaves estimated dates out.
 - The dedup number signature stays the readers' own dates and prices.
 - Eval subjects: `scfd:post:{id}@{revision}` resolves both use cases' variables exactly as the pass builds them, from

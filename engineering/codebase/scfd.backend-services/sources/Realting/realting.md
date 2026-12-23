@@ -29,7 +29,7 @@ always present and is null (or empty) when the ad leaves it out.
 
 | Field | Where it comes from |
 |---|---|
-| `externalId`, `url`, `deal` | the ad URL: `sale` or `longTermRent` |
+| `externalId`, `url`, `dealType` | the ad URL: `sale` or `longTermRent` |
 | `listingCategory`, `propertyKind`, `locationId` | the page's view-item data, such as `long-term-rental` / `office` |
 | `schemaType` | the JSON-LD property node's `@type` (`Apartment`). Sale pages only |
 | `title`, `description` | the `h1`, then the description block with its line breaks. JSON-LD `name`/`description` as fallback |

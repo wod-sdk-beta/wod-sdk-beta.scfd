@@ -36,7 +36,7 @@ implementation. Content publishers and display names are the registry's (`Regist
   rules below: it is `idle`, with no next run, no collecting section and no manual kind. Its summary keeps each
   stage the settings and adapter allow, though the stage list reports it unavailable, with no `nextDueAt` and never
   `isOverdue`.
-- `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
+- `status`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention
   (`ContentSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a late
@@ -46,7 +46,7 @@ implementation. Content publishers and display names are the registry's (`Regist
 - A section collects when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
   are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section collects.
 - `lastPostFollowUpCapture` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
-  kind; `at` is `finished_at`, else `queued_at`; `reason` is the stored snake_case `completion_reason`.
+  kind; `at` is `finished_at`, else `queued_at`; `reasonType` is the stored snake_case `completion_reason_type`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
 - Summary (`ModuleContentSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `ContentSourceSummaryRules`
   (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in

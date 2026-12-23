@@ -20,7 +20,7 @@ source discovery and full post reads.
   of 32. Batches share the first successful model and prompt version and run up to four at once after the first.
   Zero-score candidates are dropped, and ties preserve the retrieval order.
 - Each hit carries its rank and closeness on a 0–1 scale. Closeness is comparable within a mode and query.
-  `method` records the ranking algorithm, retrieval modes, models used, AI batch count and `sortBy`.
+  `method` records the ranking algorithm, retrieval modes, models used, AI batch count and `sortType`.
 - Each duplicate group contributes one result: a browse keeps whichever duplicate it matches, the newer one when both
   match, and a duplicate shares the rental's publisher. Source filters apply to citation links and field provenance.
   Removed posts and unavailable evidence are excluded.
@@ -55,7 +55,7 @@ source discovery and full post reads.
 Each category has its own route under `/api`: `apartments`, `houses`, `rooms`, `townhouses`, `cottages`, `villas`,
 `land`, `commercial`, `offices`, `retail`, `warehouses`, `industrial`, `food-service`, `parking`, `basements`, and `bed-spaces`.
 The `commercial` route includes commercial and mixed-use listings. A commercial-use apartment also appears under
-`apartments`. Filter either route by `transaction` (`sale`, `rent`, `exchange`, or `other`) and `propertyUse`
+`apartments`. Filter either route by `transactionType` (`sale`, `rent`, `exchange`, or `other`) and `propertyUseType`
 (`residential`, `commercial`, or `mixed`).
 
 - Native listing facts supply typed property kind and transaction where known. Current validated extraction fills
@@ -75,13 +75,13 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - `postDate` filters on publication days in UTC. `collectedDate` uses first-collected days in UTC. Both sort newest first.
 - A date range orders all saved pages in each search mode. Relevance breaks ties within the same date and determines
   the order when the request omits a date range.
-- Start a search with optional `searchText` and filters. The request mapper supplies `text` when `mode`
-  is omitted. Select `mode=ai` explicitly and supply `searchText` for it. The response
+- Start a search with optional `searchText` and filters. The request mapper supplies `text` when `modeType`
+  is omitted. Select `modeType=ai` explicitly and supply `searchText` for it. The response
   reports the effective mode and ranking in `data.method`, including the providers and models used for ranking.
 - `pageToken` is an integer page index. Omit it or pass `0` for the first page. Read a saved page on its original
   category route with the returned `searchId` and the desired `pageToken`. Send the saved-search
   fields and an optional `pageSize` for this operation.
-  The API rejects a `mode` on a saved-page request. It marks search responses `Cache-Control: no-store`.
+  The API rejects a `modeType` on a saved-page request. It marks search responses `Cache-Control: no-store`.
 - `pageSize` defaults to 5 and accepts 1–500. A saved search uses its initial size by default.
   Supplying a different size recuts its saved ranks into pages of that size.
 - The PostgreSQL snapshot expires after one hour and survives host restarts. Each page covers a fixed range of saved
@@ -95,7 +95,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   Claim citations are 1-based indices into `answer.evidence`. Empty claims indicate insufficient evidence.
 
 ```http
-GET /api/apartments/search?transaction=rent&propertyUse=residential&searchText=balcony
+GET /api/apartments/search?transactionType=rent&propertyUseType=residential&searchText=balcony
 GET /api/apartments/search?searchId=<search-id>&pageToken=1
 ```
 

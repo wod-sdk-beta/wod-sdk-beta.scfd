@@ -28,7 +28,7 @@ a run's own choice is the pipeline's AI mode:
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
 - Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column then
   defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
-  `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as `auto` or `off`, and `modelProcessing`
+  `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as `auto` or `off`, and `modelProcessingModeType`
   wins when both are present; no request changes a stored mode. Only the mode is stored.
 
 ### Reading the mode from the host
@@ -38,18 +38,17 @@ operator token, for any source of any tenant. A source's mode is its declaration
 
 ```sh
 dotnet Scfd.Api.dll sources processing --list
-dotnet Scfd.Api.dll sources processing --list --source <id|family/handle> [--source …]
+dotnet Scfd.Api.dll sources processing --list --source <id|key> [--source …]
 dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
 ```
 
-- A **source** is its id or `family/handle` (`site/www.afisha.uz`; case ignored); a **publisher** is a post publisher's name
+- A **source** is its id or `key` (`afisha_website`; case ignored); a **publisher** is a content publisher's name
   (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is set
   once.
-- A `family/handle` that matches sources of several families is refused with their ids; name one by id.
-- `--list` prints `<id> <family/handle> <mode>` for the sources selected, or for every source with no selector, and
+- `--list` prints `<id> <key> <mode>` for the sources selected, or for every source with no selector, and
   writes nothing.
-- Every selector resolves before anything prints: an unknown source, an unknown or empty publisher or an ambiguous
-  `family/handle` refuses the call (exit `1`); bad usage exits `2`.
+- Every selector resolves before anything prints: an unknown source or an unknown or empty publisher
+  refuses the call (exit `1`); bad usage exits `2`.
 
 ## Shared AI on the host
 
@@ -222,7 +221,7 @@ dotnet Scfd.Api.dll processing budget
 | `GET api/processing/budget` | `processing budget` | reads the window's spend against the limit; `ApiResponse` envelope on the route, one JSON line from the verb |
 
 Operator only, as the re-run routes (`harvest:manage-storage`); a tenant key gets `403`. The verb writes nothing, exits `0`
-for every state including `off`, and works through Wheelhouse Run (no listener, no operator token). The reading holds `state`,
+for every state including `off`, and works through Wheelhouse Run (no listener, no operator token). The reading holds `status`,
 `windowStartUtc`, `windowEndUtc` (monthly windows only), `limitMicroUsd`, `softMicroUsd`, `spentMicroUsd`,
 `projectedMicroUsd` (spent ÷ elapsed × the window's length; monthly windows only), `readAtUtc`, the same amounts in USD with
 four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`), `unpricedCalls` (no value when the host composes no price list

@@ -39,7 +39,7 @@ type and one taxonomy node). OLX apartments, houses and daily rent declare `list
   type, and each node exists and is active in the taxonomy. A post that fails any part, a post of any other section and a
   post with one plain source among its suppliers keep the model path above, untouched.
 - What the post write does instead: it stores those tags in the same write (tier `Rules`, version `Rule`, no `titleEn`,
-  `timeframe` `evergreen`, no model, no inference row) and queues no `post-tags` call.
+  `timeframeType` `evergreen`, no model, no inference row) and queues no `post-tags` call.
   There is no extra revision and no `post.changed`: `post.new` already carries the tags. A later
   content change writes them again for the new text.
 - It needs `Tags:Enabled`; with tagging off nothing is written. The source's mode does not gate the tags, only the
@@ -73,9 +73,9 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   the post is about, from its location mentions.
 - `postedAt` is the publisher's own calendar date as `yyyy-MM-dd`; with no publisher date it reads `unknown; first seen yyyy-MM-dd`,
   the post's first capture, since the post was out by then and a model can still place its dates before or after it, else
-  `unknown`. The prompt judges `timeframe` against it.
+  `unknown`. The prompt judges `timeframeType` against it.
 - The answer schema is code-owned (`PostTagsDefinition.OutputSchema`): `subjectType` (`event` · `listing` · `none` ·
-  `unsure`), `domains` (`[{node, primary}]`, taxonomy keys), `topics`, `about`, `timeframe` (`upcoming` · `ongoing` ·
+  `unsure`), `domains` (`[{node, primary}]`, taxonomy keys), `topics`, `about`, `timeframeType` (`upcoming` · `ongoing` ·
   `past` · `evergreen` · `unsure`), `items`, `language`, `confidence` (0–1), `titleEn`, `flags`
   (`[{field, reason, proposed}]`).
 
@@ -166,7 +166,7 @@ show the tags alone. Migration `037-drop-post-verdict` removed the stored verdic
   The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once
   Ocharo's cutover to its selector is done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for
   `ocharo-fashion-v1`; `ocharo-relevance-v1` is registered but has no subscription.
-- The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `format` of a done `extract-event` answer
-  about the same title and text, written as the post's `eventKind` and carried as `wod.event.v1`'s top-level `kind`
+- The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `formatType` of a done `extract-event` answer
+  about the same title and text, written as the post's `formatType` and carried as `wod.event.v1`'s top-level `kind`
   (`extraction.md`). An extraction answer that changes it raises its own revision.
 - Tagging off (the default) writes no tags, and a selector subscription holds every post pending.

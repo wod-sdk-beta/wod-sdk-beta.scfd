@@ -31,10 +31,10 @@ A value the ad does not publish is null.
 
 | Field | Source |
 |---|---|
-| `externalId`, `url`, `locale` | ad ID, canonical `/listing/{id}/`, page locale (`uz` or `ru`) |
+| `externalId`, `url`, `localeType` | ad ID, canonical `/listing/{id}/`, page locale (`uz` or `ru`) |
 | `title`, `secondaryTitle`, `description`, `status` | `name`, `secondaryName`, `description`, `statusKey` |
-| `transaction`, `categoryKey`, `subCategoryKey`, `subCategoryName` | `categoryType.key`, `category.key`, `subCategory` |
-| `priceAmount`, `currency` | price in the seller's currency (`USD`, `UZS`, `EUR` or `RUB`) |
+| `transactionType`, `categoryKey`, `subCategoryKey`, `subCategoryName` | `categoryType.key`, `category.key`, `subCategory` |
+| `priceAmount`, `currencyType` | price in the seller's currency (`USD`, `UZS`, `EUR` or `RUB`) |
 | `prices`, `pricesPerUnit`, `priceUnit` | `price` and `priceByUnit` in every currency the site converts to, and `unit` (the site's `empty` placeholder is stored as null) |
 | `isCommissioned` | the source flag, whose meaning the source does not label |
 | `areaSquareMetres`, `roomCount`, `floor`, `buildingFloors`, `ceilingHeightMetres` | characteristics 1, 8, 17, 19 and 20, matched by ID rather than by label |

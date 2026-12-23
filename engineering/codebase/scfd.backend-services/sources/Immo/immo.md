@@ -38,16 +38,16 @@ Register `immo.uz` as a site source with its group first, the same way as Realt2
 ## Envelope `immo.ad.v1` (parser `immo-nuxt@1`)
 
 `ImmoSourceFields` serializes the envelope, and its JSON Schema is the source capability's `SourceFieldsSchema`. One
-envelope serves both kinds, and `kind` says which one a capture is. A value the post does not publish is null. A field
+envelope serves both kinds, and `type` says which one a capture is. A value the post does not publish is null. A field
 of the other kind is null too, and a list of the other kind is empty.
 
 | Field | Source |
 |---|---|
-| `kind`, `externalId`, `url`, `slug`, `locale` | `apartment` or `complex`, the ID, the site address, `slug`, page `lang` |
+| `type`, `externalId`, `url`, `slug`, `localeType` | `apartment` or `complex`, the ID, the site address, `slug`, page `lang` |
 | `title`, `titleUz`, `description`, `descriptionUz` | `name`, `name_uz`, `description`, `description_uz` (a complex's HTML is turned into text) |
 | `priceAmount`, `pricePerSquareMetre` | an apartment's `price` and `price_per_meter` |
 | `minPrice`, `maxPrice`, `minPricePerSquareMetre`, `maxPricePerSquareMetre` | a complex's price range |
-| `currencyLabel`, `currency` | `currency` as published (`y.e.`), read as `USD` |
+| `currencyLabel`, `currencyType` | `currency` as published (`y.e.`), read as `USD` |
 | `isPriceFrom`, `hasMortgage`, `availability` | the apartment flags and the availability key (`in_stock` seen) |
 | `areaSquareMetres`, `roomCount`, `floor`, `buildingFloors` | parsed from an apartment title such as `67 м², 3-комн. квартира, 5/10` |
 | `updatedText` | the relative "updated" label; it is left out of the content projection |

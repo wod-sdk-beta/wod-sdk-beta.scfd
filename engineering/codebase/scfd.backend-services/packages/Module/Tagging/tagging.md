@@ -74,7 +74,7 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   names or a section implying nothing leaves the post to the model. The tags apply only when every link supplying the title
   and text declares them with one subject type; the nodes are the sections' nodes, first link first. A declaration naming a
   subject type no use case serves, or a node the taxonomy lacks or has switched off, is ignored. The row has no model, prompt
-  version, English title or topics, and `timeframe` `evergreen`, as a listing is a standing offer.
+  version, English title or topics, and `timeframeType` `evergreen`, as a listing is a standing offer.
 - Loop guard: `content_hash` is the SHA-256 of title and text only, so the tag-only revision the write-back creates
   keeps its hash, finds its own `done` answer and queues nothing.
 - Call: use case `post-tags`, versioned, `KeepOutputs` true, the code-owned schema (`PostTagsDefinition.OutputSchema`);

@@ -23,7 +23,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   publisher; it carries `postedAt` and a `mapping` stamp `{ schema, norm, rules, parser }`
 - the top-level `kind` is `PostEnvelope.FormatType`, the format of a done `extract-event` answer, null without one; the
   payload carries no relevance verdict (`engineering/development/post-tags.md` § No relevance verdict)
-- `starts` and `ends` carry `certainty`: `stated`, or `estimated` for a date the extraction pass estimated (S17)
+- `starts` and `ends` carry `certaintyType`: `stated`, or `estimated` for a date the extraction pass estimated (S17)
 - `titles` lists the English title the post-tags pass wrote (`Extras.postTags.titleEn`) as
   `{ text, language: "en", machine: true }` right after `title`; the property is absent, never empty, when the post has none, so a post without tags keeps its earlier bytes
 - dates retain stated year/month/day/time precision and offset. Invalid or relative dates remain unresolved
@@ -31,7 +31,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   `schemaOrg.uzexpocentre.applicationDeadline`, `schemaOrg.afisha.applicationDeadlineEvidence.date`) becomes a
   `DateRoleType.Deadline` date with its precision, raw text and `CallStatus` (Craftfair's status badge: `closed` or `open`,
   else `unknown`) since `rules@5`; the namespace stays untouched and a deadline the source does not state never appears (`ApplicationDeadlines`)
-- the mapping's `deadlines` lists `{ kind: application, value, precision, raw, status }` per stated deadline, `[]` when
+- the mapping's `deadlines` lists `{ kind: application, value, precisionLevel, raw, status }` per stated deadline, `[]` when
   none; an envelope from before `rules@5` reads them from its stored namespace
 - prices retain stated currency and amount, range or free status; absence never becomes zero (§ Text prices)
 - local Uzbek numbers gain `+998` only for an Uzbek source and a recognized local prefix; international numbers

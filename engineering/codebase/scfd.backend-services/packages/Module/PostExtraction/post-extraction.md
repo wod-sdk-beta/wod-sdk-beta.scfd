@@ -54,7 +54,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   schema lacks no longer discards the answer. A value outside an enum becomes `unsure` (else `unknown`, else `null`
   for a nullable field) with a flag `{field: json path, reason: "value outside the list", proposed}`; a list drops the
   item and removes duplicates; case and `-` `_` space variants map without a flag; an unknown property is removed with
-  a flag. A wrong JSON type, a missing field and a required enum with no fallback (`occurrences[].precision`) still
+  a flag. A wrong JSON type, a missing field and a required enum with no fallback (`occurrences[].precisionLevel`) still
   reject the answer. A listing `minimumStay` claim whose duration has no positive numeric count turns the term `unknown` with a
   flag. The flags join the answer's `flags` and pass `PostExtractionValidation` like the model's.
   `post-tags` uses the same normalizer (`../Tagging/tagging.md`); `rental-terms@2` keeps its strict read.
@@ -70,7 +70,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
 - Field rules: an unsure pick always carries a flag; `fashion` stays only for a primary domain under `style-fashion`;
   `rentalTerms` only for a `rent` offer whose primary domain is under `real-estate`; changes only on an `update`, with
   `status` added when the relation names a new status; free text is clipped, and a phone, email, handle or messenger link
-  is removed with a `contacts` flag; the listing author keeps its kind only; the listing's unit and building facts sit in
+  is removed with a `contacts` flag; the listing author keeps its type only; the listing's unit and building facts sit in
   `item` (an area above the total is dropped, a floor above the floors is flagged), and every closed list drops an
   unknown value with a flag. A landmark keeps its name and type only with a quote; a listing's numbers are clamped to what a
   listing can hold. A text holds a contact when it has an email, a handle, a messenger link or a phone of 9 or more digits
