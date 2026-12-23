@@ -102,30 +102,29 @@ public sealed class PostTagsTests
     }
 
     [Fact]
-    public async Task Drop_ShouldKeepAQueueRowRequeuedForNewerContent_AndRemoveOneForTheClaimedContent()
+    public async Task Settle_ShouldKeepAQueueRowRequeuedForNewerContent_AndRemoveOneForTheClaimedContent()
     {
         await using var host = await TagsHost.StartAsync();
         var saved = await host.SaveAsync("requeued", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
         await using var dataSource = NpgsqlDataSource.Create(host.ConnectionString);
-        var claim = (await PostgresPostTagsRepository.ClaimAsync(dataSource, "owner", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10,
-            CancellationToken.None))
-            .Should().ContainSingle().Subject;
-        var newer = Enumerable.Repeat((byte)0xab, 32).ToArray();
+        var claim = (await ClaimAsync()).Should().ContainSingle().Subject;
 
-        // The post's content changes while the claim runs: the write re-queues the same row under the newer hash.
-        (await host.ScalarAsync<long>("""
-            WITH moved AS (UPDATE scfd.post_work SET content_hash=@hash WHERE post_id=@post AND kind='post-tags' RETURNING 1) SELECT count(*) FROM moved
-            """, ("hash", newer), ("post", saved.Post.Id))).Should().Be(1);
-
-        await PostgresPostTagsRepository.DropAsync(dataSource, claim, CancellationToken.None);
+        // The post's content changes while the claim runs, at the same clock time: the write re-queues the same row.
+        await host.SaveAsync("requeued", "Tashkent Fashion Week", "Moda haftaligi yanvarga ko'chdi.");
+        await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, CancellationToken.None);
 
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1, "the newer content still waits for its answer");
         (await host.ScalarAsync<bool>("SELECT lease_owner IS NULL AND lease_until IS NULL FROM scfd.post_work WHERE post_id=@post AND kind='post-tags'",
             ("post", saved.Post.Id))).Should().BeTrue("the claim's lease is released so the newer content runs next");
 
-        await PostgresPostTagsRepository.DropAsync(dataSource, claim with { ContentHash = newer }, CancellationToken.None);
+        var newer = (await ClaimAsync()).Should().ContainSingle().Subject;
+        newer.ContentHash.Should().NotEqual(claim.ContentHash);
+        await PostgresPostWorkRepository.SettleAsync(dataSource, newer, null, null, CancellationToken.None);
 
-        (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0, "a drop for the row's own content removes it");
+        (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(0, "a settle for the row's own claim removes it");
+
+        Task<IReadOnlyList<PostWorkClaim>> ClaimAsync() => PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], "owner",
+            host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
     }
 
     [Fact]

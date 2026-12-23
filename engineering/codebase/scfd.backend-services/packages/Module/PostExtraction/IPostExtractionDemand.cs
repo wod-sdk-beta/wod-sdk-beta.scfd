@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -90,6 +91,9 @@ internal sealed class PostExtractionGate(IServiceProvider services, IServiceProv
 {
     /// <summary>Gets whether extraction can queue and run in this host.</summary>
     internal bool IsEnabled => registered.IsService(typeof(IAiRunner)) && registered.IsService(typeof(IPostExtractionDemand));
+
+    /// <summary>Gets whether a done extraction queues its post's subject resolution in this host.</summary>
+    internal bool IsResolvingSubjects => services.GetService<SubjectGate>()?.IsEnabled == true;
 
     /// <summary>Lists the normalized wanted pairs; empty when the host does not extract.</summary>
     internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct) =>

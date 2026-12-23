@@ -86,7 +86,7 @@ internal sealed partial class ModulePostBroker
             normalizedText[..matchLength], MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
         await PostRevisionLog.RecordAsync(connection, transaction, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, postId, resolved, contentHash, now, ct);
-        await QueueExtractionAsync(connection, transaction, postId, contentHash, now, ct);
+        await QueueFollowUpAsync(connection, transaction, postId, contentHash, now, ct);
 
         return true;
     }

@@ -19,7 +19,8 @@ Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audie
 | `Scfd__Processing__Tags__Models__0` | `anthropic/claude-haiku-5-5` | routes tried in order; a provider without a key leaves the list |
 | `Scfd__Processing__Tags__MaxTextChars` | `4000` | characters of text the prompt receives |
 | `Scfd__Processing__Tags__PromptVersion` | none | pins a version; none takes the `production` label, else the newest |
-| `Scfd__Processing__Tags__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `2m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
+| `Scfd__Processing__Tags__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `10m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
+| `Scfd__Processing__Tags__MaxInvalidAnswers` | `3` | invalid or refused answers one text may cost per prompt version; then nothing asks again until the text or the prompt changes or an operator re-runs it |
 
 - **Model processing** is a mode per source (`ai-operations.md`): post writes and `backfill` queue only posts whose every
   source supplying the title and text is `auto`; `run --post` and a re-run naming posts or listing sources also serve `manual`; `off`

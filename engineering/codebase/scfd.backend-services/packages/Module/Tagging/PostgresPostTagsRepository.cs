@@ -26,9 +26,6 @@ internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProc
     internal bool IsAllowed(bool explicitRow) => explicitRow ? IsExplicit : IsAutomatic;
 }
 
-/// <summary>Represents one claimed queue row, with its re-run and whether an operator named the post.</summary>
-internal sealed record PostTagsClaim(Guid PostId, byte[] ContentHash, int Attempts, Guid? RunId = null, bool IsExplicit = false);
-
 /// <summary>Holds the pass's SQL over <c>post_work</c>, <c>post_tags</c> and <c>taxonomy_nodes</c>.</summary>
 internal static class PostgresPostTagsRepository
 {
@@ -123,38 +120,6 @@ internal static class PostgresPostTagsRepository
         return json is string text ? JsonSerializer.Deserialize<PostEnvelope>(text, JsonOptionsConstants.Default) : null;
     }
 
-    /// <summary>Claims up to <paramref name="batch"/> due posts under a lease, counting the attempt.</summary>
-    internal static async Task<IReadOnlyList<PostTagsClaim>> ClaimAsync(NpgsqlDataSource dataSource, string owner, DateTimeOffset now,
-        TimeSpan lease, int batch, CancellationToken ct)
-    {
-        var claims = new List<PostTagsClaim>();
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, """
-            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id FROM scfd.post_work
-                  WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
-                  ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
-            WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.content_hash,w.attempts,w.run_id,w.is_explicit
-            """, ("owner", owner), ("until", now + lease), ("kind", PostTagsConstants.WorkKind), ("now", now), ("batch", batch));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetInt32(2),
-                reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.GetBoolean(4)));
-
-        return claims;
-    }
-
-    /// <summary>Removes a claimed queue row that no longer applies; a row re-queued for newer content stays.</summary>
-    internal static async Task DropAsync(NpgsqlDataSource dataSource, PostTagsClaim claim, CancellationToken ct)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await connection.ExecuteAsync(null, """
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
-            """, ct, ("post", claim.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", claim.ContentHash));
-    }
-
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? contentSourceId,
         DateTimeOffset now, CancellationToken ct)
@@ -239,17 +204,6 @@ internal static class PostgresPostTagsRepository
             ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)), ("error", record.Error), ("now", now));
     }
 
-    /// <summary>Settles the queue row after an answer: done clears it, any other outcome sets its retry.</summary>
-    internal static Task<int> SettleWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
-            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
-            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
-            """, ct, ("post", record.PostId), ("kind", PostTagsConstants.WorkKind), ("hash", record.ContentHash), ("done", done),
-            ("retry", record.RetryAtUtc), ("error", record.Error));
-
     /// <summary>Reads the done tags a resolve writes back, and the done <c>extract-event</c> answer.</summary>
     internal static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
@@ -289,11 +243,40 @@ internal static class PostgresPostTagsRepository
             """, ct, ("post", postId), ("hash", contentHash)) as string;
 
     /// <summary>Reads whether the post's content has a done answer, a model's or a rule's.</summary>
-    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, byte[] contentHash,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
             ("post", postId), ("hash", contentHash)) is not null;
+
+    /// <summary>Reads whether the post's content has a done answer over a connection of its own.</summary>
+    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+        return await HasDoneAnswerAsync(connection, null, postId, contentHash, ct);
+    }
+
+    /// <summary>Reads whether the post's content has an answer of any status, a failed one included.</summary>
+    internal static async Task<bool> HasAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+        return await connection.ScalarAsync(null, "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash", ct,
+            ("post", postId), ("hash", contentHash)) is not null;
+    }
+
+    /// <summary>Reads the revision, at or below the given one, that brought the post's current title and text.</summary>
+    /// <remarks><paramref name="isPriced"/> also stops at a price change, which asks for a listing again.</remarks>
+    internal static async Task<int> ReadContentRevisionAsync(NpgsqlDataSource dataSource, Guid postId, int revision, bool isPriced, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+        return (int)(await connection.ScalarAsync(null, """
+            SELECT COALESCE(max(revision),1) FROM scfd.post_revisions
+            WHERE post_id=@post AND revision<=@revision AND (updated_fields && ARRAY['title','text'] OR @priced AND 'prices'=ANY(updated_fields))
+            """, ct, ("post", postId), ("revision", revision), ("priced", isPriced)))!;
+    }
 
     /// <summary>Writes the model-less tags a post's source sections imply; a done answer is never replaced.</summary>
     internal static Task<int> UpsertImpliedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
@@ -327,7 +310,8 @@ internal static class PostgresPostTagsRepository
             WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=@hash AND t.status='done')
               AND {AutoSql}
-            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
+                queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
             """, ct, ("kind", PostTagsConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId));

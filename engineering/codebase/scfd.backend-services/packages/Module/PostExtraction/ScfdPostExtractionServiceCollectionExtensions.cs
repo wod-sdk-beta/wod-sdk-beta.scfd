@@ -33,6 +33,7 @@ public static class ScfdPostExtractionServiceCollectionExtensions
                 "Scfd:Processing:Extraction:PromptVersions pins a positive version per extract-event or extract-listing.")
             .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Scfd:Processing:Extraction:MaxTextChars must be 200 to 100,000.")
             .Validate(options => options.BatchSize is >= 1 and <= 100, "Scfd:Processing:Extraction:BatchSize must be 1 to 100.")
+            .Validate(options => options.MaxInvalidAnswers >= 1, "Scfd:Processing:Extraction:MaxInvalidAnswers must be 1 or more.")
             .Validate(options => options.PollInterval > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
                 && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Extraction intervals must be positive; a lease lasts 10 seconds or more.");
     }

@@ -206,5 +206,5 @@ dotnet Scfd.Api.dll subjects report
 - One relation per extraction answer: a digest post binds the one subject its answer names until extraction returns a
   list.
 - A post merged by post dedup keeps its relations under its own id.
-- A re-captured listing whose price changed goes through tagging and extraction again; the design's revision-diff
+- A re-captured listing whose price changed goes through extraction again, not tagging; the design's revision-diff
   update without a model call is not built.

@@ -11,7 +11,6 @@ using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
-using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -34,7 +33,6 @@ internal sealed class PostExtractionBroker(
 {
     private const int MaxBackfill = 100_000;
     private const int LatencySample = 1000;
-    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
 
     /// <inheritdoc />
     public async Task<Result<PostExtractionRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
@@ -60,7 +58,7 @@ internal sealed class PostExtractionBroker(
         if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
 
-        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, attempts: 1, dryRun, null, cancellationToken));
+        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, dryRun, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -129,8 +127,8 @@ internal sealed class PostExtractionBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
-        var claims = await PostgresPostExtractionRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration,
-            settings.BatchSize, cancellationToken);
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, PostExtractionConstants.UseCases, owner, time.GetUtcNow(),
+            settings.LeaseDuration, settings.BatchSize, cancellationToken);
 
         if (claims.Count == 0)
             return 0;
@@ -140,6 +138,10 @@ internal sealed class PostExtractionBroker(
         {
             try
             {
+                // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.
+                if (!await PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + settings.LeaseDuration, cancellationToken))
+                    continue;
+
                 var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
                 var hash = subject is null ? null : PostTagsContent.Hash(subject.Post.Base);
                 var tags = hash is not null && hash.AsSpan().SequenceEqual(claim.ContentHash)
@@ -149,25 +151,46 @@ internal sealed class PostExtractionBroker(
                 if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
                         ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
-                        : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.UseCase)
+                        : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.Kind)
                 {
-                    await PostgresPostExtractionRepository.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
+                    continue;
+                }
+                // A save or a backfill queues a failed text again; one with its last invalid answer keeps that answer.
+                if (await PostgresPostExtractionRepository.HasAnswerAsync(dataSource, claim.PostId, hash!, claim.Kind, cancellationToken)
+                    && await IsGivenUpAsync(subject, claim, cancellationToken))
+                {
+                    await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
 
-                await ExtractAsync(subject, tags, claim.UseCase, hash!, claim.Attempts, dryRun: false, claim.RunId, cancellationToken);
+                await ExtractAsync(subject, tags, claim.Kind, hash!, claim, dryRun: false, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                logger.LogError(error, "Post extraction {UseCase} failed for post {PostId}; it retries after its lease", claim.UseCase, claim.PostId);
+                // The type and SQLSTATE only: a store error's own text may quote the post.
+                logger.LogError("Post extraction {UseCase} failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.Kind,
+                    claim.PostId, error.GetType().Name, (error as PostgresException)?.SqlState);
+                await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
+                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    cancellationToken);
             }
         }
 
         return claims.Count;
     }
 
-    private async Task<PostExtractionRunModel> ExtractAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, byte[] hash, int attempts,
-        bool dryRun, Guid? runId, CancellationToken ct)
+    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt.</summary>
+    private Task<bool> IsGivenUpAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+        InvalidAnswerLimit.IsReachedAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
+            options.Value.PromptVersions.TryGetValue(claim.Kind, out var pinned) ? pinned : null, options.Value.MaxInvalidAnswers,
+            output => claim.Kind == PostExtractionConstants.EventUseCase
+                ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(output) is not null
+                : PostExtractionDefinitions.Parse<ExtractListingAnswer>(output) is not null, ct);
+
+    /// <summary>Asks the model and stores its checked answer; an operator's direct call has no claim.</summary>
+    private async Task<PostExtractionRunModel> ExtractAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, byte[] hash,
+        PostWorkClaim? claim, bool dryRun, CancellationToken ct)
     {
         var post = subject.Post;
         var call = await CallAsync(subject, tags, useCase, ct);
@@ -185,12 +208,13 @@ internal sealed class PostExtractionBroker(
         if (dryRun)
             return model;
 
-        var retry = call.Status == ExtractionStatus.Done ? (DateTimeOffset?)null
-            : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
+        int attempts = claim?.Attempts ?? 1;
+        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await IsGivenUpAsync(subject, claim, ct);
+        var retry = isLast ? (DateTimeOffset?)null
+            : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
-            call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, runId,
-            model.CostMicroUsd),
-            queueSubjects: services.GetService<SubjectGate>()?.IsEnabled == true, ct);
+            call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, claim,
+            model.CostMicroUsd), ct);
 
         return model with { IsStored = true, NewRevision = revised };
     }
@@ -216,7 +240,7 @@ internal sealed class PostExtractionBroker(
             return CallResult.Unavailable(AiFailureReasonType.UseCaseIncompatible);
 
         var post = subject.Post;
-        var response = await runner.RunAsync(new AiRunRequest
+        var request = new AiRunRequest
         {
             UseCase = useCase,
             Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}",
@@ -226,8 +250,16 @@ internal sealed class PostExtractionBroker(
                 post.FirstSeenAtUtc, useCase == PostExtractionConstants.ListingUseCase ? await sections.NameAsync(subject, ct) : null),
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
-        }, ct);
+        };
+        var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
+        var call = Read(await runner.RunAsync(request, ct), useCase, corpus, tags);
 
+        // The runner answers a repeated input from its log, so an answer the parse refused is asked for anew.
+        return call is { Answer: null, Run.FromCache: true } ? Read(await runner.RunAsync(request with { Fresh = true }, ct), useCase, corpus, tags) : call;
+    }
+
+    private static CallResult Read(Result<AiRunModel> response, string useCase, ExtractionCorpus corpus, ExtractionTags tags)
+    {
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return CallResult.Unavailable(AiFailureReasonType.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
@@ -237,7 +269,6 @@ internal sealed class PostExtractionBroker(
                 AiFailureReasons.Text(reason), run, null);
         }
 
-        var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
         ValidatedExtraction? answer = useCase == PostExtractionConstants.EventUseCase
             ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(run.Output) is { } parsedEvent
                 ? PostExtractionValidation.ValidateEvent(parsedEvent, corpus, tags) : null

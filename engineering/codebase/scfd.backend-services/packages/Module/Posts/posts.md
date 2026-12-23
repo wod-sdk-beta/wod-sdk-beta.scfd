@@ -52,15 +52,16 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
   title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),
   any other queues tagging (`QueueTagsAsync`); one with done tags a subscriber wants queues extraction
-  (`QueueExtractionAsync`); the dedup number signature stays the readers' own; `increment` false means the write just
+  (`QueueFollowUpAsync`); the dedup number signature stays the readers' own; `increment` false means the write just
   created the post and records `created`; with `onlyIfChanged` an unchanged `base` writes nothing and returns false
 - `NumberSignature` keeps the key names its hashed booleans had before they became predicates, so every stored `num_sig`
   still matches a new capture of the same post
 - `WriteTagsAsync`: the answer is keyed by `(post_id, content_hash)`; the write-back keeps the title and text, so its
   content hash already has a done answer and queues nothing; the same resolve writes the event kind of a done
   `extract-event` answer about the same content, in one revision; identical tags leave `base` unchanged, with no
-  revision and no event; a done answer clears the queue row for its hash, any other outcome sets the row's retry time
-  and error; a done answer about the current content queues the extraction its demand wants
+  revision and no event; a done answer clears the claimed queue row, any other outcome sets its retry time and error, and
+  a direct call with no claim settles the waiting row for its hash; a done answer about the current content queues the
+  extraction its demand wants
 - `WriteImpliedTagsAsync` applies only when tagging is on and every link supplying the title and text sits in a section
   that declares tags (`ImpliedTagResolver`); it writes a done `scfd.post_tags` row with no model, which the resolve
   overlays as tier `Rules` tags in the same write, so the post raises no extra revision and no event and queues no
@@ -80,6 +81,10 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the content
   has no done answer for it; a host without AI or demand, or a container nothing is wanted in, skips it before any
   query; tags an operator asked for (`explicitRow`) queue extraction under a `manual` source too
+- `QueueFollowUpAsync` reads what the new revision changed (`updated_fields`): a price that changed alone queues
+  `extract-listing` over its done answer; a text set back to one with a done extraction queues `subject-resolve` for that
+  answer, or `extract-listing` when the price moved after the answer and is not the one it states; nothing else about an
+  extracted text queues work
 - `QueueRerunExtractionAsync` carries the run: forced (a done answer is replaced) when the run asked for the tagged
   type's use case, or when the tags extraction reads changed and the demand wants the pair in the post's container,
   otherwise as after any tags; a run over listed or all sources asks only for what the demand wants, one over named

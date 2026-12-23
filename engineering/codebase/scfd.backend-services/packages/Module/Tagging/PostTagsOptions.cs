@@ -25,6 +25,9 @@ public sealed class PostTagsOptions
     /// <summary>Gets or sets the base retry delay of a failed or unavailable answer; it grows per attempt.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>Gets or sets how long a claim holds a post before another worker may take it.</summary>
-    public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
+    /// <summary>Gets or sets how long a claim holds a post, renewed before each call; it must outlast one call.</summary>
+    public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Gets or sets how many invalid answers one text may cost per prompt version; then nothing asks again.</summary>
+    public int MaxInvalidAnswers { get; set; } = 3;
 }

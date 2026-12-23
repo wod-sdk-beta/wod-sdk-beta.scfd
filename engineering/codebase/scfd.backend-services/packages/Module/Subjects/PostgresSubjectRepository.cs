@@ -10,9 +10,6 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Represents one claimed queue row; its lease owner and queue time fence its settle.</summary>
-internal sealed record SubjectClaim(Guid PostId, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt);
-
 /// <summary>Holds the subject layer's SQL: its tables and the <c>subject-resolve</c> queue kind.</summary>
 internal static class PostgresSubjectRepository
 {
@@ -384,43 +381,6 @@ internal static class PostgresSubjectRepository
             WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL
             """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId));
-
-    /// <summary>Claims up to <paramref name="batch"/> due resolutions under a lease, counting the attempt.</summary>
-    internal static async Task<IReadOnlyList<SubjectClaim>> ClaimAsync(NpgsqlDataSource dataSource, string owner, DateTimeOffset now, TimeSpan lease,
-        int batch, CancellationToken ct)
-    {
-        var claims = new List<SubjectClaim>();
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, """
-            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id FROM scfd.post_work
-                  WHERE kind=@kind AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
-                  ORDER BY not_before,post_id LIMIT @batch FOR UPDATE SKIP LOCKED) due
-            WHERE w.post_id=due.post_id AND w.kind=@kind
-            RETURNING w.post_id,w.content_hash,w.attempts,w.queued_at
-            """, ("owner", owner), ("until", now + lease), ("kind", SubjectConstants.WorkKind), ("now", now), ("batch", batch));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetInt32(2), owner,
-                reader.GetFieldValue<DateTimeOffset>(3)));
-
-        return claims;
-    }
-
-    /// <summary>Settles a claimed row while its claim holds: deletes it when done, else schedules a retry.</summary>
-    internal static async Task SettleAsync(NpgsqlDataSource dataSource, SubjectClaim claim, bool done, DateTimeOffset? retryAt, string? error,
-        CancellationToken ct)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await connection.ExecuteAsync(null, """
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
-                AND content_hash=@hash AND @done;
-            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
-            WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued AND content_hash=@hash AND NOT @done;
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind AND lease_owner=@owner
-            """, ct, ("post", claim.PostId), ("kind", SubjectConstants.WorkKind), ("hash", claim.ContentHash), ("done", done),
-            ("retry", retryAt), ("error", error), ("owner", claim.Owner), ("queued", claim.QueuedAt));
-    }
 
     /// <summary>Queues posts with a done answer and no relation or flag; a waiting row is re-armed.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)

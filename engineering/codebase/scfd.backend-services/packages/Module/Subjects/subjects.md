@@ -39,9 +39,10 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
   moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
   and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
-  on; it settles a row only while its own lease and the claimed `queued_at` still hold it, so a row re-queued or
-  re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its row, a failure sets the retry
-  time and error, and the lease is released.
+  on; it claims and settles rows through the shared queue (`PostgresPostWorkRepository`, `../Tagging/tagging.md` § Claim and
+  settle), so a row re-queued or re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its
+  row, a failure sets the retry time and error, and the lease is released. A post whose text went back to one with a done
+  extraction queues its resolution from the post write (`ModulePostBroker.QueueFollowUpAsync`).
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
   `Неделя моды в Ташкенте` and `Tashkent Fashion Week` share `fashion tashkent week`.
   - Cyrillic is transliterated to Uzbek Latin; apostrophes (`oʻ`, `gʻ`) drop, `kh` reads `x` and `zh` reads `j`, so

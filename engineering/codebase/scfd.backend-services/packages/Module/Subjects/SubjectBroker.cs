@@ -27,7 +27,6 @@ internal sealed class SubjectBroker(
 {
     private const int MaxBackfill = 100_000;
     private const int MaxMergeHops = 10;
-    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
 
     /// <inheritdoc />
     public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
@@ -238,7 +237,8 @@ internal sealed class SubjectBroker(
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         // A model call may take most of a lease, so an advised host claims one row at a time.
         int batch = advisor is null ? settings.BatchSize : 1;
-        var claims = await PostgresSubjectRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, batch, cancellationToken);
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [SubjectConstants.WorkKind], owner, time.GetUtcNow(),
+            settings.LeaseDuration, batch, cancellationToken);
         foreach (var claim in claims)
         {
             try
@@ -252,13 +252,16 @@ internal sealed class SubjectBroker(
                 await transaction.CommitAsync(cancellationToken);
                 if (result is Result<SubjectResolveModel>.Failure { Error: var error })
                     logger.LogDebug("Subject resolution of post {PostId} dropped: {Reason}", claim.PostId, error.Message);
-                await PostgresSubjectRepository.SettleAsync(dataSource, claim, done: true, null, null, cancellationToken);
+                await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                logger.LogError(error, "Subject resolution failed for post {PostId}; it retries later", claim.PostId);
-                var retry = time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, settings.RetryDelay.Ticks * Math.Max(1, claim.Attempts)));
-                await PostgresSubjectRepository.SettleAsync(dataSource, claim, done: false, retry, error.GetType().Name, cancellationToken);
+                // The type and SQLSTATE only: a store error's own text may quote the post.
+                logger.LogError("Subject resolution failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.PostId,
+                    error.GetType().Name, (error as PostgresException)?.SqlState);
+                await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
+                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    cancellationToken);
             }
         }
 

@@ -117,13 +117,15 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
+    /// <remarks>A page body like the last one is not read again; <paramref name="page"/> replaces it.</remarks>
     internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
-        PostEnvelope? envelope = null)
+        PostEnvelope? envelope = null, string? page = null)
     {
+        page ??= $"{title}\n{text}";
         var capture = new Capture
         {
             ExternalKey = key, Url = $"https://{domain}/{key}", RequestUrl = $"https://{domain}/{key}", FinalUrl = $"https://{domain}/{key}",
-            CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes($"{title}\n{text}"), ContentProjection = $"{title}\n{text}",
+            CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(page), ContentProjection = page,
             HttpStatus = 200, ContentType = "text/html",
         };
 

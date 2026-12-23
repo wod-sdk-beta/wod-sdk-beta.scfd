@@ -245,7 +245,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Renames);
         // The migrations made the enum types the data source read before they existed.
         await database.ReloadTypesAsync(CancellationToken.None);
-        (await PostgresPostTagsRepository.ClaimAsync(database, "test", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1), 10, CancellationToken.None))
+        (await PostgresPostWorkRepository.ClaimAsync(database, [PostTagsConstants.UseCase], "test", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1),
+                10, CancellationToken.None))
             .Single().IsExplicit.Should().BeTrue();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         // With the catalog entry on, only the run's migrated cancellation request refuses the claim.

@@ -6,10 +6,6 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
-/// <summary>Represents one claimed queue row: the post, its use case and the content it waits to process.</summary>
-internal sealed record PostExtractionClaim(Guid PostId, string UseCase, byte[] ContentHash, int Attempts,
-    Guid? RunId = null, bool IsExplicit = false);
-
 /// <summary>Represents one extraction answer to store: the validated answer, role and flags of a done one.</summary>
 internal sealed record PostExtractionRecord(
     Guid PostId,
@@ -25,8 +21,19 @@ internal sealed record PostExtractionRecord(
     ValidatedExtraction? Answer,
     int Attempts,
     DateTimeOffset? RetryAtUtc,
-    Guid? RunId = null,
-    long CostMicroUsd = 0);
+    PostWorkClaim? Claim,
+    long CostMicroUsd);
+
+/// <summary>Represents what a post's newest revision changed: its text, its prices and its content's done answer.</summary>
+/// <remarks><c>IsAnswerOutpriced</c> is null when the content has no done answer.</remarks>
+internal sealed record PostContentUpdate(bool IsTextUpdated, bool IsPriceUpdated, bool? IsAnswerOutpriced)
+{
+    /// <summary>Gets whether the text went back to one that has its answer.</summary>
+    internal bool IsTextRestored => IsTextUpdated && IsAnswerOutpriced is not null;
+
+    /// <summary>Gets whether a listing must be extracted again for its price alone.</summary>
+    internal bool IsRepriced => IsTextRestored ? IsAnswerOutpriced == true : IsPriceUpdated;
+}
 
 /// <summary>Holds the extraction's SQL over <c>scfd.post_extractions</c>, its work kinds and the done tags.</summary>
 internal static class PostgresPostExtractionRepository
@@ -57,6 +64,36 @@ internal static class PostgresPostExtractionRepository
         return await ReadTagsAsync(connection, null, postId, contentHash, ct);
     }
 
+    /// <summary>Reads whether the post's content has an answer of any status, a failed one included.</summary>
+    internal static async Task<bool> HasAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, string useCase, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+        return await connection.ScalarAsync(null,
+            "SELECT 1 FROM scfd.post_extractions WHERE post_id=@post AND content_hash=@hash AND use_case=@useCase", ct,
+            ("post", postId), ("hash", contentHash), ("useCase", useCase)) is not null;
+    }
+
+    /// <summary>Reads what the post's newest revision changed for its extraction and subject.</summary>
+    /// <remarks>A listing answer is outpriced when the price moved after it and is not the one it states.</remarks>
+    internal static async Task<PostContentUpdate> ReadContentUpdateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
+        byte[] contentHash, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, """
+            SELECT r.updated_fields && ARRAY['title','text'],'prices'=ANY(r.updated_fields),
+                (SELECT bool_or(e.use_case=@listing
+                    AND EXISTS(SELECT 1 FROM scfd.post_revisions m WHERE m.post_id=p.id AND m.revision>e.revision AND 'prices'=ANY(m.updated_fields))
+                    AND NOT jsonb_path_exists(p.base,'$.prices[*] ? (@.amount == $amount)',
+                        jsonb_build_object('amount',e.answer->'price'->'amount')))
+                 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=@hash AND e.status='done')
+            FROM scfd.posts p JOIN scfd.post_revisions r ON r.post_id=p.id AND r.revision=p.revision WHERE p.id=@post
+            """, ("post", postId), ("hash", contentHash), ("listing", PostExtractionConstants.ListingUseCase));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        return await reader.ReadAsync(ct)
+            ? new(reader.GetBoolean(0), reader.GetBoolean(1), reader.IsDBNull(2) ? null : reader.GetBoolean(2)) : new(false, false, null);
+    }
+
     /// <summary>Queues one use case for a post's content inside a post write's transaction.</summary>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
@@ -68,45 +105,13 @@ internal static class PostgresPostExtractionRepository
               AND (@force OR NOT EXISTS(SELECT 1 FROM scfd.post_extractions e
                   WHERE e.post_id=p.id AND e.content_hash=@hash AND e.use_case=@kind AND e.status='done'))
               AND (@explicit AND {PostgresPostTagsRepository.ModeSql}<>'off' OR NOT @explicit AND {PostgresPostTagsRepository.AutoSql})
-            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
+                queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id),
                 is_explicit=scfd.post_work.is_explicit OR EXCLUDED.is_explicit
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
-               OR @force AND (scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now)
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR @force
             """, ct, ("kind", useCase), ("hash", contentHash), ("now", now), ("post", postId),
             ("run", runId), ("explicit", explicitRow), ("force", force));
-
-    /// <summary>Claims up to <paramref name="batch"/> due extractions under a lease, counting the attempt.</summary>
-    internal static async Task<IReadOnlyList<PostExtractionClaim>> ClaimAsync(NpgsqlDataSource dataSource, string owner, DateTimeOffset now,
-        TimeSpan lease, int batch, CancellationToken ct)
-    {
-        var claims = new List<PostExtractionClaim>();
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, """
-            UPDATE scfd.post_work w SET lease_owner=@owner,lease_until=@until,attempts=w.attempts+1
-            FROM (SELECT post_id,kind FROM scfd.post_work
-                  WHERE kind=ANY(@kinds) AND not_before<=@now AND (lease_until IS NULL OR lease_until<@now)
-                  ORDER BY not_before,post_id,kind LIMIT @batch FOR UPDATE SKIP LOCKED) due
-            WHERE w.post_id=due.post_id AND w.kind=due.kind
-            RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.run_id,w.is_explicit
-            """, ("owner", owner), ("until", now + lease), ("kinds", PostExtractionConstants.UseCases.ToArray()), ("now", now), ("batch", batch));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3),
-                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.GetBoolean(5)));
-
-        return claims;
-    }
-
-    /// <summary>Removes a claimed row that no longer applies; a row re-queued for newer content stays.</summary>
-    internal static async Task DropAsync(NpgsqlDataSource dataSource, PostExtractionClaim claim, CancellationToken ct)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await connection.ExecuteAsync(null, """
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash;
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind
-            """, ct, ("post", claim.PostId), ("kind", claim.UseCase), ("hash", claim.ContentHash));
-    }
 
     /// <summary>Stores an answer and settles its queue row inside the caller's transaction.</summary>
     internal static async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
@@ -129,15 +134,12 @@ internal static class PostgresPostExtractionRepository
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
             ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)),
             ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
-        await connection.ExecuteAsync(transaction, """
-            UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind;
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND @done;
-            UPDATE scfd.post_work SET not_before=COALESCE(CAST(@retry AS timestamptz),not_before),last_error=@error
-            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND NOT @done
-            """, ct, ("post", record.PostId), ("kind", record.UseCase), ("hash", record.ContentHash), ("done", done),
-            ("retry", record.RetryAtUtc), ("error", record.Error));
+        await (record.Claim is { } claim
+            ? PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, record.RetryAtUtc, record.Error, ct)
+            : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, record.UseCase, record.ContentHash, now,
+                record.RetryAtUtc, record.Error, ct));
         if (done && queueSubjects)
-            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.RunId);
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.Claim?.RunId);
     }
 
     /// <summary>Queues stored posts whose done tags match a wanted pair and that have no done answer.</summary>

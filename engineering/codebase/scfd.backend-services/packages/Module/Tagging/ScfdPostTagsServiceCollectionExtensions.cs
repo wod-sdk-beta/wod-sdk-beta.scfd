@@ -30,6 +30,7 @@ public static class ScfdPostTagsServiceCollectionExtensions
             })
             .Validate(options => options.MaxTextChars is >= 200 and <= 100_000, "Scfd:Processing:Tags:MaxTextChars must be 200 to 100,000.")
             .Validate(options => options.BatchSize is >= 1 and <= 100, "Scfd:Processing:Tags:BatchSize must be 1 to 100.")
+            .Validate(options => options.MaxInvalidAnswers >= 1, "Scfd:Processing:Tags:MaxInvalidAnswers must be 1 or more.")
             .Validate(options => options.PromptVersion is null or > 0, "Scfd:Processing:Tags:PromptVersion must be positive.")
             .Validate(options => options.PollInterval > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
                 && options.LeaseDuration >= TimeSpan.FromSeconds(10), "Scfd:Processing:Tags intervals must be positive; a lease lasts 10 seconds or more.");

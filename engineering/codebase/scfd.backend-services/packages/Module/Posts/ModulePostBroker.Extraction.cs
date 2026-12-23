@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -14,13 +15,13 @@ internal sealed partial class ModulePostBroker
     /// <summary>Stores an extraction answer and resolves the post again when it is done and current.</summary>
     /// <remarks>A failed, unavailable or stale answer delivers nothing.</remarks>
     /// <returns>The revision the answer raised, or null.</returns>
-    internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, bool queueSubjects, CancellationToken ct)
+    internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.LockPostsAsync(transaction, ct);
         var now = Now();
-        await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, queueSubjects, ct);
+        await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, extraction.IsResolvingSubjects, ct);
         int? revised = null;
         if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
@@ -44,9 +45,9 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Queues extraction for a tagged post when the demand gate wants it and no done answer exists.</summary>
-    /// <remarks>Operator-asked tags (<paramref name="explicitRow"/>) queue it under a <c>manual</c> source.</remarks>
+    /// <remarks>Operator-asked tags queue it under a <c>manual</c> source; a repriced listing queues over its answer.</remarks>
     private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, DateTimeOffset now, CancellationToken ct, bool explicitRow = false)
+        byte[] contentHash, DateTimeOffset now, bool explicitRow, bool isRepriced, CancellationToken ct)
     {
         if (!extraction.IsEnabled)
             return;
@@ -59,7 +60,21 @@ internal sealed partial class ModulePostBroker
 
         if (PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) is { } useCase)
             await PostgresPostExtractionRepository.QueueAsync(connection, transaction, postId, contentHash, useCase, now, ct,
-                explicitRow: explicitRow);
+                explicitRow: explicitRow, force: isRepriced && useCase == PostExtractionConstants.ListingUseCase);
+    }
+
+    /// <summary>Queues the extraction of a resolved post or, for a restored text, its subject resolution.</summary>
+    /// <remarks>A restored text keeps its answer, so only the subject follows, unless the price moved after it.</remarks>
+    private async Task QueueFollowUpAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (!extraction.IsEnabled && !extraction.IsResolvingSubjects)
+            return;
+
+        var update = await PostgresPostExtractionRepository.ReadContentUpdateAsync(connection, transaction, postId, contentHash, ct);
+        if (update is { IsTextRestored: true, IsRepriced: false } && extraction.IsResolvingSubjects)
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, contentHash, now, ct);
+        await QueueExtractionAsync(connection, transaction, postId, contentHash, now, explicitRow: false, update.IsRepriced, ct);
     }
 
     /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run.</summary>

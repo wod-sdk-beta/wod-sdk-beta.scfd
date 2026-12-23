@@ -1,0 +1,163 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Integration.PostExtraction;
+using Scfd.Tests.Integration.Subjects;
+using Scfd.Tests.Integration.Tagging;
+using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+
+namespace Scfd.Tests.Integration.Posts;
+
+/// <summary>What a saved listing queues when its price or its text changes, so the subject follows the post.</summary>
+public sealed class PostFollowUpQueueTests
+{
+    private const string Plain = "Two-room flat, furnished.";
+
+    [Fact]
+    public async Task PriceOnlyChange_ShouldQueueTheListingExtraction_AndGiveTheSubjectTheNewPrice()
+    {
+        await using var host = await StartAsync();
+        var post = await SaveAsync(host, Plain, 500m);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])),
+            ScriptedAiModelCaller.Answer(SubjectsHost.Listing(500m)));
+        await DrainAsync(host);
+        (await OfferAsync(host, post)).Should().StartWith("500");
+
+        await SaveAsync(host, Plain, 500m, viewed: true);
+        (await QueueAsync(host)).Should().Be("none", "a page that changed around the same fields queues nothing");
+
+        await SaveAsync(host, Plain, 450m);
+        (await QueueAsync(host)).Should().Be("extract-listing");
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m)));
+        await DrainAsync(host);
+
+        (await OfferAsync(host, post)).Should().StartWith("450");
+        (await QueueAsync(host)).Should().Be("none");
+        host.Caller.Requests.Should().HaveCount(3, "the tags do not depend on the price");
+    }
+
+    [Fact]
+    public async Task PriceOnlyChange_ShouldSurviveTheExtractionThatReadTheOldPrice()
+    {
+        await using var host = await StartAsync();
+        var post = await SaveAsync(host, Plain, 500m);
+        await host.ExtractAsync(post, "extract-listing", SubjectsHost.Listing(500m), "real-estate/apartments");
+        await host.ExecuteAsync("DELETE FROM scfd.post_work");
+        await SaveAsync(host, Plain, 480m);
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        host.Caller.Respond = _ =>
+        {
+            host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m));
+            SaveAsync(host, Plain, 450m, other.ServiceProvider.GetRequiredService<IPostBroker>()).GetAwaiter().GetResult();
+            return ScriptedAiModelCaller.Answer(SubjectsHost.Listing(480m));
+        };
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+        (await QueueAsync(host)).Should().Be("extract-listing,subject-resolve");
+        await DrainAsync(host);
+
+        (await OfferAsync(host, post)).Should().StartWith("450");
+    }
+
+    [Fact]
+    public async Task PriceOnlyChange_ShouldAskAgain_WhenTheListingHadItsLastInvalidAnswer()
+    {
+        await using var host = await StartAsync();
+        var post = await SaveAsync(host, Plain, 500m);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])));
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer("{}");
+        for (int day = 0; day < 10; day++)
+        {
+            await DrainAsync(host);
+            host.Clock.Advance(TimeSpan.FromDays(1.1));
+        }
+        host.Caller.Requests.Should().HaveCount(4, "one tagging call and three extraction calls");
+        (await QueueAsync(host)).Should().Be("none");
+
+        await SaveAsync(host, Plain, 450m);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m));
+        await DrainAsync(host);
+
+        (await OfferAsync(host, post)).Should().StartWith("450");
+        host.Caller.Requests.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task TextChangedBack_ShouldQueueTheSubjectResolution()
+    {
+        await using var host = await StartAsync();
+        var post = await ResolvedTwiceAsync(host, "Flat for 500 USD.", "Flat for 450 USD.");
+
+        await SaveAsync(host, "Flat for 500 USD.", 500m);
+
+        (await QueueAsync(host)).Should().Be("subject-resolve", "the first text has its tags and its extraction");
+        await DrainAsync(host);
+        (await OfferAsync(host, post)).Should().StartWith("500");
+        host.Caller.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TextChangedBack_ShouldQueueTheListingExtraction_WhenThePriceMovedSinceItsAnswer()
+    {
+        await using var host = await StartAsync();
+        var post = await ResolvedTwiceAsync(host, Plain, "Two-room flat, furnished, cheaper now.");
+
+        await SaveAsync(host, Plain, 450m);
+
+        (await QueueAsync(host)).Should().Be("extract-listing", "the first text's answer states the old price");
+        (await OfferAsync(host, post)).Should().StartWith("450");
+    }
+
+    /// <summary>Saves, extracts and resolves a flat at 500 USD under one text, then at 450 USD under another.</summary>
+    private static async Task<Guid> ResolvedTwiceAsync(TagsHost host, string first, string second)
+    {
+        var post = Guid.Empty;
+        foreach (var (text, price) in new[] { (first, 500m), (second, 450m) })
+        {
+            post = await SaveAsync(host, text, price);
+            await host.ExtractAsync(post, "extract-listing", SubjectsHost.Listing(price), "real-estate/apartments");
+            (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+        }
+        await host.ExecuteAsync("DELETE FROM scfd.post_work");
+
+        return post;
+    }
+
+    private static Task<TagsHost> StartAsync() => PostExtractionTests.StartAsync(true,
+        services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));
+
+    private static async Task<Guid> SaveAsync(TagsHost host, string text, decimal price, IPostBroker? posts = null, bool viewed = false)
+    {
+        // A second broker saves at the clock time of the row it queues over.
+        if (posts is null)
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var capture = new Capture
+        {
+            ExternalKey = "ad", Url = "https://mstar.uz/ad", RequestUrl = "https://mstar.uz/ad", FinalUrl = "https://mstar.uz/ad",
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = "x"u8.ToArray(), ContentProjection = $"{text} {price} {viewed}", HttpStatus = 200,
+            ContentType = "text/html",
+        };
+
+        return PostHost.Value(await (posts ?? host.Posts).SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Flat", text) with
+        {
+            Type = PostType.Listing, Prices = [new() { Amount = price, Currency = "USD", RoleType = PriceRoleType.Listed }],
+        })).Post.Id;
+    }
+
+    private static async Task DrainAsync(TagsHost host)
+    {
+        await host.Tags.ProcessDueAsync();
+        await PostExtractionTests.Extraction(host).ProcessDueAsync();
+        await host.Subjects().ProcessDueAsync();
+    }
+
+    private static Task<string> QueueAsync(TagsHost host) =>
+        host.ScalarAsync<string>("SELECT COALESCE(string_agg(kind,',' ORDER BY kind),'none') FROM scfd.post_work");
+
+    private static Task<string> OfferAsync(TagsHost host, Guid postId) =>
+        host.ScalarAsync<string>("SELECT offer->'price'->>'amount' FROM scfd.subject_relations WHERE post_id=@post", ("post", postId));
+}

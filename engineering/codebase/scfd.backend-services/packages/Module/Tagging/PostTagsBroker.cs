@@ -31,7 +31,6 @@ internal sealed class PostTagsBroker(
 {
     private const int MaxBackfill = 100_000;
     private const int LatencySample = 1000;
-    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
 
     private (IReadOnlySet<string> Keys, string Rendered)? taxonomy;
 
@@ -52,7 +51,7 @@ internal sealed class PostTagsBroker(
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to tag."));
 
-        return Result<PostTagsRunModel>.Ok(await TagAsync(subject, attempts: 1, dryRun, null, explicitRow: true, cancellationToken));
+        return Result<PostTagsRunModel>.Ok(await TagAsync(subject, null, dryRun, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -117,40 +116,67 @@ internal sealed class PostTagsBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
-        var claims = await PostgresPostTagsRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, settings.BatchSize,
-            cancellationToken);
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], owner, time.GetUtcNow(),
+            settings.LeaseDuration, settings.BatchSize, cancellationToken);
         foreach (var claim in claims)
         {
             try
             {
+                // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.
+                if (!await PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + settings.LeaseDuration, cancellationToken))
+                    continue;
+
                 var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
 
                 // Read now, not at queue time: any row needs auto, one an operator named any mode but off.
-                if (subject is null || !subject.IsCurrent || !subject.IsAllowed(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base))
+                if (subject is null || !subject.IsCurrent || !subject.IsAllowed(claim.IsExplicit) || !PostTagsContent.HasContent(subject.Post.Base)
+                    || await IsAnsweredAsync(subject, claim, cancellationToken))
                 {
-                    await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
                 // Section-implied tags are written in code, with no model call, unless an operator named the post.
                 if (!claim.IsExplicit && await posts.ApplyImpliedTagsAsync(claim.PostId, cancellationToken))
                 {
-                    await PostgresPostTagsRepository.DropAsync(dataSource, claim, cancellationToken);
+                    await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
+                    continue;
+                }
+                // A save or a backfill queues a failed text again; one with its last invalid answer keeps that answer.
+                if (await PostgresPostTagsRepository.HasAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), cancellationToken)
+                    && await IsGivenUpAsync(subject, claim, cancellationToken))
+                {
+                    await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
 
-                await TagAsync(subject, claim.Attempts, dryRun: false, claim.RunId, claim.IsExplicit, cancellationToken);
+                await TagAsync(subject, claim, dryRun: false, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                logger.LogError(error, "Post tagging failed for post {PostId}; it retries after its lease", claim.PostId);
+                // The type and SQLSTATE only: a store error's own text may quote the post.
+                logger.LogError("Post tagging failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.PostId,
+                    error.GetType().Name, (error as PostgresException)?.SqlState);
+                await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
+                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    cancellationToken);
             }
         }
 
         return claims.Count;
     }
 
-    private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, int attempts, bool dryRun, Guid? runId, bool explicitRow,
-        CancellationToken ct)
+    /// <summary>Whether a row no operator asked for waits on content that has its answer, such as a text set back.</summary>
+    private async Task<bool> IsAnsweredAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+        claim is { RunId: null, IsExplicit: false }
+        && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
+
+    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt.</summary>
+    private Task<bool> IsGivenUpAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+        InvalidAnswerLimit.IsReachedAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
+            options.Value.MaxInvalidAnswers, output => PostTagsDefinition.Parse(output) is not null, ct);
+
+    /// <summary>Asks the model and stores its answer; an operator's direct call has no claim.</summary>
+    private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, PostWorkClaim? claim, bool dryRun, CancellationToken ct)
     {
         var post = subject.Post;
         var hash = PostTagsContent.Hash(post.Base);
@@ -168,11 +194,12 @@ internal sealed class PostTagsBroker(
         if (dryRun)
             return model;
 
-        var retry = call.Status == ExtractionStatus.Done ? (DateTimeOffset?)null
-            : time.GetUtcNow() + TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, options.Value.RetryDelay.Ticks * Math.Max(1, attempts)));
+        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await IsGivenUpAsync(subject, claim, ct);
+        var retry = isLast ? (DateTimeOffset?)null
+            : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim?.Attempts ?? 1, options.Value.RetryDelay);
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
-            call.Tags, retry, runId, explicitRow), ct);
+            call.Tags, retry, claim), ct);
 
         return model with { IsStored = write.IsStored, NewRevision = write.NewRevision };
     }
@@ -199,7 +226,7 @@ internal sealed class PostTagsBroker(
 
         taxonomy ??= await PostgresPostTagsRepository.ReadTaxonomyAsync(dataSource, ct);
         var post = subject.Post;
-        var response = await runner.RunAsync(new AiRunRequest
+        var request = new AiRunRequest
         {
             UseCase = PostTagsConstants.UseCase,
             Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}",
@@ -209,8 +236,15 @@ internal sealed class PostTagsBroker(
                 post.FirstSeenAtUtc),
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
-        }, ct);
+        };
+        var call = Read(await runner.RunAsync(request, ct), taxonomy.Value.Keys);
 
+        // The runner answers a repeated input from its log, so an answer the parse refused is asked for anew.
+        return call is { Tags: null, Run.FromCache: true } ? Read(await runner.RunAsync(request with { Fresh = true }, ct), taxonomy.Value.Keys) : call;
+    }
+
+    private static CallResult Read(Result<AiRunModel> response, IReadOnlySet<string> nodes)
+    {
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return CallResult.Unavailable(AiFailureReasonType.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
@@ -221,7 +255,7 @@ internal sealed class PostTagsBroker(
         }
 
         return PostTagsDefinition.Parse(run.Output) is { } answer
-            ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, taxonomy.Value.Keys))
+            ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, nodes))
             : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null);
     }
 

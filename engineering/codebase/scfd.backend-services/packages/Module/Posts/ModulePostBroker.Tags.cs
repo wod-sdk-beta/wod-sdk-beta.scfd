@@ -21,8 +21,11 @@ internal sealed record PostTagsRecord(
     string? Model,
     ValidatedPostTags? Tags,
     DateTimeOffset? RetryAtUtc,
-    Guid? RunId = null,
-    bool IsExplicit = false);
+    PostWorkClaim? Claim)
+{
+    /// <summary>Gets whether an operator asked for the answer: a direct call, or a row that names the post.</summary>
+    internal bool IsExplicit => Claim is null or { IsExplicit: true };
+}
 
 /// <summary>Represents what storing an answer did to the post.</summary>
 internal sealed record PostTagsWriteResult(bool IsStored, int? NewRevision);
@@ -47,7 +50,7 @@ internal sealed partial class ModulePostBroker
 
         var now = Now();
         bool done = record.Status == ExtractionStatus.Done && record.Tags is not null;
-        string? before = done && record.RunId is not null
+        string? before = done && record.Claim?.RunId is not null
             ? await PostgresPostTagsRepository.ReadExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
         await PostgresPostTagsRepository.UpsertAnswerAsync(connection, transaction, record, done, now, ct);
 
@@ -59,12 +62,15 @@ internal sealed partial class ModulePostBroker
             await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
             revised = updated.Revision;
         }
-        if (done && current && record.RunId is { } runId)
+        if (done && current && record.Claim?.RunId is { } runId)
             await QueueRerunExtractionAsync(connection, transaction, record, runId,
                 before != await PostgresPostTagsRepository.ReadExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct), now, ct);
         else if (done && current)
-            await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.IsExplicit);
-        await PostgresPostTagsRepository.SettleWorkAsync(connection, transaction, record, done, ct);
+            await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, record.IsExplicit, isRepriced: false, ct);
+        await (record.Claim is { } claim
+            ? PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, record.RetryAtUtc, record.Error, ct)
+            : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, PostTagsConstants.WorkKind, record.ContentHash,
+                now, record.RetryAtUtc, record.Error, ct));
         await transaction.CommitAsync(ct);
 
         return new(true, revised);

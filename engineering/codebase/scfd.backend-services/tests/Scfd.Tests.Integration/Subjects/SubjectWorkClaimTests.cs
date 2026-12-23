@@ -64,13 +64,13 @@ public sealed class SubjectWorkClaimTests
         (await QueueAsync(host, post, hash, now.AddSeconds(2), run)).Should().Be(1, "a re-run re-arms the claimed row");
         (await RowAsync(host, post)).Should().Be($"{run}:0:w1:", "the lease stays with its worker");
 
-        await PostgresSubjectRepository.SettleAsync(Data(host), claim, done: true, null, null, CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), claim, null, null, CancellationToken.None);
 
         (await RowAsync(host, post)).Should().Be($"{run}:0::", "the re-queued row survives the earlier claim's settle, released");
 
         var next = (await ClaimAsync(host, "w2", now.AddSeconds(3))).Should().ContainSingle().Which;
         next.PostId.Should().Be(post);
-        await PostgresSubjectRepository.SettleAsync(Data(host), next, done: true, null, null, CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), next, null, null, CancellationToken.None);
 
         (await CountAsync(host)).Should().Be(0);
     }
@@ -85,7 +85,7 @@ public sealed class SubjectWorkClaimTests
         var run = Guid.NewGuid();
         await QueueAsync(host, post, hash, now);
         var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
-        await PostgresSubjectRepository.SettleAsync(Data(host), claim, done: false, now.AddDays(1), "Boom", CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), claim, now.AddDays(1), "Boom", CancellationToken.None);
 
         (await RowAsync(host, post)).Should().Be(":1::Boom");
 
@@ -108,18 +108,18 @@ public sealed class SubjectWorkClaimTests
         var w2 = (await ClaimAsync(host, "w2", now + Lease + TimeSpan.FromSeconds(1))).Should().ContainSingle().Which;
         w2.PostId.Should().Be(post);
 
-        await PostgresSubjectRepository.SettleAsync(Data(host), w1, done: true, null, null, CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), w1, null, null, CancellationToken.None);
 
         (await RowAsync(host, post)).Should().Be(":2:w2:", "the late settle neither deletes nor releases another worker's claim");
 
-        await PostgresSubjectRepository.SettleAsync(Data(host), w1, done: false, now.AddDays(1), "Late", CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), w1, now.AddDays(1), "Late", CancellationToken.None);
 
         (await RowAsync(host, post)).Should().Be(":2:w2:");
         (await host.ScalarAsync<bool>("SELECT not_before=@at FROM scfd.post_work WHERE post_id=@post AND kind='subject-resolve'",
             ("at", now), ("post", post))).Should().BeTrue("the late failure sets no retry time");
         (await ClaimAsync(host, "w3", now + Lease + TimeSpan.FromSeconds(2))).Should().BeEmpty("w2 holds the row");
 
-        await PostgresSubjectRepository.SettleAsync(Data(host), w2, done: true, null, null, CancellationToken.None);
+        await PostgresPostWorkRepository.SettleAsync(Data(host), w2, null, null, CancellationToken.None);
 
         (await CountAsync(host)).Should().Be(0);
     }
@@ -157,11 +157,11 @@ public sealed class SubjectWorkClaimTests
         return queued;
     }
 
-    private static Task<IReadOnlyList<SubjectClaim>> ClaimAsync(TagsHost host, string owner, DateTimeOffset now, int batch = 1) =>
-        PostgresSubjectRepository.ClaimAsync(Data(host), owner, now, Lease, batch, CancellationToken.None);
+    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner, DateTimeOffset now, int batch = 1) =>
+        PostgresPostWorkRepository.ClaimAsync(Data(host), [SubjectConstants.WorkKind], owner, now, Lease, batch, CancellationToken.None);
 
     /// <summary>Releases <paramref name="workers"/> claimers from one gate together and returns every claim.</summary>
-    private static async Task<List<SubjectClaim>> RaceAsync(TagsHost host, int workers, DateTimeOffset now, int batch)
+    private static async Task<List<PostWorkClaim>> RaceAsync(TagsHost host, int workers, DateTimeOffset now, int batch)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var claimers = Enumerable.Range(0, workers).Select(n => Task.Run(async () =>

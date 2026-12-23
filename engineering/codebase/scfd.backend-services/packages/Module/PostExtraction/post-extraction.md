@@ -20,15 +20,18 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   `AddScfdPostExtraction`; a pair wanted in another container never queues the post (`PostExtractionDemand.Match`).
 - Queue: the Posts lane queues in the write's transaction — after a done tags answer about the current content, and on
   any resolve whose content already has done tags — keyed by the same title-and-text hash, so the tag-only revision
-  queues nothing and a changed text queues again once its new tags are done. `extract backfill` queues stored posts for
+  queues nothing and a changed text queues again once its new tags are done. The price is not in the hash: a price that
+  changes alone queues `extract-listing` over its done answer (`ReadContentUpdateAsync`). `extract backfill` queues stored posts for
   pairs added later. Automatic queueing needs every source supplying the title and text in `auto` mode; an explicit row
   (named posts, listed sources, `run --post` tags) also serves `manual`. The worker re-checks the post, its hash, its tags, the mode and
   the demand before each call; a re-run's row (`run_id`) skips the demand and needs only tags of the use case's subject
   type. `QueueAsync` queues nothing for content that has a done answer or a source refusing the row, and a waiting row takes newer
-  content; `force` (a re-run) queues over a done answer and re-arms a waiting row for the same content unless a worker holds it;
+  content; `force` (a re-run, a repriced listing) queues over a done answer and re-arms the row for the same content, even one a
+  worker holds, since the claim's fence keeps the re-armed row (`../Tagging/tagging.md` § Claim and settle);
   `runId` marks the row with its re-run, and a row keeps its run and explicit mark when automatic work takes it over. A done
   answer passes its run to the subject queue. The worker removes a claimed row whose post is gone, merged or opted out, whose
-  content moved on or that nobody wants; a row re-queued for newer content stays. `BackfillAsync` re-arms a waiting row unless a
+  content moved on or that nobody wants. The claim, the lease renewed before each row, the settle and the wait of a failed or
+  throwing row are the shared queue's (`PostgresPostWorkRepository`). `BackfillAsync` re-arms a waiting row unless a
   worker holds it.
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema
   (`PostExtractionDefinitions`, the listing types in `ListingAnswer.cs`); variables `title`, `text` (cut to
@@ -76,7 +79,10 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
 - Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schemaInvalid, provider errors, an
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
   provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
-  never replaces a done answer.
+  never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked for anew in the same
+  attempt, one paid call per wait. After `MaxInvalidAnswers` (3) invalid or refused answers to one text under one prompt version the row
+  settles and nothing asks again until the text, the price of a listing or the prompt version changes or an operator re-runs it
+  (`../Tagging/tagging.md`, the cap on invalid answers).
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the
   post as `post.extracted` with `extras.listingAi` (`ListingAiExtras`: schema, prompt version, model, cost, revision, answer,
   flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. `model` is `{provider}/{model}`; the event is named `:ai{promptVersion}:{model}`
@@ -86,7 +92,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
   Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
 - Subjects: a done answer queues the post's `subject-resolve` row in the same transaction while `Scfd:Subjects:Enabled`
-  is set; the Subjects lane (`../Subjects/subjects.md`) reads the answer, never this lane.
+  is set (`PostExtractionGate.IsResolvingSubjects`); the Subjects lane (`../Subjects/subjects.md`) reads the answer, never this lane.
 - Write-back: the answer is stored through the Posts lane (`ModulePostBroker.WriteExtractionAsync`), which resolves the
   post again in the same transaction for a done `extract-event` answer about the current content. The resolve overlays
   `PostExtractionOverlay`: the first occurrence as an `estimated` start (and end) when the readers state none — a stated
