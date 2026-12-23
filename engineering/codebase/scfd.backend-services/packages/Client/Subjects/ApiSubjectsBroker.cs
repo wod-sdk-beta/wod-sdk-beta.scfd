@@ -14,10 +14,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Subjects;
 internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
 {
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, SubjectType? subjectType = null, string? domain = null,
+    public Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<SubjectSummaryModel>>(http, HttpMethod.Get, Route(SubjectRouteConstants.Subjects, (SubjectRouteConstants.QueryParameter, query), (SubjectRouteConstants.TypeParameter, Wire(subjectType)), (SubjectRouteConstants.DomainParameter, domain),
-            (SubjectRouteConstants.LimitParameter, Number(limit))), null, cancellationToken);
+        ScfdDataHttp.SendAsync<IReadOnlyList<SubjectSummaryModel>>(http, HttpMethod.Get,
+            Route(SubjectRouteConstants.Subjects, (SubjectRouteConstants.QueryParameter, query), (SubjectRouteConstants.YearParameter, year is { } value ? Number(value) : null),
+                (SubjectRouteConstants.TypeParameter, Wire(subjectType)), (SubjectRouteConstants.DomainParameter, domain),
+                (SubjectRouteConstants.LimitParameter, Number(limit))), null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default) =>

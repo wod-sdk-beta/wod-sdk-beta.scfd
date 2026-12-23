@@ -22,6 +22,7 @@ import {
   ScheduleModeType,
   WorkType,
 } from '../../contracts';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
@@ -81,8 +82,10 @@ defineOptions({ name: 'ContentSourceSettingsTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
 const { pending, capabilities, pipelineState } = session;
-const canManageContentSource = computed(() => session.canOperate.value && session.can('sources:manage'));
-const canManagePipelines = computed(() => session.canOperate.value && session.can('pipelines:manage'));
+const canManageContentSource = computed(
+  () => session.canOperate.value && session.can(ScfdScopeConstants.contentSourcesManage),
+);
+const canManagePipelines = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.pipelinesManage));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
 
 const { rows, toggle } = useContentSourceSectionRows(() => props.source.contentSourceId);
@@ -151,12 +154,8 @@ const checkChoices = [
 ];
 
 /* The source master pause leaves each section's own schedule and pause unchanged. */
-const contentSourceModel = computed(() => session.contentSourceOf(props.source.contentSourceId));
-const contentSourceState = computed(() => props.source.contentSourceStatus ?? contentSourceModel.value?.status);
-const contentSourceOn = computed(() => contentSourceState.value !== ContentSourceStatus.Paused);
-const readingReason = computed(() =>
-  contentSourcePauseReason(contentSourceState.value, props.source.contentSourceStatus !== undefined),
-);
+const contentSourceOn = computed(() => props.source.contentSourceStatus !== ContentSourceStatus.Paused);
+const readingReason = computed(() => contentSourcePauseReason(props.source.contentSourceStatus));
 const { mode: modelProcessing, label: modelProcessingLabel } = useContentSourceModelProcessing(
   () => props.source.contentSourceId,
 );
@@ -441,13 +440,7 @@ const publisherName = computed(() => {
           >
             <dt class="text-muted-foreground">Source</dt>
             <dd class="font-semibold" v-bind="{ 'data-setting': 'source-state' }">
-              {{
-                readingReason
-                  ? contentSourceStateLabel({ ...props.source, contentSourceStatus: contentSourceState })
-                  : contentSourceOn
-                    ? 'Enabled'
-                    : 'Disabled'
-              }}
+              {{ readingReason ? contentSourceStateLabel(props.source) : contentSourceOn ? 'Enabled' : 'Disabled' }}
             </dd>
             <dt class="text-muted-foreground">Reading pace</dt>
             <dd>

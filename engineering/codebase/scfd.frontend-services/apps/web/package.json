@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "The standalone SCFD console demo.",
+  "description": "The standalone SCFD console; its demo mode runs on made-up data.",
   "scripts": {
     "dev": "vite",
     "dev:http": "vite --mode http",

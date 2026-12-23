@@ -157,12 +157,12 @@ describe('the Overview’s activity grid', () => {
 });
 
 describe('the Runs tab on one day', () => {
-  async function mountRuns(day?: string) {
+  async function mountRuns(day?: string, items: ContentSourceRunPage['items'] = []) {
     const go = vi.fn();
     const page: ContentSourceRunPage = {
-      items: [],
+      items,
       pageSize: 30,
-      totalCount: 0,
+      totalCount: items.length,
       counts: { all: 5, needsAttention: 1, pipelines: [{ pipelineId: 'concerts', all: 5, needsAttention: 1 }] },
     };
     const listContentSourceRuns = vi.fn<(id: string, query: ContentSourceRunQuery) => Promise<unknown>>(async () =>
@@ -210,6 +210,31 @@ describe('the Runs tab on one day', () => {
     await tag.get('button').trigger('click');
     // Dropping the day keeps the chip.
     expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', filter: 'attention' });
+  });
+
+  it('opens a run from a target 44px high in the card layout, not from the time pill alone', async () => {
+    const run: ContentSourceRunPage['items'][number] = {
+      id: 'run-1',
+      pipelineId: 'concerts',
+      type: 'capture',
+      triggerType: 'schedule',
+      status: 'completed',
+      isAttentionNeeded: false,
+      queuedAtUtc: '2026-11-20T08:00:00Z',
+      finishedAtUtc: '2026-11-20T08:05:00Z',
+      captured: 0,
+      unchanged: 0,
+      discovered: 0,
+      failed: 0,
+      pages: 1,
+      requests: 1,
+      bytes: 0,
+    };
+    const { wrapper } = await mountRuns(undefined, [run]);
+    const open = wrapper.get('[aria-label$="run audit"]');
+    expect(open.classes()).toEqual(
+      expect.arrayContaining(['inline-flex', '@max-[46rem]:min-h-11', '@max-[46rem]:items-center']),
+    );
   });
 
   it('reads every day without one, and ignores a malformed day', async () => {

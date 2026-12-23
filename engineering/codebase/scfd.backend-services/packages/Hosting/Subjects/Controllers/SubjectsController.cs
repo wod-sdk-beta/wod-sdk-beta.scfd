@@ -20,8 +20,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
 [Route(SubjectRouteConstants.Subjects)]
 public sealed class SubjectsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Finds a visible container's subjects by name, type and domain, with their years.</summary>
+    /// <summary>Finds a visible container's subjects by name, year, type and domain, with their years.</summary>
     /// <param name="query">The name to search for; blank lists by filters only.</param>
+    /// <param name="year">The year to keep; every year when left out.</param>
     /// <param name="type">The subject type, <c>event</c> or <c>listing</c>.</param>
     /// <param name="domain">The taxonomy key the primary domain equals or sits under.</param>
     /// <param name="limit">The most subjects, 1 to 100.</param>
@@ -29,7 +30,8 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SubjectSummaryModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Search([FromQuery(Name = SubjectRouteConstants.QueryParameter)] string? query, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
+    public async Task<IActionResult> Search([FromQuery(Name = SubjectRouteConstants.QueryParameter)] string? query,
+        [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain,
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken ct = default)
     {
@@ -37,7 +39,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
             return this.ToProblem(SubjectQueryRules.UnknownType());
 
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SearchSubjectsQuery(query, subjectType, domain, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new SearchSubjectsQuery(query, year, subjectType, domain, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<SubjectSummaryModel>>.Ok(success.Data)),

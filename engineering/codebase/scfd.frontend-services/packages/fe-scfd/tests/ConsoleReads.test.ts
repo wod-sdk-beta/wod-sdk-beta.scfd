@@ -424,6 +424,49 @@ describe('a write that never answers', () => {
   });
 });
 
+describe('a write whose answer is lost', () => {
+  const section = { pipelineId: 'p1', name: 'p1', isCollecting: true, isPaused: false };
+
+  it.each([
+    ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a 502', () => failed(502)],
+    ['a 504', () => failed(504)],
+  ])('says the result is unknown after %s, not that the write was refused', async (_after, answer) => {
+    const api = serve({
+      'GET /api/content-sources/overview': () => ok([{ ...overview, sections: [section] }]),
+      'POST /api/runs': answer,
+    });
+    const { session } = await open(api);
+    const onFailure = vi.fn();
+    const onUnanswered = vi.fn();
+
+    expect(await session.collectNow(Source, { quiet: true, onFailure, onUnanswered })).toBe(false);
+    expect(onUnanswered).toHaveBeenCalledOnce();
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(session.failure.value).toContain('the result is unknown');
+  });
+
+  it('reads the stages again after a stage run that got no answer', async () => {
+    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const api = serve({
+      'GET /api/pipelines/p1/stages': () => ok([{ ...stage, pending: 1, failed: 0 }]),
+      'POST /api/runs': () => failed(504),
+    });
+    const { wrapper } = await open(api, ContentSourcePipelinesTab, { source: { ...overview, sections: [section] } });
+    const reads = api.count('GET /api/pipelines/p1/stages');
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Run now')!
+      .trigger('click');
+    await settle();
+
+    expect(api.count('POST /api/runs')).toBe(1);
+    expect(api.count('GET /api/pipelines/p1/stages')).toBe(reads + 1);
+    expect(wrapper.text()).toContain('the result is unknown');
+  });
+});
+
 describe('a runs retry', () => {
   it('lands nothing once a newer refresh has started', async () => {
     const runs: object[] = [];
@@ -673,7 +716,7 @@ describe('a page whose read fails once', () => {
 
   it('lists the discoveries on Retry', async () => {
     const key = 'GET /api/pipelines/p1/discoveries';
-    const api = serve({ [key]: (_init, n) => (n === 1 ? failed(503) : ok([])) });
+    const api = serve({ [key]: (_init, n) => (n === 1 ? failed(503) : ok({ data: [], next: '', hasMore: false })) });
     const { wrapper } = await open(api, PipelineDiscoveries, { contentSourceId: Source, pipelineId: 'p1' });
     expect(wrapper.text()).toContain('could not be loaded.');
     await retry(wrapper);

@@ -12,6 +12,7 @@ export {
   type SectionScheduleUpdate,
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
+export type { ConsoleRouter } from './scfdConsole/UseFilterAddress';
 export type { ContentSourceSection } from './scfdConsole/ContentSourceSections';
 export { updatedWords, readMethodOf, runProblem, GalleryView, ReadMethod } from './scfdConsole/ContentSourceWords';
 export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/ContentPublishers';

@@ -51,7 +51,6 @@ const listing = computed<ListingCardSummary | undefined>(() => {
     buildingFloors: value?.buildingFloors,
     district: value?.district,
     city: value?.city,
-    availableFrom: value?.availableFrom,
   };
 });
 /** Whether the extraction has a role, a failed status or unsure flags to note above the summary. */

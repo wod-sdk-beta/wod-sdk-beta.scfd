@@ -22,22 +22,25 @@ import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
 import { agoOf, clockOf, dateTimeOf, webUrlOf } from './ContentSourceWords';
-import { DiscoveryStatus } from '../../contracts';
+import { type CursorPage, DiscoveryStatus } from '../../contracts';
 
 import { Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { DiscoveryFilter } from './DiscoveryFilter';
 
 import { PlaceKind } from './PlaceKind';
 
-/** A section's previewed posts, a page at a time, filtered by state: a table from `md` up, stacked cards below. */
+/** A section's previewed posts, newest found first, a page at a time: a table from `md` up, stacked cards below. */
 defineOptions({ name: 'PipelineDiscoveries' });
 const props = defineProps<{ contentSourceId: string; pipelineId: string }>();
 const session = useScfdConsole();
 const client = computed(() => session.client.value?.pipelineStages);
 const filter = ref<DiscoveryFilter>(DiscoveryFilter.All);
-const { data: rows, state: readState, land, reset } = createReadSlot<readonly PipelineDiscoveryModel[]>([]);
+const NoRows: CursorPage<PipelineDiscoveryModel> = { data: [], next: '', hasMore: false };
+const { data: page, state: readState, land, reset } = createReadSlot(NoRows);
+const rows = computed(() => page.value.data);
 const loading = computed(() => !!client.value && readState.value === ReadState.Loading);
-const offset = ref(0);
+/** The cursor of each page from the first to the one shown; the first page takes none. */
+const cursors = ref<readonly (string | undefined)[]>([undefined]);
 const limit = 50;
 const states = [
   { value: DiscoveryFilter.All, label: 'All' },
@@ -54,21 +57,32 @@ const StateTones: Readonly<Record<DiscoveryStatus, InertPillVariant>> = {
   [DiscoveryStatus.Gone]: InertPillVariant.Neutral,
 };
 
+function restart() {
+  if (cursors.value.length > 1) cursors.value = [undefined];
+}
 function filterBy(value: DiscoveryFilter) {
-  offset.value = 0;
+  restart();
   filter.value = value;
+}
+function showNext() {
+  cursors.value = [...cursors.value, page.value.next];
+}
+function showPrevious() {
+  cursors.value = cursors.value.slice(0, -1);
 }
 
 const read = createLatestRead(async (signal) => {
   const api = client.value;
   const status = filter.value === DiscoveryFilter.All ? undefined : filter.value;
-  if (api) await land(signal, () => api.discoveries(props.pipelineId, offset.value, limit, status, timed(signal)));
+  const cursor = cursors.value.at(-1);
+  if (api) await land(signal, () => api.discoveries(props.pipelineId, cursor, limit, status, timed(signal)));
 });
 function load() {
   reset();
   return read.start();
 }
-watch([client, () => props.pipelineId, offset, filter], load, { immediate: true });
+watch(() => props.pipelineId, restart);
+watch([client, () => props.pipelineId, cursors, filter], load, { immediate: true });
 onScopeDispose(read.cancel);
 </script>
 
@@ -161,20 +175,20 @@ onScopeDispose(read.cancel);
           </TableRow>
         </TableBody>
       </Table>
-      <div v-if="offset > 0 || rows.length === limit" class="flex gap-2">
+      <div v-if="cursors.length > 1 || page.hasMore" class="flex gap-2">
         <Button
           :size="Size.Sm"
           :variant="ButtonVariant.Outline"
-          :is-disabled="offset === 0 || loading"
-          @click="offset -= limit"
+          :is-disabled="cursors.length === 1 || loading"
+          @click="showPrevious"
         >
           Previous
         </Button>
         <Button
           :size="Size.Sm"
           :variant="ButtonVariant.Outline"
-          :is-disabled="rows.length < limit || loading"
-          @click="offset += limit"
+          :is-disabled="!page.hasMore || loading"
+          @click="showNext"
         >
           Next
         </Button>

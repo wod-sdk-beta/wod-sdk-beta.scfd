@@ -12,6 +12,9 @@ export const ScfdScopeConstants = {
   postsRead: 'posts:read',
 } as const;
 
+/** One scope a session may act under. */
+export type ScfdScope = (typeof ScfdScopeConstants)[keyof typeof ScfdScopeConstants];
+
 /** The header an API key travels in, and the marker every SCFD secret starts with. */
 export const ApiKeyConstants = {
   headerName: 'X-Api-Key',

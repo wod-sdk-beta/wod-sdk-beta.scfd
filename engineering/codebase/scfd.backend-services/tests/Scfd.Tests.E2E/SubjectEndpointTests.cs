@@ -46,6 +46,11 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("isPredicted").GetBoolean()))
             .Should().Equal((2025, false), (2026, true));
 
+        var held = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&year=2025"));
+        held.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
+        var past = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&year=2024"));
+        past.GetArrayLength().Should().Be(0, "no run and no post falls in 2024");
+
         var timeline = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}"));
 
         timeline.GetProperty("name").GetString().Should().Be("Visa Fashion Week Tashkent");
@@ -87,6 +92,8 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync($"/api/subjects/calendar?from=2026-01-01"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects/events?cursor=AAAA"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects?type=news"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/subjects?year=1899"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/subjects?year=soon"), HttpStatusCode.BadRequest);
     }
 
     [Fact]

@@ -29,6 +29,7 @@ const source = {
   contentPublisherId: 'group-1',
   status: 'healthy',
   contentSourceStatus: 'active',
+  health: { hostKey: 'www.afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
   lastPostFollowUpCapture: {
     runId: 'run-1',
     pipelineId: 'pipeline-1',

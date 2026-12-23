@@ -99,6 +99,50 @@ describe('media sizes', () => {
     expect(wrapper.findAll('button').some((button) => button.text() === 'Retry')).toBe(false);
   });
 
+  it('ends a save that gets no answer, says the result is unknown and reads the stored sizes', async () => {
+    const clocks: AbortController[] = [];
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      clocks.push(new AbortController());
+      return clocks.at(-1)!.signal;
+    });
+    saveContentSourceImagePolicy.mockImplementation(
+      (_presets: readonly ContentSourceImagePreset[], signal: AbortSignal) =>
+        new Promise((resolve) =>
+          signal.addEventListener('abort', () => resolve(ResultExtensions.fail(ApiFailureFactory.create('cancelled')))),
+        ),
+    );
+    const wrapper = await mountPanel();
+    await wrapper.get('button[data-tile="s2"]').trigger('click');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    getContentSourceImagePolicy.mockResolvedValueOnce(
+      ResultExtensions.ok({ postPresets: ['s1', 's2', 's3'], hasFilesConfigured: true }),
+    );
+    clocks.at(-1)!.abort(new DOMException('Timed out', 'TimeoutError'));
+    await flushPromises();
+    timeout.mockRestore();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('the result is unknown');
+    expect(getContentSourceImagePolicy).toHaveBeenCalledTimes(2);
+    // The save had landed, so what is on screen matches and nothing is left to save.
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined();
+  });
+
+  it.each([
+    ['a dropped connection', ApiFailureFactory.create('transport')],
+    ['a 502', ApiFailureFactory.create('http', { status: 502, headers: new Headers() })],
+    ['a 504', ApiFailureFactory.create('http', { status: 504, headers: new Headers() })],
+  ])('says the result of a save is unknown after %s, and reads the stored sizes', async (_after, lost) => {
+    saveContentSourceImagePolicy.mockResolvedValueOnce(ResultExtensions.fail(lost));
+    const wrapper = await mountPanel();
+    await wrapper.get('button[data-tile="s2"]').trigger('click');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('the result is unknown');
+    expect(getContentSourceImagePolicy).toHaveBeenCalledTimes(2);
+  });
+
   it('pads its card through the SDK content step', async () => {
     const wrapper = await mountPanel();
     const card = wrapper.getComponent(Card);

@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -19,7 +20,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         IQueryHandler<ListPipelinesQuery, AppResult<IReadOnlyList<PipelineModel>>>,
         IQueryHandler<ListPipelineStagesQuery, AppResult<IReadOnlyList<PipelineStageModel>>>,
         ICommandHandler<SavePipelineStageCommand, AppResult<bool>>,
-        IQueryHandler<ListPipelineDiscoveriesQuery, AppResult<IReadOnlyList<PipelineDiscoveryModel>>>,
+        IQueryHandler<ListPipelineDiscoveriesQuery, AppResult<CursorPage<PipelineDiscoveryModel>>>,
         ICommandHandler<DeclarePipelineCommand, AppResult<PipelineModel>>
 {
     private const string OperatorPacing =
@@ -98,16 +99,16 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
     }
 
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<CursorPage<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
     {
-        var (pipelineId, status, offset, limit, resolvedCaller) = message;
+        var (pipelineId, status, cursor, limit, resolvedCaller) = message;
 
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is null)
-            return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (offset < 0 || limit is < 1 or > 200 || status is not (null or "pending" or "captured" or "failed" or "gone"))
-            return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation("Use a known discovery status, a positive page size and a nonnegative offset."));
+            return AppResult<CursorPage<PipelineDiscoveryModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+        if (limit is < 1 or > 200 || status is not (null or "pending" or "captured" or "failed" or "gone"))
+            return AppResult<CursorPage<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation("Use a known discovery status and a page size from 1 to 200."));
 
-        return AppResult<IReadOnlyList<PipelineDiscoveryModel>>.Ok(await stages.DiscoveriesAsync(pipelineId, status, offset, limit, ct));
+        return (await stages.DiscoveriesAsync(pipelineId, status, cursor, limit, ct)).ToAppResult();
     }
 
     private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>

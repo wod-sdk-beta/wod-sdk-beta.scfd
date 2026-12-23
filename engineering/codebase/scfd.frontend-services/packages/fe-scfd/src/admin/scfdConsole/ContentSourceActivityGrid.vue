@@ -145,14 +145,6 @@ function open(date: ActivityDate | null) {
       <p v-else-if="props.state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
         {{ OverviewWords.LoadingActivity }}
       </p>
-      <p
-        v-else-if="props.state === ReadState.Missing"
-        class="text-sm text-muted-foreground"
-        role="status"
-        v-bind="{ 'data-activity-unavailable': '' }"
-      >
-        {{ OverviewWords.SummaryUnavailable }}
-      </p>
       <ReadFailure
         what="The activity"
         :state="props.state"

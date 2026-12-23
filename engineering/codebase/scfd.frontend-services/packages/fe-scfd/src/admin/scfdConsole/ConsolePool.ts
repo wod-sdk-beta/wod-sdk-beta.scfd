@@ -108,9 +108,7 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     const statuses = new Map(registry.map((source) => [source.id, source.status]));
     overviews.data.value = overviews.data.value.map((overview) => {
       const status = statuses.get(overview.contentSourceId);
-      return status !== undefined && overview.contentSourceStatus !== undefined
-        ? { ...overview, contentSourceStatus: status }
-        : overview;
+      return status !== undefined ? { ...overview, contentSourceStatus: status } : overview;
     });
   }
 

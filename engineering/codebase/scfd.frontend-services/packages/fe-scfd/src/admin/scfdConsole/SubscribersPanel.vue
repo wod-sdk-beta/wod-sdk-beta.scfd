@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus, SubscriptionType } from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -157,7 +158,7 @@ function create() {
           v-bind="{ 'data-subscribers-failed': '' }"
         />
         <form
-          v-if="!props.section && can('tenants:manage')"
+          v-if="!props.section && can(ScfdScopeConstants.tenantsManage)"
           class="mt-5 flex flex-wrap items-end gap-3 border-t border-border pt-5"
           aria-label="Register a subscriber"
           @submit.prevent="register"
@@ -234,7 +235,7 @@ function create() {
           class="mt-4"
         />
         <form
-          v-if="!props.section && can('subscriptions:manage')"
+          v-if="!props.section && can(ScfdScopeConstants.subscriptionsManage)"
           class="mt-5 space-y-4 border-t border-border pt-5"
           aria-label="Subscribe a subscriber"
           @submit.prevent="create"

@@ -1,7 +1,6 @@
-import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
-  ApiKeyConstants,
   SubjectRouteConstants,
   type CursorPage,
   type SubjectCalendarEntryModel,
@@ -14,10 +13,8 @@ import {
   type SubjectSummaryModel,
   type SubjectTimelineModel,
 } from '../contracts';
+import { createApiClientOf } from './CreateApiClientOf';
 import type { RegistryClientOptions } from './CreateRegistryClient';
-
-/** The slashes at the end of a base url. @internal */
-const TrailingSlashes = /\/+$/;
 
 /** Reads the subjects posts are about (`ISubjectsBroker`, `api/subjects`); every read needs `posts:read`. */
 export interface SubjectsClient {
@@ -52,7 +49,7 @@ function keyedList<T>(key: string) {
 }
 
 /** Accepts a `{ data, next, hasMore }` page whose items carry the string field `key`. @internal */
-function cursorPage<T>(key: string) {
+export function cursorPage<T>(key: string) {
   return (value: unknown): Result<CursorPage<T>, ApiFailure> => {
     const page = value as Partial<CursorPage<T>> | null;
     return page !== null &&
@@ -88,22 +85,19 @@ function compact(values: Readonly<Record<string, string | number | undefined>>):
 
 /** Creates the subject reads client for the API at `baseUrl` (same origin by default). */
 export function createSubjectsClient(options: RegistryClientOptions = {}): SubjectsClient {
-  const api = createApiClient({
-    baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
-    ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
-    ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
-    ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
-    ...(options.scope !== undefined ? { scope: options.scope } : {}),
-    ...(options.onUnauthorized !== undefined ? { onUnauthorized: options.onUnauthorized } : {}),
-    ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),
-    retry: false,
-  });
+  const api = createApiClientOf(options);
   const root = `/${SubjectRouteConstants.subjects}`;
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
     search: (query = {}, signal) =>
       api.get(root, {
-        query: compact({ q: query.q?.trim(), type: query.type, domain: query.domain, limit: query.limit }),
+        query: compact({
+          q: query.q?.trim(),
+          year: query.year,
+          type: query.type,
+          domain: query.domain,
+          limit: query.limit,
+        }),
         ...signalOf(signal),
         decode: keyedList<SubjectSummaryModel>('id'),
       }),

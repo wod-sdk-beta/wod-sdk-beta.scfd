@@ -20,6 +20,7 @@ const run: RunModel = {
   type: 'postFollowUpCapture',
   triggerType: 'schedule',
   status: 'completed',
+  isAttentionNeeded: false,
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
   finishedAtUtc: '2026-11-10T08:16:30Z',
@@ -61,12 +62,11 @@ describe('run facts', () => {
 
   it('reads the queue time until the run starts, and no duration while it runs', () => {
     const wrapper = show({
-      run: { ...run, status: 'queued', startedAtUtc: undefined, finishedAtUtc: undefined, triggerType: undefined },
+      run: { ...run, status: 'queued', startedAtUtc: undefined, finishedAtUtc: undefined },
     });
     expect(fact(wrapper, 'ran').get('dt').text()).toBe('Queued');
     expect(fact(wrapper, 'ran').get('time').attributes('datetime')).toBe(run.queuedAtUtc);
     expect(fact(wrapper, 'duration').exists()).toBe(false);
-    expect(fact(wrapper, 'trigger').exists()).toBe(false);
   });
 
   it('links the time to the run and leaves the requests out when compact', () => {

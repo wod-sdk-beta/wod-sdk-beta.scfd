@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { type RunModel, PipelineStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
@@ -42,7 +43,7 @@ bindTextFilterAddress({
   q: { state: search, unset: '' },
   filter: { state: filter, unset: PipelinesFilter.All, choices: Object.values(PipelinesFilter) },
 });
-const canRead = computed(() => session.can('pipelines:read'));
+const canRead = computed(() => session.can(ScfdScopeConstants.pipelinesRead));
 const { pipelineState } = session;
 
 /** When a run last moved: its end, else its start, else its queueing. @internal */

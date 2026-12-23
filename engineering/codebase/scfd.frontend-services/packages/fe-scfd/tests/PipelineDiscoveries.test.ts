@@ -5,6 +5,7 @@ import { Card, Table } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineDiscoveryModel } from '../src/contracts/PipelineStagesModel';
 import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';
+import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/ContentSourceWords';
 
 let session: ScfdConsole;
@@ -34,7 +35,7 @@ const discoveryOf = (id: string, fields: Partial<PipelineDiscoveryModel> = {}): 
 });
 
 async function show(rows: readonly PipelineDiscoveryModel[]) {
-  const discoveries = vi.fn(() => Promise.resolve({ ok: true, value: rows }));
+  const discoveries = vi.fn(() => Promise.resolve({ ok: true, value: { data: rows, next: '', hasMore: false } }));
   session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
   const wrapper = mount(PipelineDiscoveries, {
     props: { contentSourceId: 'olx', pipelineId: 'p1' },
@@ -47,6 +48,44 @@ async function show(rows: readonly PipelineDiscoveryModel[]) {
 const rowOf = (wrapper: ReturnType<typeof mount>, id: string) => wrapper.get(`[data-discovery="${id}"]`);
 
 describe('discoveries', () => {
+  it('pages by the cursor the server gave, forward and back, and starts over on another filter', async () => {
+    const pages: Record<string, { data: PipelineDiscoveryModel[]; next: string; hasMore: boolean }> = {
+      first: { data: [discoveryOf('d1')], next: 'c1', hasMore: true },
+      c1: { data: [discoveryOf('d2')], next: 'c2', hasMore: true },
+      c2: { data: [discoveryOf('d3')], next: 'c3', hasMore: false },
+    };
+    const discoveries = vi.fn((...[, cursor]: [string, string | undefined, number, string?, AbortSignal?]) =>
+      Promise.resolve({ ok: true, value: pages[cursor ?? 'first']! }),
+    );
+    session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
+    const wrapper = mount(PipelineDiscoveries, {
+      props: { contentSourceId: 'olx', pipelineId: 'p1' },
+      global: { stubs: { ConsoleLink: LinkStub } },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const button = (name: string) => wrapper.findAll('button').find((item) => item.text() === name)!;
+    const press = async (name: string) => {
+      await button(name).trigger('click');
+      await flushPromises();
+    };
+    const asked = () => discoveries.mock.lastCall!.slice(0, 4);
+
+    expect(asked()).toEqual(['p1', undefined, 50, undefined]);
+    expect(button('Previous').attributes('disabled')).toBeDefined();
+    await press('Next');
+    expect(asked()).toEqual(['p1', 'c1', 50, undefined]);
+    await press('Next');
+    expect(asked()).toEqual(['p1', 'c2', 50, undefined]);
+    expect(wrapper.find('[data-discovery="d3"]').exists()).toBe(true);
+    expect(button('Next').attributes('disabled')).toBeDefined();
+    await press('Previous');
+    expect(asked()).toEqual(['p1', 'c1', 50, undefined]);
+    wrapper.getComponent(ChoicePicker).vm.$emit('update:modelValue', 'failed');
+    await flushPromises();
+    expect(asked()).toEqual(['p1', undefined, 50, 'failed']);
+  });
+
   it('is one content card holding an SDK table that stacks below md', async () => {
     const { wrapper } = await show([discoveryOf('d1')]);
     const card = wrapper.getComponent(Card);

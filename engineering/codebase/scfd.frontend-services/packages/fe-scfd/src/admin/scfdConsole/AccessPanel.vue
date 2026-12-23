@@ -1,15 +1,16 @@
 <script lang="ts">
 import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
+import { ScfdScopeConstants, type ScfdScope } from '../../contracts/ScfdScopeConstants';
 /** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
-export const PermissionWords: readonly { readonly scope: string; readonly words: string }[] = [
-  { scope: 'pipelines:read', words: 'See sources, their sections and collections' },
-  { scope: 'pipelines:run', words: 'Start and cancel collections' },
-  { scope: 'pipelines:manage', words: 'Change which sections are collected and how often' },
-  { scope: 'posts:read', words: 'Read collected posts' },
-  { scope: 'sources:manage', words: 'Name sources and file them under publishers' },
-  { scope: 'subscriptions:manage', words: 'Subscribe a subscriber to a section' },
-  { scope: 'events:read', words: 'Pull what a subscription delivers' },
-  { scope: 'tenants:manage', words: 'Register subscribers' },
+export const PermissionWords: readonly { readonly scope: ScfdScope; readonly words: string }[] = [
+  { scope: ScfdScopeConstants.pipelinesRead, words: 'See sources, their sections and collections' },
+  { scope: ScfdScopeConstants.pipelinesRun, words: 'Start and cancel collections' },
+  { scope: ScfdScopeConstants.pipelinesManage, words: 'Change which sections are collected and how often' },
+  { scope: ScfdScopeConstants.postsRead, words: 'Read collected posts' },
+  { scope: ScfdScopeConstants.contentSourcesManage, words: 'Name sources and file them under publishers' },
+  { scope: ScfdScopeConstants.subscriptionsManage, words: 'Subscribe a subscriber to a section' },
+  { scope: ScfdScopeConstants.eventsRead, words: 'Pull what a subscription delivers' },
+  { scope: ScfdScopeConstants.tenantsManage, words: 'Register subscribers' },
 ];
 </script>
 
@@ -20,7 +21,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 /** Who may do what: this session's permissions in words. */
 defineOptions({ name: 'AccessPanel' });
-const { can, isOperator } = useScfdConsole();
+const { can, canOperate } = useScfdConsole();
 const allowed = computed(() => PermissionWords.filter((item) => can(item.scope)));
 const denied = computed(() => PermissionWords.filter((item) => !can(item.scope)));
 </script>
@@ -31,11 +32,9 @@ const denied = computed(() => PermissionWords.filter((item) => !can(item.scope))
       <h2 class="text-lg font-semibold">This session</h2>
       <p class="mt-1 text-sm text-muted-foreground">
         {{
-          isOperator === undefined
-            ? 'The server checks every action against what this connection may do.'
-            : isOperator
-              ? 'You operate SCFD: the shared pool is yours to change.'
-              : 'You belong to a subscriber: operators run and change collections; your permissions cover the rest.'
+          canOperate
+            ? 'You operate SCFD: the shared pool is yours to change.'
+            : 'You belong to a subscriber: operators run and change collections; your permissions cover the rest.'
         }}
       </p>
       <h3 class="mt-5 text-sm font-semibold">You can</h3>

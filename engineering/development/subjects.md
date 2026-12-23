@@ -143,7 +143,7 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 
 | Route | Returns |
 |---|---|
-| `GET api/subjects?q=&type=&domain=&limit=` | subjects by name or alias, best first (newest first without `q`): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources |
+| `GET api/subjects?q=&year=&type=&domain=&limit=` | subjects by name or alias, best first (newest first without `q`), of one `year` when given (an occurrence or a post in it): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources |
 | `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year; a merged id reads as the subject it went into |
 | `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, updates, occurrence, year, title, link, source, posted date, first seen, bound at |
 | `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked, each with its event |

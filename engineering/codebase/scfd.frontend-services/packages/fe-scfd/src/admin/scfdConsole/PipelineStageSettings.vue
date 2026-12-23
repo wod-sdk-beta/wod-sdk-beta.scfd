@@ -184,7 +184,7 @@ function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOption
 }
 
 async function save() {
-  if (!session.client.value?.pipelineStages || busy.value) return;
+  if (!session.client.value || busy.value) return;
   const fields = draft.value;
   const previous = props.stage.schedule;
   const mode = fields.mode === SavedMode ? ScheduleModeType.Cron : fields.mode;
@@ -253,7 +253,7 @@ async function save() {
   busy.value = true;
   try {
     const result = await session.writeStage((api, signal) =>
-      api.pipelineStages!.save(props.pipelineId, setting, signal),
+      api.pipelineStages.save(props.pipelineId, setting, signal),
     );
     if (result?.ok) {
       open.value = false;
@@ -282,14 +282,15 @@ async function save() {
     </ModalTrigger>
     <ModalContent :size="ModalSize.Lg">
       <ModalHeader>
-        <ModalTitle>{{ name }} schedule</ModalTitle>
+        <!-- The close button sits over the top right corner, so the title wraps before it. -->
+        <ModalTitle class="pr-8 leading-snug">{{ name }} schedule</ModalTitle>
         <ModalDescription>Choose when this stage runs.</ModalDescription>
         <ModalClose />
       </ModalHeader>
       <ModalBody>
-        <form :id="formId" class="grid gap-4" @submit.prevent="save">
-          <div class="grid items-start gap-3 sm:grid-cols-2">
-            <div class="grid min-w-0 gap-1.5 text-sm">
+        <form :id="formId" class="grid grid-cols-1 gap-4" @submit.prevent="save">
+          <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
               <span>Schedule</span>
               <ChoicePicker v-model="draft.mode" :choices="scheduleChoices" label="Schedule" :is-disabled="busy" />
             </div>
@@ -306,8 +307,8 @@ async function save() {
             </label>
           </div>
           <template v-if="draft.mode === ScheduleModeType.Cron">
-            <div class="grid gap-3 sm:grid-cols-2">
-              <div class="grid min-w-0 gap-1.5 text-sm">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
                 <span>Repeat</span>
                 <ChoicePicker v-model="draft.calendar.repeat" :choices="Repeats" label="Repeat" :is-disabled="busy" />
               </div>
@@ -331,7 +332,7 @@ async function save() {
             </fieldset>
             <div
               v-if="draft.calendar.repeat === ScheduleRepeat.Monthly"
-              class="grid min-w-0 gap-1.5 text-sm sm:max-w-[50%]"
+              class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:max-w-[50%]"
             >
               <span>Day of each month</span>
               <ChoicePicker
@@ -343,12 +344,12 @@ async function save() {
             </div>
           </template>
           <template v-if="draft.mode !== ScheduleModeType.Manual">
-            <div v-if="needsTimeZone" class="grid gap-3 sm:grid-cols-2">
+            <div v-if="needsTimeZone" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label v-if="hasCalendar" class="grid gap-1.5 text-sm">
                 Start date (optional)
                 <input v-model="draft.startsOn" type="date" :class="inputClass" />
               </label>
-              <div class="grid min-w-0 gap-1.5 text-sm">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
                 <span>{{ hasCalendar ? 'Time zone' : 'Time zone for the daily window' }}</span>
                 <ChoicePicker
                   v-model="draft.timeZone"
@@ -367,12 +368,12 @@ async function save() {
           </template>
           <fieldset
             v-if="stage.type !== PipelineStageKind.PostContentProcessing"
-            class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
+            class="grid min-w-0 grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Requests</legend>
             <div
               v-if="stage.type === PipelineStageKind.PostPreviewCapture"
-              class="grid min-w-0 gap-1.5 text-sm sm:col-span-2"
+              class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:col-span-2"
             >
               <span>Walk</span>
               <ChoicePicker v-model="draft.walk" :choices="Walks" label="Walk" :is-disabled="busy" />
@@ -409,10 +410,10 @@ async function save() {
           </fieldset>
           <fieldset
             v-if="stage.type === PipelineStageKind.PostContentProcessing"
-            class="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2"
+            class="grid min-w-0 grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
             <legend class="px-1 text-sm font-medium">Processing</legend>
-            <div v-if="processorChoices.length" class="grid min-w-0 gap-1.5 text-sm sm:col-span-2">
+            <div v-if="processorChoices.length" class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:col-span-2">
               <span>Processor</span>
               <ChoicePicker
                 v-model="draft.processor"

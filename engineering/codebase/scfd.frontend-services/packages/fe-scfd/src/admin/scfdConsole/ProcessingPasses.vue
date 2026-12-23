@@ -15,8 +15,7 @@ const session = useScfdConsole();
 const { data, state, land, reset } = createReadSlot<readonly PostProcessingModel[]>([]);
 const processors = computed(() => data.value.filter((item) => item.contentSourceId === props.contentSourceId));
 const read = createLatestRead(async (signal) => {
-  if (session.canReadPostProcessing?.value)
-    await land(signal, () => session.readPostProcessing(props.contentSourceId, props.postId, signal));
+  await land(signal, () => session.readPostProcessing(props.contentSourceId, props.postId, signal));
 });
 watch(
   () => [props.contentSourceId, props.postId],

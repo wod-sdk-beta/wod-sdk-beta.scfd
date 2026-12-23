@@ -85,11 +85,11 @@ export function listPriceOf(value?: ListingMoney, period?: string) {
     else if (isNumber(value.min) && !isNumber(value.max)) text = `From ${withCurrency(value.min)}`;
     else if (isNumber(value.max) && !isNumber(value.min)) text = `Up to ${withCurrency(value.max)}`;
   }
-  return text && [text, priceBasisOf(value.basis), textOf(period)].filter(Boolean).join(' / ');
+  return text && [text, textOf(period)].filter(Boolean).join(' / ');
 }
 
 /** The card's price: one stated amount with a known currency, or `Negotiable` for a price with no number. */
-export function cardPriceOf(value?: ListingMoney, period?: string): CardPrice | undefined {
+export function cardPriceOf(value?: ListingCardSummary['price'], period?: string): CardPrice | undefined {
   if (!value) return undefined;
   if (!isNumber(value.amount))
     return isNumber(value.min) || isNumber(value.max)
@@ -98,7 +98,7 @@ export function cardPriceOf(value?: ListingMoney, period?: string): CardPrice | 
   const currency = currencyCodeOf(value.currency);
   if (!currency) return undefined;
   const amount = AmountOf.format(value.amount);
-  const per = [priceBasisOf(value.basis), period].filter(Boolean).join(' / ') || undefined;
+  const per = [priceBasisOf(value.basisType), period].filter(Boolean).join(' / ') || undefined;
   return {
     kind: CardPriceKind.Amount,
     currency,

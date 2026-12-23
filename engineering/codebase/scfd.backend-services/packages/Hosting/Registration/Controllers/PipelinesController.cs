@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -113,17 +114,17 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a section's persisted discoveries before and after detail capture.</summary>
+    /// <summary>Reads a section's persisted discoveries before and after detail capture, one page per cursor.</summary>
     [HttpGet("{pipelineId:guid}/discoveries")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? status, [FromQuery] int offset = 0,
+    public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? status, [FromQuery] string? cursor,
         [FromQuery] int limit = 50, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, status, offset, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, status, cursor, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<IReadOnlyList<PipelineDiscoveryModel>>.Ok(success.Data)),
+            success => Ok(ApiResponse<CursorPage<PipelineDiscoveryModel>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 }

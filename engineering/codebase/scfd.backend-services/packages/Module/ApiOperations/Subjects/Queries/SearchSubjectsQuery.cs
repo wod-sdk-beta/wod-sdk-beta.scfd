@@ -8,6 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
 internal sealed record SearchSubjectsQuery(
     string? Query,
+    int? Year,
     SubjectType? Type,
     string? Domain,
     int Limit,

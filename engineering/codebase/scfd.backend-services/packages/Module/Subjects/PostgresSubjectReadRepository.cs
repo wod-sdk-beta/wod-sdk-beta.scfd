@@ -46,8 +46,9 @@ internal static class PostgresSubjectReadRepository
     }
 
     /// <summary>Finds the container's open subjects by name and alias similarity, best first; else newest.</summary>
+    /// <remarks>A year keeps the subjects <see cref="YearsAsync"/> lists it for, before the limit cuts.</remarks>
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
-        string? subjectType, string? domain, int limit, CancellationToken ct)
+        int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
         await using var command = connection.Command(null, $"""
@@ -60,10 +61,14 @@ internal static class PostgresSubjectReadRepository
                         COALESCE((SELECT max(similarity(lower(a),lower(CAST(@text AS text)))) FROM unnest(e.aliases) a),0)) END AS score
                 FROM scfd.subjects e
                 WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
-                  AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}) h
+                  AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
+                  AND (CAST(@year AS integer) IS NULL
+                    OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND CAST(extract(year FROM o.starts) AS integer)=@year)
+                    OR EXISTS (SELECT 1 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
+                        WHERE r.subject_id=e.id AND {PostYear}=@year))) h
             WHERE h.score IS NULL OR h.score>=0.35
             ORDER BY h.score DESC NULLS LAST,h.last_seen_at DESC,h.id LIMIT @limit
-            """, ("keys", keys.ToArray()), ("text", text), ("type", subjectType), ("domain", domain), ("limit", limit));
+            """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             hits.Add(new SubjectHit(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<string[]>(3),

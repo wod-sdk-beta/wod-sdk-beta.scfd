@@ -28,6 +28,7 @@ watch([demoSession, identity.epoch], () => feedback.reset());
 
 /** Lets the shared panels link to this app's routes. */
 const navigation: ConsoleNavigation = {
+  router,
   href: (place) => router.resolve(placeLocation(place)).href,
   go: (place) => void router.push(placeLocation(place)),
 };
@@ -101,7 +102,7 @@ function account(session: ScfdConsole): ConsoleAccount {
     :connection-managed="demo || identity.identityEnabled.value"
     :connection-storage="identity.identityEnabled.value ? undefined : connectionStorage"
     :permissions="identity.identityEnabled.value ? identity.permissions.value : undefined"
-    :is-operator="identity.identityEnabled.value ? identity.isOperator.value : undefined"
+    :is-operator="demo ? true : identity.identityEnabled.value ? identity.isOperator.value : undefined"
     :local-worker-enabled="status?.isLocalWorkerEnabled"
     :navigation="navigation"
     :feedback="feedback"

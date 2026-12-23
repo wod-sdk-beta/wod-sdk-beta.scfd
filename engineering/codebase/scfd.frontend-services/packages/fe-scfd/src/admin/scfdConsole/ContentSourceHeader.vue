@@ -5,7 +5,6 @@ import { CircleAlert, Clock, ClockAlert, FastForward, Hourglass, Square } from '
 import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
-  type ContentSourceHealthModel,
   type ContentSourceOverviewModel,
   type ContentSourcePostFollowUpCaptureModel,
   RunStatus,
@@ -15,6 +14,7 @@ import {
   ContentSourceStatus,
 } from '../../contracts';
 
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { activeRun, isActiveRun } from './ConsoleFormat';
 import { isReadKnown } from './ConsoleRead';
 import KnobButton from './KnobButton.vue';
@@ -119,16 +119,8 @@ const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the s
 const pipelines = computed(() =>
   session.pipelines.value.filter((pipeline) => pipeline.contentSourceId === props.source.contentSourceId),
 );
-const contentSourceState = computed(
-  () => props.source.contentSourceStatus ?? session.contentSourceOf(props.source.contentSourceId)?.status,
-);
-const stateLabel = computed(() =>
-  contentSourceStateLabel({
-    ...props.source,
-    ...(contentSourceState.value ? { contentSourceStatus: contentSourceState.value } : {}),
-  }),
-);
-const readingActive = computed(() => contentSourceState.value !== ContentSourceStatus.Paused);
+const stateLabel = computed(() => contentSourceStateLabel(props.source));
+const readingActive = computed(() => props.source.contentSourceStatus !== ContentSourceStatus.Paused);
 const site = computed(() => {
   const url = webUrlOf(props.source.url);
   return url && props.source.platformInstanceType === PlatformInstanceType.Other ? new URL('/', url).href : url;
@@ -174,8 +166,7 @@ const lastHint = computed<TipLine[]>(() => {
 /** What holds the source back, one fact per line; empty while it reads normally, so its state line has no tooltip. */
 const healthTip = computed<TipLine[]>(() => {
   if (unavailableReason.value) return [{ text: unavailableReason.value }];
-  // An overview from a server that predates the health block carries none.
-  const health: Partial<ContentSourceHealthModel> = props.source.health ?? {};
+  const { health } = props.source;
   const { pausedUntil, pauseReasonType: pauseReason, lastRefusal, consecutiveFailures = 0 } = health;
   const paused = !!pausedUntil && Date.parse(pausedUntil) > now.value.getTime();
   const successAt = props.source.lastSuccessfulPostFollowUpCapture?.at;
@@ -264,14 +255,14 @@ const fixedPublisher = computed(
 const canCollect = computed(
   () =>
     canOperate.value &&
-    can('pipelines:run') &&
+    can(ScfdScopeConstants.pipelinesRun) &&
     props.source.platformInstanceType !== PlatformInstanceType.Instagram &&
     !fixedPublisher.value,
 );
 const collectReason = computed(() => {
   if (unavailableReason.value) return unavailableReason.value;
   if (!readingActive.value) return 'This source is off. Section choices are preserved.';
-  if (contentSourceState.value && contentSourceState.value !== ContentSourceStatus.Active)
+  if (props.source.contentSourceStatus !== ContentSourceStatus.Active)
     return 'This source is currently unavailable for collecting.';
   if (!pipelines.value.length) {
     if (session.pipelineState.value === ReadState.Loading) return 'Loading the sections…';
@@ -427,7 +418,7 @@ function pressRun() {
     <div
       class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 @max-[20rem]/source:p-3 @min-[30rem]/source:p-6 @min-[34rem]/source:py-4 @min-[34rem]/source:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] @min-[34rem]/source:gap-x-8 @min-[48rem]/source:grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto] @min-[48rem]/source:gap-x-4"
     >
-      <div class="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
+      <div class="col-start-1 row-start-1 flex min-w-0 items-center gap-3 @max-[24rem]/source:col-span-2">
         <Tooltip v-if="site" :content="openLabel" :open-delay="200">
           <a
             :href="site"
@@ -504,7 +495,7 @@ function pressRun() {
         </span>
       </div>
       <div
-        class="col-start-2 row-start-1 row-span-2 flex min-w-[148px] flex-col items-stretch gap-2 @max-[20rem]/source:min-w-[120px] @min-[34rem]/source:col-start-3 @min-[34rem]/source:row-start-1 @min-[34rem]/source:row-span-1 @min-[48rem]/source:col-start-4 @min-[48rem]/source:row-span-1 @min-[48rem]/source:row-start-1 @min-[48rem]/source:min-w-0 @min-[48rem]/source:flex-row"
+        class="col-start-2 row-start-1 row-span-2 flex min-w-[148px] flex-col items-stretch gap-2 @max-[24rem]/source:row-start-2 @max-[24rem]/source:row-span-1 @max-[20rem]/source:min-w-[120px] @min-[34rem]/source:col-start-3 @min-[34rem]/source:row-start-1 @min-[34rem]/source:row-span-1 @min-[48rem]/source:col-start-4 @min-[48rem]/source:row-span-1 @min-[48rem]/source:row-start-1 @min-[48rem]/source:min-w-0 @min-[48rem]/source:flex-row"
         v-bind="{ 'data-source-strip': '' }"
       >
         <Tooltip :content="tipText(readingTip)" :open-delay="200">

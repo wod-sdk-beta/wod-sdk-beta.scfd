@@ -48,7 +48,7 @@ export function useContentSourceImages(
       const results = await Promise.all(
         privateUrls.map(async (url) => {
           const match = AssetPath.exec(url)!;
-          if (!api?.getContentSourceAsset) return { url };
+          if (!api) return { url };
           const result = requested
             ? await api.getContentSourceAsset(match[1]!, match[2]!, controller.signal, requested)
             : await api.getContentSourceAsset(match[1]!, match[2]!, controller.signal);

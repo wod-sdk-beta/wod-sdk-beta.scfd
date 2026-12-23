@@ -40,6 +40,12 @@ import { DaysPerYear, IsoYearMonthLength } from './TimeUnits';
 /** How long typing waits before the search runs (ms). @internal */
 const SearchDebounceMs = 250;
 
+/** The years the search takes, as the server's `SubjectQueryRules` bounds them. @internal */
+const SearchYears = Array.from({ length: 2200 - 1900 + 1 }, (_, offset) => String(1900 + offset));
+
+/** How many years, next year first, the picker offers even when no listed subject holds them. @internal */
+const RecentYears = 10;
+
 /** The subjects the workspace's posts are about, found by name, type and year, each with its years and next run. */
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
@@ -51,7 +57,7 @@ const year = ref('');
 bindTextFilterAddress({
   q: { state: query, unset: '' },
   type: { state: type, unset: '', choices: Object.values(SubjectType) },
-  year: { state: year, unset: '' },
+  year: { state: year, unset: '', choices: SearchYears },
   view: { state: view, unset: SubjectsView.List, choices: Object.values(SubjectsView) },
 });
 /** The text as typed; `query` follows it once typing pauses. */
@@ -68,31 +74,27 @@ const TypeChoices = [
   { value: SubjectType.Event, label: 'Events' },
   { value: SubjectType.Listing, label: 'Listings' },
 ] as const;
-const yearChoices = computed(() => [
-  { value: '', label: 'Any year' },
-  ...[...new Set([...yearsOf(subjects.value).map(String), ...(year.value ? [year.value] : [])])]
-    .sort((a, b) => b.localeCompare(a))
-    .map((value) => ({ value, label: value })),
-]);
-const shown = computed(() =>
-  year.value
-    ? subjects.value.filter((subject) => subject.years.some((row) => String(row.year) === year.value))
-    : subjects.value,
-);
-/** The search returns at most `SearchLimit` subjects, newest first, and the year filter reads only those. */
+// The server lists no years of the pool, so recent ones are offered beside those the list holds.
+const yearChoices = computed(() => {
+  const next = new Date().getFullYear() + 1;
+  const offered = [
+    ...Array.from({ length: RecentYears }, (_, back) => String(next - back)),
+    ...yearsOf(subjects.value).map(String),
+    ...(year.value ? [year.value] : []),
+  ];
+  return [
+    { value: '', label: 'Any year' },
+    ...[...new Set(offered)].sort((a, b) => b.localeCompare(a)).map((value) => ({ value, label: value })),
+  ];
+});
+/** The search returns at most `SearchLimit` subjects, newest first. */
 const partial = computed(() => subjects.value.length >= SearchLimit);
-/** Why the list is empty; a year missing from a cut list says nothing about the subjects past the cut. */
-const emptyWords = computed(() => {
-  if (year.value && partial.value)
-    return `None of the first ${SearchLimit} subjects has a run in ${year.value}. Narrow the search to look further.`;
-  if (query.value || type.value || year.value) return 'No subject matches.';
-  return 'No subjects yet. They appear once posts are extracted.';
-});
-const countWords = computed(() => {
-  const total = subjects.value.length;
-  const noun = total === 1 ? 'subject' : 'subjects';
-  return shown.value.length === total ? `${total} ${noun}` : `${shown.value.length} of ${total} ${noun}`;
-});
+const emptyWords = computed(() =>
+  query.value || type.value || year.value
+    ? 'No subject matches.'
+    : 'No subjects yet. They appear once posts are extracted.',
+);
+const countWords = computed(() => `${subjects.value.length} ${subjects.value.length === 1 ? 'subject' : 'subjects'}`);
 const months = computed(() => {
   const groups = new Map<string, SubjectCalendarEntryModel[]>();
   for (const entry of calendar.value) {
@@ -121,7 +123,12 @@ async function load() {
     return;
   }
   const result = await session.searchSubjects(
-    { ...(query.value ? { q: query.value } : {}), ...(type.value ? { type: type.value } : {}), limit: SearchLimit },
+    {
+      ...(query.value ? { q: query.value } : {}),
+      ...(year.value ? { year: Number(year.value) } : {}),
+      ...(type.value ? { type: type.value } : {}),
+      limit: SearchLimit,
+    },
     controller.signal,
   );
   if (controller.signal.aborted) return;
@@ -136,7 +143,7 @@ watch(search, (value) => {
 watch(query, (value) => {
   if (search.value.trim() !== value) search.value = value;
 });
-watch([() => session.client.value, query, type, view], load, { immediate: true });
+watch([() => session.client.value, query, year, type, view], load, { immediate: true });
 onScopeDispose(() => {
   read?.abort();
   if (typing) clearTimeout(typing);
@@ -197,12 +204,15 @@ function placeOf(subjectId: string) {
         {{ countWords }}
         <template v-if="partial">· First {{ SearchLimit }} only. Narrow the search to see the rest.</template>
       </p>
-      <p v-if="!shown.length" class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+      <p
+        v-if="!subjects.length"
+        class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+      >
         {{ emptyWords }}
       </p>
       <ul v-else class="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Subjects">
         <li
-          v-for="subject in shown"
+          v-for="subject in subjects"
           :key="subject.id"
           class="relative grid gap-1.5 border-b border-border px-5 py-3 last:border-b-0 hover:bg-muted/40"
         >

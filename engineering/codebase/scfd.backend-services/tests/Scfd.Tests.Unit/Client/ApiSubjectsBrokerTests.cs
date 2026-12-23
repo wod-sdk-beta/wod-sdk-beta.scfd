@@ -20,10 +20,10 @@ public sealed class ApiSubjectsBrokerTests
         var subject = Guid.NewGuid();
         var (broker, handler) = Broker(new StubHandler(HttpStatusCode.OK, """{"data":{"data":[],"next":"","hasMore":false}}"""));
 
-        await broker.SearchAsync("Неделя моды & co", SubjectType.Event, "style-fashion", 5);
+        await broker.SearchAsync("Неделя моды & co", 2026, SubjectType.Event, "style-fashion", 5);
 
         handler.Paths[^1].Should().Be($"/api/subjects?q=%D0%9D%D0%B5%D0%B4%D0%B5%D0%BB%D1%8F%20%D0%BC%D0%BE%D0%B4%D1%8B%20%26%20co"
-            + "&type=event&domain=style-fashion&limit=5");
+            + "&year=2026&type=event&domain=style-fashion&limit=5");
 
         await broker.ListPostsAsync(subject, 2024, SubjectRoleType.Report, 10, "ab+c/d=");
 

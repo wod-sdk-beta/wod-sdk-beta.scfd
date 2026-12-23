@@ -28,7 +28,7 @@ describe('housing listing display', () => {
     expect(listPriceOf({ amount: 0, currency: 'UZS' })).toBe('0 UZS');
   });
 
-  it('shows the advertised use and level together with the price basis', () => {
+  it('shows the advertised use and level of a space', () => {
     expect(factsOf({ space: { level: 'semi-basement', useType: 'residential' }, rooms: 3, floor: 0 })).toEqual([
       'Residential',
       '3 rooms',
@@ -38,9 +38,6 @@ describe('housing listing display', () => {
       'Office',
       'Basement',
     ]);
-    expect(listPriceOf({ amount: 10, currency: 'USD', basis: 'per-square-meter' }, 'month')).toBe(
-      '10 USD / m² / month',
-    );
   });
 
   it('states a card price exactly per currency: grouped thousands, every decimal, the basis and the period', () => {
@@ -68,7 +65,7 @@ describe('housing listing display', () => {
       amount: '1,234,567.891',
       per: 'day',
     });
-    expect(cardPriceOf({ amount: 10, currency: 'USD', basis: 'per-square-meter' }, 'month')).toMatchObject({
+    expect(cardPriceOf({ amount: 10, currency: 'USD', basisType: 'per-square-meter' }, 'month')).toMatchObject({
       per: 'm² / month',
       title: '10 USD / m² / month',
     });

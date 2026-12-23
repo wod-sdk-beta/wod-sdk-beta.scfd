@@ -290,7 +290,7 @@ watch(overviewState, () => void restoreView());
 
 <template>
   <div ref="element" class="@container/filters flex flex-col gap-6" aria-label="Sources" role="region">
-    <div class="flex flex-wrap items-center gap-2.5 desktop:flex-nowrap">
+    <div class="flex flex-wrap items-center gap-2.5">
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"

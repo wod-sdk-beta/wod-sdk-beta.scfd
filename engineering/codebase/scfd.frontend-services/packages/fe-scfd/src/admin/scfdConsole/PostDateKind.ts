@@ -8,8 +8,6 @@ export const PostDateKind = {
   Updated: 'updated',
   /** Refers to the date the post went gone at its source. */
   Removed: 'removed',
-  /** Refers to the date a listing becomes available. */
-  Available: 'available',
 } as const;
 
 export type PostDateKind = (typeof PostDateKind)[keyof typeof PostDateKind];

@@ -24,7 +24,7 @@ public static class SubjectRouteConstants
     /// <summary>Holds the taxonomy domain parameter.</summary>
     public const string DomainParameter = "domain";
 
-    /// <summary>Holds the year parameter of a subject's posts.</summary>
+    /// <summary>Holds the year parameter of the search and of a subject's posts.</summary>
     public const string YearParameter = "year";
 
     /// <summary>Holds the role parameter of a subject's posts.</summary>

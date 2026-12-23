@@ -2,8 +2,9 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
-import { timed } from './ConsoleRead';
+import { isUnansweredWrite, timed, UnansweredWrite, writeDeadline } from './ConsoleRead';
 import { failureText } from './FailureText';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -28,7 +29,7 @@ const failure = ref('');
 const loadState = ref<ReadState>(ReadState.Loading);
 const status = ref('');
 const saving = ref(false);
-const canEdit = computed(() => session.canOperate.value && session.can('tenants:manage'));
+const canEdit = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.tenantsManage));
 const options = presets.map(({ name, label }) => ({ value: name, label, code: name }));
 const isDirty = computed(() =>
   policy.value
@@ -59,10 +60,6 @@ async function load() {
   saving.value = false;
   const api = session.client.value;
   if (!canEdit.value || !api) return;
-  if (!api.getContentSourceImagePolicy) {
-    loadState.value = ReadState.Missing;
-    return;
-  }
   const result = await api.getContentSourceImagePolicy(timed(controller.signal));
   if (controller.signal.aborted) return;
   loadState.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
@@ -75,17 +72,25 @@ onScopeDispose(() => request?.abort());
 async function save() {
   const api = session.client.value;
   const signal = request?.signal;
-  if (!api?.saveContentSourceImagePolicy || !signal || saving.value || !isDirty.value) return;
+  if (!api || !signal || saving.value || !isDirty.value) return;
   saving.value = true;
   status.value = '';
   failure.value = '';
-  const result = await api.saveContentSourceImagePolicy(selection.value, signal);
+  const deadline = writeDeadline();
+  const result = await api.saveContentSourceImagePolicy(selection.value, AbortSignal.any([signal, deadline]));
   if (signal.aborted) return;
   saving.value = false;
   if (result.ok) {
     apply(result.value);
     status.value = 'Saved for newly collected posts.';
-  } else failure.value = failureText(result.failure) || 'The media policy could not be saved.';
+    return;
+  }
+  const unanswered = isUnansweredWrite(result.failure, deadline);
+  failure.value = failureText(unanswered ? UnansweredWrite : result.failure) || 'The media policy could not be saved.';
+  if (!unanswered) return;
+  // The save may have landed: the stored sizes are read again, and the choice on screen stays.
+  const stored = await api.getContentSourceImagePolicy(timed(signal));
+  if (!signal.aborted && stored.ok) policy.value = stored.value;
 }
 </script>
 
@@ -120,9 +125,6 @@ async function save() {
     </form>
     <p v-else-if="loadState === ReadState.Loading" role="status" class="text-sm text-muted-foreground">
       Loading media policy…
-    </p>
-    <p v-else-if="loadState === ReadState.Missing" role="status" class="text-sm text-muted-foreground">
-      This connection does not expose the media policy.
     </p>
     <ReadFailure v-else what="The media policy" :state="loadState" :reason="failure" :retry="load" />
     <p v-if="policy && failure" role="alert" class="mt-3 text-sm text-destructive">{{ failure }}</p>

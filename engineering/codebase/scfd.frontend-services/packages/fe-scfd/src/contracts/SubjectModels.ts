@@ -165,6 +165,8 @@ export interface SubjectEventModel {
 export interface SubjectSearchQuery {
   /** The name to search for; blank lists by filters only, newest first. */
   readonly q?: string;
+  /** The year to keep: the subjects with an occurrence or a post in it. */
+  readonly year?: number;
   readonly type?: SubjectType;
   /** The taxonomy key the primary domain equals or sits under. */
   readonly domain?: string;

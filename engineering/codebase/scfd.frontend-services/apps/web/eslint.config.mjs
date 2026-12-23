@@ -43,4 +43,9 @@ export default [
     files: ['src/presentation/**/*.{ts,vue}'],
     rules: { 'no-restricted-imports': disallow(['bootstrap', 'integration']) },
   },
+  // A page never reaches the HTTP client itself, the package's kit no more than `integration/`.
+  {
+    files: ['src/presentation/**/pages/**/*.{ts,vue}'],
+    rules: { 'no-restricted-imports': disallow(['bootstrap', 'integration', 'fe-scfd/kit']) },
+  },
 ];

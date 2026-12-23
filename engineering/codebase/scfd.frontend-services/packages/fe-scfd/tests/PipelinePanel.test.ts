@@ -20,6 +20,7 @@ const run: RunModel = {
   type: 'postPreviewCapture',
   triggerType: 'schedule',
   status: 'failed',
+  isAttentionNeeded: true,
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
   finishedAtUtc: '2026-11-10T08:12:04Z',
@@ -129,7 +130,7 @@ async function show(
     setup: () => () =>
       h(
         ScfdConsoleProvider,
-        { client: createScfdClient({ fetch }), navigation },
+        { client: createScfdClient({ fetch }), navigation, isOperator: true },
         {
           default: ({ session }: { session: ScfdConsole }) =>
             session.connected.value ? h(PipelinePanel, { pipelineId: 'pipeline-1', ...props }) : null,

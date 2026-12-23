@@ -21,12 +21,12 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects)
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<SubjectSummaryModel>>> HandleAsync(SearchSubjectsQuery message, CancellationToken ct)
     {
-        var (query, type, domain, limit, resolvedCaller) = message;
+        var (query, year, type, domain, limit, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
             return AppResult<IReadOnlyList<SubjectSummaryModel>>.Fail(error);
 
-        return (await subjects.SearchAsync(query, type, domain, limit, ct)).ToAppResult();
+        return (await subjects.SearchAsync(query, year, type, domain, limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

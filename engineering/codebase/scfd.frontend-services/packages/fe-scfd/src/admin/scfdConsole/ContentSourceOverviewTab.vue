@@ -4,7 +4,8 @@ import { Icon, SeverityIconClasses, SeverityIcons } from '@wod-sdk-beta/fe/found
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type ContentSourceOverviewModel, type ContentSourceSummaryModel, PlatformInstanceType } from '../../contracts';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
+import type { ContentSourceOverviewModel, ContentSourceSummaryModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ContentSourceActivityGrid from './ContentSourceActivityGrid.vue';
@@ -29,12 +30,11 @@ const slot = createReadSlot<ContentSourceSummaryModel | undefined>(undefined);
 const { data: summary } = slot;
 const now = ref(new Date());
 let clock: ReturnType<typeof setInterval> | undefined;
-/** `missing` on an older server, which reports no summary. */
-const state = computed(() => (session.client.value?.getContentSourceSummary ? slot.state.value : ReadState.Missing));
+const state = slot.state;
 const read = createLatestRead(async (signal) => {
   const api = session.client.value;
-  if (!api?.getContentSourceSummary) return;
-  await slot.land(signal, () => api.getContentSourceSummary!(props.source.contentSourceId, timed(signal)));
+  if (!api) return;
+  await slot.land(signal, () => api.getContentSourceSummary(props.source.contentSourceId, timed(signal)));
   now.value = new Date();
 });
 
@@ -66,20 +66,13 @@ onBeforeUnmount(() => {
   if (clock) clearInterval(clock);
 });
 
-const hasPipelinesTab = computed(
-  () =>
-    props.source.platformInstanceType === PlatformInstanceType.Instagram ||
-    session.client.value?.pipelineStages !== undefined,
-);
 const hasSettingsTab = computed(
-  () => session.canOperate.value && (session.can('pipelines:manage') || session.can('sources:manage')),
+  () =>
+    session.canOperate.value &&
+    (session.can(ScfdScopeConstants.pipelinesManage) || session.can(ScfdScopeConstants.contentSourcesManage)),
 );
 function tabShown(tab: AttentionTab) {
-  return tab === ContentSourceTab.Pipelines
-    ? hasPipelinesTab.value
-    : tab === ContentSourceTab.Settings
-      ? hasSettingsTab.value
-      : true;
+  return tab !== ContentSourceTab.Settings || hasSettingsTab.value;
 }
 
 /** A section's name as the console names it, else the summary's. */
@@ -181,9 +174,6 @@ function focusSection(pipelineId?: string) {
             </div>
             <p v-if="state === ReadState.Loading" class="mt-3 text-sm text-muted-foreground" role="status">
               {{ OverviewWords.Checking }}
-            </p>
-            <p v-else-if="state === ReadState.Missing" class="mt-3 text-sm text-muted-foreground" role="status">
-              {{ OverviewWords.SummaryUnavailable }}
             </p>
             <p
               v-else-if="isReadKnown(state) && !groups.length"

@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h, shallowRef, type ShallowRef, type VNode } from 'vue';
+import { defineComponent, h, shallowRef, type ShallowRef, type VNode, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScfdClient, type ScfdClient } from '../src/kit';
 import { provideScfdConsole, type ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
@@ -16,7 +16,7 @@ const revokeObjectURL = vi.fn<(url: string) => void>();
 function withClient(client: ShallowRef<ScfdClient | null>, render: () => VNode) {
   return defineComponent({
     setup() {
-      provideScfdConsole({ client } as ScfdConsole);
+      provideScfdConsole({ client, navigation: ref(undefined) } as unknown as ScfdConsole);
       return render;
     },
   });
@@ -131,7 +131,7 @@ describe('authenticated source media', () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps private failures out of img requests and supports clients without the optional image method', async () => {
+  it('keeps private failures out of img requests', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('unauthorized', { status: 401 }));
     const client = shallowRef<ScfdClient | null>(createScfdClient({ fetch }));
     const view = mount(withClient(client, () => h(ContentSourceImage, { src: Path })));
@@ -139,10 +139,6 @@ describe('authenticated source media', () => {
       await flushPromises();
       expect(view.find('img').exists()).toBe(false);
       expect(view.getComponent(ContentSourceImage).emitted('error')).toHaveLength(1);
-      const legacy = { ...client.value! };
-      delete legacy.getContentSourceAsset;
-      client.value = legacy;
-      await flushPromises();
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(createObjectURL).not.toHaveBeenCalled();
     } finally {

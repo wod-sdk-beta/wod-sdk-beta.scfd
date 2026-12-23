@@ -28,6 +28,8 @@ const run = (change: Partial<RunModel>): RunModel => ({
   id: 'r',
   pipelineId: 'p',
   type: 'capture',
+  triggerType: 'schedule',
+  isAttentionNeeded: false,
   status: 'completed',
   queuedAtUtc: '2026-11-10T08:00:00Z',
   captured: 4,
@@ -240,6 +242,7 @@ describe('source words', () => {
     ): ContentSourcePostFollowUpCaptureModel => ({
       runId: 'r',
       pipelineId: 'p',
+      triggerType: 'schedule',
       at: '2026-11-12T08:12:00Z',
       status: 'completed',
       newPosts: 4,

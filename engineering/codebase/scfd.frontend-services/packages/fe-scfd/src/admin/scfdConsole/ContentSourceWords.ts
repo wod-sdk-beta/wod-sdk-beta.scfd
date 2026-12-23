@@ -597,7 +597,6 @@ export const OverviewWords = {
   /** The accessible name of the attention rows about the whole source, which carry no heading. */
   WholeContentSource: 'Whole source',
   Checking: 'Checking what needs you…',
-  SummaryUnavailable: 'This server does not report what needs you.',
   Activity: 'Activity',
   LoadingActivity: 'Loading activity…',
   FewerNewPosts: 'Fewer new posts',

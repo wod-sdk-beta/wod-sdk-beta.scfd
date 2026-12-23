@@ -39,8 +39,8 @@ export interface ContentSourcePostFollowUpCaptureModel {
   readonly pipelineId: string;
   /** The run's kind; present on a section's last run. */
   readonly type?: WorkType;
-  /** What queued the run; absent from a server that predates the field, which the console counts as manual. */
-  readonly triggerType?: RunTriggerType;
+  /** What queued the run. */
+  readonly triggerType: RunTriggerType;
   /** The run's finish time in UTC, or its queue time in UTC while unfinished. */
   readonly at: string;
   readonly status: RunStatus;
@@ -55,7 +55,8 @@ export interface ContentSourcePostFollowUpCaptureModel {
 /** Mirrors one section of a source that a pipeline follows. */
 export interface ContentSourceSectionOverviewModel {
   readonly pipelineId: string;
-  readonly name: string;
+  /** The pipeline's display name; absent where it was never named. */
+  readonly name?: string;
   readonly url?: string;
   /** The pipeline is not paused and has an enabled capture schedule. */
   readonly isCollecting: boolean;
@@ -116,16 +117,16 @@ export interface ContentSourceOverviewModel {
   readonly status: ContentSourceOverviewState;
   /** Whether this host loaded the source's package; false means nothing of the source runs here. */
   readonly isAvailable: boolean;
-  /** Source master gate; optional when connected to an older host. */
-  readonly contentSourceStatus?: ContentSourceStatus;
+  /** Source master gate. */
+  readonly contentSourceStatus: ContentSourceStatus;
   /** The newest capture run across the source's sections; omitted when none ran. */
   readonly lastPostFollowUpCapture?: ContentSourcePostFollowUpCaptureModel;
-  /** The newest of those runs that succeeded, completed or partial; omitted before the first or by an older host. */
+  /** The newest of those runs that succeeded, completed or partial; omitted before the first. */
   readonly lastSuccessfulPostFollowUpCapture?: ContentSourcePostFollowUpCaptureModel;
   /** The earliest next capture among enabled schedules of unpaused sections. */
   readonly nextPostFollowUpCaptureAt?: string;
   readonly postCount?: number;
-  /** The posts with a tags answer of any status, the unfiltered processed total; omitted by an older host. */
+  /** The posts with a tags answer of any status, the unfiltered processed total. */
   readonly processedCount?: number;
   /** New posts per UTC day over 14 days, oldest first; the last entry is today. */
   readonly newPostsDaily: readonly number[];

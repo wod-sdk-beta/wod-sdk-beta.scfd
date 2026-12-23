@@ -1,4 +1,4 @@
-import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
   type CatalogContentSourceModel,
@@ -37,7 +37,7 @@ import {
   AttentionSeverity,
   ContentSourceReadinessType,
 } from '../contracts';
-import { createSubjectsClient, type SubjectsClient } from './CreateSubjectsClient';
+import { createSubjectsClient, cursorPage, type SubjectsClient } from './CreateSubjectsClient';
 import {
   createRegistryClient,
   hasPipelineShape,
@@ -53,6 +53,7 @@ import {
   type RunAttemptModel,
   PipelineStageKind,
 } from '../contracts/PipelineStagesModel';
+import { createApiClientOf } from './CreateApiClientOf';
 
 /** The service's routes with ids filled in and encoded; fixed ones come from `RegistrationRouteConstants`. @internal */
 const ScfdRoute = {
@@ -89,9 +90,6 @@ const ScfdRoute = {
   subscriptionsEvents: (id: string) => `${RegistrationRouteConstants.subscriptions}/${encodeURIComponent(id)}/events`,
 } as const;
 
-/** The slashes at the end of a base url. @internal */
-const TrailingSlashes = /\/+$/;
-
 /** The most posts a source read asks for when the caller names no limit (posts). @internal */
 const DefaultContentSourcePostsLimit = 200;
 
@@ -103,13 +101,14 @@ export interface PipelineStagesClient {
     body: Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>,
     signal?: AbortSignal,
   ): Promise<Result<boolean, ApiFailure>>;
+  /** Lists a section's discoveries, the newest found first; a page's `next` reads the page after it. */
   discoveries(
     pipelineId: string,
-    offset: number,
+    cursor: string | undefined,
     limit: number,
     status?: DiscoveryStatus,
     signal?: AbortSignal,
-  ): Promise<Result<readonly PipelineDiscoveryModel[], ApiFailure>>;
+  ): Promise<Result<CursorPage<PipelineDiscoveryModel>, ApiFailure>>;
   run(runId: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   audit(
     runId: string,
@@ -122,18 +121,18 @@ export interface PipelineStagesClient {
 
 /** Exposes console operations under the same contract for an embedded or remote SCFD. */
 export interface ScfdClient extends RegistryClient {
-  readonly pipelineStages?: PipelineStagesClient;
-  /** Reads the subjects posts are about; absent on a client that predates the subject reads. */
-  readonly subjects?: SubjectsClient;
+  readonly pipelineStages: PipelineStagesClient;
+  /** Reads the subjects posts are about. */
+  readonly subjects: SubjectsClient;
   /** Reads private source bytes with the same credentials and session lifetime as other API calls. */
-  getContentSourceAsset?(
+  getContentSourceAsset(
     contentSourceId: string,
     assetId: string,
     signal?: AbortSignal,
     preset?: ContentSourceImagePreset,
   ): Promise<Result<Blob, ApiFailure>>;
-  getContentSourceImagePolicy?(signal?: AbortSignal): Promise<Result<ContentSourceImagePolicy, ApiFailure>>;
-  saveContentSourceImagePolicy?(
+  getContentSourceImagePolicy(signal?: AbortSignal): Promise<Result<ContentSourceImagePolicy, ApiFailure>>;
+  saveContentSourceImagePolicy(
     postPresets: readonly ContentSourceImagePreset[],
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceImagePolicy, ApiFailure>>;
@@ -153,13 +152,13 @@ export interface ScfdClient extends RegistryClient {
   cancelRun(id: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   listRuns(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
   /** Reads a source's runs, newest queued first, by keyset page; ISO 8601 bounds, `to` after `from`. */
-  listContentSourceRuns?(
+  listContentSourceRuns(
     contentSourceId: string,
     query: ContentSourceRunQuery,
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceRunPage, ApiFailure>>;
   /** Reads what a source's Overview shows: sections' stages, what needs the operator, and days of activity. */
-  getContentSourceSummary?(
+  getContentSourceSummary(
     contentSourceId: string,
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceSummaryModel, ApiFailure>>;
@@ -212,19 +211,19 @@ export interface ScfdClient extends RegistryClient {
   /** Reads a post's revisions, newest first; empty for a post older than revision tracking. */
   listPostRevisions(postId: string, signal?: AbortSignal): Promise<Result<readonly PostRevisionModel[], ApiFailure>>;
   /** Searches, filters and sorts a source's processed posts; page sizes are in `ContentSourceProcessedLimits`. */
-  queryContentSourceProcessed?(
+  queryContentSourceProcessed(
     contentSourceId: string,
     query: ContentSourceProcessedQuery,
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceProcessedPage, ApiFailure>>;
   /** Reads one processed post in full: tags, extraction with its quotes, and each AI pass. */
-  getContentSourceProcessedPost?(
+  getContentSourceProcessedPost(
     contentSourceId: string,
     postId: string,
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceProcessedPostDetailsModel, ApiFailure>>;
   /** Reads saved processing results of a post, optionally for one source. */
-  listPostProcessing?(
+  listPostProcessing(
     postId: string,
     signal?: AbortSignal,
     contentSourceId?: string,
@@ -518,16 +517,7 @@ function contentSourceSummary(value: unknown): Result<ContentSourceSummaryModel,
 
 /** Builds an authenticated, form-agnostic console client. Credentials stay only in the caller's memory. */
 export function createScfdClient(options: RegistryClientOptions = {}): ScfdClient {
-  const api = createApiClient({
-    baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
-    ...(options.apiKey !== undefined ? { defaultHeaders: { 'X-Api-Key': options.apiKey } } : {}),
-    ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
-    ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
-    ...(options.scope !== undefined ? { scope: options.scope } : {}),
-    ...(options.onUnauthorized !== undefined ? { onUnauthorized: options.onUnauthorized } : {}),
-    ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),
-    retry: false,
-  });
+  const api = createApiClientOf(options);
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
     ...createRegistryClient(options),
@@ -564,11 +554,11 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
               ? ResultExtensions.ok(value)
               : ResultExtensions.fail(ApiFailureFactory.create('protocol')),
         }),
-      discoveries: (id, offset, limit, status, signal) =>
+      discoveries: (id, cursor, limit, status, signal) =>
         api.get(ScfdRoute.pipelinesDiscoveries(id), {
-          query: { offset: String(offset), limit: String(limit), ...(status === undefined ? {} : { status }) },
+          query: { limit: String(limit), ...(cursor ? { cursor } : {}), ...(status === undefined ? {} : { status }) },
           ...signalOf(signal),
-          decode: list<PipelineDiscoveryModel>,
+          decode: cursorPage<PipelineDiscoveryModel>('id'),
         }),
       run: (id, signal) =>
         api.get(ScfdRoute.runsItem(id), {

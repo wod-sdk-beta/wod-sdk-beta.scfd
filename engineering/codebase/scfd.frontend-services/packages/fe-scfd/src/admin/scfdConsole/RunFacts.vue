@@ -26,7 +26,7 @@ const figures = computed(() =>
     {
       key: 'trigger',
       label: 'Trigger',
-      value: props.run.triggerType ? TriggerWords[props.run.triggerType] : undefined,
+      value: TriggerWords[props.run.triggerType],
     },
     { key: 'result', label: 'Result', value: runCounts(props.run) },
     { key: 'requests', label: 'Requests', value: props.compact ? undefined : String(props.run.requests) },

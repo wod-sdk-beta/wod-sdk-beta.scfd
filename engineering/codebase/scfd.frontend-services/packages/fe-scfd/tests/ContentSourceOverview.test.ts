@@ -38,6 +38,7 @@ function runOf(status: string, minutesAgo: number, reason?: RunReasonType): Cont
   return {
     runId: `run-${status}-${minutesAgo}`,
     pipelineId: 'concerts',
+    triggerType: 'schedule',
     at: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
     status: status as ContentSourcePostFollowUpCaptureModel['status'],
     ...(reason ? { reasonType: reason } : {}),
@@ -355,7 +356,7 @@ describe('reasons', () => {
 });
 
 describe('the summary read', () => {
-  it('offers a Retry on the activity grid when the read fails, and says when the server reports no summary', async () => {
+  it('offers a Retry on the activity grid when the read fails', async () => {
     const wrapper = await mountOverview({ contentSourceId: 'anons', sections: [], attention: [], days: [] });
     const failing = vi.fn(async () =>
       ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 500 }))),
@@ -368,11 +369,6 @@ describe('the summary read', () => {
     await activity().get('[data-activity-failed] button').trigger('click');
     await flushPromises();
     expect(failing).toHaveBeenCalledTimes(2);
-
-    (session.client as ShallowRef<unknown>).value = { pipelineStages: {} };
-    await flushPromises();
-    expect(activity().find('[data-activity-failed]').exists()).toBe(false);
-    expect(activity().get('[data-activity-unavailable]').text()).toBe('This server does not report what needs you.');
   });
 
   it('reads the summary again when a section’s last run changes', async () => {

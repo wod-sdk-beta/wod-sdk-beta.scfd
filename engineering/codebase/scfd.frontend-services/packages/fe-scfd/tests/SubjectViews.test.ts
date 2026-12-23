@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { SubjectPostModel, SubjectSummaryModel, SubjectTimelineModel } from '../src/contracts';
+import type { SubjectPostModel, SubjectSearchQuery, SubjectSummaryModel, SubjectTimelineModel } from '../src/contracts';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 import SubjectPanel from '../src/admin/scfdConsole/SubjectPanel.vue';
@@ -73,7 +73,9 @@ describe('subject words', () => {
 
 describe('subjects page', () => {
   function show() {
-    const search = vi.fn(async () => ResultExtensions.ok([week, flatSummary]));
+    const search = vi.fn(async ({ year }: SubjectSearchQuery) =>
+      ResultExtensions.ok([week, flatSummary].filter((found) => !year || found.years.some((row) => row.year === year))),
+    );
     const calendar = vi.fn(async () =>
       ResultExtensions.ok([
         {
@@ -138,17 +140,21 @@ describe('subjects page', () => {
     const [type, year] = wrapper.findAllComponents(ChoicePicker);
     year!.vm.$emit('update:modelValue', '2024');
     await flushPromises();
+    expect(search).toHaveBeenLastCalledWith({ year: 2024, limit: 100 }, expect.any(AbortSignal));
     expect(wrapper.findAll('[aria-label="Subjects"] > li').map((row) => row.find('a').text())).toEqual([
       '2-room flat, Chilonzor 9',
     ]);
     type!.vm.$emit('update:modelValue', 'event');
     await flushPromises();
-    expect(search).toHaveBeenLastCalledWith({ type: 'event', limit: 100 }, expect.any(AbortSignal));
+    expect(search).toHaveBeenLastCalledWith({ year: 2024, type: 'event', limit: 100 }, expect.any(AbortSignal));
 
     await wrapper.get('input').setValue('  visa ');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(search).toHaveBeenLastCalledWith({ q: 'visa', type: 'event', limit: 100 }, expect.any(AbortSignal));
+    expect(search).toHaveBeenLastCalledWith(
+      { q: 'visa', year: 2024, type: 'event', limit: 100 },
+      expect.any(AbortSignal),
+    );
     vi.useRealTimers();
   });
 

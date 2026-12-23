@@ -72,9 +72,7 @@ async function load() {
   const [result, list, processed] = await Promise.all([
     session.readPost(postId, controller.signal),
     session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
-    session.canReadProcessed.value
-      ? session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal)
-      : undefined,
+    session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal),
   ]);
   if (controller.signal.aborted) return;
   if (!result.ok) {

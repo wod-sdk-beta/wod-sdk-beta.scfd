@@ -9,23 +9,26 @@ screens a console composes.
   the calendar and the change feed.
 - **Admin** — the console's page panels; the service's own console composes them, and a central console or a
   product's admin page imports the same export.
-- **Console** — `ScfdConsoleProvider` opens one console session (the connection, the open workspace and its data)
-  and shares it with page panels in the operator's words — source, publisher, section, collection, subscriber: `HomePanel`;
-  `ContentSourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state filters,
-  `ContentPublishersDialog` behind its Publishers button); `ContentSourcePanel` (a source's header card over its Overview, Posts,
-  Processed, Runs and, for operators, Settings tabs; Posts shows what the source gave, Processed what the AI made of
-  it; a post opens on its own page, `PostPanel`, with its images, facts and revisions); `SubjectsPanel` and
-  `SubjectPanel` (the subjects posts are about, each with its years, runs and posts); `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
-  `ScfdConnectPanel` fills the host's frame and signed-out screen. Pass the same
-  `feedback` bus to the provider and the host's `FeedbackToastHost` to show command and refresh notices. The
-  `ConsoleNotices` panel serves hosts that use inline feedback. The
-  provider's optional `ScfdClient` works in every form. Without a client it offers an API-key connection held only
-  in memory, and makes no authenticated requests until the user connects. The host app owns routes and the frame; its
-  `navigation` option resolves each `ConsolePlace` a panel links to.
+- **Console** — `ScfdConsoleProvider` opens one console session (the connection, the open workspace and its data) and
+  shares it with page panels in the operator's words — source, publisher, section, collection, subscriber: `HomePanel`;
+  `ContentSourcesGallery` (publishers as tiles, then each publisher's sources as cards or rows, with search and state
+  filters, `ContentPublishersDialog` behind its Publishers button); `ContentSourcePanel` (a source's header card over
+  its Overview, Posts, Processed, Pipelines, Runs and, for operators, Settings tabs; Posts shows what the source gave,
+  Processed what the AI made of it; a post opens on its own page, `PostPanel`, with its images, facts and revisions);
+  `SubjectsPanel` and `SubjectPanel` (the subjects posts are about, each with its years, runs and posts);
+  `SubscribersPanel`; `AccessPanel`. A section is turned on from the adapter's own section list, never a typed URL.
+  `ScfdConnectPanel` fills the host's frame and signed-out screen. Pass the same `feedback` bus to the provider and the
+  host's `FeedbackToastHost` to show command and refresh notices. The `ConsoleNotices` panel serves hosts that use
+  inline feedback. The provider's optional `ScfdClient` works in every form. Without a client it offers an API-key
+  connection held only in memory, and makes no authenticated requests until the user connects. The host app owns routes
+  and the frame; its `navigation` option resolves each `ConsolePlace` a panel links to, and its `router` (a Vue Router)
+  keeps the page filters in the address; without it they are written to the window's address.
 - **Identity** — a host can supply a managed cookie client, sign-in path, granted permissions and account slot.
-  `RegistryClientOptions` forwards the frontend SDK's `scope`, `onUnauthorized` and `antiforgery` options to both
-  SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.
-  With `isOperator: false` the panels offer no run, stop, pause or pipeline edit, whatever scopes the session holds.
+  `RegistryClientOptions` forwards the frontend SDK's `scope`, `onUnauthorized` and `antiforgery` options to all
+  three SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.
+  The panels offer run, stop, pause and pipeline edits only to an operator: pass `isOperator: true` for one, whatever
+  scopes the session holds. Without the option only a key the console connected itself can be one, when the server
+  answers it the operator's catalog.
 
 ```bash
 pnpm add @wod-sdk-beta/fe-scfd @wod-sdk-beta/fe vue
@@ -45,7 +48,7 @@ The panels are styled with Tailwind utilities on the fe sdk theme; add the packa
 
 | Export        | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./contracts` | `TenantModel`, `ApiKeyModel`, `ContentSourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `ContentSourceOverviewModel`, `ContentPublisherModel`, `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `ContentSourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
+| `./contracts` | `TenantModel`, `ContentSourceModel`, `PipelineModel`, `ScheduleModel`, the Sources area's `ContentSourceOverviewModel`, `ContentPublisherModel`, `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `ContentSourceProcessedPostDetailsModel` and `PostRevisionModel`, the subject reads' `SubjectSummaryModel`, `SubjectTimelineModel`, `SubjectPostModel`, `SubjectCalendarEntryModel` and `SubjectEventModel`, the enum labels, `RegistrationRouteConstants`, `ScfdScopeConstants`, `ApiKeyConstants` |
 | `./kit`       | `createRegistryClient`, `createScfdClient`, `createSubjectsClient`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `./admin`     | `ScfdConsoleProvider`, `useScfdConsole` and the page panels it serves                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 

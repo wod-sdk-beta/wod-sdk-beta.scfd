@@ -4,6 +4,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -14,6 +15,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -268,29 +270,62 @@ public sealed class PipelineStages(
         return Result<bool>.Ok(changed > 0);
     }
 
-    /// <summary>Lists one bounded page of catalog discoveries in an authorized section.</summary>
-    public async Task<IReadOnlyList<PipelineDiscoveryModel>> DiscoveriesAsync(Guid pipelineId, string? state, int offset, int limit,
-        CancellationToken ct)
+    /// <summary>Lists one page of catalog discoveries in an authorized section, the newest found first.</summary>
+    /// <remarks>A page starts after a discovery's first sighting and id, which no later run changes.</remarks>
+    /// <param name="pipelineId">The section's pipeline.</param>
+    /// <param name="state">The detail status to keep, or null for every one.</param>
+    /// <param name="cursor">The previous page's <c>next</c>, or null for the first page.</param>
+    /// <param name="limit">The page size.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    /// <returns>The page, or a validation failure for a cursor this list did not issue.</returns>
+    public async Task<Result<CursorPage<PipelineDiscoveryModel>>> DiscoveriesAsync(Guid pipelineId, string? state, string? cursor,
+        int limit, CancellationToken ct)
     {
+        DateTimeOffset? seenBefore = null;
+        Guid? afterId = null;
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            if (!PageTokenMapper.TryDecode(cursor, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
+                || keys[0] is not DateTimeOffset firstSeen || keys[1] is not Guid id)
+                return Result<CursorPage<PipelineDiscoveryModel>>.Fail(
+                    AppErrorFactory.Validation("The cursor is malformed: pass the previous page's next value."));
+
+            (seenBefore, afterId) = (firstSeen.ToUniversalTime(), id);
+        }
+
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
             SELECT d.id,d.external_key,d.url,d.title,d.published_at,s.last_seen_at,s.catalog_url,d.detail_state,
-                d.next_detail_at,l.post_id,d.native_fields
+                d.next_detail_at,l.post_id,d.native_fields,d.first_seen_at
             FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
             LEFT JOIN scfd.post_links l ON l.id=d.link_id
             WHERE s.pipeline_id=@pipeline AND (@state::text IS NULL OR d.detail_state=@state)
-            ORDER BY s.last_seen_at DESC,s.discovery_id LIMIT @limit OFFSET @offset
-            """, ("pipeline", pipelineId), ("state", state), ("limit", limit), ("offset", offset));
+                AND (@seen::timestamptz IS NULL OR (d.first_seen_at,d.id)<(@seen::timestamptz,@after::uuid))
+            ORDER BY d.first_seen_at DESC,d.id DESC LIMIT @limit
+            """, ("pipeline", pipelineId), ("state", state), ("seen", seenBefore), ("after", afterId), ("limit", limit + 1));
         await using var reader = await command.ExecuteReaderAsync(ct);
         var rows = new List<PipelineDiscoveryModel>();
+        string next = cursor ?? "";
+        bool hasMore = false;
         while (await reader.ReadAsync(ct))
+        {
+            // One row past the page only tells that another page waits.
+            if (rows.Count == limit)
+            {
+                hasMore = true;
+                break;
+            }
+
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), String(reader, 3), Date(reader, 4),
                 reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6),
                 SnakeCaseEnum<DiscoveryStatus>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
+            next = PageTokenMapper.Encode([reader.GetFieldValue<DateTimeOffset>(11), rows[^1].Id]);
+        }
 
-        return rows;
+        return Result<CursorPage<PipelineDiscoveryModel>>.Ok(
+            new CursorPage<PipelineDiscoveryModel> { Data = rows, Next = next, HasMore = hasMore });
     }
 
     /// <summary>Lists the claims of an authorized run, with the operations inside each attempt.</summary>

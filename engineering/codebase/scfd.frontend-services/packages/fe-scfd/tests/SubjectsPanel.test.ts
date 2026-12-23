@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { SubjectCalendarEntryModel, SubjectSummaryModel } from '../src/contracts';
+import type { SubjectCalendarEntryModel, SubjectSearchQuery, SubjectSummaryModel } from '../src/contracts';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 
@@ -51,10 +51,15 @@ const entry: SubjectCalendarEntryModel = {
   },
 };
 
-async function show(found: readonly SubjectSummaryModel[]) {
+/** A panel over a search that filters by year before it cuts, as the server does. */
+async function show(pool: readonly SubjectSummaryModel[]) {
   session = {
     client: ref(null),
-    searchSubjects: vi.fn(async () => ResultExtensions.ok(found)),
+    searchSubjects: vi.fn(async ({ year, limit }: SubjectSearchQuery) =>
+      ResultExtensions.ok(
+        pool.filter((subject) => !year || subject.years.some((row) => row.year === year)).slice(0, limit),
+      ),
+    ),
     readSubjectCalendar: vi.fn(async () => ResultExtensions.ok([entry])),
   } as unknown as ScfdConsole;
   const wrapper = mount(SubjectsPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
@@ -65,30 +70,46 @@ async function show(found: readonly SubjectSummaryModel[]) {
 const countOf = (wrapper: Awaited<ReturnType<typeof show>>) => wrapper.get('[data-subjects-count]').text();
 
 describe('subjects list count', () => {
-  it('says how many subjects it found, and how many the year filter leaves', async () => {
-    const wrapper = await show([subjectOf('a', 2026), subjectOf('b', 2025)]);
+  const thisYear = new Date().getFullYear();
+  const yearPicker = (wrapper: Awaited<ReturnType<typeof show>>) => wrapper.findAllComponents(ChoicePicker)[1]!;
+
+  it('says how many subjects it found, asking the server for the year picked', async () => {
+    const wrapper = await show([subjectOf('a', thisYear), subjectOf('b', thisYear - 1)]);
     expect(countOf(wrapper)).toBe('2 subjects');
     expect(countOf(wrapper)).not.toContain('Narrow the search');
 
-    const [, year] = wrapper.findAllComponents(ChoicePicker);
-    year!.vm.$emit('update:modelValue', '2025');
+    yearPicker(wrapper).vm.$emit('update:modelValue', String(thisYear - 1));
     await flushPromises();
-    expect(countOf(wrapper)).toBe('1 of 2 subjects');
+    expect(session.searchSubjects).toHaveBeenLastCalledWith(
+      { year: thisYear - 1, limit: 100 },
+      expect.any(AbortSignal),
+    );
+    expect(countOf(wrapper)).toBe('1 subject');
   });
 
-  it('says the list is only the first 100 when the search returns its limit', async () => {
-    const wrapper = await show(Array.from({ length: 100 }, (_, index) => subjectOf(`e${index}`, 2026)));
+  it('finds the subjects of a year past the first 100', async () => {
+    const newest = Array.from({ length: 100 }, (_, index) => subjectOf(`e${index}`, thisYear));
+    const wrapper = await show([...newest, subjectOf('old', thisYear - 3)]);
     expect(countOf(wrapper)).toContain('100 subjects');
     expect(countOf(wrapper)).toContain('First 100 only. Narrow the search to see the rest.');
 
-    const [, year] = wrapper.findAllComponents(ChoicePicker);
-    year!.vm.$emit('update:modelValue', '2024');
+    yearPicker(wrapper).vm.$emit('update:modelValue', String(thisYear - 3));
     await flushPromises();
-    expect(countOf(wrapper)).toContain('0 of 100 subjects');
-    expect(countOf(wrapper)).toContain('Narrow the search');
-    // The year filter reads only these 100, so an empty list is never put as "none".
-    expect(wrapper.text()).not.toContain('No subject matches.');
-    expect(wrapper.text()).toContain('None of the first 100 subjects has a run in 2024.');
+    expect(countOf(wrapper)).toBe('1 subject');
+    expect(wrapper.get('[aria-label="Subjects"]').text()).toContain('Subject old');
+  });
+
+  it('offers the recent years and those of the listed subjects, and keeps them when one is picked', async () => {
+    const wrapper = await show([subjectOf('a', thisYear - 20), subjectOf('b', thisYear + 2)]);
+    const offered = () =>
+      (yearPicker(wrapper).props() as { choices: { value: string }[] }).choices.map((choice) => choice.value);
+    const recent = Array.from({ length: 10 }, (_, back) => String(thisYear + 1 - back));
+    expect(offered()).toEqual(['', String(thisYear + 2), ...recent, String(thisYear - 20)]);
+
+    yearPicker(wrapper).vm.$emit('update:modelValue', String(thisYear - 5));
+    await flushPromises();
+    expect(offered()).toEqual(['', ...recent]);
+    expect(wrapper.text()).toContain('No subject matches.');
   });
 
   it('shows no count when nothing was found', async () => {

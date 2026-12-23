@@ -6,22 +6,23 @@ Defer to `wod-ws/conventions/development/frontend/`.
 
 - Frontend root: `engineering/codebase/scfd.frontend-services/`; Node `24.11.0` from `.nvmrc`, `pnpm@10.33.2`.
 - `packages/fe-scfd` is `@wod-sdk-beta/fe-scfd`, published to npm: `./contracts` (the TypeScript mirror of the
-  registry contract), `./kit` (`createRegistryClient`) and `./admin` (the console's provider and page panels). It peers `@wod-sdk-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
+  registry contract), `./kit` (`createRegistryClient`, `createScfdClient`, `createSubjectsClient`) and `./admin` (the
+  console's provider and page panels). It peers `@wod-sdk-beta/fe` at `>=0.0.n <0.1.0`, `n` the pinned
   version; `check:package` enforces it and fails when one of the three exports is missing.
-- `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its
-  Overview, Posts, Processed, Pipelines, Runs and Settings tabs; Pipelines; Subjects and one subject; Subscribers;
-  Access) inside the fe sdk `AppFrame`. Posts shows the original post. The post page (`/sources/{id}/posts/{postId}`)
-  sets the photos and a listing's fact panels (property, building and finish, one per feature group) in a main column
-  beside a 22rem side column (offer, place, capture, revisions); its header links the processed post when one exists,
-  and processing answers live only there. Processed uses the same media proportions and
-  shows the model's fields and AI brand mark. Event dates and stated event languages sit in the extraction summary. The AI brand mark
-  (`@wod-sdk-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
-  latency, tokens and prompt version.
-  The processed post page (`/sources/{id}/processed/{postId}`) puts the original title and the post's dates above the
-  page, as the post page does, then centers the full photo and shows tags, extraction evidence and AI passes; the tags
-  and links sit in a side column. The tab labels carry no count (`ContentSourcePanel`) and a pill first in the filter row
-  reads the match count (`12 of 88`) only while a search or filter narrows; hosted pages join as consumers forward to them. On screen it says source, publisher, section, collection and
-  subscriber, never host lane, tenant or scope names; a stage's pipeline goes by its initials (`PPC`,
+- `apps/web` is `@scfd/web`, private: the console, one route per page (Home; Sources and a source with its Overview,
+  Posts, Processed, Pipelines, Runs and Settings tabs; Available sources; Pipelines, one pipeline and its stages;
+  Subjects and one subject; Subscribers; Access; Media) inside the fe sdk `AppFrame`. Posts shows the original post. The
+  post page (`/sources/{id}/posts/{postId}`) sets the photos and a listing's fact panels (property, building and finish,
+  one per feature group) in a main column beside a 22rem side column (offer, place, capture, revisions); its header
+  links the processed post when one exists, and processing answers live only there. Processed uses the same media
+  proportions and shows the model's fields and AI brand mark. Event dates and stated event languages sit in the
+  extraction summary. The AI brand mark (`@wod-sdk-beta/fe/domain/aiBrands`) has a tooltip with the model, cost,
+  latency, tokens and prompt version. The processed post page (`/sources/{id}/processed/{postId}`) puts the original
+  title and the post's dates above the page, as the post page does, then centers the full photo and shows tags,
+  extraction evidence and AI passes; the tags and links sit in a side column. The tab labels carry no count
+  (`ContentSourcePanel`) and a pill first in the filter row reads the match count (`12 of 88`) only while a search or
+  filter narrows; hosted pages join as consumers forward to them. On screen it says source, publisher, section,
+  collection and subscriber, never host lane, tenant or scope names; a stage's pipeline goes by its initials (`PPC`,
   `PFC`, `PCP`) in compact places and by its full name in headings and sentences (`product/glossary.md` § Stages). It
   takes `fe-scfd` by `workspace:*`, through its `exports` only — the way a product would; the package never imports
   `apps/`.
@@ -33,7 +34,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   toneless day draws empty). A day opens Runs at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
 - Routes live in `src/bootstrap/router/Routes.ts` on the fe sdk router (`createAppRouter`, `lazyPage`); a new hosted
-  page is one route there, its path a constant in `fe-scfd/contracts`, its props decoded from the route.
+  page is one route there, its path written in that file, its props decoded from the route.
 - The kit is form-agnostic: it calls the consumer's origin (Form 1) or the service's (`baseUrl`), never both, with the
   SCFD API key in `X-Api-Key` when one is given.
 - Management screens live in `fe-scfd/src/admin/`, exported as `./admin`, each taking an optional client; the console page composes them, and a central console or a product's admin page imports the same export.
@@ -67,8 +68,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
   the original title available as the card link's accessible name and on the detail page. Flag conflicting
   floor values for review and keep the captured values in the detailed record.
-- Use distinct icon and time pills for the external publication and first collection. Add the stated move-in day
-  when it is known for an apartment rental. Keep the publication, collection and availability dates independent.
+- Use distinct icon and time pills for the external publication and first collection, and keep the two dates
+  independent. No server response carries a move-in day, so no card shows one.
 - The columns follow the content width: 1 on phones, 2 on tablets, 2-3 at 1024, 3-4 at 1280, 4-5 at 1440, 5 at 1920.
 
 ## Trail and publisher names
@@ -103,11 +104,11 @@ Defer to `wod-ws/conventions/development/frontend/`.
   publisher or an unknown one; the source leads with its type glyph and carries the type's label, or its name where
   `contentSourceCrumbOf` says so. A post and a subject are named by the title their page sets (`pageTitle`), `Post` or
   `Subject` until it is read. The phone's short trail reuses these crumbs.
-- `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, the earlier ones trimming first and keeping
-  their glyph; otherwise the page's one plain title. A source's page or tab shows its publisher (when it has one) and the
-  source, each with its glyph, never the page root or a tab; a post shows the source, linked, then the post's title; any
-  other page its own name, plain; no trail is empty. A plain crumb named by its initials hands over its full words as
-  the plain title.
+- `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, an earlier one keeping its words up to 40% of
+  the bar and the current page taking the rest and trimming; otherwise the page's one plain title. A source's page or
+  tab shows its publisher (when it has one) and the source, each with its glyph, never the page root or a tab; a post
+  shows the source, linked, then the post's title; any other page its own name, plain; no trail is empty. A plain crumb
+  named by its initials hands over its full words as the plain title.
 - `AppLayout` sits on the fe sdk `AppFrame`: the logo and version above the sidebar, the sidebar toggle, the trail, the
   Cards | Rows switch on the galleries (Sources, Available, a source's Posts), the workspace switch and the account
   menu. The sidebar collapses to an icon rail, remembered under `scfd.sidebar-collapsed`. On a phone the frame hides the
@@ -168,7 +169,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
   group, then the `N of M` summary that clears them. The search and the pill are kept in the address (`q`, `filter`).
 - `isActiveRun` and `activeRun` (`ConsoleFormat`) are the one place that says which runs still go on: queued, running and
   paused. A paused run waits for the provider and can be stopped like the others.
-- `PipelineDiscoveries` lists a section's previewed posts a page at a time, filtered by state. From `md` up it is a
+- `PipelineDiscoveries` lists a section's previewed posts a page at a time, filtered by state, the newest found first.
+  Previous and Next move by the server's cursor, so a run that writes between two pages repeats and skips no row; a
+  filter or section change starts at the first page. From `md` up it is a
   table; below it the SDK `Table` stacks each row into a labelled card. A row names its post (`Untitled post` when the
   preview carried no title) with its stated publication, the catalog page it was seen on, when it was last seen (the
   exact time, its age on hover) and its state as a toned pill; a pending post also says when its next capture is due.
@@ -246,7 +249,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   one line per figure; a click opens the Runs tab on that day. On a touch screen a tap shows the card, held open, and
   its Open button opens the day the same way. The grid scrolls sideways inside the card on a narrow screen and opens on
   the newest week; the key under it reads its fills from the SDK grid's own table. Without a summary it says why: still
-  loading, a server that does not report one, or a failed read with a Retry that asks the Overview to read again.
+  loading, or a failed read with a Retry that asks the Overview to read again.
 - `ContentSourceActivityCells` makes a cell of every day of the window, oldest first: a day the summary omits is empty and
   named by its date alone, so every day reads the same way; a summary day outside the window or with a malformed date is
   left out. A cell's card is the date as the heading, then one line per figure (`ActivityCell`), and its label reads
@@ -395,9 +398,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   `after:-inset-1`.
 - It lays itself out by its own width (`@container/source`), so a split pane narrows it as a phone does. Below 34rem the
   identity sits top-left with the trend under it and the last collection and the run control stack in a right column,
-  equal in width, at least 148px (120px below 20rem, where a control's words trim to one line with the full words in their `title`). From 34rem
-  everything sits on one row -- identity, the trend 32px after it, free space, the two still stacked at the
-  end; from 48rem they sit side by side.
+  equal in width, at least 148px (120px below 20rem, where a control's words trim to one line with the full words in
+  their `title`). Below 24rem, a phone, the identity takes the whole first row, so the name is not cut beside them, and
+  the trend and the controls share the second. From 34rem everything sits on one row -- identity, the trend 32px after
+  it, free space, the two still stacked at the end; from 48rem they sit side by side.
 - Its inset is even on all four sides: 16px, 12px below 20rem and 24px from 30rem, except from 34rem up -- the one-row
   band (tablets) and the desktop strip -- which keeps 24px left and right but 16px top and bottom.
 - The trend is the last 7 days of new posts as bars (tap or hover reads a day) with the 7-day total over "last 7 days"
@@ -438,9 +442,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   § Console panels). Search and the state filters narrow both the tiles and the sections; a narrowed page keeps only the
   publishers with a match. Sources of no publisher come last, under `Other`; a page with a single named publisher
   keeps its heading above the sources.
-- Its filter bar is one strip on desktop, wrapping below it: the search, the `Active only` pill and the state pills,
-  each a pill group in its own track (the state pills scroll sideways when the strip is short; the Active only track
-  keeps its full width), then Publishers and the filter summary -- `12 of 40 sources`, the icon-only refresh, and
+- Its filter bar wraps at every width: the search, the `Active only` pill and the state pills, each a pill group in its
+  own track -- a group the line has no room for moves to the next one whole, and only a group wider than a line scrolls
+  sideways -- then Publishers and the filter summary -- `12 of 40 sources`, the icon-only refresh, and
   clear, which empties the search, the state and `Active only`. The summary gives its compact actions separate 36 × 44px
   touch targets.
 - `ContentSourceIcon` is never a tab stop: its glyph is read-only, a 13px target a finger cannot hit, often inside a link.
@@ -529,9 +533,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   as a removable tag beside the summary; removing it, or clearing, drops it from the address.
 - Runs pages load through `useLoadMore`; a run that starts or changes state in the console's session refreshes the head,
   and new runs wait behind the `N new` pill while the reader is away from the top.
-- Touch on Runs: the table is a dense list (`data-touch-change="dense"`). In the card layout, below 46rem, a run's link,
-  section and finding sit 4px apart, too close for 44px each: every hit area grows by half the gap only, so neighbours
-  never overlap, and each keeps a 24px reach (WCAG 2.5.8 by spacing). The table's 48px rows leave room for the full
+- Touch on Runs: the table is a dense list (`data-touch-change="dense"`). In the card layout, below 46rem, a run's link
+  is 44px high in itself, so opening a run does not depend on a finger finding the time pill. It, the section and the
+  finding sit 4px apart: every hit area grows by half the gap only, so neighbours never overlap, and each keeps at least
+  a 24px reach (WCAG 2.5.8 by spacing). The table's 48px rows leave room for the full
   44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px but never grow
   taller (`--coarse-hit-gap-y: 0`), so they take nothing from the link above.
 - `ContentSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
@@ -574,9 +579,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   owned keys wins (a shared link, a reload, Back); otherwise the page's state -- a source's remembered browsing -- is
   written to it. A value the page does not know reads as not set. A choice is written at once, replacing the entry so
   the back button does not step through each click; the address changing (back, a link) is read back. Each side acts
-  only when the other differs, so a write never reads itself back. With the host's Vue Router it goes through the
-  router, without one through `history.replaceState` and `popstate`. Leaving the page removes the owned keys, so a
-  sibling tab does not inherit them.
+  only when the other differs, so a write never reads itself back. With a router in the host's `navigation.router` it
+  goes through that router, without one through `history.replaceState` and `popstate`. Leaving the page removes the
+  owned keys, so a sibling tab does not inherit them.
 - `UseContentSourceImages` resolves only private source-asset paths through the authenticated client; public images keep
   their URLs. Its object URLs belong to the view and are revoked when its images, client or lifetime changes.
 - `UseScrollEdges` tracks whether a horizontally scrolling element has more to scroll to on its left and right, for
@@ -636,8 +641,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   the refresh that shows it.
   `quiet` sends no success or failure notice, so the caller shows the outcome inline; a `success` function words the
   notice from the answer and sends none when it returns nothing.
-- A write ends within 60 seconds. One with no answer by then may have landed: the console says its result is unknown,
-  even for a `quiet` caller, which hears `onUnanswered` rather than `onFailure`, and the pool is read back.
+- A write ends within 60 seconds. One with no answer by then, or whose connection dropped or gateway gave up (502,
+  504), may have landed: the console says its result is unknown, even for a `quiet` caller, which hears `onUnanswered`
+  rather than `onFailure`, and the pool is read back. A stage card also reads its stages again after such a Run now.
 - Stage settings and stage runs write through `writeStage`, so `pending` lasts until the pool read them back: Settings
   writes a pipeline's schedules back whole. While no pipelines read has landed since, no schedule is written back.
 - `setCatalogContentSourceTurnedOn` turns a catalog entry on or off for the instance: a `new` entry is set up first, so a
@@ -690,8 +696,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `SubjectsPanel` lists the subjects the open workspace's posts are about -- one event across its editions, one listing
   across its ads -- found by name, type and year, each with the years it ran and its predicted next run. Its calendar
   view lists the next twelve months' occurrences by month, predicted ones marked. The search, type, year and view are
-  kept in the address. The search returns the newest 100 subjects and the year narrows only those, so an empty year in a
-  full list says that instead of "no match".
+  kept in the address. The server filters by all of them and returns the newest 100, so the panel filters nothing of its
+  own; a full list says so and asks for a narrower search. The year picker offers next year and the nine before it, plus
+  every year of the listed subjects, since the server lists no years of the pool.
 - `SubjectPanel` shows one subject: its name above the page, then on a wide page the years it ran in a main column,
   newest first -- the occurrences that year with their dates, status and place, and the posts about that year from every
   source with their roles, each linking to its post page -- beside a 22rem side column with its cadence, predicted next
@@ -735,13 +742,14 @@ them away and drops the demo client and its data.
   stored next time stands in for a scheduler that has not caught up; it comes due at that time, else rolled forward from
   its newest run by its interval.
 - `DemoDetailsKinds` (`capture`, `postFollowUpCapture`) mirrors the service's
-  `ContentSourceCollectionSelection.DetailsKinds`: only those runs cover a source's posts, so a source's last collection
+  `ContentSourceCollectionSelection.DetailsTypes`: only those runs cover a source's posts, so a source's last collection
   is the newest of them. Discovery pages through the listing without the details, and processing works on stored posts.
 - `backlog` is the found links waiting for a details capture, per section, as the Post FollowUp Capture stage counts
   them: queued (`pending`) and `failed` apart; a section with no backlog has none waiting. The summary's backlog item
   counts the queued and the failed items together, as the service does.
-- `needsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or
-  item limit. A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is attention.
+- `isAttentionNeeded` mirrors `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than its page
+  or item limit. A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is
+  attention.
 - Runs answer `GET api/content-sources/{id}/runs`: newest queued first, the id breaking a tie; filtered by pipeline,
   attention and a finished-time range `[from, to)` that drops the active runs; with the source's counts per pipeline over
   the whole history. The page token is base64url of the run's queue time and id, as the service's keyset tokens are.

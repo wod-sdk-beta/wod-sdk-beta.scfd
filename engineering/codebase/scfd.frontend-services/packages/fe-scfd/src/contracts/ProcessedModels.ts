@@ -134,8 +134,6 @@ export interface ProcessedListingSummary {
   readonly buildingFloors?: number;
   readonly district?: string;
   readonly city?: string;
-  /** The stated move-in day for an apartment rental, as a calendar date. */
-  readonly availableFrom?: string;
 }
 
 /** Mirrors `ProcessedExtractionModel`: a post's extraction answer about the same content as its tags. */
@@ -159,8 +157,8 @@ export interface ContentSourceProcessedPostModel {
   readonly url?: string;
   readonly revision: number;
   readonly firstSeenAt: string;
-  /** The post's `PostType`, such as `event` or `news`; omitted by an older host. */
-  readonly type?: PostType;
+  /** The post's `PostType`, such as `event` or `news`. */
+  readonly type: PostType;
   /** The post's rolled-up existence state, such as `live`. */
   readonly status: PostStatus;
   /** When the post went gone at its source; omitted while it is live. */

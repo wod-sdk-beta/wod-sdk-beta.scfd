@@ -33,7 +33,7 @@ public sealed class SubjectReadTests
         var (third, _) = await host.EventAsync("tfw-2026", Event(Tfw, "Tashkent Fashion Week 2026", [Run("2026-10-19", "2026-10-24")]));
         var subjectId = created.SubjectId!.Value;
 
-        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", SubjectType.Event, "style-fashion")).ValueOrThrow()
+        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", null, SubjectType.Event, "style-fashion")).ValueOrThrow()
             .Should().ContainSingle().Which;
 
         hit.Id.Should().Be(subjectId);

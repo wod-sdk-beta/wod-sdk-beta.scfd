@@ -11,7 +11,7 @@ import {
   publisherElementId,
   useScfdConsole,
 } from '@wod-sdk-beta/fe-scfd/admin';
-import { type PipelineStageKind, WorkType } from '@wod-sdk-beta/fe-scfd/contracts';
+import { type PipelineStageKind, ScfdScopeConstants, WorkType } from '@wod-sdk-beta/fe-scfd/contracts';
 import { RouteName } from '../../application/navigation/RouteName';
 import ConsoleIcon from './ConsoleIcon.vue';
 import { ConsoleSections, destinationOf, isPipelineRoute, isContentSourceRoute } from './ConsoleDestinations';
@@ -66,7 +66,7 @@ const trail = computed(() => {
     source,
     publisher: { key: publisher?.id ?? OtherPublisherKey, name: publisher?.name ?? 'Other' },
     pipeline:
-      pipelineId && session.can('pipelines:read')
+      pipelineId && session.can(ScfdScopeConstants.pipelinesRead)
         ? {
             id: pipelineId,
             // A stage's pipeline goes by its initials here; the tooltip and the link's name keep the full words.

@@ -4,7 +4,6 @@ import type { BuildYearRole, PropertyType } from './WireVocabularies';
 /** Housing fields shipped with a source's post list. */
 export interface ContentSourceListingSummary {
   readonly propertyType?: PropertyType;
-  readonly space?: ListingSpaceSummary;
   readonly rooms?: number;
   readonly totalAreaM2?: number;
   readonly floor?: number;
@@ -14,18 +13,19 @@ export interface ContentSourceListingSummary {
   readonly transactionType?: ListingTransactionType;
   readonly periodType?: ListingPeriodType;
   readonly price?: ListingMoney;
-  /** The stated move-in day for an apartment rental, as a calendar date. */
-  readonly availableFrom?: string;
 }
 
 /** Represents the listing facts a card draws: the wire summary, or the wider text of a processed answer. */
 export type ListingCardSummary = Omit<
   ContentSourceListingSummary,
-  'propertyType' | 'transactionType' | 'periodType'
+  'propertyType' | 'transactionType' | 'periodType' | 'price'
 > & {
   readonly propertyType?: string;
   readonly transactionType?: string;
   readonly periodType?: string;
+  readonly space?: ListingSpaceSummary;
+  /** A processed answer's price also names its basis, such as `per-square-meter`. */
+  readonly price?: ListingMoney & { readonly basisType?: string };
 };
 
 /** Advertised use, physical level and commercial subtype of the offered space. */
@@ -35,14 +35,13 @@ export interface ListingSpaceSummary {
   readonly commercialType?: string;
 }
 
-/** Decimal amounts use the source's stated currency and price basis. */
+/** Decimal amounts use the source's stated currency. */
 export interface ListingMoney {
   readonly amount?: number;
   readonly min?: number;
   readonly max?: number;
   readonly currency?: string;
   readonly raw?: string;
-  readonly basis?: string;
 }
 
 /** The versioned housing extra of a resolved post. */

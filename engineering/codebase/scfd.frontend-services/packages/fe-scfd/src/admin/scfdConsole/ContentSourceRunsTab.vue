@@ -49,7 +49,16 @@ import {
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
 
 import { contentSourceStateLabel } from './ContentSourcePresentation';
-import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './ContentSourceWords';
+import {
+  ageOf,
+  dateTimeOf,
+  outcomeWords,
+  runProblem,
+  statusWords,
+  tookWords,
+  utcDayOf,
+  whenOf,
+} from './ContentSourceWords';
 import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { timed } from './ConsoleRead';
@@ -118,7 +127,7 @@ const isFiltered = computed(() => filter.value !== RunsFilter.All || dayRange.va
 
 const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
   source: cursorPaging(async ({ cursor, limit, signal }) => {
-    const result = await session.client.value!.listContentSourceRuns!(
+    const result = await session.client.value!.listContentSourceRuns(
       props.source.contentSourceId,
       { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
       timed(signal),
@@ -132,7 +141,7 @@ const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
   key: (run) => run.id,
   list: table,
   query: () => [props.source.contentSourceId, filter.value, dayRange.value?.from ?? ''],
-  isEnabled: () => Boolean(session.client.value?.listContentSourceRuns),
+  isEnabled: () => session.client.value !== null,
   pageSizes: { minimum: ContentSourceRunLimits.default, maximum: ContentSourceRunLimits.max },
   estimatedRowHeight: 48,
   isSameItem: (current, next) =>
@@ -199,9 +208,17 @@ const filterModel = computed({
   get: () => [filter.value] as readonly string[],
   set: (values: readonly string[]) => (filter.value = values[0] ?? RunsFilter.All),
 });
+/** The pause the server reports for the source: until when and why while it lasts, else only that it is paused. */
+function pauseParts(): RunCountPart[] {
+  const { pausedUntil, pauseReasonType } = props.source.health;
+  if (!pausedUntil || !(Date.parse(pausedUntil) > Date.now())) return [{ text: 'paused' }];
+  const until = { text: `paused until ${whenOf(pausedUntil)}` };
+  return pauseReasonType ? [until, { text: outcomeWords(pauseReasonType).toLowerCase() }] : [until];
+}
 /** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
-  // A run an unavailable source left behind neither waits for its turn nor reads.
+  // A run an unavailable source left behind neither waits for its turn or the provider, nor reads.
+  if (!props.source.isAvailable && run.status === RunStatus.Paused) return pauseParts();
   if (!props.source.isAvailable && (run.status === RunStatus.Queued || run.status === RunStatus.Running))
     return [{ text: contentSourceStateLabel(props.source).toLowerCase() }];
   if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
@@ -357,7 +374,7 @@ const countingRuns = computed(
                   <Tooltip :content="when" :open-delay="200">
                     <ConsoleLink
                       :to="{ kind: PlaceKind.Source, id: props.source.contentSourceId, run: run.id }"
-                      class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline"
+                      class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline @max-[46rem]:min-h-11 @max-[46rem]:items-center"
                       :class="denseHitArea"
                       v-bind="{ 'aria-label': `Open ${runKindWords(run.type)} run audit` }"
                     >

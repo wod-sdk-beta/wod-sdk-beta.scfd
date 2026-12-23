@@ -10,12 +10,13 @@ public interface ISubjectsBroker
 {
     /// <summary>Finds subjects by name or alias; without a query, lists the newest subjects the filters keep.</summary>
     /// <param name="query">The name to search for, 1 to 300 characters; null or blank lists by filters only.</param>
+    /// <param name="year">The year to keep, by <see cref="SubjectSummaryModel.Years"/>; every year when null.</param>
     /// <param name="subjectType">The subject type to keep, one of <see cref="SubjectType"/>; both when null.</param>
     /// <param name="domain">The taxonomy key to match, such as <c>style-fashion</c>; its descendants match too.</param>
     /// <param name="limit">The most subjects, 1 to <see cref="SubjectRouteConstants.MaxSearchLimit"/>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The subjects, best match first, else newest first.</returns>
-    Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, SubjectType? subjectType = null, string? domain = null,
+    Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a subject with its occurrences by year; a merged-away id reads as its target.</summary>

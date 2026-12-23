@@ -704,6 +704,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
   return {
     search(params: URLSearchParams): SubjectSummaryModel[] {
       const q = params.get('q')?.trim().toLowerCase();
+      const year = params.get('year');
       const type = params.get('type');
       const domain = params.get('domain');
       return subjects
@@ -715,7 +716,8 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
           if (!q) return [summary(subject)];
           const hit = [subject.name, ...subject.aliases].some((name) => name.toLowerCase().includes(q));
           return hit ? [summary(subject, 0.82)] : [];
-        });
+        })
+        .filter((hit) => !year || hit.years.some((row) => String(row.year) === year));
     },
     get(subjectId: string): SubjectTimelineModel | undefined {
       const subject = subjects.find((row) => row.id === subjectId);

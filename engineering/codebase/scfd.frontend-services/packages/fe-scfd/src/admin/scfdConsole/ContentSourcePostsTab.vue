@@ -45,7 +45,7 @@ import { ListingCategoryWord } from './ListingWords';
 import OpenOriginalButton from './OpenOriginalButton.vue';
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
-import { postGalleryMinColumnWidth } from './PostGalleryStyles';
+import { postGalleryMinColumnWidth, imagelessCardPillClass } from './PostGalleryStyles';
 
 import PostPills from './PostPills.vue';
 import { kindGlyphOf, Glyph } from './PostGlyphs';
@@ -173,6 +173,11 @@ const failedImages = reactive(new Set<string>());
 function imagesOf(post: ContentSourcePostModel) {
   const urls = post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [];
   return urls.map((url) => imageSrcOf(url)).filter((src): src is string => !!src);
+}
+
+/** Whether a card has a picture to lie on: one of its images has not failed. */
+function hasPicture(post: ContentSourcePostModel) {
+  return imagesOf(post).some((src) => !failedImages.has(src));
 }
 function placeOf(post: ContentSourcePostModel) {
   return {
@@ -354,7 +359,12 @@ function sectionOf(post: ContentSourcePostModel) {
             v-bind="loader.itemAttrs(index)"
             class="min-w-0"
           >
-            <MediaCard class="group/post-card" :is-dimmed="post.status === PostStatus.Gone" panel-height="100%">
+            <MediaCard
+              class="group/post-card"
+              :class="hasPicture(post) ? undefined : imagelessCardPillClass"
+              :is-dimmed="post.status === PostStatus.Gone"
+              panel-height="100%"
+            >
               <CardLink as-child>
                 <ConsoleLink
                   :to="placeOf(post)"
@@ -383,7 +393,6 @@ function sectionOf(post: ContentSourcePostModel) {
                 :collected-at="post.firstSeenAt"
                 :last-updated-at="post.lastUpdatedAt"
                 :removed-at="post.goneAt"
-                :listing="post.listing"
                 :variant="InertPillVariant.Frost"
               />
               <template v-if="hasTopPills(post)" #topStart>

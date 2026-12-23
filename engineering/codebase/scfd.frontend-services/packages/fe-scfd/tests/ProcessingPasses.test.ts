@@ -1,4 +1,3 @@
-import { computed } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
@@ -86,7 +85,6 @@ const processor: PostProcessingModel = {
 
 function show(passes: readonly ProcessedPassModel[], processors?: readonly PostProcessingModel[]) {
   session = {
-    canReadPostProcessing: computed(() => !!processors),
     readPostProcessing: vi.fn(async () => ResultExtensions.ok(processors ?? [])),
   } as unknown as ScfdConsole;
   const wrapper = mount(ProcessingPasses, {

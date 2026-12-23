@@ -8,7 +8,7 @@ import AccessPanel from '../src/admin/scfdConsole/AccessPanel.vue';
 const session = {
   tenants: ref([]),
   can: () => true,
-  isOperator: ref(true),
+  canOperate: ref(true),
 } as unknown as ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
 

@@ -24,6 +24,8 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
     id,
     pipelineId: 'fashion',
     type: 'postPreviewCapture',
+    triggerType: 'schedule',
+    isAttentionNeeded: status === 'failed',
     status,
     queuedAtUtc: '2026-11-28T10:00:00Z',
     finishedAtUtc: '2026-11-28T10:05:00Z',
@@ -53,6 +55,7 @@ const troubled: ContentSourceOverviewModel = {
   lastPostFollowUpCapture: {
     runId: 'run-failed',
     pipelineId: 'fashion',
+    triggerType: 'schedule',
     at: '2026-11-28T10:05:00Z',
     status: 'failed',
     newPosts: 0,

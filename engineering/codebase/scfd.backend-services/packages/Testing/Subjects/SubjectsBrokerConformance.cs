@@ -51,7 +51,7 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var hits = Value(await Subjects.SearchAsync("Visa Fashion Week")).Where(found => found.Id == context.Visa).ToList();
+        var hits = Value(await Subjects.SearchAsync("Visa Fashion Week", year: null)).Where(found => found.Id == context.Visa).ToList();
 
         var hit = hits.Should().ContainSingle().Which;
         hit.Id.Should().Be(context.Visa);
@@ -65,16 +65,43 @@ public abstract class SubjectsBrokerConformance
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
         (hit.Occurrences, hit.Posts, hit.ContentSources).Should().Be((3L, 5L, 2L));
 
-        Value(await Subjects.SearchAsync("visa fashion week", domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
+        Value(await Subjects.SearchAsync("visa fashion week", year: null, domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
-        Value(await Subjects.SearchAsync("Visa Fashion Week", domain: "hobbies-interests")).Should().BeEmpty();
-        Value(await Subjects.SearchAsync("Visa Fashion Week", SubjectType.Listing)).Should().BeEmpty();
+        Value(await Subjects.SearchAsync("Visa Fashion Week", year: null, domain: "hobbies-interests")).Should().BeEmpty();
+        Value(await Subjects.SearchAsync("Visa Fashion Week", year: null, SubjectType.Listing)).Should().BeEmpty();
 
-        var listed = Value(await Subjects.SearchAsync(null, domain: "hobbies-interests")).Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
+        var listed = Value(await Subjects.SearchAsync(null, year: null, domain: "hobbies-interests")).Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
 
         listed.Id.Should().Be(context.Fair);
         listed.Score.Should().BeNull();
         listed.Years.Select(year => year.Year).Should().Equal(2025);
+    }
+
+    /// <summary>A year keeps the subjects with an occurrence or a post in it, however few the limit takes.</summary>
+    [Fact]
+    public async Task Search_ShouldKeepTheSubjectsOfAYear_BeforeTheLimitCuts()
+    {
+        var context = await ContextAsync();
+        // Older than every other subject and the only one of 2019, so a limit cut before the year filter loses it.
+        var old = new SubjectSeed
+        {
+            Name = $"Silk Road Expo {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow().AddDays(-30),
+            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2019, 6, 1), OccurrenceStatus.Held, null)],
+        };
+        await SeedAsync(old);
+
+        async Task<IReadOnlyList<Guid>> OfYear(int year, string? domain) =>
+            [.. Value(await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).Select(found => found.Id)];
+
+        // 2022 holds a post and no occurrence, 2026 the predicted run only.
+        (await OfYear(2022, "style-fashion")).Should().Contain(context.Visa);
+        (await OfYear(2026, "style-fashion")).Should().Contain(context.Visa);
+        (await OfYear(2021, "style-fashion")).Should().NotContain(context.Visa);
+        (await OfYear(2025, "hobbies-interests")).Should().Contain(context.Fair);
+        (await OfYear(2022, "hobbies-interests")).Should().NotContain(context.Fair);
+        Value(await Subjects.SearchAsync(null, 2019, limit: 1)).Select(found => found.Id).Should().Equal(old.Id);
+        Error(await Subjects.SearchAsync(null, SubjectQueryRules.MinYear - 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync(null, SubjectQueryRules.MaxYear + 1)).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>A subject reads with its occurrences by year: dates, status, place and the predicted run.</summary>
@@ -218,10 +245,10 @@ public abstract class SubjectsBrokerConformance
     {
         _ = await ContextAsync();
 
-        Error(await Subjects.SearchAsync("Visa", limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync("Visa", (SubjectType)99)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync("Visa", domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1))).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", year: null, limit: 0)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", year: null, (SubjectType)99)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync("Visa", year: null, domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
+        Error(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1), year: null)).Type.Should().Be(AppErrorType.Validation);
     }
 
     private async Task<Context> ContextAsync()

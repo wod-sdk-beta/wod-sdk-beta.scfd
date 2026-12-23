@@ -67,7 +67,6 @@ function stageUpdated() {
           {{ mode ? processNotes[mode] : 'Model processing status is unavailable.' }}
         </p>
         <ConsoleLink
-          v-if="session.canReadProcessed.value"
           :to="{ kind: PlaceKind.Source, id: source.contentSourceId, tab: ContentSourceTab.Processed }"
           class="text-sm text-primary underline-offset-2 hover:underline"
         >

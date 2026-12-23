@@ -47,12 +47,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, SubjectType? subjectType = null, string? domain = null,
+    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
         int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Search(text, subjectType, key, limit) is { } invalid)
+        if (SubjectQueryRules.Search(text, year, subjectType, key, limit) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         var hits = Snapshot()
@@ -60,15 +60,23 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             .Select(subject => (Subject: subject, Score: Score(text, subject)))
             .Where(hit => hit.Score is null or >= MinScore)
             .OrderByDescending(hit => hit.Score ?? -1).ThenByDescending(hit => hit.Subject.SeenAtUtc).ThenBy(hit => hit.Subject.Id.ToString("N"), StringComparer.Ordinal)
-            .Take(limit).ToList();
+            .ToList();
         var summaries = new List<SubjectSummaryModel>();
         foreach (var (subject, score) in hits)
         {
+            if (summaries.Count == limit)
+                break;
+
             var bound = await PostsAsync(subject, cancellationToken);
+            var years = Years(subject, bound);
+
+            if (year is { } wanted && years.All(summary => summary.Year != wanted))
+                continue;
+
             summaries.Add(new SubjectSummaryModel
             {
                 Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
-                PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, Score = score, Years = Years(subject, bound),
+                PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, Score = score, Years = years,
                 Predicted = subject.Occurrences.Where(occurrence => occurrence.IsPredicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
                 Occurrences = subject.Occurrences.Count(occurrence => !occurrence.IsPredicted), Posts = bound.Count,
                 ContentSources = bound.SelectMany(post => post.ContentSources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,

@@ -42,6 +42,13 @@ const runOf = (pipelineId: string, fields: Partial<RunModel>): RunModel =>
     pages: 1,
     requests: 1,
     bytes: 0,
+    // The server's `RunAttention` rule, whose answer every run carries.
+    isAttentionNeeded:
+      fields.status === 'failed' ||
+      fields.status === 'interrupted' ||
+      (fields.status === 'partial' &&
+        fields.completionReasonType !== RunReasonType.PageLimit &&
+        fields.completionReasonType !== RunReasonType.ItemLimit),
     ...fields,
   }) as RunModel;
 

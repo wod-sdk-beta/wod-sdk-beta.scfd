@@ -13,18 +13,18 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource) : ISubjectsBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, SubjectType? subjectType = null,
+    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null,
         string? domain = null, int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Search(text, subjectType, key, limit) is { } invalid)
+        if (SubjectQueryRules.Search(text, year, subjectType, key, limit) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         string nameKey = text is null ? "" : SubjectNames.Key(text);
-        var hits = await PostgresSubjectReadRepository.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, type, key, limit,
+        var hits = await PostgresSubjectReadRepository.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, year, type, key, limit,
             cancellationToken);
         var ids = hits.Select(hit => hit.Id).ToArray();
         var years = await PostgresSubjectReadRepository.YearsAsync(connection, ids, cancellationToken);

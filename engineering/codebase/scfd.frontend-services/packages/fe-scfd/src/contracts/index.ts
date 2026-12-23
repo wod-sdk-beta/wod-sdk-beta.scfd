@@ -3,7 +3,7 @@ export * from './EngineModels';
 export * from './WireVocabularies';
 export type * from './ListingModels';
 export type { PostProcessingModel } from './PostProcessingModel';
-export type { ApiKeyModel, TenantModel } from './TenantModel';
+export type { TenantModel } from './TenantModel';
 export type { ContentSourceModel } from './ContentSourceModel';
 export type { ContentSourceCapabilitiesModel } from './ContentSourceCapabilitiesModel';
 export { ContentSourceReadinessType, ContentSourceScopeSchemaId } from './ContentSourceCapabilitiesModel';
@@ -35,7 +35,7 @@ export type {
   PipelineUpdate,
 } from './PipelineModel';
 export { RegistrationRouteConstants } from './RegistrationRouteConstants';
-export { ApiKeyConstants, ScfdScopeConstants } from './ScfdScopeConstants';
+export { ApiKeyConstants, ScfdScopeConstants, type ScfdScope } from './ScfdScopeConstants';
 export {
   DiscoveryWalkType,
   PipelineStageKind,
@@ -43,7 +43,6 @@ export {
   type PipelineStageModel,
   type PipelineDiscoveryModel,
   DiscoveryStatus,
-  OperationResultStatus,
   type RunAttemptModel,
   type RunOperationModel,
 } from './PipelineStagesModel';

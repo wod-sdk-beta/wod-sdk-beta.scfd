@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import type { PipelineModel, PipelineUpdate } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type ContentSourceProfileSchema } from './ContentSourceProfileSchema';
@@ -16,7 +17,9 @@ const url = ref('');
 const values = ref<Record<string, number | string>>({});
 const profileUrl = computed(() => props.schema.fixedUrl ?? url.value.trim());
 const createLabel = computed(() => (props.schema.fixedUrl ? 'Create pipeline' : 'Add profile'));
-const disabled = computed(() => session.pending.value || !session.canOperate.value || !session.can('pipelines:manage'));
+const disabled = computed(
+  () => session.pending.value || !session.canOperate.value || !session.can(ScfdScopeConstants.pipelinesManage),
+);
 const valid = computed(() => {
   if (!props.pipeline) {
     try {

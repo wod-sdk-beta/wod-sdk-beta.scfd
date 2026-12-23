@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import type { ContentSourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -19,13 +20,9 @@ const session = useScfdConsole();
 const headingId = useId();
 const { rows, toggle } = useContentSourceSectionRows(() => props.source.contentSourceId);
 
-const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
+const canManage = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.pipelinesManage));
 const canCapture = computed(() => session.canCapture(props.source.contentSourceId));
-const pauseReason = computed(() =>
-  contentSourcePauseReason(
-    props.source.contentSourceStatus ?? session.contentSourceOf(props.source.contentSourceId)?.status,
-  ),
-);
+const pauseReason = computed(() => contentSourcePauseReason(props.source.contentSourceStatus));
 const metadata = computed(() => session.capabilities.value[props.source.contentSourceId]);
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
 /** A tile reads as collected from its pipeline, so without the pipelines no tile can be shown or switched. */

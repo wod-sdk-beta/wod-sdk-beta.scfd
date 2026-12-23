@@ -25,7 +25,6 @@ function show() {
     capabilities: shallowRef({}),
     client: shallowRef(undefined),
     focusedPipelineId: shallowRef(''),
-    canReadProcessed: shallowRef(true),
     canOperate: shallowRef(false),
     pending: shallowRef(false),
     can: () => false,

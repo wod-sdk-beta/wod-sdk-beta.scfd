@@ -21,6 +21,23 @@ const stage: PipelineStageModel = {
 };
 
 describe('stage settings', () => {
+  it('fits a 320px phone: the title stops before the close button and no picker widens its column', async () => {
+    session = { client: shallowRef(null), canOperate: ref(true) } as unknown as ScfdConsole;
+    const wrapper = mount(PipelineStageSettings, {
+      props: { pipelineId: 'pipeline-1', stage },
+      attachTo: document.body,
+    });
+    wrappers.push(wrapper);
+    await wrapper.get('button[aria-label="Schedule for Post Preview Capture"]').trigger('click');
+    const dialog = await vi.waitFor(() => new DOMWrapper(document.body).get('[role="dialog"]'));
+
+    expect(dialog.get('h2').classes()).toContain('pr-8');
+    const walk = dialog.get('button[aria-label="Walk"]').element;
+    for (let box = walk.parentElement!; box.tagName !== 'DIV' || !box.querySelector('form'); box = box.parentElement!) {
+      if (box.classList.contains('grid')) expect(box.classList).toContain('grid-cols-1');
+    }
+  });
+
   it("shows the server's own reason when a save is refused", async () => {
     const failure = ApiFailureFactory.create(
       'http',

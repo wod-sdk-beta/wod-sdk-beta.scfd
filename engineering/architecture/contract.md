@@ -600,7 +600,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 | Member | Returns | Failures |
 |---|---|---|
-| `SearchAsync(query?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources | `Validation` query over 300, type, domain key, limit outside 1–100 |
+| `SearchAsync(query?, year?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources. A `year` keeps the subjects with an occurrence (predicted too) or a post in it, before the limit cuts | `Validation` query over 300, year outside 1900–2200, type, domain key, limit outside 1–100 |
 | `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precision, certainty, `isPredicted`, status, `place`) and posts | `NotFound` subject |
 | `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, updates, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, a window over 366 days, type, domain |
@@ -613,7 +613,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
   `occurrence.predicted`, `occurrence.removed`. Its cursor follows the pull rules: `(transaction, row id)` below the
   snapshot horizon, opaque; an older cursor replays, an empty page returns the cursor given.
 - Subscription delivery does not read the feed; per-subscription routing of subject events is a later selector field.
-- Routes: `GET api/subjects?q&type&domain&limit`, `GET api/subjects/{id}`,
+- Routes: `GET api/subjects?q&year&type&domain&limit`, `GET api/subjects/{id}`,
   `GET api/subjects/{id}/posts?year&role&limit&cursor`, `GET api/subjects/calendar?from&to&domain&type`,
   `GET api/subjects/events?cursor&limit&type&domain` (`SubjectRouteConstants`); `{ data }` envelope.
 
@@ -746,7 +746,7 @@ the standard `data` envelope.
 |---|---|---|
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
 | `PUT /api/pipelines/{id}/stages` | operator holding `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
-| `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
+| `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `status` (`pending`, `captured`, `failed`, `gone`), `cursor` and `limit` (default 50, maximum 200). Returns `{data, next, hasMore}` of `PipelineDiscoveryModel`, the newest found first. The opaque cursor is the last row's first sighting and id, so a run that sees rows again or finds more neither repeats nor skips one: pass `next` back while `hasMore`. A malformed cursor answers 400 |
 | `GET /api/content-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `ContentSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
 | `POST /api/content-sources/{id}/posts/query` | `posts:read` | `ContentSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `ContentSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |

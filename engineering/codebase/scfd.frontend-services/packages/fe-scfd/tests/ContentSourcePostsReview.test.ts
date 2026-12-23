@@ -26,11 +26,13 @@ const source = (id = 'source-1', runId = 'run-1'): ContentSourceOverviewModel =>
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'healthy',
+  contentSourceStatus: 'active',
   sections: [],
   newPostsDaily: [],
   lastPostFollowUpCapture: {
     runId,
     pipelineId: 'pipeline-1',
+    triggerType: 'schedule',
     status: 'completed',
     at: '2026-11-17T00:00:00Z',
     newPosts: 1,
@@ -560,7 +562,6 @@ describe('post list review refinements', () => {
   it('labels listings real estate, without their place or offer, and shows dated facts while keeping the title as the link name', async () => {
     const firstSeenAt = '2026-11-20T10:00:00Z';
     const postedAt = '2026-11-19';
-    const availableFrom = '2026-12-01';
     const rent = post('flat', {
       type: 'listing',
       title: 'A two-room apartment',
@@ -570,14 +571,13 @@ describe('post list review refinements', () => {
         propertyType: 'apartment',
         transactionType: 'rent',
         rooms: 2,
-        availableFrom,
         district: 'Chilonzor tumani',
         city: 'Toshkent shahri',
       },
     });
     const sale = post('sale', {
       type: 'listing',
-      listing: { propertyType: 'apartment', transactionType: 'sale', availableFrom },
+      listing: { propertyType: 'apartment', transactionType: 'sale' },
     });
     const unstated = post('unstated', { type: 'listing', listing: { rooms: 1 } });
     query().mockResolvedValue(ok(page([rent, sale, unstated])));
@@ -588,7 +588,7 @@ describe('post list review refinements', () => {
     wrappers.push(wrapper);
     await flushPromises();
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
-    const [rental, forSale] = cards;
+    const [rental] = cards;
     const link = rental!.get('a[data-post-link]');
     expect(link.text()).toBe('');
     expect(link.attributes('aria-label')).toBe(rent.title);
@@ -603,9 +603,7 @@ describe('post list review refinements', () => {
     expect(rental!.findAll('[data-post-age] time').map((time) => time.attributes('datetime'))).toEqual([
       postedAt,
       firstSeenAt,
-      availableFrom,
     ]);
-    expect(forSale!.find('[data-post-age="available"]').exists()).toBe(false);
   });
 
   it('labels a listing row real estate in the row’s tone, without its place or offer', async () => {

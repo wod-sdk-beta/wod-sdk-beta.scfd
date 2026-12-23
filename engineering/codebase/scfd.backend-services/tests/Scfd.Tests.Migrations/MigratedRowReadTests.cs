@@ -225,7 +225,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var timeline = (await subjects.GetAsync(subjectId)).ValueOrThrow();
         timeline.Years.SelectMany(year => year.Occurrences).ToDictionary(item => item.Label, item => item.IsPredicted).Should()
             .BeEquivalentTo(new Dictionary<string, bool> { ["first"] = false, ["next"] = true });
-        (await subjects.SearchAsync("Tashkent Fashion Week", SubjectType.Event)).ValueOrThrow().Select(item => item.Id).Should().Equal(subjectId);
+        (await subjects.SearchAsync("Tashkent Fashion Week", null, SubjectType.Event)).ValueOrThrow().Select(item => item.Id).Should().Equal(subjectId);
         (await subjects.ListPostsAsync(subjectId)).ValueOrThrow().Data.Should().ContainSingle();
         var changes = (await subjects.PullEventsAsync()).ValueOrThrow().Data;
         changes.Single(item => item.Type == SubjectEventType.OccurrenceConfirmed).Occurrence!.IsPredicted.Should().BeFalse();

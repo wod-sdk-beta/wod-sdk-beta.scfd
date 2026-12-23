@@ -12,6 +12,7 @@ import {
   WorkType,
 } from '../../contracts';
 
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -48,7 +49,7 @@ const AllStages = 'all';
 
 const props = defineProps<{ pipelineId: string; stage?: PipelineStageKind; runId?: string; tab?: PipelineTab }>();
 const session = useScfdConsole();
-const canRead = computed(() => session.can('pipelines:read'));
+const canRead = computed(() => session.can(ScfdScopeConstants.pipelinesRead));
 const pipeline = computed(() => (canRead.value ? session.pipelineOf(props.pipelineId) : undefined));
 const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.contentSourceId) : undefined));
 const unavailableReason = computed(() => contentSourceUnavailableReason(source.value));
@@ -92,7 +93,7 @@ const tabs = computed(() => (isInstagram.value ? allTabs.filter(({ id }) => id !
 const canPause = computed(
   () =>
     session.canOperate.value &&
-    session.can('pipelines:manage') &&
+    session.can(ScfdScopeConstants.pipelinesManage) &&
     (pipeline.value?.status === PipelineStatus.Active ||
       pipeline.value?.pauseReasonType === PipelinePauseReasonType.Operator),
 );

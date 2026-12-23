@@ -1,14 +1,7 @@
-import {
-  ApiFailureFactory,
-  createApiClient,
-  type ApiFailure,
-  type ApiClientOptions,
-} from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, type ApiFailure, type ApiClientOptions } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
-import { ApiKeyConstants, RegistrationRouteConstants, type PipelineModel, type ContentSourceModel } from '../contracts';
-
-/** The slashes at the end of a base url. @internal */
-const TrailingSlashes = /\/+$/;
+import { RegistrationRouteConstants, type PipelineModel, type ContentSourceModel } from '../contracts';
+import { createApiClientOf } from './CreateApiClientOf';
 
 /** Configures where the registry is reached and with which key. */
 export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 'onUnauthorized' | 'antiforgery'> {
@@ -58,15 +51,7 @@ export function hasPipelineShape(item: Record<string, unknown>): boolean {
 
 /** Creates a client for the registry at `baseUrl` (same origin by default). */
 export function createRegistryClient(options: RegistryClientOptions = {}): RegistryClient {
-  const client = createApiClient({
-    baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
-    ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
-    ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
-    ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
-    ...(options.scope !== undefined ? { scope: options.scope } : {}),
-    ...(options.onUnauthorized !== undefined ? { onUnauthorized: options.onUnauthorized } : {}),
-    ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),
-  });
+  const client = createApiClientOf(options);
 
   return {
     listContentSources(signal) {

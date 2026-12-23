@@ -1,8 +1,9 @@
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { colorModeScript } from '@wod-sdk-beta/fe/foundation/primitives';
 import { getTheme, themeToCss } from '@wod-sdk-beta/fe/foundation/themes';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 import { ThemeStorageKey } from './src/bootstrap/theme';
 
@@ -46,7 +47,9 @@ function themeScript(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const https = !['http', 'demo'].includes(mode) && process.env.VITE_HTTPS !== 'false';
+  // This app's env files and the shell, which wins.
+  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
+  const https = !['http', 'demo'].includes(mode) && env.VITE_HTTPS !== 'false';
 
   return {
     base: '/',
@@ -80,7 +83,7 @@ export default defineConfig(({ command, mode }) => {
       https: https ? {} : undefined,
       proxy: {
         '/api': {
-          target: process.env.VITE_API_TARGET ?? 'https://localhost:8400',
+          target: env.VITE_API_TARGET ?? 'https://localhost:8400',
           changeOrigin: false,
           secure: false,
         },

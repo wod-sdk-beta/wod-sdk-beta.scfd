@@ -19,6 +19,7 @@ const run: RunModel = {
   type: 'postFollowUpCapture',
   triggerType: 'schedule',
   status: 'completed',
+  isAttentionNeeded: false,
   queuedAtUtc: '2026-11-10T08:10:00Z',
   startedAtUtc: '2026-11-10T08:12:00Z',
   finishedAtUtc: '2026-11-10T08:14:05Z',

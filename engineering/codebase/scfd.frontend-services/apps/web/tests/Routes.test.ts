@@ -75,21 +75,6 @@ describe('console routes', () => {
     );
   });
 
-  it.each(['/runs', '/posts', '/subscriptions', '/hosts'])('sends the removed page %s to Sources', async (path) => {
-    const router = createWebRouter(RouterHistoryMode.Memory);
-    await router.push(path);
-    expect(router.currentRoute.value.name).toBe('sources');
-    expect(router.currentRoute.value.path).toBe('/sources');
-  });
-
-  it('sends the old Activity address of a source to its Runs tab, keeping the day', async () => {
-    const router = createWebRouter(RouterHistoryMode.Memory);
-    await router.push(`${Afisha}/activity?day=2026-11-27`);
-    expect(router.currentRoute.value.name).toBe('source-runs');
-    expect(router.currentRoute.value.path).toBe(`${Afisha}/runs`);
-    expect(router.currentRoute.value.query['day']).toBe('2026-11-27');
-  });
-
   it("names a subject's crumb after the subject once its page has read it", async () => {
     const { wrapper } = await renderAt(`/subjects/${FashionWeek}`);
     await vi.waitFor(() => expect(wrapper.get('[data-app-frame-bar]').text()).toContain('Tashkent Fashion Week'));

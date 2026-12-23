@@ -22,6 +22,7 @@ const source: ContentSourceOverviewModel = {
   name: 'Bakery site',
   key: 'bakery_example',
   platformInstanceType: 'other',
+  contentSourceStatus: 'active',
   url: 'https://bakery.example/',
   readMethod: 'page',
   status: 'healthy',

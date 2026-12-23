@@ -4,6 +4,7 @@ import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { type CatalogContentSourceModel, CatalogContentSourceState, PlatformInstanceType } from '../../contracts';
 
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableContentSourceWords';
@@ -24,7 +25,7 @@ const session = useScfdConsole();
 const { pending } = session;
 const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);
-const canTurnOn = computed(() => session.canOperate.value && session.can('sources:manage'));
+const canTurnOn = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.contentSourcesManage));
 const platformInstanceType = computed(() => props.entry.hosts[0]?.platformInstanceType ?? PlatformInstanceType.Other);
 const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? props.entry.type);
 const isOff = computed(() => props.entry.status === CatalogContentSourceState.Off);

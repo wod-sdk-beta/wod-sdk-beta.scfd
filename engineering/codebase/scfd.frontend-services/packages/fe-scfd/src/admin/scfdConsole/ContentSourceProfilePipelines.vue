@@ -9,6 +9,7 @@ import {
   PipelineStatus,
   ContentSourceStatus,
 } from '../../contracts';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './ConsoleFormat';
@@ -41,14 +42,11 @@ const pipelines = computed(() =>
       (!props.pipelineId || pipeline.id === props.pipelineId),
   ),
 );
-const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
-const canRun = computed(() => session.can('pipelines:run'));
+const canManage = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.pipelinesManage));
+const canRun = computed(() => session.can(ScfdScopeConstants.pipelinesRun));
 const canCapture = computed(() => session.canCapture(props.source.contentSourceId));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
 const loading = computed(() => !capabilityError.value && !session.capabilities.value[props.source.contentSourceId]);
-const contentSourceState = computed(
-  () => props.source.contentSourceStatus ?? session.contentSourceOf(props.source.contentSourceId)?.status,
-);
 /** An unavailable source has no profile schema to offer, yet keeps its saved profiles, switches and history. */
 const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 
@@ -58,7 +56,7 @@ function canCaptureProfile(pipeline: PipelineModel) {
     !unavailableReason.value &&
     canRun.value &&
     canCapture.value &&
-    contentSourceState.value === ContentSourceStatus.Active &&
+    props.source.contentSourceStatus === ContentSourceStatus.Active &&
     pipeline.status === PipelineStatus.Active &&
     pipeline.contentSourceId === props.source.contentSourceId &&
     !!pipeline.scope.url &&

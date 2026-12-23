@@ -75,6 +75,7 @@ const runway: ContentSourceProcessedPostModel = {
   title: 'Показ мод The Fashion Show Line 2026',
   url: 'https://www.afisha.uz/ru/fashion/1',
   revision: 2,
+  type: 'event',
   firstSeenAt: new Date().toISOString(),
   status: 'live',
   language: 'ru',
@@ -136,6 +137,7 @@ const essay: ContentSourceProcessedPostModel = {
   postId: 'essay',
   title: 'A guide to the season’s fabrics',
   revision: 1,
+  type: 'other',
   firstSeenAt: new Date().toISOString(),
   status: 'live',
   tags: {
@@ -153,6 +155,7 @@ const showroom: ContentSourceProcessedPostModel = {
   postId: 'showroom',
   title: 'Autumn collections at a showroom',
   revision: 1,
+  type: 'other',
   firstSeenAt: new Date().toISOString(),
   status: 'live',
   language: 'uz',
@@ -189,6 +192,7 @@ const mystery: ContentSourceProcessedPostModel = {
   postId: 'mystery',
   title: 'A note',
   revision: 1,
+  type: 'other',
   firstSeenAt: new Date().toISOString(),
   status: 'gone',
   tags: {
@@ -207,6 +211,7 @@ const flat: ContentSourceProcessedPostModel = {
   title: '2 xonali kvartira ijaraga',
   url: 'https://olx.example/flat',
   revision: 1,
+  type: 'listing',
   firstSeenAt: new Date().toISOString(),
   status: 'live',
   tags: {
@@ -230,7 +235,6 @@ const flat: ContentSourceProcessedPostModel = {
       areaM2: 54,
       floor: 3,
       buildingFloors: 9,
-      availableFrom: '2026-12-01',
       district: 'Chilonzor',
       city: 'Tashkent',
     },
@@ -806,6 +810,16 @@ describe('processed card', () => {
     expect(failing.find('header img').exists()).toBe(false);
   });
 
+  it('darkens the tint under the white pills of a card with no picture, and only there', async () => {
+    const shade = ['[--tint-shade:rgb(0_0_0/0.6)]', '[--tint-wash:rgb(255_255_255/0.1)]'];
+    expect(card(essay).get('header').classes()).toEqual(expect.arrayContaining(shade));
+
+    const pictured = card(runway);
+    expect(pictured.get('header').classes()).not.toEqual(expect.arrayContaining([shade[0]]));
+    await pictured.get('header img').trigger('error');
+    expect(pictured.get('header').classes()).toEqual(expect.arrayContaining(shade));
+  });
+
   it('shows a post removed from its source', () => {
     const gone = card(mystery);
     expect(gone.get('[data-post-removed]').text()).toBe('removed');
@@ -878,6 +892,13 @@ describe('processed card', () => {
     expect(document.body.textContent).toMatch(/answered .+ ago/);
   });
 
+  it('names a rate per square meter on a listing card, never as a total', () => {
+    const answer = flat.extraction!.listing!;
+    const listing = { ...answer, price: { ...answer.price!, amount: 10, basisType: 'per-square-meter' } };
+    const rate = card({ ...flat, extraction: { ...flat.extraction!, listing } });
+    expect(rate.get('[data-listing-price]').attributes('title')).toBe('10 USD / m² / month');
+  });
+
   it('keeps event roles in the summary and shows listing facts on the cover', () => {
     const event = card(runway).get('[aria-label="Event extraction"] p');
     expect(event.get('span').text()).toBe('announcement');
@@ -888,7 +909,6 @@ describe('processed card', () => {
     const facts = listing.get('header [data-listing-preview]');
     expect(facts.get('[data-listing-price]').attributes('title')).toBe('500 USD / month');
     expect(facts.text()).toContain('Floor 3 of 9');
-    expect(listing.get('[data-post-age="available"] time').attributes('datetime')).toBe('2026-12-01');
     const failed = card(showroom).get('[aria-label="Event extraction"] p');
     expect(failed.get(`[data-variant="${InertPillVariant.Warning}"]`).text()).toBe('failed');
     expect(failed.text()).toContain('answerInvalid');
@@ -908,11 +928,7 @@ describe('processed card', () => {
     const facts = header.get('[data-listing-preview]').findAll('[data-variant]:not(svg)');
     expect(facts.map((pill) => pill.attributes('title'))).toContain('500 USD / month');
     const metadata = header.get('[data-post-metadata]').findAll('[data-variant]:not(svg)');
-    expect(metadata.map((pill) => pill.attributes('data-post-age') ?? pill.text())).toEqual([
-      'collected',
-      'available',
-      'removed',
-    ]);
+    expect(metadata.map((pill) => pill.attributes('data-post-age') ?? pill.text())).toEqual(['collected', 'removed']);
     for (const pill of [...facts, ...metadata]) expect(pill.attributes('data-variant')).toBe(InertPillVariant.Frost);
   });
 

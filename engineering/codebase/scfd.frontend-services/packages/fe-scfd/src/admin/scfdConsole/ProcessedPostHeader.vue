@@ -20,7 +20,7 @@ import OpenOriginalButton from './OpenOriginalButton.vue';
 import PhotoGallery from './PhotoGallery.vue';
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
-import { postCardAspectClass } from './PostGalleryStyles';
+import { postCardAspectClass, imagelessCardPillClass } from './PostGalleryStyles';
 import PostLanguagePill from './PostLanguagePill.vue';
 import ProviderMark from './ProviderMark.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
@@ -99,6 +99,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
           ? 'bg-muted'
           : 'bg-card'
         : 'bg-gradient-to-br from-primary-soft to-muted',
+      props.to && !image ? imagelessCardPillClass : undefined,
     ]"
   >
     <ul
@@ -184,7 +185,6 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
           :posted-at="props.post.postedAt"
           :collected-at="props.post.firstSeenAt"
           :removed-at="props.post.goneAt"
-          :listing="props.listing"
           :variant="panelVariant"
         />
         <InertPill

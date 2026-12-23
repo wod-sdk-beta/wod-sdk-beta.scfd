@@ -21,6 +21,7 @@ const source: ContentSourceOverviewModel = {
   name: 'Afisha',
   key: 'afisha_uz',
   platformInstanceType: 'other',
+  contentSourceStatus: 'active',
   url: 'https://afisha.uz/',
   readMethod: 'page',
   status: 'healthy',
@@ -81,6 +82,16 @@ function tooltipOf(wrapper: VueWrapper, element: Element) {
     .find((tooltip) => tooltip.findAll('[data-post-date]').some((found) => found.element === element))
     ?.props('content');
 }
+
+describe('posts cards', () => {
+  it('darkens the tint under the white pills of a card with no picture, and only there', async () => {
+    const wrapper = await mountTab('cards', [post('bare'), post('shown', { imageUrl: 'https://afisha.uz/a.jpg' })]);
+    const cards = wrapper.findAll('.group\\/post-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.classes()).toContain('[--tint-shade:rgb(0_0_0/0.6)]');
+    expect(cards[1]!.classes()).not.toContain('[--tint-shade:rgb(0_0_0/0.6)]');
+  });
+});
 
 describe('posts rows', () => {
   it('shows the posted and the collected age in the dates cell, each with its exact time on hover', async () => {

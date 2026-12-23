@@ -1,4 +1,4 @@
-import { computed, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
@@ -12,7 +12,6 @@ type PostSession = Pick<
   ScfdConsole,
   | 'overviewOf'
   | 'capabilities'
-  | 'canReadProcessed'
   | 'readPost'
   | 'queryContentSourcePosts'
   | 'readContentSourceProcessedPost'
@@ -55,7 +54,6 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
   session = {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
-    canReadProcessed: computed(() => true),
     pageTitle: shallowRef<string>(),
     readPost: async () => ResultExtensions.ok(details),
     queryContentSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
@@ -154,7 +152,7 @@ function storedListingOf(value: unknown, listOf: (...entries: unknown[]) => unkn
       {
         transactionType: value,
         periodType: value,
-        price: { amount: 400, currency: value, raw: value, basis: value },
+        price: { amount: 400, currency: value, raw: value },
         previousPrice: { amount: 500, currency: value },
       },
     ],

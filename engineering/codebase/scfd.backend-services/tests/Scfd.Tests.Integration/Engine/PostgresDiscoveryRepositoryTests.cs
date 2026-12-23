@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines.Enums;
@@ -94,10 +96,48 @@ public sealed class PostgresDiscoveryRepositoryTests
         host.Fetcher.Calls.Count(url => url == Detail).Should().Be(PostgresDiscoveryRepository.DetailAttemptLimit);
         using var scope = host.Services.CreateScope();
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        (await stages.DiscoveriesAsync(registration.PipelineId, "failed", 0, 10, CancellationToken.None))
+        EngineHost.Data(await stages.DiscoveriesAsync(registration.PipelineId, "failed", null, 10, CancellationToken.None)).Data
             .Should().ContainSingle(row => row.Id == id && row.Status == DiscoveryStatus.Failed,
                 "the console still lists a parked discovery");
-        (await stages.DiscoveriesAsync(registration.PipelineId, null, 0, 10, CancellationToken.None)).Should().ContainSingle();
+        EngineHost.Data(await stages.DiscoveriesAsync(registration.PipelineId, null, null, 10, CancellationToken.None)).Data
+            .Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Discoveries_ShouldReturnEveryRowOnce_WhileARunSeesRowsAgainAndFindsMore()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        var listed = Enumerable.Range(1, 5).Select(Listing).ToArray();
+        // One catalog page's rows share their first sighting, so only the id orders them.
+        PublishCatalog(host, "2026-10-25T09:00:00Z", listed);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        using var scope = host.Services.CreateScope();
+        var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(string? cursor, int limit) =>
+            EngineHost.Data(await stages.DiscoveriesAsync(registration.PipelineId, null, cursor, limit, CancellationToken.None));
+        var first = await PageAsync(null, 2);
+
+        // The next run lists only the rows not read yet, and one new one.
+        var unread = await host.ScalarAsync<string[]>("SELECT array_agg(url) FROM scfd.discoveries WHERE id<>ALL(@read)",
+            ("read", first.Data.Select(row => row.Id).ToArray()));
+        PublishCatalog(host, "2026-10-26T09:00:00Z", [.. unread, Listing(6)]);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+
+        var read = first.Data.ToList();
+        for (var page = first; page.HasMore;)
+        {
+            page = await PageAsync(page.Next, 2);
+            read.AddRange(page.Data);
+        }
+
+        read.Select(row => row.Url).Should().BeEquivalentTo(listed, "every row there when paging started appears once");
+        var whole = await PageAsync(null, 6);
+        whole.Data[0].Url.Should().Be(Listing(6), "the newest found comes first");
+        whole.HasMore.Should().BeFalse();
+        (await PageAsync(whole.Next, 6)).Data.Should().BeEmpty();
+        (await stages.DiscoveriesAsync(registration.PipelineId, null, "not-a-cursor", 2, CancellationToken.None))
+            .Should().BeOfType<Result<CursorPage<PipelineDiscoveryModel>>.Failure>();
     }
 
     [Fact]
@@ -190,8 +230,13 @@ public sealed class PostgresDiscoveryRepositoryTests
         memberships.Should().BeEquivalentTo(new[] { wholeContentSource.Id, section.Id });
     }
 
-    private static void PublishCatalog(EngineHost host, string lastModified) => host.Fetcher.Set(Catalog,
-        $"<urlset><url><loc>{Detail}</loc><lastmod>{lastModified}</lastmod></url></urlset>", "application/xml");
+    private static void PublishCatalog(EngineHost host, string lastModified) => PublishCatalog(host, lastModified, [Detail]);
+
+    private static void PublishCatalog(EngineHost host, string lastModified, IReadOnlyList<string> listings) => host.Fetcher.Set(Catalog,
+        $"<urlset>{string.Concat(listings.Select(url => $"<url><loc>{url}</loc><lastmod>{lastModified}</lastmod></url>"))}</urlset>",
+        "application/xml");
+
+    private static string Listing(int number) => $"https://{Host}/events/{number}";
 
     private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkType kind)
     {

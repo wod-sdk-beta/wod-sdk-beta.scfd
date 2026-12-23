@@ -169,7 +169,7 @@ public sealed class MarketplaceHostTests
         await RunAsync(admin, host.Services, pipelineId.ToString(), "postPreviewCapture");
         var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?status=pending"));
 
-        discoveries.EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
+        discoveries.GetProperty("data").EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
 
         await RunAsync(admin, host.Services, pipelineId.ToString(), "postFollowUpCapture");
         using HttpClient haven = host.GetTestClient();

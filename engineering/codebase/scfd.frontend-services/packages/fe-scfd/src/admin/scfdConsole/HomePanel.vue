@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { Card, StatCard, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import {
-  type ContentSourceHealthModel,
   type ContentSourceOverviewModel,
   type RunModel,
   RunStatus,
@@ -105,12 +104,9 @@ function pendingWords(state: ReadState) {
 
 /** The pills that say why a source needs attention, beside its last collection. */
 function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
-  // An overview from a server that predates the health block carries none.
-  const health: Partial<ContentSourceHealthModel> = source.health ?? {};
-  const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = health;
+  const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = source.health;
   const reasons: AttentionReason[] = [];
   const unreadable =
-    source.contentSourceStatus !== undefined &&
     source.contentSourceStatus !== ContentSourceStatus.Active &&
     source.contentSourceStatus !== ContentSourceStatus.Paused;
   if (unreadable)

@@ -1,4 +1,4 @@
-import { getCurrentInstance, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { inject, onBeforeUnmount, onMounted, watch, type InjectionKey, type Ref } from 'vue';
 
 /** An address's query as repeated keys; a key without a value is left out. */
 export type FilterAddressQuery = Readonly<Record<string, readonly string[]>>;
@@ -13,8 +13,8 @@ export interface FilterAddress {
   read(query: FilterAddressQuery): void;
 }
 
-/** The part of a host's Vue Router this reads, found on the app without this package depending on the router. */
-interface AddressRouter {
+/** The part of a host's Vue Router the filters use, so this package depends on no router. */
+export interface ConsoleRouter {
   readonly currentRoute: Readonly<
     Ref<{
       readonly query: Readonly<Record<string, unknown>>;
@@ -24,6 +24,9 @@ interface AddressRouter {
   >;
   replace(to: { query: Record<string, string | string[]>; hash?: string }): Promise<unknown>;
 }
+
+/** Carries the host's router from the console session to the panels that keep filters in the address. @internal */
+export const ConsoleRouterKey: InjectionKey<ConsoleRouter | undefined> = Symbol('scfd.router');
 
 /** The query's non-empty values, whether a key holds one value, repeats or stands bare. */
 function queryOf(raw: Readonly<Record<string, unknown>>): FilterAddressQuery {
@@ -46,7 +49,7 @@ function windowQuery(): FilterAddressQuery {
 /** Keeps a page's filters in its address, so a reload, Back and a shared link keep them. */
 export function bindFilterAddress(address: FilterAddress): void {
   if (typeof window === 'undefined') return;
-  const router = getCurrentInstance()?.appContext.config.globalProperties.$router as AddressRouter | undefined;
+  const router = inject(ConsoleRouterKey, undefined);
   const page = router?.currentRoute.value.matched.at(-1);
   const here = () => !router || router.currentRoute.value.matched.at(-1) === page;
   const addressQuery = () => (router ? queryOf(router.currentRoute.value.query) : windowQuery());

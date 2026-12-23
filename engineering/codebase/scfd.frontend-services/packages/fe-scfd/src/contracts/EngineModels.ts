@@ -82,8 +82,8 @@ export interface RunModel {
   readonly id: string;
   readonly pipelineId: string;
   readonly type: WorkType;
-  /** What queued the run; absent from a server that predates it, which the console counts as manual. */
-  readonly triggerType?: RunTriggerType;
+  /** What queued the run. */
+  readonly triggerType: RunTriggerType;
   readonly status: RunStatus;
   readonly queuedAtUtc: string;
   readonly startedAtUtc?: string;
@@ -99,8 +99,8 @@ export interface RunModel {
   readonly fetchOutcomeType?: FetchOutcomeType;
   readonly completionReasonType?: RunReasonType;
   readonly message?: string;
-  /** Mirrors `RunModel.NeedsAttention` (`RunAttention.Matches`); a server that predates the field leaves it out. */
-  readonly isAttentionNeeded?: boolean;
+  /** Mirrors `RunModel.IsAttentionNeeded` (`RunAttention.IsMatch`). */
+  readonly isAttentionNeeded: boolean;
 }
 
 /** Mirrors the queue and refusal state of one source host lane. */
@@ -244,7 +244,7 @@ export interface DeliveryEvent {
   readonly data?: unknown;
 }
 
-/** Carries an opaque, resumable subscription cursor. */
+/** One page of a cursor read: its items, the opaque cursor after the last one and whether more wait. */
 export interface CursorPage<T> {
   readonly data: readonly T[];
   readonly next: string;

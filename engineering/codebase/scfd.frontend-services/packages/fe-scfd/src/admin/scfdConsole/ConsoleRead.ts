@@ -1,5 +1,5 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue';
-import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureExtensions, ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { ReadState } from './ReadState';
 
@@ -9,15 +9,28 @@ const ReadTimeoutMs = 15_000;
 /** How long a write may take before its result counts as unknown (milliseconds). @internal */
 const WriteTimeoutMs = 60_000;
 
+/** The statuses of a gateway that gave up on a write that may still land behind it. @internal */
+const UnansweredStatuses: readonly number[] = [502, 504];
+
 /** The signal a read takes: cancelled with `signal`, or timed out, so a hung read always ends. */
 export function timed(signal?: AbortSignal): AbortSignal {
   const timeout = AbortSignal.timeout(ReadTimeoutMs);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+/** The failure of a write that got no answer, which may have landed. */
+export const UnansweredWrite = ApiFailureFactory.create('timeout', undefined, {
+  detail: 'No answer came back, so the result is unknown. Check what is on screen before trying again.',
+});
+
 /** The deadline one write runs under, longer than a read's, so a hung write always ends. */
 export function writeDeadline(): AbortSignal {
   return AbortSignal.timeout(WriteTimeoutMs);
+}
+
+/** Whether a failed write got no answer, so it may have landed: late, the connection dropped, or a gateway gave up. */
+export function isUnansweredWrite(failure: ApiFailure, deadline: AbortSignal): boolean {
+  return deadline.aborted || ApiFailureExtensions.isTransient(failure, UnansweredStatuses);
 }
 
 /** Whether a read has a value to show: its latest, or the last good one. */

@@ -217,7 +217,7 @@ function mountConsole({ options = {}, panels }: Harness) {
       return () =>
         h(
           ScfdConsoleProvider,
-          { refreshIntervalMs: 60_000, ...options },
+          { refreshIntervalMs: 60_000, isOperator: true, ...options },
           {
             default: ({ session }: { session: ScfdConsole }) => (session.connected.value ? panels(session) : null),
           },

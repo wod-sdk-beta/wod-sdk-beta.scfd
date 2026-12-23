@@ -34,9 +34,6 @@ function contentSourceTab(path: string, id: RouteName, title: string, tab: Conte
   };
 }
 
-/** The pages iteration 1 removed; their old addresses open Sources. @internal */
-const RemovedPages = ['runs', 'posts', 'subscriptions', 'hosts'];
-
 const PipelinePath = 'pipelines/:id';
 const StagePath = `${PipelinePath}/stages/:stage(${Object.values(PipelineStageKind).join('|')})`;
 
@@ -124,7 +121,6 @@ export const routes: RouteConfig = [
         ),
       },
       contentSourceTab('sources/:id/runs', RouteName.ContentSourceRuns, 'Runs', ContentSourceTab.Runs),
-      { path: 'sources/:id/activity', redirect: { name: RouteName.ContentSourceRuns } },
       contentSourceTab(
         'sources/:id/pipelines',
         RouteName.ContentSourcePipelines,
@@ -210,7 +206,6 @@ export const routes: RouteConfig = [
         handle: { title: 'Media', description: 'The image sizes made for newly collected post photos.' },
         lazy: lazyRoute(() => import('../../presentation/console/pages/MediaPage.vue')),
       },
-      ...RemovedPages.map((path) => ({ path, redirect: { name: RouteName.Sources } })),
     ],
   },
 ];

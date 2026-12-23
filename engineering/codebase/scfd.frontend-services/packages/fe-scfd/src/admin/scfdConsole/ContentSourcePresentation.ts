@@ -47,9 +47,8 @@ const OverviewStateLabels: Partial<Record<ContentSourceOverviewState, string>> =
 };
 
 /** Says why a source's state is not plain enabled or disabled; empty when it is. */
-export function contentSourcePauseReason(state?: ContentSourceStatus, supported = true) {
-  if (!supported) return 'Source enablement is unavailable on this server version.';
-  if (!state || state === ContentSourceStatus.Active || state === ContentSourceStatus.Paused) return '';
+export function contentSourcePauseReason(state: ContentSourceStatus) {
+  if (state === ContentSourceStatus.Active || state === ContentSourceStatus.Paused) return '';
   const reason = NonUpdatableStateWords[state];
   return `This source is ${reason}. Its reading state cannot be changed here.`;
 }
@@ -73,7 +72,7 @@ export function contentSourceLastCollection(source: ContentSourceOverviewModel) 
 /** Names a source's state: unavailability first, then enablement, then what it is doing. */
 export function contentSourceStateLabel(source: ContentSourceOverviewModel) {
   if (!source.isAvailable) return UnavailableLabel;
-  const stateLabel = source.contentSourceStatus && ContentSourceStatusLabels[source.contentSourceStatus];
+  const stateLabel = ContentSourceStatusLabels[source.contentSourceStatus];
   if (stateLabel) return stateLabel;
   const overviewLabel = OverviewStateLabels[source.status];
   if (overviewLabel) return overviewLabel;

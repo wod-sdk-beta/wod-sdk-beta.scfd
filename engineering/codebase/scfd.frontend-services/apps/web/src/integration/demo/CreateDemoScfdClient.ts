@@ -351,7 +351,10 @@ const DemoPublishers: readonly { readonly name: string; readonly description: st
 /** The days a source's overview counts new posts for, as the service's `PostQueryConstants.OverviewDays`. */
 const OverviewDays = 14;
 
-/** The runs that capture post details, as the service's `ContentSourceCollectionSelection.DetailsKinds`. */
+/** A run as the demo stores it; the reply adds what the server computes. @internal */
+type DemoRun = Omit<RunModel, 'isAttentionNeeded'>;
+
+/** The runs that capture post details, as the service's `ContentSourceCollectionSelection.DetailsTypes`. */
 const DemoDetailsKinds: ReadonlySet<RunModel['type']> = new Set(['capture', 'postFollowUpCapture']);
 
 /** A synthetic poster as an inline SVG, so the demo draws a post's images without reaching the network. */
@@ -541,8 +544,8 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     pipeline: PipelineModel,
     minutesAgo: number,
     status: RunModel['status'],
-    counts: Partial<RunModel>,
-  ): RunModel => ({
+    counts: Partial<DemoRun>,
+  ): DemoRun => ({
     id: id(),
     pipelineId: pipeline.id,
     type: 'capture',
@@ -560,7 +563,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     bytes: 2048,
     ...counts,
   });
-  const runs: RunModel[] = [
+  const runs: DemoRun[] = [
     run(fashion, 48, 'partial', {
       captured: 4,
       discovered: 23,
@@ -855,7 +858,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     message: 'the host answered 429 Too Many Requests',
   };
   /** The run the demo keeps in progress: it never advances, so the Overview always has a running stage to show. */
-  const inProgress: RunModel = {
+  const inProgress: DemoRun = {
     ...run(anonsExhibitions, 0, 'running', { type: 'postContentProcessing', captured: 6 }),
     finishedAtUtc: undefined,
   };
@@ -1043,15 +1046,17 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   /** The Post FollowUp Capture stage's `pending` and `failed` for a section; none waiting when it has no backlog. */
   const backlogOf = (pipelineId: string) => backlog.get(pipelineId) ?? { pending: 0, failed: 0 };
 
-  /** Mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than its page or item limit. */
-  const needsAttention = (row: RunModel) =>
+  /** Mirrors `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than its page or item limit. */
+  const needsAttention = (row: DemoRun) =>
     row.status === RunStatus.Failed ||
     row.status === RunStatus.Interrupted ||
     (row.status === RunStatus.Partial &&
       row.completionReasonType !== RunReasonType.PageLimit &&
       row.completionReasonType !== RunReasonType.ItemLimit);
+  /** A run as the API sends it, with the attention the server computes. */
+  const served = (row: DemoRun): RunModel => ({ ...row, isAttentionNeeded: needsAttention(row) });
   /** Writes the opaque token after a run: base64url of its queue time and id, as the service's keyset tokens are. */
-  const runToken = (row: RunModel) =>
+  const runToken = (row: DemoRun) =>
     btoa(JSON.stringify([row.queuedAtUtc, row.id]))
       .replace(PlusSigns, '-')
       .replace(Slashes, '_')
@@ -1092,7 +1097,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       .sort();
     const history = runs
       .filter((row) => own.includes(row.pipelineId))
-      .map((row) => ({ ...row, isAttentionNeeded: needsAttention(row) }))
+      .map(served)
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
     const counted = own.map((pipelineId) => {
       const rows = history.filter((row) => row.pipelineId === pipelineId);
@@ -1105,7 +1110,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     if (Number.isNaN(from) || Number.isNaN(to) || (from !== undefined && to !== undefined && from >= to))
       return Response.json({ title: 'The range is not valid.', messageKey: 'Validation' }, { status: 400 });
     /** A range keeps the runs that finished inside `[from, to)`, so it drops the active ones. */
-    const inRange = (row: RunModel) => {
+    const inRange = (row: DemoRun) => {
       if (from === undefined && to === undefined) return true;
       const finished = row.finishedAtUtc ? Date.parse(row.finishedAtUtc) : Number.NaN;
       return !Number.isNaN(finished) && (from === undefined || finished >= from) && (to === undefined || finished < to);
@@ -1136,12 +1141,12 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
 
   const enabled = (pipeline: PipelineModel, kind: ScheduleModel['type']) =>
     pipeline.schedules.find((row) => row.type === kind && row.isEnabled && row.modeType !== ScheduleModeType.Manual);
-  const runAt = (row: RunModel) => row.finishedAtUtc ?? row.queuedAtUtc;
-  const postFollowUpCaptureOf = (row: RunModel) => ({
+  const runAt = (row: DemoRun) => row.finishedAtUtc ?? row.queuedAtUtc;
+  const postFollowUpCaptureOf = (row: DemoRun) => ({
     runId: row.id,
     pipelineId: row.pipelineId,
     type: row.type,
-    ...(row.triggerType ? { triggerType: row.triggerType } : {}),
+    triggerType: row.triggerType,
     at: runAt(row),
     status: row.status as 'completed',
     ...(row.completionReasonType ? { reasonType: row.completionReasonType } : {}),
@@ -1260,7 +1265,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     return slot.toISOString();
   };
   /** When a schedule comes due: its stored time, its calendar's next, else its newest run plus whole intervals. */
-  const nextDueOf = (row: ScheduleModel, newest?: RunModel) => {
+  const nextDueOf = (row: ScheduleModel, newest?: DemoRun) => {
     if (row.nextDueAtUtc) return row.nextDueAtUtc;
     if (row.cron) return nextSlotOf(row.cron);
     const every = secondsOf(row.every) * 1000;
@@ -1744,13 +1749,15 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
               ...(loaded && kind === WorkType.PostPreviewCapture && pipeline.scope.url
                 ? { catalog: { label: 'Source catalog', url: pipeline.scope.url } }
                 : {}),
-              runs: runs.filter((run) => run.pipelineId === itemId && run.type === kind),
+              runs: runs.filter((run) => run.pipelineId === itemId && run.type === kind).map(served),
             };
           }),
         );
       }
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Discoveries)
-        return pipelines.some((pipeline) => pipeline.id === itemId) ? reply([]) : missing();
+        return pipelines.some((pipeline) => pipeline.id === itemId)
+          ? reply({ data: [], next: '', hasMore: false })
+          : missing();
       if (resource === DemoResource.Pipelines) return reply(pipelines);
       if (resource === DemoResource.Posts && itemId && path[3] === DemoSegment.Revisions)
         return reply(revisions.get(itemId) ?? []);
@@ -1765,7 +1772,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       if (resource === DemoResource.Runs) {
         if (itemId) {
           const row = runs.find((run) => run.id === itemId);
-          return row ? reply(path[3] === DemoSegment.Audit ? [] : row) : missing();
+          return row ? reply(path[3] === DemoSegment.Audit ? [] : served(row)) : missing();
         }
         const visible = runs.filter((row) => row.pipelineId === url.searchParams.get('pipelineId'));
         for (const row of visible) {
@@ -1783,7 +1790,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         const before = url.searchParams.get('before');
         visible.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
         const cursor = before ? visible.findIndex((run) => run.id === before) : -1;
-        return reply(visible.slice(cursor + 1, cursor + 1 + limit));
+        return reply(visible.slice(cursor + 1, cursor + 1 + limit).map(served));
       }
       if (resource === DemoResource.Subscriptions && itemId && path[3] === DemoSegment.Events) {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();
@@ -1926,7 +1933,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       if (!isAvailable(pipeline.contentSourceId)) return Response.json({ title: DemoUnloadedTitle }, { status: 409 });
       if (pipeline.schedules.some((row) => row.type === body.type && row.stage?.isDisabled))
         return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
-      const row: RunModel = {
+      const row: DemoRun = {
         id: id(),
         pipelineId: pipeline.id,
         type: (body.type ?? 'capture') as RunModel['type'],
@@ -1942,13 +1949,13 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         bytes: 0,
       };
       runs.unshift(row);
-      return reply(row);
+      return reply(served(row));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && itemId && path[3] === DemoSegment.Cancel) {
       const row = runs.find((item) => item.id === itemId);
       if (!row) return missing();
       Object.assign(row, { status: 'cancelled', finishedAtUtc: now() });
-      return reply(row);
+      return reply(served(row));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Subscriptions) {
       const row: SubscriptionModel = {

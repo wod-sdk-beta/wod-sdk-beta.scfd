@@ -30,7 +30,7 @@ import { createScfdClient } from '../src/kit';
 import { continuationSize } from '@wod-sdk-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
-import { statusWords } from '../src/admin/scfdConsole/ContentSourceWords';
+import { statusWords, whenOf } from '../src/admin/scfdConsole/ContentSourceWords';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -67,6 +67,7 @@ const collected = {
   contentSourceStatus: 'active',
   lastPostFollowUpCapture: {
     runId: 'run-1',
+    triggerType: 'schedule',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
@@ -76,6 +77,7 @@ const collected = {
   },
   lastSuccessfulPostFollowUpCapture: {
     runId: 'run-1',
+    triggerType: 'schedule',
     pipelineId: 'pipeline-1',
     at: '2026-11-10T08:12:00Z',
     status: 'partial',
@@ -98,6 +100,7 @@ const collected = {
       maxPages: 5,
       lastRun: {
         runId: 'run-1',
+        triggerType: 'schedule',
         pipelineId: 'pipeline-1',
         type: 'capture',
         at: '2026-11-10T08:12:00Z',
@@ -293,6 +296,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                         pipelineId: 'pipeline-1',
                         type: 'capture',
                         status: 'failed',
+                        isAttentionNeeded: true,
                         captured: 0,
                         unchanged: 0,
                         discovered: 0,
@@ -431,11 +435,13 @@ interface Harness {
 }
 
 /** Mounts a console session the way an app composes it: the connect card until connected, then the panels. */
+/** A console; a host that passes its own client is an operator's unless the case names another role. */
 function mountConsole({ options = {}, signInPath, panels }: Harness) {
+  const provided = options.client ? { isOperator: true, ...options } : options;
   const Console = defineComponent({
     setup() {
       return () =>
-        h(ScfdConsoleProvider, options, {
+        h(ScfdConsoleProvider, provided, {
           default: ({ session }: { session: ScfdConsole }) =>
             session.connected.value
               ? [h('button', { type: 'button', onClick: () => session.disconnect() }, 'Disconnect'), panels(session)]
@@ -477,6 +483,53 @@ describe('SCFD console session', () => {
     expect(current.client.value).toBe(client);
     expect(overview.ok).toBe(true);
     if (overview.ok) expect(current.overviews.value).toBe(overview.value);
+  });
+
+  it('treats a host session that names no role as not an operator', async () => {
+    let current!: ScfdConsole;
+    mountConsole({
+      options: { client: createScfdClient({ fetch: fixtureFetch() }), isOperator: undefined },
+      panels: (session) => {
+        current = session;
+        return h(AccessPanel);
+      },
+    });
+    await flushPromises();
+
+    expect(current.canOperate.value).toBe(false);
+    expect(current.can('pipelines:run')).toBe(false);
+    expect(current.can('posts:read')).toBe(true);
+    expect(document.body.textContent).toContain('You belong to a subscriber');
+  });
+
+  it.each([
+    [200, true],
+    [403, false],
+  ])('asks the server whether the key it connected operates SCFD: catalog %i', async (status, operates) => {
+    const pool = fixtureFetch();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
+        if (url.pathname !== '/api/content-sources/catalog') return pool(input, init);
+        return Promise.resolve(Response.json(status === 200 ? { data: [] } : { status }, { status }));
+      }),
+    );
+    let current!: ScfdConsole;
+    const wrapper = mountConsole({
+      panels: (session) => {
+        current = session;
+        return h(ContentSourcesGallery);
+      },
+    });
+    await wrapper.get('input[type="password"]').setValue('hv_fixture');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Afisha.uz');
+    expect(current.canOperate.value).toBe(operates);
+    current.disconnect();
+    expect(current.canOperate.value).toBe(false);
   });
 
   it('offers Identity sign-in without requesting an integration key', async () => {
@@ -741,6 +794,8 @@ describe('pipeline activity', () => {
       pipelineId: 'pipeline-1',
       type: 'postFollowUpCapture',
       status: 'running',
+      triggerType: 'schedule',
+      isAttentionNeeded: false,
       queuedAtUtc: startedAt,
       captured: 0,
       unchanged: 0,
@@ -929,6 +984,17 @@ describe('Sources gallery', () => {
     expect(wrapper.findAll('section header')).toHaveLength(2);
   });
 
+  it('wraps the filter bar at every width, so no state filter sits off screen', async () => {
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch: fixtureFetch() }) },
+      panels: () => h(ContentSourcesGallery),
+    });
+    await flushPromises();
+    const bar = wrapper.get('[aria-label="Filter by state"]').element.parentElement!.parentElement!;
+    expect(bar.classList).toContain('flex-wrap');
+    expect(Array.from(bar.classList).filter((name) => name.endsWith('flex-nowrap'))).toEqual([]);
+  });
+
   it('filters by state with counts and searches by name', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
@@ -988,11 +1054,8 @@ describe('Sources gallery', () => {
 });
 
 describe('source review behavior', () => {
-  it('explains a host without source enablement in Settings, with no source switch', async () => {
+  it('says how a source is read in Settings, with no source switch', async () => {
     const api = createScfdClient({ fetch: fixtureFetch() });
-    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([{ ...collected, contentSourceStatus: undefined } as unknown as ContentSourceOverviewModel]),
-    );
     const wrapper = mountConsole({
       options: { client: api, isOperator: true },
       panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'settings' }),
@@ -1001,7 +1064,6 @@ describe('source review behavior', () => {
     expect(wrapper.find('header[aria-label="Source"] [role="switch"]').exists()).toBe(false);
     const reading = wrapper.get('[aria-label="Reading"]');
     expect(reading.find('input[type="checkbox"], [role="switch"]').exists()).toBe(false);
-    expect(reading.text()).toContain('Source enablement is unavailable on this server version.');
   });
 
   it.each([undefined, 'group-1'])(
@@ -1272,6 +1334,32 @@ describe('a source', () => {
     await flushPromises();
     const found = wrapper.findAll('table[aria-label="Runs"] [data-run-found]').map((cell) => cell.text());
     expect(found).toEqual(['not available', 'not available']);
+  });
+
+  it.each([
+    ['only that it is paused', {}, 'paused'],
+    [
+      'until when and why',
+      { pausedUntil: '2100-01-01T10:00:00Z', pauseReasonType: 'rateLimited' },
+      `paused until ${whenOf('2100-01-01T10:00:00Z')} · rate limited`,
+    ],
+  ])('shows a paused run an unloaded source left behind by the server pause: %s', async (_, pause, words) => {
+    const api = createScfdClient({ fetch: fetchWithRuns([runOf('run-paused', 'paused')]) });
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([
+        { ...collected, isAvailable: false, health: { ...collected.health, ...pause } },
+      ] as unknown as ContentSourceOverviewModel[]),
+    );
+    const wrapper = mountConsole({
+      options: { client: api },
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
+    });
+    await flushPromises();
+    const found = wrapper
+      .get('table[aria-label="Runs"] [data-run-found]')
+      .text()
+      .replace(/\s*·\s*/g, ' · ');
+    expect(found).toBe(words);
   });
 
   it('turns a section on by creating its collection from the section URL, never a typed one', async () => {
@@ -1872,6 +1960,13 @@ function runOf(id: string, status: RunModel['status'], completionReason?: RunRea
     failed: status === 'failed' ? 1 : 0,
     pages: 5,
     queuedAtUtc: '2026-11-10T08:00:00Z',
+    // The server's `RunAttention` rule, whose answer every run carries.
+    isAttentionNeeded:
+      status === 'failed' ||
+      status === 'interrupted' ||
+      (status === 'partial' &&
+        completionReason !== RunReasonType.PageLimit &&
+        completionReason !== RunReasonType.ItemLimit),
   } as RunModel;
 }
 
@@ -1951,6 +2046,8 @@ describe('runs that need attention', () => {
     ]);
     expect(isFailedRun(runOf('run-bare', 'partial'))).toBe(true);
     expect(isFailedRun(runOf('run-queued', 'queued'))).toBe(false);
+    // The server's word holds, whatever the status says.
+    expect(isFailedRun({ ...runOf('run-flagged', 'completed'), isAttentionNeeded: true })).toBe(true);
   });
 
   it('shows the failed count on Home without the runs that stopped at a limit', async () => {

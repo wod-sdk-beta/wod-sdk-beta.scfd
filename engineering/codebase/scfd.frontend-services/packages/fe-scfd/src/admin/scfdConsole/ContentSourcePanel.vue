@@ -9,6 +9,7 @@ import {
   TabsGroupTab,
 } from '@wod-sdk-beta/fe/presentation/display';
 import { LockedHeadLayout } from '@wod-sdk-beta/fe/presentation/layout';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import BackLink from './BackLink.vue';
 import ContentSourceRunsTab from './ContentSourceRunsTab.vue';
 import ContentSourceHeader from './ContentSourceHeader.vue';
@@ -31,7 +32,6 @@ import {
 } from './ContentSourceHeadStyles';
 import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
 import { GalleryView } from './ContentSourceWords';
-import { PlatformInstanceType } from '../../contracts';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { ContentSourceTab } from './ContentSourceTab';
@@ -58,14 +58,14 @@ const turnedOff = computed(() => {
   const registered = session.contentSourceOf(props.contentSourceId);
   return registered?.isTurnedOn === false ? registered : undefined;
 });
-const canSet = computed(() => canOperate.value && (can('pipelines:manage') || can('sources:manage')));
+const canSet = computed(
+  () => canOperate.value && (can(ScfdScopeConstants.pipelinesManage) || can(ScfdScopeConstants.contentSourcesManage)),
+);
 const tabs = computed(() => [
   { value: ContentSourceTab.Overview, label: 'Overview' },
   { value: ContentSourceTab.Posts, label: 'Posts' },
-  ...(session.canReadProcessed.value ? [{ value: ContentSourceTab.Processed, label: 'Processed' }] : []),
-  ...(source.value?.platformInstanceType === PlatformInstanceType.Instagram || session.client.value?.pipelineStages
-    ? [{ value: ContentSourceTab.Pipelines, label: 'Pipelines' }]
-    : []),
+  { value: ContentSourceTab.Processed, label: 'Processed' },
+  { value: ContentSourceTab.Pipelines, label: 'Pipelines' },
   { value: ContentSourceTab.Runs, label: 'Runs' },
   ...(canSet.value ? [{ value: ContentSourceTab.Settings, label: 'Settings' }] : []),
 ]);

@@ -10,10 +10,10 @@ public static partial class SubjectQueryRules
     /// <summary>Holds the longest allowed search text length.</summary>
     public const int MaxQueryLength = 300;
 
-    /// <summary>Holds the earliest year a post filter takes.</summary>
+    /// <summary>Holds the earliest year a year filter takes.</summary>
     public const int MinYear = 1900;
 
-    /// <summary>Holds the latest year a post filter takes.</summary>
+    /// <summary>Holds the latest year a year filter takes.</summary>
     public const int MaxYear = 2200;
 
     /// <summary>Trims and lowercases a filter value; null when blank.</summary>
@@ -64,20 +64,21 @@ public static partial class SubjectQueryRules
 
     /// <summary>Checks a search; null when it is valid.</summary>
     /// <param name="query">The trimmed text, or null.</param>
+    /// <param name="year">The year, or null.</param>
     /// <param name="subjectType">The normalized type, or null.</param>
     /// <param name="domain">The normalized domain, or null.</param>
     /// <param name="limit">The most subjects.</param>
-    public static AppError? Search(string? query, SubjectType? subjectType, string? domain, int limit) =>
+    public static AppError? Search(string? query, int? year, SubjectType? subjectType, string? domain, int limit) =>
         query is { Length: > MaxQueryLength } ? SubjectErrors.Invalid($"The query must be 1 to {MaxQueryLength} characters.")
         : limit is < 1 or > SubjectRouteConstants.MaxSearchLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxSearchLimit}.")
-        : Filters(subjectType, domain);
+        : Year(year) ?? Filters(subjectType, domain);
 
     /// <summary>Checks a subject's posts request; null when it is valid.</summary>
     /// <param name="year">The year, or null.</param>
     /// <param name="role">The normalized role, or null.</param>
     /// <param name="limit">The page size.</param>
     public static AppError? Posts(int? year, SubjectRoleType? role, int limit) =>
-        year is < MinYear or > MaxYear ? SubjectErrors.Invalid($"The year must be between {MinYear} and {MaxYear}.")
+        Year(year) is { } invalid ? invalid
         : role is { } wanted && !Enum.IsDefined(wanted) ? UnknownRole()
         : limit is < 1 or > SubjectRouteConstants.MaxPostsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxPostsLimit}.")
         : null;
@@ -100,6 +101,9 @@ public static partial class SubjectQueryRules
     public static AppError? Events(int limit, SubjectType? subjectType, string? domain) =>
         limit is < 1 or > SubjectRouteConstants.MaxEventsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxEventsLimit}.")
         : Filters(subjectType, domain);
+
+    private static AppError? Year(int? year) =>
+        year is < MinYear or > MaxYear ? SubjectErrors.Invalid($"The year must be between {MinYear} and {MaxYear}.") : null;
 
     private static AppError? Filters(SubjectType? subjectType, string? domain) =>
         subjectType is { } type && !Enum.IsDefined(type) ? UnknownType()

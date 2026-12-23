@@ -43,6 +43,7 @@ const runway: ContentSourceProcessedPostModel = {
   title: 'Показ мод The Fashion Show Line 2026',
   url: 'https://www.afisha.uz/ru/fashion/1',
   revision: 2,
+  type: 'event',
   firstSeenAt: new Date().toISOString(),
   status: 'live',
   language: 'ru',
@@ -125,6 +126,7 @@ const bare: ContentSourceProcessedPostDetailsModel = {
     postId: 'essay',
     title: 'A guide to the season’s fabrics',
     revision: 1,
+    type: 'other',
     firstSeenAt: new Date().toISOString(),
     status: 'live',
     tags: {
@@ -155,6 +157,7 @@ function open(details: ContentSourceProcessedPostDetailsModel, imageUrls: readon
   const pageTitle = shallowRef<string>();
   session = {
     overviewOf: () => source,
+    readPostProcessing: async () => ResultExtensions.ok([]),
     readContentSourceProcessedPost: read,
     queryContentSourcePosts: photos,
     pageTitle,

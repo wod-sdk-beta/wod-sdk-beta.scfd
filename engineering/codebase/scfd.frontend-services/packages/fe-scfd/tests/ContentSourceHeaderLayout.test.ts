@@ -29,6 +29,7 @@ const source = {
   contentPublisherId: 'group-1',
   status: 'healthy',
   contentSourceStatus: 'active',
+  health: { hostKey: 'www.afisha.uz', minDelayMs: 5000, consecutiveFailures: 0 },
   sections: [],
   newPostsDaily: [],
 } as unknown as ContentSourceOverviewModel;
@@ -110,6 +111,15 @@ describe('source header layout', () => {
       .filter((name) => /(^|:)py-/.test(name));
     expect(vertical).toEqual([`${band}py-4`]);
     expect(vertical).not.toContain(`${wide}py-6`);
+  });
+
+  it('gives the name the whole first row on a phone, the controls dropping beside the trend', () => {
+    const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
+    const [identity, , controls] = Array.from(wrapper.get('header > div').element.children);
+    expect(Array.from(identity!.classList)).toContain('@max-[24rem]/source:col-span-2');
+    expect(Array.from(controls!.classList)).toEqual(
+      expect.arrayContaining(['@max-[24rem]/source:row-start-2', '@max-[24rem]/source:row-span-1']),
+    );
   });
 
   it('grids identity over the trend with the controls stacked on the right when narrow, one row when wide', () => {
@@ -470,6 +480,7 @@ describe('source header reading health', () => {
         lastSuccessfulPostFollowUpCapture: {
           runId: 'run-1',
           pipelineId: 'pipeline-1',
+          triggerType: 'schedule',
           status: 'completed',
           at: new Date(now - 5 * 60_000).toISOString(),
           newPosts: 2,

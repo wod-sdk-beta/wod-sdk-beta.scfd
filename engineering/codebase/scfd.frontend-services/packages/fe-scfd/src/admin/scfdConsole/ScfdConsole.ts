@@ -32,6 +32,7 @@ import {
   WorkType,
   ContentSourceReadinessType,
   ScfdScopeConstants,
+  type ScfdScope,
 } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createScfdClient, type ScfdClient } from '../../kit';
@@ -42,7 +43,8 @@ import { isActiveRun } from './ConsoleFormat';
 import { ContentSourceTab } from './ContentSourceTab';
 import { PipelineTab } from './PipelineTab';
 import { createConsolePool } from './ConsolePool';
-import { timed, writeDeadline } from './ConsoleRead';
+import { isUnansweredWrite, timed, UnansweredWrite, writeDeadline } from './ConsoleRead';
+import { ConsoleRouterKey, type ConsoleRouter } from './UseFilterAddress';
 import { CheckChoice } from './CheckChoice';
 import { PlaceKind } from './PlaceKind';
 import { HttpStatus } from './HttpStatus';
@@ -50,11 +52,6 @@ import { ReadState } from './ReadState';
 
 /** The failure code of a request the caller cancelled. @internal */
 const CancelledCode = 'cancelled';
-
-/** The failure of a write that got no answer, which may have landed. @internal */
-const UnansweredWrite = ApiFailureFactory.create('timeout', undefined, {
-  detail: 'No answer came back, so the result is unknown. Check what is on screen before trying again.',
-});
 
 /** Why no schedule is written back while a stage change is unread. @internal */
 const UnreadStageChange = ApiFailureFactory.create('transport', undefined, {
@@ -144,6 +141,8 @@ export interface ConsoleNavigation {
   href(place: ConsolePlace): string;
   /** Opens the place in the app, without reloading the page. */
   go(place: ConsolePlace): void;
+  /** The host's router, which then holds the page filters; omitted, they sit in the window's address. */
+  readonly router?: ConsoleRouter;
 }
 
 /** Configures one console session. Pass a reactive object, such as a component's props, to keep the fields live. */
@@ -156,7 +155,10 @@ export interface ScfdConsoleOptions {
   readonly connectionStorage?: Storage;
   /** The signed-in scopes; omitted, scopes hide no action and the server decides. */
   readonly permissions?: readonly string[];
-  /** Whether the account operates SCFD; a tenant runs, pauses and edits no pipeline, whatever its scopes. */
+  /**
+   * Whether the account operates SCFD; a tenant runs, pauses and edits no pipeline, whatever its scopes. Omitted, the
+   * session operates nothing, save for a key the console connected itself, which the server answers for.
+   */
   readonly isOperator?: boolean;
   /** Whether this server runs a capture worker; `false` explains why queued runs wait. */
   readonly localWorkerEnabled?: boolean;
@@ -189,7 +191,7 @@ export interface SubscriptionDraft {
 /** The time zone a new schedule keeps when the console creates it. @internal */
 const DefaultTimeZone = 'Asia/Tashkent';
 /** The scopes that run and change pipelines, which the server allows an operator alone. @internal */
-const OperatorScopes: readonly string[] = [ScfdScopeConstants.pipelinesRun, ScfdScopeConstants.pipelinesManage];
+const OperatorScopes: readonly ScfdScope[] = [ScfdScopeConstants.pipelinesRun, ScfdScopeConstants.pipelinesManage];
 /** A section turned on collects every six hours until an operator changes it. @internal */
 const DefaultCaptureEvery = 'PT6H';
 /** The intervals a check for changes runs at. @internal */
@@ -214,13 +216,8 @@ function slugOf(name: string) {
 /** Creates the console's shared session: connection, pool, data and every mutation; call it from setup. */
 export function createScfdConsole(options: ScfdConsoleOptions) {
   const client = shallowRef<ScfdClient | null>(options.client ?? null);
-  const canReadPostProcessing = computed(() => typeof client.value?.listPostProcessing === 'function');
-  /** Whether the client reads a source's processed posts; an older client hides the Processed tab. */
-  const canReadProcessed = computed(() => typeof client.value?.queryContentSourceProcessed === 'function');
   /** What the open page names its last crumb, such as a processed post's title; the host's trail reads it. */
   const pageTitle = shallowRef<string>();
-  /** Whether the client reads subjects; an older client hides the Subjects page. */
-  const canReadSubjects = computed(() => client.value?.subjects !== undefined);
   const connecting = ref(client.value !== null);
   /** Whether the last connect failed for a reason other than access, keeping the client so `retryConnect` can retry. */
   const connectFailed = ref(false);
@@ -232,6 +229,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Set by a stage write and cleared by a later pipelines read: until then the pool may hold its old schedule. */
   const isStageUnread = ref(false);
+  const isOperatorKey = ref(false);
 
   let connectedApiKey = '';
   let action: AbortController | null = null;
@@ -259,18 +257,17 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const { data: tenants } = pool.tenants;
   const { data: catalog } = pool.catalog;
 
-  const isOperator = computed(() => options.isOperator);
   const localWorkerEnabled = computed(() => options.localWorkerEnabled);
   const connectionManaged = computed(() => options.connectionManaged === true);
-  /** Whether the session operates SCFD; without the account's role the server decides. */
-  const canOperate = computed(() => options.isOperator !== false);
+  /** Whether the session operates SCFD: as the host says, else as the server answered for the console's own key. */
+  const canOperate = computed(() => options.isOperator ?? isOperatorKey.value);
   /** The registered sources this instance has not turned on: never turned on, or turned off. */
   const availableCount = computed(
     () => catalog.value.filter((entry) => entry.status !== CatalogContentSourceState.On).length,
   );
 
   /** Whether the session may act under a scope; without a permission list the server decides. */
-  function can(scope: string) {
+  function can(scope: ScfdScope) {
     if (!canOperate.value && OperatorScopes.includes(scope)) return false;
     return options.permissions === undefined || options.permissions.includes(scope);
   }
@@ -420,6 +417,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         }
         return;
       }
+      // The catalog is the operator's read, so a key the server answers it to operates SCFD.
+      if (options.client === undefined && options.isOperator === undefined) {
+        const catalogRead = await api.listContentSourceCatalog(timed(controller.signal));
+        if (controller.signal.aborted) return;
+        isOperatorKey.value = catalogRead.ok;
+      }
       connectFailed.value = false;
       failure.value = null;
       refreshFailed = false;
@@ -501,12 +504,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     pending.value = false;
     watchedRuns.clear();
     isStageUnread.value = false;
+    isOperatorKey.value = false;
   }
 
-  /**
-   * Runs one write, never two at once, and ends once the pool read it back; `answered` hears the answer before that.
-   * A write past its deadline answers as unanswered. Resolves nothing when another write runs or the connection closed.
-   */
+  /** One write at a time, ended once the pool read it back; nothing when another runs or the connection closed. */
   async function write<T>(
     operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
     answered: (result: Result<T, ApiFailure>, isUnanswered: boolean) => void,
@@ -523,7 +524,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       const deadline = writeDeadline();
       const answer = await operation(api, AbortSignal.any([controller.signal, deadline]));
       if (controller.signal.aborted) return undefined;
-      const isUnanswered = !answer.ok && deadline.aborted;
+      const isUnanswered = !answer.ok && isUnansweredWrite(answer.failure, deadline);
       const result = isUnanswered ? ResultExtensions.fail(UnansweredWrite) : answer;
       answered(result, isUnanswered);
       // The next edit is built from the pool; a multi-request action or a lost answer may also have changed the server.
@@ -630,7 +631,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
   async function declareCustomPipeline(contentSourceId: string, url: string, limits: PipelineUpdate['limits']) {
-    if (!canOperate.value || !can('pipelines:manage')) return undefined;
+    if (!canOperate.value || !can(ScfdScopeConstants.pipelinesManage)) return undefined;
     const profileUrl = url.trim();
     let name = profileUrl;
     try {
@@ -662,7 +663,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Changes run bounds without changing the saved identity, scope or schedules. */
   function savePipelineLimits(id: string, limits: NonNullable<PipelineUpdate['limits']>) {
     const pipeline = pipelineOf(id);
-    if (!pipeline || !canOperate.value || !can('pipelines:manage')) return Promise.resolve(false);
+    if (!pipeline || !canOperate.value || !can(ScfdScopeConstants.pipelinesManage)) return Promise.resolve(false);
     return savePipeline(id, { ...updateOf(pipeline), limits });
   }
 
@@ -884,32 +885,32 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     query: ContentSourceProcessedQuery,
     signal?: AbortSignal,
   ) {
-    return readWith(signal, (api, reading) => api.queryContentSourceProcessed?.(contentSourceId, query, reading));
+    return readWith(signal, (api, reading) => api.queryContentSourceProcessed(contentSourceId, query, reading));
   }
 
   /** Reads one processed post in full: its tags, extraction with quotes, and each AI pass. */
   function readContentSourceProcessedPost(contentSourceId: string, postId: string, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.getContentSourceProcessedPost?.(contentSourceId, postId, reading));
+    return readWith(signal, (api, reading) => api.getContentSourceProcessedPost(contentSourceId, postId, reading));
   }
 
   /** Searches the pool's subjects. */
   function searchSubjects(query: SubjectSearchQuery, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.subjects?.search(query, reading));
+    return readWith(signal, (api, reading) => api.subjects.search(query, reading));
   }
 
   /** Reads one subject of the pool with its occurrences by year. */
   function readSubject(subjectId: string, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.subjects?.get(subjectId, reading));
+    return readWith(signal, (api, reading) => api.subjects.get(subjectId, reading));
   }
 
   /** Reads one page of a subject's posts. */
   function readSubjectPosts(subjectId: string, query: SubjectPostsQuery, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.subjects?.posts(subjectId, query, reading));
+    return readWith(signal, (api, reading) => api.subjects.posts(subjectId, query, reading));
   }
 
   /** Reads the pool's occurrences in a window. */
   function readSubjectCalendar(query: SubjectCalendarQuery, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.subjects?.calendar(query, reading));
+    return readWith(signal, (api, reading) => api.subjects.calendar(query, reading));
   }
 
   /** Reads a post's facts and revisions together; revisions that could not be read stay undefined. */
@@ -926,7 +927,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
   /** Reads derived output for the post's captures from this source. */
   function readPostProcessing(contentSourceId: string, postId: string, signal?: AbortSignal) {
-    return readWith(signal, (api, reading) => api.listPostProcessing?.(postId, reading, contentSourceId));
+    return readWith(signal, (api, reading) => api.listPostProcessing(postId, reading, contentSourceId));
   }
 
   function subscribe(draft: SubscriptionDraft) {
@@ -986,7 +987,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     subscriptionState: shallowReadonly(pool.subscriptions.state),
     capabilities: shallowReadonly(capabilities),
     capabilityErrors: shallowReadonly(pool.capabilityErrors),
-    isOperator,
     localWorkerEnabled,
     navigation: computed(() => options.navigation),
     canOperate,
@@ -1032,13 +1032,10 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setReadingPace,
     queryContentSourcePosts,
     readPost,
-    canReadPostProcessing,
     readPostProcessing,
-    canReadProcessed,
     queryContentSourceProcessed,
     readContentSourceProcessedPost,
     pageTitle,
-    canReadSubjects,
     searchSubjects,
     readSubject,
     readSubjectPosts,
@@ -1054,6 +1051,7 @@ export const ScfdConsoleKey: InjectionKey<ScfdConsole> = Symbol('scfd.console');
 /** Shares a console session with every panel below the calling component. */
 export function provideScfdConsole(session: ScfdConsole) {
   provide(ScfdConsoleKey, session);
+  provide(ConsoleRouterKey, session.navigation.value?.router);
 }
 
 /** Reads the console session a `ScfdConsoleProvider` shares. */

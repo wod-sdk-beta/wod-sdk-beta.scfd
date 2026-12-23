@@ -2,6 +2,7 @@
 import { computed, shallowRef, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { type RunModel, PipelineStageKind } from '../../contracts';
 
 import type { ScheduleModel } from '../../contracts/PipelineModel';
@@ -9,6 +10,7 @@ import type { ScheduleModel } from '../../contracts/PipelineModel';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 
 import ConsoleLink from './ConsoleLink.vue';
+import { UnansweredWrite } from './ConsoleRead';
 import { failureText } from './FailureText';
 
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
@@ -51,11 +53,15 @@ const session = useScfdConsole();
 const unavailableReasonId = useId();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
 const canEdit = computed(
-  () => (props.stage.isAvailable || !!props.unavailableReason) && session.can('pipelines:manage'),
+  () => (props.stage.isAvailable || !!props.unavailableReason) && session.can(ScfdScopeConstants.pipelinesManage),
 );
-const canRun = computed(() => props.stage.isAvailable && !props.stage.readinessError && session.can('pipelines:run'));
+const canRun = computed(
+  () => props.stage.isAvailable && !props.stage.readinessError && session.can(ScfdScopeConstants.pipelinesRun),
+);
 /** An unavailable source keeps its Run now button, disabled, beside the reason. */
-const showsRun = computed(() => canRun.value || (!!props.unavailableReason && session.can('pipelines:run')));
+const showsRun = computed(
+  () => canRun.value || (!!props.unavailableReason && session.can(ScfdScopeConstants.pipelinesRun)),
+);
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
@@ -145,7 +151,7 @@ function restoreEmptyBatch() {
 }
 
 async function saveOptions(changes: Partial<PipelineStageOptions>) {
-  if (!session.client.value?.pipelineStages || !canEdit.value || busy.value) return false;
+  if (!session.client.value || !canEdit.value || busy.value) return false;
   const fallback = {
     type: props.stage.type,
     modeType: 'manual' as const,
@@ -162,7 +168,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
   message.value = '';
   try {
     const body = { ...setting, stage: { ...options, ...changes } };
-    const result = await session.writeStage((api, signal) => api.pipelineStages!.save(props.pipelineId, body, signal));
+    const result = await session.writeStage((api, signal) => api.pipelineStages.save(props.pipelineId, body, signal));
     if (result?.ok) return true;
     if (result) message.value = failureText(result.failure) || 'Stage could not be updated.';
     return false;
@@ -196,7 +202,11 @@ async function run() {
     if (result?.ok) {
       submitted.value = activeRun([result.value]);
       emit('updated', result.value);
-    } else if (result) message.value = failureText(result.failure) || 'The stage could not be queued.';
+    } else if (result) {
+      message.value = failureText(result.failure) || 'The stage could not be queued.';
+      // The run may be queued: the stages are read again before Run is offered.
+      if (result.failure === UnansweredWrite) emit('updated');
+    }
   } finally {
     sending.value = false;
   }
