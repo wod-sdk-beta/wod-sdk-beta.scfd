@@ -8,6 +8,8 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -19,6 +21,20 @@ namespace Scfd.Tests.E2E;
 public sealed class RunFeedHubTests(ScfdApiFixture fixture)
 {
     private static readonly TimeSpan Within = TimeSpan.FromSeconds(10);
+
+    [Theory]
+    [InlineData("Scfd:RunFeed:ReconnectDelay", "00:00:00")]
+    [InlineData("Scfd:RunFeed:SubscriberCapacity", "0")]
+    public async Task Startup_ShouldRefuse_WhenARunFeedSettingIsInvalid(string key, string value)
+    {
+        var database = (await PostgresServer.SharedAsync()).NewDatabase("run_feed_settings");
+        await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?> { [key] = value });
+
+        Action start = () => host.CreateClient().Dispose();
+
+        start.Should().Throw<OptionsValidationException>("a host that answers healthy and then stops passes a rollout check");
+        PostgresServer.ClearPool(database);
+    }
 
     [Fact]
     public async Task Hub_ShouldPushRunChanged_ToAKeyedClient_ForARunItStarts()

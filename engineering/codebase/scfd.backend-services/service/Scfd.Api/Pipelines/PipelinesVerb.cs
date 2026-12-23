@@ -126,6 +126,10 @@ public static partial class PipelinesVerb
             throw new Refusal($"Pipeline {pipelineId:D} already has a {Snake(kind)} run {active.Id:D} {Snake(active.Status)}.");
 
         var started = Value(await runs.StartAsync(pipelineId, kind, ct));
+        // A run the engine cannot serve is stored as failed, and the broker still answers success.
+        if (started.Status == RunStatus.Failed)
+            throw new Refusal($"{Snake(kind)} run {started.Id:D} failed as it was created: {started.Message}");
+
         await error.WriteLineAsync($"{Snake(kind)} run {started.Id:D} {Snake(started.Status)} for pipeline {pipelineId:D}");
         if (!isWorkerEnabled)
             await error.WriteLineAsync(WorkerOffWarning);

@@ -113,9 +113,10 @@ as its callback URI and `{console-origin}/` as its sign-out return URI.
 
 Grant platform admin access by adding the person's Identity subject to `OperatorSubjectIds`. Platform admins
 manage tenants and stored captures and posts. For a client account, bind its active Identity organization to
-the SCFD tenant and grant the role the relevant permissions, such as `harvest:sources:manage` and
-`harvest:pipelines:run`. Clients can also read and subscribe to operator-managed pools with the corresponding
-permissions. Keep browser sign-in and service clients on separate Identity registrations.
+the SCFD tenant and grant the role the relevant permissions, such as `harvest:pipelines:read` and
+`harvest:posts:read`. Clients can also read and subscribe to operator-managed pools with the corresponding
+permissions. Only an operator changes, runs, cancels or pauses a pipeline, whatever a client's role grants.
+Keep browser sign-in and service clients on separate Identity registrations.
 
 Local boot applies the session cache migration. For a deployed host, run `migrate` with the browser sign-in
 settings before starting the host so the SDK's `distributed_cache` set is applied; a Wheelhouse deploy's `migrate`
@@ -195,6 +196,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - `--run` queues one bounded capture run per pipeline for the running worker. `--refresh` queues one refresh run per
   pipeline: the worker re-reads every known post, so a changed reader emits `post.changed` for each post whose
   projection changed.
+- A run that is refused, or stored as failed as it is created, goes to stderr and the verb exits `1`; the last stdout
+  line still prints, with `runs` listing what was queued.
 - The last stdout line is one JSON object: `tenantId`, `subscriptions` (`contentPublisherId`, `channelId`,
   `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
@@ -414,7 +417,9 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   them) caps the AI cost of this target so one credit is not overrun; `processing budget` reads it
   (`development/ai-operations.md` § Spend guard).
 - `--run` queues one bounded capture per active collection pipeline. BirBir has separate direct collection and
-  import sections. The BirBir and Domtut import subscriptions report `isImportOnly: true`.
+  import sections. The BirBir and Domtut import subscriptions report `isImportOnly: true`. A run that is refused, or
+  stored as failed as it is created, goes to stderr and the verb exits `1`; the last stdout line still prints, an issued
+  key's secret included.
 - Haven's credential is a tenant API key named `haven-supply` with `events:read` only, sent as `X-Api-Key`.
   `--issue-key` issues it when the tenant holds no active one; `--rotate-key` revokes the active ones and issues a new
   one. The secret appears once, in the last stdout line, never on stderr; move it into Haven's target setting without

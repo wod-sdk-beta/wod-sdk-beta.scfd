@@ -18,8 +18,9 @@ public static partial class HostConfiguration
     /// <returns>The configured builder.</returns>
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder)
     {
-        builder.AddProcessingModels();
         global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.Configure(builder, ServeConsole);
+        // After the shared configuration, which adds the target and local settings files.
+        builder.AddProcessingModels();
         builder.AddRentalTermsAi();
         builder.AddProcessingBudget();
         builder.AddPostTagsAi();

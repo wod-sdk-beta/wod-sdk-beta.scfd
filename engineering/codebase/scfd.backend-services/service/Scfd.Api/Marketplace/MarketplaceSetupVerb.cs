@@ -64,25 +64,46 @@ public static class MarketplaceSetupVerb
         }
 
         var runs = new List<object>();
-        if (run)
+        bool isEveryRunQueued = true;
+        // Setup has written by now, a rotated key included, so the report prints however the queueing ends.
+        try
         {
-            var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-            foreach (var search in value.Searches.Where(search => search.CanCapture))
+            if (run)
             {
-                var started = await broker.StartAsync(search.PipelineId, WorkType.Capture, ct);
-
-                if (started is not Result<RunModel>.Success { Value: var queued })
+                var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+                foreach (var search in value.Searches.Where(search => search.CanCapture))
                 {
+                    var started = await broker.StartAsync(search.PipelineId, WorkType.Capture, ct);
+
+                    if (started is Result<RunModel>.Success { Value: { Status: not RunStatus.Failed } queued })
+                    {
+                        runs.Add(new { pipelineId = search.PipelineId, type = "capture", runId = queued.Id });
+                        continue;
+                    }
+
+                    isEveryRunQueued = false;
                     await error.WriteLineAsync($"marketplace setup could not queue a capture run for {search.Key}: "
-                        + ((Result<RunModel>.Failure)started).Error.Message);
+                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message
+                            : ((Result<RunModel>.Failure)started).Error.Message));
 
-                    return 1;
+                    // A refusal stops the queueing; a run stored as failed is one pipeline's own.
+                    if (started is Result<RunModel>.Failure)
+                        break;
                 }
-
-                runs.Add(new { pipelineId = search.PipelineId, type = "capture", runId = queued.Id });
             }
         }
+        finally
+        {
+            await ReportAsync(scope.ServiceProvider, value, runs, output, error);
+        }
 
+        return isEveryRunQueued ? 0 : 1;
+    }
+
+    /// <summary>Prints what setup made and queued; the only place an issued key's secret is shown.</summary>
+    private static async Task ReportAsync(IServiceProvider services, MarketplaceSetup value, IReadOnlyList<object> runs,
+        TextWriter output, TextWriter error)
+    {
         foreach (var search in value.Searches)
             await error.WriteLineAsync($"{value.Profile}/{search.Key}: pipeline {search.PipelineId}, subscription {search.SubscriptionId}");
         string key = value.ConsumerKey is { } consumer
@@ -92,7 +113,7 @@ public static class MarketplaceSetupVerb
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; turn it on with sources catalog on {entry}");
         await error.WriteLineAsync($"tenant {value.TenantId}, "
             + $"{value.Searches.Count} subscription(s), {key}, {runs.Count} run(s) queued");
-        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(scope.ServiceProvider);
+        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(services);
         if (runs.Count > 0 && !isWorkerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         await output.WriteLineAsync(JsonSerializer.Serialize(new
@@ -114,8 +135,6 @@ public static class MarketplaceSetupVerb
             isWorkerEnabled,
             skipped = value.Skipped,
         }));
-
-        return 0;
     }
 
     private static async Task<int> StatusAsync(IServiceProvider services, MarketplaceProvisioner provisioner, MarketplaceProfile profile,

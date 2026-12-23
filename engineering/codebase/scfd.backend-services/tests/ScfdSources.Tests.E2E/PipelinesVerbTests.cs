@@ -142,6 +142,31 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public async Task PipelinesRun_ShouldExitOne_WhenTheRunFailedAtCreation()
+    {
+        await using var host = await StartAsync();
+        Guid pipelineId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+            var olx = Value(await registry.ListContentSourcesAsync()).Single(source => source.Url.IdnHost == "www.olx.uz");
+            // A search of the source that its published discovery catalog does not list.
+            pipelineId = Value(await registry.DeclarePipelineAsync(new()
+            {
+                ContentSourceId = olx.Id, Name = "Own search",
+                Scope = new() { Url = "https://www.olx.uz/nedvizhimost/kvartiry/samarkand/?search%5Border%5D=created_at:desc" },
+            })).Id;
+        }
+
+        var run = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_preview_capture");
+
+        run.Exit.Should().Be(1, run.Output);
+        run.Error.Should().Contain("pipelines run:").And.Contain("This pipeline has no published discovery catalog.");
+        run.Output.Should().BeEmpty();
+        (await RunsAsync(host.Services, pipelineId)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Failed);
+    }
+
+    [Fact]
     public async Task Run_of_a_pipeline_that_does_not_exist_is_refused()
     {
         await using var host = await StartAsync();

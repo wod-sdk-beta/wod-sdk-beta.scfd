@@ -64,13 +64,13 @@ public sealed class VerbGuard
             ? Task.FromResult(exit)
             : ServiceHost.RunAsync(args, configureBuilder, configureApp, Register, output, error, ct);
 
-    /// <summary>Runs one verb; a store error becomes exit 1 and a cancellation 130, with one stderr line.</summary>
+    /// <summary>Runs one verb; a store error or timeout exits 1 and a cancellation 130, with one stderr line.</summary>
     /// <remarks>Only the test overload passes a cancellable token; a deployed verb never exits 130.</remarks>
     /// <param name="name">The verb's name, which leads the stderr line.</param>
     /// <param name="run">Runs the verb.</param>
     /// <param name="error">Standard error.</param>
     /// <param name="ct">The token that cancels the verb; <see cref="CancellationToken.None"/> when deployed.</param>
-    /// <returns>The verb's exit code: 1 after a store error, 130 after a cancellation.</returns>
+    /// <returns>The verb's exit code: 1 after a store error or a timeout, 130 after a cancellation.</returns>
     public static async Task<int> GuardAsync(string name, Func<CancellationToken, Task<int>> run, TextWriter error, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -85,6 +85,13 @@ public sealed class VerbGuard
             await error.WriteLineAsync($"{name}: cancelled.");
 
             return CancelledExitCode;
+        }
+        catch (OperationCanceledException)
+        {
+            // Nobody cancelled the verb, so a client gave up waiting on its own timeout.
+            await error.WriteLineAsync($"{name}: a request timed out.");
+
+            return StoreErrorExitCode;
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException)
         {

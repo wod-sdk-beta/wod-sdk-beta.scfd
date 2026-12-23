@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 
-OLX_HANDLES = {"olx.uz", "www.olx.uz"}
+OLX_HOSTS = {"olx.uz", "www.olx.uz"}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -56,7 +56,7 @@ def main():
     if api.scheme not in {"http", "https"} or api.hostname not in {"localhost", "127.0.0.1", "::1"} \
             or api.username or api.password or api.path not in {"", "/"} or api.query or api.fragment:
         parser.error("This verification script targets a local Post FollowUp Capture preview.")
-    if source_url.scheme != "https" or source_url.hostname not in {"olx.uz", "www.olx.uz"} or source_url.username or source_url.password:
+    if source_url.scheme != "https" or source_url.hostname not in OLX_HOSTS or source_url.username or source_url.password:
         parser.error("Use a public HTTPS OLX Uzbekistan URL.")
     key = os.environ.get("SCFD_API_KEY")
     if not key:
@@ -72,23 +72,23 @@ def main():
         tenant = request("/api/tenants", {"slug": args.tenant, "name": "OLX verification"})
     # Sources come only from code: the host declares olx.uz itself and this script creates none.
     source = next((row for row in request("/api/content-sources")
-                   if row["family"] == "site" and row["handle"] in OLX_HANDLES), None)
+                   if urllib.parse.urlsplit(row["url"]).hostname in OLX_HOSTS), None)
     if source is None:
-        raise SystemExit("The host has no declared olx.uz source (family site, handle olx.uz or www.olx.uz). "
-                         "Sources are declared in code and this script creates none: declare olx.uz in the host's "
-                         "marketplace profile, restart the host and run the script again.")
-    if source["isAiAllowed"] or source["robotsPolicy"] != "obey":
+        raise SystemExit("The host has no declared source on olx.uz or www.olx.uz. Sources are declared in code and "
+                         "this script creates none: load the OLX content package in the host, restart it and run the "
+                         "script again.")
+    if source["isAiAllowed"] or source["robotsPolicyType"] != "obey":
         raise RuntimeError("Existing source settings differ from the verification setup.")
     pipeline = next((row for row in request("/api/pipelines")
                      if row["contentSourceId"] == source["id"] and row["scope"].get("url") == target), None)
     if pipeline is None:
         pipeline = request("/api/pipelines", {
             "contentSourceId": source["id"], "name": "OLX · Tashkent · verification",
-            "scope": {"url": target, "parameters": {}}, "schedules": [], "ai": "off",
+            "scope": {"url": target, "parameters": {}}, "schedules": [], "aiModeType": "off",
             "limits": {"maxPages": 3, "maxItems": 2, "maxRequests": 8, "maxBytes": 12582912,
                        "maxDuration": "PT2M", "maxProbes": 2},
         })
-    if any(schedule["isEnabled"] for schedule in pipeline["schedules"]) or pipeline["ai"] != "off":
+    if any(schedule["isEnabled"] for schedule in pipeline["schedules"]) or pipeline["aiModeType"] != "off":
         raise RuntimeError("Verification requires manual schedules and AI off.")
     if pipeline["limits"].get("maxItems") != 2 or pipeline["limits"].get("maxPages") != 3:
         raise RuntimeError("Existing pipeline limits differ; verify another URL.")
@@ -98,7 +98,7 @@ def main():
         subscription = request("/api/subscriptions", {"tenantId": tenant["id"],
                                                        "pipelineId": pipeline["id"], "schema": "wod.post.v1",
                                                        "context": {"verification": "olx"}})
-    run = request("/api/runs", {"pipelineId": pipeline["id"], "kind": "capture"})
+    run = request("/api/runs", {"pipelineId": pipeline["id"], "type": "capture"})
     deadline = time.monotonic() + args.timeout
     while run["status"] in {"queued", "running"} and time.monotonic() < deadline:
         time.sleep(0.5)
@@ -113,7 +113,7 @@ def main():
     args.output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")
     if run["status"] not in {"completed", "partial"} or not 1 <= len(current) <= 2:
         raise RuntimeError(f"No verified bounded capture: status={run['status']}; inspect {args.output}")
-    if any(post["base"].get("kind") != "listing" for post in current):
+    if any(post["base"].get("type") != "listing" for post in current):
         raise RuntimeError("The source did not produce mapped listing records.")
     if any(link.get("sourceFields", {}).get("schema") != "olx.ad.v1" for post in current for link in post["links"]):
         raise RuntimeError("An initial OLX field snapshot is missing.")
@@ -121,7 +121,7 @@ def main():
         raise RuntimeError("No published price was mapped; inspect the source snapshots.")
     if not events["data"]:
         raise RuntimeError("No durable delivery event was available.")
-    print(json.dumps({"runId": run["id"], "status": run["status"], "reason": run.get("completionReason"),
+    print(json.dumps({"runId": run["id"], "status": run["status"], "reason": run.get("completionReasonType"),
                       "captured": run["captured"], "unchanged": run["unchanged"], "failed": run["failed"],
                       "requests": run["requests"], "workPages": run["pages"], "records": len(current),
                       "deliveryEvents": len(events["data"]), "evidence": str(args.output)}, ensure_ascii=False))

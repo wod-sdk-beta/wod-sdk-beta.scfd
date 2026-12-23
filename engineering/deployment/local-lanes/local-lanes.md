@@ -51,8 +51,8 @@ engineering/scripts/lanes.sh instagram ocharo  # or haven; enter the Instagram c
 ## Env files
 
 `ocharo/.env` and `haven/.env` are ignored by the repo's `.gitignore` (`git check-ignore -v` confirms it), owner-only,
-and hold the database name and password, the operator key, the port, the worker flag, the source audience and, once
-entered, the Instagram connection. Each lane has its own password and its own operator key. The console's sign-in screen asks for the lane's operator key;
+and hold the database name and password, the operator key, the port, the worker flag, the source audience, the Files
+service and, once entered, the Instagram connection. Each lane has its own password and its own operator key. The console's sign-in screen asks for the lane's operator key;
 copy it without printing it:
 
 ```sh
@@ -63,6 +63,10 @@ A missing file is generated once with `openssl rand`, written straight into the 
 `openssl rand -hex 24`, `SCFD_OPERATOR_KEY` as `hv_` plus `openssl rand -hex 16`); never overwrite a lane's file
 while its volume holds data, since the database keeps the old password. `SCFD_WORKER_ENABLED` is `true` for Ocharo
 and `false` for Haven; `lanes.sh up` refuses to start while the Haven value is not `false`.
+
+Each file also sets `SCFD_FILES_URL`, the root URL of a Files service the container reaches, and `SCFD_FILES_KEY` when
+that service asks for a key. Nothing generates them and no lane starts a Files service; without the URL, Compose
+refuses every command on the lane ([Files service](../deployment.md#files-service)).
 
 ## Ocharo lane
 

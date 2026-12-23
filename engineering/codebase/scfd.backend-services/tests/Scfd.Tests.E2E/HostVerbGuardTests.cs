@@ -118,6 +118,19 @@ public sealed class HostVerbGuardTests
     }
 
     [Fact]
+    public async Task Guard_ShouldExitOneWithOneLine_WhenARequestTimesOut()
+    {
+        using var error = new StringWriter();
+        // What an HttpClient throws past its own timeout; the verb's token is not cancelled.
+        var timeout = new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException());
+
+        int exit = await VerbGuard.GuardAsync("marketplace", _ => throw timeout, error, CancellationToken.None);
+
+        exit.Should().Be(1);
+        error.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().Equal("marketplace: a request timed out.");
+    }
+
+    [Fact]
     public async Task A_verb_returns_its_own_exit_code_through_the_guard()
     {
         using var error = new StringWriter();

@@ -71,26 +71,46 @@ public static class OcharoSetupVerb
         }
 
         var runs = new List<object>();
-        if (kinds.Count > 0)
+        bool isEveryRunQueued = true;
+        // Setup has written by now, so the report prints however the queueing ends.
+        try
         {
-            var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-            foreach (var source in value.ContentSources)
-            foreach (var kind in kinds)
+            if (kinds.Count > 0)
             {
-                var started = await broker.StartAsync(source.PipelineId, kind, ct);
-
-                if (started is not Result<RunModel>.Success { Value: var queued })
+                var broker = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+                foreach (var (source, kind) in value.ContentSources.SelectMany(source => kinds.Select(kind => (source, kind))))
                 {
+                    var started = await broker.StartAsync(source.PipelineId, kind, ct);
+
+                    if (started is Result<RunModel>.Success { Value: { Status: not RunStatus.Failed } queued })
+                    {
+                        runs.Add(new { pipelineId = source.PipelineId, type = kind == WorkType.Refresh ? "refresh" : "capture", runId = queued.Id });
+                        continue;
+                    }
+
+                    isEveryRunQueued = false;
                     await error.WriteLineAsync($"ocharo setup could not queue a {kind} run for {source.ContentPublisherId}/{source.ChannelId}: "
-                        + ((Result<RunModel>.Failure)started).Error.Message);
+                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message
+                            : ((Result<RunModel>.Failure)started).Error.Message));
 
-                    return 1;
+                    // A refusal stops the queueing; a run stored as failed is one pipeline's own.
+                    if (started is Result<RunModel>.Failure)
+                        break;
                 }
-
-                runs.Add(new { pipelineId = source.PipelineId, type = kind == WorkType.Refresh ? "refresh" : "capture", runId = queued.Id });
             }
         }
+        finally
+        {
+            await ReportAsync(scope.ServiceProvider, value, runs, output, error);
+        }
 
+        return isEveryRunQueued ? 0 : 1;
+    }
+
+    /// <summary>Prints what setup made and queued.</summary>
+    private static async Task ReportAsync(IServiceProvider services, OcharoSetup value, IReadOnlyList<object> runs,
+        TextWriter output, TextWriter error)
+    {
         foreach (var source in value.ContentSources)
             await error.WriteLineAsync($"{source.ContentPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}");
         if (value.SelectorSubscriptionId is { } selectorId)
@@ -98,7 +118,7 @@ public static class OcharoSetupVerb
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --publisher to turn it on again");
         await error.WriteLineAsync($"tenant {value.TenantId}, {value.ContentSources.Count} subscription(s), {runs.Count} run(s) queued");
-        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(scope.ServiceProvider);
+        bool isWorkerEnabled = PipelinesVerb.IsWorkerEnabled(services);
         if (runs.Count > 0 && !isWorkerEnabled)
             await error.WriteLineAsync(PipelinesVerb.WorkerOffWarning);
         var result = new OrderedDictionary<string, object?>
@@ -121,8 +141,6 @@ public static class OcharoSetupVerb
         result["isWorkerEnabled"] = isWorkerEnabled;
         result["skipped"] = value.Skipped;
         await output.WriteLineAsync(JsonSerializer.Serialize(result));
-
-        return 0;
     }
 
     private static async Task<int> StatusAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,

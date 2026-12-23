@@ -25,7 +25,7 @@ public static class ScfdHubServiceExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddConventionalSignalR();
-        services.AddScfdRunChangeFeed().BindConfiguration(RunFeedSection);
+        services.AddScfdRunChangeFeed().BindConfiguration(RunFeedSection).ValidateOnStart();
         services.AddHostedService<RunChangeBroadcaster>();
         return services;
     }

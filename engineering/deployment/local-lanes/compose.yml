@@ -34,6 +34,9 @@ services:
       # Off unless the lane's .env turns it on, so a lane forgotten without the line never harvests.
       Scfd__Worker__Enabled: ${SCFD_WORKER_ENABLED:-false}
       Scfd__Sources__Audience: ${SCFD_SOURCE_AUDIENCE:-internal}
+      # The host does not start without a Files service: declaring a publisher uploads its logo there.
+      Scfd__Assets__Files__BaseAddress: ${SCFD_FILES_URL:?Set SCFD_FILES_URL (the Files service) in the lane's .env}
+      Scfd__Assets__Files__ApiKey: ${SCFD_FILES_KEY:-}
       # The Instagram (Meta Graph) connection, entered with `lanes.sh instagram <lane>`. The token, the account and the
       # version default to empty, so a lane without them reports "configuration required" and calls nothing.
       Scfd__Instagram__AccessToken: ${SCFD_INSTAGRAM_ACCESS_TOKEN:-}
