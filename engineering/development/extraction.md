@@ -184,11 +184,14 @@ readable. Register an updated event prompt through the command above to start as
   two, so `Комиссионные: Нет` backs an `absent` commission.
 - A price's quote must also state its amount, thousand, million and billion words included (`50 000 so'm`, `500 тыс`,
   `1,5 mln`, `2 mlrd`); an Uzbek case suffix may follow the scale word (`800 mingdan`, `3 millionga`), and a word that only
-  starts like one does not count (`800 mingle`). This holds for a price quoted from `prices` too. One of the quote's numbers, scaled by a following scale word (`тыс`, `ming`, `млн`, `k`),
-  must equal the amount (`RentalTermEvidence.HasStatedAmount`).
-- A stated date's quote must state the date (`RentalTermEvidence.StatesDate`): a number equal to its year (precision
-  `year`), or to its month or a month name in Uzbek, Russian or English (`month`), or to its day, its month number or a
-  month name (`day` and finer). A range passes on its start or its end. It reads no weekday, relative phrase or spelled-out
+  starts like one does not count (`800 mingle`). This holds for a price quoted from `prices` too. One of the quote's numbers must equal the amount, times the scale word after it when
+  there is one (`тыс`, `ming`, `млн`, `k`): `500 тыс` states 500 000 and never 500 (`RentalTermEvidence.HasStatedAmount`).
+- A stated date's quote must state the date (`RentalTermEvidence.StatesDate`): its year (precision
+  `year`); its month, as a number or a name in Uzbek, Russian or English (`month`); or its day and month (`day` and
+  finer). A quote that names both a day and a month must match both; one that names one of them must match that one.
+  Clock times, grouped thousands, money, scaled numbers and percents name no day. A day is read before its month name
+  or in a numeric date; a number after a month name (`Dec 5`) may count something else, so such a quote is checked on
+  its month alone. A range passes on its start or its end. It reads no weekday, relative phrase or spelled-out
   number, and does not read the quote as a whole sentence. Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked
   to exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
   model to quote the title for such a date).

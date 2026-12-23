@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -14,13 +15,13 @@ internal static partial class RentalTermEvidence
     private const string TimeUnitPattern = @"(?:ноч(?:ь|и|ей)|сут(?:ки|ок)|день|дня|дней|недел[яиюь]|месяц(?:а|ев)?|год(?:а|ов)?|лет|(?:tun|kun|hafta|oy|yil)(?:ga)?|(?:тун|кун|ҳафта|ой|йил)(?:га)?|nights?|days?|weeks?|months?|years?)";
     private const string ExplicitCurrencyPattern = @"(?:usd|доллар(?:ов|а)?|uzs|сум(?:ов|а)?|сўм|so'm|eur|евро|rub|kzt|[$€₽₸])";
     // Conventional units (у.е., y.e., уе) are USD for Layer 2 only; rental-terms@2 keeps its pinned rule.
-    private const string ConventionalUnitPattern = @"(?:[уy]\.\s?[еe]\.?|уе)";
-    private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + ConventionalUnitPattern + ")";
+    private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + ExtractionRules.ConventionalUnitPattern + ")";
     // A scale word may carry one Uzbek case suffix (800 mingdan, 3 mlrdga); the suffix is part of the scaled amount.
     private const string UzbekCaseSuffixPattern = @"(?:gacha|ning|dan|lik|ga|da|ni|гача|нинг|дан|лик|га|да|ни)";
     // Month names take Uzbek case suffixes (dekabrda, декабрга) and Russian endings (декабря).
     private const string MonthLatinSuffixPattern = @"(?:igacha|gacha|idagi|dagi|idan|dan|ning|iga|ga|ida|da|ni|lik|si|gi|i)?";
     private const string MonthCyrillicSuffixPattern = @"(?:игача|гача|идаги|даги|идан|дан|нинг|ига|га|ида|да|ни|лик|си|ги|ь|я|е|ю|й|а|у|ем|ом|и)?";
+    private const string DaySuffixPattern = @"(?:го|ого|е|ое|th|st|nd|rd|chi|чи)";
     private const string UtilityWordPattern = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
 
     internal static (RentalTermsAnswer? Answer, string? Reason) Parse(string? output, string description, int visibleLength)
@@ -87,9 +88,9 @@ internal static partial class RentalTermEvidence
                 continue;
 
             var scale = MoneyScale().Match(normalized[(number.Index + number.Length)..]);
-            decimal multiplier = ScaleOf(scale.Groups["scale"].Value);
+            decimal multiplier = ExtractionRules.ScaleOf(scale.Groups["scale"].Value);
 
-            if (count == amount || (multiplier != 1m && Math.Abs(count) <= decimal.MaxValue / multiplier && count * multiplier == amount))
+            if (Math.Abs(count) <= decimal.MaxValue / multiplier && count * multiplier == amount)
                 return true;
         }
 
@@ -107,30 +108,49 @@ internal static partial class RentalTermEvidence
         int? day = value.Length >= 10 && int.TryParse(value.AsSpan(8, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int parsedDay)
             ? parsedDay : null;
 
-        string normalized = Normalize(quote);
-        var numbers = new HashSet<int>();
-        foreach (Match number in QuoteNumber().Matches(normalized))
-            numbers.Add(int.Parse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture));
-
-        bool IsMonth(int expected) => numbers.Contains(expected) || HasMonthName(normalized, expected);
-
-        return precision switch
+        string normalized = NotADate().Replace(Normalize(quote), " ");
+        HashSet<int> days = [], months = [];
+        foreach (Match date in NumericDate().Matches(normalized))
+            AddNumericDate(date, days, months);
+        foreach (Match name in MonthName().Matches(normalized))
         {
-            DatePrecisionLevel.Year => numbers.Contains(year),
-            DatePrecisionLevel.Month => month is { } expected && IsMonth(expected),
-            _ => (day is { } stated && numbers.Contains(stated)) || (month is { } expected && IsMonth(expected)),
-        };
+            months.Add(MonthOf(name));
+            days.UnionWith(DaysBeforeMonth().Match(normalized[..name.Index]).Groups["day"].Captures.Select(day => NumberOf(day.Value)));
+        }
+
+        var numbers = QuoteNumber().Matches(normalized).Select(number => NumberOf(number.Value)).ToHashSet();
+
+        if (precision == DatePrecisionLevel.Year)
+            return numbers.Contains(year);
+        if (precision == DatePrecisionLevel.Month)
+            return month is { } expected && (months.Count > 0 ? months : numbers).Contains(expected);
+
+        // With no month in the quote its bare numbers are the only days it can name.
+        if (months.Count == 0)
+            return day is { } only && numbers.Contains(only);
+
+        return month is { } named && months.Contains(named) && (days.Count == 0 || day is { } stated && days.Contains(stated));
     }
 
-    private static bool HasMonthName(string normalized, int month)
+    private static void AddNumericDate(Match date, HashSet<int> days, HashSet<int> months)
     {
-        string group = "m" + month.ToString(CultureInfo.InvariantCulture);
-        foreach (Match word in MonthName().Matches(normalized))
-            if (word.Groups[group].Success)
-                return true;
+        int month = NumberOf(date.Groups["month"].Value);
+        int[] stated = [.. date.Groups["day"].Captures.Select(value => NumberOf(value.Value))];
+        bool isMonthFirst = month > 12 && stated is [<= 12];
 
-        return false;
+        if (isMonthFirst)
+            (month, stated) = (stated[0], [month]);
+        if (month is < 1 or > 12 || stated.Any(value => value is < 1 or > 31))
+            return;
+
+        months.Add(month);
+        days.UnionWith(stated);
     }
+
+    private static int MonthOf(Match name) =>
+        Enumerable.Range(1, 12).First(month => name.Groups["m" + month.ToString(CultureInfo.InvariantCulture)].Success);
+
+    private static int NumberOf(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
 
     private static RentalTerm<T> Keep<T>(RentalTerm<T>? term, bool verified, string field, List<string> rejected) where T : class
     {
@@ -231,7 +251,7 @@ internal static partial class RentalTermEvidence
         int end = number.Index + number.Length;
         var scale = MoneyScale().Match(quote[end..]);
         string token = scale.Groups["scale"].Value;
-        decimal multiplier = ScaleOf(token);
+        decimal multiplier = ExtractionRules.ScaleOf(token);
         int scaledEnd = end + scale.Length;
 
         if (CountOf(number.Value) is not { } count || count <= 0m || count > decimal.MaxValue / multiplier || count * multiplier != expected
@@ -395,14 +415,6 @@ internal static partial class RentalTermEvidence
         _ => "UZS",
     };
 
-    private static decimal ScaleOf(string word) => word switch
-    {
-        "" => 1m,
-        "milliard" or "mlrd" or "миллиард" or "миллиарда" or "миллиардов" or "млрд" => 1_000_000_000m,
-        "million" or "mln" or "миллион" or "миллиона" or "миллионов" or "млн" => 1_000_000m,
-        _ => 1_000m,
-    };
-
     [GeneratedRegex(@"\s+", PatternOptions)]
     private static partial Regex Space();
 
@@ -427,11 +439,25 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(@"(?<!\p{L})" + CurrencyOrUnitPattern + @"(?!\p{L})", PatternOptions)]
     private static partial Regex CurrencyOrUnitName();
 
-    [GeneratedRegex("^" + ConventionalUnitPattern + "$", PatternOptions)]
+    [GeneratedRegex("^" + ExtractionRules.ConventionalUnitPattern + "$", PatternOptions)]
     private static partial Regex ConventionalUnitOnly();
 
     [GeneratedRegex(@"(?<![0-9])[0-9]{1,4}(?![0-9])", PatternOptions)]
     private static partial Regex QuoteNumber();
+
+    // Clock times, grouped thousands, scaled numbers, money and percents hold digits that name no day or month.
+    [GeneratedRegex(@"(?<![0-9])(?:[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![0-9])|[0-9]{1,3}(?:[\s.,][0-9]{3})+(?![0-9])|[0-9]+(?:[.,][0-9]+)?\s*(?:"
+        + CurrencyOrUnitPattern + "|" + ExtractionRules.ScaleWordPattern + @"|%)(?!\p{L}))", PatternOptions)]
+    private static partial Regex NotADate();
+
+    // An ISO date, or a day (or a range of days) and a month joined by dots or slashes; hyphens need the year.
+    [GeneratedRegex(@"(?<![0-9./])(?:[0-9]{4}-(?<month>[0-9]{2})(?:-(?<day>[0-9]{2}))?|(?:(?<day>[0-9]{1,2})\s*[-–—−]\s*)?(?<day>[0-9]{1,2})[./](?<month>[0-9]{1,2})(?:[./][0-9]{2,4})?|(?<day>[0-9]{1,2})-(?<month>[0-9]{1,2})-[0-9]{4})(?![0-9])", PatternOptions)]
+    private static partial Regex NumericDate();
+
+    // Days stand before the month name; a number after it may count something else ("в декабре 3 показа").
+    [GeneratedRegex(@"(?<![0-9])(?:(?<day>[0-9]{1,2})(?:\s?-?\s?" + DaySuffixPattern + @")?\s*(?:[-–—−,/&]|и|va|ва|and|to|до|по|dan|дан)\s*)*(?<day>[0-9]{1,2})(?:\s?-?\s?"
+        + DaySuffixPattern + @")?[\s\-]*(?:of\s+)?$", PatternOptions)]
+    private static partial Regex DaysBeforeMonth();
 
     [GeneratedRegex(@"(?<!\p{L})(?:"
         + @"(?<m1>yanvar" + MonthLatinSuffixPattern + "|january|jan|январ" + MonthCyrillicSuffixPattern + "|янв)"
@@ -449,7 +475,7 @@ internal static partial class RentalTermEvidence
         + @")(?!\p{L})", PatternOptions)]
     private static partial Regex MonthName();
 
-    [GeneratedRegex(@"^\s*(?:(?<scale>k)|(?<scale>тыс(?:яч(?:а|и)?)?|млрд|млн|миллиард(?:а|ов)?|миллион(?:а|ов)?|ming|минг|milliard|million|mlrd|mln)(?:[-']?" + UzbekCaseSuffixPattern + @")?)\b\.?", PatternOptions)]
+    [GeneratedRegex(@"^(?:(?<scale>к)|\s*(?:(?<scale>k)|(?<scale>" + ExtractionRules.ScaleWordPattern + @")(?:[-']?" + UzbekCaseSuffixPattern + @")?))\b\.?", PatternOptions)]
     private static partial Regex MoneyScale();
 
     [GeneratedRegex(@"(?<![\p{L}\d])(?<count>" + NumberPattern + "|" + WrittenNumberPattern + @")\s*(?:-\s*)?(?<unit>" + TimeUnitPattern + @")(?!\p{L})", PatternOptions)]

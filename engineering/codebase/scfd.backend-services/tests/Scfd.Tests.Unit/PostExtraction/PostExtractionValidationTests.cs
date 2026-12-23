@@ -1,6 +1,9 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
@@ -479,6 +482,12 @@ public sealed class PostExtractionValidationTests
 
     [Theory]
     [InlineData("Депозит 500 тыс. сум", 500_000, true)]
+    [InlineData("Депозит 500 тыс. сум", 500, false)]
+    [InlineData("Narxi 1,5 mln so'm", 1.5, false)]
+    [InlineData("Аренда 500к сум", 500, false)]
+    [InlineData("Аренда 500к сум", 500_000, true)]
+    [InlineData("Цена 300 к оплате", 300, true)]
+    [InlineData("2 thousand USD", 2, false)]
     [InlineData("Narxi 1,5 mln so'm", 1_500_000, true)]
     [InlineData("50 000 so'm", 50_000, true)]
     [InlineData("50 000 so'm", 5_000, false)]
@@ -806,9 +815,45 @@ public sealed class PostExtractionValidationTests
     [InlineData("12-14 dekabr", "2026-11-20", DatePrecisionLevel.Day, false)]
     [InlineData("dekabrda", "2026-12-12", DatePrecisionLevel.Minute, true)]
     [InlineData("kun maydonida", "2026-12", DatePrecisionLevel.Month, false)]
+    [InlineData("5 декабря", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("12 ноября", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("5 Dec", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("05.12.2026", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("05.12.2026", "2026-12-05", DatePrecisionLevel.Day, true)]
+    [InlineData("12-14.12.2026", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("с 28 ноября по 3 декабря", "2026-11-28", DatePrecisionLevel.Day, true)]
+    [InlineData("с 28 ноября по 3 декабря", "2026-12-03", DatePrecisionLevel.Day, true)]
+    [InlineData("12, 13 va 14 dekabr", "2026-12-13", DatePrecisionLevel.Day, true)]
+    [InlineData("12th of December", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("5-е декабря, 19:00", "2026-12-19", DatePrecisionLevel.Day, false)]
+    [InlineData("9-я неделя моды, декабрь", "2026-12-12", DatePrecisionLevel.Day, true)]
+    [InlineData("17 числа", "2026-12-17", DatePrecisionLevel.Day, true)]
+    [InlineData("17 числа", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("Kirish 17 000 сум", "2026-12-17", DatePrecisionLevel.Day, false)]
+    [InlineData("Вход 12 USD", "2026-12-12", DatePrecisionLevel.Day, false)]
+    [InlineData("5 декабря", "2026-05", DatePrecisionLevel.Month, false)]
     public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(string quote, string value, DatePrecisionLevel precision, bool expected)
     {
         RentalTermEvidence.HasStatedDate(quote, value, precision).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task ValidateListing_ShouldNotTakeADepositInTheTextAsTheAskingPrice()
+    {
+        const string text = "Сдается 2-комнатная квартира. Цена договорная. Залог 300 USD.";
+        var capture = new Capture
+        {
+            ExternalKey = "p", Url = "https://mstar.uz/p", RequestUrl = "https://mstar.uz/p", FinalUrl = "https://mstar.uz/p",
+            CapturedAtUtc = DateTimeOffset.UnixEpoch, Body = Array.Empty<byte>(), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
+        };
+        var envelope = (await new RulesPostExtractor().ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
+        var answer = Listing() with { Price = Ask(300m, "monthly rent 300 USD") };
+
+        var validated = PostExtractionValidation.ValidateListing(answer, Corpus(envelope), Rental);
+
+        PostExtractionContent.Prices(envelope.Prices).Should().Be("mentioned: 300 USD");
+        validated.Answer.GetProperty("price").ValueKind.Should().Be(JsonValueKind.Null, "the only 300 USD in the post is the deposit");
+        validated.Flags.Should().Contain(flag => flag.Field == "price" && flag.Reason == PostExtractionValidation.QuoteNotFound);
     }
 
     [Fact]

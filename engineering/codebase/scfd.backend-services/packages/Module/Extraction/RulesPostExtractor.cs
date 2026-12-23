@@ -138,7 +138,7 @@ public sealed class RulesPostExtractor : IPostExtractor
         if (prices.Count == 0)
         {
             prices.AddRange(ExtractionRules.Prices(allText));
-            if (prices.Count > 0) fieldSources["prices"] = Rules("published-price@1");
+            if (prices.Count > 0) fieldSources["prices"] = Rules("published-price@2");
         }
         var locale = capture.Locale ?? (hasEvent ? ReaderSupport.String(schemaOrg, "inLanguage") : null);
         var language = ExtractionRules.Language(allText, locale);

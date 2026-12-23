@@ -33,7 +33,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   else `unknown`) since `rules@5`; the namespace stays untouched and a deadline the source does not state never appears (`ApplicationDeadlines`)
 - the mapping's `deadlines` lists `{ kind: application, value, precision, raw, status }` per stated deadline, `[]` when
   none; an envelope from before `rules@5` reads them from its stored namespace
-- prices retain stated currency and amount, range or free status; absence never becomes zero
+- prices retain stated currency and amount, range or free status; absence never becomes zero (§ Text prices)
 - local Uzbek numbers gain `+998` only for an Uzbek source and a recognized local prefix; international numbers
   require a country code. Contacts remain normalized plain text
 - the contact rule (`e164-and-email@3`; `rules@5` is unchanged, the golden pages carry it) reads the title, the text, the
@@ -51,6 +51,23 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   `fields` is an object. `ListingSchemaMapper` projects through that map and names no site
 - language rules use explicit page/feed locale first, then script and small Uzbek/English lexicons; uncertain text stays `und`
 - requesting an AI tier reports `ai_skipped:capability_unavailable`; no model service is called
+
+## Text prices
+
+`ExtractionRules.Prices` (`published-price@2`) reads the amounts a free text mentions, when no structured offer states a
+price.
+
+- Role: always `mentioned`. A text also names deposits, fees and discounts, so no amount in it is known to be the asking
+  price; only a structured offer is `listed`, and only a `listed` price backs a listing answer without a quote.
+- Amounts: thousands groups join with a space, a dot, a comma or an apostrophe (`50.000 сум`, `1.500.000 so'm`,
+  `150,000,000 сум`), and one or two digits after the last mark are a fraction (`1.500,00 €`). The whole number is read
+  or nothing is: a tail never matches alone.
+- Scale words: `тыс`, `ming`, `млн`, `mln`, `млрд`, `mlrd`, `k` and their long forms multiply the amount;
+  `1 млн 500 тыс` is one amount. `1,250 млн` can be 1.25 or 1250 million, so it stays unread.
+- Currency: a price needs a currency word or sign. `у.е.` and `y.e.` read as `USD`; a sum in any spelling as `UZS`.
+- Ranges: `5-7 млн сум` and `от 300 до 500 $` fill `Min` and `Max`. A year or a house number before a price is no lower
+  bound, so only the price is read.
+- Not prices: a number without a currency, such as a phone number, a year, an area or a time.
 
 ## Boundaries
 

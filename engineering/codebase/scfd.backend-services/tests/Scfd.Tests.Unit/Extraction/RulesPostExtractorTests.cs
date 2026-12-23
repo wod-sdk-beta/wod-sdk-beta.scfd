@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Unit.Readers;
@@ -207,6 +208,7 @@ public sealed class RulesPostExtractorTests
         post.Contacts.Should().Contain(contact => contact.Type == ContactType.Email && contact.Value == "info@example.uz");
         post.Prices[0].Amount.Should().Be(150000);
         post.Prices[0].Currency.Should().Be("UZS");
+        post.Prices[0].RoleType.Should().Be(PriceRoleType.Mentioned);
         post.Dates.Should().Contain(date => date.Value == "2026-11-03");
         post.Language!.Code.Should().Be("uz");
         post.Extraction.TiersRun.Should().Equal(ExtractionTierLevel.Deterministic, ExtractionTierLevel.Rules);
@@ -226,6 +228,76 @@ public sealed class RulesPostExtractorTests
     }
 
     [Theory]
+    // Thousands groups: the whole number is read, never its tail.
+    [InlineData("Билеты 50.000 сум", "50000 UZS")]
+    [InlineData("Narxi 1.500.000 so'm", "1500000 UZS")]
+    [InlineData("Цена 150,000,000 сум", "150000000 UZS")]
+    [InlineData("Вход 50 000 сум", "50000 UZS")]
+    [InlineData("Вход 50,000 сум", "50000 UZS")]
+    [InlineData("Narxi 1'500'000 so‘m", "1500000 UZS")]
+    [InlineData("Стенд 1.500,00 €", "1500 EUR")]
+    [InlineData("Stand 1,500.50 USD", "1500.5 USD")]
+    [InlineData("Билет 12,50 USD", "12.5 USD")]
+    [InlineData("Цена 1.50.000 сум", "")]
+    [InlineData("Код 000 сум", "")]
+    // Uzbek, Russian and English wording around the amount.
+    [InlineData("50 000 so'mdan boshlab", "50000 UZS")]
+    [InlineData("Кириш 50 000 сўм", "50000 UZS")]
+    [InlineData("Вход 50 000 сумов", "50000 UZS")]
+    [InlineData("300 долларов", "300 USD")]
+    [InlineData("Entry is $1,500", "1500 USD")]
+    [InlineData("Tickets from 20 euros", "20 EUR")]
+    [InlineData("Fashion Week 2026 $50 entry", "50 USD")]
+    [InlineData("100 $ 200 000 сум", "100 USD|200000 UZS")]
+    // Scale words.
+    [InlineData("1,5 млн сум", "1500000 UZS")]
+    [InlineData("Аренда 500 тыс. сум", "500000 UZS")]
+    [InlineData("500к сум", "500000 UZS")]
+    [InlineData("800 ming so'm", "800000 UZS")]
+    [InlineData("2 mlrd so'm", "2000000000 UZS")]
+    [InlineData("1 млн 500 тыс сум", "1500000 UZS")]
+    [InlineData("Депозит 5 млн 500 USD", "500 USD")]
+    [InlineData("A budget of $1.5 million", "1500000 USD")]
+    [InlineData("$20 к оплате", "20 USD")]
+    [InlineData("1,250 млн сум", "")]
+    [InlineData("Население 3 млн человек", "")]
+    // Conventional units are US dollars.
+    [InlineData("Аренда 300 у.е.", "300 USD")]
+    [InlineData("Ijara 300 y.e.", "300 USD")]
+    [InlineData("Аренда 1.200 у. е. в месяц", "1200 USD")]
+    // Ranges.
+    [InlineData("от 50 000 до 100 000 сум", "50000-100000 UZS")]
+    [InlineData("50.000 – 150.000 сум", "50000-150000 UZS")]
+    [InlineData("5-7 млн сум", "5000000-7000000 UZS")]
+    [InlineData("500 тыс - 1 млн сум", "500000-1000000 UZS")]
+    [InlineData("50 000 dan 100 000 so'mgacha", "50000-100000 UZS")]
+    [InlineData("$300-500 per month", "300-500 USD")]
+    [InlineData("2000-3000 USD", "2000-3000 USD")]
+    // Month words after or before the amount.
+    [InlineData("300$/мес", "300 USD")]
+    [InlineData("4 000 000 сум в месяц", "4000000 UZS")]
+    [InlineData("oyiga 350 USD", "350 USD")]
+    [InlineData("350 USD per month", "350 USD")]
+    // Phones, years, dates, times and areas are not prices.
+    [InlineData("Тел. +998 90 123 45 67, вход 50 000 сум", "50000 UZS")]
+    [InlineData("+998 90 123 45 67 100 USD", "100 USD")]
+    [InlineData("90-123-45-67 $", "")]
+    [InlineData("+998901234567 сум", "")]
+    [InlineData("Tashkent Fashion Week 2026, 12-14 dekabr", "")]
+    [InlineData("В 2026 500 000 сум", "500000 UZS")]
+    [InlineData("В 2026 - 50 000 сум", "50000 UZS")]
+    [InlineData("12.12.2026 19:30 50 000 сум", "50000 UZS")]
+    [InlineData("65 м2 500 USD", "500 USD")]
+    [InlineData("Дом 12-50 000 сум", "50000 UZS")]
+    public void Prices_ShouldReadTheWholeAmount_AndNothingElse(string text, string expected)
+    {
+        var prices = ExtractionRules.Prices(text);
+
+        string.Join('|', prices.Select(Render)).Should().Be(expected);
+        prices.Should().OnlyContain(price => price.RoleType == PriceRoleType.Mentioned, "a free text does not say which amount is asked");
+    }
+
+    [Theory]
     [InlineData("The show with music", "en", "Latn")]
     [InlineData("Концерт в Ташкенте", "ru", "Cyrl")]
     [InlineData("Кўргазма учун чипта", "uz", "Cyrl")]
@@ -238,6 +310,10 @@ public sealed class RulesPostExtractorTests
         result.Data().Language!.Code.Should().Be(language);
         result.Data().Language!.Script.Should().Be(script);
     }
+
+    private static string Render(PostPrice price) => price.Amount is { } amount
+        ? string.Create(CultureInfo.InvariantCulture, $"{amount:0.##} {price.Currency}")
+        : string.Create(CultureInfo.InvariantCulture, $"{price.Min:0.##}-{price.Max:0.##} {price.Currency}");
 
     private static async Task<PostEnvelope> ExtractEvent(string json)
     {
