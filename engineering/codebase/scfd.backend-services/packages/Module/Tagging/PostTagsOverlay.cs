@@ -53,6 +53,11 @@ internal static class PostTagsOverlay
         return resolved with { Tags = tags, Extras = extras };
     }
 
+    /// <summary>Reads the English title the pass wrote into an envelope's extras, or null.</summary>
+    internal static string? TitleEn(IReadOnlyDictionary<string, JsonElement> extras) =>
+        extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
+            && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
+
     /// <summary>Lists a node, then each ancestor up to its domain: <c>a/b/c</c>, <c>a/b</c>, <c>a</c>.</summary>
     internal static IEnumerable<string> Lineage(string node)
     {

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -168,7 +167,7 @@ public sealed class SelectorContractPagesTests
         changed.GetProperty("clauses").EnumerateArray().Select(clause => clause.GetString()).Should().Equal("exclude-domain:style-fashion/high-fashion");
         files.Add(new("02-change.json", ["post.unmatched:resync"], normalizer.Normalize(changeBytes)));
 
-        files.Add(new("manifest.json", [], Manifest(files)));
+        files.Add(new("manifest.json", [], ContractFolder.Manifest(files)));
         var write = Environment.GetEnvironmentVariable(WriteSwitch) == "1";
         if (write)
             Directory.CreateDirectory(SelectorFolder.Locate());
@@ -193,32 +192,6 @@ public sealed class SelectorContractPagesTests
             Body = Encoding.UTF8.GetBytes($"<script type=\"application/ld+json\">{schemaOrg.Trim()}</script>"),
             ContentProjection = node.GetProperty("name").GetString() + "\n" + schemaOrg.Trim(), Structured = [node], Links = [],
         };
-    }
-
-    private static byte[] Manifest(IReadOnlyList<ContractFile> files)
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("schema", Schema);
-            writer.WriteStartArray("files");
-            foreach (var file in files)
-            {
-                writer.WriteStartObject();
-                writer.WriteString("name", file.Name);
-                writer.WriteString("sha256", Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());
-                writer.WriteStartArray("cases");
-                foreach (var name in file.Cases) writer.WriteStringValue(name);
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
-        stream.WriteByte((byte)'\n');
-        return stream.ToArray();
     }
 
     private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");

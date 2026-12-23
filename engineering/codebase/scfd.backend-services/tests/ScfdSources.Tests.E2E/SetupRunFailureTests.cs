@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using Scfd.Tests.Shared;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -77,15 +78,8 @@ public sealed class SetupRunFailureTests
             services => services.AddScoped(_ => runs));
 
     /// <summary>Runs the marketplace verb behind the guard, as the process does.</summary>
-    private static async Task<(int Exit, string Output, string Error)> MarketplaceAsync(WebApplication host, params string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await VerbGuard.GuardAsync(MarketplaceSetupVerb.Name,
-            ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> MarketplaceAsync(WebApplication host, params string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => VerbGuard.GuardAsync(MarketplaceSetupVerb.Name, ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None));
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
 

@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
@@ -55,25 +56,6 @@ internal static class PostgresSubscriptionPreviewReadRepository
     private static Guid[] Ids(IEnumerable<SelectorContentSourceRef> refs, Func<SelectorContentSourceRef, Guid?> pick) =>
         [.. refs.Select(pick).Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
 
-    internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
-    {
-        var ids = Ids(selector.ContentSources.Include.Concat(selector.ContentSources.Exclude), reference => reference.PipelineId);
-        var sections = new Dictionary<Guid, SelectorSection>();
-
-        if (ids.Length == 0) return sections;
-
-        await using var command = connection.Command(transaction,
-            "SELECT id,content_source_id,scope::text FROM scfd.pipelines WHERE id = ANY(@ids)",
-            ("ids", ids));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            sections[reader.GetGuid(0)] = new SelectorSection(reader.GetGuid(0), reader.GetGuid(1),
-                StoreJson.Read(reader.GetString(2), new PipelineScope()));
-
-        return sections;
-    }
-
     /// <summary>Reads each source's publisher and display name.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSource>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
@@ -103,7 +85,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var envelope = StoreJson.Read(reader.GetString(2), new PostEnvelope { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } });
+            var envelope = StoreJson.Read(reader.GetString(2), PostgresPostRepository.EmptyEnvelope());
             var provenance = StoreJson.Read(reader.GetString(3), new Dictionary<string, Guid>());
             // The verdict reads the kind, the tags and the title's link only, so the bulky fields are dropped at once.
             var extras = envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var postTags)
@@ -111,7 +93,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
                 : new Dictionary<string, JsonElement>();
             posts.Add(new PreviewPostModel
             {
-                Id = reader.GetGuid(0), Revision = reader.GetInt32(1), Title = envelope.Title, TitleEn = TitleEn(extras),
+                Id = reader.GetGuid(0), Revision = reader.GetInt32(1), Title = envelope.Title, TitleEn = PostTagsOverlay.TitleEn(extras),
                 LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(4), PrimaryLinkId = provenance.TryGetValue("title", out var titleLink) ? titleLink : null,
                 Envelope = envelope with { Text = null, Media = [], Links = [], Extras = extras },
             });
@@ -119,10 +101,6 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
         return posts.Count > maxPosts ? (posts.Take(maxPosts).ToList(), true) : (posts, false);
     }
-
-    private static string? TitleEn(IReadOnlyDictionary<string, JsonElement> extras) =>
-        extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
-            && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
     /// <summary>Reads the live links of the window's posts, by post.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(

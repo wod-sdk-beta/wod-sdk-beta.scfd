@@ -89,7 +89,7 @@ public sealed class ListingRouteTests
         var haven = await SetupHavenAsync(stack, "auto");
         var apartments = await SaveAdAsync(stack, haven, "apartments-rent", "IDflat");
         var houses = await SaveAdAsync(stack, haven, "houses-rent", "IDhome");
-        stack.Caller.Enqueue(ScriptedAiModelCaller.Answer(ListingAnswer()), ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
+        stack.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()), ScriptedAiModelCaller.Error(AiErrorKind.RateLimited));
 
         await using (var scope = stack.Host.Services.CreateAsyncScope())
             (await scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync()).Should().Be(2);
@@ -204,19 +204,10 @@ public sealed class ListingRouteTests
     private static async Task<Stack> StartAsync()
     {
         var caller = new ScriptedAiModelCaller();
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DB_CONNECTION"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('l', 32),
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
             [AiEnabled] = "true",
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostTagsConstants.SectionName}:Enabled"] = "true",
@@ -225,9 +216,6 @@ public sealed class ListingRouteTests
             [$"{PostExtractionConstants.SectionName}:Wanted:1:SubjectType"] = "listing",
             [$"{PostExtractionConstants.SectionName}:Wanted:1:Domain"] = "real-estate",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton<IAiModelCaller>(caller);
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
@@ -322,42 +310,6 @@ public sealed class ListingRouteTests
 
         return (T)(await command.ExecuteScalarAsync())!;
     }
-
-    private static string ListingAnswer() => JsonSerializer.Serialize(new
-    {
-        title = "2-room flat for rent",
-        categoryPath = new[] { "Ko'chmas mulk", "Ijara" },
-        propertyType = "apartment",
-        invalidReasonType = (string?)null,
-        offerType = "rent",
-        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
-        item = new
-        {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
-            areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
-        },
-        furnishedType = "unknown",
-        apartmentAmenities = Array.Empty<string>(),
-        nearbyAmenities = Array.Empty<string>(),
-        location = new { district = (string?)null, city = "Tashkent", address = (string?)null },
-        landmarks = Array.Empty<object>(),
-        author = new { type = "owner" },
-        noAgents = false,
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        rentalTerms = new
-        {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
-            advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
-            utilities = new { status = "unknown", claims = Array.Empty<object>() },
-            minimumStay = new { status = "unknown", claims = Array.Empty<object>() },
-            commission = new { status = "unknown", claims = Array.Empty<object>() },
-        },
-        acceptedTenants = Array.Empty<string>(),
-        excludedTenants = Array.Empty<string>(),
-        urgent = false,
-        flags = Array.Empty<object>(),
-    });
 
     private sealed record Haven(Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
     {

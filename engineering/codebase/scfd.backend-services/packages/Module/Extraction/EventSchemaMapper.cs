@@ -58,9 +58,7 @@ public static class EventSchemaMapper
 
     /// <summary>Reads the English title the post-tags pass wrote, trimmed; null when the post has none.</summary>
     private static string? EnglishTitle(PostEnvelope envelope) =>
-        envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
-        && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String
-        && title.GetString()?.Trim() is { Length: > 0 } english ? english : null;
+        PostTagsOverlay.TitleEn(envelope.Extras)?.Trim() is { Length: > 0 } english ? english : null;
 
     /// <summary>Renders the first date of a role as <c>{ value, precisionLevel, certaintyType }</c>.</summary>
     private static object? Date(PostEnvelope envelope, DateRoleType role)

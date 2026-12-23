@@ -64,23 +64,11 @@ public sealed class FreshDatabaseRestartTests
 
     private static async Task<WebApplication> StartAsync(string database, InMemoryFiles files, IFileUploadsBroker uploads)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Scfd:Worker:Enabled"] = "false",
             ["Scfd:Sources:Audience"] = "internal",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         builder.Services.Replace(ServiceDescriptor.Singleton<IFileStoreBroker>(files.Store));
         builder.Services.Replace(ServiceDescriptor.Singleton(uploads));
         var host = builder.Build();

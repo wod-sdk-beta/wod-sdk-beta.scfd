@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -64,16 +65,4 @@ public sealed class UnavailableContentSourceEndpointTests(ScfdApiFixture fixture
     private static async Task<JsonElement> OverviewAsync(HttpClient client, string contentSourceId) =>
         (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-            using var json = JsonDocument.Parse(content);
-            return json.RootElement.GetProperty("data").Clone();
-        }
-    }
 }

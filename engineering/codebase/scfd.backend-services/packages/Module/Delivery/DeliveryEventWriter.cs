@@ -97,8 +97,7 @@ internal static class DeliveryEventWriter
     private static async Task<List<ChannelSubscription>> ReadChannelsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post,
         IReadOnlyCollection<Guid>? pipelines, bool shouldReadReceived, CancellationToken ct)
     {
-        var subscriptions = new List<ChannelSubscription>();
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             SELECT s.id,p.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'status',COALESCE(revision.type='post.unmatched',false),
                 p.content_source_id,p.scope::text,CASE WHEN CAST(@received AS boolean) THEN previous.payload->>'base' END
             FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
@@ -110,14 +109,9 @@ internal static class DeliveryEventWriter
             WHERE s.status='active' AND (CAST(@pipelines AS uuid[]) IS NULL OR p.id=ANY(CAST(@pipelines AS uuid[])))
               AND (previous.id IS NOT NULL OR EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id
                   WHERE l.post_id=@post AND l.retired_at IS NULL AND f.pipeline_id=p.id))
-            """, ("post", post.Id), ("received", shouldReadReceived), ("pipelines", pipelines?.ToArray()));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            subscriptions.Add(new ChannelSubscription(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+            """, reader => new ChannelSubscription(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                 reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetBoolean(5), reader.GetGuid(6),
-                StoreJson.Read(reader.GetString(7), new PipelineScope()), reader.IsDBNull(8) ? null : reader.GetString(8)));
-
-        return subscriptions;
+                StoreJson.Read(reader.GetString(7), new PipelineScope()), reader.IsDBNull(8) ? null : reader.GetString(8)), ct, ("post", post.Id), ("received", shouldReadReceived), ("pipelines", pipelines?.ToArray()));
     }
 
     private static bool IsWithinSection(ChannelSubscription subscription, PostModel post) => IsWithinSection(subscription.ContentSourceId, subscription.Scope, post);

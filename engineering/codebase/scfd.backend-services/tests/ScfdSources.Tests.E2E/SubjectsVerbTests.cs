@@ -365,32 +365,10 @@ public sealed class SubjectsVerbTests
 
     private static WebApplication Build(Dictionary<string, string?> settings)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DB_CONNECTION"] = UnreachableDatabase }, settings);
         return builder.Build();
     }
 
-    private static async Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await SubjectsVerb.RunAsync(services, args, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args) =>
+        VerbOutput.CaptureAsync((output, error) => SubjectsVerb.RunAsync(services, args, output, error, CancellationToken.None));
 }

@@ -8,15 +8,6 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Represents what a selector change reads of its subscription.</summary>
-/// <param name="Kind">The stored subscription kind.</param>
-/// <param name="State">The stored subscription state.</param>
-/// <param name="Schema">The consumer schema the subscription asked for, or null.</param>
-/// <param name="Context">The subscription's routing context.</param>
-/// <param name="SelectorVersion">The stored selector's version, or null for a channel.</param>
-internal sealed record SubscriptionSelectorState(string Kind, string State, string? Schema, IReadOnlyDictionary<string, string> Context,
-    int? SelectorVersion);
-
 /// <summary>Holds the SQL over <c>scfd.subscriptions</c>, its selector versions and its tenant.</summary>
 internal static class PostgresSubscriptionRepository
 {
@@ -42,15 +33,10 @@ internal static class PostgresSubscriptionRepository
     /// <summary>Reads a tenant's subscriptions, or all if <paramref name="tenantId"/> is null, oldest first.</summary>
     internal static async Task<List<SubscriptionModel>> ListAsync(NpgsqlConnection connection, Guid? tenantId, CancellationToken ct)
     {
-        var subscriptions = new List<SubscriptionModel>();
-        await using var command = connection.Command(null, $"""
+        return await connection.ListAsync(null, $"""
             SELECT {Columns} FROM scfd.subscriptions
             WHERE CAST(@tenant AS uuid) IS NULL OR tenant_id=@tenant ORDER BY created_at,id
-            """, ("tenant", tenantId));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) subscriptions.Add(Map(reader));
-
-        return subscriptions;
+            """, reader => Map(reader), ct, ("tenant", tenantId));
     }
 
     /// <summary>Reads whether the tenant exists and is active.</summary>
@@ -108,52 +94,38 @@ internal static class PostgresSubscriptionRepository
     internal static async Task<List<Guid>> ReadChannelPostIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid pipelineId, DateTimeOffset? sinceUtc, CancellationToken ct)
     {
-        var posts = new List<Guid>();
-        await using var command = connection.Command(transaction, $"""
+        return await connection.ListAsync(transaction, $"""
             SELECT DISTINCT p.id FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE f.pipeline_id=@pipeline AND {Deliverable}
               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.id
-            """, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) posts.Add(reader.GetGuid(0));
-
-        return posts;
+            """, reader => reader.GetGuid(0), ct, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
     }
 
     /// <summary>Reads the deliverable posts first seen since the lower bound, oldest first.</summary>
     internal static async Task<List<Guid>> ReadDeliverablePostIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? since,
         CancellationToken ct)
     {
-        var posts = new List<Guid>();
-        await using var command = connection.Command(transaction, $"""
+        return await connection.ListAsync(transaction, $"""
             SELECT p.id FROM scfd.posts p
             WHERE {Deliverable}
               AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.first_seen_at,p.id
-            """, ("since", since));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) posts.Add(reader.GetGuid(0));
-
-        return posts;
+            """, reader => reader.GetGuid(0), ct, ("since", since));
     }
 
     /// <summary>Reads a page of a subscription's events past the cursor, below the snapshot horizon.</summary>
     internal static async Task<List<SubscriptionEventModel>> ReadEventsAsync(NpgsqlConnection connection, Guid subscriptionId, ulong transactionId,
         long rowId, int take, CancellationToken ct)
     {
-        var rows = new List<SubscriptionEventModel>();
-        await using var command = connection.Command(null, """
+        return await connection.ListAsync(null, """
             SELECT e.tx::text,e.id,e.event_id,e.item_id,e.type,e.occurred_at,e.post_id,e.revision,e.link_id,e.run_id,e.reason,e.payload::text,e.matched::text
             FROM scfd.subscription_event e WHERE e.subscription_id=@subscription
               AND e.tx < pg_snapshot_xmin(pg_current_snapshot())
               AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
             ORDER BY e.tx,e.id LIMIT @limit
-            """, ("subscription", subscriptionId), ("tx", transactionId.ToString(CultureInfo.InvariantCulture)), ("row", rowId), ("limit", take));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            rows.Add(new SubscriptionEventModel
+            """, reader => new SubscriptionEventModel
             {
                 TransactionId = ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), Id = reader.GetInt64(1), EventId = reader.GetGuid(2),
                 ItemId = reader.GetString(3), Type = reader.GetString(4), OccurredAt = reader.GetFieldValue<DateTimeOffset>(5),
@@ -161,23 +133,7 @@ internal static class PostgresSubscriptionRepository
                 LinkId = reader.IsDBNull(8) ? null : reader.GetGuid(8), RunId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 Reason = reader.IsDBNull(10) ? null : reader.GetString(10), Payload = reader.IsDBNull(11) ? null : reader.GetString(11),
                 Matched = reader.IsDBNull(12) ? null : reader.GetString(12),
-            });
-
-        return rows;
-    }
-
-    /// <summary>Reads what a selector change needs of the subscription, or null when there is none.</summary>
-    internal static async Task<SubscriptionSelectorState?> ReadSelectorStateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid id,
-        CancellationToken ct)
-    {
-        await using var command = connection.Command(transaction,
-            "SELECT type,status,schema,context::text,selector_version FROM scfd.subscriptions WHERE id=@id", ("id", id));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-
-        if (!await reader.ReadAsync(ct)) return null;
-
-        return new SubscriptionSelectorState(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-            StoreJson.Read(reader.GetString(3), new Dictionary<string, string>()), reader.IsDBNull(4) ? null : reader.GetInt32(4));
+            }, ct, ("subscription", subscriptionId), ("tx", transactionId.ToString(CultureInfo.InvariantCulture)), ("row", rowId), ("limit", take));
     }
 
     /// <summary>Reads whether the subscription already stores the selector.</summary>
@@ -253,8 +209,7 @@ internal static class PostgresSubscriptionRepository
     internal static async Task<List<SelectorCandidate>> ReadAdoptionCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid into, Guid[] from, CancellationToken ct)
     {
-        var candidates = new List<SelectorCandidate>();
-        await using var command = connection.Command(transaction, $"""
+        return await connection.ListAsync(transaction, $"""
             WITH offered AS (
                 SELECT DISTINCT newest.post_id FROM (
                     SELECT DISTINCT ON (e.subscription_id,e.post_id) e.post_id,e.type FROM scfd.subscription_event e
@@ -265,12 +220,7 @@ internal static class PostgresSubscriptionRepository
             FROM offered JOIN scfd.posts p ON p.id=offered.post_id
             WHERE {Deliverable}
             ORDER BY p.first_seen_at,p.id
-            """, ("into", into), ("from", from));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            candidates.Add(new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), IsUnmatched: false));
-
-        return candidates;
+            """, reader => new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), IsUnmatched: false), ct, ("into", into), ("from", from));
     }
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>

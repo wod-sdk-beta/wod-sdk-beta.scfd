@@ -86,7 +86,7 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var envelope = StoreJson.Read(baseJson, new PostEnvelope { Extraction = new ExtractionStamp { NormVersion = "unknown", RulesVersion = "unknown" } });
+            var envelope = StoreJson.Read(baseJson, PostgresPostRepository.EmptyEnvelope());
             var provenance = StoreJson.Read(provenanceJson, new Dictionary<string, Guid>());
             Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
@@ -229,7 +229,7 @@ internal sealed class SubscriptionOperationsBroker(
         var tags = Describe(envelope);
         return new SelectorDiffItem
         {
-            PostId = postId, ContentSource = sources.GetValueOrDefault(contextLink.ContentSourceId), Title = Clean(envelope.Title), TitleEn = Clean(TitleEn(envelope)),
+            PostId = postId, ContentSource = sources.GetValueOrDefault(contextLink.ContentSourceId), Title = Clean(envelope.Title), TitleEn = Clean(PostTagsOverlay.TitleEn(envelope.Extras)),
             Filter = filter is null ? "undecided" : filter == true ? "yes" : "no", SelectorVerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses,
             SubjectType = tags.SubjectType, Domains = tags.Domains, Topics = tags.Topics, Timeframe = tags.Timeframe,
         };
@@ -249,10 +249,6 @@ internal sealed class SubscriptionOperationsBroker(
 
     private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
         tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
-
-    private static string? TitleEn(PostEnvelope envelope) =>
-        envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var tags) && tags.ValueKind == JsonValueKind.Object
-            && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
     /// <summary>Replaces the contacts in a title and cuts it to <see cref="MaxTitleLength"/> characters.</summary>
     internal static string? Clean(string? title)

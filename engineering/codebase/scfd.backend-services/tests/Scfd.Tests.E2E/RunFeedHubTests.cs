@@ -13,6 +13,7 @@ using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -162,18 +163,6 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-            using var json = JsonDocument.Parse(content);
-            return json.RootElement.GetProperty("data").Clone();
-        }
-    }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 }

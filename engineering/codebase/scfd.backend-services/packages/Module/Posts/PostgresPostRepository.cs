@@ -137,12 +137,7 @@ internal static class PostgresPostRepository
     /// <returns>The post ids, newest update first.</returns>
     internal static async Task<IReadOnlyList<Guid>> ReadRecentIdsAsync(NpgsqlConnection connection, int limit, CancellationToken ct)
     {
-        var ids = new List<Guid>();
-        await using var command = connection.Command(null, RecentIdsSql, ("limit", limit));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) ids.Add(reader.GetGuid(0));
-
-        return ids;
+        return await connection.ListAsync(null, RecentIdsSql, reader => reader.GetGuid(0), ct, ("limit", limit));
     }
 
     /// <summary>Reads whether a source takes captures: null when absent, false when turned off.</summary>
@@ -199,32 +194,22 @@ internal static class PostgresPostRepository
     internal static async Task<IReadOnlyList<Guid>> ReadDuplicateCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, byte[] urlKey,
         string? originKey, string kind, bool isRich, byte[] contentHash, bool isTextRich, byte[] textHash, byte[] signature, string contactsJson, CancellationToken ct)
     {
-        var candidates = new List<Guid>();
-        await using var command = connection.Command(transaction, DuplicateCandidatesSql,
+        return await connection.ListAsync(transaction, DuplicateCandidatesSql, reader => reader.GetGuid(0), ct,
             ("url", urlKey), ("origin", originKey), ("kind", kind),
             ("rich", isRich), ("hash", contentHash), ("textRich", isTextRich),
             ("text", textHash), ("signature", signature), ("contacts", contactsJson));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) candidates.Add(reader.GetGuid(0));
-
-        return candidates;
     }
 
     /// <summary>Reads the readings of the post's live links, best source first: the link and its envelope.</summary>
     internal static async Task<IReadOnlyList<(Guid LinkId, PostEnvelope Envelope)>> ReadReadingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid postId, CancellationToken ct)
     {
-        var readings = new List<(Guid LinkId, PostEnvelope Envelope)>();
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
             ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,r.captured_at DESC,l.id
-            """, ("post", postId));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) readings.Add((reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())));
-
-        return readings;
+            """, reader => (reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())), ct, ("post", postId));
     }
 
     /// <summary>Reads whether the post's stored base equals the envelope.</summary>

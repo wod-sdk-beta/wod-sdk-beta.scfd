@@ -13,17 +13,11 @@ internal static class PostgresPostDuplicateRepository
     /// <summary>Deletes the link's duplicate rows, as a copy or a reference; returns the copies deleted.</summary>
     internal static async Task<List<Guid>> DeleteForLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
     {
-        var copies = new List<Guid>();
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             DELETE FROM scfd.post_duplicates
             WHERE (link_id=@link OR reference_link_id=@link)
             RETURNING link_id
-            """, ("link", linkId));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            copies.Add(reader.GetGuid(0));
-
-        return copies;
+            """, reader => reader.GetGuid(0), ct, ("link", linkId));
     }
 
     /// <summary>Records the link as a copy of the reference link.</summary>

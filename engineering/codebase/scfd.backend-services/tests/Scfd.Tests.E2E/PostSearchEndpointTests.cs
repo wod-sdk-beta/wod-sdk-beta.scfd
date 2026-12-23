@@ -36,6 +36,7 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using static Scfd.Tests.Shared.ApiResponses;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
@@ -945,16 +946,6 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
                     yield return KeyValuePair.Create<string, string?>(name, field.Value.ToString());
                     break;
             }
-        }
-    }
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync());
-
-            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
         }
     }
 

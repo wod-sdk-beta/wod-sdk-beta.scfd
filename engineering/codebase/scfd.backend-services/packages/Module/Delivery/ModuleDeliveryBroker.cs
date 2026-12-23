@@ -10,6 +10,7 @@ using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -53,8 +54,7 @@ internal sealed partial class ModuleDeliveryBroker(
         if (await PostgresSubscriptionRepository.IsChannelTakenAsync(connection, transaction, declaration, cancellationToken))
             return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
 
-        var now = time.GetUtcNow();
-        now = now.AddTicks(-(now.Ticks % 10));
+        var now = Now();
         var id = Guid.CreateVersion7(now);
         await PostgresSubscriptionRepository.InsertChannelAsync(connection, transaction, id, declaration, now, cancellationToken);
 
@@ -144,7 +144,7 @@ internal sealed partial class ModuleDeliveryBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var known = await ReadUpdatableAsync(connection, null, subscriptionId, cancellationToken);
 
-        if (known is not Result<SubscriptionSelectorState>.Success { Value: var (_, _, schema, context, _) }) return Refused(known);
+        if (known is not Result<SelectorSubscriptionModel>.Success { Value: var stored }) return Refused(known);
 
         var selector = SelectorRules.Normalize(update.Selector);
 
@@ -159,7 +159,7 @@ internal sealed partial class ModuleDeliveryBroker(
             return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
 
         var json = StoreJson.Write(selector);
-        var judge = new SelectorJudge(connection, listingMaps, selector, schema, context);
+        var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context);
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
         if (!await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, null, subscriptionId, json, cancellationToken))
@@ -176,7 +176,7 @@ internal sealed partial class ModuleDeliveryBroker(
         await connection.LockPostsAsync(transaction, cancellationToken);
         var locked = await ReadUpdatableAsync(connection, transaction, subscriptionId, cancellationToken);
 
-        if (locked is not Result<SubscriptionSelectorState>.Success { Value: { SelectorVersion: { } version } }) return Refused(locked);
+        if (locked is not Result<SelectorSubscriptionModel>.Success { Value: { Version: { } version } }) return Refused(locked);
         if (await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, transaction, subscriptionId, json, cancellationToken))
             return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!, IsUpdated = false });
 
@@ -312,20 +312,20 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Reads the subscription whose selector may change, or why it may not.</summary>
-    private static async Task<Result<SubscriptionSelectorState>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+    private static async Task<Result<SelectorSubscriptionModel>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid subscriptionId, CancellationToken cancellationToken)
     {
-        if (await PostgresSubscriptionRepository.ReadSelectorStateAsync(connection, transaction, subscriptionId, cancellationToken) is not { } stored)
-            return Missing<SubscriptionSelectorState>("Subscription not found.");
-        if (stored.Kind != "selector" || stored.SelectorVersion is null)
-            return Invalid<SubscriptionSelectorState>("Only a selector subscription has a selector.");
+        if (await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, subscriptionId, cancellationToken) is not { } stored)
+            return Missing<SelectorSubscriptionModel>("Subscription not found.");
+        if (stored.Type != "selector" || stored.Version is null)
+            return Invalid<SelectorSubscriptionModel>("Only a selector subscription has a selector.");
 
-        return stored.State == "archived" ? Conflict<SubscriptionSelectorState>("An archived subscription cannot change its selector.")
-            : Result<SubscriptionSelectorState>.Ok(stored);
+        return stored.Status == "archived" ? Conflict<SelectorSubscriptionModel>("An archived subscription cannot change its selector.")
+            : Result<SelectorSubscriptionModel>.Ok(stored);
     }
 
-    private static Result<SelectorUpdateModel> Refused(Result<SubscriptionSelectorState> result) =>
-        Result<SelectorUpdateModel>.Fail(((Result<SubscriptionSelectorState>.Failure)result).Error);
+    private static Result<SelectorUpdateModel> Refused(Result<SelectorSubscriptionModel> result) =>
+        Result<SelectorUpdateModel>.Fail(((Result<SelectorSubscriptionModel>.Failure)result).Error);
 
     /// <summary>Returns why a window holds too much, or null; the posts the log already holds do not count.</summary>
     private static string? WindowProblem(IReadOnlyList<SelectorCandidate> candidates) =>

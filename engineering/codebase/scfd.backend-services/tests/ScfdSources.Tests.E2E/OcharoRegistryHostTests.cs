@@ -16,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -26,23 +27,12 @@ public sealed class OcharoRegistryHostTests
     {
         const string operatorKey = "hv_OcharoRegistryTestOperator000000";
         var fetcher = new CalendarFixtureFetcher();
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = operatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         builder.Services.RemoveAll<IPageFetcher>();
         builder.Services.AddSingleton<IPageFetcher>(fetcher);
@@ -54,20 +44,20 @@ public sealed class OcharoRegistryHostTests
         using HttpClient client = host.GetTestClient();
         (await client.GetAsync("/api/ocharo/content-sources/registry")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
-        var registry = await Data(await client.GetAsync("/api/ocharo/content-sources/registry"));
+        var registry = await DataAsync(await client.GetAsync("/api/ocharo/content-sources/registry"));
 
         registry.GetProperty("format").GetString().Should().Be("ocharo.event-sources.v1");
         registry.GetProperty("contentPublishers").GetArrayLength().Should().Be(125);
-        (await Data(await client.GetAsync("/api/tenants"))).GetArrayLength().Should().Be(0);
+        (await DataAsync(await client.GetAsync("/api/tenants"))).GetArrayLength().Should().Be(0);
 
         var selection = new { contentPublisherIds = new[] { "caex" } };
-        var route = (await Data(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", selection)))
+        var route = (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", selection)))
             .GetProperty("contentSources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
 
         route.GetProperty("contentPublisherId").GetString().Should().Be("caex");
         string pipelineId = route.GetProperty("pipelineId").GetString()!;
         string subscriptionId = route.GetProperty("subscriptionId").GetString()!;
-        var repeated = (await Data(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", selection)))
+        var repeated = (await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", selection)))
             .GetProperty("contentSources").EnumerateArray().Single(item => item.GetProperty("channelId").GetString() == "calendar");
 
         repeated.GetProperty("subscriptionId").GetString().Should().Be(subscriptionId);
@@ -99,13 +89,13 @@ public sealed class OcharoRegistryHostTests
 
     private static async Task RunAsync(HttpClient client, IServiceProvider services, string pipelineId)
     {
-        var run = await Data(await client.PostAsJsonAsync("/api/runs", new { pipelineId }));
+        var run = await DataAsync(await client.PostAsJsonAsync("/api/runs", new { pipelineId }));
         await using var scope = services.CreateAsyncScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         (await engine.ProcessNextAsync()).Should().BeTrue();
         (await engine.ProcessNextAsync()).Should().BeFalse();
 
-        var completed = await Data(await client.GetAsync($"/api/runs/{run.GetProperty("id").GetString()}"));
+        var completed = await DataAsync(await client.GetAsync($"/api/runs/{run.GetProperty("id").GetString()}"));
 
         completed.GetProperty("status").GetString().Should().Be("completed");
     }
@@ -115,22 +105,13 @@ public sealed class OcharoRegistryHostTests
         // A pull reads below the oldest open transaction, so a concurrent one can briefly hide a committed event.
         for (var attempt = 1; ; attempt++)
         {
-            var page = await Data(await client.GetAsync(url));
+            var page = await DataAsync(await client.GetAsync(url));
 
             if (page.GetProperty("data").GetArrayLength() > 0 || attempt == 20)
                 return page;
 
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
-    }
-
-    private static async Task<JsonElement> Data(HttpResponseMessage response)
-    {
-        string body = await response.Content.ReadAsStringAsync();
-
-        response.IsSuccessStatusCode.Should().BeTrue(body);
-        using var parsed = JsonDocument.Parse(body);
-        return parsed.RootElement.GetProperty("data").Clone();
     }
 
     private sealed class CalendarFixtureFetcher : IPageFetcher

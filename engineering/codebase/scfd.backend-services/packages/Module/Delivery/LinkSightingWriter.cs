@@ -41,7 +41,7 @@ internal sealed class LinkSightingWriter(
     /// <summary>Records a captured detail for every pipeline whose results page had listed it.</summary>
     internal async Task RecordDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, DateTimeOffset now, CancellationToken ct)
     {
-        if (item.Payload is not { } payload || !payload.TryGetProperty("discoveryId", out var discovered) || !discovered.TryGetGuid(out var id)) return;
+        if (PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is not { } id) return;
 
         await RecordAsync(connection, transaction, await PostgresLinkPipelineRepository.ReadDiscoveredAsync(connection, transaction, id, ct),
             item.RunId, now, ct);

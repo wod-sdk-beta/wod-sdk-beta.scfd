@@ -262,20 +262,15 @@ internal static class PostgresPostTagsRepository
     internal static async Task<IReadOnlyList<int>> ListSameContentRevisionsAsync(NpgsqlDataSource dataSource, Guid postId, int revision, bool isPriced,
         CancellationToken ct)
     {
-        var revisions = new List<int>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, """
+
+        return await connection.ListAsync(null, """
             SELECT CAST(@revision AS integer) UNION
             SELECT r.revision FROM scfd.post_revisions r
             JOIN scfd.post_revisions asked ON asked.post_id=r.post_id AND asked.revision=@revision
             WHERE r.post_id=@post AND r.content_hash=asked.content_hash AND (NOT @priced OR r.prices_hash=asked.prices_hash)
             ORDER BY 1 DESC
-            """, ("post", postId), ("revision", revision), ("priced", isPriced));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            revisions.Add(reader.GetInt32(0));
-
-        return revisions;
+            """, reader => reader.GetInt32(0), ct, ("post", postId), ("revision", revision), ("priced", isPriced));
     }
 
     /// <summary>Writes the model-less tags a post's source sections imply; a done answer is never replaced.</summary>

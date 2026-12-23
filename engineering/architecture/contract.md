@@ -860,9 +860,8 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 - The top-level `kind` is the event kind: the `format` of a done `extract-event` answer about the post's tagged title and
   text (`runway`, `trade-fair`, `exhibition`, …), null without one or when the answer was unsure. Its home is the
   envelope's own `PostEnvelope.EventKind` (`eventKind` on `wod.post.v1`, omitted when null), which the extraction
-  overlay writes on every resolve; it used to ride as `classification.kind`, which also fell back to the tags' subject
-  type, so a tags-only revision now reads `kind: null` where it read `event` (golden `11`, `12`). The wire name and
-  place of `kind` are unchanged; Events maps an unknown or null kind to its own default.
+  overlay writes on every resolve. A tags-only revision reads `kind: null` (golden `11`, `12`). Events maps an unknown or
+  null kind to its own default.
 - Filter `ocharo-relevance-v1` passes what `ocharo-fashion-v1` passes plus a post the model tagged `type:event` and
   `domain:style-fashion`, both tier `SmallModel` with a score of 0.5 or above: the posts the retired verdict passed for
   Ocharo's pair. The key stays, since stored subscriptions name it; no subscription uses it until the selector (S09).

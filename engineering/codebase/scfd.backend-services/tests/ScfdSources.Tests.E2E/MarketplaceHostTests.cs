@@ -20,6 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 using WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -38,14 +39,14 @@ public sealed class MarketplaceHostTests
         using HttpClient operatorClient = host.GetTestClient();
         (await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         operatorClient.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        (await Data(await operatorClient.GetAsync("/api/marketplace/profiles"))).EnumerateArray()
+        (await DataAsync(await operatorClient.GetAsync("/api/marketplace/profiles"))).EnumerateArray()
             .Select(profile => profile.GetProperty("key").GetString()).Should().Contain("haven");
         (await operatorClient.PostAsJsonAsync("/api/marketplace/nowhere/setup", new { })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
+        var setup = await DataAsync(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         string secret = setup.GetProperty("consumerKey").GetProperty("secret").GetString()!;
         var apartments = setup.GetProperty("searches").EnumerateArray().First(search => search.GetProperty("key").GetString() == "apartments-rent");
-        var repeated = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
+        var repeated = await DataAsync(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
 
         repeated.GetProperty("consumerKey").TryGetProperty("secret", out _).Should().BeFalse("a secret is returned once");
         fetcher.Calls.Should().BeEmpty("setup reads nothing from the source");
@@ -53,7 +54,7 @@ public sealed class MarketplaceHostTests
         await RunAsync(operatorClient, host.Services, apartments.GetProperty("pipelineId").GetString()!);
 
         var contentSourceId = apartments.GetProperty("contentSourceId").GetGuid();
-        var filtered = await Data(await operatorClient.PostAsJsonAsync($"/api/content-sources/{contentSourceId}/posts/query",
+        var filtered = await DataAsync(await operatorClient.PostAsJsonAsync($"/api/content-sources/{contentSourceId}/posts/query",
             new { filters = new { rooms = new[] { "2" } } }));
 
         filtered.GetProperty("ignored").EnumerateArray().Select(key => key.GetString()).Should().Equal(["rooms"], "rooms is not a post filter key");
@@ -104,7 +105,7 @@ public sealed class MarketplaceHostTests
         await using var host = await StartAsync(fetcher);
         using HttpClient operatorClient = host.GetTestClient();
         operatorClient.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        var setup = await Data(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
+        var setup = await DataAsync(await operatorClient.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         string searchKey = site + "-apartments-rent";
         var search = setup.GetProperty("searches").EnumerateArray().Single(row => row.GetProperty("key").GetString() == searchKey);
         search.GetProperty("isImportOnly").GetBoolean().Should().BeTrue();
@@ -121,8 +122,8 @@ public sealed class MarketplaceHostTests
 
         rejectedRun.IsSuccessStatusCode.Should().BeFalse();
 
-        await Data(await operatorClient.PostAsJsonAsync(path, listing));
-        await Data(await operatorClient.PostAsJsonAsync(path, listing));
+        await DataAsync(await operatorClient.PostAsJsonAsync(path, listing));
+        await DataAsync(await operatorClient.PostAsJsonAsync(path, listing));
 
         fetcher.Calls.Should().BeEmpty();
 
@@ -141,14 +142,14 @@ public sealed class MarketplaceHostTests
         await using var host = await StartAsync(fetcher);
         using HttpClient admin = host.GetTestClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
+        var setup = await DataAsync(await admin.PostAsJsonAsync("/api/marketplace/haven/setup", new { shouldIssueKey = true }));
         var searches = setup.GetProperty("searches").EnumerateArray().ToArray();
         var collection = searches.Single(row => row.GetProperty("key").GetString() == "birbir-collection");
         collection.GetProperty("canCapture").GetBoolean().Should().BeTrue();
         fetcher.Requests.Should().BeEmpty();
 
         var contentSourceId = searches.Single(row => row.GetProperty("key").GetString() == "birbir-apartments-rent").GetProperty("contentSourceId").GetGuid();
-        var capabilities = await Data(await admin.GetAsync($"/api/content-sources/{contentSourceId}/capabilities"));
+        var capabilities = await DataAsync(await admin.GetAsync($"/api/content-sources/{contentSourceId}/capabilities"));
 
         capabilities.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("configurationRequired");
         capabilities.GetProperty("workTypes").GetArrayLength().Should().Be(0);
@@ -159,15 +160,15 @@ public sealed class MarketplaceHostTests
         var subscriptionId = collection.GetProperty("subscriptionId").GetGuid();
 
         var stagesUrl = $"/api/pipelines/{pipelineId}/stages";
-        var stages = await Data(await admin.GetAsync(stagesUrl));
+        var stages = await DataAsync(await admin.GetAsync(stagesUrl));
 
         stages.EnumerateArray().Select(stage => stage.GetProperty("type").GetString()).Should()
             .Equal("postPreviewCapture", "postFollowUpCapture", "postContentProcessing");
-        (await Data(await admin.PutAsJsonAsync(stagesUrl, new { type = "postFollowUpCapture", modeType = "manual", isEnabled = false,
+        (await DataAsync(await admin.PutAsJsonAsync(stagesUrl, new { type = "postFollowUpCapture", modeType = "manual", isEnabled = false,
             stage = new { batchSize = 1 } }))).GetBoolean().Should().BeTrue();
 
         await RunAsync(admin, host.Services, pipelineId.ToString(), "postPreviewCapture");
-        var discoveries = await Data(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?status=pending"));
+        var discoveries = await DataAsync(await admin.GetAsync($"/api/pipelines/{pipelineId}/discoveries?status=pending"));
 
         discoveries.GetProperty("data").EnumerateArray().Single().GetProperty("externalKey").GetString().Should().Be("1842");
 
@@ -206,7 +207,7 @@ public sealed class MarketplaceHostTests
         await using var host = await StartAsync(new JoymeeFixtureFetcher());
         using HttpClient client = host.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
-        var setup = await Data(await client.PostAsJsonAsync("/api/marketplace/haven/setup", new { }));
+        var setup = await DataAsync(await client.PostAsJsonAsync("/api/marketplace/haven/setup", new { }));
         var search = setup.GetProperty("searches").EnumerateArray().Single(row => row.GetProperty("key").GetString() == "joymee-apartments-rent");
         await RunAsync(client, host.Services, search.GetProperty("pipelineId").GetString()!);
 
@@ -223,7 +224,7 @@ public sealed class MarketplaceHostTests
         processing.GetProperty("captured").GetInt32().Should().Be(1);
         processing.GetProperty("requests").GetInt32().Should().Be(0);
 
-        var attempts = await Data(await client.GetAsync($"/api/runs/{processing.GetProperty("id").GetString()}/audit"));
+        var attempts = await DataAsync(await client.GetAsync($"/api/runs/{processing.GetProperty("id").GetString()}/audit"));
 
         attempts.EnumerateArray().Single().GetProperty("target").GetString().Should().Be("https://joymee.uz/announcements/1842");
 
@@ -240,12 +241,12 @@ public sealed class MarketplaceHostTests
         using var admin = host.GetTestClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
 
-        var sources = await Data(await admin.GetAsync("/api/content-sources/catalog"));
+        var sources = await DataAsync(await admin.GetAsync("/api/content-sources/catalog"));
 
         sources.EnumerateArray().Select(row => row.GetProperty("key").GetString()).Should().Equal(["ocharo.afisha", "marketplace.olx_uz"],
             "SalomUy is not registered, so the catalog does not offer it; this host registers its reader itself");
 
-        var setup = await Data(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { shouldIssueKey = true }));
+        var setup = await DataAsync(await admin.PostAsJsonAsync("/api/marketplace/listings/setup", new { shouldIssueKey = true }));
         var search = setup.GetProperty("searches").EnumerateArray()
             .Single(row => row.GetProperty("key").GetString() == "salomuy-apartments-sale");
 
@@ -274,23 +275,12 @@ public sealed class MarketplaceHostTests
 
     private static async Task<WebApplication> StartAsync(IPageFetcher fetcher)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = OperatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         builder.Services.AddEveryRegisteredSource(builder.Configuration);
         builder.Services.RemoveAll<IPageFetcher>();
         builder.Services.AddSingleton<IPageFetcher>(fetcher);
@@ -304,7 +294,7 @@ public sealed class MarketplaceHostTests
     /// <summary>Queues one capture and works it to completion, waiting out OLX's step pace.</summary>
     private static async Task<JsonElement> RunAsync(HttpClient client, IServiceProvider services, string pipelineId, string type = "capture")
     {
-        var run = await Data(await client.PostAsJsonAsync("/api/runs", new { pipelineId, type }));
+        var run = await DataAsync(await client.PostAsJsonAsync("/api/runs", new { pipelineId, type }));
         string runUrl = $"/api/runs/{run.GetProperty("id").GetString()}";
         await using var scope = services.CreateAsyncScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -314,7 +304,7 @@ public sealed class MarketplaceHostTests
             if (await engine.ProcessNextAsync())
                 continue;
 
-            var current = await Data(await client.GetAsync(runUrl));
+            var current = await DataAsync(await client.GetAsync(runUrl));
             string status = current.GetProperty("status").GetString()!;
 
             if (status is "completed" or "failed" or "partial" or "cancelled")
@@ -333,22 +323,13 @@ public sealed class MarketplaceHostTests
         // A pull reads below the oldest open transaction, so a concurrent one can briefly hide a committed event.
         for (var attempt = 1; ; attempt++)
         {
-            var page = await Data(await client.GetAsync(url));
+            var page = await DataAsync(await client.GetAsync(url));
 
             if (page.GetProperty("data").GetArrayLength() >= expected || attempt == 20)
                 return page;
 
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }
-    }
-
-    private static async Task<JsonElement> Data(HttpResponseMessage response)
-    {
-        string body = await response.Content.ReadAsStringAsync();
-
-        response.IsSuccessStatusCode.Should().BeTrue(body);
-        using var parsed = JsonDocument.Parse(body);
-        return parsed.RootElement.GetProperty("data").Clone();
     }
 
     private sealed class SalomUyFixtureFetcher : IPageFetcher

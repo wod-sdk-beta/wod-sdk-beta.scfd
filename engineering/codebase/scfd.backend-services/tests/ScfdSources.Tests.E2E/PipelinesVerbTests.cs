@@ -1524,35 +1524,18 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     /// <summary>Builds and configures the source host without starting it, so no worker runs.</summary>
     private static async Task<WebApplication> StartAsync(bool isWorkerEnabled = false)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('p', 32),
             ["Scfd:Worker:Enabled"] = isWorkerEnabled ? "true" : "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
 
         return host;
     }
 
-    private static async Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await PipelinesVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, params string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => PipelinesVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
 }

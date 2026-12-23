@@ -111,7 +111,7 @@ public sealed class SectionImpliedTagsTests
         (await WorkAsync(host, saved.Post.Id, "post-tags")).Should().Be(0);
         (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0, "manual queues only by a named run");
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(0);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
         var run = PostHost.Value(await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id));
 
@@ -182,7 +182,7 @@ public sealed class SectionImpliedTagsTests
         var olx = await OlxAsync(host);
         var pipeline = await olx.PipelineAsync(ApartmentsUrl);
         var saved = await olx.SaveAsync(pipeline, "IDedit", Title, Text);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -320,7 +320,7 @@ public sealed class SectionImpliedTagsTests
         var holder = await SubscribeAsync(host, pipeline);
         var saved = await olx.SaveAsync(pipeline, "IDdone", Title, Text);
         var late = await SubscribeAsync(host, pipeline, BackfillModeType.None);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
@@ -365,7 +365,7 @@ public sealed class SectionImpliedTagsTests
         await olx.SaveAsync(pipeline, "IDidle", Title, Text);
         PostHost.Value(await host.Delivery.SetStateAsync(suspended, SubscriptionStatus.Suspended));
         PostHost.Value(await host.Delivery.SetStateAsync(archived, SubscriptionStatus.Archived));
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
 
@@ -385,14 +385,14 @@ public sealed class SectionImpliedTagsTests
         var saved = await olx.SaveAsync(pipeline, "IDrrun", Title, Text);
         var extraction = PostExtractionTests.Extraction(host);
 
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()), ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()), ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
 
         Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
 
         host.Scoped.GetRequiredService<IOptions<PostExtractionOptions>>().Value.Models = ["anthropic/claude-sonnet-5-5"];
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
         PostHost.Value(await extraction.RunAsync(saved.Post.Id));
 
         var events = Events(await PullAsync(host, subscription, 3));

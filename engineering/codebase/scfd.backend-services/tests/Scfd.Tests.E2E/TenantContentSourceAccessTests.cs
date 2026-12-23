@@ -15,6 +15,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -150,18 +151,6 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         using var response = await request;
 
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
-    }
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var body = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(body);
-            using var document = JsonDocument.Parse(body);
-            return document.RootElement.GetProperty("data").Clone();
-        }
     }
 
     private static string[] Ids(JsonElement array, string property) =>

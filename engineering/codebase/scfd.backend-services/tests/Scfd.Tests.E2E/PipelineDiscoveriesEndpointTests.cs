@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -87,16 +88,4 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
 
     private static async Task<JsonElement> PageAsync(HttpClient client, string pipeline, string query) =>
         await DataAsync(await client.GetAsync($"/api/pipelines/{pipeline}/discoveries?{query}"));
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            string content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-            using var json = JsonDocument.Parse(content);
-            return json.RootElement.GetProperty("data").Clone();
-        }
-    }
 }

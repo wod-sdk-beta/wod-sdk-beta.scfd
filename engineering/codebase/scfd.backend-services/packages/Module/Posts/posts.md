@@ -139,5 +139,5 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - `PostgresPostRepository` projects a post's base from the link its extras came from, else its first link;
   `ReadSourceAvailabilityAsync` returns null for a missing source and false when its mode or the catalog turned it off
 - the processing-evidence read (`PostgresPostProcessingReadRepository`) runs in one read-only snapshot, so the post, its
-  links and their results show as of the same moment; it takes no container lock and no row lock, so it neither waits
+  links and their results show as of the same moment; it takes no posts lock and no row lock, so it neither waits
   for the container's writes nor holds them up

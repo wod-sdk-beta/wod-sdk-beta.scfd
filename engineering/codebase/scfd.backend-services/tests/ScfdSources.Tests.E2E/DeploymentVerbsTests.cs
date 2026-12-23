@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Scfd.Api.Configurations;
 using Microsoft.Extensions.Configuration;
 using WoD.Sdk.Beta.Be.Meta;
+using Scfd.Tests.Shared;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -72,11 +73,8 @@ public sealed class DeploymentVerbsTests
         run.Exit.Should().Be(expected, run.Output + run.Error);
     }
 
-    private static async Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await ServiceHost.RunAsync(args,
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
+        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -85,8 +83,5 @@ public sealed class DeploymentVerbsTests
                 builder.Services.AddEveryRegisteredSource(builder.Configuration);
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
-            null, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+            null, output, error, CancellationToken.None));
 }

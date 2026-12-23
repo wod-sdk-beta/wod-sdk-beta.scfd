@@ -324,7 +324,7 @@ public sealed class EventContractPagesTests
         files.Add(new("13-image-copied.json", ["post.new:image-copied"], normalizer.Normalize(copiedBytes)));
 
         delivered.Should().NotContain(rejected.Id, "a post the subscription's filter rejects is never delivered");
-        files.Add(new("manifest.json", [], Manifest(files)));
+        files.Add(new("manifest.json", [], ContractFolder.Manifest(files)));
         ContractFolder.WriteOrVerify(files, Environment.GetEnvironmentVariable(WriteSwitch) == "1");
     }
 
@@ -460,32 +460,6 @@ public sealed class EventContractPagesTests
         (await command.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
-    private static byte[] Manifest(IReadOnlyList<ContractFile> files)
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("schema", Schema);
-            writer.WriteStartArray("files");
-            foreach (var file in files)
-            {
-                writer.WriteStartObject();
-                writer.WriteString("name", file.Name);
-                writer.WriteString("sha256", Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());
-                writer.WriteStartArray("cases");
-                foreach (var name in file.Cases) writer.WriteStringValue(name);
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
-        stream.WriteByte((byte)'\n');
-        return stream.ToArray();
-    }
-
     private static async Task<string> CreateAsync(HttpClient client, string path, object body)
     {
         using var response = await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
@@ -525,6 +499,33 @@ internal sealed record ContractFile(string Name, IReadOnlyList<string> Cases, by
 /// <summary>Writes or verifies <c>tests/Contract/wod.event.v1/</c>, found above the test assembly.</summary>
 internal static class ContractFolder
 {
+    /// <summary>Renders the manifest of the contract files: each name, its hash and its cases.</summary>
+    public static byte[] Manifest(IReadOnlyList<ContractFile> files)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("schema", "wod.event.v1");
+            writer.WriteStartArray("files");
+            foreach (var file in files)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("name", file.Name);
+                writer.WriteString("sha256", Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());
+                writer.WriteStartArray("cases");
+                foreach (var name in file.Cases) writer.WriteStringValue(name);
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        stream.WriteByte((byte)'\n');
+        return stream.ToArray();
+    }
+
     /// <summary>Writes the files when <paramref name="write"/> is set, else fails on a differing byte.</summary>
     public static void WriteOrVerify(IReadOnlyList<ContractFile> files, bool write)
     {

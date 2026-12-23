@@ -44,10 +44,6 @@ public static class RegistrationErrors
     public static AppError ContentSourceAddressTaken(PlatformInstanceType platformInstanceType, string url) =>
         AppErrorFactory.Conflict($"The pool already has a {platformInstanceType} content source at '{url}'.");
 
-    /// <summary>Creates the error for an unknown content publisher.</summary>
-    /// <param name="contentPublisherId">The identifier no publisher has.</param>
-    public static AppError ContentPublisherNotFound(Guid contentPublisherId) => AppErrorFactory.NotFound($"No content publisher has the id {contentPublisherId}.");
-
     /// <summary>Creates the error for a content publisher key no publisher holds.</summary>
     /// <param name="contentPublisherKey">The key no publisher holds.</param>
     public static AppError ContentPublisherKeyNotFound(string contentPublisherKey) => AppErrorFactory.NotFound($"No content publisher has the key '{contentPublisherKey}'.");

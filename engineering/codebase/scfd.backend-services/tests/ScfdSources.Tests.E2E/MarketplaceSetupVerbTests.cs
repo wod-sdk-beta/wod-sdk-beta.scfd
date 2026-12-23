@@ -209,23 +209,8 @@ public sealed class MarketplaceSetupVerbTests
 
     private static async Task<WebApplication> StartAsync()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_MarketSetupVerbTestOperator00000",
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });
         builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(EverySource.MarketplaceSpecsOf(MarketplaceProfiles.Haven));
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
@@ -233,12 +218,6 @@ public sealed class MarketplaceSetupVerbTests
         return host;
     }
 
-    private static async Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await MarketplaceSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => MarketplaceSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
 }

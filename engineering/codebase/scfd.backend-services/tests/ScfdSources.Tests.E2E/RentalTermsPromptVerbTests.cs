@@ -217,34 +217,11 @@ public sealed class RentalTermsPromptVerbTests
 
     private static WebApplication Build(Dictionary<string, string?> settings)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DB_CONNECTION"] = UnreachableDatabase }, settings);
         return builder.Build();
     }
 
-    private static async Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args,
-        Stream? input = null)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await RentalTermsPromptVerb.RunAsync(services, args, input ?? Stream.Null, output, error,
-            CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args,
+        Stream? input = null) =>
+        VerbOutput.CaptureAsync((output, error) => RentalTermsPromptVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
 }

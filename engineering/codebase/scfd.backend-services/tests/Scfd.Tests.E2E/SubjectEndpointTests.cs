@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Scfd.Tests.Shared;
 
 namespace Scfd.Tests.E2E;
 
@@ -199,16 +200,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
     {
         using var response = await request;
 
-        return await DataOfAsync(response);
-    }
-
-    private static async Task<JsonElement> DataOfAsync(HttpResponseMessage response)
-    {
-        var content = await response.Content.ReadAsStringAsync();
-
-        response.IsSuccessStatusCode.Should().BeTrue(content);
-        using var json = JsonDocument.Parse(content);
-        return json.RootElement.GetProperty("data").Clone();
+        return await ApiResponses.DataAsync(response);
     }
 
     /// <summary>Reads a subject route's data, which never holds post text.</summary>
@@ -218,7 +210,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         (await response.Content.ReadAsStringAsync()).Should().NotContain("Private body text", "subject reads never return post text");
 
-        return await DataOfAsync(response);
+        return await ApiResponses.DataAsync(response);
     }
 
     /// <summary>Reads a feed page until it has an event; the feed shows only rows below the snapshot horizon.</summary>

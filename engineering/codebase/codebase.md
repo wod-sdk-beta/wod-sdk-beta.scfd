@@ -188,7 +188,7 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     item in the process lane; the claim judges the run's kind and only claimable items, so finished capture items hold
     nothing and the host's pause holds no item left.
 - `ContentSourceAssetsTests` declares a source by family: `instagram` an Instagram account, `site` a sitemap-read website,
-  anything else a website read as a page; the posture a caller states is no longer stored.
+  anything else a website read as a page.
 - `ContentSourceAssetsTests` in `AssetsReportTests.cs`: a copy made before the release has no recorded bytes or outcome;
   the report prints counts only.
 - `ListingRouteTests` and `MarketplaceHostTests` ads carry the key in the title so two ads never read as one post; OLX's step

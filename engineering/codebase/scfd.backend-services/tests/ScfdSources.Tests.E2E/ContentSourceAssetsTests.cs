@@ -38,6 +38,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -688,18 +689,6 @@ public sealed partial class ContentSourceAssetsTests
         (await rules.ListAsync(default)).Should().BeEmpty();
     }
 
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            string body = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(body);
-            using var document = JsonDocument.Parse(body);
-            return document.RootElement.GetProperty("data").Clone();
-        }
-    }
-
     private sealed record Lane(string Tenant, string ContentSource);
 
     private sealed class Fixture(WebApplication host, string database, FixtureFetcher fetcher, FixtureFiles files) : IAsyncDisposable
@@ -716,21 +705,15 @@ public sealed partial class ContentSourceAssetsTests
         public static async Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters)
         {
             var database = await ContentSourcePostgres.NewDatabaseAsync();
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Development" });
-            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            var builder = TestHostBuilder.Compose(new()
             {
                 ["DatabaseSettings:ConnectionString"] = database,
                 ["Scfd:Operator:ApiKey"] = "hv_SourceAssetOperatorFixture000000",
-                ["Scfd:Worker:Enabled"] = "false",
                 ["Scfd:Assets:Files:BaseAddress"] = "https://files.example.test/",
-                ["AllowedHosts"] = "localhost", ["Logging:LogLevel:Default"] = "Warning",
             });
-            builder.WebHost.UseTestServer();
-            builder.Configure();
             // Synthetic scenarios own the whole queue. Startup packages add media rules and favicon jobs.
             if (!useStartupPackages)
                 builder.Services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
-            builder.Services.AddFakeFiles();
             // Drive the actual durable worker one item at a time, without timers or any outbound HTTP.
             foreach (var service in builder.Services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType == typeof(ContentSourceAssetWorker)).ToArray()) builder.Services.Remove(service);

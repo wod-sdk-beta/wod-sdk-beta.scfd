@@ -219,9 +219,9 @@ internal static class PostgresReprocessingRepository
             expected = "c.answer::text";
         }
 
-        var posts = new List<SampledPost>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, $"""
+
+        return await connection.ListAsync(null, $"""
             SELECT p.id,p.revision,{expected} FROM scfd.posts p {join}
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
@@ -231,11 +231,6 @@ internal static class PostgresReprocessingRepository
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               {(current ? "AND c.post_id IS NOT NULL" : "")}
             ORDER BY md5(@seed || p.id::text),p.id LIMIT @sample
-            """, [.. parameters]);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            posts.Add(new SampledPost(reader.GetGuid(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
-
-        return posts;
+            """, reader => new SampledPost(reader.GetGuid(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)), ct, [.. parameters]);
     }
 }

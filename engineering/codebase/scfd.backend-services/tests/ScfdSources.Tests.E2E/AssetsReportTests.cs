@@ -7,6 +7,8 @@ using Scfd.Api.Media;
 using Scfd.Infrastructure.Media.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using Scfd.Tests.Shared;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -273,14 +275,8 @@ public sealed partial class ContentSourceAssetsTests
         return Guid.Parse(await fixture.ScalarAsync<string>($"SELECT post_id::text FROM scfd.post_links WHERE content_source_id='{lane.ContentSource}' AND external_key='{url}'"));
     }
 
-    private static async Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await AssetsVerb.RunAsync(fixture.Host.Services, arguments, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> ReportAsync(Fixture fixture, params string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => AssetsVerb.RunAsync(fixture.Host.Services, arguments, output, error, CancellationToken.None));
 
     private static JsonElement ContentSourceOf(JsonElement root, string contentSourceId) =>
         root.GetProperty("contentSources").EnumerateArray().Single(source => source.GetProperty("contentSourceId").GetString() == contentSourceId);

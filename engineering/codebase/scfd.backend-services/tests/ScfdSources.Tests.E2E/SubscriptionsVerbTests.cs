@@ -478,22 +478,7 @@ public sealed class SubscriptionsVerbTests
         internal static async Task<World> StartAsync()
         {
             var database = await ContentSourcePostgres.NewDatabaseAsync();
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-            {
-                ApplicationName = typeof(Program).Assembly.GetName().Name,
-                EnvironmentName = "Development",
-            });
-            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["DatabaseSettings:ConnectionString"] = database,
-                ["Scfd:Operator:ApiKey"] = "hv_" + new string('s', 32),
-                ["Scfd:Worker:Enabled"] = "false",
-                ["AllowedHosts"] = "localhost",
-                ["Logging:LogLevel:Default"] = "Warning",
-            });
-            builder.WebHost.UseTestServer();
-            builder.Configure();
-            builder.Services.AddFakeFiles();
+            var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });
             var host = builder.BuildOwning(database);
             await host.ConfigureAsync();
 
@@ -603,14 +588,8 @@ public sealed class SubscriptionsVerbTests
 
         internal async Task<string> TextAsync(string sql, Guid id) => (string)(await ScalarAsync(sql, id))!;
 
-        internal async Task<(int Exit, string Output, string Error)> RunAsync(params string[] arguments)
-        {
-            using var output = new StringWriter();
-            using var error = new StringWriter();
-            int exit = await SubscriptionsVerb.RunAsync(Host.Services, arguments, output, error, CancellationToken.None);
-
-            return (exit, output.ToString(), error.ToString());
-        }
+        internal Task<(int Exit, string Output, string Error)> RunAsync(params string[] arguments) =>
+            VerbOutput.CaptureAsync((output, error) => SubscriptionsVerb.RunAsync(Host.Services, arguments, output, error, CancellationToken.None));
 
         private async Task<object?> ScalarAsync(string sql, Guid id)
         {

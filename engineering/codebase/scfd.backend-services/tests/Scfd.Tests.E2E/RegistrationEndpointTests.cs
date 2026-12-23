@@ -14,6 +14,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -299,14 +300,6 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string json) =>
         await client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-
-        response.IsSuccessStatusCode.Should().BeTrue(body);
-        return JsonDocument.Parse(body).RootElement.GetProperty("data").Clone();
-    }
 
     private static async Task<string> TenantAsync(HttpClient client)
     {

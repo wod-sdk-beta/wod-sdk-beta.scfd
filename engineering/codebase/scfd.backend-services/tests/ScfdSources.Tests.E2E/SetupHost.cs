@@ -20,22 +20,7 @@ internal static class SetupHost
     /// <param name="packages">The specs of the sources whose packages the host loads, besides Afisha's and OLX's.</param>
     internal static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('s', 32),
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });
         builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(packages);
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         builder.Services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));

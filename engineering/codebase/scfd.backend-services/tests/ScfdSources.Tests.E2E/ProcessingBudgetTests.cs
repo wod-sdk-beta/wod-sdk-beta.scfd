@@ -16,6 +16,7 @@ using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Meta;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -145,25 +146,13 @@ public sealed class ProcessingBudgetTests
 
     private static async Task<WebApplication> StartAsync(Dictionary<string, string?> settings)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DB_CONNECTION"] = database,
             ["Scfd:Operator:ApiKey"] = OperatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
             ["Ai:Module:RetriesPerModel"] = "0",
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        }, settings);
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
@@ -174,23 +163,7 @@ public sealed class ProcessingBudgetTests
 
     private static WebApplication Build(Dictionary<string, string?> settings)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DB_CONNECTION"] = UnreachableDatabase,
-            ["Scfd:Operator:ApiKey"] = OperatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DB_CONNECTION"] = UnreachableDatabase, ["Scfd:Operator:ApiKey"] = OperatorKey }, settings);
         return builder.Build();
     }
 
@@ -210,29 +183,11 @@ public sealed class ProcessingBudgetTests
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
 
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        string body = await response.Content.ReadAsStringAsync();
+    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args) =>
+        VerbOutput.CaptureAsync((output, error) => ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None));
 
-        response.IsSuccessStatusCode.Should().BeTrue(body);
-        using var document = JsonDocument.Parse(body);
-        return document.RootElement.GetProperty("data").Clone();
-    }
-
-    private static async Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await ProcessingVerb.RunAsync(services, args, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
-
-    private static async Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await ServiceHost.RunAsync(args,
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
+        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -240,8 +195,5 @@ public sealed class ProcessingBudgetTests
                 builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("Deployment commands must not start the source host."),
-            null, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+            null, output, error, CancellationToken.None));
 }

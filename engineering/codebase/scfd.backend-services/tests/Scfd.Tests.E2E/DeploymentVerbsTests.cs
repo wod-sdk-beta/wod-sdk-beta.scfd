@@ -96,11 +96,8 @@ public sealed class DeploymentVerbsTests
         ((long)(await command.ExecuteScalarAsync())!).Should().Be(0);
     }
 
-    private static async Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var exit = await ServiceHost.RunAsync(args,
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
+        VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
@@ -108,8 +105,5 @@ public sealed class DeploymentVerbsTests
                 builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("A deployment verb must never configure or start the HTTP host."),
-            null, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+            null, output, error, CancellationToken.None));
 }

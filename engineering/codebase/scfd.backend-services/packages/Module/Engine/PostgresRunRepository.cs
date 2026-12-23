@@ -90,13 +90,7 @@ internal static class PostgresRunRepository
     internal static async Task<List<ContentSourceRunPipelineCount>> ReadContentSourceCountsAsync(NpgsqlConnection connection, Guid contentSourceId,
         CancellationToken ct)
     {
-        var pipelines = new List<ContentSourceRunPipelineCount>();
-        await using NpgsqlCommand command = connection.Command(null, ContentSourceRunCountsSql, ("source", contentSourceId));
-        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            pipelines.Add(new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)));
-
-        return pipelines;
+        return await connection.ListAsync(null, ContentSourceRunCountsSql, reader => new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)), ct, ("source", contentSourceId));
     }
 
     /// <summary>Reads one keyset page of a source's runs, optionally those finished in <c>[from, to)</c>.</summary>

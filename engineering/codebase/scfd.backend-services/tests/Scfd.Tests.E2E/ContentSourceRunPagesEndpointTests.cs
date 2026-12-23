@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -117,18 +118,6 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         using var response = await request;
 
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
-    }
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-            using var json = JsonDocument.Parse(content);
-            return json.RootElement.GetProperty("data").Clone();
-        }
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];

@@ -5,6 +5,7 @@ using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -260,7 +261,7 @@ public sealed class PostExtractionTests
         })).ValueOrThrow().Should().Be(0);
         (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(1);
         (await WorkAsync(host, flat.Post.Id, "extract-listing")).Should().Be(1);
-        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ListingAnswer()));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
@@ -378,40 +379,4 @@ public sealed class PostExtractionTests
             fashion = new { segments = new[] { "apparel" }, garmentCategories = new[] { "womenswear" }, exhibitorProfile = new[] { "designers" }, audienceType = "mixed" },
             flags = Array.Empty<object>(),
         });
-
-    internal static string ListingAnswer() => JsonSerializer.Serialize(new
-    {
-        title = "2-room flat for rent",
-        categoryPath = new[] { "Ko'chmas mulk", "Ijara" },
-        propertyType = "apartment",
-        invalidReasonType = (string?)null,
-        offerType = "rent",
-        price = new { amount = 500m, currencyType = "usd", periodType = "month", negotiable = false, evidence = "Narxi 500 USD oyiga" },
-        item = new
-        {
-            propertyType = (string?)null, buildingType = (string?)null, yearBuilt = (int?)null, rooms = (int?)2, layoutType = (string?)null,
-            areaM2 = new { total = (decimal?)null, living = (decimal?)null, kitchen = (decimal?)null }, floor = (int?)null, floors = (int?)null,
-            ceilingM = (decimal?)null, bathrooms = new { count = (int?)null, type = (string?)null }, renovationLevel = (string?)null, building = (string?)null,
-        },
-        furnishedType = "unknown",
-        apartmentAmenities = Array.Empty<string>(),
-        nearbyAmenities = Array.Empty<string>(),
-        location = new { district = (string?)null, city = "Tashkent", address = (string?)null },
-        landmarks = Array.Empty<object>(),
-        author = new { type = "owner" },
-        noAgents = false,
-        relation = new { roleType = "announcement", changes = Array.Empty<string>(), status = (string?)null },
-        rentalTerms = new
-        {
-            deposit = new { status = "present", claims = new[] { new { evidence = "Depozit: 500 USD", value = new { amount = 500m, currencyType = "usd", rentMultiple = (decimal?)null } } } },
-            advanceRent = new { status = "unknown", claims = Array.Empty<object>() },
-            utilities = new { status = "unknown", claims = Array.Empty<object>() },
-            minimumStay = new { status = "unknown", claims = Array.Empty<object>() },
-            commission = new { status = "unknown", claims = Array.Empty<object>() },
-        },
-        acceptedTenants = Array.Empty<string>(),
-        excludedTenants = Array.Empty<string>(),
-        urgent = false,
-        flags = Array.Empty<object>(),
-    });
 }

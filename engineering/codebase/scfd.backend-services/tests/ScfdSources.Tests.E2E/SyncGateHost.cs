@@ -21,27 +21,9 @@ internal static class SyncGateHost
     internal static async Task<WebApplication> BuildAsync(FakeContentPackageSync sync, string? database, string audience,
         IReadOnlyDictionary<string, string?>? settings, Action<IServiceCollection>? configure)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var owned = database is null ? await ContentSourcePostgres.NewDatabaseAsync() : null;
         database ??= owned!.ConnectionString;
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('g', 32),
-            ["Scfd:Worker:Enabled"] = "false",
-            ["Scfd:Sources:Audience"] = audience,
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        if (settings is not null)
-            builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database, ["Scfd:Sources:Audience"] = audience }, settings);
         sync.ReplaceSyncIn(builder.Services);
         configure?.Invoke(builder.Services);
 

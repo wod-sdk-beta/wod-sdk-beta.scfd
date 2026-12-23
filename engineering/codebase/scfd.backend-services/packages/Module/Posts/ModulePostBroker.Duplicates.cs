@@ -20,7 +20,7 @@ internal sealed partial class ModulePostBroker
 
     private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant);
 
-    /// <summary>Rechecks a changed reading and the copies that depended on it, inside the container lock.</summary>
+    /// <summary>Rechecks a changed reading and the copies that depended on it, inside the posts lock.</summary>
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };

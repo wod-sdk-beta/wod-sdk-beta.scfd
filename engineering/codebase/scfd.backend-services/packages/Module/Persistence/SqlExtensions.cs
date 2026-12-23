@@ -62,6 +62,31 @@ internal static class SqlExtensions
         return await command.ExecuteScalarAsync(ct);
     }
 
+    /// <summary>Reads every row of a query.</summary>
+    /// <param name="connection">The connection that runs the command.</param>
+    /// <param name="transaction">The transaction the command joins, or null.</param>
+    /// <param name="sql">The command text.</param>
+    /// <param name="map">Builds a result from the reader's current row.</param>
+    /// <param name="ct">Cancels the command.</param>
+    /// <param name="values">The parameter names and values; a null value is sent as a database null.</param>
+    /// <returns>The results in the order of the rows.</returns>
+    internal static async Task<List<T>> ListAsync<T>(
+        this NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        string sql,
+        Func<NpgsqlDataReader, T> map,
+        CancellationToken ct,
+        params (string Name, object? Value)[] values)
+    {
+        var rows = new List<T>();
+        await using var command = connection.Command(transaction, sql, values);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(map(reader));
+
+        return rows;
+    }
+
     /// <summary>Serializes all post membership and subscription changes in the pool.</summary>
     /// <param name="connection">The connection that takes the lock.</param>
     /// <param name="transaction">The transaction that holds the lock until it ends.</param>

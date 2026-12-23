@@ -33,15 +33,10 @@ internal static class PostgresPostWorkRepository
     internal static async Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(NpgsqlDataSource dataSource, IReadOnlyList<string> kinds, string owner,
         DateTimeOffset now, TimeSpan lease, int batch, CancellationToken ct)
     {
-        var claims = new List<PostWorkClaim>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, ClaimSql, ("owner", owner), ("until", now + lease), ("kinds", kinds.ToArray()), ("now", now), ("batch", batch));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            claims.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
-                reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(6)));
 
-        return claims;
+        return await connection.ListAsync(null, ClaimSql, reader => new PostWorkClaim(reader.GetGuid(0), reader.GetString(1), reader.GetFieldValue<byte[]>(2), reader.GetInt32(3), owner,
+                reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(6)), ct, ("owner", owner), ("until", now + lease), ("kinds", kinds.ToArray()), ("now", now), ("batch", batch));
     }
 
     /// <summary>Extends a claim's lease; false when another worker took the row or it was queued again.</summary>

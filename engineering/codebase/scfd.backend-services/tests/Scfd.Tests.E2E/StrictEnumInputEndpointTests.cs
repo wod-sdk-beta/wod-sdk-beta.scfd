@@ -15,6 +15,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
+using static Scfd.Tests.Shared.ApiResponses;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
 namespace Scfd.Tests.E2E;
@@ -153,18 +154,6 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         using var response = await request;
 
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
-    }
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-
-            return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
-        }
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];

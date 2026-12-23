@@ -70,25 +70,13 @@ public sealed class EventMatchAdvisorTests
 
     private static WebApplication Build(string database, IAiModelCaller caller)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DB_CONNECTION"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_" + new string('r', 32),
-            ["Scfd:Worker:Enabled"] = "false",
             ["Scfd:Processing:Ai:Enabled"] = "true",
             ["Scfd:Subjects:MatchModel"] = Model.ToString(),
             ["Ai:Module:RetriesPerModel"] = "0",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
         builder.Services.AddSingleton(caller);
         return builder.Build();
     }

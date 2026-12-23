@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
@@ -44,17 +45,5 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
         var saved = await DataAsync(await client.PostAsJsonAsync("/api/posts/captures", Capture(Named)));
         saved.GetProperty("isUpdated").GetBoolean().Should().BeTrue();
         saved.GetProperty("post").GetProperty("revision").GetInt32().Should().Be(1);
-    }
-
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            var content = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(content);
-
-            return JsonDocument.Parse(content).RootElement.GetProperty("data").Clone();
-        }
     }
 }

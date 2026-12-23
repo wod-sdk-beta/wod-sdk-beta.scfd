@@ -8,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
 /// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>
-internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger? logger = null, TimeProvider? time = null)
+internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger logger, TimeProvider time)
 {
     private static readonly long FailureLogInterval = TimeSpan.FromMinutes(1).Ticks;
 
@@ -40,9 +40,9 @@ internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilte
 
     private void LogFailure(string key, Exception exception)
     {
-        if (logger is null || !logger.IsEnabled(LogLevel.Warning)) return;
+        if (!logger.IsEnabled(LogLevel.Warning)) return;
 
-        long now = (time ?? TimeProvider.System).GetUtcNow().UtcTicks;
+        long now = time.GetUtcNow().UtcTicks;
 
         while (true)
         {

@@ -81,7 +81,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 
 - Every verdict is `SubscriptionSelectorMatcher.Evaluate` over the stored revision's own envelope, the function the delivery
   writer, the change window and the preview use. `preview`, `diff` and `explain` read in one repeatable-read transaction and
-  write nothing; `adopt` writes under the container lock through the same `DeliveryEventWriter.AppendOneAsync` a selector
+  write nothing; `adopt` writes under the posts lock through the same `DeliveryEventWriter.AppendOneAsync` a selector
   change uses.
 - `explain` is not found for a missing subscription or a post outside its container, and refuses a subscription that is not
   a selector.

@@ -82,24 +82,12 @@ public sealed class AiApiAccessTests
     private static async Task<WebApplication> StartAsync(string database, Dictionary<string, string?> settings,
         Action<IServiceCollection>? services = null)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DB_CONNECTION"] = database,
             ["Scfd:Operator:ApiKey"] = OperatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
             ["Scfd:Processing:Ai:Enabled"] = "true",
-        });
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        }, settings);
         builder.Services.AddSingleton<IAiModelCaller>(new ScriptedAiModelCaller());
         services?.Invoke(builder.Services);
         var host = builder.Build();

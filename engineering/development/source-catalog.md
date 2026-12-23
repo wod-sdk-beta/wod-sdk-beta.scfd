@@ -41,13 +41,12 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
 
 ## Entries
 
-| Catalog | Entry | Key | 2026-11-21 |
-|---|---|---|---|
-| Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{contentPublisherId}`, e.g. `ocharo.afisha` | 57 entries |
-| Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx_uz` | 4 entries (BirBir's import and collection sites share `birbir_uz`) |
+| Catalog | Entry | Key |
+|---|---|---|
+| Ocharo registry (`ocharo-event-sources.json`) | a publisher with at least one channel in `mode` `reader` or `provider` | `ocharo.{contentPublisherId}`, e.g. `ocharo.afisha` |
+| Marketplace (`MarketplaceProfile` sites) | a site | `marketplace.{siteKey}`, e.g. `marketplace.olx_uz`; BirBir's import and collection sites share `birbir_uz` |
 
-The 2026-11-21 counts are history: since 2026-12-09 only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`)
-are offered.
+Only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`) are offered.
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).

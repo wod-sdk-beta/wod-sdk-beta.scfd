@@ -2,10 +2,10 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Foundation.Logging;
 
-/// <summary>Lets a failure name through once, then once a minute while the streak lasts.</summary>
+/// <summary>Tells one loop which of its failures to log: each name once, then once a minute while they last.</summary>
 /// <remarks>Not thread-safe: one loop owns one streak.</remarks>
 /// <param name="clock">The clock that times the streak.</param>
-public sealed class FailureStreak(IUtcClock clock) : IFailureStreak
+public sealed class FailureStreak(IUtcClock clock)
 {
     private static readonly TimeSpan RepeatInterval = TimeSpan.FromMinutes(1);
 
@@ -14,10 +14,12 @@ public sealed class FailureStreak(IUtcClock clock) : IFailureStreak
     private long _startedAt;
     private int _writtenCount;
 
-    /// <inheritdoc />
+    /// <summary>Gets the number of failures of the running streak; zero between streaks.</summary>
     public int FailureCount { get; private set; }
 
-    /// <inheritdoc />
+    /// <summary>Counts a failure and returns whether it is due to be logged.</summary>
+    /// <param name="failureName">The failure's name, such as its exception's type name.</param>
+    /// <returns>True for a name the streak has not logged yet, or not for a minute.</returns>
     public bool ShouldWrite(string failureName)
     {
         ArgumentException.ThrowIfNullOrEmpty(failureName);
@@ -34,7 +36,8 @@ public sealed class FailureStreak(IUtcClock clock) : IFailureStreak
         return true;
     }
 
-    /// <inheritdoc />
+    /// <summary>Ends the running streak after a success.</summary>
+    /// <returns>What the ended streak held, or null when none was running.</returns>
     public FailureRecoveryModel? End()
     {
         if (FailureCount == 0)

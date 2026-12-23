@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -161,23 +162,8 @@ public sealed class ContentSourceCatalogTests
 
     private static async Task<WebApplication> StartAsync()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DB_CONNECTION"] = database,
-            ["Scfd:Operator:ApiKey"] = OperatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DB_CONNECTION"] = database, ["Scfd:Operator:ApiKey"] = OperatorKey });
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();
         await host.StartAsync();
@@ -201,21 +187,6 @@ public sealed class ContentSourceCatalogTests
             new { name = "Reader", scopes = new[] { "posts:read", "pipelines:run" } }))).GetProperty("secret").GetString()!;
     }
 
-    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
-    {
-        string body = await response.Content.ReadAsStringAsync();
-
-        response.IsSuccessStatusCode.Should().BeTrue(body);
-        using var document = JsonDocument.Parse(body);
-        return document.RootElement.GetProperty("data").Clone();
-    }
-
-    private static async Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await ContentSourcesVerb.RunAsync(services, args, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> VerbAsync(IServiceProvider services, params string[] args) =>
+        VerbOutput.CaptureAsync((output, error) => ContentSourcesVerb.RunAsync(services, args, output, error, CancellationToken.None));
 }

@@ -509,22 +509,7 @@ public sealed class OcharoSetupVerbTests
     private static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages,
         TestDatabase? owned)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["DatabaseSettings:ConnectionString"] = database,
-            ["Scfd:Operator:ApiKey"] = "hv_OcharoSetupVerbTestOperator00000",
-            ["Scfd:Worker:Enabled"] = "false",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
-        });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
+        var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });
         builder.Services.AddEveryRegisteredSourceWithoutPackages(builder.Configuration).AddSourcePackages(packages);
         var host = builder.BuildOwning(owned);
         await host.ConfigureAsync();
@@ -532,12 +517,6 @@ public sealed class OcharoSetupVerbTests
         return host;
     }
 
-    private static async Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
-
-        return (exit, output.ToString(), error.ToString());
-    }
+    private static Task<(int Exit, string Output, string Error)> Run(IServiceProvider services, string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
 }

@@ -70,7 +70,7 @@ internal static class PostgresLinkPipelineRepository
     internal static async Task<IReadOnlyList<LinkPipeline>> ReadListedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid contentSourceId, Guid pipelineId, string[] externalKeys, byte[][] urlKeys, string[] discoveryKeys, CancellationToken ct)
     {
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             WITH listed AS (
                 SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source AND l.external_key=ANY(@keys)
                 UNION SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source AND l.url_key=ANY(@urls)
@@ -78,24 +78,20 @@ internal static class PostgresLinkPipelineRepository
             SELECT l.id,@pipeline FROM listed JOIN scfd.post_links l ON l.id=listed.id
             WHERE l.retired_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND f.pipeline_id=@pipeline AND NOT f.is_imported)
-            """, ("source", contentSourceId), ("pipeline", pipelineId), ("keys", externalKeys), ("urls", urlKeys), ("discoveries", discoveryKeys));
-
-        return await ReadPairsAsync(command, ct);
+            """, Pair, ct, ("source", contentSourceId), ("pipeline", pipelineId), ("keys", externalKeys), ("urls", urlKeys), ("discoveries", discoveryKeys));
     }
 
     /// <summary>Reads the pipelines that listed a captured discovery and whose runs have not found its page's links.</summary>
     internal static async Task<IReadOnlyList<LinkPipeline>> ReadDiscoveredAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid discoveryId, CancellationToken ct)
     {
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             SELECT l.id,s.pipeline_id FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
             JOIN scfd.post_links captured ON captured.id=d.link_id
             JOIN scfd.post_links l ON l.content_source_id=captured.content_source_id AND l.url_key=captured.url_key
             WHERE d.id=@discovery AND l.retired_at IS NULL
               AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND f.pipeline_id=s.pipeline_id AND NOT f.is_imported)
-            """, ("discovery", discoveryId));
-
-        return await ReadPairsAsync(command, ct);
+            """, Pair, ct, ("discovery", discoveryId));
     }
 
     /// <summary>Records that runs found links and returns the pairs that are new, with the post of each link.</summary>
@@ -103,8 +99,7 @@ internal static class PostgresLinkPipelineRepository
     internal static async Task<IReadOnlyList<(Guid PostId, LinkPipeline Found)>> AddRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         IReadOnlyList<LinkPipeline> found, DateTimeOffset now, CancellationToken ct)
     {
-        var added = new List<(Guid PostId, LinkPipeline Found)>();
-        await using var command = connection.Command(transaction, """
+        return await connection.ListAsync(transaction, """
             WITH added AS (
                 INSERT INTO scfd.post_link_pipelines AS known(link_id,pipeline_id,first_seen_at,is_imported)
                 SELECT DISTINCT f.link_id,f.pipeline_id,@now,false FROM unnest(@links,@pipelines) f(link_id,pipeline_id)
@@ -113,19 +108,9 @@ internal static class PostgresLinkPipelineRepository
                 RETURNING new.link_id,new.pipeline_id,old.link_id IS NULL AS is_new)
             SELECT l.post_id,added.link_id,added.pipeline_id FROM added JOIN scfd.post_links l ON l.id=added.link_id
             WHERE added.is_new ORDER BY l.first_seen_at,l.id
-            """, ("links", found.Select(pair => pair.LinkId).ToArray()), ("pipelines", found.Select(pair => pair.PipelineId).ToArray()), ("now", now));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) added.Add((reader.GetGuid(0), new LinkPipeline(reader.GetGuid(1), reader.GetGuid(2))));
-
-        return added;
+            """, reader => (reader.GetGuid(0), new LinkPipeline(reader.GetGuid(1), reader.GetGuid(2))), ct,
+            ("links", found.Select(pair => pair.LinkId).ToArray()), ("pipelines", found.Select(pair => pair.PipelineId).ToArray()), ("now", now));
     }
 
-    private static async Task<IReadOnlyList<LinkPipeline>> ReadPairsAsync(NpgsqlCommand command, CancellationToken ct)
-    {
-        var pairs = new List<LinkPipeline>();
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) pairs.Add(new LinkPipeline(reader.GetGuid(0), reader.GetGuid(1)));
-
-        return pairs;
-    }
+    private static LinkPipeline Pair(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetGuid(1));
 }

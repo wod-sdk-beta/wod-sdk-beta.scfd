@@ -121,13 +121,13 @@ selectors.
   refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
   a group, source or pipeline of the container). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
-  suspect match under the container lock, and version 1 enters `scfd.subscription_selectors`.
+  suspect match under the posts lock, and version 1 enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` writes nothing for an equal selector, and otherwise raises the version and re-judges one
   window on the same cursor: every post the log has an event of, plus live and suspect posts it has none of, changed since
   the window (30 days by default, at most 365 days and 10,000 such posts, else refused whole). Its item ids carry
   `:s{version}`, and the version row keeps the window, the counts and `updated_by`. The window read takes one row over its
   limit, so a caller sees it was exceeded.
-- Change and adopt judge with `SelectorJudge` before they take the container lock, 200 posts a round trip. Under the lock
+- Change and adopt judge with `SelectorJudge` before they take the posts lock, 200 posts a round trip. Under the lock
   they read the window again, judge only the posts that are new to it or have another revision, and write in chunks of 200:
   the lock covers the write, never the judging. The write stays under the lock because a log orders by transaction.
 - State: `SetStateAsync` swaps `active` and `suspended`, takes any state to `archived`, and refuses a way out of

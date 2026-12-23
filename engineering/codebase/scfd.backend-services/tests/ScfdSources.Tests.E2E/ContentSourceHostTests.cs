@@ -22,6 +22,7 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
+using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -54,18 +55,18 @@ public sealed class ContentSourceHostTests
             (sources[sitemap.Key.Value], "generic-site"),
         })
         {
-            var capabilities = await Data(await client.GetAsync($"/api/content-sources/{id}/capabilities"));
+            var capabilities = await DataAsync(await client.GetAsync($"/api/content-sources/{id}/capabilities"));
             capabilities.GetProperty("adapterKey").GetString().Should().Be(adapter);
             capabilities.GetProperty("configuration").GetProperty("scopeSchema").TryGetProperty("sections", out _)
                 .Should().BeFalse();
         }
 
-        var unsupported = await Data(await client.GetAsync($"/api/content-sources/{sources[youtube.Key.Value]}/capabilities"));
+        var unsupported = await DataAsync(await client.GetAsync($"/api/content-sources/{sources[youtube.Key.Value]}/capabilities"));
         unsupported.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("unavailable");
 
-        string tenant = (await Data(await client.PostAsJsonAsync("/api/tenants", new { name = "Catalog reader", slug = "catalog-reader" })))
+        string tenant = (await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { name = "Catalog reader", slug = "catalog-reader" })))
             .GetProperty("id").GetString()!;
-        JsonElement issued = await Data(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
+        JsonElement issued = await DataAsync(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
             new { name = "Reader", scopes = new[] { "subscriptions:manage", "events:read" } }));
         using HttpClient reader = host.GetTestClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
@@ -77,7 +78,7 @@ public sealed class ContentSourceHostTests
         (await ReadingPaceAsync(client, paced)).Should().Be(pace);
         var updated = await client.PutAsJsonAsync(path, new { minDelayMs = 5000 });
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await Data(updated)).GetProperty("minDelayMs").GetInt32().Should().Be(5000);
+        (await DataAsync(updated)).GetProperty("minDelayMs").GetInt32().Should().Be(5000);
     }
 
     [Fact]
@@ -99,17 +100,17 @@ public sealed class ContentSourceHostTests
         using HttpClient client = host.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await SourceIdsAsync(client)).Should().BeEquivalentTo(stored.ToDictionary(source => source.Key, source => source.Value.ContentSourceId));
-        var overview = (await Data(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray().ToArray();
+        var overview = (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray().ToArray();
         overview.Should().HaveCount(2).And.OnlyContain(source => !source.GetProperty("isAvailable").GetBoolean());
         overview.SelectMany(source => source.GetProperty("sections").EnumerateArray()).Should().NotBeEmpty()
             .And.OnlyContain(section => !section.GetProperty("isCollecting").GetBoolean());
         foreach (var (key, source) in stored)
         {
-            var posts = await Data(await client.GetAsync($"/api/content-sources/{source.ContentSourceId}/posts"));
+            var posts = await DataAsync(await client.GetAsync($"/api/content-sources/{source.ContentSourceId}/posts"));
             posts.EnumerateArray().Should().ContainSingle().Which.GetRawText().Should().Contain(source.PostId.ToString());
-            (await Data(await client.GetAsync($"/api/posts/{source.PostId}"))).GetProperty("base").GetProperty("title").GetString().Should().Be(key);
-            (await Data(await client.GetAsync($"/api/posts/{source.PostId}/revisions"))).GetArrayLength().Should().Be(1);
-            (await Data(await client.GetAsync($"/api/content-sources/{source.ContentSourceId}/runs"))).GetProperty("items").EnumerateArray()
+            (await DataAsync(await client.GetAsync($"/api/posts/{source.PostId}"))).GetProperty("base").GetProperty("title").GetString().Should().Be(key);
+            (await DataAsync(await client.GetAsync($"/api/posts/{source.PostId}/revisions"))).GetArrayLength().Should().Be(1);
+            (await DataAsync(await client.GetAsync($"/api/content-sources/{source.ContentSourceId}/runs"))).GetProperty("items").EnumerateArray()
                 .Select(run => run.GetProperty("id").GetGuid()).Should().Equal(source.RunId);
             using var refused = await client.PostAsJsonAsync("/api/runs", new { pipelineId = source.PipelineId, type = "capture" });
             refused.StatusCode.Should().Be(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync());
@@ -151,7 +152,7 @@ public sealed class ContentSourceHostTests
         (await anonymous.GetAsync("/api/ocharo/content-sources/presets")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using HttpClient client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
-        JsonElement presets = await Data(await client.GetAsync("/api/ocharo/content-sources/presets"));
+        JsonElement presets = await DataAsync(await client.GetAsync("/api/ocharo/content-sources/presets"));
 
         presets.GetArrayLength().Should().Be(7);
 
@@ -161,14 +162,14 @@ public sealed class ContentSourceHostTests
         startup.Keys.Should().BeEquivalentTo(defaultKeys.Concat(instagramSpecs.Select(spec => spec.Key.Value))
             .Append(OlxConstants.SourceKey));
 
-        JsonElement setup = await Data(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = false }));
+        JsonElement setup = await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = false }));
 
         var routes = setup.GetProperty("contentSources").EnumerateArray().ToArray();
         routes.Should().HaveCount(61);
         routes.Select(item => item.GetProperty("contentSourceId").GetGuid()).Distinct().Should()
             .HaveCount(60).And.BeEquivalentTo(defaultKeys.Select(key => startup[key]));
         string tenant = setup.GetProperty("tenantId").GetString()!;
-        JsonElement repeated = await Data(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = false }));
+        JsonElement repeated = await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = false }));
 
         var firstSubscriptions = routes.Select(item => item.GetProperty("subscriptionId").GetGuid()).ToArray();
         firstSubscriptions.Should().NotContain(Guid.Empty).And.OnlyHaveUniqueItems();
@@ -176,13 +177,13 @@ public sealed class ContentSourceHostTests
             .Should().Equal(firstSubscriptions);
         (await SourceIdsAsync(client)).Should().BeEquivalentTo(startup);
         var afisha = startup[AfishaContentPackage.SourceKey];
-        JsonElement capabilities = await Data(await client.GetAsync($"/api/content-sources/{afisha}/capabilities"));
+        JsonElement capabilities = await DataAsync(await client.GetAsync($"/api/content-sources/{afisha}/capabilities"));
 
         capabilities.GetProperty("adapterKey").GetString().Should().Be("afisha-uz");
         capabilities.GetProperty("configuration").GetProperty("displayName").GetString().Should().Be("Afisha Uzbekistan");
         capabilities.GetProperty("workTypes").EnumerateArray().Select(item => item.GetString()).Should().NotContain("metrics");
 
-        JsonElement withInstagram = await Data(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = true, shouldIncludeInstagram = true }));
+        JsonElement withInstagram = await DataAsync(await client.PostAsJsonAsync("/api/ocharo/content-sources/setup", new { shouldEnableSchedules = true, shouldIncludeInstagram = true }));
         var expectedInstagram = OcharoContentSourceRegistry.Current.ContentPublishers.SelectMany(publisher => publisher.Channels)
             .Where(channel => channel.AdapterKey == InstagramSourceAdapter.AdapterKey && channel.Setup == "default").ToArray();
         var instagramRoutes = withInstagram.GetProperty("contentSources").EnumerateArray()
@@ -193,11 +194,11 @@ public sealed class ContentSourceHostTests
         instagramRoutes.Select(item => item.GetProperty("contentSourceId").GetGuid()).Should()
             .BeEquivalentTo(instagramSpecs.Select(spec => startup[spec.Key.Value]));
         var instagramPipelineIds = instagramRoutes.Select(item => item.GetProperty("pipelineId").GetString()).ToHashSet();
-        JsonElement pipelines = await Data(await client.GetAsync("/api/pipelines"));
+        JsonElement pipelines = await DataAsync(await client.GetAsync("/api/pipelines"));
         var instagram = pipelines.EnumerateArray().Where(item => instagramPipelineIds.Contains(item.GetProperty("id").GetString())).ToArray();
         instagram.Should().NotBeEmpty().And.HaveCount(expectedInstagram.Length);
         string instagramContentSource = instagram[0].GetProperty("contentSourceId").GetString()!;
-        JsonElement disabled = await Data(await client.GetAsync($"/api/content-sources/{instagramContentSource}/capabilities"));
+        JsonElement disabled = await DataAsync(await client.GetAsync($"/api/content-sources/{instagramContentSource}/capabilities"));
 
         disabled.GetProperty("configuration").GetProperty("readinessType").GetString().Should().Be("configurationRequired");
         disabled.GetRawText().Should().NotContain("synthetic-provider-token-must-stay-private");
@@ -205,7 +206,7 @@ public sealed class ContentSourceHostTests
             pipeline.GetProperty("schedules").EnumerateArray().Should().NotBeEmpty()
                 .And.OnlyContain(schedule => !schedule.GetProperty("isEnabled").GetBoolean());
 
-        JsonElement issued = await Data(await client.PostAsJsonAsync("/api/tenants/" + tenant + "/api-keys",
+        JsonElement issued = await DataAsync(await client.PostAsJsonAsync("/api/tenants/" + tenant + "/api-keys",
             new { name = "Ocharo reader", scopes = new[] { "events:read", "pipelines:read", "posts:read" } }));
         using HttpClient reader = host.CreateClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
@@ -249,23 +250,12 @@ public sealed class ContentSourceHostTests
     /// <summary>Configures a host of the public audience over a database.</summary>
     private static WebApplicationBuilder PublicHost(string database, string operatorKey)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Development",
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var builder = TestHostBuilder.Compose(new()
         {
             ["DatabaseSettings:ConnectionString"] = database,
             ["Scfd:Operator:ApiKey"] = operatorKey,
-            ["Scfd:Worker:Enabled"] = "false",
             ["Scfd:Sources:Audience"] = "public",
-            ["AllowedHosts"] = "localhost",
-            ["Logging:LogLevel:Default"] = "Warning",
         });
-        builder.WebHost.UseTestServer();
-        builder.Configure();
-        builder.Services.AddFakeFiles();
 
         return builder;
     }
@@ -298,23 +288,11 @@ public sealed class ContentSourceHostTests
     private sealed record StoredHistory(Guid ContentSourceId, Guid PipelineId, Guid RunId, Guid PostId);
 
     private static async Task<Dictionary<string, Guid>> SourceIdsAsync(HttpClient client) =>
-        (await Data(await client.GetAsync("/api/content-sources"))).EnumerateArray()
+        (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()
             .ToDictionary(source => source.GetProperty("key").GetString()!, source => source.GetProperty("id").GetGuid());
 
     private static async Task<int> ReadingPaceAsync(HttpClient client, Guid id) =>
-        (await Data(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
+        (await DataAsync(await client.GetAsync("/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetGuid() == id)
             .GetProperty("health").GetProperty("minDelayMs").GetInt32();
-
-    private static async Task<JsonElement> Data(HttpResponseMessage response)
-    {
-        using (response)
-        {
-            string body = await response.Content.ReadAsStringAsync();
-
-            response.IsSuccessStatusCode.Should().BeTrue(body);
-            using JsonDocument json = JsonDocument.Parse(body);
-            return json.RootElement.GetProperty("data").Clone();
-        }
-    }
 }
