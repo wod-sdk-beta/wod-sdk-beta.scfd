@@ -22,8 +22,12 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
     private const string SourceOn = "NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
     /// <inheritdoc />
-    public async Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules, CancellationToken ct)
+    public async Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
     {
+        if (eligibleContentSourceIds.Count == 0)
+            return;
+
         // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
@@ -32,6 +36,7 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
             WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
+                AND s.content_source_id=ANY(@eligible)
                 AND {SourceOn}
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.content_source_id=s.content_source_id)
             ON CONFLICT DO NOTHING;
@@ -51,7 +56,7 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
                     THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
                 CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-                WHERE s.status='active'
+                WHERE s.status='active' AND l.content_source_id=ANY(@eligible)
                     AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
                     AND m.value->>'type'='image' AND m.position<=COALESCE(lim.max_images,@images)
@@ -72,13 +77,18 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             ON CONFLICT DO NOTHING
             """, connection);
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
+        command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
         AddRules(command, rules);
         await command.ExecuteNonQueryAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<ContentSourceAsset?> ClaimAsync(IReadOnlyCollection<ContentSourceMediaRule> rules, CancellationToken ct)
+    public async Task<ContentSourceAsset?> ClaimAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
     {
+        if (eligibleContentSourceIds.Count == 0)
+            return null;
+
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
             WITH limits AS (
@@ -90,6 +100,7 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
+                    AND a.content_source_id=ANY(@eligible)
                     AND ((a.kind='favicon' AND {SourceOn}) OR (a.kind<>'favicon' AND EXISTS (
                         SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
                         CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
@@ -111,6 +122,7 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             FROM next WHERE a.id=next.id RETURNING a.id,a.content_source_id,a.kind,a.origin_url,next.host,next.is_instagram
             """, connection);
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
+        command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
         AddRules(command, rules);
         await using var reader = await command.ExecuteReaderAsync(ct);
 

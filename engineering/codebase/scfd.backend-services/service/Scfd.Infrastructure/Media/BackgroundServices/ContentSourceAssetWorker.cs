@@ -10,6 +10,7 @@ using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -20,6 +21,7 @@ internal sealed class ContentSourceAssetWorker(
     IContentSourceAssetRepository repository,
     IContentSourceImagePolicyRepository imagePolicy,
     ContentSourceMediaRules mediaRules,
+    EligibleContentSources eligible,
     IPageFetcher fetcher,
     IFileUploadsBroker uploads,
     TimeProvider clock,
@@ -27,6 +29,8 @@ internal sealed class ContentSourceAssetWorker(
     ILogger<ContentSourceAssetWorker> logger,
     IOptions<ScfdEngineOptions>? engine = null) : BackgroundService
 {
+    private DateTimeOffset scanAt = DateTimeOffset.MinValue;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // The host composes the worker; null (a test that drives one copy) keeps it on.
@@ -36,19 +40,11 @@ internal sealed class ContentSourceAssetWorker(
             return;
         }
 
-        DateTimeOffset scanAt = DateTimeOffset.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                if (clock.GetUtcNow() >= scanAt)
-                {
-                    await repository.QueueMissingAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken);
-                    scanAt = clock.GetUtcNow() + options.ScanInterval;
-                }
-                if (await repository.ClaimAsync(await mediaRules.ListAsync(stoppingToken), stoppingToken) is { } asset)
-                    await CopyAsync(asset, stoppingToken);
-                else
+                if (!await RunPassAsync(stoppingToken))
                     await Task.Delay(options.IdleDelay, clock, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -61,6 +57,26 @@ internal sealed class ContentSourceAssetWorker(
                 await Task.Delay(options.FailureDelay, clock, stoppingToken);
             }
         }
+    }
+
+    /// <summary>Queues the missing jobs when a scan is due, then copies one; false when none was claimed.</summary>
+    internal async Task<bool> RunPassAsync(CancellationToken ct)
+    {
+        // One read, so the scan and the claim see one set. An empty set leaves the scan due.
+        IReadOnlySet<Guid> loaded = eligible.Ids;
+        if (loaded.Count == 0)
+            return false;
+
+        if (clock.GetUtcNow() >= scanAt)
+        {
+            await repository.QueueMissingAsync(await mediaRules.ListAsync(ct), loaded, ct);
+            scanAt = clock.GetUtcNow() + options.ScanInterval;
+        }
+        if (await repository.ClaimAsync(await mediaRules.ListAsync(ct), loaded, ct) is not { } asset)
+            return false;
+
+        await CopyAsync(asset, ct);
+        return true;
     }
 
     internal async Task CopyAsync(ContentSourceAsset asset, CancellationToken ct)
@@ -79,8 +95,13 @@ internal sealed class ContentSourceAssetWorker(
         // An image served from a declared domain paces that host by the adapter's gap; the source's own host keeps its pacing.
         TimeSpan? imageDelay = rule is not null && !string.Equals(origin.IdnHost, asset.Host, StringComparison.OrdinalIgnoreCase) ? rule.MinDelay : null;
         var result = asset.IsFavicon
-            ? await FaviconAsync(origin, policy, deadline.Token)
-            : await ReadAsync(origin, policy, deadline.Token, asset.IsInstagram ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
+            ? await FaviconAsync(asset.ContentSourceId, origin, policy, deadline.Token)
+            : await ReadAsync(asset.ContentSourceId, origin, policy, deadline.Token,
+                asset.IsInstagram ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
+        // The source left the eligible set: nothing is recorded, and the claim's lease makes the job due again.
+        if (result is null)
+            return;
+
         var document = result.Document;
         var format = ContentSourceImageFormat.From(document?.ContentType);
         // The first check that fails names the attempt's outcome, in the order the checks run.
@@ -119,11 +140,11 @@ internal sealed class ContentSourceAssetWorker(
         }
     }
 
-    private async Task<FetchResponse> FaviconAsync(Uri home, ContentSourceAssetDestination policy, CancellationToken ct)
+    private async Task<FetchResponse?> FaviconAsync(Guid contentSourceId, Uri home, ContentSourceAssetDestination policy, CancellationToken ct)
     {
-        var page = await ReadAsync(home, policy, ct);
+        var page = await ReadAsync(contentSourceId, home, policy, ct);
 
-        if (page.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
+        if (page?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
             return page;
 
         var candidates = new List<Uri>();
@@ -144,23 +165,29 @@ internal sealed class ContentSourceAssetWorker(
         candidates.Insert(Math.Min(2, candidates.Count), new Uri(home, "/favicon.ico"));
         foreach (Uri candidate in candidates.Distinct().Take(3))
         {
-            var result = await ReadAsync(candidate, policy, ct);
+            var result = await ReadAsync(contentSourceId, candidate, policy, ct);
 
-            if ((result.OutcomeType == FetchOutcomeType.Ok && ContentSourceImageFormat.From(result.Document?.ContentType) is not null)
-                || result.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
+            if ((result?.OutcomeType == FetchOutcomeType.Ok && ContentSourceImageFormat.From(result.Document?.ContentType) is not null)
+                || result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
                 return result;
         }
 
         return new FetchResponse { OutcomeType = FetchOutcomeType.Gone };
     }
 
-    /// <summary>Reads a URL through the guarded fetcher under <paramref name="robotsPolicy"/>.</summary>
-    private Task<FetchResponse> ReadAsync(Uri url, ContentSourceAssetDestination policy, CancellationToken ct,
-        RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey, TimeSpan? minDelay = null) =>
-        fetcher.FetchAsync(new FetchRequest
+    /// <summary>Reads a URL through the guarded fetcher; sends nothing and returns null for an ineligible source.</summary>
+    private async Task<FetchResponse?> ReadAsync(Guid contentSourceId, Uri url, ContentSourceAssetDestination policy, CancellationToken ct,
+        RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey, TimeSpan? minDelay = null)
+    {
+        // Asked before every request: the set can be replaced after the claim.
+        if (!eligible.Contains(contentSourceId))
+            return null;
+
+        return await fetcher.FetchAsync(new FetchRequest
         {
             Uri = url, DestinationPolicy = policy, ShouldCacheResponse = false, RobotsPolicyType = robotsPolicy, MinDelay = minDelay,
         }, ct);
+    }
 }
 
 internal sealed record ContentSourceImageFormat(string ContentType, string Extension)

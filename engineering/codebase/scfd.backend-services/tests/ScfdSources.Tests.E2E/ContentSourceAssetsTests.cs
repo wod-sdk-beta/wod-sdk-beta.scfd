@@ -30,6 +30,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -644,21 +645,24 @@ public sealed partial class ContentSourceAssetsTests
             return new Fixture(host, database, fetcher, files);
         }
 
+        /// <summary>Gets the host's set of the sources it may collect from.</summary>
+        public EligibleContentSources Eligible => Host.Services.GetRequiredService<EligibleContentSources>();
+
         public async Task QueueAssetsAsync()
         {
             var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().ListAsync(default);
-            await Host.Services.GetRequiredService<IContentSourceAssetRepository>().QueueMissingAsync(rules, default);
+            await Host.Services.GetRequiredService<IContentSourceAssetRepository>().QueueMissingAsync(rules, Eligible.Ids, default);
         }
 
         public async Task<ContentSourceAsset?> ClaimAssetAsync()
         {
             var rules = await Host.Services.GetRequiredService<ContentSourceMediaRules>().ListAsync(default);
-            return await Host.Services.GetRequiredService<IContentSourceAssetRepository>().ClaimAsync(rules, default);
+            return await Host.Services.GetRequiredService<IContentSourceAssetRepository>().ClaimAsync(rules, Eligible.Ids, default);
         }
 
         public ContentSourceAssetWorker Worker() => new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
             Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(), Host.Services.GetRequiredService<ContentSourceMediaRules>(),
-            Fetcher, Files, Clock, new ContentSourceAssetWorkerOptions(), NullLogger<ContentSourceAssetWorker>.Instance);
+            Eligible, Fetcher, Files, Clock, new ContentSourceAssetWorkerOptions(), NullLogger<ContentSourceAssetWorker>.Instance);
 
         public async Task<Lane> ContentSourceAsync(string family, string handle, string posture)
         {
@@ -760,9 +764,12 @@ public sealed partial class ContentSourceAssetsTests
         public byte[] Body { get; set; } = Png;
         public Uri? FinalUrl { get; set; }
         public FetchOutcomeType OutcomeType { get; set; } = FetchOutcomeType.Ok;
+        /// <summary>Gets or sets what happens while a request is in flight.</summary>
+        public Action? OnRequest { get; set; }
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
+            OnRequest?.Invoke();
 
             if (OutcomeType != FetchOutcomeType.Ok)
                 return Task.FromResult(new FetchResponse { OutcomeType = OutcomeType });

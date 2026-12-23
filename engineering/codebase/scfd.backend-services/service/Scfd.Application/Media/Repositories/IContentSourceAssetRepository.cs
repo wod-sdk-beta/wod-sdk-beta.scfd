@@ -5,15 +5,19 @@ namespace Scfd.Application.Media.Repositories;
 /// <summary>Persists the source image queue and its private file references.</summary>
 public interface IContentSourceAssetRepository
 {
-    /// <summary>Queues a favicon job per eligible web source and an image job per new collected post image.</summary>
+    /// <summary>Queues a favicon job per web source and an image job per new post image of the eligible sources.</summary>
     /// <param name="rules">The media rules the sources declare.</param>
+    /// <param name="eligibleContentSourceIds">The sources jobs are queued for; none queues nothing.</param>
     /// <param name="ct">Cancels the write.</param>
-    Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules, CancellationToken ct);
-    /// <summary>Claims the next due job and defers its retry by fifteen minutes, so one worker holds it.</summary>
+    Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct);
+    /// <summary>Claims the next due job of the eligible sources and defers its retry by fifteen minutes.</summary>
     /// <param name="rules">The media rules the sources declare.</param>
+    /// <param name="eligibleContentSourceIds">The sources whose jobs may be claimed; none claims nothing.</param>
     /// <param name="ct">Cancels the claim.</param>
     /// <returns>The claimed job, or <see langword="null"/> when none is due.</returns>
-    Task<ContentSourceAsset?> ClaimAsync(IReadOnlyCollection<ContentSourceMediaRule> rules, CancellationToken ct);
+    Task<ContentSourceAsset?> ClaimAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct);
     /// <summary>Records how an attempt ended: retry time, outcome code, finish time and the bytes uploaded.</summary>
     /// <param name="id">The job that was attempted.</param>
     /// <param name="fileId">The stored file of a finished copy, or <see langword="null"/> for no copy.</param>
