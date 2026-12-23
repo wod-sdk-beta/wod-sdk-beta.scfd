@@ -6,6 +6,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -15,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -50,6 +52,20 @@ public sealed class SubscriptionOperationsTests
         Topics = ["fashion-show", "textile"],
         ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = contentSourceId }] },
     };
+
+    [Fact]
+    public async Task ListSubscriptions_ShouldReturnTheStoredRules_OfATagSubscription()
+    {
+        await using var host = await PostHost.StartAsync();
+        await using var scope = Open(host);
+        var id = await host.ScalarAsync<Guid>("""
+            INSERT INTO scfd.subscriptions(id, tenant_id, type, mode_type, rules, created_at)
+            VALUES (gen_random_uuid(), @tenant, 'tag', 'pull', '["music", "theatre"]', now()) RETURNING id
+            """, ("tenant", host.TenantId));
+
+        PostHost.Value(await scope.Delivery.GetSubscriptionAsync(id)).Rules.Should().Equal("music", "theatre");
+        PostHost.Value(await scope.Delivery.ListSubscriptionsAsync(host.TenantId)).Should().ContainSingle().Which.Rules.Should().Equal("music", "theatre");
+    }
 
     [Fact]
     public async Task Diff_ShouldCountBothSides_AndListEachDisagreement()
@@ -338,6 +354,62 @@ public sealed class SubscriptionOperationsTests
 
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.E);
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Adopt_ShouldNotReadPostByPost()
+    {
+        await using var host = await PostHost.StartAsync();
+        await using var scope = Open(host);
+        var seed = await SaveAsync(host, scope, "seed", "Fashion week", "A fashion week.", FashionTags);
+        var old = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "old-events" }));
+        await StoredPostCloner.CloneAsync(host, seed.Post.Id, 399, old.Id);
+        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { BackfillModeType = BackfillModeType.None }));
+
+        using var trips = new RoundTripCounter();
+        var adopted = PostHost.Value(await Adopt(scope, into.Id, old.Id));
+
+        (adopted.Considered, adopted.New).Should().Be((400, 400));
+        trips.Count.Should().BeInRange(1, 40, "400 posts are read and written in chunks of {0}", DeliveryEventWriter.BackfillChunkSize);
+    }
+
+    [Fact]
+    public async Task Adopt_ShouldConflict_WhenTheSelectorChangesWhileItJudges()
+    {
+        await using var host = await PostHost.StartAsync();
+        await using var scope = Open(host);
+        var seed = await SeedAdoptionAsync(host, scope);
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+
+        var adoption = Task.Run(() => Adopt(scope, seed.Into.Id, seed.Old.Id));
+        await PostsLock.WaitForWaiterAsync(host);
+        await using (var change = new NpgsqlCommand("UPDATE scfd.subscriptions SET selector_version=selector_version+1 WHERE id=@id", writer, transaction))
+        {
+            change.Parameters.AddWithValue("id", seed.Into.Id);
+            await change.ExecuteNonQueryAsync();
+        }
+        await transaction.CommitAsync();
+
+        (await adoption).Should().BeOfType<Result<SelectorAdoptModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND reason='resync'", ("id", seed.Into.Id))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Adopt_ShouldTakeASuspectPost()
+    {
+        await using var host = await PostHost.StartAsync();
+        await using var scope = Open(host);
+        var seed = await SeedAdoptionAsync(host, scope);
+        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "a", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).Status.Should().Be(PostStatus.Suspect);
+
+        PostHost.Value(await Adopt(scope, seed.Into.Id, seed.Old.Id)).New.Should().Be(1);
+
+        var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
+        page.Data.Single(item => item.PostId == seed.A).Data!.Value.GetProperty("status").GetString().Should().Be("suspect");
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -20,6 +21,9 @@ namespace Scfd.Tests.Migrations;
 public sealed class MigrationTests : IAsyncLifetime
 {
     private static IReadOnlyList<string> Migrations => ScfdTestMigrations.Names;
+
+    /// <summary>The ordinal each name starts with; two releases may leave a number out.</summary>
+    private static IEnumerable<int> Ordinals => Migrations.Select(name => int.Parse(name[..3], System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>Holds the escalation columns 002 drops.</summary>
     private const string EscalationColumns =
@@ -130,7 +134,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
 
-        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Count));
+        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Ordinals);
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
     }
@@ -302,10 +306,10 @@ public sealed class MigrationTests : IAsyncLifetime
                 """{"contentSourceId":"s1","contentSource":"olx","link":"u"}"""),
         ];
         string Old(int index) => documents[index].Old;
-        // The migrations read one JSON column of the run and relation tables; the run stand-in also holds its trigger's columns.
+        // The migrations read one JSON column of the run and relation tables; the run stand-in also holds its trigger's columns and its kind.
         await ExecuteAsync($$$"""
             DROP TABLE scfd.runs CASCADE;
-            CREATE TABLE scfd.runs(id uuid NOT NULL DEFAULT gen_random_uuid(), pipeline_id uuid, status text, frozen jsonb NOT NULL);
+            CREATE TABLE scfd.runs(id uuid NOT NULL DEFAULT gen_random_uuid(), pipeline_id uuid, kind text, status text, frozen jsonb NOT NULL);
             DROP TABLE scfd.subject_relations CASCADE;
             CREATE TABLE scfd.subject_relations(offer jsonb);
             INSERT INTO scfd.tenants(id,slug,name,created_at) VALUES('{{{tenant}}}','events','Events',now());
@@ -2301,7 +2305,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history WHERE applied_by = 'startup'")).Should().Be(Migrations.Count - 32);
         (await ScalarAsync<long>("SELECT count(*) FROM public.scfd_migration_history_events WHERE verb = 'rename'")).Should().Be(1);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
-        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Enumerable.Range(1, Migrations.Count));
+        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Ordinals);
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
         (await HarvestNamesAsync()).Should().BeEmpty();
@@ -2717,14 +2721,13 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MigrateScfdOnStartup_ShouldEndOnVersion092_WhenTheDatabaseIsFresh()
+    public async Task MigrateScfdOnStartup_ShouldApplyEveryVersion_WhenTheDatabaseIsFresh()
     {
         var applied = await services.MigrateScfdOnStartupAsync("boot");
 
         applied.Should().Equal(Migrations);
-        applied[^1].Should().Be("092-host-source-availability");
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
-        status.Applied[^1].Ordinal.Should().Be(92);
+        status.Applied[^1].Ordinal.Should().Be(int.Parse(Migrations[^1][..3], CultureInfo.InvariantCulture));
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
         (await ColumnCountAsync(RegistrationFlags)).Should().Be(0);
@@ -2760,7 +2763,7 @@ public sealed class MigrationTests : IAsyncLifetime
         standing.Should().Contain("fk_content_sources_content_publisher").And.Contain("fk_content_source_categories_content_source")
             .And.Contain("fk_content_source_settings_content_source").And.Contain("fk_pipelines_content_source");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("092-host-source-availability");
+        (await ApplyThroughAsync("092-host-source-availability")).Should().Equal("092-host-source-availability");
 
         (await ColumnCountAsync(RegistrationFlags)).Should().Be(0);
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows, "no row is rewritten and every other column keeps its value");
@@ -2782,7 +2785,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<long>(defaults)).Should().Be(0);
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows, "a second rollback changes nothing");
 
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal("092-host-source-availability");
+        (await ApplyThroughAsync("092-host-source-availability")).Should().Equal("092-host-source-availability");
 
         (await ColumnCountAsync(RegistrationFlags)).Should().Be(0);
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows);
@@ -2820,10 +2823,68 @@ public sealed class MigrationTests : IAsyncLifetime
     private async Task<List<string>> RowVersionsWithoutFlagsAsync()
     {
         List<string> rows = [];
-        foreach (var table in ScfdTestMigrations.Tables)
+        foreach (string table in (await ScfdTablesAsync()).Order(StringComparer.Ordinal))
             rows.AddRange(await NamesAsync($"SELECT '{table}|' || t.xmin::text || '|' || (to_jsonb(t) - 'is_registered')::text FROM {table} t ORDER BY 1"));
 
         return rows;
+    }
+
+    [Fact]
+    public async Task PostLinkPipelines_ShouldRecordWhoFoundEachStoredLink_AndNobodyWhereNoRunLeftATrace()
+    {
+        const string Found = "SELECT string_agg(l.external_key || ':' || p.scope_key, ',' ORDER BY l.external_key, p.scope_key) FROM scfd.post_link_pipelines f "
+            + "JOIN scfd.post_links l ON l.id = f.link_id JOIN scfd.pipelines p ON p.id = f.pipeline_id";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 92, CancellationToken.None));
+        (await ScfdTablesAsync()).Should().NotContain("scfd.post_link_pipelines");
+        Guid shared = Guid.NewGuid(), single = Guid.NewGuid(), a = Guid.NewGuid(), b = Guid.NewGuid(), only = Guid.NewGuid(), post = Guid.NewGuid(), publisher = Guid.NewGuid();
+        Guid captureA = Guid.NewGuid(), captureB = Guid.NewGuid(), checkB = Guid.NewGuid(), listed = Guid.NewGuid();
+        string[] keys = ["captured", "checked", "listed", "lost", "runless", "unchanged"];
+        var links = keys.Append("only").ToDictionary(key => key, _ => Guid.NewGuid());
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+            VALUES('{{publisher}}','olx','OLX','A publisher.',now(),now(),gen_random_uuid());
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
+            VALUES('{{shared}}','shared','Shared','{{publisher}}','olx','other','https://shared.uz/','page',now(),now()),
+                  ('{{single}}','single','Single','{{publisher}}','olx','other','https://single.uz/','page',now(),now());
+            INSERT INTO scfd.pipelines(id,content_source_id,scope_key,status,state_since,created_at)
+            VALUES('{{a}}','{{shared}}','a','active',now(),now()),('{{b}}','{{shared}}','b','active',now(),now()),
+                  ('{{only}}','{{single}}','only','active',now(),now());
+            INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,frozen)
+            VALUES('{{captureA}}','{{a}}','capture','manual',now(),now(),'completed','{}'),('{{captureB}}','{{b}}','capture','manual',now(),now(),'completed','{}'),
+                  ('{{checkB}}','{{b}}','check','manual',now(),now(),'completed','{}');
+            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,field_prov)
+            VALUES('{{post}}','listing',now(),now(),now(),'{"title":"Flat"}','{}');
+            {{string.Concat(links.Select(link => $"""
+                INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at)
+                VALUES('{link.Value}','{(link.Key == "only" ? single : shared)}','{post}','{link.Key}','https://example.uz/{link.Key}',decode(md5('{link.Key}'),'hex'),now(),now(),now());
+                """))}}
+            {{string.Concat(new[] { ("captured", captureA.ToString()), ("checked", captureA.ToString()), ("listed", captureA.ToString()), ("unchanged", captureA.ToString()),
+                ("lost", Guid.NewGuid().ToString()), ("only", Guid.NewGuid().ToString()), ("runless", null) }.Select(row => $"""
+                INSERT INTO scfd.captures(id,content_source_id,link_id,run_id,captured_at,request_url,final_url,route,raw_hash,content_hash,retention_class)
+                VALUES(gen_random_uuid(),'{(row.Item1 == "only" ? single : shared)}','{links[row.Item1]}',{(row.Item2 is null ? "NULL" : $"'{row.Item2}'")},now(),'https://example.uz','https://example.uz','static',decode(repeat('01',32),'hex'),decode(repeat('01',32),'hex'),
+                    (SELECT min(key) FROM scfd.retention_policies));
+                """))}}
+            INSERT INTO scfd.link_check_log(id,link_id,checked_at,method,outcome,run_id)
+            VALUES(gen_random_uuid(),'{{links["unchanged"]}}',now(),'direct_fetch','Present','{{captureB}}'),
+                  (gen_random_uuid(),'{{links["checked"]}}',now(),'direct_fetch','Present','{{checkB}}');
+            INSERT INTO scfd.discoveries(id,content_source_id,external_key,url,first_seen_at,last_seen_at,next_detail_at,detail_state,link_id)
+            VALUES('{{listed}}','{{shared}}','listed','https://example.uz/listed',now(),now(),now(),'captured','{{links["listed"]}}');
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at) VALUES('{{b}}','{{listed}}','https://example.uz/b',now());
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.SkipWhile(name => name != "093-post-link-pipelines"));
+
+        const string Expected = "captured:a,checked:a,listed:a,listed:b,only:only,runless:a,runless:b,unchanged:a,unchanged:b";
+        (await ScalarAsync<string>(Found)).Should().Be(Expected, "a check run finds nothing, and the capture of a run nobody kept names no pipeline");
+        await ExecuteAsync(MigrationSql("093-post-link-pipelines", "Apply"));
+        (await ScalarAsync<string>(Found)).Should().Be(Expected, "a rerun changes nothing");
+
+        await ExecuteAsync($"DELETE FROM scfd.post_links WHERE id = '{links["runless"]}'");
+        (await ScalarAsync<string>(Found)).Should().NotContain("runless", "a link takes its rows with it");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 92, CancellationToken.None));
+        await ExecuteAsync(MigrationSql("093-post-link-pipelines", "Rollback"));
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
     }
 
     /// <summary>Spells a pre-080 seed in the column names 080 and 090 give them, for a row written after them.</summary>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -16,6 +17,7 @@ public static class ScfdEngineServiceCollectionExtensions
         services.TryAddScoped<IRunBroker, ModuleRunBroker>();
         services.TryAddScoped<RunScheduler>();
         services.TryAddScoped<WorkClaimer>();
+        services.TryAddScoped<LinkSightingWriter>();
         services.TryAddScoped<WorkCompletion>();
         services.TryAddScoped<WorkExecutor>();
         services.TryAddScoped<HostUnpauser>();

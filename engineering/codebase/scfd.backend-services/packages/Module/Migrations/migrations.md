@@ -380,6 +380,14 @@ rows intact and avoid a general checksum repair.
   A row says what is stored; what a host may run is its in-memory `EligibleContentSources`, filled by its own sync.
   Rollback adds both columns with `true` for the stored rows and no default on future writes. The previous flag values
   cannot be reconstructed from the current host.
+- `093-post-link-pipelines` adds `scfd.post_link_pipelines`: which pipelines found a link
+  (`../Delivery/delivery.md` § Which pipeline found a post). Stored links are filled in this order:
+  - the captures of runs that find links, the results pages that listed the link (`discovery_scopes`), and the check rows of
+    finding runs that read it unchanged;
+  - every link of a source with one pipeline;
+  - a link stored only without a run, for every pipeline of its source.
+  - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
+    row. Rollback drops the table; a later Apply fills it again.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

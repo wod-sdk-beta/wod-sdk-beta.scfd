@@ -98,6 +98,7 @@ public static class ScfdTestMigrations
         "090-content-source-rename",
         "091-category-route-transfers",
         "092-host-source-availability",
+        "093-post-link-pipelines",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
@@ -119,6 +120,7 @@ public static class ScfdTestMigrations
         "scfd.stage_kind_rewrites", "scfd.subject_type_rewrites", "scfd.predicate_key_rewrites", "scfd.stored_name_rewrites",
         "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites",
         "scfd.publisher_description_fills", "scfd.content_source_categories", "scfd.content_sources", "scfd.content_key_rewrites",
+        "scfd.post_link_pipelines",
     ];
 
     /// <summary>Lists SCFD tables, including any left over under their pre-032 public names.</summary>

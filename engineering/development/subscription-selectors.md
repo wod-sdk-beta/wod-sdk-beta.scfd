@@ -33,8 +33,10 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   pairs at once.
 - `SelectorExtractionHook` refreshes `SelectorPostExtractionDemand` when that is the registered demand, then, when the host
   composes the module's extraction broker, asks it to queue the stored posts whose done tags match a wanted pair and have no
-  done answer: the posts since the change's window, or every post for a new subscription. A host without extraction leaves
-  the hook idle; a refused backfill is logged and never fails the selector write.
+  done answer: the posts since the change's window, or of any age for a new subscription, at most 1,000 at once, newest
+  first. When more match, a warning names the count left and the command that queues them,
+  `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle; a refused backfill
+  is logged and never fails the selector write.
 - The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
   source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
   the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction
@@ -72,7 +74,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 | `show --subscription <id\|name>` | the subscription as the broker reads it, selector included: `{ tenant, subscription }` |
 | `selector --subscription … [--set '<selector json>'] [--since <yyyy-mm-dd>] [--by <who>]` | without `--set` prints the stored selector and version; with it, changes the selector on the same cursor -> § Changing a selector |
 | `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused |
-| `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over the pool's live posts and writes nothing -> § Preview |
+| `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over the pool's live and suspect posts and writes nothing -> § Preview |
 | `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` | compares the selector with a registered filter and writes nothing -> § Diff |
 | `explain --subscription … --post <id>` | judges one post's current revision: verdict, clauses, merged context, and what the log holds of it |
 | `adopt --into <id\|name> --from <id>[,<id>…] [--dry-run]` | writes the posts older subscriptions hold into the selector's log -> § Adopt |
@@ -94,9 +96,11 @@ read the stored selector with `selector`, edit it and send it back.
   A selector that parses and fails these is refused (exit 1), nothing written.
 - A selector equal to the stored one keeps the version and writes nothing: `changed` is `false`.
 - Otherwise the version rises and one window re-judges on the same cursor: every post the subscription has an event of,
-  plus live posts changed since `--since` (default 30 days back, at most 365, at most 10,000 posts). Held posts that no
-  longer match arrive as `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed`
-  (`resync`), new matches as `post.new` (`backfill`).
+  plus live and suspect posts it has none of, changed since `--since` (default 30 days back, at most 365). More than 10,000
+  posts it does not hold are refused; the posts it holds never count. Held posts that no longer match arrive as
+  `post.unmatched` (reason `resync`), unmatched ones that match again as `post.changed` (`resync`), new matches as
+  `post.new` (`backfill`).
+- Captures go on while the window is judged and wait only while the events are written.
 - The window judges the tenant's copy of each post, as § Preview does.
 - stdout: `{ subscriptionId, name, selectorVersion, isUpdated, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.updated_by`.
@@ -104,7 +108,7 @@ read the stored selector with `selector`, edit it and send it back.
 
 ### Preview
 
-Counts what the saved selector would deliver over the pool's live posts that changed since `--since` (default 30
+Counts what the saved selector would deliver over the pool's live and suspect posts that changed since `--since` (default 30
 days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
 tenant and judges each post as delivery does.
 
@@ -117,7 +121,7 @@ tenant and judges each post as delivery does.
 - `samples` (default 10, 0 to 50) are the newest matches and `nearMisses` up to 10 refused posts one relaxation admits.
 - `SubscriptionPreviewRules` (`packages/Abstractions/Delivery/`) reads the request and counts the window, for the module
   broker and the test kit's fake alike.
-- `ModuleSubscriptionPreviewBroker` judges the live posts newest first, posts and links in two batches, never one post at
+- `ModuleSubscriptionPreviewBroker` judges the live and suspect posts newest first, posts and links in two batches, never one post at
   a time. Every preview reads the whole pool, as delivery does; the saved selector alone decides what a post counts as.
 - Each post is judged once with `SubscriptionSelectorMatcher.Evaluate`: a clause's `adds` read off the matched posts'
   clauses, and its `removes` judge only the refused posts whose own clauses name that exclusion, again with the matcher,
@@ -157,9 +161,9 @@ consumer that switches to the selector keeps what it holds and drops what the se
 selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
 adopter.
 
-- Considered: live posts whose newest content record in some `--from` subscription is not `post.unmatched`. A post that is
-  no longer live (gone, merged or purged) was withdrawn from the older subscription already, so the selector never learns it
-  as new. A malformed or mixed `--from` set is a validation failure, an adopter that is not active a conflict, a missing
+- Considered: live and suspect posts whose newest content record in some `--from` subscription is not `post.unmatched`. A
+  gone, merged or purged post was withdrawn from the older subscription already, so the selector never learns it as new.
+  A selector that changes while the adoption judges is a conflict and nothing is written. A malformed or mixed `--from` set is a validation failure, an adopter that is not active a conflict, a missing
   subscription not found.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
   judges the tenant's copy of the current revision (§ Preview): refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
@@ -181,6 +185,8 @@ Test fixtures:
     judge yet, `E` an expo revised into a marathon.
   - The unfiltered channel `Old` holds all four; the filtered one holds every post whose title has "fashion" until its
     revision. The selector subscribes, without a backfill, before `D`, a second fashion week that it holds already.
+- `RoundTripCounter` counts the commands and batches a call sends, so a window or an adoption of 400 posts proves it reads
+  and writes in chunks; `StoredPostCloner` copies one stored post in SQL for the cases that need thousands.
 - `SelectorDemandTests`: the tagging host starts with the extraction pass, its demand the selector's beside the
   configured pairs, and the extraction use cases and prompts registered as the extraction tests register them.
 

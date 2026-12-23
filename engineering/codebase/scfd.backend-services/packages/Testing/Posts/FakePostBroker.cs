@@ -24,15 +24,21 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
     private readonly HashSet<Guid> keptApart = [];
     private readonly HashSet<(Guid Link, Guid Run)> observed = [];
-    private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline)> runs = [];
+    private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline, WorkType Type)> runs = [];
     private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
     internal object Gate { get; } = new();
     internal event Action<PostModel, DeliveryEventType, Guid?, Guid?>? Updated;
 
-    /// <summary>Registers a fake run so capture and observation calls can validate their run reference.</summary>
-    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId)
+    /// <summary>Raised by every capture with its event type, null when nothing changed, and who found the link.</summary>
+    internal event Action<PostModel, DeliveryEventType?, IReadOnlyCollection<Guid>, Guid?, Guid?>? Captured;
+
+    /// <summary>Registers a fake capture run so capture and observation calls can validate their run reference.</summary>
+    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId) => RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
+
+    /// <summary>Registers a fake run of a work type; a check or refresh run finds no link for its pipeline.</summary>
+    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId, WorkType type)
     {
-        lock (Gate) runs[runId] = (contentSourceId, pipelineId);
+        lock (Gate) runs[runId] = (contentSourceId, pipelineId, type);
     }
 
     /// <inheritdoc />
@@ -44,8 +50,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
             return Missing<CaptureSaveResult>("Source not found.");
-        var hasCheckSchedule = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines }
-            && pipelines.Any(pipeline => pipeline.ContentSourceId == contentSourceId && pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
+        var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed }
+            ? listed.Where(pipeline => pipeline.ContentSourceId == contentSourceId).ToArray() : [];
+        var hasCheckSchedule = pipelines.Any(pipeline => pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
         lock (Gate)
         {
@@ -73,10 +80,14 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }
+            var foundBy = RecordFound(entry, runId, pipelines);
 
             if ((entry.At is { } at && capture.CapturedAtUtc < at)
                 || (entry.Status is LinkStatus.Suspect or LinkStatus.Gone && capture.CapturedAtUtc <= entry.StateSince))
+            {
+                Captured?.Invoke(Read(entry.PostId), null, foundBy, runId, entry.Id);
                 return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, IsUpdated = false });
+            }
 
             var changed = entry.Hash != hash;
             var restored = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
@@ -91,11 +102,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (entry.LastSeen is null || entry.LastSeen < capture.CapturedAtUtc) entry.LastSeen = capture.CapturedAtUtc;
             if (entry.NextCheck is null || entry.NextCheck < capture.CapturedAtUtc.AddHours(6))
                 entry.NextCheck = capture.CapturedAtUtc.AddHours(6);
-            if (changed || restored || isNew)
-            {
-                Resolve(entry.PostId, !isNewPost);
-                Updated?.Invoke(Read(entry.PostId), isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, entry.Id);
-            }
+            DeliveryEventType? written = !changed && !restored && !isNew ? null : isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged;
+            if (written is not null) Resolve(entry.PostId, !isNewPost);
+            Captured?.Invoke(Read(entry.PostId), written, foundBy, runId, entry.Id);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
@@ -210,6 +219,31 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         }
     }
 
+    /// <summary>Stores an answer's tags on the post as its next revision, as the module's tag pass does.</summary>
+    internal void WriteTags(Guid postId, IReadOnlyList<PostTag> tags)
+    {
+        lock (Gate)
+        {
+            foreach (var link in links.Values.Where(link => link.PostId == postId)) link.Envelope = link.Envelope with { Tags = tags };
+            Resolve(postId, true);
+            Updated?.Invoke(Read(postId), DeliveryEventType.PostChanged, null, null);
+        }
+    }
+
+    /// <summary>Tells whether a pipeline found one of the post's links.</summary>
+    internal bool IsFoundBy(Guid postId, Guid pipelineId) => links.Values.Any(link => link.PostId == postId && link.FoundBy.Contains(pipelineId));
+
+    /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
+    /// <remarks>Without a run it counts for the whole source, but only while no pipeline has found the link.</remarks>
+    private Guid[] RecordFound(LinkEntry entry, Guid? runId, IReadOnlyList<PipelineModel> pipelines)
+    {
+        Guid[] found = runId is { } id
+            ? runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing ? [] : [runs[id].Pipeline]
+            : entry.FoundBy.Count > 0 ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
+
+        return [.. found.Where(entry.FoundBy.Add)];
+    }
+
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
     internal IReadOnlyList<LinkView> Links() => [.. links.Values
         .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun,
@@ -322,6 +356,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal DateTimeOffset StateSince;
         internal DateTimeOffset FirstSeen;
         internal Guid? FirstRun;
+        internal HashSet<Guid> FoundBy { get; } = [];
     }
 
     /// <summary>Represents a link as the fake overview reads it.</summary>

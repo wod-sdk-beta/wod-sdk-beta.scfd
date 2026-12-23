@@ -1,10 +1,9 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -448,11 +447,10 @@ internal static class RunPlanner
         string[] addresses,
         CancellationToken ct)
     {
-        // The link's url_key hashes its normalized URL as ModulePostBroker does, so any form of the address matches.
+        // The hash is of the normalized address, so any form of it matches.
         var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string address in addresses)
-            byKey.TryAdd(Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(
-                new UriBuilder(address) { Fragment = string.Empty }.Uri.AbsoluteUri))), address);
+            byKey.TryAdd(Convert.ToHexString(ModulePostBroker.UrlKey(address)), address);
         var wanted = addresses.ToHashSet(StringComparer.Ordinal);
         var known = new Dictionary<string, DateTimeOffset?>(StringComparer.Ordinal);
         await using NpgsqlCommand command = connection.Command(transaction,

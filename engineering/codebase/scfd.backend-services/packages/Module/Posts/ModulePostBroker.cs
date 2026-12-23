@@ -81,11 +81,13 @@ internal sealed partial class ModulePostBroker(
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
             link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live, StateSinceUtc = now };
         }
+        var foundBy = await PostgresLinkPipelineRepository.AddCaptureAsync(connection, transaction, link.Id, contentSourceId, runId, now, cancellationToken);
 
         if ((link.CapturedAtUtc is { } latest && capture.CapturedAtUtc < latest)
             || (link.Status is LinkStatus.Suspect or LinkStatus.Gone && capture.CapturedAtUtc <= link.StateSinceUtc))
         {
             var newer = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+            await DeliveryEventWriter.AppendFoundAsync(connection, transaction, newer, foundBy, runId, link.Id, now, postFilters, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, IsUpdated = false });
@@ -117,13 +119,14 @@ internal sealed partial class ModulePostBroker(
                 await RefreshDuplicatesAsync(connection, transaction, link.Id, now, cancellationToken);
 
             var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, cancellationToken, foundBy);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
 
         var unchanged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+        await DeliveryEventWriter.AppendFoundAsync(connection, transaction, unchanged, foundBy, runId, link.Id, now, postFilters, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
@@ -137,7 +140,11 @@ internal sealed partial class ModulePostBroker(
 
     private static bool IsWebUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
-    private static byte[] UrlKey(Capture capture) => MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(capture.Url)));
+    private static byte[] UrlKey(Capture capture) => UrlKey(capture.Url);
+
+    /// <summary>Returns the hash a link stores of its address: normalized, without its fragment.</summary>
+    internal static byte[] UrlKey(string url) => MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(url)));
+
     private static string Kind(PostEnvelope value) => value.Type?.ToString().ToLowerInvariant() ?? "unknown";
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));

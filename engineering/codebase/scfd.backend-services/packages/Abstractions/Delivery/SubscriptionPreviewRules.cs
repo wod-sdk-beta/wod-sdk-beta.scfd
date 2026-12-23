@@ -36,7 +36,7 @@ internal static class SubscriptionPreviewRules
 
         if (request?.Selector is null) return "A preview needs a selector.";
         if (request.Samples is < 0 or > MaxSamples) return $"Samples must be between 0 and {MaxSamples}.";
-        if (request.Schema is { Length: > 200 }) return "The schema identifier is too long.";
+        if (SubscriptionSchemas.Problem(request.Schema) is { } unknown) return unknown;
 
         since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 

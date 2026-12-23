@@ -17,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -339,6 +340,97 @@ public sealed class SelectorDeliveryTests
         same.Subscription.SelectorVersion.Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SetSelector_ShouldNotReadPostByPost()
+    {
+        await using var host = await PostHost.StartAsync();
+        var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        await StoredPostCloner.CloneAsync(host, seed.Post.Id, 399, subscription.Id);
+
+        using var trips = new RoundTripCounter();
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
+
+        (change.Considered, change.Unmatched).Should().Be((400, 400));
+        trips.Count.Should().BeInRange(1, 40, "400 posts are read and written in chunks of {0}", DeliveryEventWriter.BackfillChunkSize);
+        (await host.ScalarAsync<long>("SELECT count(DISTINCT item_id) FROM scfd.subscription_event WHERE subscription_id=@id AND type='post.unmatched'", ("id", subscription.Id))).Should().Be(400);
+    }
+
+    [Fact]
+    public async Task SetSelector_ShouldAccept_WhenHeldPostsExceedTheWindowLimit()
+    {
+        await using var host = await PostHost.StartAsync();
+        var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
+        var holder = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var newcomer = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "newcomer", BackfillModeType = BackfillModeType.None }));
+        await StoredPostCloner.CloneAsync(host, seed.Post.Id, SelectorRules.MaxWindowPosts, holder.Id);
+        var update = new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] }, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-1) };
+
+        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(holder.Id, update));
+
+        (change.Considered, change.NewMatches, change.Unmatched).Should().Be((SelectorRules.MaxWindowPosts + 1, 0, 0));
+        await ExpectUpdateFailureAsync(host, newcomer.Id, update, AppErrorType.Validation);
+        PostHost.Value(await host.Delivery.GetSubscriptionAsync(newcomer.Id)).SelectorVersion.Should().Be(1, "the limit still holds for posts the log does not hold");
+    }
+
+    [Fact]
+    public async Task SetSelector_ShouldJudgeBeforeItTakesThePostsLock()
+    {
+        await using var host = await PostHost.StartAsync();
+        var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        await StoredPostCloner.CloneAsync(host, seed.Post.Id, 1_999, subscription.Id);
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+
+        using var trips = new RoundTripCounter();
+        var change = Task.Run(() => host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] } }));
+        await PostsLock.WaitForWaiterAsync(host);
+        int before = trips.Count;
+        await transaction.CommitAsync();
+
+        PostHost.Value(await change).Considered.Should().Be(2_000);
+        before.Should().BeGreaterThan(10, "the ten chunks are read while captures may still write");
+        (trips.Count - before).Should().BeLessThan(10, "a post that did not change is not read again under the lock");
+    }
+
+    [Fact]
+    public async Task SetSelector_ShouldJudgeAgain_WhenAPostChangesWhileItWaits()
+    {
+        await using var host = await PostHost.StartAsync();
+        var kept = await SaveAsync(host, "kept", "A fashion week.", FashionTags);
+        var leaving = await SaveAsync(host, "leaving", "Another fashion week.", FashionTags);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+
+        // The writer revises one post after the change judged it and before the change may write.
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(transaction, CancellationToken.None);
+        var change = Task.Run(() => host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] } }));
+        await PostsLock.WaitForWaiterAsync(host);
+        await using (var revise = new NpgsqlCommand("""
+            UPDATE scfd.posts SET revision=revision+1,base=jsonb_set(base,'{tags}',(SELECT base->'tags' FROM scfd.posts WHERE id=@kept)
+                - 0 - 0 - 0 - 0 || jsonb_build_array(jsonb_build_object('tag','type:event','tierLevel','smallModel'),jsonb_build_object('tag','domain:sports','tierLevel','smallModel')))
+            WHERE id=@leaving
+            """, writer, transaction))
+        {
+            revise.Parameters.AddWithValue("kept", kept.Post.Id);
+            revise.Parameters.AddWithValue("leaving", leaving.Post.Id);
+            (await revise.ExecuteNonQueryAsync()).Should().Be(1);
+        }
+        await transaction.CommitAsync();
+
+        var changed = PostHost.Value(await change);
+
+        (changed.Considered, changed.Unmatched).Should().Be((2, 1));
+        var item = (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 3)).Data[^1];
+        (item.PostId, item.Type, item.Revision).Should().Be((leaving.Post.Id, DeliveryEventType.PostUnmatched, 2));
+        item.Match!.Clauses.Should().Equal("no-subject");
     }
 
     // Other refusals run in SelectorDeliveryConformance; taxonomy existence is the module's alone, so it stays here.

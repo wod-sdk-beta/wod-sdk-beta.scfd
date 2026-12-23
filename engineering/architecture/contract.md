@@ -268,6 +268,17 @@ the step contract. Every type references the BCL and the kernel only.
 - runs, posts and host queues read from the one shared pool; only an operator starts, cancels or pauses
 - subscription creation verifies the tenant; subscription reads and pulls require its owning tenant
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
+- a pipeline subscription receives the posts its own pipeline found, then its section and filter decide. A pipeline finds a
+  post when one of its capture, preview, follow-up, sweep, link or intake runs lists or reads one of the post's links;
+  checks, refreshes and metrics find nothing. Several pipelines may read one source, and each of them can find one post:
+  every subscription gets it once
+- the write by which a pipeline first finds a stored post appends `post.new` (reason `ingest`) for its subscribers that
+  never saw the post, the post unchanged or not; a later write of any kind reaches every subscription that holds the post
+  or whose pipeline found one of its links. A link moved by a merge or an unmerge takes its pipelines with it
+- a capture an operator imports without a run counts for every pipeline of its source while no pipeline has found the link
+- a backfill, an adoption and a selector's change window take live and suspect posts, each with its `status`: a suspect post
+  missed one check and may still be on offer. Gone, merged and purged posts are left out. A post that comes back
+  from suspect or gone reaches a matching subscription that never saw it as `post.new`
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
@@ -396,7 +407,8 @@ camelCase, enums as labels, nulls omitted (§ Wire):
   given.
 - The module also refuses a domain key absent from the active taxonomy, and a source ref that names no source, publisher
   or pipeline of the subscription's container.
-- A change window defaults to 30 days, reaches back at most 365 days and judges at most 10,000 posts.
+- A change window defaults to 30 days, reaches back at most 365 days and takes in at most 10,000 posts the subscription
+  does not hold. The posts it holds are always judged, however many there are.
 
 ### Evaluation
 
@@ -450,14 +462,15 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
 
 ### Deliverability
 
-`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged)` names the one event a write appends
+`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged, live)` names the one event a write appends
 to a selector subscription's log, or none. Content writes are `post.new`, `post.changed` and `post.extracted`; every
 other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `post.purged`, `post.relisted`).
 
 | Seen by the subscription | Verdict | Write type | Appends |
 |---|---|---|---|
 | no | match | `post.new` · `post.changed` · `post.extracted` | `post.new` |
-| no | any | lifecycle | nothing |
+| no | match | lifecycle, the post live after it | `post.new` |
+| no | match | lifecycle, the post suspect or gone after it | nothing |
 | no | noMatch · pending | any | nothing |
 | yes | match | any | the write's own type |
 | yes | any | lifecycle | the write's own type |
@@ -466,7 +479,8 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 | yes | pending | content | the write's type only when the post's state changed, else nothing |
 
 "Seen" and "newest content record" are read as `DeliveryEventWriter.AppendAsync` reads them (the lateral `previous` and
-`revision` subqueries over the subscription's log).
+`revision` subqueries over the subscription's log). A pipeline subscription's lifecycle writes follow the same first
+three rows, its section and filter in the verdict's place (`ChannelDeliveryRules.Choose`).
 
 ### Event additions
 
@@ -487,18 +501,22 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 
 ### Subscribing, changing and stopping
 
+- Every subscribe and preview takes the schema `wod.post.v1` or `wod.event.v1` (`SubscriptionSchemas`), spelled exactly so; any
+  other is a `Validation` failure. A subscription stored with another schema keeps reading as `wod.post.v1`.
 - `SubscribeAsync` with a `selector`: `name` required and free (`Conflict` when a non-archived subscription of the tenant
   holds it); `pipelineId` and `filterKey` refused; the selector is
   normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a publisher, a source or a section (a pipeline's scope), judged per link; an empty include
-  means the whole pool, exclude wins. Backfill `Live` or `Since` appends `post.new` (reason `backfill`) for each
-  match, under the pool lock.
+  means the whole pool, exclude wins. Backfill `Live` or `Since` appends `post.new` (reason `backfill`) for each live or
+  suspect match, under the pool lock.
 - `SetSelectorAsync`: only on a selector subscription, not archived. A selector equal to the stored one returns
   `Changed = false` and writes nothing. Otherwise the version rises, and one window re-judges on the same cursor: every
-  post the subscription has any event of, plus live posts changed since `windowSinceUtc` (default 30 days, at most 365, at
-  most 10,000 posts; a larger window is refused and nothing is written). A post held and no longer matching arrives as
-  `post.unmatched` (reason `resync`), an unmatched post that matches again as `post.changed` (`resync`), a live post not
-  held that now matches as `post.new` (`backfill`); a pending post is counted. Item ids carry `:s{version}`. Each version
-  and its counts are kept in `scfd.subscription_selectors`, with `updatedBy`.
+  post the subscription has any event of, plus live and suspect posts it does not hold changed since `windowSinceUtc`
+  (default 30 days, at most 365; more than 10,000 such posts are refused and nothing is written). A post held and no longer
+  matching arrives as `post.unmatched` (reason `resync`), an unmatched post that matches again as `post.changed`
+  (`resync`), a post not held that now matches as `post.new` (`backfill`); a pending post is counted. Item ids carry
+  `:s{version}`. Each version and its counts are kept in `scfd.subscription_selectors`, with `updatedBy`.
+- The window is judged before the pool lock is taken, and under the lock only the posts that changed meanwhile are judged
+  again, so captures wait for the write alone. Two changes at once run one after the other.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
 - After a subscribe or a change commits, the module calls each registered selector-change hook with the subscription and
@@ -506,7 +524,7 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 
 ### Preview
 
-`ISubscriptionPreviewBroker.PreviewAsync(request)` judges a selector, saved or not, over the pool's live posts that
+`ISubscriptionPreviewBroker.PreviewAsync(request)` judges a selector, saved or not, over the pool's live and suspect posts that
 changed since `sinceUtc` (default 30 days, at most 365; at most 5,000 posts, `isTruncated` past it) and writes nothing.
 Access is as for subscribing: an active tenant, else `NotFound`.
 
@@ -524,7 +542,8 @@ Access is as for subscribing: an active tenant, else `NotFound`.
 - Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted`, wanted for every
   post, united with the (subject type × domain include key) pairs of active selector subscriptions, (`SelectorRules.Pairs`; an empty
   `subjectTypes` means event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
-  invalidates the cached demand and, when extraction is on, backfills the changed window.
+  invalidates the cached demand and, when extraction is on, backfills the changed window: up to 1,000 posts, and past them
+  a warning with the count left and the `extract backfill` command that queues them.
 - `ISubscriptionOperationsBroker` (module; the `subscriptions` host verb calls it):
   - `DiffAsync`: current verdicts of a selector subscription against a registered filter over a window (default 7 days,
     at most 365, at most 10,000 posts); counts for both, each side only and pending, and the disagreeing posts with
@@ -532,9 +551,9 @@ Access is as for subscribing: an active tenant, else `NotFound`.
   - `ExplainAsync`: one post's current-revision verdict, clauses and merged context, and whether the subscription holds
     it (`none`, `held`, `unmatched`).
   - `AdoptAsync`: for a selector subscription of the same tenant, writes `post.unmatched` (`resync`) for
-    posts that other subscriptions delivered and the selector rejects, and `post.new` (`backfill`) for matches it never
-    held; a pending post is counted. Item ids carry `:s{version}`; `isDryRun` writes nothing and a second run writes
-    nothing.
+    live and suspect posts that other subscriptions delivered and the selector rejects, and `post.new` (`backfill`) for
+    matches it never held; a pending post is counted. Item ids carry `:s{version}`; `isDryRun` writes nothing and a second
+    run writes nothing. A selector that changes while the adoption judges is a `Conflict`: run it again.
 
 ### The `subscriptions` host verb
 
@@ -900,8 +919,8 @@ since changed raise nothing.
 - **Who gets it.** A channel subscription, a marketplace search's `marketplace-listing-v1` one included, that already holds
   the post (an earlier `post.new`, `post.changed` or `post.extracted` of it) and whose section and filter the post still passes.
   A failing or absent filter sends nothing, so an answer never raises `post.unmatched`. A selector subscription judges the
-  snapshot as any content write (§ Deliverability). A sibling search, or a subscription that never held the post, gets
-  nothing: an apartment's answer does not reach the houses search. A subscription with no filter receives `post.extracted`
+  snapshot as any content write (§ Deliverability). A subscription that never held the post gets nothing: an apartment's
+  answer does not reach the houses search, whose pipeline never found that ad. A subscription with no filter receives `post.extracted`
   like every other event type, as long as it already holds the post.
 - **`extras.listingAi`.** Seven keys, none about contacts: the prompt never saw a phone, the answer has no field for a name or
   contact, and a contact the model invents is removed with a flag.

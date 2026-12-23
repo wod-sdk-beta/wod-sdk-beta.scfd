@@ -164,17 +164,14 @@ internal sealed class SubscriptionOperationsBroker(
         if (from.Contains(request.IntoSubscriptionId)) return Invalid<SelectorAdoptModel>("A subscription cannot adopt its own posts.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-
-        await connection.LockPostsAsync(transaction, cancellationToken);
-        var into = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, request.IntoSubscriptionId, cancellationToken);
+        var into = await PostgresSubscriptionRepository.ReadRowAsync(connection, null, request.IntoSubscriptionId, cancellationToken);
 
         if (into is null) return Missing<SelectorAdoptModel>("Subscription not found.");
         if (into.Selector is not { } selector || into.Version is not { } version)
             return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
         if (into.Status != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
 
-        var sources = await PostgresSubscriptionRepository.ReadTenantsAsync(connection, transaction, from, cancellationToken);
+        var sources = await PostgresSubscriptionRepository.ReadTenantsAsync(connection, null, from, cancellationToken);
         foreach (var id in from)
         {
             if (!sources.TryGetValue(id, out var sourceTenantId)) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
@@ -182,41 +179,33 @@ internal sealed class SubscriptionOperationsBroker(
                 return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant.");
         }
 
+        // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
+        var judge = new SelectorJudge(connection, listingMaps, selector, into.Schema, into.Context);
+        var early = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, null, into.Id, from, cancellationToken);
+        await judge.JudgeAsync(null, early.Where(candidate => !candidate.WasSeen), cancellationToken);
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await connection.LockPostsAsync(transaction, cancellationToken);
+
+        if (await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, into.Id, cancellationToken) is not { Status: "active" } current || current.Version != version)
+            return Conflict<SelectorAdoptModel>("The subscription changed while its posts were judged; adopt again.");
+
         var candidates = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, transaction, into.Id, from, cancellationToken);
-
-        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
+        await judge.JudgeAsync(transaction, candidates.Where(candidate => !candidate.WasSeen), cancellationToken);
         var now = Now();
-        string suffix = $":s{version}";
-        int considered = 0, alreadyHeld = 0, unmatched = 0, added = 0, pending = 0;
-        foreach (var (postId, isHeld) in candidates)
+        int considered = 0, alreadyHeld = 0, pending = 0;
+        var outcomes = new List<SelectorOutcome>();
+        foreach (var candidate in candidates)
         {
-            if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post) continue;
-
             considered++;
-
-            if (isHeld)
-            {
-                alreadyHeld++;
-                continue;
-            }
-
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, into.Schema, into.Context);
-
-            if (evaluation.VerdictType == SelectorVerdictType.Pending)
-            {
-                pending++;
-                continue;
-            }
-
-            var (type, reason) = evaluation.VerdictType == SelectorVerdictType.NoMatch ? (DeliveryEventType.PostUnmatched, "resync") : (DeliveryEventType.PostNew, "backfill");
-
-            if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, into.Id, post, type, null, null, reason, now, cancellationToken,
-                    PostgresSelectorRepository.Matched(version, evaluation), suffix) == 0) continue;
-
-            if (type == DeliveryEventType.PostNew) added++;
-            else unmatched++;
+            if (candidate.WasSeen) alreadyHeld++;
+            else if (judge.Find(candidate.PostId) is not { } verdict || verdict == SelectorVerdictType.Pending) pending++;
+            else outcomes.Add(verdict == SelectorVerdictType.Match ? new(candidate.PostId, DeliveryEventType.PostNew, "backfill")
+                : new(candidate.PostId, DeliveryEventType.PostUnmatched, "resync"));
         }
+        var written = await judge.AppendRangeAsync(transaction, into.Id, version, outcomes, now, cancellationToken);
+        var (added, unmatched) = (written.GetValueOrDefault(DeliveryEventType.PostNew), written.GetValueOrDefault(DeliveryEventType.PostUnmatched));
 
         if (request.IsDryRun) await transaction.RollbackAsync(cancellationToken);
         else await transaction.CommitAsync(cancellationToken);

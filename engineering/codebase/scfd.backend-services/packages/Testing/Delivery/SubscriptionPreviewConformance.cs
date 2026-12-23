@@ -111,6 +111,7 @@ public abstract class SubscriptionPreviewConformance
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 51 })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = -1 })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Preview.PreviewAsync(Request(context, Fashion) with { Schema = "wod.event.V1" })).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = [(SubjectType)99] }))).Type.Should().Be(AppErrorType.Validation);
         Error(await Preview.PreviewAsync(Request(context, Fashion with
         {

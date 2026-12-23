@@ -416,6 +416,66 @@ public abstract class SelectorDeliveryConformance
         again.Name.Should().Be(SubscriptionName, "an archived subscription frees its name");
     }
 
+    /// <summary>A post that may be gone is still backfilled, with its status, and its return is delivered.</summary>
+    [Fact]
+    public async Task Backfill_ShouldIncludeASuspectPost()
+    {
+        var context = await ContextAsync();
+        var saved = await SaveAsync(context, "suspect", FashionTags);
+        await ObserveAsync(context, "suspect", LinkSignalType.StrongNegative, "direct_404", PostStatus.Suspect);
+
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        await ObserveAsync(context, "suspect", LinkSignalType.Present, "seen_again", PostStatus.Live);
+
+        var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
+
+        page.Data.Select(item => (item.PostId, item.Type, item.Reason)).Should()
+            .Equal((saved.Post.Id, DeliveryEventType.PostNew, "backfill"), (saved.Post.Id, DeliveryEventType.LinkState, "ingest"));
+        page.Data.Select(item => item.Data!.Value.GetProperty("status").GetString()).Should().Equal("suspect", "live");
+    }
+
+    /// <summary>A selector change also reaches a post that may be gone, but not one that is.</summary>
+    [Fact]
+    public async Task SetSelector_ShouldIncludeASuspectPost_AndLeaveAGoneOne()
+    {
+        var context = await ContextAsync();
+        var suspect = await SaveAsync(context, "suspect", SportsTags);
+        await SaveAsync(context, "gone", SportsTags);
+        await ObserveAsync(context, "suspect", LinkSignalType.StrongNegative, "direct_404", PostStatus.Suspect);
+        await ObserveAsync(context, "gone", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+
+        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).NewMatches.Should().Be(1);
+
+        (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(suspect.Post.Id);
+    }
+
+    /// <summary>A post that was gone at subscribe time arrives as <c>post.new</c> when it comes back.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldSendPostNew_WhenAMatchingPostTheLogNeverHeldComesBack()
+    {
+        var context = await ContextAsync();
+        var saved = await SaveAsync(context, "returning", FashionTags);
+        await SaveAsync(context, "other", SportsTags);
+        foreach (string key in new[] { "returning", "other" })
+            await ObserveAsync(context, key, LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+
+        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a gone post is not backfilled");
+
+        foreach (string key in new[] { "other", "returning" })
+            await ObserveAsync(context, key, LinkSignalType.Present, "seen_again", PostStatus.Live);
+
+        var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
+
+        (item.PostId, item.Type, item.Reason).Should().Be((saved.Post.Id, DeliveryEventType.PostNew, "ingest"));
+        item.Match!.Clauses.Should().Equal("type:event", "domain:style-fashion");
+        item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
+    }
+
+    private async Task ObserveAsync(Context context, string key, LinkSignalType signal, string reason, PostStatus expected) =>
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).Status.Should().Be(expected);
+
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
@@ -427,7 +487,7 @@ public abstract class SelectorDeliveryConformance
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source.Id,
-            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
+            Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         }));
 
         ownContentSources.Add(source.Id);

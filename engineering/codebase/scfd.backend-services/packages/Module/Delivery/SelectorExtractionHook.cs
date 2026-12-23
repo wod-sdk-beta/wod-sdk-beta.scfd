@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -9,6 +10,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class SelectorExtractionHook(
     IServiceProvider services,
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ILogger<SelectorExtractionHook> logger) : ISelectorUpdateHook
 {
     private const int BackfillLimit = 1000;
@@ -23,9 +25,21 @@ internal sealed class SelectorExtractionHook(
             return;
 
         var result = await broker.BackfillAsync(new PostExtractionBackfillRequest { SinceUtc = windowSinceUtc, Limit = BackfillLimit }, cancellationToken);
-        if (result is Result<int>.Success { Value: var queued })
-            logger.LogInformation("Selector subscription {SubscriptionId} queued {Count} extractions", subscriptionId, queued);
-        else
+        if (result is not Result<int>.Success { Value: var queued })
+        {
             logger.LogDebug("Selector subscription {SubscriptionId} queued no extractions: {Reason}", subscriptionId, ((Result<int>.Failure)result).Error.Message);
+            return;
+        }
+
+        logger.LogInformation("Selector subscription {SubscriptionId} queued {Count} extractions", subscriptionId, queued);
+
+        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(cancellationToken);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var (matching, left) = await PostgresSelectorRepository.CountExtractionsAsync(connection, wanted, windowSinceUtc, cancellationToken);
+        // The verb takes the newest posts first and counts the queued ones again, so its limit covers them too.
+        if (left > 0)
+            logger.LogWarning("Selector subscription {SubscriptionId} left {Left} matching posts without an extraction; queue them with "
+                + "extract backfill{Since} --limit {Limit}", subscriptionId, left,
+                windowSinceUtc is { } since ? $" --since {since.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}" : string.Empty, matching);
     }
 }

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -32,6 +33,14 @@ public abstract class PostDeliveryBrokerConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
+    /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
+    /// <param name="contentSourceId">The pipeline's source.</param>
+    /// <param name="pipelineId">The pipeline.</param>
+    /// <param name="type">What the run did.</param>
+    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+    /// <summary>Stores a tag answer for a post, as the tag pass does.</summary>
+    /// <param name="postId">The post.</param>
+    protected abstract Task AnswerTagsAsync(Guid postId);
 
     /// <summary>A repeated capture neither increments the post nor appends another delivery.</summary>
     [Fact]
@@ -218,6 +227,211 @@ public abstract class PostDeliveryBrokerConformance
             .Type.Should().Be(AppErrorType.Validation);
     }
 
+    /// <summary>A write to a post of one pipeline reaches no other pipeline of the source.</summary>
+    /// <param name="write">What happens to the post that only the first pipeline found.</param>
+    [Theory]
+    [InlineData("the sibling's check run finds it gone")]
+    [InlineData("the sibling's refresh run reads a new revision")]
+    [InlineData("a tag answer")]
+    [InlineData("an observation without a run")]
+    [InlineData("a capture without a run")]
+    [InlineData("a live backfill")]
+    public async Task SiblingPipelines_ShouldReceiveOnlyTheirOwnPosts(string write)
+    {
+        var siblings = await SiblingsAsync();
+        var capture = Capture("own");
+        var saved = await FindAsync(siblings, siblings.First, capture, "Own");
+        var gone = new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 };
+        var second = siblings.SecondSubscription;
+
+        switch (write)
+        {
+            case "the sibling's check run finds it gone":
+                Value(await Posts.ObserveLinkAsync(siblings.ContentSource, gone, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Check))).Status.Should().Be(PostStatus.Gone);
+                break;
+            case "the sibling's refresh run reads a new revision":
+                Value(await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Refresh), Later(capture, "Changed"), Envelope("Changed"))).IsUpdated.Should().BeTrue();
+                break;
+            case "a tag answer": await AnswerTagsAsync(saved.Post.Id); break;
+            case "an observation without a run": Value(await Posts.ObserveLinkAsync(siblings.ContentSource, gone)).Status.Should().Be(PostStatus.Gone); break;
+            case "a capture without a run": Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed"))).IsUpdated.Should().BeTrue(); break;
+            default: second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live); break;
+        }
+        var mark = await FindAsync(siblings, siblings.Second, Capture("mark"), "Mark");
+
+        var page = await PollAsync(second, page => page.Data.Count >= 1);
+
+        page.Data.Should().ContainSingle("the second pipeline found only the mark, saved after {0}", write).Which.PostId.Should().Be(mark.Post.Id);
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= (write == "a live backfill" ? 1 : 2))).Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
+    }
+
+    /// <summary>A pipeline whose own run finds a stored post receives it, once, though nothing changed.</summary>
+    [Fact]
+    public async Task SiblingPipelines_ShouldReceiveAStoredPostOnce_WhenTheirOwnRunFindsItUnchanged()
+    {
+        var siblings = await SiblingsAsync();
+        var capture = Capture("shared");
+        var saved = await FindAsync(siblings, siblings.First, capture, "Shared");
+
+        foreach (var second in new[] { 1, 2 })
+            (await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(second) }, "Shared")).IsUpdated.Should().BeFalse();
+        await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(-1) }, "Shared");
+        var late = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
+        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed")));
+
+        foreach (var (subscription, reason) in new[] { (siblings.FirstSubscription, "ingest"), (siblings.SecondSubscription, "ingest"), (late, "backfill") })
+        {
+            var page = await PollAsync(subscription, page => page.Data.Count >= 2);
+
+            page.Data.Select(item => (item.Type, item.Revision, item.Reason)).Should().Equal((DeliveryEventType.PostNew, 1, reason), (DeliveryEventType.PostChanged, 2, "ingest"));
+            page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
+        }
+    }
+
+    /// <summary>A pipeline whose run finds a stored post in a new revision receives it as <c>post.new</c>.</summary>
+    [Fact]
+    public async Task SiblingPipelines_ShouldReceivePostNew_WhenTheirOwnRunFindsAChangedPost()
+    {
+        var siblings = await SiblingsAsync();
+        var capture = Capture("changed");
+        await FindAsync(siblings, siblings.First, capture, "Original");
+        await FindAsync(siblings, siblings.Second, Later(capture, "Changed"), "Changed");
+
+        (await PollAsync(siblings.SecondSubscription, page => page.Data.Count >= 1)).Data.Select(item => (item.Type, item.Revision)).Should().Equal((DeliveryEventType.PostNew, 2));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 2)).Data.Select(item => (item.Type, item.Revision))
+            .Should().Equal((DeliveryEventType.PostNew, 1), (DeliveryEventType.PostChanged, 2));
+    }
+
+    /// <summary>A merge takes who found a post along with its links, and undoing it gives them back.</summary>
+    [Fact]
+    public async Task SiblingPipelines_ShouldFollowTheirLinks_WhenPostsMergeAndPart()
+    {
+        var siblings = await SiblingsAsync();
+        var first = await FindAsync(siblings, siblings.First, Capture("first"), "First");
+        var second = await FindAsync(siblings, siblings.Second, Capture("second"), "Second");
+
+        var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+        var merged = await PollAsync(siblings.SecondSubscription, page => page.Data.Count >= 3);
+
+        merged.Data.Select(item => (item.PostId, item.Type)).Should().Equal((second.Post.Id, DeliveryEventType.PostNew), (second.Post.Id, DeliveryEventType.PostMerged), (first.Post.Id, DeliveryEventType.PostChanged));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 2)).Data.Should().OnlyContain(item => item.PostId == first.Post.Id, "the first pipeline never found the merged post");
+
+        Value(await Posts.UnmergeAsync(merge.Id));
+        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(Capture("second"), "Second again"), Envelope("Second again")));
+
+        (await PollAsync(siblings.SecondSubscription, page => page.Data.Count >= 3, merged.Next)).Data[^1].PostId.Should().Be(second.Post.Id);
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 3)).Data.Should().OnlyContain(item => item.PostId == first.Post.Id);
+    }
+
+    /// <summary>A pipeline limited to a section receives nothing outside it.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldStayInsideTheSection_WhenThePipelineIsRestrictedToItsPath()
+    {
+        var siblings = await SiblingsAsync(isRestricted: true);
+        await FindAsync(siblings, siblings.First, Capture("outside"), "Outside");
+        string url = $"https://{siblings.Host}/first/inside";
+        var inside = await FindAsync(siblings, siblings.First, Capture("inside") with { Url = url, RequestUrl = url, FinalUrl = url }, "Inside");
+
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(inside.Post.Id);
+    }
+
+    /// <summary>A post that may be gone is still backfilled, with its status, and its return is delivered.</summary>
+    [Fact]
+    public async Task Subscribe_ShouldBackfillASuspectPost_WithItsStatus()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("suspect");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture))).Status.Should().Be(PostStatus.Suspect);
+
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+
+        var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
+
+        page.Data.Select(item => (item.PostId, item.Type)).Should().Equal((saved.Post.Id, DeliveryEventType.PostNew), (saved.Post.Id, DeliveryEventType.LinkState));
+        page.Data.Select(item => item.Data!.Value.GetProperty("status").GetString()).Should().Equal("suspect", "live");
+    }
+
+    /// <summary>A post that was gone at subscribe time arrives as <c>post.new</c> when it comes back.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldSendPostNew_WhenAPostNobodyDeliveredComesBack()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("returning");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Returning")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture) with { Reason = "direct_410", HttpStatus = 410 })).Status.Should().Be(PostStatus.Gone);
+
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+
+        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a gone post is not backfilled");
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+
+        var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
+
+        (item.PostId, item.Type, item.Reason).Should().Be((saved.Post.Id, DeliveryEventType.PostNew, "ingest"));
+        item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
+    }
+
+    /// <summary>A misspelled schema is refused; it would otherwise deliver the wrong payload.</summary>
+    [Fact]
+    public async Task Subscribe_ShouldRefuse_WhenTheSchemaIsUnknown()
+    {
+        var context = await ContextAsync();
+
+        foreach (string schema in new[] { "wod.event.V1", "wod.event.v2", "", "wod.listing.v1" })
+            Error(await Delivery.SubscribeAsync(Declaration(context) with { Schema = schema })).Type.Should().Be(AppErrorType.Validation, "'{0}' is no schema", schema);
+        foreach (string? schema in new[] { null, PostEnvelopeConstants.Schema, PostEnvelopeConstants.EventSchema })
+            Value(await Delivery.SubscribeAsync(Declaration(context) with { Schema = schema })).Schema.Should().Be(schema);
+    }
+
+    /// <summary>The event form carries the post's status and names the capture behind the revision.</summary>
+    [Fact]
+    public async Task Pull_ShouldRenderStatusAndCapture_WhenTheSchemaIsTheEvent()
+    {
+        var context = await ContextAsync();
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context) with { Schema = PostEnvelopeConstants.EventSchema }));
+        var capture = Capture("event");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Event") with
+        {
+            Extras = new Dictionary<string, JsonElement> { ["event"] = JsonSerializer.SerializeToElement(new { schema = PostEnvelopeConstants.EventSchema, title = "Event" }) },
+        }));
+
+        var data = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject.Data!.Value;
+
+        data.EnumerateObject().Select(property => property.Name).Should().BeEquivalentTo("schema", "title", "postId", "revision", "status", "links", "fieldSources", "capture");
+        data.GetProperty("status").GetString().Should().Be("live");
+        data.GetProperty("capture").GetProperty("captureId").GetGuid().Should().Be(saved.CaptureId!.Value);
+        data.GetProperty("capture").GetProperty("url").GetString().Should().Be(capture.Url);
+    }
+
+    /// <summary>Declares one source read by two pipelines, with a subscription of its own on each.</summary>
+    private async Task<Siblings> SiblingsAsync(bool isRestricted = false)
+    {
+        var context = await ContextAsync();
+        string host = Value(await Registry.GetContentSourceAsync(context.ContentSource)).Url.Host;
+        var pipelines = new List<Guid>();
+        foreach (string name in new[] { "first", "second" })
+            pipelines.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            {
+                ContentSourceId = context.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{host}/{name}", IsRestrictedToPath = isRestricted },
+            })).Id);
+        var siblings = new Siblings(context.Tenant, context.ContentSource, host, pipelines[0], pipelines[1], Guid.Empty, Guid.Empty);
+
+        return siblings with
+        {
+            FirstSubscription = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None),
+            SecondSubscription = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.None),
+        };
+    }
+
+    private async Task<Guid> SubscribeAsync(Siblings siblings, Guid pipeline, BackfillModeType backfill) =>
+        Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill })).Id;
+
+    /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
+    private async Task<CaptureSaveResult> FindAsync(Siblings siblings, Guid pipeline, Capture capture, string title) =>
+        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title)));
+
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
@@ -255,6 +469,9 @@ public abstract class PostDeliveryBrokerConformance
         ExternalKey = key, Url = $"https://fixture.example/{run}/{key}", RequestUrl = $"https://fixture.example/{run}/{key}", FinalUrl = $"https://fixture.example/{run}/{key}",
         CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
+    private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
+    private static LinkObservation Missing(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
+    private static LinkObservation SeenAgain(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 };
     private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Type = PostType.Event,
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
     private static SubscriptionDeclaration Declaration(Context context) => new()
@@ -265,4 +482,5 @@ public abstract class PostDeliveryBrokerConformance
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
     private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline);
+    private sealed record Siblings(Guid Tenant, Guid ContentSource, string Host, Guid First, Guid Second, Guid FirstSubscription, Guid SecondSubscription);
 }

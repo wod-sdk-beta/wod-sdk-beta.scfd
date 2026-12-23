@@ -141,6 +141,22 @@ public sealed class FakeDeliveryFilterTests
         payload.GetProperty("contentLinks")[0].GetProperty("rel").GetString().Should().Be("registration");
     }
 
+    [Fact]
+    public async Task Capture_ShouldNotDeliverANewTag_WhenTheFilterIgnoresTagOnlyUpdates()
+    {
+        var host = await CreateAsync(new TitleFilter { ShouldIgnoreTagOnlyUpdate = true });
+        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
+        var capture = Capture(host, "fashion", "Fashion market");
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
+        var tagged = Envelope("Fashion market") with { Tags = [new PostTag { Tag = "type:event", TierLevel = ExtractionTierLevel.SmallModel }] };
+
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "tagged" }, tagged)).Post.Revision.Should().Be(2);
+        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "retitled" }, tagged with { Title = "Fashion market, new dates" }));
+
+        Value(await host.Delivery.PullAsync(subscription.Id)).Data.Select(item => (item.Type, item.Revision))
+            .Should().Equal((DeliveryEventType.PostNew, 1), (DeliveryEventType.PostChanged, 3));
+    }
+
     private static async Task<Context> CreateAsync(params IDeliveryPostFilter[] filters)
     {
         var clock = new Clock();
@@ -188,6 +204,7 @@ public sealed class FakeDeliveryFilterTests
     private sealed class TitleFilter : IDeliveryPostFilter
     {
         public string Key => FilterKey;
+        public bool ShouldIgnoreTagOnlyUpdate { get; init; }
         public bool IsMatch(PostEnvelope envelope) => envelope.Title?.Contains("fashion", StringComparison.OrdinalIgnoreCase) is true;
     }
     private sealed class ThrowingFilter : IDeliveryPostFilter

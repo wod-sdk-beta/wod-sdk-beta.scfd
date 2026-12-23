@@ -98,12 +98,13 @@ public static class SubscriptionSelectorMatcher
     /// <param name="wasSeen">Whether the subscription already holds an event of the post.</param>
     /// <param name="isUnmatched">Whether the post's newest content event in the log is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the one its last event carried.</param>
-    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdictType verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated)
+    /// <param name="isLive">Whether the post is live after the write; one that comes back is new to who never saw it.</param>
+    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdictType verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, bool isLive)
     {
         bool content = type is DeliveryEventType.PostNew or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted;
 
         if (!wasSeen)
-            return content && verdict == SelectorVerdictType.Match ? DeliveryEventType.PostNew : null;
+            return (content || isLive) && verdict == SelectorVerdictType.Match ? DeliveryEventType.PostNew : null;
         if (!content || verdict == SelectorVerdictType.Match)
             return type;
         if (isUnmatched)

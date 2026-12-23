@@ -42,7 +42,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         List<PostModel> window;
 
         lock (posts.Gate)
-            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status == PostStatus.Live && post.LastUpdatedAtUtc >= since)
+            window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status != PostStatus.Gone && post.LastUpdatedAtUtc >= since)
                 .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(SubscriptionPreviewRules.MaxPosts + 1)];
 
         bool truncated = window.Count > SubscriptionPreviewRules.MaxPosts;

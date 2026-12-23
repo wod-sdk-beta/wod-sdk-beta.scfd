@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -37,10 +36,6 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
 
     /// <summary>Tells whether the filter withholds the <c>post.changed</c> of a tags-only revision.</summary>
     internal bool ShouldIgnoreTagOnlyUpdate(string? key) => key is not null && byKey.TryGetValue(key, out var filter) && filter.ShouldIgnoreTagOnlyUpdate;
-
-    internal static bool IsLifecycle(DeliveryEventType type) => type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged
-        or DeliveryEventType.PostUnmerged or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted
-        or DeliveryEventType.PostUnmatched;
 
     private void LogFailure(string key, Exception exception)
     {

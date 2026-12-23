@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -20,6 +21,7 @@ internal sealed class WorkCompletion(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IPostBroker posts,
     IOptions<ScfdEngineOptions> options,
+    LinkSightingWriter sightings,
     TimeProvider clock)
 {
     private const int MaxRateLimitResumesPerItem = 3;
@@ -125,8 +127,11 @@ internal sealed class WorkCompletion(
         int discovered = 0;
         int savedResults = 0;
         if (claim.Frozen.Type == WorkType.PostFollowUpCapture && limit is null)
+        {
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
+            await sightings.RecordDetailAsync(connection, transaction, claim.Item, now, ct);
+        }
 
         if (claim.Frozen.Type == WorkType.PostContentProcessing)
         {
@@ -181,6 +186,9 @@ internal sealed class WorkCompletion(
                     "UPDATE scfd.runs SET completion_reason_type=coalesce(completion_reason_type,@reason),is_enumeration_complete=false WHERE id=@id",
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
         }
+
+        if (result.OutcomeType == FetchOutcomeType.Ok)
+            await sightings.RecordListedAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct);
 
         if (resumableCapture)
             now = clock.GetUtcNow();

@@ -6,6 +6,8 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
@@ -227,6 +229,60 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
+    public async Task SelectorUpdate_ShouldReportTheRest_WhenMoreThanTheLimitMatch()
+    {
+        var warnings = new WarningRecorder();
+        await using var host = await StartExtractingAsync(services => services.AddSingleton<ILoggerProvider>(warnings));
+        var saved = await host.SaveAsync("fw", Title, Text);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        var tenant = await TenantAsync(host, "tenant-a");
+        PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(tenant, "within-the-limit")));
+
+        warnings.Messages.Should().BeEmpty("one post matches and it is queued");
+
+        await CloneTaggedAsync(host, saved.Post.Id, 1_299);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(tenant, "past-the-limit")));
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(1_000, "the limit stays");
+        warnings.Messages.Should().ContainSingle().Which.Should().Be(
+            $"Selector subscription {subscription.Id} left 300 matching posts without an extraction; queue them with extract backfill --limit 1300");
+
+        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] }, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-1) }));
+
+        warnings.Messages.Should().HaveCount(2).And.Subject.Last().Should().EndWith("extract backfill --since 2026-11-18T09:00:00Z --limit 1300");
+    }
+
+    private static SubscriptionDeclaration Wanting(TenantSpace tenant, string name) => new()
+    {
+        TenantId = tenant.TenantId, Name = name, Selector = Fashion, BackfillModeType = BackfillModeType.Live,
+    };
+
+    /// <summary>Copies a tagged post with its link and its answer.</summary>
+    private static async Task CloneTaggedAsync(TagsHost host, Guid postId, int count)
+    {
+        async Task<string> ColumnsAsync(string table, params string[] except) => await host.ScalarAsync<string>("""
+            SELECT string_agg(quote_ident(column_name),',' ORDER BY ordinal_position) FROM information_schema.columns
+            WHERE table_schema='scfd' AND table_name=@table AND is_generated='NEVER' AND is_identity='NO' AND column_name<>ALL(@except)
+            """, ("table", table), ("except", except));
+        static string Of(string alias, string columns) => string.Join(",", columns.Split(',').Select(column => $"{alias}.{column}"));
+        string posts = await ColumnsAsync("posts", "id", "field_prov");
+        string links = await ColumnsAsync("post_links", "id", "post_id", "external_key", "url", "url_key");
+        string tags = await ColumnsAsync("post_tags", "post_id");
+        (await host.ScalarAsync<long>($"""
+            WITH clone AS MATERIALIZED (SELECT gen_random_uuid() AS id,gen_random_uuid() AS link FROM generate_series(1,{count})),
+            p AS (INSERT INTO scfd.posts(id,field_prov,{posts})
+                SELECT clone.id,replace(p.field_prov::text,l.id::text,clone.link::text)::jsonb,{Of("p", posts)}
+                FROM clone CROSS JOIN scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id WHERE p.id=@post RETURNING id),
+            l AS (INSERT INTO scfd.post_links(id,post_id,external_key,url,url_key,{links})
+                SELECT clone.link,clone.id,md5(clone.id::text),'https://mstar.uz/' || clone.id,decode(md5(clone.id::text),'hex'),{Of("l", links)}
+                FROM clone CROSS JOIN scfd.post_links l WHERE l.post_id=@post RETURNING 1),
+            t AS (INSERT INTO scfd.post_tags(post_id,{tags}) SELECT clone.id,{Of("t", tags)} FROM clone CROSS JOIN scfd.post_tags t WHERE t.post_id=@post RETURNING 1)
+            SELECT (SELECT count(*) FROM p)+(SELECT count(*) FROM l)+(SELECT count(*) FROM t)
+            """, ("post", postId))).Should().Be(3L * count);
+    }
+
+    [Fact]
     public async Task RemovingASelector_ShouldDropItsDemand_OnlyOnceNoSelectorWantsThePair()
     {
         await using var host = await StartExtractingAsync();
@@ -361,10 +417,13 @@ public sealed class SelectorDemandTests
     private sealed record TenantSpace(Guid TenantId, Guid ContentSource, string Domain);
 
     /// <summary>Starts the tagging host with the extraction pass and the selector's demand.</summary>
-    private static async Task<TagsHost> StartExtractingAsync(params PostExtractionWant[] wanted)
+    private static Task<TagsHost> StartExtractingAsync(params PostExtractionWant[] wanted) => StartExtractingAsync(static _ => { }, wanted);
+
+    private static async Task<TagsHost> StartExtractingAsync(Action<IServiceCollection> configure, params PostExtractionWant[] wanted)
     {
         var host = await TagsHost.StartAsync(configure: services =>
         {
+            configure(services);
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted]);
             services.AddScfdSelectorDemand();
         });
@@ -380,6 +439,22 @@ public sealed class SelectorDemandTests
         }
 
         return host;
+    }
+
+    /// <summary>Records what the extraction hook warns about.</summary>
+    private sealed class WarningRecorder : ILoggerProvider, ILogger
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> messages = new();
+
+        internal IReadOnlyList<string> Messages => [.. messages];
+        public ILogger CreateLogger(string categoryName) => categoryName == typeof(SelectorExtractionHook).FullName ? this : NullLogger.Instance;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) messages.Enqueue(formatter(state, exception));
+        }
+        public void Dispose() { }
     }
 
     private static IPostExtractionBroker Extraction(TagsHost host) => host.Scoped.GetRequiredService<IPostExtractionBroker>();

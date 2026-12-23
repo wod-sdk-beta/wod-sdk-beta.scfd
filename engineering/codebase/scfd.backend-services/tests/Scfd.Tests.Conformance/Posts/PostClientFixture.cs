@@ -27,6 +27,9 @@ public sealed class PostClientFixture : IAsyncLifetime
     public IContentSourceDeclarer Declarer => host is { } inProcess
         ? new HostSourceDeclarer(inProcess.Services)
         : throw new ImageRunSkipException();
+
+    /// <summary>Gets the in-process host's services, for a step no route offers; a running host has none.</summary>
+    public IServiceProvider HostServices => host?.Services ?? throw new ImageRunSkipException();
     async Task IAsyncLifetime.InitializeAsync()
     {
         var services = new ServiceCollection().AddLogging();

@@ -1,6 +1,8 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 
@@ -23,11 +25,12 @@ internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSe
 /// <param name="Sections">The referenced pipelines, by pipeline id.</param>
 internal sealed record SelectorScope(IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections);
 
-/// <summary>Represents a post a selector change re-judges, with what the subscription's log holds about it.</summary>
+/// <summary>Represents a stored post a selector is asked about, with what the subscription's log holds of it.</summary>
 /// <param name="PostId">The post.</param>
+/// <param name="Revision">The post's current revision.</param>
 /// <param name="WasSeen">Whether the log holds any event of the post.</param>
 /// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
-internal sealed record SelectorCandidate(Guid PostId, bool WasSeen, bool IsUnmatched);
+internal sealed record SelectorCandidate(Guid PostId, int Revision, bool WasSeen, bool IsUnmatched);
 
 /// <summary>Represents the stored selector verdict.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
@@ -66,26 +69,37 @@ internal static class PostgresSelectorRepository
         return selectors;
     }
 
-    /// <summary>Reads the posts a change window re-judges, up to <paramref name="limit"/>.</summary>
+    /// <summary>Reads the posts a selector change re-judges: every held one, and the window's others.</summary>
+    /// <param name="connection">The connection the read runs on.</param>
+    /// <param name="transaction">The transaction the read joins, or null.</param>
+    /// <param name="subscriptionId">The subscription whose log says what is held.</param>
+    /// <param name="since">The earliest last change of a post the log does not hold.</param>
+    /// <param name="limit">The most posts to read that the log does not hold.</param>
+    /// <param name="ct">Cancels the read.</param>
     internal static async Task<IReadOnlyList<SelectorCandidate>> ReadWindowAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
     {
         var candidates = new List<SelectorCandidate>();
-        await using var command = connection.Command(transaction, """
-            SELECT p.id,previous.id IS NOT NULL,COALESCE(revision.type='post.unmatched',false)
-            FROM scfd.posts p
-            LEFT JOIN LATERAL (SELECT e.id FROM scfd.subscription_event e
-                WHERE e.subscription_id=@subscription AND e.post_id=p.id ORDER BY e.id DESC LIMIT 1) previous ON true
-            LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
-                WHERE e.subscription_id=@subscription AND e.post_id=p.id AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
-                ORDER BY e.id DESC LIMIT 1) revision ON true
+        await using var command = connection.Command(transaction, $"""
+            WITH held AS MATERIALIZED (
+                SELECT e.post_id,max(e.id) FILTER (WHERE e.type='post.unmatched') AS unmatched,
+                    max(e.id) FILTER (WHERE e.type IN ('post.new','post.changed','post.extracted')) AS matched
+                FROM scfd.subscription_event e WHERE e.subscription_id=@subscription AND e.post_id IS NOT NULL GROUP BY e.post_id
+            ), others AS (
+                SELECT p.id FROM scfd.posts p
+                WHERE {PostgresSubscriptionRepository.Deliverable} AND p.last_updated_at>=@since
+                  AND NOT EXISTS(SELECT 1 FROM held h WHERE h.post_id=p.id)
+                LIMIT @limit
+            ), wanted AS (
+                SELECT post_id AS id,true AS was_seen,unmatched IS NOT NULL AND (matched IS NULL OR unmatched>matched) AS is_unmatched FROM held
+                UNION ALL SELECT id,false,false FROM others)
+            SELECT p.id,p.revision,wanted.was_seen,wanted.is_unmatched FROM wanted JOIN scfd.posts p ON p.id=wanted.id
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND (previous.id IS NOT NULL OR (p.status='live' AND p.last_updated_at>=@since))
-            ORDER BY p.first_seen_at,p.id LIMIT @limit
+            ORDER BY p.first_seen_at,p.id
             """, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            candidates.Add(new SelectorCandidate(reader.GetGuid(0), reader.GetBoolean(1), reader.GetBoolean(2)));
+            candidates.Add(new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3)));
 
         return candidates;
     }
@@ -181,6 +195,30 @@ internal static class PostgresSelectorRepository
 
     private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
+
+    /// <summary>Counts the posts an extraction backfill would take without a limit, and those not queued yet.</summary>
+    /// <remarks>The conditions are <see cref="PostgresPostExtractionRepository.BackfillAsync"/>'s own.</remarks>
+    internal static async Task<(long Matching, long Left)> CountExtractionsAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
+        DateTimeOffset? since, CancellationToken ct)
+    {
+        await using var command = connection.Command(null, $"""
+            WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(subject_type,domain))
+            SELECT count(*),count(*) FILTER (WHERE NOT EXISTS(SELECT 1 FROM scfd.post_work q WHERE q.post_id=p.id
+                AND q.kind='extract-' || t.subject_type AND q.content_hash=t.content_hash))
+            FROM scfd.posts p JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={PostTagsContent.SqlHash("p.base")} AND t.status='done'
+            WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
+              AND {PostgresPostTagsRepository.AutoSql}
+              AND EXISTS(SELECT 1 FROM wanted w,jsonb_array_elements(t.domains) d WHERE w.subject_type=t.subject_type
+                  AND (d->>'node'=w.domain OR left(d->>'node',length(w.domain)+1)=w.domain || '/'))
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=t.content_hash
+                  AND e.use_case='extract-' || t.subject_type AND e.status='done')
+            """, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
+            ("since", since?.ToUniversalTime()));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+
+        return (reader.GetInt64(0), reader.GetInt64(1));
+    }
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
     internal static async Task<long> CountWindowPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset since,

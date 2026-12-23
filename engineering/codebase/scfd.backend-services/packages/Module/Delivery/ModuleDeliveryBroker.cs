@@ -65,8 +65,9 @@ internal sealed class ModuleDeliveryBroker(
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var read = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
-                var events = read.Where(post => postFilters.IsMatch(declaration.FilterKey, post.Base)).Select(post => new DeliveryBackfillEvent(post)).ToArray();
-                await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
+                var events = read.Where(post => postFilters.IsMatch(declaration.FilterKey, post.Base))
+                    .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", null, null)).ToArray();
+                await DeliveryEventWriter.AppendRangeAsync(connection, transaction, id, events, now, cancellationToken);
             }
         }
 
@@ -140,69 +141,68 @@ internal sealed class ModuleDeliveryBroker(
         if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var known = await ReadUpdatableAsync(connection, null, subscriptionId, cancellationToken);
 
-        await connection.LockPostsAsync(transaction, cancellationToken);
-
-        if (await PostgresSubscriptionRepository.ReadSelectorStateAsync(connection, transaction, subscriptionId, cancellationToken)
-            is not { } stored)
-            return Missing<SelectorUpdateModel>("Subscription not found.");
-
-        var (kind, state, schema, context, storedVersion) = stored;
-
-        if (kind != "selector" || storedVersion is not { } version) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
-        if (state == "archived") return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
+        if (known is not Result<SubscriptionSelectorState>.Success { Value: var (_, _, schema, context, _) }) return Refused(known);
 
         var selector = SelectorRules.Normalize(update.Selector);
 
-        if (await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem)
+        if (await PostgresSelectorRepository.ValidateAsync(connection, null, selector, cancellationToken) is { } problem)
             return Invalid<SelectorUpdateModel>(problem);
 
-        var now = Now();
-        var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
+        var asked = Now();
+        var window = update.WindowSinceUtc?.ToUniversalTime() ?? asked.AddDays(-SelectorRules.DefaultWindowDays);
 
-        if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
-        if (window < now.AddDays(-SelectorRules.MaxWindowDays))
+        if (window > asked) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
+        if (window < asked.AddDays(-SelectorRules.MaxWindowDays))
             return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
 
         var json = StoreJson.Write(selector);
+        var judge = new SelectorJudge(connection, listingMaps, selector, schema, context);
 
+        // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
+        if (!await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, null, subscriptionId, json, cancellationToken))
+        {
+            var early = await PostgresSelectorRepository.ReadWindowAsync(connection, null, subscriptionId, window, SelectorRules.MaxWindowPosts + 1, cancellationToken);
+
+            if (WindowProblem(early) is { } tooMany) return Invalid<SelectorUpdateModel>(tooMany);
+
+            await judge.JudgeAsync(null, early, cancellationToken);
+        }
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await connection.LockPostsAsync(transaction, cancellationToken);
+        var locked = await ReadUpdatableAsync(connection, transaction, subscriptionId, cancellationToken);
+
+        if (locked is not Result<SubscriptionSelectorState>.Success { Value: { SelectorVersion: { } version } }) return Refused(locked);
         if (await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, transaction, subscriptionId, json, cancellationToken))
             return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!, IsUpdated = false });
 
         var candidates = await PostgresSelectorRepository.ReadWindowAsync(connection, transaction, subscriptionId, window,
             SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
-        if (candidates.Count > SelectorRules.MaxWindowPosts)
-            return Invalid<SelectorUpdateModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
+        if (WindowProblem(candidates) is { } grown) return Invalid<SelectorUpdateModel>(grown);
 
+        await judge.JudgeAsync(transaction, candidates, cancellationToken);
+        var now = Now();
         var next = version + 1;
         await PostgresSubscriptionRepository.UpdateSelectorAsync(connection, transaction, subscriptionId, json, next, cancellationToken);
-        var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-        string suffix = $":s{next}";
-        int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
+        int considered = 0, pending = 0;
+        var outcomes = new List<SelectorOutcome>();
         foreach (var candidate in candidates)
         {
-            if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, candidate.PostId, cancellationToken) is not { } post) continue;
+            if (judge.Find(candidate.PostId) is not { } verdict) continue;
 
             considered++;
-            var evaluation = SubscriptionSelectorMatcher.Evaluate(
-                selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, schema, context);
-
-            if (evaluation.VerdictType == SelectorVerdictType.Pending) { pending++; continue; }
-
-            var (type, reason) = !candidate.WasSeen ? (evaluation.VerdictType == SelectorVerdictType.Match ? DeliveryEventType.PostNew : (DeliveryEventType?)null, "backfill")
-                : !candidate.IsUnmatched ? (evaluation.VerdictType == SelectorVerdictType.NoMatch ? DeliveryEventType.PostUnmatched : (DeliveryEventType?)null, "resync")
-                : (evaluation.VerdictType == SelectorVerdictType.Match ? DeliveryEventType.PostChanged : (DeliveryEventType?)null, "resync");
-
-            if (type is not { } appended) continue;
-            if (await DeliveryEventWriter.AppendOneAsync(connection, transaction, subscriptionId, post, appended, null, null, reason, now, cancellationToken,
-                    PostgresSelectorRepository.Matched(next, evaluation), suffix) == 0) continue;
-
-            if (type == DeliveryEventType.PostNew) newMatches++;
-            else if (type == DeliveryEventType.PostUnmatched) unmatched++;
-            else rematched++;
+            if (verdict == SelectorVerdictType.Pending) pending++;
+            else if (!candidate.WasSeen && verdict == SelectorVerdictType.Match) outcomes.Add(new(candidate.PostId, DeliveryEventType.PostNew, "backfill"));
+            else if (candidate is { WasSeen: true, IsUnmatched: false } && verdict == SelectorVerdictType.NoMatch) outcomes.Add(new(candidate.PostId, DeliveryEventType.PostUnmatched, "resync"));
+            else if (candidate is { WasSeen: true, IsUnmatched: true } && verdict == SelectorVerdictType.Match) outcomes.Add(new(candidate.PostId, DeliveryEventType.PostChanged, "resync"));
         }
+        var written = await judge.AppendRangeAsync(transaction, subscriptionId, next, outcomes, now, cancellationToken);
+        var (newMatches, unmatched, rematched) = (written.GetValueOrDefault(DeliveryEventType.PostNew),
+            written.GetValueOrDefault(DeliveryEventType.PostUnmatched), written.GetValueOrDefault(DeliveryEventType.PostChanged));
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
@@ -241,7 +241,7 @@ internal sealed class ModuleDeliveryBroker(
         return Result<SubscriptionModel>.Ok(model);
     }
 
-    /// <summary>Subscribes a tenant to a selector over one container and backfills the live posts it matches.</summary>
+    /// <summary>Subscribes a tenant to a selector over one container and backfills the posts it matches.</summary>
     private async Task<Result<SubscriptionModel>> SubscribeSelectorAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken)
     {
         if (declaration.PipelineId is not null) return Invalid<SubscriptionModel>("A selector subscription follows no pipeline; its sources are in the selector.");
@@ -284,7 +284,7 @@ internal sealed class ModuleDeliveryBroker(
         if (declaration.BackfillModeType != BackfillModeType.None)
         {
             var scope = await PostgresSelectorRepository.ReadScopeAsync(connection, transaction, [selector], cancellationToken);
-            var posts = await PostgresSubscriptionRepository.ReadLivePostIdsAsync(connection, transaction, since, cancellationToken);
+            var posts = await PostgresSubscriptionRepository.ReadDeliverablePostIdsAsync(connection, transaction, since, cancellationToken);
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var events = new List<DeliveryBackfillEvent>();
@@ -295,9 +295,10 @@ internal sealed class ModuleDeliveryBroker(
                         selector, PostgresSelectorRepository.Facts(post, scope.ContentPublishers), scope.Sections, declaration.Schema, declaration.Context);
                     if (evaluation.VerdictType == SelectorVerdictType.Pending) pending++;
                     else if (evaluation.VerdictType == SelectorVerdictType.Match)
-                        events.Add(new DeliveryBackfillEvent(post, PostgresSelectorRepository.Matched(1, evaluation)));
+                        events.Add(new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", PostgresSelectorRepository.Matched(1, evaluation), null));
                 }
-                newMatches += await DeliveryEventWriter.AppendBackfillAsync(connection, transaction, id, events, now, cancellationToken);
+                var written = await DeliveryEventWriter.AppendRangeAsync(connection, transaction, id, events, now, cancellationToken);
+                newMatches += written.GetValueOrDefault(DeliveryEventType.PostNew);
             }
         }
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
@@ -308,6 +309,27 @@ internal sealed class ModuleDeliveryBroker(
 
         return Result<SubscriptionModel>.Ok(model);
     }
+
+    /// <summary>Reads the subscription whose selector may change, or why it may not.</summary>
+    private static async Task<Result<SubscriptionSelectorState>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid subscriptionId, CancellationToken cancellationToken)
+    {
+        if (await PostgresSubscriptionRepository.ReadSelectorStateAsync(connection, transaction, subscriptionId, cancellationToken) is not { } stored)
+            return Missing<SubscriptionSelectorState>("Subscription not found.");
+        if (stored.Kind != "selector" || stored.SelectorVersion is null)
+            return Invalid<SubscriptionSelectorState>("Only a selector subscription has a selector.");
+
+        return stored.State == "archived" ? Conflict<SubscriptionSelectorState>("An archived subscription cannot change its selector.")
+            : Result<SubscriptionSelectorState>.Ok(stored);
+    }
+
+    private static Result<SelectorUpdateModel> Refused(Result<SubscriptionSelectorState> result) =>
+        Result<SelectorUpdateModel>.Fail(((Result<SubscriptionSelectorState>.Failure)result).Error);
+
+    /// <summary>Returns why a window holds too much, or null; the posts the log already holds do not count.</summary>
+    private static string? WindowProblem(IReadOnlyList<SelectorCandidate> candidates) =>
+        candidates.Count(candidate => !candidate.WasSeen) <= SelectorRules.MaxWindowPosts ? null
+            : $"The window holds more than {SelectorRules.MaxWindowPosts} posts the subscription does not hold; narrow it.";
 
     /// <summary>Calls each selector-change hook after the commit; a failing hook is logged and ignored.</summary>
     private async Task RunHooksAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
@@ -335,7 +357,7 @@ internal sealed class ModuleDeliveryBroker(
         if (declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096))
             return "Subscription context exceeds its size limits.";
 
-        return declaration.Schema is { Length: > 200 } ? "The schema identifier is too long." : null;
+        return SubscriptionSchemas.Problem(declaration.Schema);
     }
 
     /// <summary>Returns the clock's now, cut to the microsecond PostgreSQL keeps.</summary>
@@ -382,33 +404,7 @@ internal sealed class ModuleDeliveryBroker(
             mapped = fallback;
         else
             return payload;
-        var values = mapped.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
-        if (values.TryGetValue("links", out var contentLinks)) values["contentLinks"] = contentLinks;
-        foreach (var (source, target) in new[] { ("id", "postId"), ("revision", "revision"), ("status", "status"), ("links", "links"), ("fieldSources", "fieldSources"), ("mergedInto", "mergedInto") })
-            if (payload.TryGetProperty(source, out var value)) values[target] = value.Clone();
-        if (payload.TryGetProperty("links", out var links) && Capture(links) is { } capture) values["capture"] = capture;
-
-        return JsonSerializer.SerializeToElement(values);
-    }
-
-    /// <summary>Names the newest capture behind the revision: its id, time and URL.</summary>
-    private static JsonElement? Capture(JsonElement links)
-    {
-        if (links.ValueKind != JsonValueKind.Array) return null;
-
-        var newest = links.EnumerateArray()
-            .Where(link => link.ValueKind == JsonValueKind.Object
-                && link.TryGetProperty("captureId", out var id) && id.ValueKind == JsonValueKind.String
-                && link.TryGetProperty("capturedAtUtc", out var at) && at.ValueKind == JsonValueKind.String)
-            .OrderByDescending(link => link.GetProperty("capturedAtUtc").GetDateTimeOffset())
-            .Cast<JsonElement?>()
-            .FirstOrDefault();
-        return newest is not { } link ? null : JsonSerializer.SerializeToElement(new
-        {
-            captureId = link.GetProperty("captureId").GetString(),
-            capturedAtUtc = link.GetProperty("capturedAtUtc").GetString(),
-            url = link.TryGetProperty("url", out var url) ? url.GetString() : null,
-        });
+        return EventPayloadRules.Render(mapped, payload);
     }
 
     /// <summary>Returns the payload with its top-level <c>context</c> set to the event's stored context.</summary>
