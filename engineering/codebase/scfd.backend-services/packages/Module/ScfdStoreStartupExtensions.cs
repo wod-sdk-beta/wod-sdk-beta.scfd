@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Store;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module;
@@ -42,6 +43,7 @@ public static class ScfdStoreStartupExtensions
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))
             probe = await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken);
         ThrowIfRefused(probe);
+        await services.GetRequiredService<CapturePartitions>().EnsureAsync(cancellationToken);
 
         return applied;
     }

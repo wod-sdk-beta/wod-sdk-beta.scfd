@@ -490,7 +490,7 @@ written down; v0.4 has since redesigned categories.
 
 | Item | Type | Notes |
 |---|---|---|
-| Capture partitions (TESTS-QUALITY-04) | decision, urgent | Only migration 001 creates monthly partitions (3 ahead); on 2026-12-11 no `.cs` file under `packages/` calls `ensure_capture_partitions`, so later captures land in `captures_default`. Check `SELECT min(captured_at), max(captured_at), count(*) FROM scfd.captures_default` first. (a) a migration moves stray rows, creates 12 months ahead and the worker ensures daily (pick); (b) a migration creates months only, safe while the default is empty. |
+| Stray captures in the default partition | decision | Startup and the daily scrub keep three monthly partitions ahead, and skip a month `captures_default` already holds. Check `SELECT min(captured_at), max(captured_at), count(*) FROM scfd.captures_default` first; if rows are there, decide whether a migration moves them into partitions. |
 | Suspended subscriptions (INTEGRATIONS-04) | decision | Writes are dropped while the contract says events accumulate: (a) accumulate (pick); (b) keep dropping, fix the docs, resync on resume. |
 | Key rotation (OPERATIONS-11) | decision | `marketplace setup --rotate-key` revokes Haven's live key before Haven has the new one: (a) rotate keeps the old key until `--revoke-key`; (b) rotate stays, `--add-key` gives an overlap (pick). |
 | `postedAt` zone (DOMAIN-12) | decision | Stored in UTC, so a post after 19:00 Tashkent lands on the previous day in prompts and entity windows: (a) carry the publisher's offset; (b) UTC on the wire, local date in prompts and windows (pick). |

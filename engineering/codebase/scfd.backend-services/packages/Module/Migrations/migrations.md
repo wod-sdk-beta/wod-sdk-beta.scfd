@@ -28,6 +28,9 @@ rows intact and avoid a general checksum repair.
 - `Scfd.Tests.Migrations` applies the set to a fresh database, checks it is idempotent, rolls it back and applies it
   again, checks the shapes the lanes rely on, and runs the be sdk lint on every file after 010. The lint wants a file
   to expand only, unless the file says why (`-- lint-allow: <rule> <reason>`), and lock-safe changes on existing tables.
+  A file after 091 that drops, renames or narrows carries `-- @contract since=vX.Y.Z`, the first release that no longer
+  reads what it removes: the migrator records it, and an older release refuses to start on that schema. `lint-allow`
+  alone would record the file as harmless to every release.
 - `MigrationTests` checks the shape SQL `001`, `002`, `006`, `011` to `021` and `032` promise the lanes.
 - `MigratedRowReadTests` migrates rows in the shape `066` left them to the latest schema, reads them back through the
   app's own brokers and repositories, then rolls back to that shape.
@@ -378,8 +381,9 @@ rows intact and avoid a general checksum repair.
   Rollback restores the immediate route check and keeps the rows.
 - `092-host-source-availability` drops `is_registered` from `scfd.content_publishers` and `scfd.content_sources`.
   A row says what is stored; what a host may run is its in-memory `EligibleContentSources`, filled by its own sync.
-  Rollback adds both columns with `true` for the stored rows and no default on future writes. The previous flag values
-  cannot be reconstructed from the current host.
+  It is marked `-- @contract since=v0.4.30`. Rollback adds both columns with `true` for the stored rows, no default on
+  future writes and the constraint names they had at 091. The previous flag values cannot be reconstructed from the
+  current host.
 - `093-post-link-pipelines` adds `scfd.post_link_pipelines`: which pipelines found a link
   (`../Delivery/delivery.md` § Which pipeline found a post). Stored links are filled in this order:
   - the captures of runs that find links, the results pages that listed the link (`discovery_scopes`), and the check rows of
@@ -395,6 +399,16 @@ rows intact and avoid a general checksum repair.
   `last_seen_at` and `last_checked_at`, which both hold the time a page was read.
   - A stored link starts at its `latest_captured_at`. The check log says when an unchanged read was stored, not when its
     page was read, so it is not used. Rollback drops the column; older code compares with `latest_captured_at`.
+- `095-read-path-indexes` builds three indexes concurrently. `scfd.ix_posts_last_updated` holds the unmerged posts by
+  their last update, for the newest posts and the selector preview; every post update maintains it.
+  `scfd.ix_work_item_host_lane` tells the hosts health which lanes ever had work without a read of the finished items.
+  `scfd.ix_subject_relations_offer` keeps its name and takes the key the listing lookup reads, `contentSourceId`, in place
+  of the `sourceId` 042 gave it; a lookup reads the table while it builds. Rollback drops the first two and restores 042's key.
+- `096-capture-partition-upkeep` replaces `scfd.ensure_capture_partitions` so that any host may call it at any time. One
+  caller works and the others return at once. A month that `scfd.captures_default` already holds captures of gets no
+  partition, since PostgreSQL refuses it and no row is moved; a warning names the month and the months after it still
+  get theirs. A build waits at most 5 seconds for `scfd.captures`, then leaves the month to the next call. Rollback
+  restores 032's function; the partitions stay.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

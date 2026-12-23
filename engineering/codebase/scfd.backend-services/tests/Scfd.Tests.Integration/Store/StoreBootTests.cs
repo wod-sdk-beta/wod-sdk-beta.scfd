@@ -2,7 +2,9 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
+using Scfd.Tests.Integration.ContentPackages;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
@@ -16,6 +18,11 @@ namespace Scfd.Tests.Integration.Store;
 /// <summary>The store's boot: create, check, migrate, check — and the refusal of a database SCFD cannot use.</summary>
 public sealed class StoreBootTests
 {
+    private const string PartitionsSql = """
+        SELECT array_agg(relid::regclass::text ORDER BY relid::regclass::text) FROM pg_partition_tree('scfd.captures')
+        WHERE relid::regclass::text LIKE 'scfd.captures\_y%'
+        """;
+
     [Fact]
     public async Task MigrateScfdOnStartup_ShouldCreateTheDatabaseAndApplyTheSetOnce_WhenTheDatabaseIsMissing()
     {
@@ -97,6 +104,63 @@ public sealed class StoreBootTests
     }
 
     [Fact]
+    public async Task Startup_ShouldCreateNextMonthsPartition_WhenTheStoreIsCurrent()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[^1]}");
+
+        (await host.Services.MigrateScfdOnStartupAsync("test")).Should().BeEmpty("no migration is pending");
+
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
+    public async Task Startup_ShouldWarnOnceAndGoOn_WhenTheDefaultPartitionHoldsAMonth()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        using var recorder = new SyncEventRecorder();
+        host.Services.GetRequiredService<ILoggerFactory>().AddProvider(recorder);
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        string covered = partitions[^2], last = partitions[^1];
+        await ExecuteAsync(host, $"DROP TABLE {covered}, {last}");
+        // Replica mode skips the foreign keys of a capture; the month is the one before the last partition's.
+        await ExecuteAsync(host, """
+            SET session_replication_role = replica;
+            INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
+            VALUES (gen_random_uuid(), gen_random_uuid(), date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '2 months 1 day',
+                'https://mstar.uz/e/1', 'https://mstar.uz/e/1', sha256('raw'), sha256('content'), 'standard');
+            RESET session_replication_role
+            """);
+
+        await host.Services.MigrateScfdOnStartupAsync("test");
+        await host.Services.MigrateScfdOnStartupAsync("test");
+
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions.Where(partition => partition != covered));
+        (await host.ScalarAsync<string>("SELECT tableoid::regclass::text FROM scfd.captures")).Should().Be("scfd.captures_default");
+        recorder.Events.Where(item => item.Level >= LogLevel.Warning).Should().ContainSingle()
+            .Which.Message.Should().Contain($"captures_default already holds captures of {covered[^7..].Replace('m', '-')}");
+    }
+
+    [Fact]
+    public async Task EnsureCapturePartitions_ShouldLeaveTheWorkToTheOtherHost_WhenTwoCallAtOnce()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[^1]}");
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var first = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection, transaction);
+        (await first.ExecuteScalarAsync()).Should().Be(1);
+
+        (await host.ScalarAsync<int>("SET lock_timeout = '2s'; SELECT scfd.ensure_capture_partitions(3)")).Should().Be(0);
+
+        await transaction.CommitAsync();
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
     public async Task Captures_ShouldLandInTheMonthsPartition_WhenTheMonthExists()
     {
         await using var host = await ModuleHost.StartAsync();
@@ -120,5 +184,11 @@ public sealed class StoreBootTests
             """);
 
         partition.Should().MatchRegex("^scfd\\.captures_y\\d{4}m\\d{2}$");
+    }
+
+    private static async Task ExecuteAsync(ModuleHost host, string sql)
+    {
+        await using var command = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).CreateCommand(sql);
+        await command.ExecuteNonQueryAsync();
     }
 }

@@ -14,7 +14,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there. A lock taken through the
-  SDK's `AcquireTransactionLocksAsync` keeps only its key in `AdvisoryLocks`.
+  SDK's `AcquireTransactionLocksAsync` keeps only its key in `AdvisoryLocks`. A stored function's lock stays in its SQL:
+  `scfd:capture-partitions` in `scfd.ensure_capture_partitions`.
 - `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
@@ -46,8 +47,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   `OccurrenceChanges`, not a flag on the entity.
 - Two small folders beside it:
   - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
-    migrating it reads the database encoding and whether `pg_trgm` is available; after, it checks that trigrams see
-    Cyrillic. A failure stops boot.
+    migrating it reads the server version, the database encoding and whether `pg_trgm` is available; after, it checks
+    that trigrams see Cyrillic. A failure, such as a server older than PostgreSQL 19, stops boot.
   - `ApiKeys/`: `ModuleApiKeyRepository` answers core's API key scheme from `scfd.api_keys` (joined to
     `scfd.tenants`) and the configured operator key, and stamps a key's `last_used_at`.
 

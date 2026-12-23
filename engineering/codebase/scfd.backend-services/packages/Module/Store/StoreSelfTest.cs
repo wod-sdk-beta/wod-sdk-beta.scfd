@@ -2,22 +2,26 @@ using System.Data.Common;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Store;
 
-/// <summary>Checks that the database can hold SCFD: UTF-8, and trigrams that see Cyrillic.</summary>
+/// <summary>Checks that the database can hold SCFD: PostgreSQL 19, UTF-8, and trigrams that see Cyrillic.</summary>
 /// <remarks>Matching folds Cyrillic and Uzbek Latin into trigrams; a locale that skips them fails silently.</remarks>
 internal static class StoreSelfTest
 {
     /// <summary>Holds the Cyrillic probe whose trigrams must come back non-empty.</summary>
     public const string CyrillicProbe = "привет";
 
-    /// <summary>Reads the encoding and whether <c>pg_trgm</c> is on offer, the checks before migrating.</summary>
+    /// <summary>Holds the oldest major version of PostgreSQL the store runs on.</summary>
+    private const int MinServerMajor = 19;
+
+    /// <summary>Reads the server version, the encoding and whether <c>pg_trgm</c> is on offer, before migrating.</summary>
     public static async Task<StoreProbe> ProbeBeforeMigrationAsync(DbConnection connection, CancellationToken cancellationToken)
     {
+        var version = await ScalarAsync<int>(connection, "SELECT current_setting('server_version_num')::int", cancellationToken);
         var encoding = await ScalarAsync<string>(connection,
             "SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()", cancellationToken);
         var available = await ScalarAsync<bool>(connection,
             "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_trgm')", cancellationToken);
 
-        return new StoreProbe(encoding ?? "unknown", available);
+        return new StoreProbe(version, encoding ?? "unknown", available);
     }
 
     /// <summary>Adds the Cyrillic trigram count, the check after the migration installed <c>pg_trgm</c>.</summary>
@@ -33,6 +37,8 @@ internal static class StoreSelfTest
     public static IReadOnlyList<string> Evaluate(StoreProbe probe)
     {
         var failures = new List<string>();
+        if (probe.ServerVersion / 10_000 < MinServerMajor)
+            failures.Add($"the server is PostgreSQL {probe.ServerVersion / 10_000}.{probe.ServerVersion % 10_000}, older than {MinServerMajor} — move the database to PostgreSQL {MinServerMajor} or newer");
         if (!string.Equals(probe.Encoding, "UTF8", StringComparison.OrdinalIgnoreCase))
             failures.Add($"the database encoding is {probe.Encoding}, not UTF8 — create it with ENCODING 'UTF8' and a UTF-8 locale");
         if (!probe.IsTrigramAvailable)

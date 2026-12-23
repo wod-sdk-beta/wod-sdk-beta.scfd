@@ -352,6 +352,7 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE file_id IS NULL")).Should().Be(1, "its row stays queued");
 
         await fixture.TurnOnAsync();
+        await fixture.PassTheHourAsync();
         var resumed = (await fixture.ClaimAssetAsync())!;
 
         resumed.Url.Should().Be(CdnImage, "turning the source on resumes the queued copy as it was");
@@ -378,6 +379,10 @@ public sealed partial class ContentSourceAssetsTests
 
         await fixture.TurnOnAsync();
         await fixture.QueueAssetsAsync();
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull("a claim that found the copy unwanted put it off by an hour");
+
+        await fixture.PassTheHourAsync();
         var resumed = (await fixture.ClaimAssetAsync())!;
         resumed.Id.Should().Be(queuedId);
         await fixture.Worker().CopyAsync(resumed, default);
@@ -409,6 +414,41 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the post is not held by off sources alone");
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the off source's own copy of the same post fetches as well");
         (await fixture.ClaimAssetAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Claim_ShouldReachAWantedImage_WhenMoreThanTwentyUnwantedOnesAreOlder()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.CaptureAsync(lane, CdnImage);
+        await fixture.QueueAssetsAsync();
+        await fixture.QueueUnwantedAsync(lane, 45);
+
+        ContentSourceAsset? asset = null;
+        int claims = 0;
+        while (asset is null && claims < 5)
+        {
+            asset = await fixture.ClaimAssetAsync();
+            claims++;
+        }
+
+        asset!.Url.Should().Be(CdnImage);
+        claims.Should().Be(3, "each claim puts twenty unwanted images behind it");
+    }
+
+    [Fact]
+    public async Task Claim_ShouldJudgeAtMostTwentyImages_WhenManyWait()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.QueueUnwantedAsync(lane, 45);
+
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE retry_at>now()")).Should().Be(20);
+        (await fixture.ScalarAsync<bool>("SELECT bool_and(outcome IS NULL AND finished_at IS NULL) FROM scfd.source_assets"))
+            .Should().BeTrue("no attempt was made");
     }
 
     [Theory]
@@ -495,6 +535,7 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
         await fixture.ExecuteAsync(Reorder, ("media", Media(original)));
+        await fixture.PassTheHourAsync();
         while (await fixture.ClaimAssetAsync() is { } asset) await worker.CopyAsync(asset, default);
 
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
@@ -728,6 +769,17 @@ public sealed partial class ContentSourceAssetsTests
 
         public Task TurnOnAsync() => ExecuteAsync(
             "UPDATE scfd.catalog_sources SET is_turned_on=true WHERE key=@key", ("key", OffKey));
+
+        /// <summary>Queues images no post of the source holds, each due for a day.</summary>
+        public Task QueueUnwantedAsync(Lane lane, int count) => ExecuteAsync("""
+            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
+            SELECT gen_random_uuid(),@source,'image','https://scontent.example.cdninstagram.com/unwanted-' || n || '.jpg',now()-interval '1 day'
+            FROM generate_series(1,@count) n
+            """, ("source", Guid.Parse(lane.ContentSource)), ("count", count));
+
+        /// <summary>Makes every open copy due, as the hour a claim puts an unwanted one off by does.</summary>
+        public Task PassTheHourAsync() => ExecuteAsync(
+            "UPDATE scfd.source_assets SET retry_at=retry_at-interval '1 hour' WHERE file_id IS NULL");
 
         public async Task<HttpClient> ReaderAsync(string tenant, string scope)
         {

@@ -212,15 +212,16 @@ the step contract. Every type references the BCL and the kernel only.
 
 ## Store
 
-- PostgreSQL 19, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a non-UTF-8 one or one
-  without `pg_trgm`, applies the migration set `scfd` (history `scfd_migration_history`, own advisory lock), and
-  refuses a database whose `show_trgm('привет')` is empty. The set ran as `harvest` before; its first run moves that
-  name's history tables to its own and keeps every row.
+- PostgreSQL 19, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a server older than 19, a
+  non-UTF-8 database or one without `pg_trgm`, applies the migration set `scfd` (history `scfd_migration_history`, own
+  advisory lock), and refuses a database whose `show_trgm('привет')` is empty. `VerifyScfdStoreAsync` refuses the same.
+  The set ran as `harvest` before; its first run moves that name's history tables to its own and keeps every row.
 - Tables live in the schema `scfd` with plain names, beside a Form 1 consumer's own
   (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names are plain too (`pk_runs`). The
   module keeps its own keyed Npgsql data source and connection factory, keyed `scfd` like the migration set, because the
   migrator opens a set's connections from the factory keyed by the set's name. `scfd.captures` is monthly-partitioned with a default partition;
-  `scfd.ensure_capture_partitions(n)` creates months ahead.
+  `scfd.ensure_capture_partitions(n)` creates months ahead. `MigrateScfdOnStartupAsync` and, daily, the capture scrub keep
+  three ready.
 - `AddScfd`'s registrations are all keyed, so they sit beside a host's own database and migrator;
   `MigrateScfdOnStartupAsync` runs before serving.
 - Stage kinds are stored as snake_case text in the kind columns and as camelCase tokens in a frozen run; migration

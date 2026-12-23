@@ -356,8 +356,10 @@ Media rules:
   omit robots discovery; Meta CDN destination, public-IP, redirect, host pacing and response guards stay active. Web
   images, including those from a declared image domain, and favicons keep the default robots checks.
 - A claim takes the next due job and defers its retry by fifteen minutes, so one worker holds it; it checks the job's
-  image is still within its post's limit. Finishing an attempt records why the copy waits, the retry time, the outcome,
-  the finish time and, for a copy, the bytes; the first check that fails names the outcome, in the order the checks run.
+  image is still within its post's limit. It checks the twenty longest due jobs at most and puts each image no post
+  wants now off by an hour, so an image whose source is turned on again is copied within the hour. Finishing an attempt
+  records why the copy waits, the retry time, the outcome, the finish time and, for a copy, the bytes; the first check
+  that fails names the outcome, in the order the checks run.
 - The retry wait after a fetch that ended without an image (`Ok`, `Gone` or `RobotsDisallowed`) is one day; after a fetch
   that failed with no retry time, one hour; after a URL the destination policy refuses, seven days.
 
@@ -613,9 +615,9 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 - Target settings in `/app/appsettings.Target.json` include `DatabaseSettings:ConnectionString`, the service access
   settings above, `Scfd:Sources:Audience`, the integration keys and ingress trust via `Deployment:TrustedProxies` or
   `Deployment:TrustedNetworks`.
-- PostgreSQL requires UTF-8 and `pg_trgm`. `dotnet Scfd.Api.dll migrate sets --json` lists the `scfd`
-  set. `migrate check` verifies schema compatibility with the image. Local boot applies migrations. Deployed boot
-  checks the schema level.
+- PostgreSQL 19 or newer, with UTF-8 and `pg_trgm`: a host refuses an older server at start, but the `migrate` verb
+  does not check the version. `dotnet Scfd.Api.dll migrate sets --json` lists the `scfd` set. `migrate check` verifies
+  schema compatibility with the image. Local boot applies migrations. Deployed boot checks the schema level.
 - `dotnet Scfd.Api.dll config check` validates target settings, service access and source options included.
   The dev probe checks `/health` and `/api/system/status` with `Host: localhost`; the status response reports the image
   version and source revision.

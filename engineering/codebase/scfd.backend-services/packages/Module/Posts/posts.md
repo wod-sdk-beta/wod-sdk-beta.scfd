@@ -9,7 +9,7 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 
 - Owns: `scfd.posts`, `scfd.post_texts` (trigram GIN on `match_text`), `scfd.post_links`,
   `scfd.link_schedule`, `scfd.link_readings`, `scfd.link_events`, `scfd.link_check_log`, `scfd.captures`
-  writes (monthly partitions; `scfd.ensure_capture_partitions` creates months ahead), `scfd.post_revisions`
+  writes (monthly partitions; `CapturePartitions` keeps three months ahead), `scfd.post_revisions`
   writes.
 - Rules: a capture row only on a content-hash change; the post is derived from readings and the stored `post-tags`
   answer (`Tagging/`), never patched; only a
@@ -32,6 +32,9 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   stored body: re-parses, previews and the read APIs work from readings and capture metadata
 - a batch takes only captures that still hold a body, through `ix_captures_body_expiry`: a capture that kept none is
   neither read nor marked scrubbed, however many there are
+- the same worker creates the missing monthly partitions of `scfd.captures` at start and then daily, as a migrating
+  startup does. A month whose captures already sit in `scfd.captures_default` keeps them there and gets no partition; the
+  host logs that once as a warning
 - dedup accepts exact canonical URLs and declared origins, or substantial equal content/text with matching dates,
   prices and contacts; different declared origins and ambiguous candidates remain separate
 - field precedence favours live links, then capture recency; `PostModel.FieldSources` names the
@@ -108,7 +111,8 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - a scrub batch skips a row another host holds, and a scrubbed row no longer matches, so hosts and repeats never overlap
 - a new link's check capability is `full` when its source declares a check schedule on a pipeline, else `none`
 - duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
-  best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart
+  best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart;
+  each rule (URL, declared origin, content, text) is a `UNION ALL` branch with its own index, since one `OR` reads the store
 - the text search sets `pg_trgm.similarity_threshold` to its own floor for the transaction, so the index drops the texts
   the floor would drop afterwards; at pg_trgm's default of 0.3 it returns nearly every advertisement of one kind
   - PostgreSQL costs a text comparison like that of two numbers, so it would rather compare every text than use the

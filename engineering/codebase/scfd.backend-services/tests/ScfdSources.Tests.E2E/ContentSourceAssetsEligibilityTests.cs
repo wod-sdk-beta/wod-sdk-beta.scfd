@@ -123,6 +123,23 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
     }
 
+    [Fact]
+    public async Task ClaimAsync_ShouldNotJudgeTheImagesOfAnIneligibleSource_WhenTwentyOfThemAreOlder()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var away = await fixture.ContentSourceAsync("instagram", "awaypublisher", "official");
+        var here = await fixture.ContentSourceAsync("instagram", "herepublisher", "official");
+        await fixture.CaptureAsync(here, CdnImage);
+        await fixture.QueueAssetsAsync();
+        await fixture.QueueUnwantedAsync(away, 20);
+        fixture.Eligible.Publish([IdOf(here)]);
+
+        (await fixture.ClaimAssetAsync())!.Url.Should().Be(CdnImage);
+
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE retry_at<now()-interval '23 hours'"))
+            .Should().Be(20, "the other source's jobs keep their time");
+    }
+
     [Theory]
     [InlineData("favicon")]
     [InlineData("image")]

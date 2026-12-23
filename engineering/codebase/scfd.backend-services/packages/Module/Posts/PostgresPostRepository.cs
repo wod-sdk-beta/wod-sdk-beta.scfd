@@ -126,6 +126,10 @@ internal static class PostgresPostRepository
         return post with { Links = links, Base = ListingSchemaMapper.WithProjection(post.Base, maps, sourceUrl) };
     }
 
+    /// <summary>Holds the read of the newest unmerged posts' ids, in the order of <c>ix_posts_last_updated</c>.</summary>
+    internal const string RecentIdsSql =
+        "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_updated_at DESC,id DESC LIMIT @limit";
+
     /// <summary>Reads the ids of the unmerged posts, most recently updated first.</summary>
     /// <param name="connection">The connection that runs the read.</param>
     /// <param name="limit">The most ids to return.</param>
@@ -134,9 +138,7 @@ internal static class PostgresPostRepository
     internal static async Task<IReadOnlyList<Guid>> ReadRecentIdsAsync(NpgsqlConnection connection, int limit, CancellationToken ct)
     {
         var ids = new List<Guid>();
-        await using var command = connection.Command(null,
-            "SELECT id FROM scfd.posts WHERE merged_into IS NULL ORDER BY last_updated_at DESC,id DESC LIMIT @limit",
-            ("limit", limit));
+        await using var command = connection.Command(null, RecentIdsSql, ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) ids.Add(reader.GetGuid(0));
 
@@ -165,24 +167,40 @@ internal static class PostgresPostRepository
             "UPDATE scfd.posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
             ct, ("published", publishedAtUtc.ToUniversalTime()), ("id", postId));
 
+    /// <summary>Holds the duplicate lookup: one branch per rule, as one <c>OR</c> over four tables reads them all.</summary>
+    internal const string DuplicateCandidatesSql = """
+        WITH hits AS (
+            SELECT l.post_id,l.origin_key,l.role_type,l.retired_at FROM scfd.post_links l WHERE l.url_key=@url
+            UNION ALL
+            SELECT l.post_id,l.origin_key,l.role_type,l.retired_at FROM scfd.post_links l
+            WHERE CAST(@origin AS text) IS NOT NULL AND l.origin_key=@origin
+            UNION ALL
+            SELECT l.post_id,l.origin_key,l.role_type,l.retired_at FROM scfd.post_links l
+            JOIN scfd.post_texts t ON t.post_id=l.post_id AND t.num_sig=@signature
+            JOIN scfd.link_readings r ON r.link_id=l.id AND r.contacts=CAST(@contacts AS jsonb)
+            JOIN scfd.posts p ON p.id=l.post_id AND p.kind=@kind
+            WHERE @rich AND l.latest_content_hash=@hash AND l.retired_at IS NULL
+            UNION ALL
+            SELECT l.post_id,l.origin_key,l.role_type,l.retired_at FROM scfd.post_texts t
+            JOIN scfd.post_links l ON l.post_id=t.post_id
+            JOIN scfd.link_readings r ON r.link_id=l.id AND r.contacts=CAST(@contacts AS jsonb)
+            JOIN scfd.posts p ON p.id=t.post_id AND p.kind=@kind
+            WHERE @textRich AND t.text_norm_hash=@text AND t.num_sig=@signature
+        )
+        SELECT DISTINCT p.id FROM hits h JOIN scfd.posts p ON p.id=h.post_id
+        WHERE p.merged_into IS NULL AND p.purged_at IS NULL
+          AND h.retired_at IS NULL AND h.role_type IN ('primary','alternate','copy')
+          AND NOT (CAST(@origin AS text) IS NOT NULL AND h.origin_key IS NOT NULL AND h.origin_key<>@origin)
+          AND NOT EXISTS(SELECT 1 FROM scfd.post_keep_apart k WHERE (k.left_post_id=p.id OR k.right_post_id=p.id))
+        ORDER BY p.id LIMIT 2
+        """;
+
     /// <summary>Reads up to two posts a capture may be a copy of, unless the posts were kept apart.</summary>
     internal static async Task<IReadOnlyList<Guid>> ReadDuplicateCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, byte[] urlKey,
         string? originKey, string kind, bool isRich, byte[] contentHash, bool isTextRich, byte[] textHash, byte[] signature, string contactsJson, CancellationToken ct)
     {
         var candidates = new List<Guid>();
-        await using var command = connection.Command(transaction, """
-            SELECT DISTINCT p.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-            LEFT JOIN scfd.post_texts t ON t.post_id=p.id
-            LEFT JOIN scfd.link_readings r ON r.link_id=l.id
-            WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-              AND l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
-              AND NOT (CAST(@origin AS text) IS NOT NULL AND l.origin_key IS NOT NULL AND l.origin_key<>@origin)
-              AND (l.url_key=@url OR (CAST(@origin AS text) IS NOT NULL AND l.origin_key=@origin)
-                   OR (p.kind=@kind AND t.num_sig=@signature AND r.contacts=CAST(@contacts AS jsonb)
-                       AND ((@rich AND l.latest_content_hash=@hash) OR (@textRich AND t.text_norm_hash=@text))))
-              AND NOT EXISTS(SELECT 1 FROM scfd.post_keep_apart k WHERE (k.left_post_id=p.id OR k.right_post_id=p.id))
-            ORDER BY p.id LIMIT 2
-            """,
+        await using var command = connection.Command(transaction, DuplicateCandidatesSql,
             ("url", urlKey), ("origin", originKey), ("kind", kind),
             ("rich", isRich), ("hash", contentHash), ("textRich", isTextRich),
             ("text", textHash), ("signature", signature), ("contacts", contactsJson));

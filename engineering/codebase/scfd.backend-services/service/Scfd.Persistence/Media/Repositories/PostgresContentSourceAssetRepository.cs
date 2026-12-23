@@ -21,6 +21,12 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
     /// <summary>Holds the favicon gate over alias <c>s</c>: the source's catalog entry is not turned off.</summary>
     private const string SourceOn = "NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=s.catalog_key AND NOT cg.is_turned_on)";
 
+    /// <summary>Holds the order jobs are claimed in, over alias <c>a</c>: favicons first, then the longest due.</summary>
+    private const string ClaimOrder = "CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id";
+
+    /// <summary>Holds how many due jobs one claim checks against their posts.</summary>
+    private const int JudgedPerClaim = 20;
+
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
         IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
@@ -93,40 +99,53 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             WITH limits AS (
                 SELECT r.content_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images) GROUP BY r.content_source_id
-            ), next AS (
-                SELECT a.id,sh.host,cs.platform_instance_type='instagram' AS is_instagram FROM scfd.source_assets a JOIN scfd.content_source_settings s ON s.content_source_id=a.content_source_id
+            ), head AS MATERIALIZED (
+                SELECT a.id,a.content_source_id,a.kind,a.origin_url,a.retry_at,sh.host,cs.platform_instance_type='instagram' AS is_instagram
+                FROM scfd.source_assets a JOIN scfd.content_source_settings s ON s.content_source_id=a.content_source_id
                 JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
                     AND a.content_source_id=ANY(@eligible)
-                    AND ((a.kind='favicon' AND {SourceOn}) OR (a.kind<>'favicon' AND EXISTS (
-                        SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                        CROSS JOIN LATERAL {Images("p")} m
-                        WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
-                            AND m.value->>'url'=a.origin_url
-                            AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.content_source_id=a.content_source_id),@images)
-                            -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
-                            -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
-                            AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.content_source_settings gs ON gs.content_source_id=gl.content_source_id
-                                WHERE gl.post_id=p.id AND gl.retired_at IS NULL
-                                    AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.is_turned_on)))))
+                    AND (a.kind<>'favicon' OR {SourceOn})
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
-                ORDER BY CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id
-                LIMIT 1 FOR UPDATE OF a SKIP LOCKED
+                ORDER BY {ClaimOrder}
+                LIMIT @judged FOR UPDATE OF a SKIP LOCKED
+            ), judged AS MATERIALIZED (
+                -- Reading the posts of a source costs milliseconds per image, so only the head of the queue pays it.
+                SELECT a.*,a.kind='favicon' OR EXISTS (
+                    SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
+                    CROSS JOIN LATERAL {Images("p")} m
+                    WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
+                        AND m.value->>'url'=a.origin_url
+                        AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.content_source_id=a.content_source_id),@images)
+                        -- Source catalog (CatalogGate.PostOff, which this host cannot reach): a post whose every link
+                        -- is a source the instance turned off is not fetched; its copy stays queued and unclaimed until one is on.
+                        AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.content_source_settings gs ON gs.content_source_id=gl.content_source_id
+                            WHERE gl.post_id=p.id AND gl.retired_at IS NULL
+                                AND NOT EXISTS (SELECT 1 FROM scfd.catalog_sources cg WHERE cg.key=gs.catalog_key AND NOT cg.is_turned_on))) AS is_wanted
+                FROM head a
+            ), next AS (
+                SELECT a.id FROM judged a WHERE a.is_wanted ORDER BY {ClaimOrder} LIMIT 1
             )
-            UPDATE scfd.source_assets a SET retry_at=now()+interval '15 minutes'
-            FROM next WHERE a.id=next.id RETURNING a.id,a.content_source_id,a.kind,a.origin_url,next.host,next.is_instagram
+            UPDATE scfd.source_assets a SET retry_at=now()+CASE WHEN j.is_wanted THEN interval '15 minutes' ELSE interval '1 hour' END
+            FROM judged j WHERE a.id=j.id AND (NOT j.is_wanted OR j.id=(SELECT id FROM next))
+            RETURNING a.id,a.content_source_id,a.kind,a.origin_url,j.host,j.is_instagram,j.is_wanted
             """, connection);
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
         AddRules(command, rules);
+        command.Parameters.AddWithValue("judged", JudgedPerClaim);
         await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            // The other rows are the images the claim pushed back.
+            if (reader.GetBoolean(6))
+                return new ContentSourceAsset(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2) == "favicon", reader.GetString(3), reader.GetString(4), reader.GetBoolean(5));
+        }
 
-        return await reader.ReadAsync(ct)
-            ? new ContentSourceAsset(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2) == "favicon", reader.GetString(3), reader.GetString(4), reader.GetBoolean(5))
-            : null;
+        return null;
     }
 
     /// <summary>Returns the SQL of a post's images as <c>(value,position)</c>, numbered without other media.</summary>

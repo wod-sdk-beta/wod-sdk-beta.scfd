@@ -1,4 +1,3 @@
-using System.Globalization;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -1055,6 +1054,7 @@ public sealed class MigrationTests : IAsyncLifetime
                 UNION ALL SELECT conname::text FROM pg_constraint WHERE connamespace = 'scfd'::regnamespace
                     AND (conname LIKE '%last_changed%' OR conname LIKE '%last_updated%')
                 UNION ALL SELECT relname::text FROM pg_class WHERE relnamespace = 'scfd'::regnamespace
+                    AND relname <> 'ix_posts_last_updated' -- built by 095, named after the column
                     AND (relname LIKE '%last_changed%' OR relname LIKE '%last_updated%')) AS names
             """;
         const string Records = "SELECT string_agg(target || ' ' || array_to_string(path, '.') || ' ' || new_key, ', ' ORDER BY target COLLATE \"C\", path) FROM scfd.predicate_key_rewrites";
@@ -2765,7 +2765,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         applied.Should().Equal(Migrations);
         var status = Unwrap(await Runner.GetStatusAsync(CancellationToken.None));
-        status.Applied[^1].Ordinal.Should().Be(int.Parse(Migrations[^1][..3], CultureInfo.InvariantCulture));
+        status.Applied[^1].Ordinal.Should().Be(Ordinals.Last());
         status.Pending.Should().BeEmpty();
         status.Drifted.Should().BeEmpty();
         (await ColumnCountAsync(RegistrationFlags)).Should().Be(0);
@@ -2789,6 +2789,10 @@ public sealed class MigrationTests : IAsyncLifetime
                 ORDER BY conrelid::regclass::text, conname)
             FROM pg_constraint WHERE connamespace = 'scfd'::regnamespace AND contype <> 'n'
             """;
+        const string flagConstraints = """
+            SELECT string_agg(conrelid::regclass::text || ' ' || conname, ',' ORDER BY conrelid::regclass::text)
+            FROM pg_constraint WHERE connamespace = 'scfd'::regnamespace AND pg_get_constraintdef(oid) = 'NOT NULL is_registered'
+            """;
         (await ApplyThroughAsync("091-category-route-transfers")).Should().Equal(Migrations.Take(91));
         await ExecuteAsync(FlaggedSourcesWithChildren);
         (await ScalarAsync<string>(flags)).Should().Be("kept:true,kept_website:true,retired:false,retired_website:false");
@@ -2798,6 +2802,7 @@ public sealed class MigrationTests : IAsyncLifetime
             .And.Contain(row => row.StartsWith("scfd.post_links|"))
             .And.Contain(row => row.StartsWith("scfd.content_source_categories|"));
         var standing = await ScalarAsync<string>(constraints);
+        var flagged = await ScalarAsync<string>(flagConstraints);
         standing.Should().Contain("fk_content_sources_content_publisher").And.Contain("fk_content_source_categories_content_source")
             .And.Contain("fk_content_source_settings_content_source").And.Contain("fk_pipelines_content_source");
 
@@ -2819,6 +2824,7 @@ public sealed class MigrationTests : IAsyncLifetime
             "the former values are gone, so every standing row comes back registered");
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows);
         (await ScalarAsync<string>(constraints)).Should().Be(standing);
+        (await ScalarAsync<string>(flagConstraints)).Should().Be(flagged, "091 named the two before 092 dropped them");
         await ExecuteAsync(MigrationSql("092-host-source-availability", "Rollback"));
         (await ScalarAsync<long>(defaults)).Should().Be(0);
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows, "a second rollback changes nothing");
@@ -2828,6 +2834,29 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ColumnCountAsync(RegistrationFlags)).Should().Be(0);
         (await RowVersionsWithoutFlagsAsync()).Should().Equal(rows);
         (await ScalarAsync<string>(constraints)).Should().Be(standing);
+    }
+
+    [Fact]
+    public async Task ReadPathIndexes_ShouldHoldTheKeysTheReadsUse_AndRollBackToTheKeyOf042()
+    {
+        const string posts = "SELECT pg_get_indexdef('scfd.ix_posts_last_updated'::regclass)";
+        const string offers = "SELECT pg_get_indexdef('scfd.ix_subject_relations_offer'::regclass)";
+        const string built = "SELECT count(to_regclass(name)) FROM unnest(ARRAY['scfd.ix_posts_last_updated','scfd.ix_work_item_host_lane']) name";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+
+        (await ScalarAsync<long>(built)).Should().Be(2);
+        (await ScalarAsync<string>(posts)).Should().EndWith("(last_updated_at DESC, id DESC) WHERE (merged_into IS NULL)");
+        (await ScalarAsync<string>(offers)).Should()
+            .EndWith("(((offer ->> 'contentSourceId'::text)), ((offer ->> 'externalKey'::text))) WHERE (offer IS NOT NULL)");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 92, CancellationToken.None));
+
+        (await ScalarAsync<long>(built)).Should().Be(0);
+        (await ScalarAsync<string>(offers)).Should()
+            .EndWith("(((offer ->> 'sourceId'::text)), ((offer ->> 'externalKey'::text))) WHERE (offer IS NOT NULL)");
+        await ExecuteAsync(MigrationSql("095-read-path-indexes", "Rollback"));
+        (await ScalarAsync<long>(built)).Should().Be(0, "a second rollback changes nothing");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(92));
     }
 
     /// <summary>Matches the two columns 092 drops.</summary>

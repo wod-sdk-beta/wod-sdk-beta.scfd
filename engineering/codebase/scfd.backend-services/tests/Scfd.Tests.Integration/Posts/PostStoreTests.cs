@@ -2,6 +2,7 @@ using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -129,6 +130,48 @@ public sealed class PostStoreTests
         var secondReread = PostHost.Value(await host.Posts.GetPostAsync(another.Post.Id));
         var grouped = new[] { reread.Links.Single().Duplicate, secondReread.Links.Single().Duplicate };
         grouped.Count(item => item is not null && item.GroupId != original.LinkId).Should().Be(1);
+    }
+
+    /// <summary>Seeds posts that share a kind and nothing else, enough of them for the planner to weigh its indexes.</summary>
+    private const string TwoThousandPosts = """
+        SET session_replication_role = replica;
+        INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base)
+        SELECT md5('post' || n)::uuid,'event',now(),now(),now(),'{}' FROM generate_series(1,2000) n;
+        INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,state_since,first_seen_at,last_updated_at,latest_content_hash)
+        SELECT md5('link' || n)::uuid,gen_random_uuid(),md5('post' || n)::uuid,'link' || n,'https://example.com/' || n,decode(md5('url' || n),'hex'),
+            'https://example.com/origin/' || n,now(),now(),now(),sha256(n::text::bytea) FROM generate_series(1,2000) n;
+        INSERT INTO scfd.post_texts(post_id,locale,match_text,text_norm_hash,num_sig,updated_at)
+        SELECT md5('post' || n)::uuid,'en','',decode(md5('text' || n),'hex'),decode(md5(''),'hex'),now() FROM generate_series(1,2000) n;
+        INSERT INTO scfd.link_readings(link_id,capture_id,captured_at,extractor_version,contacts,updated_at)
+        SELECT md5('link' || n)::uuid,gen_random_uuid(),now(),'1','[]',now() FROM generate_series(1,2000) n;
+        ANALYZE scfd.posts, scfd.post_links, scfd.post_texts, scfd.link_readings;
+        SELECT 1
+        """;
+
+    [Fact]
+    public async Task DuplicateLookup_ShouldReadThroughIndexes()
+    {
+        await using var host = await PostHost.StartAsync();
+        await host.ScalarAsync<int>(TwoThousandPosts);
+        byte[] key = [1];
+
+        string plan = await QueryPlan.ReadAsync(host.ConnectionString, PostgresPostRepository.DuplicateCandidatesSql,
+            ("url", key), ("origin", "https://example.com/original"), ("kind", "event"), ("rich", true), ("hash", key),
+            ("textRich", true), ("text", key), ("signature", key), ("contacts", "[]"));
+
+        plan.Should().Contain("ix_post_links_url_key").And.Contain("ix_post_links_origin_key")
+            .And.Contain("ix_links_duplicate_hash").And.Contain("ix_post_texts_norm_hash");
+        plan.Should().NotContain("Seq Scan on post_links").And.NotContain("Seq Scan on post_texts");
+    }
+
+    [Fact]
+    public async Task ListPosts_ShouldReadTheNewestInIndexOrder()
+    {
+        await using var host = await PostHost.StartAsync();
+
+        string plan = await QueryPlan.ReadAsync(host.ConnectionString, PostgresPostRepository.RecentIdsSql, ("limit", 100));
+
+        plan.Should().Contain("ix_posts_last_updated").And.NotContain("Sort");
     }
 
     [Fact]
