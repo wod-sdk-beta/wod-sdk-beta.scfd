@@ -21,6 +21,9 @@ internal enum ContentPackageSyncStageType
     /// <summary>A hook rejected the applied writes: a stored source has no settings.</summary>
     Settings,
 
+    /// <summary>A plan target could not be applied: its route, selection or adapter forbids it.</summary>
+    PipelinePlans,
+
     /// <summary>The server rejected the commit for a deferred constraint.</summary>
     Commit,
 }

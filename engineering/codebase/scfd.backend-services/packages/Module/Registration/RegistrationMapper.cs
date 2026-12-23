@@ -83,6 +83,7 @@ internal static class RegistrationMapper
         ScopeKey = row.ScopeKey,
         Scope = StoreJson.Read(row.Scope, new PipelineScope()),
         Name = row.Name,
+        TargetKey = row.TargetKey,
         Status = row.Status,
         PauseReasonType = row.PauseReasonType,
         IsPinned = row.IsPinned,

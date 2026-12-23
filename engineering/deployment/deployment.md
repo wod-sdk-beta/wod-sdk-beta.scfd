@@ -164,9 +164,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
   selected publisher and one `wod.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
   `catalog=ocharo-fashion`). Repeating the verb keeps every existing row.
-- Afisha's adapter registers Russian Fashion, Exhibitions and Concerts when the source is created. Host
-  startup fills missing sections for existing sources. Only the selected Ocharo channels receive the setup cadence and
-  subscription.
+- Afisha's plan declares Russian Fashion and Exhibitions, and host startup writes their pipelines with the schedules off.
+  Startup no longer creates a Concerts pipeline; one an earlier release created stays as stored.
 - Schedules stay off unless `--schedules` is given; the flag also switches on the registry cadences of existing
   pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, plus a 24 h check where
   the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as

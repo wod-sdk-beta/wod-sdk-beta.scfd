@@ -12,6 +12,7 @@ using Microsoft.Extensions.Http;
 using Scfd.Api;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Posts;
@@ -57,7 +58,7 @@ public sealed class PostClientFixture : IAsyncLifetime
                 {
                     services.AddFakeFiles();
                     // The startup sync would store the OLX and Afisha sources, which the source directory case does not expect.
-                    services.RemoveAll<ContentPackageDeclaration>();
+                    services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
                 },
             };
             var server = host.Server;

@@ -35,7 +35,7 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 
 ### Pipeline plans
 
-- `PipelinePlanDeclaration` is what a source's adapter declares to collect: one target per pipeline, each with its start URL, limits and cadence. The startup sync does not read plans yet
+- `PipelinePlanDeclaration` is what a source's adapter declares to collect: one target per pipeline, each with its start URL, limits and cadence. The startup sync writes it into the pipeline and schedule rows and leaves what an operator set
 - it holds no switch: turning a pipeline, a schedule or a stage on or off is the operator's
 - one plan per source, and a loaded package declares the source; the same instance registered twice counts once, and the registration order never matters
 - a target key is lowercase snake_case of 1–64 characters, unique in its source, stored as declared and never renamed or reused

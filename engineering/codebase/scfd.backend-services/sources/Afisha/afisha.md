@@ -29,8 +29,9 @@ It references SCFD's contract project in this repository and ships inside the se
 
 `AfishaPipelinePlan.Declaration` declares `fashion` and `exhibitions` as [pipeline targets](../../packages/Abstractions/README.md#pipeline-plans)
 of `afisha_website`, in the Russian edition. `concerts` stays a supported section and is no target. Both capture at 01:00,
-07:00, 13:00 and 19:00 Tashkent time and check every 24 hours. No host registers the plan yet; the Ocharo setup and the
-section registration still write these pipelines.
+07:00, 13:00 and 19:00 Tashkent time and check every 24 hours. `AddOcharoEventContentSources` registers the plan beside
+Afisha's broker and package, and the startup sync writes the pipelines. A listing's article is discovered under its canonical
+URL, the key its capture stores, so a follow-up does not fetch an article a capture run already stored.
 
 ## Reader notes
 

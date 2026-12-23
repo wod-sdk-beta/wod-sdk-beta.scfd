@@ -102,6 +102,7 @@ public static class ScfdTestMigrations
         "094-link-last-read",
         "095-read-path-indexes",
         "096-capture-partition-upkeep",
+        "097-pipeline-plan-targets",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>

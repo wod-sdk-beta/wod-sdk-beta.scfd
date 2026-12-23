@@ -15,8 +15,8 @@ and inside `robots.txt` (`engineering/deployment/deployment.md` § Private sourc
 ## Pipeline plan
 
 `OlxPipelinePlan.Declaration` declares the seven searches as [pipeline targets](../../packages/Abstractions/README.md#pipeline-plans)
-of `olx_uz_website`, each with the category it selects, the region `tashkent` and one start URL, newest ads first. No
-host registers the plan yet; the marketplace setup still writes these pipelines.
+of `olx_uz_website`, each with the category it selects, the region `tashkent` and one start URL, newest ads first.
+`AddScfdListingContentSources` registers it beside OLX's broker and package, and the startup sync writes the pipelines.
 
 - Every target keeps 60 ads, 70 requests and 20 minutes per run, captures every 2 hours and checks every 24 hours.
 - A target key is snake_case (`apartments_rent`). The section and marketplace search keys (`apartments-rent`) are other

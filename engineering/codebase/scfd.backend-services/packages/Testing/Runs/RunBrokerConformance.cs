@@ -33,6 +33,11 @@ public abstract class RunBrokerConformance
     /// <returns>A task that completes when the runs are readable.</returns>
     protected abstract Task SeedRunsAsync(IReadOnlyList<RunModel> runs);
 
+    /// <summary>Sets whether the host under test loads the package of a source, as its startup sync would.</summary>
+    /// <param name="contentSourceId">The source.</param>
+    /// <param name="isLoaded">Whether the host loads its package.</param>
+    protected abstract void SetLoaded(Guid contentSourceId, bool isLoaded);
+
     /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
     public async Task ListByContentSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
@@ -314,6 +319,21 @@ public abstract class RunBrokerConformance
         Value(await Runs.SetPausedAsync(context.Pipeline, false)).Status.Should().Be(PipelineStatus.Active);
         Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReasonType.Should().BeNull();
         Value(await Runs.StartAsync(context.Pipeline)).Status.Should().Be(RunStatus.Queued);
+    }
+
+    /// <summary>A host that has not loaded a source's package starts no run of it and joins none.</summary>
+    [Fact]
+    public async Task Start_ShouldAnswerConflict_WhenTheHostHasNotLoadedTheSource()
+    {
+        var context = await ContextAsync();
+        var queued = Value(await Runs.StartAsync(context.Pipeline));
+
+        SetLoaded(context.ContentSource, false);
+
+        Error(await Runs.StartAsync(context.Pipeline)).Type.Should().Be(AppErrorType.Conflict);
+        Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
+        SetLoaded(context.ContentSource, true);
+        Value(await Runs.StartAsync(context.Pipeline)).Id.Should().Be(queued.Id);
     }
 
     /// <summary>List limits apply to the requested pipeline without mixing another pipeline's runs.</summary>

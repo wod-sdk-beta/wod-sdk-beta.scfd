@@ -22,7 +22,6 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Ocharo;
@@ -109,7 +108,7 @@ public sealed class OcharoPipelineTests
         services.AddScfdFetching();
         services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
-        services.AddOcharoEventContentSources().AddAfishaContentPackage();
+        services.AddOcharoEventContentSources();
         services.AddSingleton<IPageFetcher>(fetcher);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         var synced = await provider.MigrateAndSyncAsync("ocharo-fixture");
@@ -120,7 +119,8 @@ public sealed class OcharoPipelineTests
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var sections = Value(await registry.ListPipelinesAsync()).Where(row => row.ContentSourceId == route.ContentSourceId);
 
-        sections.Should().HaveCount(3).And.OnlyContain(row => row.Scope.Url != null
+        sections.Select(row => row.TargetKey).Should().BeEquivalentTo("fashion", "exhibitions");
+        sections.Should().OnlyContain(row => row.Scope.Url != null
             && row.Scope.Url.StartsWith("https://www.afisha.uz/ru/", StringComparison.Ordinal)
             && row.Schedules.All(schedule => !schedule.IsEnabled));
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

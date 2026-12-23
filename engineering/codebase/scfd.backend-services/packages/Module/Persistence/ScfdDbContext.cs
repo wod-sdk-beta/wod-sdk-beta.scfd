@@ -98,6 +98,7 @@ internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEn
         Jsonb(pipeline.Property(row => row.Scope));
         Jsonb(pipeline.Property(row => row.Limits));
         Jsonb(pipeline.Property(row => row.StepOverrides));
+        pipeline.Property(row => row.Plan).HasColumnType("jsonb");
 
         var schedule = modelBuilder.Entity<ScheduleEntity>().ToTable(ScheduleEntity.TableName);
         schedule.HasKey(row => row.Id);

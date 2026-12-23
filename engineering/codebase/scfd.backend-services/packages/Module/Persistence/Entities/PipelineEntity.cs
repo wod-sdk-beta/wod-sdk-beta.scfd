@@ -19,6 +19,12 @@ internal sealed class PipelineEntity
 
     public string? Name { get; set; }
 
+    /// <summary>Gets or sets the key of the plan target the pipeline collects; null for one no plan declared.</summary>
+    public string? TargetKey { get; set; }
+
+    /// <summary>Gets or sets the jsonb plan target as last applied; a stored value that differs is the operator's.</summary>
+    public string? Plan { get; set; }
+
     public required PipelineStatus Status { get; set; }
 
     public PipelinePauseReasonType? PauseReasonType { get; set; }

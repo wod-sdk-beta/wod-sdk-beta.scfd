@@ -2859,6 +2859,42 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(92));
     }
 
+    [Fact]
+    public async Task PipelinePlanTargets_ShouldHoldEachTargetOncePerSource_AndRollBackToThePipelinesOf092()
+    {
+        const string pipelines = "SELECT string_agg((to_jsonb(p) - 'target_key' - 'plan')::text, ',' ORDER BY id) FROM scfd.pipelines p";
+        const string plan = "'{\"key\":\"stalls\"}'";
+        await ApplyThroughAsync("092-host-source-availability");
+        await ExecuteAsync("""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+            VALUES('00000000-0000-7000-8000-0000000097a1','market','Market','A publisher.',now(),now(),gen_random_uuid());
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
+            SELECT gen_random_uuid(),name || '_site',name,'00000000-0000-7000-8000-0000000097a1','market','other','https://' || name || '.example/','page',now(),now()
+            FROM unnest(ARRAY['first','second']) AS name;
+            INSERT INTO scfd.pipelines(id,content_source_id,scope_key,status,state_since,created_at)
+            SELECT gen_random_uuid(),s.id,scope,'active',now(),now() FROM scfd.content_sources s, unnest(ARRAY['a','b']) AS scope;
+            """);
+        var standing = await ScalarAsync<string>(pipelines);
+
+        (await ApplyThroughAsync("097-pipeline-plan-targets")).Should().EndWith("097-pipeline-plan-targets");
+
+        (await ScalarAsync<string>(pipelines)).Should().Be(standing, "a standing pipeline keeps every value");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.pipelines WHERE target_key IS NULL AND plan IS NULL")).Should().Be(4);
+        await ExecuteAsync($"UPDATE scfd.pipelines SET target_key = 'stalls_2', plan = {plan} WHERE scope_key = 'a'");
+        await FailsAsync($"UPDATE scfd.pipelines SET target_key = 'stalls_2', plan = {plan}", "ux_pipelines_content_source_target");
+        foreach (var broken in new[] { $"'Stalls', plan = {plan}", $"'a-b', plan = {plan}", $"'', plan = {plan}", $"repeat('a', 65), plan = {plan}", "'stalls', plan = NULL", $"NULL, plan = {plan}" })
+            await FailsAsync($"UPDATE scfd.pipelines SET target_key = {broken} WHERE scope_key = 'b'", "ck_pipelines_target");
+        await ExecuteAsync(MigrationSql("097-pipeline-plan-targets", "Apply"));
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.pipelines WHERE target_key = 'stalls_2'")).Should().Be(2, "a second apply changes nothing");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 92, CancellationToken.None)).Should().Contain("097-pipeline-plan-targets");
+
+        (await ColumnCountAsync("table_name = 'scfd.pipelines' AND column_name IN ('target_key', 'plan')")).Should().Be(0);
+        (await ScalarAsync<string>(pipelines)).Should().Be(standing);
+        await ExecuteAsync(MigrationSql("097-pipeline-plan-targets", "Rollback"));
+        (await ApplyThroughAsync("097-pipeline-plan-targets")).Should().EndWith("097-pipeline-plan-targets");
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

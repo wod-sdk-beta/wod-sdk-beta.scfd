@@ -65,8 +65,7 @@ public sealed class DiscoveryRetryTests
         const string catalog = "https://www.afisha.uz/ru/concerts";
         const string article = "https://www.afisha.uz/ru/concerts/2026/10/14/show";
         await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>());
-        await host.RegisterAsync("www.afisha.uz", ContentSourceReadMethod.Page);
-        var pipeline = await host.ScalarAsync<Guid>("SELECT id FROM scfd.pipelines WHERE scope->>'url'=@url", ("url", catalog));
+        var pipeline = (await host.RegisterAsync("www.afisha.uz", ContentSourceReadMethod.Page, pipelineScope: new() { Url = catalog })).PipelineId;
         host.Fetcher.Set(catalog, $"<html lang='ru'><a href='{article}'>Show</a></html>");
         host.Fetcher.Set(article, string.Empty, status: 404);
 

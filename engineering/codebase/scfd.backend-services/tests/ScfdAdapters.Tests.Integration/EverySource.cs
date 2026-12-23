@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -23,10 +24,11 @@ internal static class EverySource
         MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site.Key).ToHashSet(StringComparer.Ordinal));
 
     /// <summary>Replaces the Ocharo provisioner with one for every publisher and channel type; loads the packages.</summary>
-    /// <remarks>The packages stand in for Afisha's too, so the host loads no real Afisha package beside them.</remarks>
+    /// <remarks>The packages stand in for Afisha's too, so its real package leaves the host; its plan stays.</remarks>
     /// <param name="services">The host's services.</param>
     internal static IServiceCollection UseEveryOcharoSource(this IServiceCollection services)
     {
+        services.Remove(services.Single(item => ReferenceEquals(item.ImplementationInstance, AfishaContentPackage.Declaration)));
         foreach (var (key, name, specs) in OcharoPackages())
             services.AddTestContentPackage(key, name, specs);
 

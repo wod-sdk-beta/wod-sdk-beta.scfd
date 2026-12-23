@@ -12,16 +12,20 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 
 /// <summary>Provides the sync of every registered content package into the store, in one transaction.</summary>
 internal sealed class ContentPackageSyncService(
     IEnumerable<ContentPackageDeclaration> declarations,
+    IEnumerable<PipelinePlanDeclaration> pipelinePlans,
     IContentPublisherSyncService publishers,
     IContentSourceSyncService sources,
     IContentSourceCategorySyncService categories,
+    PipelinePlanSyncService pipelines,
     ScfdDbContext db,
     IEnumerable<IContentPackageSyncHook> hooks,
     EligibleContentSources eligible,
@@ -32,7 +36,8 @@ internal sealed class ContentPackageSyncService(
     {
         // One snapshot serves every step, so no step flattens the declarations again.
         IReadOnlyList<ContentPackageDeclaration> snapshot = [.. declarations];
-        if (ContentPackageCompositionRules.Validate(snapshot) is { } invalid)
+        IReadOnlyList<PipelinePlanDeclaration> plans = [.. pipelinePlans];
+        if ((ContentPackageCompositionRules.Validate(snapshot) ?? PipelinePlanRules.Validate(plans, snapshot)) is { } invalid)
             return Result<ContentPackageSyncSummary>.Fail(
                 ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Composition, invalid, null, null));
 
@@ -87,6 +92,18 @@ internal sealed class ContentPackageSyncService(
                 return Result<ContentPackageSyncSummary>.Fail(
                     ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Settings, hookError, null, null));
         }
+
+        // Last, because the source's adapter reads the settings the hook seeds.
+        if ((await pipelines.SyncAsync(plans, sourceOutcome.Accepted, cancellationToken))
+            .IsFailure(out var pipelineError, out var pipelineOutcome))
+            return Result<ContentPackageSyncSummary>.Fail(pipelineError);
+
+        summary = summary with
+        {
+            PipelineTargetsAdded = pipelineOutcome.Added,
+            PipelineTargetsUpdated = pipelineOutcome.Updated,
+            UndeclaredPipelineTargets = pipelineOutcome.Undeclared,
+        };
 
         // Checked outside the try: a cancelled start commits nothing and leaves no commit outcome to reconcile.
         cancellationToken.ThrowIfCancellationRequested();

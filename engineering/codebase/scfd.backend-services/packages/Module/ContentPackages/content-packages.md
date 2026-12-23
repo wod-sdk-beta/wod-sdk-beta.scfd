@@ -9,6 +9,7 @@ The [composition rules](Validators/ContentPackageCompositionRules.cs) check the 
 set and run before flattening, Files or any write. One `ValidationError` lists every problem. Each declaration
 declares exactly one publisher, its sources name that publisher and its bindings name its own sources. Two
 distinct declarations never claim one publisher key or declare one source key, even with identical values.
+The registered [pipeline plans](#pipeline-plans) are checked right after the packages, also on a host with no package.
 A source binds at most one enum and an enum belongs to one source. The same declaration instance registered
 twice counts once. Package tests keep the spec, logo, URL and enum-route checks.
 
@@ -26,8 +27,8 @@ retries it.
 [ContentPackageSyncService](Services/ContentPackageSyncService.cs) takes one snapshot of the registered
 declarations, distinct by reference, and runs these steps in order:
 
-1. `ContentPackageCompositionRules.Validate` checks the snapshot. A broken rule stops the sync at the
-   `Composition` stage, before Files and before any SQL.
+1. `ContentPackageCompositionRules.Validate` checks the snapshot, then `PipelinePlanRules.Validate` the registered
+   pipeline plans. A broken rule stops the sync at the `Composition` stage, before Files and before any SQL.
 2. With no declaration the sync publishes an empty eligible set and succeeds. It calls no Files broker, opens no
    transaction and runs no hook.
 3. `UploadLogosAsync` verifies each stored logo through Files, outside the transaction. It keeps the file when the
@@ -46,10 +47,12 @@ declarations, distinct by reference, and runs these steps in order:
    a copy that holds the stored id, for every routed member including retired ones.
 7. The hooks' `OnAppliedAsync` seeds default settings for inserted sources only, then checks in one query that
    every accepted source has a settings row. A stored source without one fails the sync at the `Settings` stage.
-8. The coordinator commits. The server can reject the commit for the deferred route constraint of two
+8. `PipelinePlanSyncService` writes the [pipeline plans](#pipeline-plans), last, because the adapters read the settings
+   step 7 seeds. A target it cannot apply fails the sync at the `PipelinePlans` stage.
+9. The coordinator commits. The server can reject the commit for the deferred route constraint of two
    categories of one source: that is a `Commit` stage failure. A commit whose acknowledgement is lost is logged
    once as an unknown outcome and its exception propagates; the stored rows are reconciled by key before a replay.
-9. After the commit the accepted source ids are published to `EligibleContentSources` and the summary is returned.
+10. After the commit the accepted source ids are published to `EligibleContentSources` and the summary is returned.
    A failure or an exception anywhere publishes nothing and reports no counts.
 
 A proposal's candidate id is a version 7 UUID of the clock's time. The repository stamps the row's times as it
@@ -77,6 +80,37 @@ counts as `Updated` or `Unchanged` like any other. Nothing is retired or restore
 names the stage only. It carries no metadata. A range input position maps back to its declared key through the
 range's ordered inputs. [Startup sync](../../../../../sources.md#startup-sync) lists the log event.
 
+## Pipeline plans
+
+A source's adapter declares its shared collection as one [`PipelinePlanDeclaration`](../../Abstractions/README.md#pipeline-plans),
+registered beside its broker. Only this step writes the pipelines, limits and cadence of a planned source;
+no product setup does. Each target is one `scfd.pipelines` row, found by `(content_source_id, target_key)`, and one
+`scfd.schedules` row per operation. `plan` holds the target as last applied, so a stored value that differs from it is
+an operator's.
+
+| Stored row | Written |
+|---|---|
+| none | the pipeline, `active`, with the declared name, URL, limits, key and plan; one schedule per operation, off |
+| a pipeline without a key that starts from the target's URL (adoption) | key, plan, name and limits; missing schedules, off; its own schedules, id, history and subscriptions stay |
+| the plan differs from the declaration | the URL and plan; the name, each limit and each cadence only where the row still holds the former declared value |
+| the plan equals the declaration | nothing |
+
+- The sync never writes a switch: a pipeline's pause, a schedule's `is_enabled`, a stage's options, the auto-off fields. Plan
+  rows start off, and an operator or a setup's `--schedules` turns them on.
+- An operator changes a name, a limit or a cadence through `UpdatePipelineAsync`, and it survives every start and every later
+  declaration. Setting the declared value again returns the row to the plan. The URL is the plan's: an update that moves a
+  planned pipeline to another scope answers `Conflict`.
+- These fail the sync, with their code in event `2103`: a URL another pipeline of the source holds (`RouteTaken`), a new selection
+  under a stored key (`SelectionChanged`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
+  refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
+- A target no loaded plan declares any more keeps its rows and runs under its switch. The sync names such targets in one
+  warning per start (`2106`); a host without an adapter for the source collects nothing and warns about nothing.
+- The step takes the scheduler's lock, then the source's pipeline rows, after the source rows are written. That order cannot
+  deadlock while no holder of the scheduler's lock writes `content_publishers`, `content_sources` or
+  `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a waiting sync. A host with no plan never takes the lock.
+- `DeclarePipelineAsync` takes no scheduler lock. When it declares a planned URL while the sync runs, the sync fails with a
+  `Conflict` and rolls back; the next start adopts the pipeline.
+
 ## Identity and updates
 
 A row says what is stored. [`EligibleContentSources`](../Sources/Services/EligibleContentSources.cs), held in memory per
@@ -87,6 +121,7 @@ host and published after the commit, says what this host may run. No stored colu
 | [Publisher](../ContentPublishers/content-publishers.md) | Organization key | Name, description and logo file |
 | [Source](../Sources/sources.md) | Source key, publisher ID and key, platform and URL | Name and read method |
 | [Category](../ContentSourceCategories/content-source-categories.md) | Source ID and key, external enum member | Route |
+| [Pipeline target](#pipeline-plans) | Source ID and target key | Name, URL, limits and cadence |
 
 A registry writes only its own records. A publisher, source or category the loaded declarations do not name stays
 exactly as stored and readable, with its timestamps, settings, operator switches, posts and history. Redeclaration

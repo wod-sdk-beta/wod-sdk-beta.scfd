@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>The sync holds one lock of its own: it waits for another sync, never for the scheduler's lock.</summary>
+/// <summary>The sync holds one lock of its own and, with no pipeline plan, never waits for the scheduler's lock.</summary>
 public sealed class ContentPackageSyncLockTests
 {
     private const string StaleName = "Old OLX name";

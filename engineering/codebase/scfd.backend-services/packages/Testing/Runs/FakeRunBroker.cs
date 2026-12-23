@@ -41,6 +41,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (source.Status != ContentSourceStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
+        if (!registry.IsLoaded(source.Id))
+            return Result<RunModel>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
 
         lock (gate)
         {

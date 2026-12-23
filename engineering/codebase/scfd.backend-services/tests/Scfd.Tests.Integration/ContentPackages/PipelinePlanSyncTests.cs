@@ -1,0 +1,354 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+
+namespace Scfd.Tests.Integration.ContentPackages;
+
+/// <summary>The startup sync writes the declared pipeline plans and leaves every value and switch of an operator.</summary>
+public sealed class PipelinePlanSyncTests
+{
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task Sync_ShouldInsertEachTargetWithItsSchedulesOff_WhenTheDatabaseIsFresh()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit));
+
+        var summary = await host.SyncedAsync();
+
+        (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((2, 0));
+        var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
+        (logged.Id, logged.Properties["PipelineTargetInsertedCount"], logged.Properties["PipelineTargetUpdatedCount"]).Should().Be((2102, 2, 0));
+        var pipelines = await PipelinesAsync(host);
+        pipelines.Select(row => row.TargetKey).Should().BeEquivalentTo("stalls", "fruit");
+        var stalls = pipelines.Single(row => row.TargetKey == "stalls");
+        stalls.Should().BeEquivalentTo(new
+        {
+            Name = "Market · stalls", Status = PipelineStatus.Active, IsPinned = false, AiModeType = AiModeType.Off,
+            Scope = new { Url = PlanSamples.Origin + "stalls", IsRestrictedToPath = false }, PlanSamples.Stalls.Limits,
+        });
+        stalls.Schedules.Select(row => (row.Type, row.ModeType, row.Every, row.Cron, row.TimeZone, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, ScheduleModeType.Interval, TimeSpan.FromHours(2), null, PipelineConstants.DefaultTimeZone, false),
+            (WorkType.Check, ScheduleModeType.Cron, null, "0 3 * * *", PipelineConstants.DefaultTimeZone, false));
+    }
+
+    [Fact]
+    public async Task Sync_ShouldChangeNoRow_WhenItRunsTwice()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
+            await first.SyncedAsync();
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+        clock.Advance(TimeSpan.FromHours(1));
+        await using var second = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Fruit, PlanSamples.Stalls));
+
+        var summary = await second.SyncedAsync();
+
+        (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((0, 0));
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows).And.NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldGiveEqualPlans_WhenThePlansAreRegisteredInOppositeOrders()
+    {
+        var other = PackageSamples.Package([PackageSamples.Publisher("poster", "Poster")], [PackageSamples.Source("poster_site", "poster")]);
+        var poster = new PipelinePlanDeclaration
+        {
+            ContentSourceKey = other.ContentSources[0].Key, Targets = [PlanSamples.Target("shows") with { Url = "https://poster_site.example/shows" }],
+        };
+        var reversed = PlanSamples.Plan([.. new[] { PlanSamples.Stalls, PlanSamples.Fruit }.Reverse()
+            .Select(target => target with { Operations = [.. target.Operations.Reverse()] })]);
+        string forward = await SyncHost.CreateDatabaseAsync(), backward = await SyncHost.CreateDatabaseAsync();
+
+        await using (var host = await StartAsync(forward, files: null, services =>
+        {
+            PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit), poster);
+            services.AddSingleton(other);
+        }))
+            await host.SyncedAsync();
+        await using (var host = await StartAsync(backward, files: null, services =>
+        {
+            services.AddSingleton(other);
+            PlanSamples.Load(services, poster, reversed, reversed);
+        }))
+            await host.SyncedAsync();
+
+        var plans = await PipelinePlanSnapshot.PlansAsync(forward);
+        plans.Split('\n').Should().HaveCount(3);
+        (await PipelinePlanSnapshot.PlansAsync(backward)).Should().Be(plans);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldKeepTheOperatorsValue_WhenTheDeclarationChanges()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+        {
+            await first.SyncedAsync();
+            var planned = (await PipelinesAsync(first)).Single();
+            await UpdateAsync(first, planned, new PipelineUpdate
+            {
+                Name = "The operator's name", Scope = planned.Scope, Limits = new() { MaxItems = 200 },
+                Schedules =
+                [
+                    new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), IsEnabled = true },
+                    new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 3 * * *", IsEnabled = false },
+                ],
+            });
+            await ExecuteAsync(connectionString, "UPDATE scfd.pipelines SET status = 'paused', pause_reason_type = 'operator', auto_off_after = 3");
+        }
+        var stored = await ColumnsAsync(connectionString);
+
+        await using var second = await StartAsync(connectionString, files, PlanSamples.Plan(Changed(PlanSamples.Stalls)));
+        var summary = await second.SyncedAsync();
+
+        (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((0, 1));
+        var pipeline = (await PipelinesAsync(second)).Single();
+        pipeline.Name.Should().Be("The operator's name");
+        pipeline.Limits.Should().Be(new PipelineLimits { MaxPages = 9, MaxItems = 200, MaxRequests = 90, MaxBytes = 5_000, MaxDuration = TimeSpan.FromMinutes(20) },
+            "only the member the operator set stays; the others follow the declaration");
+        pipeline.Status.Should().Be(PipelineStatus.Paused);
+        pipeline.Schedules.Select(row => (row.Type, row.Every, row.Cron, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, TimeSpan.FromHours(6), null, true),
+            (WorkType.Check, null, "0 4 * * *", false));
+        (await ColumnsAsync(connectionString)).Should().Be(stored, "ids, the switches, the threshold and the due times stay");
+
+        clock.Advance(TimeSpan.FromHours(1));
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+        await second.SyncedAsync();
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows, "the changed declaration is applied once");
+    }
+
+    [Fact]
+    public async Task Sync_ShouldFollowTheDeclaration_WhenTheRowStillHoldsTheOldValue()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true, next_due_at = '2026-12-15T00:00:00Z'");
+        var id = await ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.pipelines");
+        var declared = Changed(PlanSamples.Stalls) with
+        {
+            Url = PlanSamples.Origin + "stalls/all",
+            Operations = [PlanSamples.Stalls.Operations[0], .. Changed(PlanSamples.Stalls).Operations.Skip(1), new()
+            {
+                Type = WorkType.Refresh, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromDays(7),
+            }],
+        };
+
+        await using var second = await StartAsync(connectionString, files, services =>
+        {
+            PlanSamples.Load(services, PlanSamples.Plan(declared));
+            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture, WorkType.Check, WorkType.Refresh] });
+        });
+        await second.SyncedAsync();
+
+        var pipeline = (await PipelinesAsync(second)).Single();
+        (pipeline.Id, pipeline.Name, pipeline.Scope.Url).Should().Be((id, declared.Name, declared.Url));
+        pipeline.ScopeKey.Should().Contain(Uri.EscapeDataString("/stalls/all"));
+        pipeline.Limits.Should().Be(declared.Limits);
+        pipeline.Schedules.Select(row => (row.Type, row.Every, row.Cron, row.IsEnabled, IsDueKnown: row.NextDueAtUtc is not null)).Should().Equal(
+            (WorkType.Capture, TimeSpan.FromHours(2), null, true, true),
+            (WorkType.Refresh, TimeSpan.FromDays(7), null, false, false),
+            (WorkType.Check, null, "0 4 * * *", true, false));
+    }
+
+    [Fact]
+    public async Task Sync_ShouldAdoptTheLegacyRow_AndKeepItsIdAndSwitch_WhenItHoldsTheRoute()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        Guid sourceId;
+        PipelineModel legacy;
+        await using (var before = await StartAsync(connectionString, files))
+        {
+            sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
+            legacy = await ValueAsync(before, registry => registry.DeclarePipelineAsync(new()
+            {
+                ContentSourceId = sourceId, Name = "Stalls · Haven", Scope = new() { Url = PlanSamples.Origin + "stalls" }, IsPinned = true,
+                Limits = new() { MaxPages = 50, MaxItems = 500, MaxRequests = 80, MaxProbes = 100 },
+                Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(3), IsEnabled = true }],
+            }));
+            legacy.TargetKey.Should().BeNull();
+        }
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET last_queued_at = '2026-12-14T08:00:00Z', next_due_at = '2026-12-14T11:00:00Z'");
+        var stored = await ColumnsAsync(connectionString);
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit));
+        var summary = await host.SyncedAsync();
+
+        (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((1, 1));
+        var adopted = (await PipelinesAsync(host)).Single(row => row.TargetKey == "stalls");
+        (adopted.Id, adopted.Name, adopted.IsPinned, adopted.Limits).Should().Be((legacy.Id, "Market · stalls", true, PlanSamples.Stalls.Limits));
+        adopted.Schedules.Select(row => (row.Type, row.Every, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, TimeSpan.FromHours(3), true), (WorkType.Check, null, false));
+        (await ColumnsAsync(connectionString, $"p.id = '{legacy.Id}' AND s.type = 'capture'")).Should().Be(stored);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldWriteNothingAndWarnOnce_WhenAStoredTargetIsNoLongerDeclared()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
+        {
+            await first.SyncedAsync();
+            first.Parts.Events.SyncEvents.Should().NotContain(item => item.Id == 2106);
+        }
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true");
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+
+        foreach (var (plans, undeclared) in new (PipelinePlanDeclaration[], string)[]
+        {
+            ([PlanSamples.Plan(PlanSamples.Stalls)], "market_site/fruit"),
+            ([], "market_site/fruit, market_site/stalls"),
+        })
+        {
+            await using var host = await StartAsync(connectionString, files, plans);
+            var summary = await host.SyncedAsync();
+
+            (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((0, 0));
+            var warning = host.Parts.Events.SyncEvents.Should().ContainSingle(item => item.Level == LogLevel.Warning).Subject;
+            (warning.Id, warning.Properties["Targets"]).Should().Be((2106, undeclared));
+        }
+
+        // A host that loads the package without its adapter runs nothing of the source, so it has nothing to warn about.
+        await using var passive = await StartAsync(connectionString, files, services => services.AddSingleton(PlanSamples.Package));
+        await passive.SyncedAsync();
+        passive.Parts.Events.SyncEvents.Should().ContainSingle().Which.Id.Should().Be(2102);
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
+    }
+
+    [Theory]
+    [InlineData("route of another target", "RouteTaken")]
+    [InlineData("route of a legacy row", "RouteTaken")]
+    [InlineData("selection", "SelectionChanged")]
+    [InlineData("operation", "UnsupportedOperation")]
+    [InlineData("limits", "RefusedByAdapter")]
+    [InlineData("adapter", "NoAdapter")]
+    public async Task Sync_ShouldFailAndRollBack_WhenATargetCannotBeApplied(string broken, string code)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
+        {
+            var sourceId = (await first.SyncedAsync()).AcceptedContentSourceIds.Single();
+            await ValueAsync(first, registry => registry.DeclarePipelineAsync(new() { ContentSourceId = sourceId, Scope = new() { Url = PlanSamples.Origin + "legacy" } }));
+        }
+        // A new target and a stale publisher name show that a failure takes every earlier write back.
+        await ExecuteAsync(connectionString, "UPDATE scfd.content_publishers SET name = 'Old name'");
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+        var stalls = broken switch
+        {
+            "route of another target" => PlanSamples.Stalls with { Url = PlanSamples.Fruit.Url },
+            "route of a legacy row" => PlanSamples.Stalls with { Url = PlanSamples.Origin + "legacy" },
+            "selection" => PlanSamples.Stalls with { Selection = new() { Section = "stands" } },
+            "operation" => PlanSamples.Stalls with { Operations = [new() { Type = WorkType.Refresh, ModeType = ScheduleModeType.Manual }] },
+            "limits" => PlanSamples.Stalls with { Limits = new() { MaxPages = 51 } },
+            _ => PlanSamples.Stalls,
+        };
+        var targets = broken == "route of another target" ? [stalls] : new[] { stalls, PlanSamples.Target("bread") };
+
+        await using var host = await StartAsync(connectionString, files, services =>
+        {
+            if (broken == "adapter")
+                services.AddSingleton(PlanSamples.Package).AddSingleton(PlanSamples.Plan(targets));
+            else
+                PlanSamples.Load(services, PlanSamples.Plan(targets));
+        });
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        (error.StageType, error.Type, error.ContentSourceKey?.Value).Should()
+            .Be((ContentPackageSyncStageType.PipelinePlans, AppErrorType.Validation, PlanSamples.SourceKey));
+        var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
+        (logged.Id, logged.Properties["Failures"]).Should().Be((2103, $"-:Cause:Validation:{code}"));
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
+        (await ScalarAsync<string>(connectionString, "SELECT name FROM scfd.content_publishers")).Should().Be("Old name");
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldFailAtTheCompositionStage_WhenAPlanNamesASourceNoLoadedPackageDeclares()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        // No package at all: the check comes before the empty set returns early.
+        await using var host = await StartAsync(connectionString, files: null, services => services.AddSingleton(PlanSamples.Plan(PlanSamples.Stalls)));
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        (error.StageType, error.Type).Should().Be((ContentPackageSyncStageType.Composition, AppErrorType.Validation));
+        host.Parts.Events.SyncEvents.Single().Properties["Failures"].Should().Be("-:Cause:Validation:ForeignSource");
+    }
+
+    [Fact]
+    public async Task UpdatePipeline_ShouldAnswerConflict_WhenItMovesAPlannedPipelineToAnotherScope()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls));
+        await host.SyncedAsync();
+        var planned = (await PipelinesAsync(host)).Single();
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+
+        var moved = await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(planned.Id, new()
+        {
+            Name = planned.Name, Scope = new() { Url = PlanSamples.Origin + "elsewhere" }, Schedules = [],
+        }));
+
+        moved.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
+        await UpdateAsync(host, planned, new() { Name = "Stalls", Scope = planned.Scope, Schedules = [] });
+        (await PipelinesAsync(host)).Single().Name.Should().Be("Stalls");
+    }
+
+    /// <summary>Changes every value a target's row holds, bar the route.</summary>
+    private static PipelineTargetSpec Changed(PipelineTargetSpec target) => target with
+    {
+        Name = target.Name + " (new)",
+        Limits = target.Limits with { MaxPages = 9, MaxItems = 40, MaxRequests = 90, MaxBytes = 5_000 },
+        Operations =
+        [
+            new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(4) },
+            new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 4 * * *" },
+        ],
+    };
+
+    private Task<SyncHost> StartAsync(string connectionString, params PipelinePlanDeclaration[] plans) => StartAsync(connectionString, null, plans);
+
+    private Task<SyncHost> StartAsync(string connectionString, InMemoryFiles? files, params PipelinePlanDeclaration[] plans) =>
+        StartAsync(connectionString, files, services => PlanSamples.Load(services, plans));
+
+    private Task<SyncHost> StartAsync(string connectionString, InMemoryFiles? files, Action<IServiceCollection> configure) =>
+        SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, files, configure);
+
+    private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.ListPipelinesAsync());
+
+    private static Task UpdateAsync(SyncHost host, PipelineModel pipeline, PipelineUpdate update) =>
+        ValueAsync(host, registry => registry.UpdatePipelineAsync(pipeline.Id, update));
+
+    private static async Task<T> ValueAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> call) where T : notnull =>
+        await host.RunAsync(call) is Result<T>.Success success ? success.Value : throw new InvalidOperationException("The registry refused the call.");
+
+    /// <summary>Reads what the sync never writes on a standing row: ids, switches, threshold and due times.</summary>
+    private static Task<string> ColumnsAsync(string connectionString, string filter = "true") => ScalarAsync<string>(connectionString, $"""
+        SELECT string_agg(concat_ws(' ', p.id, p.status, p.pause_reason_type, p.state_since, p.is_pinned, p.ai_mode_type, p.step_overrides, p.auto_off_after,
+            p.failures_since, p.created_at, s.id, s.type, s.is_enabled, s.last_queued_at, s.next_due_at, s.created_at), E'\n' ORDER BY s.type)
+        FROM scfd.pipelines p JOIN scfd.schedules s ON s.pipeline_id = p.id WHERE {filter}
+        """);
+
+    private static Task ExecuteAsync(string connectionString, string sql) => ContentStoreProbe.ExecuteAsync(connectionString, sql);
+
+    private static Task<T> ScalarAsync<T>(string connectionString, string sql) => ContentStoreProbe.ScalarAsync<T>(connectionString, sql);
+}

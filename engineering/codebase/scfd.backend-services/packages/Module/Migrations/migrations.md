@@ -412,3 +412,7 @@ rows intact and avoid a general checksum repair.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
+- A pipeline a source's plan declares holds its target's key and the target as last applied: `097-pipeline-plan-targets` adds
+  `scfd.pipelines.target_key` and `plan`, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
+  (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
+  drops both columns; the next start of a release with 097 adopts the rows again and writes their declared limits and names.

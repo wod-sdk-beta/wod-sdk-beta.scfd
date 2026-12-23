@@ -1,12 +1,14 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Setup;
@@ -135,11 +137,13 @@ public sealed class OcharoSetupRulesTests
         SetupHost.AddUnrelatedPackage(services);
     }
 
-    private static void Provisioned(IServiceCollection services) => services.AddOcharoEventContentSources().AddAfishaContentPackage();
+    private static void Provisioned(IServiceCollection services) => services.AddOcharoEventContentSources();
 
     private static void NotLoaded(IServiceCollection services)
     {
         services.AddOcharoEventContentSources();
+        services.RemoveAll<ContentPackageDeclaration>();
+        services.RemoveAll<PipelinePlanDeclaration>();
         SetupHost.AddUnrelatedPackage(services);
     }
 

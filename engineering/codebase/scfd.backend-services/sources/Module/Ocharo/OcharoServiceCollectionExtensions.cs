@@ -6,17 +6,20 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Composes private source parsers over the public SCFD engine.</summary>
 public static class OcharoServiceCollectionExtensions
 {
-    /// <summary>Registers Afisha's website broker, the Ocharo filters, the provisioner and the catalog.</summary>
+    /// <summary>Registers Afisha's website broker, package and plan, the Ocharo filters, setup and the catalog.</summary>
     /// <remarks>Performs no I/O. Register an <see cref="OcharoRegisteredSources"/> singleton for another set.</remarks>
     public static IServiceCollection AddOcharoEventContentSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
+        services.AddAfishaContentPackage();
+        services.AddSingleton(AfishaPipelinePlan.Declaration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoRelevanceFilter>());
         services.TryAddScoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),

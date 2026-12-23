@@ -27,9 +27,13 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run.
+- The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
+  writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).
+  `PipelineModel.TargetKey` names the target; an update that would change such a pipeline's scope key answers `Conflict`.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
-  adapter's sections as dormant pipelines when a source is created and backfills existing sources.
+  adapter's sections as dormant pipelines when a source is created and backfills existing sources, only where the section
+  asks for one (`ShouldRegisterPassivePipeline`); OLX and Afisha declare a plan instead.
 - The suite `RegistrationBrokerConformance` (`packages/Testing`) runs against this broker, the Client and the fake in
   `Scfd.Tests.Conformance`.
 - The in-host declaration is shared by the module and the fake and no broker contract carries it, so the client has no

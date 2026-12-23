@@ -299,8 +299,11 @@ public sealed class ContentPackageSyncVerbTests
         outcome.Output.Should().BeEmpty();
         sync.Calls.Should().Be(1);
         var changed = (await StoreSnapshot.TakeAsync(host)).ChangedSince(before);
-        changed.Should().BeEquivalentTo(["content_publishers", "content_sources", "content_source_categories", "content_source_settings"],
-            "the sync's own rows are committed and nothing is provisioned or switched on after it");
+        changed.Should().BeEquivalentTo(
+            ["content_publishers", "content_sources", "content_source_categories", "content_source_settings", "pipelines", "schedules"],
+            "the sync's own rows are committed and nothing is provisioned after it");
+        (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.pipelines WHERE target_key IS NULL")).Should().Be(0);
+        (await SyncGateHost.ScalarAsync<long>(host, "SELECT count(*) FROM scfd.schedules WHERE is_enabled")).Should().Be(0, "nothing is switched on");
     }
 
     [Fact]

@@ -194,7 +194,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             if (AfishaUrls.IsArticle(url))
             {
                 string identity = AfishaUrls.Identity(url);
-                targets.TryAdd(identity, new DiscoveredUrl { Url = identity });
+                targets.TryAdd(identity, new DiscoveredUrl { Url = identity, ExternalKey = identity });
             }
             else if (AfishaUrls.Section(url) is { } category && (section is null || category == section)
                 && !string.Equals(url.AbsolutePath.TrimEnd('/'), basis.AbsolutePath.TrimEnd('/'), StringComparison.Ordinal))

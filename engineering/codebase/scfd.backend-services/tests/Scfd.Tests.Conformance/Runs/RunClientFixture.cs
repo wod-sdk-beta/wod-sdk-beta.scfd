@@ -20,6 +20,8 @@ public sealed class RunClientFixture : IAsyncLifetime
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
     public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
+    /// <summary>Gets the in-process host's container.</summary>
+    public IServiceProvider HostServices => host.Services;
     public ServiceProvider Services { get; private set; } = null!;
     /// <summary>Gets the service's database, where the history cases seed runs.</summary>
     public string ConnectionString { get; private set; } = null!;

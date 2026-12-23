@@ -50,7 +50,8 @@ Collection depends on the installation's Meta connection and publisher eligibili
 
 ## Startup sync
 
-Only the startup sync writes publishers, sources and categories, through range upserts, in one transaction. A host
+Only the startup sync writes publishers, sources and categories, through range upserts, and the pipelines the adapters'
+plans declare, in one transaction. A host
 syncs exactly the packages it loads. The [package lead doc](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
 holds the steps and counts. The host runs them after the store migration and verification:
 
@@ -58,8 +59,10 @@ holds the steps and counts. The host runs them after the store migration and ver
 2. Upload or reuse each publisher's logo in Files, outside the transaction.
 3. Begin the transaction and take the sync's own lock, then upsert publishers, sources and categories in that order.
 4. Seed default settings for each inserted source and check that every accepted source has a settings row.
-5. Commit, then publish the accepted source ids as the host's eligible set.
-6. Reconcile the catalog and the source sections, then seed the pipeline stages, over the accepted sources only.
+5. Write the declared [pipeline plans](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md#pipeline-plans):
+   new targets start with their schedules off, and every value or switch an operator set stays.
+6. Commit, then publish the accepted source ids as the host's eligible set.
+7. Reconcile the catalog and the source sections, then seed the pipeline stages, over the accepted sources only.
 
 - An absent package writes nothing. A registry the host does not load stays as stored and readable: rows, posts,
   history, timestamps, settings and switches. Its sources are not accepted, so this host runs no pipeline for them
@@ -76,12 +79,13 @@ holds the steps and counts. The host runs them after the store migration and ver
 - A broken composition rule, a changed publisher, platform or URL on a stored source, a parent the store does not hold, a
   name or address another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole
   sync. It rolls back and the serving host does not start: startup throws before the catalog and pipeline steps.
-- Events: `2102` `Information` reports the insert and update counts of each vector. `2103` `Error` reports a failed
+- Events: `2102` `Information` reports the insert and update counts of each vector, pipeline targets included. `2103` `Error` reports a failed
   sync with the `Phase` (the failed stage), the source and publisher key when known, the `ErrorType` and at most ten
   failures as position, kind, type and field codes; it carries no error text and no value. `2104` `Error` reports a commit
   whose acknowledgement was lost; reconcile the stored rows by key before the next start. `2105` `Error` reports any
-  other sync that threw, by the exception's type and never its message. `2101`, the repositories' per-range `Debug`
-  summary, shares the `2100` range.
+  other sync that threw, by the exception's type and never its message. `2106` `Warning` names the stored pipeline
+  targets no loaded plan declares; each keeps running under its switch until an operator turns it off. `2101`, the
+  repositories' per-range `Debug` summary, shares the `2100` range.
 
 ## Planned Haven additions
 

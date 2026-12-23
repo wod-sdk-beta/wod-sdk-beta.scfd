@@ -322,6 +322,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
+        if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
+            return Result<PipelineModel>.Fail(RegistrationErrors.PipelineScopePlanned(targetKey));
 
         var (limits, limitsError) = RegistrationRules.MergeLimits(StoreJson.Read(pipeline.Limits, new PipelineLimits()), update.Limits);
 

@@ -37,7 +37,7 @@ public sealed class ContentPackageSyncServiceTests
         };
         var publishers = new CountingPublisherSync();
         // No store and no later vector: a composition failure reaches neither.
-        var sync = new ContentPackageSyncService([package], publishers, null!, null!, null!, [], new EligibleContentSources(),
+        var sync = new ContentPackageSyncService([package], [], publishers, null!, null!, null!, null!, [], new EligibleContentSources(),
             NullLogger<ContentPackageSyncService>.Instance);
 
         var result = await sync.SyncAsync();

@@ -54,6 +54,7 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("ocharo.afisha", false, "subject-1");
+        var planned = Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync());
 
         var bulk = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync());
 
@@ -61,7 +62,8 @@ public sealed class ContentSourceCatalogSetupTests
         bulk.ContentSources.Should().NotContain(row => row.ContentPublisherId == "afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NOT NULL"))
             .Should().Be(0, "the sync stored the source, and a bulk setup that skips its entry stamps nothing");
-        Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).Should().BeEmpty("a skipped entry gets no pipeline");
+        Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).Should().BeEquivalentTo(planned, "a skipped entry's setup touches no pipeline");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(0, "a skipped entry gets no subscription");
         (await host.ScalarAsync<bool>("SELECT is_turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
         var named = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync(contentPublisherIds: ["afisha"]));
@@ -163,8 +165,10 @@ public sealed class ContentSourceCatalogSetupTests
 
             var pipelines = Value(await registry.ListPipelinesAsync());
 
-            pipelines.Should().OnlyContain(pipeline => pipeline.ContentSourceId == source.Id && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
-            pipelineCounts.Add(pipelines.Count);
+            pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
+            pipelines.Where(pipeline => pipeline.ContentSourceId != source.Id).Should()
+                .OnlyContain(pipeline => pipeline.TargetKey != null, "the startup sync's planned targets are the only other pipelines");
+            pipelineCounts.Add(pipelines.Count(pipeline => pipeline.ContentSourceId == source.Id));
         }
 
         pipelineCounts.Should().Equal([7], "OLX's three Haven and seven Listings searches share the one source, and three of them name the same address as a Listings search, so one pipeline per source and address makes seven; none of the other sites' are there");

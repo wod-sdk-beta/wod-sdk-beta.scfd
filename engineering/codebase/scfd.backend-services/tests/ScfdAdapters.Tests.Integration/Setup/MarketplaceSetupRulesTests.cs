@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
@@ -146,6 +147,7 @@ public sealed class MarketplaceSetupRulesTests
     {
         services.AddScfdListingContentSources();
         services.RemoveAll<ContentPackageDeclaration>();
+        services.RemoveAll<PipelinePlanDeclaration>();
         SetupHost.AddUnrelatedPackage(services);
     }
 

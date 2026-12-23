@@ -52,11 +52,14 @@ internal static partial class ContentPackageSyncLogExtensions
     /// <param name="sourceUpdatedCount">The number of sources updated.</param>
     /// <param name="categoryInsertedCount">The number of category rows inserted.</param>
     /// <param name="categoryUpdatedCount">The number of category rows updated.</param>
+    /// <param name="pipelineTargetInsertedCount">The number of plan targets that got a new pipeline.</param>
+    /// <param name="pipelineTargetUpdatedCount">The number of plan targets whose pipeline was adopted or changed.</param>
     /// <param name="elapsedMs">The duration of the sync.</param>
     [LoggerMessage(EventId = 2102, Level = LogLevel.Information, Message = "Content packages synced: publishers "
         + "{PublisherInsertedCount} inserted, {PublisherUpdatedCount} updated; sources "
         + "{SourceInsertedCount} inserted, {SourceUpdatedCount} updated; categories "
-        + "{CategoryInsertedCount} inserted, {CategoryUpdatedCount} updated in {ElapsedMs}ms")]
+        + "{CategoryInsertedCount} inserted, {CategoryUpdatedCount} updated; pipeline targets "
+        + "{PipelineTargetInsertedCount} inserted, {PipelineTargetUpdatedCount} updated in {ElapsedMs}ms")]
     public static partial void Synced(
         this ILogger logger,
         int publisherInsertedCount,
@@ -65,7 +68,17 @@ internal static partial class ContentPackageSyncLogExtensions
         int sourceUpdatedCount,
         int categoryInsertedCount,
         int categoryUpdatedCount,
+        int pipelineTargetInsertedCount,
+        int pipelineTargetUpdatedCount,
         long elapsedMs);
+
+    /// <summary>Logs the stored plan targets no loaded plan declares; their rows and switches stand.</summary>
+    /// <param name="logger">The sync boundary's logger.</param>
+    /// <param name="targetCount">The number of targets.</param>
+    /// <param name="targets">The targets, as source key and target key.</param>
+    [LoggerMessage(EventId = 2106, Level = LogLevel.Warning, Message = "{TargetCount} stored pipeline targets are declared by no loaded "
+        + "plan: {Targets}; each keeps its rows and runs while its schedules are on, so turn them off to stop it")]
+    public static partial void PipelineTargetsUndeclared(this ILogger logger, int targetCount, string targets);
 
     /// <summary>Logs a commit whose acknowledgement was lost, so its outcome is unknown.</summary>
     /// <param name="logger">The coordinator's logger.</param>

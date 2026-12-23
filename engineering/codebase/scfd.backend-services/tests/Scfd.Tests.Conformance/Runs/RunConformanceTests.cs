@@ -22,6 +22,7 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
     public void Dispose() => scope.Dispose();
 }
 
@@ -31,6 +32,7 @@ public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBro
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.HostServices.SetContentSourceEligible(contentSourceId, isLoaded);
 }
 
 public sealed class FakeRunConformanceTests : RunBrokerConformance
@@ -46,4 +48,6 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
         ((FakeRunBroker)Runs).SeedRuns(runs);
         return Task.CompletedTask;
     }
+
+    protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => registry.SetLoaded(contentSourceId, isLoaded);
 }

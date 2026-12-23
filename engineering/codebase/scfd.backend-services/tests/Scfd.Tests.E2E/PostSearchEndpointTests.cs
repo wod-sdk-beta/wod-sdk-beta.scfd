@@ -23,6 +23,7 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -48,7 +49,8 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     {
         string database = (await PostgresServer.SharedAsync()).NewDatabase("estate_search");
         // The deployed packages would store sources of their own; the directory below must hold only the test's.
-        await using var collector = ScfdApiFixture.CreateHost(database, services: services => services.RemoveAll<ContentPackageDeclaration>());
+        await using var collector = ScfdApiFixture.CreateHost(database,
+            services: services => services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>());
         using var collectorClient = collector.CreateClient();
         collectorClient.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = collector.Services.CreateScope();

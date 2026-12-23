@@ -18,12 +18,13 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 /// <summary>Composes private marketplace sources over SCFD without subscribing them to the Ocharo event feed.</summary>
 public static class MarketplaceServiceCollectionExtensions
 {
-    /// <summary>Registers OLX's website broker, listing filter, provisioner, site catalog and category entity.</summary>
+    /// <summary>Registers OLX's website broker, package, plan and listing filter, setup and the site catalog.</summary>
     /// <remarks>Register a <see cref="MarketplaceRegisteredSites"/> singleton to compose another set.</remarks>
     public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
         services.AddOlxContentPackage();
+        services.AddSingleton(OlxPipelinePlan.Declaration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsProcessor>(RentalTermsProcessor.ProcessorKey);
         services.AddOptions<RentalTermsOptions>();

@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Afisha;
@@ -31,7 +31,7 @@ public sealed class AfishaScheduledStagesTests
         var origin = new FakeOrigin(clock);
         await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
         {
-            services.AddOcharoEventContentSources().AddAfishaContentPackage();
+            services.AddOcharoEventContentSources();
             services.AddSingleton<IPageFetcher>(origin);
         });
         var setup = await host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(provisioner => provisioner.EnsureAsync());
@@ -67,6 +67,39 @@ public sealed class AfishaScheduledStagesTests
         events.Select(item => (item.Data!.Value.GetProperty("starts").GetProperty("value").GetString()![..10],
                 item.Data!.Value.GetProperty("media")[0].GetProperty("url").GetString()))
             .Should().BeEquivalentTo(Articles.Select(article => (Starts(article), (string?)Image(article))));
+    }
+
+    [Fact]
+    public async Task FollowUp_ShouldFetchNoArticleAgain_WhenACaptureRunAlreadyStoredIt()
+    {
+        var clock = SetupHost.NewClock();
+        var origin = new FakeOrigin(clock);
+        await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
+        {
+            services.AddOcharoEventContentSources();
+            services.AddSingleton<IPageFetcher>(origin);
+        });
+        var setup = await host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(provisioner => provisioner.EnsureAsync());
+        var route = setup.ContentSources.Single(item => item.Seed == Listing);
+        origin.Serve(Listing, await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Afisha", "Fixtures", "ru-fashion-listing.html")));
+        foreach (var article in Articles)
+            origin.Serve(Url(article), Page(article));
+        await host.ValueAsync<IRunBroker, RunModel>(runs => runs.StartAsync(route.PipelineId));
+        await host.DrainAsync();
+        string[] stored = [.. origin.Requests.Skip(1)];
+        stored.Should().HaveCount(4, "the target's page budget of five holds the listing and four articles");
+        (await host.PostsAsync()).Select(post => post.Links.Single().Url).Should().BeEquivalentTo(stored);
+
+        await host.EnableStageAsync(route.PipelineId, WorkType.PostPreviewCapture, TimeSpan.FromMinutes(10));
+        await host.EnableStageAsync(route.PipelineId, WorkType.PostFollowUpCapture, TimeSpan.FromMinutes(1));
+        await host.TickAsync();
+        await host.DrainAsync();
+        clock.Advance(TimeSpan.FromMinutes(1));
+        (await host.TickAsync()).Should().Be(1, "the other four listed articles are due");
+        await host.DrainAsync();
+
+        origin.Requests.Skip(1 + stored.Length).Should().BeEquivalentTo([Listing, .. Articles.Select(Url).Except(stored)]);
+        (await host.PostsAsync()).Should().HaveCount(Articles.Length);
     }
 
     private static string Url(string article) => Listing + "/" + article;

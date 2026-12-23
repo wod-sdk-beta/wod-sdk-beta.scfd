@@ -21,6 +21,15 @@ public sealed record ContentPackageSyncSummary
     /// <summary>Gets the number of category rows whose route was updated.</summary>
     public int CategoriesUpdated { get; init; }
 
+    /// <summary>Gets the number of plan targets that got a new pipeline.</summary>
+    public int PipelineTargetsAdded { get; init; }
+
+    /// <summary>Gets the number of plan targets whose pipeline was adopted or changed.</summary>
+    public int PipelineTargetsUpdated { get; init; }
+
+    /// <summary>Gets the stored targets no loaded plan declares, as <c>{source key}/{target key}</c>.</summary>
+    public IReadOnlyList<string> UndeclaredPipelineTargets { get; init; } = [];
+
     /// <summary>Gets the ids of the sources added.</summary>
     public IReadOnlyList<Guid> AddedContentSourceIds { get; init; } = [];
 

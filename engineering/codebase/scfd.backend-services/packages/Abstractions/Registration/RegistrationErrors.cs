@@ -60,4 +60,9 @@ public static class RegistrationErrors
     /// <param name="scopeKey">The scope key both share.</param>
     public static AppError PipelineExists(string scopeKey) =>
         AppErrorFactory.Conflict($"A pipeline over this content source with the scope '{scopeKey}' exists; join it instead.");
+
+    /// <summary>Creates the error for an update that moves a planned pipeline to another scope.</summary>
+    /// <param name="targetKey">The key of the plan target the pipeline collects.</param>
+    public static AppError PipelineScopePlanned(string targetKey) =>
+        AppErrorFactory.Conflict($"The source's plan sets the scope of the target '{targetKey}'; change its URL in the plan.");
 }

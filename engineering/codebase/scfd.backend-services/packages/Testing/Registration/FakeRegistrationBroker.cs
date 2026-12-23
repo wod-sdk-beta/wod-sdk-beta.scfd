@@ -36,6 +36,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly List<ContentSourceModel> sources = [];
     private readonly List<ContentPublisherDto> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
+    private readonly HashSet<Guid> unloaded = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -371,6 +372,8 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 MaxProbes = stated.MaxProbes ?? pipeline.Limits.MaxProbes,
             };
 
+            if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
+                return Fail<PipelineModel>(RegistrationErrors.PipelineScopePlanned(targetKey));
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId
@@ -414,6 +417,21 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         {
             return Ok<IReadOnlyList<PipelineModel>>([.. pipelines]);
         }
+    }
+
+    /// <summary>Sets whether this host loads a source's package; a declared source starts loaded.</summary>
+    /// <param name="contentSourceId">The source.</param>
+    /// <param name="isLoaded">Whether the host loads its package; one it does not load starts no run.</param>
+    public void SetLoaded(Guid contentSourceId, bool isLoaded)
+    {
+        lock (gate)
+            _ = isLoaded ? unloaded.Remove(contentSourceId) : unloaded.Add(contentSourceId);
+    }
+
+    internal bool IsLoaded(Guid contentSourceId)
+    {
+        lock (gate)
+            return !unloaded.Contains(contentSourceId);
     }
 
     /// <summary>Sets a pipeline's next due capture time, as the scheduler would.</summary>

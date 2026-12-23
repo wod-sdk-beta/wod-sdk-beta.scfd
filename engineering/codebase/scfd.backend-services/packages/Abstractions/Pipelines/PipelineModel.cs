@@ -20,6 +20,9 @@ public sealed record PipelineModel
     /// <summary>Gets the pipeline's display name.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Gets the key of the plan target the pipeline collects; null for one no plan declared.</summary>
+    public string? TargetKey { get; init; }
+
     /// <summary>Gets the pipeline's lifecycle state.</summary>
     public required PipelineStatus Status { get; init; }
 

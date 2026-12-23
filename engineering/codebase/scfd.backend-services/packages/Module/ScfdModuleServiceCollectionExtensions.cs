@@ -75,6 +75,7 @@ public static class ScfdModuleServiceCollectionExtensions
         services.TryAddScoped<IContentSourceSyncService, ContentSourceSyncService>();
         services.TryAddScoped<IContentSourceCategorySyncService, ContentSourceCategorySyncService>();
         services.TryAddScoped<IContentSourceModeService, ContentSourceModeService>();
+        services.TryAddScoped<PipelinePlanSyncService>();
         services.TryAddScoped<IContentPackageSyncService, ContentPackageSyncService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentPackageSyncHook, ScfdContentPackageSyncHook>());
         services.AddOptions<ScfdContentSourceOptions>();

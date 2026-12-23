@@ -682,7 +682,7 @@ public sealed partial class ContentSourceAssetsTests
             builder.Configure();
             // Synthetic scenarios own the whole queue. Startup packages add media rules and favicon jobs.
             if (!useStartupPackages)
-                builder.Services.RemoveAll<ContentPackageDeclaration>();
+                builder.Services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
             builder.Services.AddFakeFiles();
             // Drive the actual durable worker one item at a time, without timers or any outbound HTTP.
             foreach (var service in builder.Services.Where(service => service.ServiceType == typeof(IHostedService)

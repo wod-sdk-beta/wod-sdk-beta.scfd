@@ -34,6 +34,8 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IContentSourceConfigur
                 $"https://{source.Url?.IdnHost}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
                 Key = section.Key,
+                // Afisha's pipeline plan declares the sections SCFD collects.
+                ShouldRegisterPassivePipeline = false,
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
                 IsRestrictedToPath = false,
             }];
