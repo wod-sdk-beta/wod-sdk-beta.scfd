@@ -12,8 +12,8 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 
 | Namespace | Holds |
 |---|---|
-| `Registration` | `IRegistrationBroker` — tenants, API keys, containers, sources, pipelines — its routes and errors |
-| `Tenants` · `Containers` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
+| `Registration` | `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines — its routes and errors |
+| `Tenants` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
 | `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, and the host's `ContentSourceRegistration` |
@@ -26,10 +26,10 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 ### Catalog
 
 - `IContentSourceCatalog` is code and data of the image, never of one instance: its entries are the same everywhere, and the instance's database records which are on (`scfd.catalog_sources`)
-- `FindContentSourcesAsync` finds the stored sources of its entries by key, else by type and address, in the containers its setup uses; it reads and writes nothing else
+- `FindContentSourcesAsync` finds the stored sources of its entries by key, else by type and address; it reads and writes nothing else
 - `SetUpAsync` records nothing on failure; a provisioner calls `IContentSourceCatalogRecords.RecordSetUpAsync` after a successful setup (`ocharo setup`, `marketplace setup`)
 - `RecordSetUpAsync` stamps the entry key on every source that carries none, then writes an `on` record changed by `setup` when the entry has none, or, with `overrideOff`, when it is off; an entry already on keeps its record
-- the record belongs to the instance, not to a tenant or container
+- the record belongs to the instance, not to a tenant
 - `ContentSourceCatalogConstants` holds the reason a run, a capture write or a resume is refused for a source the instance turned off
 - `ContentSourceRouteConstants.Catalog` lists every registered entry and whether it is on; an entry's key follows the route (`api/content-sources/catalog/{key}`)
 

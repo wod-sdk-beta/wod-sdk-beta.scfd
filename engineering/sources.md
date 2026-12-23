@@ -48,7 +48,7 @@ Collection depends on the installation's Meta connection and publisher eligibili
 - Ocharo uses the [publisher registry](codebase/scfd.backend-services/sources/Module/Ocharo/ocharo-event-sources.json)
   for exact website, feed, Telegram and Instagram entries and their collection modes.
 - Haven uses the [marketplace profile](codebase/scfd.backend-services/sources/Module/Marketplace/MarketplaceProfiles.cs)
-  for rental collection and imports.
+  for rental collection; setup provisions its OLX searches only.
 
 ## Startup sync
 

@@ -158,9 +158,6 @@ declares its own enums, with the attributes on the members.
   key that starts with the publisher key and `_` (`olx_uz_website`), never a registry name such as `olx-uz`.
 - must name an internal member by its English path in PascalCase (`RealEstateApartmentsRental`) and never rename one once
   published, as an external member is ([ECA Abstractions README § External enum](../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/README.md#external-enum)); only the source key is snake_case.
-- persisted marketplace values keep their old form until the development cutover re-seeds them: `MarketplaceSite.Key`
-  and catalog keys such as `marketplace.olx-uz`. The OLX adapter links to a marketplace site by the site's host
-  (`CanServe`), not by key, so the source key rename leaves the link working.
 
 ## Lookups and paths
 
@@ -261,7 +258,7 @@ An internal tree only maps externals and keeps queries short, so it changes free
 - a row's identity is its source and external member (`ux_content_source_categories_source_external`, `087`): the route is the row's
   current address and may move while the member stays, and two members of one source never share a route. The internal category is not
   stored: its mapping is logged for telemetry later (developer, 2026-12-13). Links from run rows to category rows come later.
-- a row is built with `new ContentSourceCategoryEntity<TExternal>(source, external)`, which takes `Route` from `EnumRoutes<TExternal>`, so a
+- a row is built with `new ContentSourceCategoryEntity<TExternal>(id, source, external)`, which takes `Route` from `EnumRoutes<TExternal>`, so a
   new row's route never disagrees with its member; a member that declares no route is refused (developer, 2026-12-14).
 - a host composes one enum per source key and one key per enum: `AddScfdContentSourceCategories` throws when a key is registered with a
   second enum or an enum under a second key, and the context refuses the same conflict at model build (developer, 2026-12-14).

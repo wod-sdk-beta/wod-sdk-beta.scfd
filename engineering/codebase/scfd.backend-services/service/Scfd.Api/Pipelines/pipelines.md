@@ -58,8 +58,8 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 - `pipelines hosts` writes nothing; it lists each host lane the work items use, with the lane's pause and its host's pause
   and Retry-After (read from `host_state` in one read-only query)
 - last line:
-  `{"hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}`
-- `paused` is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds work of a
+  `{"hosts":[{"host","lane","isPaused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}`
+- `isPaused` is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds work of a
   run kind the host's two hold
 - the engine's claim skips the host's two for Post Content Processing runs only, judged by the run's kind, not the lane's
   name: a lane whose work is all Post Content Processing prints the host fields but is not counted paused by them, while a
@@ -142,13 +142,13 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 - a pipeline's own value wins over `Scfd:Worker:AutoOffAfter` (10 by default); `0` never turns it off; `default` returns to the
   host's
 - it writes only that value: it never turns a row on or off and never starts the count again
-- last line: `{"pipelineId","autoOff":{"after","fromDefault","failures","off"}}`
+- last line: `{"pipelineId","autoOff":{"after","isFromDefault","failures","off"}}`
 
 ## show
 
 - `pipelines show --pipeline <id> [--runs <n>]` writes nothing; the last line carries the pipeline's name, state, limits and
   schedules (the Post Preview Capture and Post FollowUp Capture stage rows among them), its `autoOff`
-  (`{"after","fromDefault","failures","off":null|{"atUtc","runId","failures","reasonType"}}`) and its newest `n` runs
+  (`{"after","isFromDefault","failures","off":null|{"atUtc","runId","failures","reasonType"}}`) and its newest `n` runs
   (5 by default, 0-20), with counters only: no post text and no URL
 - each run row carries `bytes`, the metered wire bytes (gzip/br as received) of a run since v0.2.67, the decoded bytes of an
   earlier one

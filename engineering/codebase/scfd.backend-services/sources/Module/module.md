@@ -11,7 +11,7 @@ holds a capture cadence per profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent`
 `type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance
 verdict), Ocharo's one
 selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and the registry publishers whose posts count,
-or `followRegistry` for every provisioned publisher, resolved to a container's content publishers at setup) and explicit
+or `followRegistry` for every provisioned publisher, resolved to the instance's content publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
 `AddScfdListingContentSources`, `MarketplaceProvisioner`). OLX's category rows are mapped by the binding its content
@@ -23,8 +23,8 @@ Not packable: `Scfd.Api` references this project and the image ships it.
 // After the SCFD engine, readers, posts and delivery registrations:
 services.AddOcharoEventContentSources();
 // Explicit operator operation, through a scope:
-await provisioner.EnsureAsync(shouldEnableSchedules: false);
-// The same, plus the tenant's `ocharo-events` selector subscription (it follows every publisher the container provisions):
+await provisioner.EnsureAsync(enableSchedules: false);
+// The same, plus the tenant's `ocharo-events` selector subscription (it follows every publisher the instance provisions):
 await provisioner.EnsureAsync(selector: true);
 ```
 
@@ -32,7 +32,7 @@ await provisioner.EnsureAsync(selector: true);
 `auto`) and sets it on them; the setup verb and route pass none; import-only sources stay `off`.
 
 `selector: true` creates `ocharo-events` once and keeps it as it is afterwards, so a client's edits survive;
-`shouldResetSelector: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
+`selectorReset: true` puts the file's selector back as a selector change by `ocharo setup`, and a file equal to the stored
 selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being created beside it until they retire.
 
 Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or example capability.
@@ -53,9 +53,8 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - Cadences start disabled unless `enableSchedules`, which on a planned pipeline only turns on the capture and check rows it
   holds. On an unplanned one a request also switches on the registry cadences of pipelines that
   already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
-  The channel's profile gives the capture cadence (four daily windows on a cron by default); the check runs every 24 hours.
-- A source with no publisher joins its content publisher, keyed and named as the registry has it, and a source with no display
-  name gets one; a publisher or name an operator set is kept.
+  The channel's profile gives the capture cadence (four daily windows on a cron by default); a check, where the
+  profile declares one, runs every 24 hours.
 - `tenantSlug` names the owning tenant, `ocharo` by default; another slug gives that tenant its own subscriptions over the
   same shared pool, such as an isolation probe.
 - `modelProcessing` sets the mode of every selected source, through `IContentSourceModeService`, which updates the mode and
@@ -83,8 +82,8 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - A channel's source specification takes the profile's type and read method at the address `TryReadUrl` reads from the
   seed: `https://www.instagram.com/{username}/` for an Instagram account, `https://t.me/{username}` for a Telegram channel,
   the seed itself for a feed, the site's root for any other web source.
-- The stored source of a specification is the one with its key, else the one at its address, else a web source at the same
-  host read the same way, which is the site's source however many channels share it.
+- Setup takes a specification's source by key among the accepted ones. Status and catalog reads also fall back to the one
+  at its address, else a web source at the same host read the same way.
 - A generic route key (`generic-feed`, `generic-page`, `generic-site`) names the generic adapter of one read method from
   `AddScfdReaders()`. A source reaches its adapter by type and read method, never by the profile key: the generic adapter of
   the source's read method serves it, unless a named adapter serves its host, and the named one wins, so a `generic-site`
@@ -113,13 +112,13 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
 
 ## Ocharo selector and filters
 
-- `OcharoSelector.Resolve` binds the selector file to the Ocharo container's content publishers, matching a publisher by its
+- `OcharoSelector.Resolve` binds the selector file to the instance's content publishers, matching a publisher by its
   key (the registry's publisher id), never by name; every resolved reference carries the registry's `contentPublisher` ID and
   `sourceName`.
 - A listed selector binds the publishers `ContentSources` lists, in that order, and answers a validation error naming the first
-  one the container lacks. A selector that follows the whole registry binds every provisioned publisher in registry rank
+  one the instance lacks. A selector that follows the whole registry binds every provisioned publisher in registry rank
   order, uses any listed entries as per-publisher context overrides, skips a listed one that is not provisioned and answers
-  a validation error when the container holds none.
+  a validation error when the instance holds none.
 - `ocharo-relevance-v1` selects what `ocharo-fashion-v1` selects plus an event the model tagged under `style-fashion`: the
   post carries tier `SmallModel` tags `type:event` and `domain:style-fashion`, each scored at `MinConfidence` (0.5) or above.
   The tags overlay writes every ancestor of a node, so a post tagged `style-fashion/womens-fashion` carries
@@ -150,9 +149,9 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   instance turned off and lists them in `MarketplaceSetup.Skipped`.
 - `recordCatalog` stamps the instance's catalog key on the sources setup sets up and turns their entries on (`setup`); false
   leaves both to the caller, as the catalog's own set-up does. Without the catalog records setup neither stamps nor skips.
-- A site's source: created or reused, named and grouped for the console; an operator's name or publisher is kept, and a
-  collected source takes the requested model-processing mode. The stored source is the one with the site's source key, else
-  the web source at the site's host that is read the same way and is import-only exactly when the site is.
+- A site's source is the one with its key among the accepted ones; a collected source takes the requested model-processing
+  mode. Status and catalog reads fall back to the web source at the site's host that is read the same way and is import-only
+  exactly when the site is.
 - An import-only site's source sits at `/import`, so it does not share an address with the collection source of the same host;
   setup tells the two apart by that path.
 - Status reads what setup owns for a profile and writes nothing: a tenant setup has not created answers `NotFound`; a search
@@ -178,6 +177,7 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   pages, so its preview run saves them directly; Etagi's rent catalog holds 74 ads, so its sale search carries the source.
   Budgets allow a 500-ad run at a five-second pace on a host two searches share. On OLX the plan's limits hold (60 ads a run),
   so its sample grows over several runs unless an operator raises the pipeline's limits.
+  Setup takes only the registered sites' searches, so of this profile it provisions OLX's.
 - A site with an import-only and a collected source gives each its own source-key suffix (`{site key}_{suffix}`), so the two
   keys differ.
 

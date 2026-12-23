@@ -14,7 +14,7 @@ change. The image serves the API and the console on the same origin, port 8080 i
 | Env file | `ocharo/.env` | `haven/.env` |
 | Database | `scfd_ocharo`, volume `scfd-lane-ocharo_sources-database` | `scfd_haven`, volume `scfd-lane-haven_sources-database` |
 | Worker | on; no schedule, so it runs only what a verb queues | off, always |
-| Data | live: one bounded capture per Afisha, ANONS, CAEx and Uzexpocentre pipeline | a snapshot of the `harvest-haven-olx` database, taken once |
+| Data | live: one bounded capture per Afisha pipeline | a snapshot of the `harvest-haven-olx` database, taken once |
 | Model processing | `off`, no AI key | the snapshot's stored AI answers only, no AI key |
 
 ## Commands
@@ -74,7 +74,7 @@ Start the lane (`lanes.sh up`), then provision it inside the container, from `/a
 
 ```sh
 docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo setup \
-  --publisher afisha --publisher anons --publisher caex --publisher uzexpocentre --selector --run
+  --publisher afisha --selector --run
 docker exec scfd-lane-ocharo-scfd-1 dotnet Scfd.Api.dll ocharo status
 ```
 

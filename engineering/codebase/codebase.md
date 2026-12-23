@@ -10,7 +10,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   limits a feed or an overview read shares (`engineering/development/sources-family.md` § Delivery family).
 - `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
-  `Registration`, `Tenants`, `Containers`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
+  `Registration`, `Tenants`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
   `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
   `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
@@ -43,10 +43,10 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   provisioner and filter; `Marketplace/` for the marketplace sites). The readers, the clients and `Module` are not
   packable: `Directory.Build.props` gives them XML docs and warnings as errors, and they ship only inside the image.
   Each reader folder's lead doc holds the source's reading rules.
-- `service/Scfd.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo
-  controller and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `subjects`; their shared option
-  reading in `Configurations/VerbArguments.cs`); it serves the console from `wwwroot` on the same origin as `/api`. It is
-  the only deployed host, and the E2E and Conformance tiers boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
+- `service/Scfd.Api` is the deployed host: Hosting's startup and controllers, the sources, the Ocharo and
+  marketplace controllers and the host verbs (`ocharo`, `marketplace`, `rental-terms`, `post-tags`, `extract`, `subjects`, `processing`,
+  `sources`, `pipelines`, `subscriptions`, `assets`; their shared option reading in `Configurations/VerbArguments.cs`); it serves the console
+  from `wwwroot` on the same origin as `/api`. It is the only deployed host, and the E2E and Conformance tiers boot it; Hosting owns the store boot, API controllers, scoped machine access and local development
   keys under `Registration/Access/`.
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).

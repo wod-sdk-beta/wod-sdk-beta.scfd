@@ -18,7 +18,7 @@ The Module owns the draft [range validator](../Module/Validators/ContentUpsertRa
 
 The publisher, source and category repositories extend the staged
 [range upsert contract](../../to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs) and return stored IDs.
-Besides the source contract, this project references only staged Core and the staged data contracts.
+Besides the source contract, this project references only the core package, staged Core and the staged data contracts.
 
 Consumers read the public models from `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions`.
 The aggregate types remain internal to SCFD and its test suites.

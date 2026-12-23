@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-12-18*
+*Last updated: 2026-12-23*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -54,7 +54,7 @@ tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.m
 
 | Lane | Project | URL | Env file | Data |
 |---|---|---|---|---|
-| Ocharo (Afisha, ANONS, CAEx, Uzexpocentre) | `scfd-lane-ocharo` | `http://127.0.0.1:18451/` | `local-lanes/ocharo/.env` | live: worker on, no schedule, one bounded capture per pipeline from `ocharo setup … --run`; model processing `off` |
+| Ocharo (Afisha) | `scfd-lane-ocharo` | `http://127.0.0.1:18451/` | `local-lanes/ocharo/.env` | live: worker on, no schedule, one bounded capture per pipeline from `ocharo setup … --run`; model processing `off` |
 | Haven (listings) | `scfd-lane-haven` | `http://127.0.0.1:18452/` | `local-lanes/haven/.env` | a SNAPSHOT of the `harvest-haven-olx` database, taken once; worker off always, no AI key |
 
 - `engineering/scripts/lanes.sh rebuild` after any change builds the image and recreates both lanes (volumes kept);
@@ -153,8 +153,6 @@ database, API audience and operator credentials.
   `subscriptions:manage` and `events:read`; `filterKey: "tag:<tag>"` filters a subscription. Confirm bounded
   runs before enabling a pool's schedules.
 - Sourcing is for internal use only, and every item credits its source by the external link (events-integration #50).
-  A `public` target denies `afisha.uz` and
-  `www.afisha.uz` in its host policy.
 
 ## Provisioning Ocharo on a target
 
@@ -162,8 +160,8 @@ database, API audience and operator credentials.
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
 - It creates or reuses tenant `ocharo` and one `wod.event.v1` subscription per reader channel of each selected publisher
-  (filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`). Afisha's pipelines come from its plan at startup; setup
-  creates the pipelines of the other publishers. Repeating the verb keeps every existing row.
+  (filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`). Only Afisha's website is registered, and its pipelines come from
+  its plan at startup. Repeating the verb keeps every existing row.
 - Afisha's plan declares Russian Fashion and Exhibitions, and host startup writes their pipelines with the schedules off.
   Startup no longer creates a Concerts pipeline; one an earlier release created stays as stored.
 - An operator's decisions win over the verb. A schedule an operator turned off stays off with `--schedules`, and a suspended or
@@ -173,11 +171,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
     `--off` before the first `--schedules` keeps a planned row off.
   - `PUT api/pipelines/{id}` repeats every row, so it counts only for a row that was on. An off row it repeats, and a planned
     row nobody turned off, are turned on by `--schedules`.
-- Schedules stay off unless `--schedules` is given; the flag also switches on the registry cadences of existing
-  pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, plus a 24 h check where
-  the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as
-  a tuned interval or the old fixed 6 h capture, and adding the ones it lacks. Every profile takes that capture
-  cadence, the generic routes (`generic-feed`, `generic-structured`, `generic-site`) and `telegram-preview` included.
+- Schedules stay off unless `--schedules` is given; the flag turns on the capture and check rows of Afisha's planned
+  pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, and a 24 h check).
 - Setup takes no model option: a new source is declared `off` and an existing one keeps whatever mode it has, so setup
   never refuses a source an operator opened (a different robots posture still refuses). The mode is the source's
   declaration's (`engineering/development/ai-operations.md`); `sources processing --list` reads it
@@ -189,11 +184,9 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   `contentSources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
   to the post publisher whose `key` is its registry id and adds `contentPublisher` and `sourceName` to that ref's context, where
-  the payload `context` carries them. Name the publishers Ocharo should see
-  (`ocharo setup --publisher afisha --publisher anons --publisher caex --publisher uzexpocentre --selector`; CAEx's calendar is a
-  selected channel the default setup lacks, and Hunarmand stays out while it is paused, so leave it out); a
-  instance with no registry publisher refuses with `No registry publisher is provisioned in the Ocharo instance; run
-  setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
+  the payload `context` carries them. Only `afisha` has a collector, so naming another
+  publisher is refused. An instance with no registry publisher refuses with `No registry publisher is provisioned in the
+  Ocharo container; run setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
   needs provisioning first, and a missing one refuses with `Publisher {id} is not provisioned in the Ocharo container; run
   setup with --publisher {id}.`. Repeating the verb keeps the subscription as it is, a client's edits included;
   `--selector-reset` (only with `--selector`) puts the file's selector back as a selector change by `ocharo setup`, and
@@ -207,7 +200,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - The last stdout line is one JSON object: `tenantId`, `subscriptions` (`contentPublisherId`, `channelId`,
   `pipelineId`, `subscriptionId`, `subscriptionStatus`, `schedulesLeftOff`), with `--selector` `selectorSubscriptionId`,
   `selectorVersion` and `selectorStatus`, and `runs`
-  (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
+  (`pipelineId`, `type`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
   It also carries `skipped`, the publishers a bulk setup left out because the instance turned them off, and
   `isWorkerEnabled`; when the latter is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
   on this target; the run waits for a worker.`
@@ -215,18 +208,16 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - `--tenant <slug>` names the owning tenant, `ocharo` by default, and gives another tenant its own subscriptions;
   `ocharo setup --publisher afisha --tenant isolation-check` creates the empty second tenant whose subscription a
   consumer's token must not read (SCFD answers `404`).
-- `--instagram` includes the registry's supported Instagram routes with their schedules off; with `--refresh` the verb
-  exits `2`, because Instagram captures recent media and does not refresh known posts; use `--run` for a bounded
-  capture. `--instagram-hourly` and `--instagram-manual` (with `--publisher`) imply `--instagram` and set the hourly or
-  manual cadence.
+- No Instagram channel type is registered, so `--instagram` adds no route, and `--instagram-hourly` or
+  `--instagram-manual` with a `--publisher` is refused. `--instagram` with `--refresh` exits `2`.
 
 `dotnet Scfd.Api.dll ocharo status [--publisher afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
 when setup has not run for the tenant.
 
-The HTTP form, `POST /api/ocharo/content-sources/setup`, takes `{ shouldEnableSchedules, shouldIncludeInstagram, contentPublisherIds?, selector,
-shouldResetSelector }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
+The HTTP form, `POST /api/ocharo/content-sources/setup`, takes `{ shouldEnableSchedules, shouldIncludeInstagram, contentPublisherIds?,
+shouldSetSelector, shouldResetSelector }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
 
 ## Files service
 
@@ -381,12 +372,12 @@ argument. The line holds:
 
 - `generatedAt`, `contentSources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
   active and has any asset job or any linked post.
-- per source `contentSourceId`, `key`, `type` and `url`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
+- per source `contentSourceId`, `key` and `type`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
   `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none: an attempt older than migration `020-asset-outcomes` or not yet made);
   `bytes` over the copied images: `sized`, `unsized` and, over the sized ones, `total`, `min`, `median` (the lower middle
-  value of an even count) and `max`, all `null` when none is sized; `favicon.copied` (`true`, `false`, or `null` with no
+  value of an even count) and `max`, all `null` when none is sized; `favicon.isCopied` (`true`, `false`, or `null` with no
   job); and `posts` over linked posts that are live (not merged, not `gone`, link not retired): `total`, `withContact`,
-  `withPhone` and `withEmail`, read from the `kind` of each item of the post's `contacts`.
+  `withPhone` and `withEmail`, read from the `type` of each item of the post's `contacts`.
 - `totals`: `contentSources`, `images`, `bytes` and `posts` over the listed sources, a post linked to several of them counted once.
 
 A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and `--sources` names fewer sources.
@@ -397,28 +388,25 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
-- It creates or reuses tenant `haven` and one subscription per saved search. OLX's pipelines come from its plan at startup,
-  with their limits and cadence; setup creates the pipelines of the other sites. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
-  Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
-  rental category and setup uses the public site source with open permission. BirBir and Domtut also accept
-  authorized rental imports.
+- It creates or reuses tenant `haven` and one subscription per saved search of a registered site: OLX only. OLX's
+  pipelines come from its plan at startup, with their limits and cadence; they read Tashkent apartments and houses for
+  long-term rent and Tashkent daily rent.
   Each pipeline gets one `wod.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating
   the verb keeps every existing row.
-- `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals and
-  leaving off what an operator turned off, as `ocharo setup` does. A suspended or archived subscription stays as it is.
-  A run reads at most 60 ads. The 64-page budget applies to catalog pages.
-- Setup takes no model option, as `ocharo setup` does: the OLX, Joymee and BirBir collection sources are declared `off` and
-  existing ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
+- `--schedules` enables capture every 2 h and the daily link check, keeping tuned intervals and leaving off what an
+  operator turned off, as `ocharo setup` does. A suspended or archived subscription stays as it is.
+  A run reads at most 60 ads over at most 50 catalog pages.
+- Setup takes no model option, as `ocharo setup` does: a new source is declared `off` and
+  an existing one keeps its mode. `auto` lets the AI passes run on every write, `manual` only on a
   named run (`extract run --post`, `processing`), `off` never (`ai-operations.md`). The HTTP form takes no model option either.
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
   Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
   `real-estate` (`deploy.yml` declares `:1`; `:0` is Ocharo's `event` + `style-fashion`), register the listing prompt with
-  `extract prompt --use-case listing --file …`, with the collected sources declared `auto`. The three
-  OLX searches, Joymee's and BirBir's collection skip `post-tags`: OLX's sections imply `listing` and `real-estate/apartments`,
-  `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, Joymee's and BirBir's apartment sections `listing` and
-  `real-estate/apartments`, which the write stores in code (tier `Rules`), and `extract-listing` queues on
+  `extract prompt --use-case listing --file …`, with the OLX source declared `auto`. The three
+  OLX searches skip `post-tags`: their sections imply `listing` and `real-estate/apartments`,
+  `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, which the write stores in code (tier `Rules`), and `extract-listing` queues on
   the write, on Haiku by the default `Extraction:Models:0`. Each done
   answer reaches the search's subscription as `post.extracted` with `base.extras.listingAi`; a failed one reaches nothing. Haven's
   key keeps `events:read`. An OLX ad stored before this takes its section tags on its next write (a changed capture, a
@@ -429,8 +417,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - AI spend: `Scfd__Processing__Budget__LimitUsd` (with `SoftShare`, `CycleStartDay`, `SinceUtc`; `deploy.yml` declares
   them) caps the AI cost of this target so one credit is not overrun; `processing budget` reads it
   (`development/ai-operations.md` § Spend guard).
-- `--run` queues one bounded capture per active collection pipeline. BirBir has separate direct collection and
-  import sections. The BirBir and Domtut import subscriptions report `isImportOnly: true`. A run that is refused, or
+- `--run` queues one bounded capture per active collection pipeline. A run that is refused, or
   stored as failed as it is created, goes to stderr and the verb exits `1`; the last stdout line still prints, an issued
   key's secret included.
 - Haven's credential is a tenant API key named `haven-supply` with `events:read` only, sent as `X-Api-Key`.
@@ -461,52 +448,52 @@ target is ready to take it.
 The HTTP form, `POST /api/marketplace/haven/setup` with `{ shouldEnableSchedules, shouldIssueKey, shouldRotateKey }`, and
 `GET /api/marketplace/profiles` / `GET /api/marketplace/haven/status` take the operator key or token.
 
-Submit authorized BirBir or Domtut rentals to `POST /api/marketplace/haven/searches/{search}/listings` using the
-operator credential. The search key is `birbir-apartments-rent` or `domtut-apartments-rent`. Send the original
-`externalId`, listing `url` and `title`. The [marketplace contract](../architecture/contract.md#marketplace-sources)
-lists the optional listing fields. Set Haven's corresponding subscription variable from the setup output.
+`POST /api/marketplace/haven/searches/{search}/listings` imports authorized rentals for `birbir-apartments-rent` and
+`domtut-apartments-rent` with the operator credential, given the original `externalId`, listing `url` and `title`
+([marketplace contract](../architecture/contract.md#marketplace-sources)). Those sites are not registered, so on a fresh
+target setup makes no import pipeline and the route answers `404`.
 
 Haven's OLX searches on harvest-prod run at a 15 s host pace. That host has no operator route, so the `pipelines` host verb
 does the operator's pace, run, cancel, pause and schedule steps through Wheelhouse Run with no operator token. Each form
 prints one JSON object as its last stdout line and exits `0` done, `1` refused, not found or a store error, `2` usage; the
 pipeline ids are the setup output's `searches[].pipelineId`.
 
-- `pipelines pace --source site/www.olx.uz --ms 15000` sets the least gap between two requests to the source's
+- `pipelines pace --source olx_uz_website --ms 15000` sets the least gap between two requests to the source's
   host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone. A slow pace costs
   time only: while the next start is more than half of `Scfd:Fetch:Timeout` away, the host's items stay queued. A page that
   redirects needs its second start within the timeout, so at a pace of the whole timeout (60 s) it fails and is parked.
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
   refused while a run of that kind is queued or running. `sweep` is a usage error. The last line is
-  `{"pipelineId","runId","kind","status","isWorkerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
+  `{"pipelineId","runId","type","status","isWorkerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
   queued, `isWorkerEnabled` is `false` and stderr adds `Scfd:Worker:Enabled is false on this target; the run waits for a worker.`
 - `pipelines cancel --run <id>` cancels a queued, running or paused run and fences its outstanding work; the last line is
-  `{"runId","pipelineId","kind","status","previousStatus"}`. A finished or unknown run, or one that finishes before the cancel
+  `{"runId","pipelineId","type","status","previousStatus"}`. A finished or unknown run, or one that finishes before the cancel
   lands, exits `1`.
 - `pipelines pause --pipeline <id>` pauses a pipeline as the operator; `pipelines resume --pipeline <id>` resumes one the operator
   paused. A pipeline paused for another reason, or a resume while its source is off, exits `1`. The last line is
-  `{"pipelineId","state","pauseReason"}`.
+  `{"pipelineId","status","pauseReasonType"}`.
 - `pipelines active` writes nothing and lists every queued, running and paused run, oldest first:
-  `{"tenant","runs":[{"runId","pipelineId","kind","status","trigger","queuedAtUtc","startedAtUtc","age"}]}`, `age` since it was
+  `{"runs":[{"runId","pipelineId","type","status","triggerType","queuedAtUtc","startedAtUtc","age"}]}`, `age` since it was
   queued; stderr has one line per run.
 - `pipelines hosts` writes nothing and lists each host lane the work uses, with the lane's pause
   and its host's:
-  `{"tenant","hosts":[{"host","lane","paused","pausedUntilUtc","consecutiveFailures","lastChallengeKind","hostPausedUntilUtc","retryAfterUntilUtc","pauseReason","queued","running"}]}`.
-  `pausedUntilUtc` is the lane's pause (`host_lane`); `hostPausedUntilUtc` with its `pauseReason`, and `retryAfterUntilUtc`,
-  are the host's (`host_state`), which the engine's claim honours too. `paused` is true while the lane's pause is in the
+  `{"hosts":[{"host","lane","isPaused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}`.
+  `pausedUntilUtc` is the lane's pause (`host_lane`); `hostPausedUntilUtc` with its `pauseReasonType`, and `retryAfterUntilUtc`,
+  are the host's (`host_state`), which the engine's claim honours too. `isPaused` is true while the lane's pause is in the
   future, or the host's pause or Retry-After is and the lane holds work of a run kind they hold: the engine's claim skips
   the host's two for Post Content Processing runs only, judged by the run's kind, not the lane's name. So a lane whose work
-  is all Post Content Processing (the `process` lane those runs use) counts only its own `pausedUntilUtc`, in `paused` and
+  is all Post Content Processing (the `process` lane those runs use) counts only its own `pausedUntilUtc`, in `isPaused` and
   in the stderr count, and its row still shows the host fields; a capture item in a policy lane that is also named
   `process` counts the host's pause. Stderr names each pause, why and when it lifts. A lane resumes once all three have
   passed, a Post Content Processing lane once its own pause has, or at once after `unpause-host`.
 - `pipelines unpause-host <host> [--lane <lane>]` lifts a host's pause as the operator, taking the host's fetch lock
   first, then the scheduler lock: it clears `host_lane.paused_until` and `consecutive_failures` on every lane of the host
-  (or on the one `--lane` names) and the host's `host_state` pause, Retry-After and reason; a lane's `lastChallengeKind`
+  (or on the one `--lane` names) and the host's `host_state` pause, Retry-After and reason; a lane's `lastChallengeType`
   stays as the record of the refusal, and
   the next refusal backs off from the first step again. The host is spelled as `pipelines hosts` prints it. The last line
-  is `{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeKind"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReason"},"cleared"}`:
-  `before` holds the old values (`pauseReason` as the fetch outcome's camelCase wire value, as `pipelines hosts` prints it) and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
-  `<lane>.consecutiveFailures`, `hostPausedUntilUtc`, `retryAfterUntilUtc`, `pauseReason`); stderr has one line per
+  is `{"host","lane","wasPaused","before":{"lanes":[{"lane","pausedUntilUtc","consecutiveFailures","lastChallengeType"}],"hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType"},"cleared"}`:
+  `before` holds the old values (`pauseReasonType` as the fetch outcome's camelCase wire value, as `pipelines hosts` prints it) and `cleared` names each value the write changed (`<lane>.pausedUntilUtc`,
+  `<lane>.consecutiveFailures`, `hostPausedUntilUtc`, `retryAfterUntilUtc`, `pauseReasonType`); stderr has one line per
   cleared pause and ends `pause lifted on …; the next claim may proceed`. A host with no pause in force exits `0` with
   `wasPaused` false and `nothing to lift`; a host the engine has planned no work for, or a lane the host lacks, exits `1`.
   An item a rate limit deferred keeps its own `not_before`, so it waits that out.
@@ -524,7 +511,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   - A row this verb leaves off is recorded as turned off by an operator, also one that was off already: a setup with
     `--schedules` and the startup stage seeds leave it off until an operator turns it on.
   - `--every` with `--cron`, `--off` with `--on`, or a cron or zone that does not parse is a usage error (exit `2`).
-  - The last line is `{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}`.
+  - The last line is `{"pipelineId","schedules":[{"type","modeType","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}`.
   - A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves it;
     enabling one while the pipeline has an enabled capture schedule is refused with exit `1`, and the message names the command
     to run first (`pipelines schedule --pipeline <id> --kind capture --off`).
@@ -537,7 +524,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
     requests to its host, 0–60000 ms, and `host` clears it so the host's pace applies again. A flag on another kind, a
     repeated flag or a value that is not a number is a usage error (exit `2`); a number out of range is refused with exit `1`
     and nothing saved. Each stage row (Post Preview Capture, Post FollowUp Capture, Post Content Processing) prints a `stage` object
-    `{"batch","walk","gapMs","parallel","isDisabled"}` in this form and in `show`, with `"resume"`, `"host"` and `1` for the
+    `{"batch","walkType","gapMs","parallel","isDisabled"}` in this form and in `show`, with `"resume"`, `"host"` and `1` for the
     unset values.
   - Only an operator sets `--gap-ms` and `--parallel`, as only an operator sets the host pace: the verb runs as the host's
     operator, and a tenant key that sends `gapMs` or `parallel` to `PUT api/pipelines/{id}/stages` (or sets them on a pipeline
@@ -551,14 +538,14 @@ pipeline ids are the setup output's `searches[].pipelineId`.
 - `pipelines auto-off --pipeline <id> --after <0-1000|default>` sets how many failed runs in a row turn this pipeline's
   schedules off: `0` never, `default` the host's value. It writes only that value; it never turns a row on or off and never
   starts the count again. Exit `2` for a missing or out-of-range `--after` or any other flag.
-- `pipelines show --pipeline <id> [--runs <n>]` writes nothing; it reads the pipeline's name, state, limits and schedules, the
+- `pipelines show --pipeline <id> [--runs <n>]` writes nothing; it reads the pipeline's name, status, limits and schedules, the
   Post Preview Capture and Post FollowUp Capture stage rows among them, its `autoOff` (`after`, `isFromDefault`, the `failures` in a row so far and `off`,
-  null or the turn-off's `atUtc`, `runId`, `failures` and `reason`), and its newest runs' counters, with no post text and no URL. Each run row has `bytes`, the metered wire bytes (gzip/br as
-  received) since v0.2.67 and the decoded bytes for a run before it; `last24h` (`since`, `runs`, `requests`, `bytes` and `byKind`
-  with the same three sums per kind) totals the pipeline's runs that started, or never started and were queued, in the last 24
+  null or the turn-off's `atUtc`, `runId`, `failures` and `reasonType`), and its newest runs' counters, with no post text and no URL. Each run row has `bytes`, the metered wire bytes (gzip/br as
+  received) since v0.2.67 and the decoded bytes for a run before it; `last24h` (`since`, `runs`, `requests`, `bytes` and `byType`
+  with the same three sums per work type) totals the pipeline's runs that started, or never started and were queued, in the last 24
   hours, so the OLX IP server's per-GB bill reads without the SCFD console.
 
-A capture run restarts at catalog page 1 and re-reads the newest ads, so a source with a large catalog (Joymee on harvest-prod)
+A capture run restarts at catalog page 1 and re-reads the newest ads, so a source with a large catalog
 is walked with the Post Preview Capture and Post FollowUp Capture pair instead: Post Preview Capture lists the catalog's pages into the saved previews (from its
 cursor, or from the first page with `--walk full` or `--walk new`), and Post FollowUp Capture captures the pending ones in batches (§ Source
 stages). Capture off, the whole catalog listed every 5 minutes, 50 ads collected every 15 seconds, 250 ms apart, 4 at once:
@@ -622,7 +609,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 ## Wheelhouse
 
 - Complete [legacy database preparation](#upgrade-a-legacy-database) before the rollout's automated migration.
-- `Dockerfile` builds the console in a Node stage (`pnpm --filter "@scfd/web..." build`, fe-scfd first) into the
+- `Dockerfile` builds the console in a Node stage (`vite build` of fe-scfd, then of `@scfd/web`) into the
   image's `wwwroot`, and publishes `service/Scfd.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.18.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
   builds the release bundle. Wheelhouse v0.12+ runs migration, configuration check, rollout and verification.
@@ -647,7 +634,7 @@ Each registered section has independent Post Preview Capture, Post FollowUp Capt
 Batch size bounds Post FollowUp Capture detail captures (1–500) and Post Content Processing saved captures (1–2000). Post Preview Capture ignores `BatchSize` and follows
 the declared catalog and run budgets.
 
-- **Walk** (`Walk` on a Post Preview Capture stage): `Resume`, the default, continues at the saved cursor and keeps the pipeline's request
+- **Walk** (`WalkType` on a Post Preview Capture stage): `Resume`, the default, continues at the saved cursor and keeps the pipeline's request
   budget. `Full` clears the cursor and lists the whole catalog from its first page on every run, saving only the ads it does
   not hold yet (a known ad stays captured); `New` clears the cursor too but stops paging at the first catalog page that saves
   no new ad, so a newest-first catalog costs about a page or two per run when little is new. A `Full` or `New` walk is not cut
@@ -678,18 +665,18 @@ Roll out historical data backfills separately in indexed batches for the sources
 An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
 `appsettings.Target.json`. Select a section by `PipelineId` or by its `Source` (the source's key) and section URL.
 Existing stage settings take precedence over the seed on restart, and a stage an operator turned off stays as stored,
-settings and all, whatever the seed says. `Walk` is `Resume`, `Full` or `New`.
+settings and all, whatever the seed says. `WalkType` is `Resume`, `Full` or `New`.
 
 ```json
 {
   "Scfd": {
     "PipelineStages": [{
-      "Source": "birbir_uz_website",
-      "SectionUrl": "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry",
+      "Source": "olx_uz_website",
+      "SectionUrl": "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/",
       "Schedules": [
-        { "Kind": "PostPreviewCapture", "Mode": "Interval", "Every": "00:05:00", "Enabled": false, "Stage": { "Walk": "Full" } },
-        { "Kind": "PostFollowUpCapture", "Mode": "Interval", "Every": "00:00:15", "Enabled": false, "Stage": { "BatchSize": 50, "GapMs": 250, "Parallel": 4 } },
-        { "Kind": "PostContentProcessing", "Mode": "Manual", "Enabled": false, "Stage": { "BatchSize": 20 } }
+        { "Type": "PostPreviewCapture", "ModeType": "Interval", "Every": "02:00:00", "IsEnabled": false, "Stage": { "WalkType": "New" } },
+        { "Type": "PostFollowUpCapture", "ModeType": "Interval", "Every": "00:10:00", "IsEnabled": false, "Stage": { "BatchSize": 20, "GapMs": 5000, "Parallel": 1 } },
+        { "Type": "PostContentProcessing", "ModeType": "Manual", "IsEnabled": false, "Stage": { "BatchSize": 20 } }
       ]
     }]
   }
@@ -769,24 +756,24 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 ### A host paused after a refusal
 
 - Symptom: runs end `partial` or `failed` on a block, challenge, rate limit or waiting room, and every pipeline on that host waits.
-- Read: `pipelines hosts` lists each lane with `paused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
-  `lastChallengeKind`, and its host's `hostPausedUntilUtc`, `pauseReason` and `retryAfterUntilUtc`. The lane pause starts at
+- Read: `pipelines hosts` lists each lane with `isPaused`, the lane's `pausedUntilUtc`, `consecutiveFailures` and
+  `lastChallengeType`, and its host's `hostPausedUntilUtc`, `pauseReasonType` and `retryAfterUntilUtc`. The lane pause starts at
   `Scfd:Worker:RefusalBackoff` (15 min) and doubles with each failure in a row, up to 64 times that (16 h).
 - Repair: fix the cause first (a broken proxy, a pace that is too fast: `pipelines pace --source <id|key> --ms
   <1000-60000>`), then either let the lane resume once `pausedUntilUtc`, `hostPausedUntilUtc` and `retryAfterUntilUtc` have
   passed, or, after a false refusal, lift it now with `pipelines unpause-host <host> [--lane <lane>]`, which prints the
   values it cleared.
-- Confirm: `pipelines hosts` shows the lane with `paused` false, and the next run's `pipelines show` row has no refusal.
+- Confirm: `pipelines hosts` shows the lane with `isPaused` false, and the next run's `pipelines show` row has no refusal.
 
 ### A pipeline turned off
 
-- Symptom: a pipeline's schedules show `isEnabled` false with no next due time, or the pipeline's state is `paused`.
-- Read: `pipelines show --pipeline <id>`: `autoOff.off` holds the turn-off's `atUtc`, `runId`, `failures` and `reason`
-  (§ Provisioning Haven on a target); the state and `pauseReason` say who paused it.
+- Symptom: a pipeline's schedules show `isEnabled` false with no next due time, or the pipeline's status is `paused`.
+- Read: `pipelines show --pipeline <id>`: `autoOff.off` holds the turn-off's `atUtc`, `runId`, `failures` and `reasonType`
+  (§ Provisioning Haven on a target); the status and `pauseReasonType` say who paused it.
 - Repair: fix what the runs ended on, then `pipelines schedule --pipeline <id> --kind <kind> --on` for each row; that clears
   the turn-off and starts the count again. `pipelines auto-off --pipeline <id> --after 0` keeps a pipeline that is expected to
   fail from turning off. A pipeline the operator paused takes `pipelines resume --pipeline <id>`.
-- Confirm: `pipelines show` has `autoOff.off` null, the rows enabled with a `nextDueAtUtc`, and the state `active`.
+- Confirm: `pipelines show` has `autoOff.off` null, the rows enabled with a `nextDueAtUtc`, and the status `active`.
 
 ### The spend guard at hard
 

@@ -36,7 +36,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
 
 ## Brokers
 
-- `IRegistrationBroker` — tenants, API keys, containers, sources and their groups, pipelines.
+- `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines.
 - `IRunBroker` — queue, inspect, cancel and pause work, pace a host; `ScfdEngine` exposes one scheduler/claim tick
   for hosts.
 - `IPostBroker` — immutable captures, deduplication, field provenance, deletion checks and reviewed merges.
@@ -56,7 +56,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
 - `ISubjectBroker` — the subject layer over the stored extraction answers, no model call: `AddScfdSubjects()` and
   `AddScfdSubjectsWorker()`; a done answer queues resolution only when `SubjectOptions.Enabled` is set. Each post binds
   with a role to one event (occurrences, cadence, a predicted next run) or one listing (offers across authors and
-  sites); weak matches are flagged, never merged. Every subject change appends to the container's subject change feed.
+  sites); weak matches are flagged, never merged. Every subject change appends to the subject change feed.
 - `ISubjectsBroker` — the subject reads: search with years, a subject's occurrences by year, its posts per year, the
   calendar and the change feed on a replaying pull cursor; `AddScfdSubjectReads()` (also added by
   `AddScfdSubjects()`), read only.

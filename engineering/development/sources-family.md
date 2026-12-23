@@ -21,7 +21,7 @@ became `Scfd.Collection.{same}`.
 | `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | `to-extract/eca/packages/Domain` | domain | BCL | `ContentSourceReadMethod` |
 | `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | Eca.Domain, kernel and staged kernel, Files, OMD and Platforms abstractions | Publisher and source specs, keys and access models, `ContentPackageDeclaration`, `ContentSourceCategoryBinding` |
 | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | `to-extract/eca/packages/Testing` | test kit | Eca.Abstractions, staged kernel and ORE test kits | Publisher, source and category conformance |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia[.{Network}].Abstractions.ToExtract` | `to-extract/eca/packages/SocialMedia` | contract | kernel; Instagram also Platforms abstractions | Each social network's address constants and handle pattern |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia[.{Network}].Abstractions.ToExtract` | `to-extract/eca/packages/SocialMedia` | contract | Platforms abstractions; the aggregate references the eight network projects | Each social network's host and network constants |
 | `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxExternalCategoryType`, `OlxInternalCategoryType` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its

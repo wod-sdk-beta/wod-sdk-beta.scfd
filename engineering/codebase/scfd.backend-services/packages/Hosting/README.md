@@ -34,5 +34,5 @@ over generic defaults.
 
 - `harvest:operator` takes a live operator whatever scopes it holds: the operator key, an operator's console session or
   an operator service grant; no tenant caller satisfies it.
-- `harvest:manage-sources` takes `sources:manage` held by the operator; it guards the console's source writes: publishers,
-  names and reading pace.
+- `harvest:manage-sources` takes `sources:manage` held by the operator; it guards the source writes over HTTP: the catalog
+  switches and a host's reading pace.

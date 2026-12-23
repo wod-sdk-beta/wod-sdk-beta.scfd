@@ -37,9 +37,8 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   `FakeRegistrationBroker` implements it. Production writes them only in the startup sync.
 - `DeclareContentPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
   in any case, and answers `Validation` for a blank or long name, a missing or malformed key or a long description.
-- `DeclareContentSourceAsync` answers `Validation` for a missing publisher, a malformed handle, an authority outside 0–100,
-  an unknown retention class or check policy or a malformed capability policy, `NotFound` for a publisher no code
-  declared and `Conflict` for a taken handle.
+- `DeclareContentSourceAsync` answers `Validation` for an unknown retention class, `NotFound` for a publisher no code
+  declared and `Conflict` for a taken address, or for a held key with another platform, address or publisher.
 - `ContentSourceKeys.PublisherKey` keeps lowercase letters and digits joined by single underscores, cut to the key limit,
   and throws `InvalidOperationException` when none is left; `SourceKey` is that key, an underscore and `source`, cut to
   the source key limit.

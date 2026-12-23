@@ -47,13 +47,13 @@ Call `AddScfdClient` first: every other `AddScfd…Client` call takes its settin
   available with the `posts:read` scope.
 - `IRealEstateSearchBroker` — `SearchListings` on the real-estate host's category routes. Registered by
   `AddScfdRealEstateClient` with its own URL and credential.
-- `IRegistrationBroker` — tenants, API keys, containers, sources and their groups, pipelines; sent with the key in
+- `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines; sent with the key in
   `X-Api-Key`. It maps the service's problems back onto the contract: 400 `Validation`, 401 `Unauthorized`, 403
   `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable, timed-out or failing service is `ExternalUnavailable`.
-- `IRunBroker` — pipeline executions, cancellation, pause controls, container-scoped host health and a source host's
+- `IRunBroker` — pipeline executions, cancellation, pause controls, host health and a source host's
   reading pace.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostBroker` — post queries and operator-only ingestion and merge controls.
 - `IDeliveryBroker` — tenant-owned subscriptions and pull cursors; replaying a cursor replays its stable event IDs.
-- `ISubjectsBroker` — subjects of a visible container: search with years, a subject's timeline, its posts per year,
+- `ISubjectsBroker` — subjects: search with years, a subject's timeline, its posts per year,
   the calendar and the subject change feed, whose cursor replays like a pull cursor.
