@@ -104,8 +104,12 @@ and the subject tables name `extract-listing`, and earlier versions of the promp
 ## Answers
 
 The schemas are code-owned (`PostExtractionDefinitions.EventSchema`, `.ListingSchema`), generated from the answer
-records: every field required, no extra properties, the agreed enums and, for a listing, the terms of `rental-terms@2`.
-Event languages may be omitted. Unknown enum picks use `unsure` and carry a flag (scfd-entity-model #9).
+records: fields required unless said here, no extra properties, the agreed enums and, for a listing, the terms of
+`rental-terms@2`. Event `languages` and `fieldEvidence` may be omitted. Unknown enum picks use `unsure` and carry a flag
+(scfd-entity-model #9).
+
+`OutputSchemaLimitsTests` holds each code-owned answer schema to 16 union members (`anyOf`, a type array), 24 optional
+ones and no optional one before a required one: past these Claude 5.5 and earlier refuse the call or can lose a member.
 
 Event languages come from explicit event wording. `{{language}}` still describes the post. Existing event answers remain
 readable. Register an updated event prompt through the command above to start asking for the new field.
@@ -117,6 +121,7 @@ readable. Register an updated event prompt through the command above to start as
 | `occurrences` | `[{starts, ends, precision, certainty: stated · estimated, evidence}]`, ISO dates at `year` · `month` · `day` · `hour` · `minute` |
 | `place` · `organizer` | `{venue, city, country}` · the organizer's name |
 | `languages` | optional `[{code, evidence}]` for the event itself, stored in the extraction's JSON answer |
+| `fieldEvidence` | optional `{name, place, formatType, accessType, status}`, a quote for each; an empty one is no quote and is stored as `null` |
 | `format` | `expo` · `trade-fair` · `runway` · `festival` · `competition` · `conference` · `market` · `exhibition` · `workshop` · `concert` · `other` · `unsure` |
 | `access` · `prices` | `free` · `ticketed` · `application` · `unknown` · `[{amount, currency, label, evidence}]` |
 | `registration` | `{opens, deadline, link}`, each date `{value, precision, evidence}` |
@@ -143,7 +148,8 @@ readable. Register an updated event prompt through the command above to start as
 | `acceptedTenants` · `excludedTenants` | lists over one closed set (15 values, plus `unsure`) |
 | `urgent` | whether the ad presses for a quick deal |
 
-- The answer may omit `space` and `price.basis`. Other fields with nothing to say use `null`, an empty list or `false`. There is
+- The answer may omit `space`, `price.basis`, an unknown number or `building` of `item`, and an unknown part of
+  `location`; an omitted one is stored as `null`. Other fields with nothing to say use `null`, an empty list or `false`. There is
   no field for a name, a phone or any contact: a contact field is an unknown property and the normalizer removes it
   with a flag. `item.areaM2` has `living` and `kitchen` at or under `total`; `floor` is at or under `floors`; a number
   that breaks the first is dropped with a flag, one that breaks the second is kept with a flag.

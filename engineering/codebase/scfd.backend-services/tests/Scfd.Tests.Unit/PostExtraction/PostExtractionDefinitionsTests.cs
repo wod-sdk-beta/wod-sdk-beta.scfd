@@ -26,6 +26,63 @@ public sealed class PostExtractionDefinitionsTests
         Names(schema["properties"]!["place"]!["required"]).Should().BeEquivalentTo("venue", "city", "country");
         Names(schema["properties"]!["languages"]!["items"]!["required"]).Should().BeEquivalentTo("code", "evidence");
         Names(schema["properties"]!["fieldEvidence"]!["required"]).Should().BeEquivalentTo("name", "place", "formatType", "accessType", "status");
+        Names(schema["properties"]!["languages"]!["type"]).Should().Equal("array");
+        Names(schema["properties"]!["fieldEvidence"]!["type"]).Should().Equal("object");
+        foreach (var (field, quote) in schema["properties"]!["fieldEvidence"]!["properties"]!.AsObject())
+            Names(quote!["type"]).Should().Equal(["string"], "{0} is left empty without a quote", field);
+    }
+
+    [Fact]
+    public void EventParse_ShouldReadAnEmptyQuoteAsNoQuote()
+    {
+        const string Answer = """
+            {"name":{"en":"Poetry evening","original":null},"editionLabel":null,"occurrences":[],
+             "place":{"venue":"Teplo Store","city":null,"country":null},"organizer":null,"formatType":"other","accessType":"free",
+             "prices":[],"registration":{"opens":null,"deadline":null,"link":null},"participation":[],"status":"scheduled",
+             "relation":{"roleType":"announcement","changes":[],"status":null},"fashion":null,"flags":[],"languages":[],
+             "fieldEvidence":{"name":"","place":"Teplo Store","formatType":" ","accessType":"","status":""}}
+            """;
+        var corpus = new ExtractionCorpus("Poetry evening\nTeplo Store", 40);
+        var tags = new ExtractionTags("event", [new PostTagsDomain("events", true)], null, "upcoming", null);
+
+        var checkedAnswer = PostExtractionValidation.ValidateEvent(PostExtractionDefinitions.Parse<ExtractEventAnswer>(Answer)!, corpus, tags);
+        var empty = PostExtractionValidation.ValidateEvent(
+            PostExtractionDefinitions.Parse<ExtractEventAnswer>(Answer.Replace("\"place\":\"Teplo Store\",\"formatType\"",
+                "\"place\":\"\",\"formatType\""))!, corpus, tags);
+
+        checkedAnswer.Flags.Should().BeEmpty("an entry left empty is no quote, not a wrong one");
+        var quotes = checkedAnswer.Answer.GetProperty("fieldEvidence");
+        quotes.GetProperty("place").GetString().Should().Be("Teplo Store");
+        foreach (var field in new[] { "name", "formatType", "accessType", "status" })
+            quotes.GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null, "{0} holds no empty quote", field);
+        checkedAnswer.Answer.TryGetProperty("languages", out _).Should().BeFalse();
+        empty.Flags.Should().BeEmpty();
+        empty.Answer.TryGetProperty("fieldEvidence", out _).Should().BeFalse("no entry holds a quote");
+    }
+
+    [Fact]
+    public void ListingParse_ShouldReadAnOmittedFactAsUnknown_AndStoreItAsNull()
+    {
+        var answer = Parse(FullListing);
+        var item = answer["item"]!.AsObject();
+        foreach (var name in new[] { "yearBuilt", "rooms", "floor", "floors", "ceilingM", "building" })
+            item.Remove(name);
+        item["areaM2"] = new JsonObject();
+        item["bathrooms"]!.AsObject().Remove("count");
+        answer["location"] = new JsonObject();
+
+        var parsed = PostExtractionDefinitions.Parse<ExtractListingAnswer>(answer.ToJsonString());
+
+        parsed.Should().NotBeNull();
+        parsed!.Flags.Should().BeEmpty();
+        parsed.Item.Rooms.Should().BeNull();
+        parsed.Item.AreaM2.Should().Be(new ListingAreas(null, null, null));
+        parsed.Item.Bathrooms.Should().Be(new ListingBathrooms(null, ListingBathroomType.Separate));
+        parsed.Location.Should().Be(new ListingLocation(null, null, null));
+        var stored = PostExtractionValidation.ValidateListing(parsed, new ExtractionCorpus("Kvartira\nIjara", 15), new ExtractionTags("listing",
+            [new PostTagsDomain("real-estate", true)], null, "evergreen", null)).Answer;
+        stored.GetProperty("item").GetProperty("rooms").ValueKind.Should().Be(JsonValueKind.Null);
+        stored.GetProperty("location").GetProperty("city").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
@@ -70,7 +127,7 @@ public sealed class PostExtractionDefinitionsTests
     }
 
     [Fact]
-    public void ListingSchema_ShouldRequireEveryField_WithTheVersionTwoGroups()
+    public void ListingSchema_ShouldRequireEveryFieldItDoesNotOmit_WithTheVersionTwoGroups()
     {
         var schema = Parse(PostExtractionDefinitions.ListingSchema);
         var properties = schema["properties"]!;
@@ -96,13 +153,17 @@ public sealed class PostExtractionDefinitionsTests
         space["properties"]!["levelEvidence"]!["type"]!.GetValue<string>().Should().Be("string");
         Names(space["properties"]!["level"]!["enum"]).Should().Equal("basement", "semi-basement", null);
         Names(space["properties"]!["useType"]!["enum"]).Should().Equal("residential", "commercial", "mixed", null);
-        Names(properties["location"]!["required"]).Should().BeEquivalentTo("district", "city", "address");
+        Declared(properties["location"]!).Should().Equal("district", "city", "address");
+        Names(properties["location"]!["required"]).Should().BeEmpty();
 
         var item = properties["item"]!;
-        Names(item["required"]).Should().BeEquivalentTo("propertyType", "buildingType", "yearBuilt", "rooms", "layoutType", "areaM2", "floor", "floors",
-            "ceilingM", "bathrooms", "renovationLevel", "building");
-        Names(item["properties"]!["areaM2"]!["required"]).Should().BeEquivalentTo("total", "living", "kitchen");
-        Names(item["properties"]!["bathrooms"]!["required"]).Should().BeEquivalentTo("count", "type");
+        Names(item["required"]).Should().Equal("propertyType", "buildingType", "layoutType", "areaM2", "bathrooms", "renovationLevel");
+        Declared(item).Should().Equal("propertyType", "buildingType", "layoutType", "areaM2", "bathrooms", "renovationLevel", "yearBuilt",
+            "rooms", "floor", "floors", "ceilingM", "building");
+        Declared(item["properties"]!["areaM2"]!).Should().Equal("total", "living", "kitchen");
+        Names(item["properties"]!["areaM2"]!["required"]).Should().BeEmpty();
+        Declared(item["properties"]!["bathrooms"]!).Should().Equal("type", "count");
+        Names(item["properties"]!["bathrooms"]!["required"]).Should().Equal("type");
         Names(item["properties"]!["propertyType"]!["enum"]).Should().Equal("new-build", "secondary", "unsure", null);
         Names(item["properties"]!["renovationLevel"]!["enum"]).Should().Equal("shell", "rough-finish", "needs-renovation", "with-renovation", "euro",
             "designer", "unsure", null);
@@ -304,6 +365,8 @@ public sealed class PostExtractionDefinitionsTests
     }
 
     private static JsonObject Parse(string schema) => JsonNode.Parse(schema)!.AsObject();
+
+    private static IEnumerable<string> Declared(JsonNode node) => node["properties"]!.AsObject().Select(property => property.Key);
 
     private static List<string?> Names(JsonNode? node) => node switch
     {

@@ -141,8 +141,8 @@ public sealed class RulesPostExtractor : IPostExtractor
             if (prices.Count > 0) fieldSources["prices"] = Rules("published-price@2");
         }
         var locale = capture.Locale ?? (hasEvent ? ReaderSupport.String(schemaOrg, "inLanguage") : null);
-        var language = ExtractionRules.Language(allText, locale);
-        if (language.Code != "und") fieldSources["language"] = locale is null ? Rules("language-script@1") : Deterministic(parser);
+        var (language, isLanguageFromLocale) = ExtractionRules.Language(allText, locale);
+        if (language.Code != "und") fieldSources["language"] = isLanguageFromLocale ? Deterministic(parser) : Rules("language-words@2");
         var uzbek = new Uri(capture.Url).IdnHost.EndsWith(".uz", StringComparison.OrdinalIgnoreCase) || locale?.StartsWith("uz", StringComparison.OrdinalIgnoreCase) == true;
         var contactText = allText;
         if (hasMetadata && metadata.TryGetProperty("contacts", out var contactNodes) && contactNodes.ValueKind == JsonValueKind.Array)

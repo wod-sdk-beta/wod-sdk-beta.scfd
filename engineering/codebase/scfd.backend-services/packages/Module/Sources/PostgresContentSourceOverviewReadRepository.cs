@@ -57,7 +57,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="filter">One more condition on the post, or empty.</param>
     private static string ScanSql(string column, string join, string filter) => $"""
         SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(b.title),''),fl.url),fl.url,p.kind,p.status,
-            b."postedAt"->>'value',coalesce(nullif(fl.locale,''),nullif(b.language->>'code','und')),fc.pipeline_id,
+            b."postedAt"->>'value',coalesce(nullif(b.language->>'code','und'),nullif(fl.locale,'')),fc.pipeline_id,
             CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                 WHERE g.post_id=p.id AND g.content_source_id=@source) END,
             (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(b.title),''),fl.url)),lower(@search))>0
@@ -105,7 +105,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 LEFT JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
                 WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL
                 ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END),
-            coalesce(nullif(fl.locale, ''), nullif(p.base->'language'->>'code', 'und')),
+            coalesce(nullif(p.base->'language'->>'code','und'),nullif(fl.locale,'')),
             CASE WHEN p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
             dr.id,dr.post_id,dr.url,d.match,d.similarity,
             CASE WHEN @exact THEN ARRAY(
@@ -460,7 +460,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(p.base->>'title'),''),fl.url) AS title,fl.url,
                 {PostTagsContent.SqlHash("p.base")} AS hash,
                 p.kind,p.status,p.base->'postedAt'->>'value' AS posted_at,
-                coalesce(nullif(fl.locale,''),nullif(p.base->'language'->>'code','und')) AS language,fc.pipeline_id,
+                coalesce(nullif(p.base->'language'->>'code','und'),nullif(fl.locale,'')) AS language,fc.pipeline_id,
                 (SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url' ELSE @asset_prefix || a.id::text END
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array' THEN p.base->'media' ELSE '[]'::jsonb END)
                      WITH ORDINALITY m(value,position)

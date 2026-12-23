@@ -32,7 +32,7 @@ public sealed class ContentSourceQueryPagingTests
         {
             Type = PostType.Listing, Language = new PostLanguage { Code = "uz" },
         });
-        var c = await SaveAsync(host, source, "c-news", null, envelope => envelope with { Type = PostType.News });
+        var c = await SaveAsync(host, source, "c-news", null, envelope => envelope with { Type = PostType.News, Language = new PostLanguage { Code = "und" } });
         var d = await SaveAsync(host, source, "d-unsure", "2026-11-01", envelope => envelope with { Text = "A coat in green velvet" });
         var e = await SaveAsync(host, source, "e-gone", "2026-11-06");
         var f = await SaveAsync(host, source, "f-retagged", "2026-11-03");
@@ -64,6 +64,7 @@ public sealed class ContentSourceQueryPagingTests
         await TagAsync(host, h, "event", at);
         await TagAsync(host, failed, null, at, status: "failed");
         await TagAsync(host, foreign, "event", at);
+        await host.ExecuteAsync("UPDATE scfd.post_links SET locale=CASE external_key WHEN 'c-news' THEN 'en' ELSE 'ru' END");
 
         var first = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3 }));
         var second = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3, Cursor = first.NextCursor }));
@@ -84,7 +85,7 @@ public sealed class ContentSourceQueryPagingTests
         }
         Counts(first.Facets, ContentSourcePostFilterKeys.Type).Should().Contain(("event", 3)).And.Contain(("listing", 2))
             .And.Contain(("none", 1)).And.Contain(("unsure", 1));
-        Counts(first.Facets, ContentSourcePostFilterKeys.Language).Should().Equal(("ru", 6), ("uz", 1));
+        Counts(first.Facets, ContentSourcePostFilterKeys.Language).Should().BeEquivalentTo([("ru", 5), ("en", 1), ("uz", 1)], "the text's language comes before the page's");
         Counts(first.Facets, ContentSourcePostFilterKeys.Availability).Should().Equal(("live", 6), ("gone", 1));
 
         foreach (var post in shown)
@@ -96,6 +97,11 @@ public sealed class ContentSourceQueryPagingTests
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
             new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true), new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
         shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
+        var uzbek = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source, new()
+        {
+            Filters = new Dictionary<string, IReadOnlyList<string>> { [ContentSourcePostFilterKeys.Language] = ["uz"] },
+        }));
+        uzbek.Items.Select(post => (post.PostId, post.Language)).Should().Equal((b, "uz"));
 
         var listings = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new()
         {

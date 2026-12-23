@@ -44,7 +44,7 @@
     },
     {
       "name": "06-event-kind.json",
-      "sha256": "447c9530391d59e81e38254bf3cf0b9fc0ebebdc43c760c0af923b23c684dbb7",
+      "sha256": "9f08dce87cd398180125ca87e2c625f216a0ac4b2f04b4f280cbd9afec2eece3",
       "cases": [
         "kind:runway",
         "kind:none",
@@ -69,7 +69,7 @@
     },
     {
       "name": "09-deadline.json",
-      "sha256": "0719e6dd3b434eb8d59270457746c5131302de7ccfac7895988be8209394927c",
+      "sha256": "e7cd12de758052076d300cda1f8aa396020969197bd75314fd8a8cc0b5ca6ec9",
       "cases": [
         "deadline:application:closed"
       ]
@@ -84,7 +84,7 @@
     },
     {
       "name": "11-estimated.json",
-      "sha256": "a14d194047bbef7464222c938f7b2c1f00773b55515fca84624d9ae92e91fcd0",
+      "sha256": "05edf7de9769de3cbedfecd1033849dc1e8b1a4dbafdcd9fedb3ed3c69161989",
       "cases": [
         "post.new:undated",
         "post.changed:tagged",

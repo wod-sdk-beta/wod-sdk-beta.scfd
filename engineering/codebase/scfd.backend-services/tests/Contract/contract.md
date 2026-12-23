@@ -82,6 +82,9 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
 
 `wod.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-24: `language` follows the post's own words, not the page's locale: `code` can differ from the page's claim,
+  `isMixed` means two languages with several words each (a name alone no longer counts) and `confidence` is `0.4` when
+  only the page claims. Same keys; `06-event-kind`, `09-deadline` and `11-estimated` regenerated.
 - 2026-12-14: `refactor!`: `postSourceId` became `contentSourceId` in every delivered link (`data.links[]`), and the post-source
   routes and fields became content-source ones (`api/post-sources` is `api/content-sources`, `postSource*` is `contentSource*`;
   the list: the SCFD API breaks of 2026-12-14). Breaking. Move: the Events golden copy and every reader of `links[].contentSourceId`

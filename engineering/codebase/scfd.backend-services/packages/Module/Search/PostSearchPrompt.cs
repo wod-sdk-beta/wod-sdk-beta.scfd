@@ -23,7 +23,7 @@ public static class PostSearchPrompt
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
     };
 
-    private const string Schema = """
+    internal const string Schema = """
         {
           "type": "object",
           "properties": {
@@ -45,7 +45,7 @@ public static class PostSearchPrompt
         }
         """;
 
-    private const string RankSchema = """
+    internal const string RankSchema = """
         {
           "type": "object",
           "properties": {

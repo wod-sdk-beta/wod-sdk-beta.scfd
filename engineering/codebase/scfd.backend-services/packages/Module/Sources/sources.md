@@ -105,6 +105,8 @@ implementation. Content publishers and display names are the registry's (`Regist
 - The selection stays in C#, over the scan's rows. An adapter names a post's section from its address
   (`IContentSourceConfigurationProvider.ReadPostFilter`) and a posted date reads in the adapter's time zone, which SQL
   could only repeat. Carrying the rows is 10 to 20 ms of the read.
+- A post's language is the one its text was read as; the locale of its page counts only for a text that tells none
+  (`../Extraction/extraction.md` § Language).
 - A list scan's estimate passes the JIT thresholds, so `WithoutJitAsync` turns JIT off for the transaction.
 - Each post's pipeline is that of its first capture, read by one join over the captures, not one search per post.
 - Processed page reads in two phases over one snapshot: `ProcessedScanSql` gives the general filter set every processed

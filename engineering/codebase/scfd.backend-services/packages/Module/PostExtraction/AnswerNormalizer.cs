@@ -98,6 +98,17 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
             if (value is not null)
                 VisitProperty(node, name, value, property.PropertyType, field, pass);
         }
+
+        // The strict read takes every member: one the schema lets the model leave out reads as null, unflagged.
+        if (!PostExtractionDefinitions.OmittedWhenUnknown.TryGetValue(info.Type, out var omitted))
+            return;
+
+        foreach (var name in omitted)
+            if (!node.ContainsKey(name))
+            {
+                node[name] = null;
+                pass.IsRewritten = true;
+            }
     }
 
     private void VisitProperty(JsonObject owner, string name, JsonNode value, Type declared, string field, Pass pass)

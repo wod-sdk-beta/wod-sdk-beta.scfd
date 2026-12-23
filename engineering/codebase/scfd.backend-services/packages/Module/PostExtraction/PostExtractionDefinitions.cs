@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -35,6 +36,15 @@ public static class PostExtractionDefinitions
     };
 
     internal static readonly AnswerNormalizer Normalizer = new(EvidenceWire.Options);
+
+    // A required nullable member is a union, and a schema may hold 16: these listing members are left out instead.
+    internal static IReadOnlyDictionary<Type, string[]> OmittedWhenUnknown { get; } = new Dictionary<Type, string[]>
+    {
+        [typeof(ListingItem)] = ["yearBuilt", "rooms", "floor", "floors", "ceilingM", "building"],
+        [typeof(ListingAreas)] = ["total", "living", "kitchen"],
+        [typeof(ListingBathrooms)] = ["count"],
+        [typeof(ListingLocation)] = ["district", "city", "address"],
+    };
 
     /// <summary>Gets the JSON schema every <c>extract-event</c> answer must match.</summary>
     public static string EventSchema { get; } = BuildSchema(typeof(ExtractEventAnswer));
@@ -86,13 +96,29 @@ public static class PostExtractionDefinitions
 
     private static string BuildSchema(Type answer)
     {
-        var options = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true };
+        var options = new JsonSchemaExporterOptions
+        {
+            TreatNullObliviousAsNonNullable = true,
+            TransformSchemaNode = static (context, node) =>
+            {
+                if (OmittedWhenUnknown.TryGetValue(context.TypeInfo.Type, out var members))
+                    MakeOptional(node.AsObject(), members);
+                return node;
+            },
+        };
         var schema = EvidenceWire.Options.GetJsonSchemaAsNode(answer, options).AsObject();
         if (answer == typeof(ExtractEventAnswer))
         {
-            schema["properties"]!["languages"]!["description"] =
+            // Omitted or left empty when unknown: non-null types avoid schema unions.
+            var languages = schema["properties"]!["languages"]!;
+            languages["type"] = "array";
+            languages["description"] =
                 "Languages explicitly stated for the event itself. Use BCP 47 codes and quote the wording that states which language the event is conducted in. Omit when unstated. Do not infer from the post's language, locale, location, or event name.";
-            schema["properties"]!["fieldEvidence"]!["description"] =
+            var fieldEvidence = schema["properties"]!["fieldEvidence"]!;
+            fieldEvidence["type"] = "object";
+            foreach (var (_, quote) in fieldEvidence["properties"]!.AsObject())
+                quote!["type"] = "string";
+            fieldEvidence["description"] =
                 "For each of name, place, formatType, accessType and status, give a short verbatim quote from the supplied post that supports that field. Leave an entry empty when no quote supports it.";
         }
         else if (answer == typeof(ExtractListingAnswer))
@@ -110,6 +136,24 @@ public static class PostExtractionDefinitions
         }
 
         return schema.ToJsonString();
+    }
+
+    /// <summary>Makes members optional and non-null, and places them after the object's required ones.</summary>
+    private static void MakeOptional(JsonObject node, string[] members)
+    {
+        var properties = node["properties"]!.AsObject();
+        var required = node["required"]!.AsArray();
+        foreach (var name in members)
+        {
+            var member = properties[name]!;
+            member["type"] = member["type"]!.AsArray().Select(type => type!.GetValue<string>()).Single(type => type != "null");
+            required.Remove(required.Single(entry => entry!.GetValue<string>() == name));
+            properties.Remove(name);
+            properties.Add(name, member);
+        }
+
+        if (required.Count == 0)
+            node.Remove("required");
     }
 }
 

@@ -49,7 +49,7 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
   implements it and every map registered on its own, a later map for the same schema wins, and a post whose schema no map names has
   no listing facts, attribute lines or seller; a post's map is the one its `source` extra's string `schema` names, provided its
   `fields` is an object. `ListingSchemaMapper` projects through that map and names no site
-- language rules use explicit page/feed locale first, then script and small Uzbek/English lexicons; uncertain text stays `und`
+- the language is that of the post's words; the page or feed locale decides only when they say nothing (§ Language)
 - requesting an AI tier reports `ai_skipped:capability_unavailable`; no model service is called
 
 ## Text prices
@@ -92,6 +92,24 @@ offer states a price. `TextAmountReader` reads them; the check of a model's quot
 - Cost: reading takes time in proportion to the text, whatever it holds (`HostileTextTests`). A pattern repeats only
   parts that cannot match the same characters two ways, a run of blanks is atomic, and a chain of slashes or thousands
   has a bound.
+
+## Language
+
+`ExtractionRules.Language` (`language-words@2`) reads the title and text. A page's `<html lang>` or a feed's language is
+about the site around an ad, so it decides only when the words do not.
+
+- Known words: a short list per language of frequent ad and event words, plus the Uzbek letters (`ў қ ғ ҳ`, Latin `o'`
+  and `g'`) and the Russian `ы` and `щ`. `квартира`, `ремонт`, `этаж` and `аренда` are in Uzbek ads too and count for none.
+- Words of a language: a script's words split between its two languages (Cyrillic: Russian, Uzbek; Latin: Uzbek,
+  English) as their known words do. One known word speaks for at most 4, so a name in a list carries few others. A
+  script with no known word holds names and model numbers.
+- Brands: beside Cyrillic words a Latin word of up to 3 letters is not read, and one English word alone is none.
+- Result: the most words; a tie goes to the page's locale. `isMixed`: two languages with 3 known words each.
+- `confidence`: 1 when the page agrees, 0.8 without it, 0.5 for a tie, 0.4 without words: the page's locale, else `ru`
+  for a mostly Cyrillic text, else `und`. An English page claims nothing about a mostly Cyrillic text.
+- `fieldSources.language` is deterministic only when the page's locale gave the code, else the rules'.
+- Stored posts are not re-read: an unchanged capture writes no reading, so a post keeps its language until its content
+  changes or another capture joins it. Tags and extractions hash the title and text only: a new language queues neither.
 
 ## Boundaries
 

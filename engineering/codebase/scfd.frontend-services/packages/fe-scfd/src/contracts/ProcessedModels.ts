@@ -165,7 +165,7 @@ export interface ContentSourceProcessedPostModel {
   readonly goneAt?: string;
   /** When the post itself was published at its source; omitted when its reader cannot tell. */
   readonly postedAt?: string;
-  /** The locale of the source's post link, or the post's extracted language. */
+  /** The language of the post's text, or the locale of its page when the text tells none. */
   readonly language?: string;
   /** The section whose run first captured the post from this source; omitted when no run did. */
   readonly pipelineId?: string;

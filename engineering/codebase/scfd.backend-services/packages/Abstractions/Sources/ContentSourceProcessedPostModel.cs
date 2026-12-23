@@ -38,7 +38,7 @@ public sealed record ContentSourceProcessedPostModel
     /// <summary>Gets when the post was published at its source, when known.</summary>
     public string? PostedAt { get; init; }
 
-    /// <summary>Gets the locale of this source's post link, or the post's extracted language.</summary>
+    /// <summary>Gets the language of the post's text, or the locale of its page when the text tells none.</summary>
     public string? Language { get; init; }
 
     /// <summary>Gets the section whose run first captured the post from this source; null when no run did.</summary>

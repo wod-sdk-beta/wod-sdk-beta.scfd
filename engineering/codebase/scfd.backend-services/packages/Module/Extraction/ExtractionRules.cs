@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
@@ -122,27 +121,6 @@ internal static partial class ExtractionRules
         return contacts.DistinctBy(contact => (contact.Type, contact.Value)).ToList();
     }
 
-    internal static PostLanguage Language(string text, string? locale)
-    {
-        var cyrl = text.Count(character => character is >= '\u0400' and <= '\u052f');
-        var latn = text.Count(character => char.IsAsciiLetter(character));
-        var explicitCode = locale?.Split('-', '_')[0].ToLowerInvariant();
-
-        if (explicitCode is "uz" or "ru" or "en")
-            return new() { Code = explicitCode, Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 1, IsMixed = cyrl > 5 && latn > 5 };
-
-        var normalized = text.Normalize(NormalizationForm.FormC).ToLowerInvariant();
-
-        if (normalized.IndexOfAny(['ў', 'қ', 'ғ', 'ҳ']) >= 0 || UzbekWords().IsMatch(normalized))
-            return new() { Code = "uz", Script = cyrl > latn ? "Cyrl" : "Latn", Confidence = 0.8, IsMixed = cyrl > 5 && latn > 5 };
-        if (cyrl > 0 && cyrl > latn)
-            return new() { Code = "ru", Script = "Cyrl", Confidence = 0.6, IsMixed = latn > 5 };
-        if (EnglishWords().Matches(normalized).Count >= 2)
-            return new() { Code = "en", Script = "Latn", Confidence = 0.6, IsMixed = cyrl > 5 };
-
-        return new() { Code = "und", Script = latn > 0 ? "Latn" : cyrl > 0 ? "Cyrl" : null };
-    }
-
     [GeneratedRegex(@"^(?<year>\d{4})(?:-(?<month>\d{2})(?:-(?<day>\d{2})(?:T(?<hour>\d{2})(?::(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:\d{2})?)?)?)?$", RegexOptions.CultureInvariant)]
     private static partial Regex IsoDate();
     [GeneratedRegex(@"(?<!\d)\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?(?!\d)", RegexOptions.CultureInvariant)]
@@ -157,8 +135,4 @@ internal static partial class ExtractionRules
     private static partial Regex UzbekLocal();
     [GeneratedRegex(@"\b[A-Z0-9._%+\-]{1,64}@[A-Z0-9.\-]+\.[A-Z]{2,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Email();
-    [GeneratedRegex(@"\b(?:uchun|bilan|tadbir|narxi|toshkent|bo['‘’ʻ`]ladi|ko['‘’ʻ`]rgazma)\b", RegexOptions.CultureInvariant)]
-    private static partial Regex UzbekWords();
-    [GeneratedRegex(@"\b(?:the|and|with|from|event|tickets|this|will)\b", RegexOptions.CultureInvariant)]
-    private static partial Regex EnglishWords();
 }

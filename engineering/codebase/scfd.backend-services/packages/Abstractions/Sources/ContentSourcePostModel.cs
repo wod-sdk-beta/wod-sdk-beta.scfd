@@ -34,7 +34,7 @@ public sealed record ContentSourcePostModel
     /// <summary>Gets the section whose run first captured the post from this source; null when no run did.</summary>
     public Guid? PipelineId { get; init; }
 
-    /// <summary>Gets the locale of this source's post link, or its extracted language.</summary>
+    /// <summary>Gets the language of the post's text, or the locale of its page when the text tells none.</summary>
     public string? Language { get; init; }
 
     /// <summary>Gets the event's start as stated in the post.</summary>
