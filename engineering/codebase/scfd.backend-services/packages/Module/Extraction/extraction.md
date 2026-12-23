@@ -54,20 +54,34 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 
 ## Text prices
 
-`ExtractionRules.Prices` (`published-price@2`) reads the amounts a free text mentions, when no structured offer states a
-price.
+`ExtractionRules.Prices` (`published-price@2`) keeps the amounts of a free text that have a currency, when no structured
+offer states a price. `TextAmountReader` reads them; the check of a model's quote uses the same reader
+(`engineering/development/extraction.md` § Evidence).
 
 - Role: always `mentioned`. A text also names deposits, fees and discounts, so no amount in it is known to be the asking
   price; only a structured offer is `listed`, and only a `listed` price backs a listing answer without a quote.
-- Amounts: thousands groups join with a space, a dot, a comma or an apostrophe (`50.000 сум`, `1.500.000 so'm`,
-  `150,000,000 сум`), and one or two digits after the last mark are a fraction (`1.500,00 €`). The whole number is read
-  or nothing is: a tail never matches alone.
-- Scale words: `тыс`, `ming`, `млн`, `mln`, `млрд`, `mlrd`, `k` and their long forms multiply the amount;
-  `1 млн 500 тыс` is one amount. `1,250 млн` can be 1.25 or 1250 million, so it stays unread.
-- Currency: a price needs a currency word or sign. `у.е.` and `y.e.` read as `USD`; a sum in any spelling as `UZS`.
-- Ranges: `5-7 млн сум` and `от 300 до 500 $` fill `Min` and `Max`. A year or a house number before a price is no lower
-  bound, so only the price is read.
-- Not prices: a number without a currency, such as a phone number, a year, an area or a time.
+- Amounts: thousands groups join with a space of any width, a dot, a comma or an apostrophe (`50.000 сум`,
+  `1.500.000 so'm`, `150,000,000 сум`), and one or two digits after the last mark are a fraction (`1.500,00 €`). The
+  whole number is read or nothing is: a tail never matches alone.
+- Scale words: `тыс`, `тыщ`, `ming`, `млн`, `mln`, `млрд`, `mlrd`, `k`, `к` and their long forms multiply the amount, an
+  Uzbek case suffix allowed (`500 mingdan`). `к` apart from its number scales it only when no other word follows
+  (`300 к сум`, not `300 к оплате`), `т` only before a currency (`500 т. сум`) and `M` only after a currency sign (`$2M`).
+- Compound amounts: `1 млрд 200 млн 500 тыс` and `15 ming 500 so'm` are one amount each.
+- Currency: a price needs a currency word or sign beside it, after the number or before it (`$50`, `USD 50`). A sign
+  belongs to the number it touches, the one before it first (`500$2 комнатная` is 500). `у.е.` and `y.e.` read as `USD`.
+  As `UZS` read `uzs`, `сум`, `сумм`, `сўм`, `сом`, `so'm`, `som` and `sum` with their case endings, also when Latin and
+  Cyrillic letters mix (`cум`).
+- Ranges: `5-7 млн сум` and `от 300 до 500 $` fill `Min` and `Max`. A year, a date, a floor or a house number before a
+  price is no lower bound, so only the price is read; after `$50 - ` a number that counts something else
+  (`12 декабря`, `2 комнаты`) is no upper bound.
+- Left unread, because the size has two readings: `1,250 млн` (1.25 or 1250 million), `1 млн 500 сум`,
+  `2 тысячи 500 USD`, a signed amount that touches an unknown letter (`$2B`) or stands before an area (`$100 м2`), and
+  two currencies around one number (`$700 000 сум`).
+- Not prices: a number without a currency, a phone number, a dash chain (`2-5-9`), a floor (`5/9`), a size (`3х3`), a
+  number after `№`, two joined days or a time right before the price (`12-14 100 $`, `19-30 100 000 сум`), an area or a
+  percent.
+- Known misreadings: a number right before a three-digit price joins it (`этаж 3 500 USD` reads 3500), since
+  `комната 2 000 $` is written the same way.
 
 ## Boundaries
 

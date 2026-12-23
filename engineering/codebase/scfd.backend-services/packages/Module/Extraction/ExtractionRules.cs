@@ -8,21 +8,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <summary>Extracts only stated values; missing precision, currency and language stay unknown.</summary>
 internal static partial class ExtractionRules
 {
-    /// <summary>Matches a conventional unit (<c>у.е.</c>, <c>y.e.</c>), which local ads use for US dollars.</summary>
-    internal const string ConventionalUnitPattern = @"(?:[уy]\.\s?[еe]\.?|уе)";
-
-    /// <summary>Matches a word that scales the number before it, in Russian, Uzbek or English.</summary>
-    internal const string ScaleWordPattern =
-        @"(?:тыс(?:яч(?:а|и)?)?|млрд|млн|миллиард(?:а|ов)?|миллион(?:а|ов)?|ming|минг|milliard|million|mlrd|mln|thousand|billion)";
-
-    // Thousands groups may use a space, a dot, a comma or an apostrophe; the whole number must be read, never its tail.
-    private const string AmountPattern =
-        @"(?:0[.,]\d{1,3}|(?:[1-9]\d{0,2}(?:[\p{Zs}.,'’]\d{3})+|\d+)(?:[.,]\d{1,2})?)(?!\d|[.,'’]\d)";
-    // A Cyrillic "к" is also a preposition ("$20 к оплате"), so it scales only when it touches the number.
-    private const string ScalePattern = @"(?:(?:\p{Zs}*(?<scale>" + ScaleWordPattern + @"|k)|(?<scale>к))(?!\p{L})\.?)?";
-    private const string HighPattern = @"(?:\p{Zs}*(?:[-–—−]|до|to|dan|дан)\p{Zs}*(?<high>" + AmountPattern
-        + @")(?:(?:\p{Zs}*(?<highScale>" + ScaleWordPattern + @"|k)|(?<highScale>к))(?!\p{L})\.?)?)?";
-
     internal static PostDate? Date(string? raw, DateRoleType role)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
@@ -85,73 +70,20 @@ internal static partial class ExtractionRules
     internal static IReadOnlyList<PostPrice> Prices(string text)
     {
         var result = new List<PostPrice>();
-        foreach (Match match in Price().Matches(text))
-            if (TextPrice(match) is { } price)
-                result.Add(price);
+        foreach (TextAmount stated in TextAmountReader.Read(text))
+        {
+            if (stated.Currency is null) continue;
+
+            var price = new PostPrice
+            {
+                Currency = stated.Currency, Raw = text.Substring(stated.Index, stated.Length), RoleType = PriceRoleType.Mentioned,
+            };
+            result.Add(stated.Max is { } max ? price with { Min = stated.Value, Max = max } : price with { Amount = stated.Value });
+        }
         if (Free().IsMatch(text))
             result.Add(new PostPrice { Free = true, Raw = Free().Match(text).Value, RoleType = PriceRoleType.Mentioned });
 
         return result;
-    }
-
-    /// <summary>Returns the multiplier of a lowercase scale word (<c>тыс</c>, <c>mln</c>); 1 for none.</summary>
-    internal static decimal ScaleOf(string word) => word switch
-    {
-        "" => 1m,
-        "milliard" or "mlrd" or "billion" or "миллиард" or "миллиарда" or "миллиардов" or "млрд" => 1_000_000_000m,
-        "million" or "mln" or "миллион" or "миллиона" or "миллионов" or "млн" => 1_000_000m,
-        _ => 1_000m,
-    };
-
-    private static PostPrice? TextPrice(Match match)
-    {
-        Group low = match.Groups["amount"], high = match.Groups["high"], lead = match.Groups["lead"];
-        string scale = match.Groups["scale"].Value, highScale = match.Groups["highScale"].Value, leadScale = match.Groups["leadScale"].Value;
-        var stated = new PostPrice
-        {
-            Currency = match.Groups["usd"].Success ? "USD" : match.Groups["eur"].Success ? "EUR" : "UZS",
-            Raw = match.Value, RoleType = PriceRoleType.Mentioned,
-        };
-
-        if (high.Success)
-        {
-            if (Scaled(high.Value, highScale) is not { } max) return null;
-
-            // "5-7 млн": the scale word belongs to both bounds.
-            return !lead.Success && Scaled(low.Value, scale.Length > 0 ? scale : highScale) is { } min && IsRange(low.Value, min, high.Value, max)
-                ? stated with { Min = min, Max = max }
-                : stated with { Amount = max, Raw = match.Value[(high.Index - match.Index)..] };
-        }
-
-        if (Scaled(low.Value, scale) is not { } amount) return null;
-        if (!lead.Success) return stated with { Amount = amount };
-
-        // "1 млн 500 тыс": the millions lead the thousands of the same amount.
-        return amount < 1_000m || amount >= ScaleOf(leadScale.ToLowerInvariant())
-            ? stated with { Amount = amount, Raw = match.Value[(low.Index - match.Index)..] }
-            : Scaled(lead.Value, leadScale) is { } leading ? stated with { Amount = leading + amount } : null;
-    }
-
-    /// <summary>Whether two joined numbers bound one price; a year or a house number before a price does not.</summary>
-    private static bool IsRange(string low, decimal min, string high, decimal max) =>
-        min > 0 && min < max && min * 100m >= max && (!Year().IsMatch(low) || PlainThousands().IsMatch(high));
-
-    /// <summary>Reads an amount as people write it, times its scale word; null when the number is unclear.</summary>
-    private static decimal? Scaled(string raw, string scale)
-    {
-        // "1,250 млн" is 1.25 or 1250 million, so it stays unread.
-        if (scale.Length > 0 && OneGroup().IsMatch(raw)) return null;
-
-        string value = GroupMark().Replace(raw, string.Empty);
-
-        if (value.Length is 0 or > 18 || value is ['0', >= '0' and <= '9', ..]) return null;
-
-        int last = value.LastIndexOfAny(['.', ',']);
-        bool hasFraction = last >= 0 && (value.Length - last - 1 < 3 || value[0] == '0');
-        string whole = Separator().Replace(hasFraction ? value[..last] : value, string.Empty);
-
-        return decimal.TryParse(hasFraction ? $"{whole}.{value[(last + 1)..]}" : whole, NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture, out decimal amount) ? amount * ScaleOf(scale.ToLowerInvariant()) : null;
     }
 
     internal static bool IsAmount(string? raw, out decimal amount)
@@ -217,24 +149,6 @@ internal static partial class ExtractionRules
     private static partial Regex TextDate();
     [GeneratedRegex(@"(?<!\d)(?<day>\d{2})\.(?<month>\d{2})\.(?<year>\d{4})(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex EuropeanDate();
-    [GeneratedRegex(@"(?<![\d+]|\d[.,:'’\-–—−]|\d{3}[\p{Zs}\-]\d{2}[\p{Zs}\-]|[мm](?=2\p{Zs}))"
-        + @"(?:(?<lead>\d{1,3}(?:[.,]\d{1,2})?)\p{Zs}*(?<leadScale>млн|млрд|миллион(?:а|ов)?|миллиард(?:а|ов)?|mln|mlrd|million|milliard)\.?\p{Zs}+)?"
-        + "(?<amount>" + AmountPattern + ")" + ScalePattern + HighPattern + @"\p{Zs}*"
-        + @"(?:(?:uzs|so['‘’ʻʼ`]?m(?:gacha|ning|dan|lik|ga|da|ni)?|сўм(?:гача|нинг|дан|лик|га|да|ни)?|сум(?:ов|а|ы)?"
-        + "|(?<usd>usd|доллар(?:ов|а|ы)?|dollars?|" + ConventionalUnitPattern + @")|(?<eur>eur|euros?|евро))(?!\p{L})|(?:(?<usd>\$)|(?<eur>€))(?!\d))"
-        + @"|(?:(?<usd>\$)|(?<eur>€))\p{Zs}?(?<amount>" + AmountPattern + ")" + ScalePattern + HighPattern,
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Price();
-    [GeneratedRegex(@"^(?:19|20)\d{2}$", RegexOptions.CultureInvariant)]
-    private static partial Regex Year();
-    [GeneratedRegex(@"^\d{4}$", RegexOptions.CultureInvariant)]
-    private static partial Regex PlainThousands();
-    [GeneratedRegex(@"^[1-9]\d{0,2}[.,]\d{3}$", RegexOptions.CultureInvariant)]
-    private static partial Regex OneGroup();
-    [GeneratedRegex(@"[\p{Zs}'’]", RegexOptions.CultureInvariant)]
-    private static partial Regex GroupMark();
-    [GeneratedRegex("[.,]", RegexOptions.CultureInvariant)]
-    private static partial Regex Separator();
     [GeneratedRegex(@"\b(?:free|bepul|бесплатно)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Free();
     [GeneratedRegex(@"(?<![\w\d])(?:\(\p{Zs}*)?(?<international>\+|00)?\d[\d\p{Zs}()\-\u2010-\u2015\u2212]{6,}\d(?!\d)", RegexOptions.CultureInvariant)]

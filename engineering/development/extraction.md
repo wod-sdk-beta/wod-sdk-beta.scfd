@@ -183,19 +183,25 @@ readable. Register an updated event prompt through the command above to start as
   backs a quote. A rental term may also quote an attribute line of an OLX ad, as the prompt rendered it (`label: value`,
   `ExtractionCorpus.TermSource`): the lines are one more source after the title and text, and a quote never spans the
   two, so `Комиссионные: Нет` backs an `absent` commission.
-- A price's quote must also state its amount, thousand, million and billion words included (`50 000 so'm`, `500 тыс`,
-  `1,5 mln`, `2 mlrd`); an Uzbek case suffix may follow the scale word (`800 mingdan`, `3 millionga`), and a word that only
-  starts like one does not count (`800 mingle`). This holds for a price quoted from `prices` too. One of the quote's numbers must equal the amount, times the scale word after it when
-  there is one (`тыс`, `ming`, `млн`, `k`): `500 тыс` states 500 000 and never 500 (`RentalTermEvidence.HasStatedAmount`).
-- A stated date's quote must state the date (`RentalTermEvidence.StatesDate`): its year (precision
-  `year`); its month, as a number or a name in Uzbek, Russian or English (`month`); or its day and month (`day` and
-  finer). A quote that names both a day and a month must match both; one that names one of them must match that one.
-  Clock times, grouped thousands, money, scaled numbers and percents name no day. A day is read before its month name
-  or in a numeric date; a number after a month name (`Dec 5`) may count something else, so such a quote is checked on
-  its month alone. A range passes on its start or its end. It reads no weekday, relative phrase or spelled-out
-  number, and does not read the quote as a whole sentence. Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked
-  to exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
-  model to quote the title for such a date).
+- A price's quote must also state its amount (`RentalTermEvidence.HasStatedAmount`). The price rules' own reader reads it
+  (`packages/Module/Extraction/extraction.md` § Text prices), currency or not: `50.000 сум` states 50 000, `1 млн 500 тыс`
+  1 500 000, `500 тыс` 500 000 and never 500, and `5-7 млн` both of its bounds. A word that only starts like a scale word
+  does not count (`800 mingle`), and an amount the reader leaves unclear backs nothing. This holds for a price quoted from
+  `prices` too, and for the amount of a Layer 2 deposit, advance or commission.
+- A stated date's quote must state the date (`RentalTermEvidence.HasStatedDate`): its year (precision `year`); its month,
+  as a name in Uzbek, Russian or English or in a numeric date (`month`); or its day and month together (`day` and finer).
+  - A day belongs to its own month: `31 декабря - 2 января` states two dates, not 31 January. It stands before the month
+    name or after it (`Dec 5`, `December 5th`, `dekabrning 5-kuni`), or in a numeric date, day first (`05.12`).
+  - Every day of a list is stated (`12, 13, 14.12.2026`, `12-, 13-, 14-dekabr`); of a range, only its two ends.
+  - A year beside the date must match. A joined pair shares one year: `31 декабря - 2 января 2027` starts in 2026.
+  - A month without a day backs any day of it, but only when the quote names no day at all. Outside English, a number after
+    a month name that a word follows counts something else (`в декабре 3 показа`).
+  - Without any month the quote's bare numbers are its days (`17 числа`). Clock times, grouped thousands, money, scaled
+    numbers and percents name no day.
+  - It reads no weekday, relative phrase or spelled-out number. A range passes on its start or its end.
+  - Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked to
+    exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
+    model to quote the title for such a date).
 - A failing occurrence, price or registration date is dropped; a failing rental term becomes `unknown` with no claims
   (`RentalTermEvidence.CheckTerms`, the same per-term rules as version 2). Each gets a flag; the rest of the answer stays.
   The date check adds the flag reason `the quote does not state the date`, with the date as `proposed`.
