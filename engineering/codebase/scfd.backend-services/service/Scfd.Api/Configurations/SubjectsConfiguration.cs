@@ -1,7 +1,6 @@
 using Scfd.Infrastructure.Subjects.Services;
 using Scfd.Api.Subjects;
-using WoD.Sdk.Beta.Be.Ai.Prompts;
-using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 namespace Scfd.Api.Configurations;
@@ -17,7 +16,6 @@ internal static class SubjectsConfiguration
             && builder.Configuration["Scfd:Subjects:MatchModel"] is { } route
             && SharedAiConfiguration.ParseRoute(route) is { } model)
             builder.Services.AddScoped<IEventMatchAdvisor>(services => new HaikuEventMatchAdvisor(
-                services.GetRequiredService<IAiChatClients>(), services.GetRequiredService<IPromptsBroker>(), model,
-                services.GetRequiredService<ILogger<HaikuEventMatchAdvisor>>()));
+                services.GetRequiredService<IAiRunner>(), model, services.GetRequiredService<ILogger<HaikuEventMatchAdvisor>>()));
     }
 }

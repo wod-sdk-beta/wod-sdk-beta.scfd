@@ -1,78 +1,63 @@
 using System.Text.Json;
-using Microsoft.Extensions.AI;
+using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace Scfd.Infrastructure.Subjects.Services;
 
-/// <summary>Runs the optional event matching use case with one native, read-only lookup per request.</summary>
-internal sealed class HaikuEventMatchAdvisor(IAiChatClients clients, IPromptsBroker prompts, AiModelRef model,
-    ILogger<HaikuEventMatchAdvisor> logger) : IEventMatchAdvisor
+/// <summary>Runs event matching through the shared AI runner, which logs and prices each call.</summary>
+/// <param name="runner">The shared AI runner.</param>
+/// <param name="model">The model route.</param>
+/// <param name="logger">The logger.</param>
+internal sealed class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model, ILogger<HaikuEventMatchAdvisor> logger)
+    : IEventMatchAdvisor
 {
     internal const string UseCase = "resolve-event-match";
-    private const string LookupName = "lookup_event_candidates";
-    private static readonly ChatResponseFormat DecisionFormat = ChatResponseFormat.ForJsonSchema(
-        JsonSerializer.Deserialize<JsonElement>("""
-        {
-          "type":"object",
-          "properties":{
-            "decision":{"type":"string","enum":["link","create","review"]},
-            "subjectId":{"type":["string","null"]}
-          },
-          "required":["decision","subjectId"],
-          "additionalProperties":false
-        }
-        """), "event_match_decision");
 
     /// <inheritdoc />
     public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
         Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
     {
-        if (!clients.IsConfigured(model.Provider)
-            || await prompts.ResolveAsync(UseCase, model.Model, cancellationToken: cancellationToken)
-                is not Result<PromptModel>.Success { Value: var prompt })
+        var candidates = await lookup(null, cancellationToken);
+
+        if (candidates.Count == 0)
             return null;
 
-        var tool = AIFunctionFactory.Create(
-            (string? alternateName, CancellationToken ct) => lookup(alternateName, ct), LookupName,
-            "Read up to three existing event series from this source's container. An optional alternate name may refine the lookup.");
-        List<ChatMessage> messages =
-        [
-            new(ChatRole.System, prompt.SystemTemplate.Replace("{{eventFormats}}", PostExtractionDefinitions.EventFormatDefinitions, StringComparison.Ordinal)),
-            new(ChatRole.User, prompt.UserTemplate.Replace("{{evidence}}", JsonSerializer.Serialize(evidence, JsonSerializerOptions.Web), StringComparison.Ordinal)),
-        ];
-
-        var client = clients.Get(model);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        var options = new ChatOptions
+        var response = await runner.RunAsync(new AiRunRequest
         {
-            ModelId = model.Model, MaxOutputTokens = 500, Tools = [tool],
-            ToolMode = ChatToolMode.RequireSpecific(LookupName), AllowMultipleToolCalls = false,
-        };
-        var first = await client.GetResponseAsync(messages, options, timeout.Token);
-        var calls = first.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Take(2).ToArray();
+            UseCase = UseCase,
+            Models = [model.ToString()],
+            Variables = new Dictionary<string, string?>
+            {
+                ["eventFormats"] = PostExtractionDefinitions.EventFormatDefinitions,
+                ["evidence"] = JsonSerializer.Serialize(new { post = evidence, candidates }, JsonSerializerOptions.Web),
+            },
+        }, cancellationToken);
 
-        if (calls is not [var call] || call.Name != LookupName)
+        if (response is not Result<AiRunModel>.Success { Value: { Outcome: AiOutcome.Succeeded, Output: { } output } run })
         {
-            logger.LogDebug("Event matching prompt {Version} returned {CallCount} tool calls with finish reason {FinishReason}.",
-                prompt.Version, calls.Length, first.FinishReason);
+            logger.LogDebug("Event matching got no answer from {Model}.", model);
             return null;
         }
 
-        var result = await tool.InvokeAsync(new AIFunctionArguments(call.Arguments ?? new Dictionary<string, object?>()), timeout.Token);
-        messages.AddRange(first.Messages);
-        messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, result)]));
-        options.ToolMode = ChatToolMode.None;
-        options.ResponseFormat = DecisionFormat;
-        var final = await client.GetResponseAsync(messages, options, timeout.Token);
-        var choice = JsonSerializer.Deserialize<EventMatchDecision>(final.Text, JsonSerializerOptions.Web);
-        logger.LogDebug("Event matching prompt {Version} returned {Decision} using {InputTokens} input and {OutputTokens} output tokens.",
-            prompt.Version, choice?.Decision, (first.Usage?.InputTokenCount ?? 0) + (final.Usage?.InputTokenCount ?? 0),
-            (first.Usage?.OutputTokenCount ?? 0) + (final.Usage?.OutputTokenCount ?? 0));
-        return choice;
+        var decision = Read(output);
+        logger.LogDebug("Event matching prompt {Version} returned {Decision}.", run.Final?.PromptVersion, decision?.Decision);
+        return decision;
+    }
+
+    private static EventMatchDecision? Read(string output)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<EventMatchDecision>(output, JsonSerializerOptions.Web);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

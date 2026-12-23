@@ -1,11 +1,11 @@
-using System.Security.Cryptography;
-using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Scfd.Tests.Integration.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
 
@@ -23,7 +23,7 @@ public sealed class SubjectWorkClaimTests
             posts.Add(await host.PostAsync($"p{i}", $"Post {i}"));
         var now = host.Clock.GetUtcNow();
         for (int i = 0; i < posts.Count; i++)
-            await QueueAsync(host, posts[i], Hash($"c{i}"), now);
+            await QueueAsync(host, posts[i], await HashAsync(host, posts[i]), now);
 
         var claims = await RaceAsync(host, workers: 6, now, batch: 3);
 
@@ -40,7 +40,7 @@ public sealed class SubjectWorkClaimTests
         await using var host = await SubjectsHost.StartAsync();
         var post = await host.PostAsync("p1", "Post one");
         var now = host.Clock.GetUtcNow();
-        await QueueAsync(host, post, Hash("v1"), now);
+        await QueueAsync(host, post, await HashAsync(host, post), now);
 
         var claims = await RaceAsync(host, workers: 6, now, batch: 1);
 
@@ -55,7 +55,7 @@ public sealed class SubjectWorkClaimTests
         await using var host = await SubjectsHost.StartAsync();
         var post = await host.PostAsync("p1", "Post one");
         var now = host.Clock.GetUtcNow();
-        var hash = Hash("v1");
+        var hash = await HashAsync(host, post);
         var run = Guid.NewGuid();
         await QueueAsync(host, post, hash, now);
         var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
@@ -81,7 +81,7 @@ public sealed class SubjectWorkClaimTests
         await using var host = await SubjectsHost.StartAsync();
         var post = await host.PostAsync("p1", "Post one");
         var now = host.Clock.GetUtcNow();
-        var hash = Hash("v1");
+        var hash = await HashAsync(host, post);
         var run = Guid.NewGuid();
         await QueueAsync(host, post, hash, now);
         var claim = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
@@ -103,7 +103,7 @@ public sealed class SubjectWorkClaimTests
         await using var host = await SubjectsHost.StartAsync();
         var post = await host.PostAsync("p1", "Post one");
         var now = host.Clock.GetUtcNow();
-        await QueueAsync(host, post, Hash("v1"), now);
+        await QueueAsync(host, post, await HashAsync(host, post), now);
         var w1 = (await ClaimAsync(host, "w1", now)).Should().ContainSingle().Which;
         var w2 = (await ClaimAsync(host, "w2", now + Lease + TimeSpan.FromSeconds(1))).Should().ContainSingle().Which;
         w2.PostId.Should().Be(post);
@@ -124,9 +124,29 @@ public sealed class SubjectWorkClaimTests
         (await CountAsync(host)).Should().Be(0);
     }
 
+    [Fact]
+    public async Task Queue_ShouldIgnoreAnAnswerForOlderText_WhenTheCurrentTextIsAlreadyQueued()
+    {
+        await using var host = await SubjectsHost.StartAsync(options => options.Enabled = true);
+        var post = await host.PostAsync("fw", "old text");
+        byte[] old = await HashAsync(host, post);
+        await host.PostAsync("fw", "new text");
+        await host.ExtractAsync(post, "extract-event", Event("Navoi Book Fair", null, [Run("2026-12-20")]), "style-fashion");
+        var now = host.Clock.GetUtcNow();
+
+        (await QueueAsync(host, post, await HashAsync(host, post), now)).Should().Be(1);
+        (await QueueAsync(host, post, old, now.AddSeconds(1))).Should().Be(0, "the late answer is about text the post no longer has");
+
+        (await host.Subjects().ProcessDueAsync()).Should().Be(1);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", post))).Should().Be(1);
+        (await CountAsync(host)).Should().Be(0);
+    }
+
     private static NpgsqlDataSource Data(TagsHost host) => host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
 
-    private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
+    /// <summary>Reads the hash of a post's current title and text, the only one the queue takes.</summary>
+    private static Task<byte[]> HashAsync(TagsHost host, Guid postId) =>
+        host.ScalarAsync<byte[]>($"SELECT {PostTagsContent.SqlHash("p.base")} FROM scfd.posts p WHERE p.id=@post", ("post", postId));
 
     private static async Task<int> QueueAsync(TagsHost host, Guid postId, byte[] hash, DateTimeOffset now, Guid? runId = null)
     {

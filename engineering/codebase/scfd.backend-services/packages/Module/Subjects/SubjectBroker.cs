@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -21,7 +22,8 @@ internal sealed class SubjectBroker(
     IOptionsMonitor<SubjectOptions> options,
     TimeProvider time,
     ILogger<SubjectBroker> logger,
-    IEventMatchAdvisor? advisor = null) : ISubjectBroker
+    IEventMatchAdvisor? advisor = null,
+    IProcessingBudget? budget = null) : ISubjectBroker
 {
     private const int MaxBackfill = 100_000;
     private const int MaxMergeHops = 10;
@@ -31,7 +33,8 @@ internal sealed class SubjectBroker(
     public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         var advice = dryRun || advisor is null ? null
-            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, logger, postId, null, cancellationToken);
+            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, time.GetUtcNow(), logger, postId, null,
+                cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var outcome = await ResolveAsync(connection, transaction, postId, null, cancellationToken, advice);
@@ -233,14 +236,16 @@ internal sealed class SubjectBroker(
     {
         var settings = options.CurrentValue;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
-        int batch = advisor is null ? settings.BatchSize : Math.Min(settings.BatchSize, 3);
+        // A model call may take most of a lease, so an advised host claims one row at a time.
+        int batch = advisor is null ? settings.BatchSize : 1;
         var claims = await PostgresSubjectRepository.ClaimAsync(dataSource, owner, time.GetUtcNow(), settings.LeaseDuration, batch, cancellationToken);
         foreach (var claim in claims)
         {
             try
             {
                 var advice = advisor is null ? null
-                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, logger, claim.PostId, claim.ContentHash, cancellationToken);
+                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, time.GetUtcNow(), logger, claim.PostId,
+                        claim.ContentHash, cancellationToken);
                 await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
                 var result = await ResolveAsync(connection, transaction, claim.PostId, claim.ContentHash, cancellationToken, advice);

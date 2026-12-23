@@ -224,6 +224,8 @@ for every state including `off`, and works through Wheelhouse Run (no listener, 
 four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per
 use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed.
 
+- **Event matching follows the guard and the modes.** The match advisor (`resolve-event-match`) logs each call; at `hard`
+  it is not asked and the resolver decides alone (`subjects.md` § Model assistance).
 - **Evals are outside the guard.** Eval runs execute inside the AI module (`ModuleEvalsBroker`, the AI API's run routes
   and the eval worker), which the guard does not stop; their cost still counts toward `spent` and can push the host to
   `soft` or `hard`.

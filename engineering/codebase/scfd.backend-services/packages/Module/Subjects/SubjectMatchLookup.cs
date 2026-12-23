@@ -1,17 +1,34 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
+/// <summary>Asks the advisor about an event the resolver cannot bind alone, if budget and sources allow.</summary>
+/// <remarks>Described in <c>engineering/development/subjects.md</c> § Model assistance.</remarks>
 internal static class SubjectMatchLookup
 {
-    internal static async Task<EventMatchSuggestion?> AdviseAsync(NpgsqlDataSource dataSource, IEventMatchAdvisor advisor,
-        ILogger logger, Guid postId, byte[]? expectedHash, CancellationToken ct)
+    /// <summary>Returns the advice for a post, or null when no model may be asked or none is needed.</summary>
+    /// <param name="dataSource">The module's data source.</param>
+    /// <param name="advisor">The advisor.</param>
+    /// <param name="budget">The spend guard; none asks no model.</param>
+    /// <param name="options">The subject options the resolver scores with.</param>
+    /// <param name="now">The resolution's time.</param>
+    /// <param name="logger">The caller's logger.</param>
+    /// <param name="postId">The post.</param>
+    /// <param name="expectedHash">The content a queued row holds; none when an operator named the post.</param>
+    /// <param name="ct">The token that cancels the call.</param>
+    internal static async Task<EventMatchSuggestion?> AdviseAsync(NpgsqlDataSource dataSource, IEventMatchAdvisor advisor, IProcessingBudget? budget,
+        SubjectOptions options, DateTimeOffset now, ILogger logger, Guid postId, byte[]? expectedHash, CancellationToken ct)
     {
+        if (budget is null || await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
+            return null;
+
         EventMatchEvidence evidence;
         EventMatchModel[] initial;
         SubjectPost post;
@@ -27,6 +44,14 @@ internal static class SubjectMatchLookup
             var saved = answers.FirstOrDefault(row => row.UseCase == PostExtractionConstants.EventUseCase);
 
             if (saved is null || PostExtractionDefinitions.Parse<ExtractEventAnswer>(saved.Json) is not { } extract)
+                return null;
+
+            // Only an operator who names the post may send a manual source's text.
+            var mode = await PostgresEventMatchRepository.ReadModeAsync(connection, postId, ct);
+            if (mode != ModelProcessingModeType.Auto && (expectedHash is not null || mode != ModelProcessingModeType.Manual))
+                return null;
+
+            if (await CanResolveAloneAsync(connection, options, now, post, extract, ct))
                 return null;
 
             answer = saved;
@@ -85,6 +110,15 @@ internal static class SubjectMatchLookup
         }
 
         return null;
+    }
+
+    /// <summary>Whether the resolver binds the post on its own, read in a transaction that writes nothing.</summary>
+    private static async Task<bool> CanResolveAloneAsync(NpgsqlConnection connection, SubjectOptions options, DateTimeOffset now, SubjectPost post,
+        ExtractEventAnswer extract, CancellationToken ct)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, post.PostId, post.ContentHash, ct);
+        return await new SubjectResolver(connection, transaction, options, now).CanBindEventAsync(post, extract, tags?.Domains ?? [], ct);
     }
 
     private static string? MatchableUrl(string? value) =>

@@ -121,12 +121,14 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var rows = await PostgresSubjectReadRepository.EventsAsync(connection, transactionId, rowId, limit + 1, type, key, cancellationToken);
+        var (rows, last) = await PostgresSubjectReadRepository.EventsAsync(connection, transactionId, rowId, limit + 1, type, key, cancellationToken);
         bool hasMore = rows.Count > limit;
         if (hasMore)
             rows.RemoveAt(rows.Count - 1);
-        string next = rows.Count == 0 ? cursor ?? SubjectCursors.Feed(transactionId, rowId)
-            : SubjectCursors.Feed(rows[^1].TransactionId, rows[^1].RowId);
+        // A page the filters emptied moves past the events they skipped, so no poll reads them again.
+        string next = rows.Count > 0 ? SubjectCursors.Feed(rows[^1].TransactionId, rows[^1].RowId)
+            : last is { } skipped ? SubjectCursors.Feed(skipped.TransactionId, skipped.RowId)
+            : cursor ?? SubjectCursors.Feed(transactionId, rowId);
         return Result<CursorPage<SubjectEvent>>.Ok(new CursorPage<SubjectEvent> { Data = [.. rows.Select(row => row.Event)], Next = next, HasMore = hasMore });
     }
 }

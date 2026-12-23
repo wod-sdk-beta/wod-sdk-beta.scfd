@@ -195,36 +195,51 @@ internal static class PostgresSubjectReadRepository
     }
 
     /// <summary>Reads committed change events below the snapshot horizon after a position, in log order.</summary>
-    /// <returns>Up to <paramref name="limit"/> events with each one's position.</returns>
-    internal static async Task<List<(ulong TransactionId, long RowId, SubjectEvent Event)>> EventsAsync(NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
+    /// <returns>Up to <paramref name="limit"/> events with positions, and the last position below the horizon.</returns>
+    internal static async Task<(List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events, (ulong TransactionId, long RowId)? Last)> EventsAsync(
+        NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
     {
         var events = new List<(ulong, long, SubjectEvent)>();
+        (ulong, long)? last = null;
+        // One statement, so the page and the last position come from the same snapshot and no late commit falls between them.
         await using var command = connection.Command(null, $"""
-            SELECT e.tx::text,e.id,e.event_id,e.type,e.occurred_at,e.subject_id,e.subject_type,e.domain,e.occurrence_id,e.post_id,e.payload::text
-            FROM scfd.subject_events e
-            WHERE e.tx < pg_snapshot_xmin(pg_current_snapshot())
-              AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
-              AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
-              AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.domain")}
-            ORDER BY e.tx,e.id LIMIT @limit
+            SELECT last.tx::text,last.id,page.* FROM (
+                SELECT e.tx,e.id FROM scfd.subject_events e
+                WHERE e.tx < pg_snapshot_xmin(pg_current_snapshot()) AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
+                ORDER BY e.tx DESC,e.id DESC LIMIT 1) last
+            LEFT JOIN LATERAL (
+                SELECT e.tx AS position,e.tx::text AS tx,e.id,e.event_id,e.type,e.occurred_at,e.subject_id,e.subject_type,e.domain,e.occurrence_id,
+                    e.post_id,e.payload::text
+                FROM scfd.subject_events e
+                WHERE e.tx < pg_snapshot_xmin(pg_current_snapshot())
+                  AND (e.tx,e.id) > (CAST(@tx AS xid8),@row)
+                  AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+                  AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.domain")}
+                ORDER BY e.tx,e.id LIMIT @limit) page ON true
+            ORDER BY page.position,page.id
             """, ("tx", afterTransaction.ToString(CultureInfo.InvariantCulture)), ("row", afterRow), ("type", subjectType),
             ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var payload = JsonSerializer.Deserialize<EventPayload>(reader.GetString(10), SubjectJson.Options) ?? new EventPayload();
-            events.Add((ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1), new SubjectEvent
+            last = (ulong.Parse(reader.GetString(0), CultureInfo.InvariantCulture), reader.GetInt64(1));
+
+            if (reader.IsDBNull(3))
+                break;
+
+            var payload = JsonSerializer.Deserialize<EventPayload>(reader.GetString(13), SubjectJson.Options) ?? new EventPayload();
+            events.Add((ulong.Parse(reader.GetString(3), CultureInfo.InvariantCulture), reader.GetInt64(4), new SubjectEvent
             {
-                EventId = reader.GetGuid(2), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(3)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(4), 
-                SubjectId = reader.GetGuid(5), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(6)), PrimaryDomain = Text(reader, 7),
-                OccurrenceId = reader.IsDBNull(8) ? null : reader.GetGuid(8), PostId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
+                EventId = reader.GetGuid(5), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(6)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
+                SubjectId = reader.GetGuid(8), SubjectType = SubjectJson.Read<SubjectType>(reader.GetString(9)), PrimaryDomain = Text(reader, 10),
+                OccurrenceId = reader.IsDBNull(11) ? null : reader.GetGuid(11), PostId = reader.IsDBNull(12) ? null : reader.GetGuid(12),
                 Name = payload.Name ?? "", Status = payload.Status ?? SubjectStatus.Active, CadenceType = payload.CadenceType ?? CadenceType.Unknown, Occurrence = payload.Occurrence,
                 Previous = payload.Previous, Updates = payload.Updates ?? [], RelatedSubjectId = payload.RelatedSubjectId,
                 ReplacesOccurrenceId = payload.ReplacesOccurrenceId,
             }));
         }
 
-        return events;
+        return (events, last);
     }
 
     /// <summary>Reads an occurrence from the first columns of <see cref="OccurrenceColumns"/>.</summary>

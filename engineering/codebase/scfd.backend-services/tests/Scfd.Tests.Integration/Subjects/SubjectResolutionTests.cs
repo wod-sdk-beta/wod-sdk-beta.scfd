@@ -1,14 +1,17 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.PostExtraction;
+using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
@@ -121,6 +124,227 @@ public sealed class SubjectResolutionTests
         advisor.Calls.Should().Be(1);
         report.SubjectId.Should().Be(first.SubjectId);
         report.OccurrenceId.Should().Be(first.OccurrenceId);
+    }
+
+    private const string Runs = """
+        SELECT string_agg(o.starts || ':' || o.status || ':' || jsonb_array_length(o.history) || ':'
+            || (SELECT count(*) FROM scfd.subject_relations r WHERE r.occurrence_id=o.id), ',' ORDER BY o.starts)
+        FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
+        """;
+
+    [Theory]
+    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Auto, 1)]
+    [InlineData(ModelProcessingModeType.Off, ModelProcessingModeType.Auto, 0)]
+    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Off, 0)]
+    [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Manual, 0)]
+    public async Task Advice_ShouldNeverSeeAPostOrACandidate_WhoseSourceRefusesTheModel(ModelProcessingModeType post,
+        ModelProcessingModeType candidate, int calls)
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        var other = await host.ContentSourceAsync("moda.uz");
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"), other, "moda.uz");
+        await SetModeAsync(host, host.ContentSourceId, post);
+        await SetModeAsync(host, other, candidate);
+
+        await host.EventAsync("recap", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report", status: "held",
+            venue: "Teplo Store"));
+
+        advisor.Seen.Should().HaveCount(calls);
+        advisor.Offered.Should().HaveCount(calls);
+    }
+
+    [Fact]
+    public async Task Advice_ShouldServeAManualSource_OnlyWhenAnOperatorNamesThePost()
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        var other = await host.ContentSourceAsync("moda.uz");
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"), other, "moda.uz");
+        var post = await host.PostAsync("recap", "Recap of the evening.");
+        await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
+            status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
+        await SetModeAsync(host, host.ContentSourceId, ModelProcessingModeType.Manual);
+        (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(1);
+
+        (await host.Subjects().ProcessDueAsync()).Should().Be(1);
+
+        advisor.Seen.Should().BeEmpty("the worker's row names nobody's choice");
+
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        advisor.Seen.Should().BeEmpty("the worker already bound the post, so the resolver decides alone");
+
+        await host.ExecuteAsync("DELETE FROM scfd.subject_relations WHERE post_id=@post; DELETE FROM scfd.subjects s WHERE NOT EXISTS("
+            + "SELECT 1 FROM scfd.subject_relations r WHERE r.subject_id=s.id)", ("post", post));
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        advisor.Seen.Should().ContainSingle().Which.Text.Should().Be("Recap of the evening.");
+        advisor.Offered.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Advice_ShouldNotBeAsked_WhenTheResolverBindsThePostAlone()
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        await host.EventAsync("tfw", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]));
+        await host.EventAsync("other", Event("Tashkent Fashion Forum Days", null, [Run("2026-05-02")]));
+        advisor.Seen.Clear();
+
+        var (_, again) = await host.EventAsync("again", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]));
+
+        again.Outcome.Should().Be("bound");
+        advisor.Seen.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(BudgetStatus.Open, 1)]
+    [InlineData(BudgetStatus.Hard, 0)]
+    public async Task Advice_ShouldStopAtTheHardSpendLimit(BudgetStatus status, int calls)
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor, services => services.AddSingleton<IProcessingBudget>(new FixedBudget(status)));
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"));
+
+        var (_, report) = await host.EventAsync("poetry-recap",
+            Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report", status: "held", venue: "Teplo Store"));
+
+        advisor.Seen.Should().HaveCount(calls);
+        report.Outcome.Should().Be(calls == 0 ? "created" : "unsure", "without a model the resolver decides alone");
+    }
+
+    [Fact]
+    public async Task CorrectedDate_ShouldMoveTheRunOnlyThisPostStated()
+    {
+        await using var host = await StartAsync();
+        var (post, created) = await host.EventAsync("fair", Event("Navoi Book Fair", null, [Run("2026-12-20"), Run("2027-01-10")]));
+
+        var first = await host.ReviseAsync(post, "fair", "extract-event", Event("Navoi Book Fair", null, [Run("2026-12-27"), Run("2027-01-10")]),
+            domainNode: "style-fashion/womens-fashion");
+
+        first.SubjectId.Should().Be(created.SubjectId!.Value);
+        first.OccurrenceId.Should().Be(created.OccurrenceId!.Value, "the run moved, it is not a new one");
+        (await host.ScalarAsync<string>(Runs)).Should().Be("2026-12-27:scheduled:1:1,2027-01-10:scheduled:0:0");
+
+        await host.ReviseAsync(post, "fair", "extract-event", Event("Navoi Book Fair", null, [Run("2026-12-27"), Run("2027-01-17")]),
+            domainNode: "style-fashion/womens-fashion");
+
+        (await host.ScalarAsync<string>(Runs)).Should().Be("2026-12-27:scheduled:1:1,2027-01-17:scheduled:1:0", "a later date moves too");
+    }
+
+    [Fact]
+    public async Task CorrectedDate_ShouldKeepTheRun_WhenAnotherPostStatesItOrItAlreadyPassed()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event("Navoi Book Fair", null, [Run("2026-12-20")]));
+        // The second post is bound to its first date, and its text still states the 20th.
+        await host.EventAsync("programme", Event("Navoi Book Fair", null, [Run("2026-12-06"), Run("2026-12-20")]));
+
+        await host.ReviseAsync(post, "fair", "extract-event", Event("Navoi Book Fair", null, [Run("2026-12-27")]),
+            domainNode: "style-fashion/womens-fashion");
+
+        (await host.ScalarAsync<string>(Runs)).Should().Be("2026-12-06:scheduled:0:1,2026-12-20:scheduled:0:0,2026-12-27:scheduled:0:1");
+
+        await using var yearly = await StartAsync();
+        var (page, _) = await yearly.EventAsync("tfw", Event(Tfw, null, [Run("2025-10-20")]));
+        await yearly.ReviseAsync(page, "tfw", "extract-event", Event(Tfw, null, [Run("2026-12-19")]), domainNode: "style-fashion/womens-fashion");
+
+        (await yearly.ScalarAsync<string>(Runs)).Should().Be("2025-10-20:scheduled:0:0,2026-12-19:scheduled:0:1", "last year's run took place");
+    }
+
+    [Fact]
+    public async Task Update_ShouldNotChangeAnotherYearsRun_WhenItNamesItsEditionYear()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("tfw", Event(Tfw, null, [Run("2026-12-20")]));
+
+        var (_, late) = await host.EventAsync("old", Event(Tfw, null, role: "update", changes: ["status"], relationStatus: "cancelled",
+            status: "cancelled", editionLabel: "2025"));
+
+        late.Outcome.Should().Be("bound");
+        late.OccurrenceId.Should().BeNull("no run of 2025 is known");
+        (await host.ScalarAsync<string>(Runs)).Should().Be("2026-12-20:scheduled:0:1");
+
+        var (_, held) = await host.EventAsync("recap", Event(Tfw, null, role: "report", status: "held", editionLabel: "2025"));
+
+        held.OccurrenceId.Should().BeNull();
+
+        var (_, unlabelled) = await host.EventAsync("off", Event(Tfw, null, role: "update", changes: ["status"], relationStatus: "cancelled",
+            status: "cancelled"));
+
+        unlabelled.OccurrenceId.Should().NotBeNull("an update that names no year is about the nearest run");
+        (await host.ScalarAsync<string>(Runs)).Should().Be("2026-12-20:cancelled:1:2");
+    }
+
+    [Fact]
+    public async Task EventThatBecomesAListing_ShouldLeaveItsOldSubject_OnceTheListingResolves()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("space", Event("Navoi Book Fair", null, [Run("2026-12-20")]));
+        await host.PostAsync("space", "Now a flat for rent.");
+
+        (await RelationsAsync(host, post)).Should().Be("extract-event", "nothing replaces the old relation yet");
+
+        await host.ExtractAsync(post, "extract-listing", Listing(500m), "real-estate/apartments");
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        (await RelationsAsync(host, post)).Should().Be("extract-listing");
+    }
+
+    [Fact]
+    public async Task PostWithBothAnswers_ShouldKeepBothRelations_WhenItsTextChanges()
+    {
+        await using var host = await StartAsync();
+        var post = await host.PostAsync("both", "A fair and a flat.");
+        foreach (string text in new[] { "", "A fair and a flat, updated." })
+        {
+            if (text.Length > 0)
+                await host.PostAsync("both", text);
+            await host.ExtractAsync(post, "extract-event", Event("Navoi Book Fair", null, [Run("2026-12-20")]), "style-fashion");
+            await host.ExtractAsync(post, "extract-listing", Listing(500m), "real-estate/apartments");
+            (await host.Subjects().ResolveAsync(post)).ValueOrThrow().Outcomes.Should().HaveCount(2);
+        }
+
+        (await RelationsAsync(host, post)).Should().Be("extract-event,extract-listing");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subjects")).Should().Be(2, "the listing kept its subject");
+    }
+
+    private static Task<string> RelationsAsync(TagsHost host, Guid post) => host.ScalarAsync<string>(
+        "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
+
+    private static async Task SetModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
+        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode));
+
+    private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null) =>
+        TagsHost.StartAsync(enabled: false, ai: false, configure: services =>
+        {
+            services.AddScfdSubjects().Configure(options => options.Enabled = true);
+            services.AddSingleton(advisor);
+            configure?.Invoke(services);
+        });
+
+    /// <summary>Records what an advisor is shown and asks for a review.</summary>
+    private sealed class RecordingAdvisor : IEventMatchAdvisor
+    {
+        internal List<EventMatchEvidence> Seen { get; } = [];
+        internal List<EventMatchCandidate> Offered { get; } = [];
+
+        public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+        {
+            Seen.Add(evidence);
+            Offered.AddRange(await lookup(null, cancellationToken));
+            return new("review", null);
+        }
+    }
+
+    private sealed class FixedBudget(BudgetStatus status) : IProcessingBudget
+    {
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
+        {
+            Status = status, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
+        });
     }
 
     private sealed class SelectOnlyCandidate : IEventMatchAdvisor

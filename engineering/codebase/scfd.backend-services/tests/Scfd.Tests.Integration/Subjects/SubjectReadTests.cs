@@ -179,6 +179,43 @@ public sealed class SubjectReadTests
             .Should().OnlyContain(change => change.SubjectType == SubjectType.Event);
     }
 
+    [Fact]
+    public async Task Feed_ShouldMoveAFilteredCursorPastEventsItSkips_AndStillDeliverALateCommit()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("tfw-2026", Event(Tfw, null, [Run("2026-10-19", "2026-10-24")]));
+        await PollAsync(host, page => page.Data.Count >= 2);
+
+        var empty = (await host.Reads().PullEventsAsync(domain: "real-estate")).ValueOrThrow();
+
+        (empty.Data.Count, empty.HasMore).Should().Be((0, false));
+        (await host.Reads().PullEventsAsync(empty.Next)).ValueOrThrow().Data.Should().BeEmpty("the cursor passed both skipped events");
+
+        // The listing's event takes its position first and commits last, after a later event of another domain.
+        await using var connection = new Npgsql.NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var late = await connection.BeginTransactionAsync();
+        await using (var command = new Npgsql.NpgsqlCommand("""
+            INSERT INTO scfd.subject_events(event_id,type,occurred_at,subject_id,subject_type,domain,payload)
+            SELECT gen_random_uuid(),'subject.updated',now(),id,'listing','real-estate/apartments','{}' FROM scfd.subjects LIMIT 1
+            """, connection, late))
+            await command.ExecuteNonQueryAsync();
+        await host.EventAsync("tfw-2027", Event(Tfw, null, [Run("2027-10-18", "2027-10-23")]));
+
+        var waiting = (await host.Reads().PullEventsAsync(empty.Next, domain: "real-estate")).ValueOrThrow();
+        await late.CommitAsync();
+        var delivered = waiting;
+        for (int attempt = 0; attempt < 200 && delivered.Data.Count == 0; attempt++)
+        {
+            delivered = (await host.Reads().PullEventsAsync(delivered.Next, domain: "real-estate")).ValueOrThrow();
+            await Task.Delay(50);
+        }
+
+        waiting.Data.Should().BeEmpty();
+        waiting.Next.Should().Be(empty.Next, "nothing committed is below the snapshot horizon yet");
+        delivered.Data.Should().ContainSingle().Which.PrimaryDomain.Should().Be("real-estate/apartments");
+    }
+
     private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, SubjectType? subjectType = null)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();

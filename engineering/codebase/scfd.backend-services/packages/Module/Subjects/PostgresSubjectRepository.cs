@@ -340,7 +340,7 @@ internal static class PostgresSubjectRepository
                 ("history", occurrence.History.ToJsonString()), ("now", now));
     }
 
-    /// <summary>Binds or rebinds a post to a subject, dropping its other bindings for the use case.</summary>
+    /// <summary>Binds or rebinds a post to a subject, dropping its other bindings its current answers replace.</summary>
     internal static async Task BindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, Guid subjectId,
         Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
     {
@@ -351,7 +351,9 @@ internal static class PostgresSubjectRepository
             ON CONFLICT (post_id,subject_id) DO UPDATE SET content_hash=EXCLUDED.content_hash,use_case=EXCLUDED.use_case,
                 occurrence_id=EXCLUDED.occurrence_id,role_type=EXCLUDED.role_type,updates=EXCLUDED.updates,offer=EXCLUDED.offer,
                 confidence=EXCLUDED.confidence,updated_at=EXCLUDED.updated_at;
-            DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase AND subject_id<>@subject;
+            DELETE FROM scfd.subject_relations r WHERE r.post_id=@post AND r.subject_id<>@subject
+                AND (r.use_case=@useCase OR r.content_hash<>@hash AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions x WHERE x.post_id=@post
+                    AND x.content_hash=@hash AND x.use_case=r.use_case AND x.status='done'));
             UPDATE scfd.subject_flags SET resolved_at=@now WHERE post_id=@post AND use_case=@useCase AND resolved_at IS NULL
             """, ct, ("post", post.PostId), ("subject", subjectId), ("hash", post.ContentHash), ("useCase", useCase),
             ("occurrence", occurrenceId), ("role", role), ("updates", updates.ToArray()), ("offer", offer?.ToJsonString()),
@@ -368,14 +370,14 @@ internal static class PostgresSubjectRepository
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
             """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
 
-    /// <summary>Queues a post's resolution for its content inside the extraction's transaction.</summary>
+    /// <summary>Queues a post's resolution inside the extraction's transaction, if the content is still current.</summary>
     /// <remarks>Pass the run id of a re-run so it re-arms the row and the run's progress waits for it.</remarks>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
-        connection.ExecuteAsync(transaction, """
+        connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
-            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL
+            WHERE p.id=@post AND p.merged_into IS NULL AND p.purged_at IS NULL AND {PostTagsContent.SqlHash("p.base")}=@hash
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)

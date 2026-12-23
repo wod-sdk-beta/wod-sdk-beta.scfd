@@ -3,7 +3,8 @@
 The subject layer (wod-ws `ideas/scfd-entity-model.md` build plan step C): every extracted post binds, with a role,
 to the one real-world event or listing it is about. An event is one record across its editions, with a cadence and a
 predicted next run; a listing is one record across authors and sites, each ad an offer. Dedup is the binding. This lane
-never writes the post and never calls a model.
+never writes the post. It calls no model itself: a host may give it an `IEventMatchAdvisor`, which `SubjectMatchLookup`
+asks under the spend guard and the source modes (`engineering/development/subjects.md` § Model assistance).
 
 | Implements | Over |
 |---|---|
@@ -31,12 +32,12 @@ never writes the post and never calls a model.
 
   Reads
   (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
-  or subject. Subscription delivery never reads it.
+  or subject. An empty filtered page returns the last position below the horizon, read in the page's own statement. Subscription delivery never reads it.
   On a shared server, feed delivery waits for the oldest open write anywhere, so any database's long write delays it.
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
-  moves on. A waiting row takes newer content and starts its attempts over. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
+  moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
   and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
   on; it settles a row only while its own lease and the claimed `queued_at` still hold it, so a row re-queued or
   re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its row, a failure sets the retry
@@ -59,7 +60,10 @@ never writes the post and never calls a model.
   (dates within `EventDateWindowDays`, or the edition label's year) add 0.1 each. Roles: `announcement` creates or
   confirms occurrences (a predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only
-  attach. An estimated date never overrides a stated one.
+  attach. An estimated date never overrides a stated one. A corrected `announcement` moves the upcoming run only it
+  stated (`ReadOutdatedAsync`), and a named edition year limits every role to runs of that year (`IsOfEdition`).
+- Rebinding (`BindAsync`) drops the post's other relations of the same use case, and those of a use case that has no done
+  answer for the current content.
 - Cadence (`SubjectCadence`): from two or more distinct stated starts, else `unknown`; one `predicted` occurrence while
   the cadence's confidence reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once
   that date has passed, and none once both have passed. A real run replaces it. Resolution and merge recompute it, and
