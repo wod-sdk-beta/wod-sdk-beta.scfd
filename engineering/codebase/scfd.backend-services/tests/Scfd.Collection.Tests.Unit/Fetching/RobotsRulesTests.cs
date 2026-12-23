@@ -41,6 +41,45 @@ public sealed class RobotsRulesTests
         rules.IsAllowed(new Uri("https://example.com/b")).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("User-agent: *\nDisallow: *?sort=", "/list?sort=price")]
+    [InlineData("User-agent: *\nSitemap: https://example.com/sitemap.xml\nUser-agent: other\nDisallow: /", "/event")]
+    [InlineData("User-agent: *\nAllow: /page\nDisallow: /*.htm", "/page.htm")]
+    [InlineData("User-agent: *\nDisallow: /*search[filter_float_price:to]", "/list?search%5Bfilter_float_price%3Ato%5D=1")]
+    [InlineData("User-agent: *\nDisallow: /*search%5Border%5D", "/list?search[order]=new")]
+    [InlineData("User-agent: SCFD/0.1\nDisallow: /", "/event")]
+    [InlineData("User-agent: SCFD*\nDisallow: /", "/event")]
+    [InlineData("User-agent: *\rDisallow: /", "/event")]
+    public void Allows_ShouldRefuse_WhenTheSiteWroteARuleForThePath(string robots, string path)
+    {
+        RobotsRules.Parse(robots, "SCFD/0.1").IsAllowed(new Uri("https://example.com" + path)).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("User-agent: *\nDisallow: /folder\nAllow: /*.html", "/folder/a.html")]
+    [InlineData("User-agent: *\nDisallow: /a\nAllow: *.html", "/a/x.html")]
+    [InlineData("User-agent: *\nDisallow: /list\nAllow: /list?f[a]", "/list?f%5Ba%5D=1")]
+    [InlineData("User-agent: *\nDisallow: /\nUser-agent: SCFD/0.1\nAllow: /", "/event")]
+    public void Allows_ShouldKeepRefusing_WhenOnlyANewlyReadRuleWouldOpenThePath(string robots, string path)
+    {
+        RobotsRules.Parse(robots, "SCFD/0.1").IsAllowed(new Uri("https://example.com" + path)).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("User-agent: *\nDisallow: /*.htm$\nAllow: /*.htm$", "/page.htm")]
+    [InlineData("User-agent: *\nDisallow: *?sort=\nAllow: /list?sort=price", "/list?sort=price")]
+    public void Allows_ShouldKeepTheAllow_WhenItIsAtLeastAsSpecific(string robots, string path)
+    {
+        RobotsRules.Parse(robots, "SCFD/0.1").IsAllowed(new Uri("https://example.com" + path)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void CrawlDelay_ShouldKeepTheLongerDelay_WhenAGroupNamesUsWithAVersion()
+    {
+        RobotsRules.Parse("User-agent: *\nCrawl-delay: 10\nUser-agent: SCFD/0.1\nDisallow: /x", "SCFD/0.1")
+            .CrawlDelay.Should().Be(TimeSpan.FromSeconds(10));
+    }
+
     [Fact]
     public void Allows_ShouldNormalizeUtf8AndUnreservedPercentEncoding()
     {

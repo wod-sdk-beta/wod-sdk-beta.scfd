@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Scfd.Collection.Tests.Unit.Collection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -148,6 +149,17 @@ public sealed class SourceCollectionPipelinesTests
     }
 
     [Fact]
+    public async Task HostedService_ShouldRunThePipelineAgain_WhenARunTimesOut()
+    {
+        var pipelines = new TimingOutPipelines();
+        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), new FastClock());
+
+        await service.StartAsync(CancellationToken.None);
+        await pipelines.SecondRun.WaitAsync(TimeSpan.FromSeconds(5));
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public void AddPipeline_ShouldReject_ASecondPipelineOfTheSameName()
     {
         var builder = new ServiceCollection().AddSourceCollection().AddPipeline<RecordingHandler>(Name, _ => { });
@@ -180,6 +192,39 @@ public sealed class SourceCollectionPipelinesTests
     {
         result.Should().BeOfType<Result<T>.Failure>();
         return ((Result<T>.Failure)result).Error;
+    }
+
+    /// <summary>Times out on its first run, as a handler's own <c>HttpClient</c> does.</summary>
+    private sealed class TimingOutPipelines : ISourceCollectionPipelines
+    {
+        private readonly TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int runs;
+
+        public IReadOnlyCollection<string> Names => [Name];
+        internal Task SecondRun => second.Task;
+
+        public Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref runs) == 1)
+                throw new TaskCanceledException("The handler's request timed out.", new TimeoutException());
+
+            second.TrySetResult();
+            return Task.FromResult(Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound("Nothing to run.")));
+        }
+    }
+
+    private sealed class HourlyOptions : IOptionsMonitor<SourceCollectionPipelineOptions>
+    {
+        public SourceCollectionPipelineOptions CurrentValue => Get(Name);
+        public SourceCollectionPipelineOptions Get(string? name) => new() { Interval = TimeSpan.FromHours(1) };
+        public IDisposable? OnChange(Action<SourceCollectionPipelineOptions, string?> listener) => null;
+    }
+
+    /// <summary>Ticks every few milliseconds, whatever period a timer asks for.</summary>
+    private sealed class FastClock : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
     }
 
     private sealed class RecordingHandler(RecordingHandler.Log log) : ISourceCollectionHandler

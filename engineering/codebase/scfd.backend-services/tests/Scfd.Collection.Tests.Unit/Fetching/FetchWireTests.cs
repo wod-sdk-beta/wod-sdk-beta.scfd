@@ -129,6 +129,27 @@ public sealed class FetchWireTests
         server.Requests.Select(request => request.Path).Should().Equal("/catalog", "/detail");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldReportNetworkError_WhenTheBodyEndsEarly(bool paced)
+    {
+        byte[] truncated = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000\r\n\r\nten bytes!");
+        await using var server = new WireServer(_ => truncated) { IsClosedAfterReply = true };
+        var host = new FetchTestHost();
+        using var client = new HttpClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, UseProxy = false })
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+        host.TransportFactory = new SharedClientRoutes(client);
+
+        var result = await host.Fetcher.FetchAsync(Request(server, "/page") with { Pace = paced ? new RequestPace() : null });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.NetworkError);
+        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.NetworkError));
+        host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now + host.Options.RefusalBackoff);
+    }
+
     private sealed class CatalogPrefixPolicy : IFetchHtmlPrefixPolicy
     {
         public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
@@ -213,6 +234,8 @@ public sealed class FetchWireTests
             accepting = Task.Run(AcceptAsync);
         }
 
+        /// <summary>Gets whether the server drops the connection once it wrote a reply.</summary>
+        internal bool IsClosedAfterReply { get; init; }
         internal int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
         internal int Connections => Volatile.Read(ref connections);
         internal Task Disconnected => disconnected.Task;
@@ -263,6 +286,8 @@ public sealed class FetchWireTests
                             string? accept = lines.Skip(1).Select(line => line.Split(": ", 2)).FirstOrDefault(pair => pair[0].Equals("Accept-Encoding", StringComparison.OrdinalIgnoreCase))?[1];
                             Requests.Enqueue((path, accept));
                             await stream.WriteAsync(respond(path), stop.Token);
+                            if (IsClosedAfterReply)
+                                return;
                             text = text[(end + 4)..];
                         }
 

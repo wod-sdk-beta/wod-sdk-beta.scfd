@@ -37,7 +37,8 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
   which every refusal sets; the engine's own lane pause follows from the refused item's result.
 - A pause answers a request with the outcome that set it, for as long as the pause or a `Retry-After` lasts; an
   unreadable stored reason, comma-separated names included, reads as rate limited.
-- A refusal, an HTTP error, a network error or an oversize reply pauses the host under a brief lock.
+- A refusal, a `401` or `403` on `robots.txt`, an HTTP error, a network error, a sent request with no reply by the
+  deadline or an oversize reply pauses the host under a brief lock.
 - A reply that was read clears the host's failure state unless a pause is running that began after the request's
   start (a sibling's refusal, which a reply in flight never lifts), decays the delay a refusal raised, sets
   `Retry-After` and saves the validators; it never moves the next allowed time.

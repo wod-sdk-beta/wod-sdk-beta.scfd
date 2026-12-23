@@ -43,6 +43,20 @@ public sealed class GenericChallengeDetectorTests
         verdict.RetryAfter.Should().Be(TimeSpan.FromMinutes(10));
     }
 
+    [Theory]
+    [InlineData("3.5", null)]
+    [InlineData("120", 120)]
+    [InlineData("Tue, 27 Oct 2026 10:10:00 GMT", 600)]
+    [InlineData("2026-10-27T10:10:00Z", 600)]
+    public void ParseRetryAfter_ShouldReadSecondsOrATimestamp_AndNeverANumberAsADate(string value, int? seconds)
+    {
+        var clock = new FetchTestHost.TestClock();
+
+        var wait = GenericChallengeDetector.ParseRetryAfter([new("Retry-After", value)], clock.Now);
+
+        wait.Should().Be(seconds is { } stated ? TimeSpan.FromSeconds(stated) : null);
+    }
+
     private static ChallengeProbe Probe(int status, string body) => new()
     {
         RequestUri = new Uri("https://example.com/event"), FinalUri = new Uri("https://example.com/event"),

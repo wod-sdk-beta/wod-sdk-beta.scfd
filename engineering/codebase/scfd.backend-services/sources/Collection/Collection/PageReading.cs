@@ -28,6 +28,9 @@ internal static class PageReading
         CancellationToken cancellationToken)
     {
         var document = response.Document;
+        // A 304 replays the last 200's stored body, so a reader that accepts only 200 still reads an unchanged page.
+        if (response.IsNotModified && document is { Body.IsEmpty: false })
+            document = document with { StatusCode = 200 };
         var resourceUsage = response.ResourceUsage;
         string externalKey = request.ExternalKey ?? request.Url.AbsoluteUri;
         var availability = document is null ? null : request.Readers.OfType<ILinkAvailabilityReader>().FirstOrDefault(candidate => candidate.CanCheck(document));

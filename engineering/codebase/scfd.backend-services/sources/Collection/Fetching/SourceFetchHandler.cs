@@ -22,6 +22,16 @@ internal sealed class SourceFetchHandler(
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        // The deadline is kept here, not on the client, so a host that never answered is told from a caller's cancel.
+        using var expiry = new CancellationTokenSource(options.Timeout);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, expiry.Token);
+
+        return await SendWithinAsync(request, expiry.Token, deadline.Token);
+    }
+
+    private async Task<HttpResponseMessage> SendWithinAsync(HttpRequestMessage request, CancellationToken expiry,
+        CancellationToken cancellationToken)
+    {
         var resourceUsage = new FetchResourceUsageCounters();
         request.Options.Set(FetchResourceUsageCounters.Key, resourceUsage);
         Uri? uri = request.RequestUri;
@@ -36,7 +46,7 @@ internal sealed class SourceFetchHandler(
         if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(uri!))
             return Synthetic(request, FetchOutcomeType.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
         if (policy.Pace is { } pace)
-            return await SendPacedAsync(request, policy, pace, uri!, resourceUsage, cancellationToken);
+            return await SendPacedAsync(request, policy, pace, uri!, resourceUsage, expiry, cancellationToken);
 
         await using var lease = await hosts.AcquireAsync(uri!.IdnHost.TrimEnd('.').ToLowerInvariant(), cancellationToken);
 
@@ -95,7 +105,7 @@ internal sealed class SourceFetchHandler(
                 if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
-                    Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
+                    Uri? next = location is not null && Uri.TryCreate(uri, location, out var resolved) ? resolved : null;
 
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.IsAllowed(next!)
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
@@ -179,10 +189,16 @@ internal sealed class SourceFetchHandler(
         {
             return Synthetic(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
         }
-        catch (HttpRequestException)
+        catch (Exception error) when (error is HttpRequestException or IOException)
         {
             var delay = Pause(lease.State, FetchOutcomeType.NetworkError, null);
             return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
+        }
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested && resourceUsage.IsAwaitingReply)
+        {
+            // A sent request got no reply before the deadline: a silent host pauses as a failed connection does.
+            Pause(lease.State, FetchOutcomeType.FetchTimeout, null);
+            throw;
         }
         finally
         {
@@ -193,7 +209,7 @@ internal sealed class SourceFetchHandler(
 
     /// <summary>Sends a request the pipeline paces itself, holding the host lock only to reserve and record.</summary>
     private async Task<HttpResponseMessage> SendPacedAsync(HttpRequestMessage request, FetchRequest policy, RequestPace pace, Uri uri,
-        FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
+        FetchResourceUsageCounters resourceUsage, CancellationToken expiry, CancellationToken cancellationToken)
     {
         string host = uri.IdnHost.TrimEnd('.').ToLowerInvariant();
         var held = new HeldRoute();
@@ -223,7 +239,7 @@ internal sealed class SourceFetchHandler(
                 if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
-                    Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(uri, location);
+                    Uri? next = location is not null && Uri.TryCreate(uri, location, out var resolved) ? resolved : null;
 
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.IsAllowed(next!)
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
@@ -291,11 +307,16 @@ internal sealed class SourceFetchHandler(
         {
             return Synthetic(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
         }
-        catch (HttpRequestException)
+        catch (Exception error) when (error is HttpRequestException or IOException)
         {
             var delay = await RecordPauseAsync(host, FetchOutcomeType.NetworkError, null);
 
             return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
+        }
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested && resourceUsage.IsAwaitingReply)
+        {
+            await RecordPauseAsync(host, FetchOutcomeType.FetchTimeout, null);
+            throw;
         }
         finally
         {
@@ -492,7 +513,8 @@ internal sealed class SourceFetchHandler(
         Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         string origin = uri.GetLeftPart(UriPartial.Authority);
-        TimeSpan lifetime = robotsState.RobotsStatus >= 500 ? TimeSpan.FromMinutes(5) : options.RobotsCacheDuration;
+        TimeSpan lifetime = robotsState.RobotsStatus >= 500 ? TimeSpan.FromMinutes(5)
+            : robotsState.RobotsStatus is 401 or 403 ? options.RefusalBackoff : options.RobotsCacheDuration;
         bool fresh = robotsState.RobotsOrigin == origin && robotsState.RobotsCachedAt is { } cached && cached + lifetime > clock.GetUtcNow();
         if (!fresh)
         {
@@ -505,7 +527,7 @@ internal sealed class SourceFetchHandler(
                 if (ShouldFollowRedirect(response))
                 {
                     Uri? location = response.Headers.Location;
-                    Uri? next = location is null ? null : location.IsAbsoluteUri ? location : new Uri(target, location);
+                    Uri? next = location is not null && Uri.TryCreate(target, location, out var resolved) ? resolved : null;
 
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.IsAllowed(next!))
                         return (Synthetic(original, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
@@ -528,6 +550,8 @@ internal sealed class SourceFetchHandler(
                 robotsState.RobotsCachedAt = clock.GetUtcNow();
                 robotsState.RobotsBody = status is 401 or 403 ? "User-agent: *\nDisallow: /"
                     : status is >= 400 and < 500 ? string.Empty : Decode(body, response.Content.Headers.ContentType?.CharSet);
+                if (status is 401 or 403)
+                    Pause(lease.State, FetchOutcomeType.RobotsDisallowed, null);
                 break;
             }
         }
@@ -594,6 +618,7 @@ internal sealed class SourceFetchHandler(
         IFetchHtmlPrefixPolicy? prefixPolicy, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         resourceUsage.Requests++;
+        resourceUsage.IsAwaitingReply = true;
         HttpResponseMessage response = await route.Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         try
@@ -687,6 +712,7 @@ internal sealed class SourceFetchHandler(
             response.RequestMessage = message;
             if (stoppedEarly)
                 message.Options.Set(SourceFetchMetadata.BodyPrefixKey, true);
+            resourceUsage.IsAwaitingReply = false;
 
             return response;
         }
@@ -729,10 +755,10 @@ internal sealed class SourceFetchHandler(
         TimeSpan delay = TimeSpan.FromSeconds(Math.Min(options.RefusalBackoff.TotalSeconds * factor, 3600));
         if (retryAfter is { } requested && requested > delay)
             delay = requested;
-        state.PausedUntil = clock.GetUtcNow() + delay;
+        state.PausedUntil = Later(state.PausedUntil, clock.GetUtcNow() + delay);
         state.PauseReason = outcome.ToString();
         if (retryAfter is { } wait)
-            state.RetryAfterUntil = clock.GetUtcNow() + wait;
+            state.RetryAfterUntil = Later(state.RetryAfterUntil, clock.GetUtcNow() + wait);
         state.AdaptiveDelayMilliseconds = (int)Math.Min(Math.Max(state.AdaptiveDelayMilliseconds * 2L, (long)options.MinimumDelay.TotalMilliseconds), 30000);
         return delay;
     }

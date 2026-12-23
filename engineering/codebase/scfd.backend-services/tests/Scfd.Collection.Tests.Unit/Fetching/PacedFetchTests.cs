@@ -157,6 +157,41 @@ public sealed class PacedFetchTests
     }
 
     [Fact]
+    public async Task Paced_ShouldKeepTheLongerRetryAfter_WhenASiblingAsksForLess()
+    {
+        var host = Create();
+        var secondSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sent = 0;
+        host.Transport.SendOverride = async (_, cancellation) =>
+        {
+            bool isFirst = Interlocked.Increment(ref sent) == 1;
+            if (isFirst)
+                await secondSent.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            else
+            {
+                secondSent.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            }
+
+            var reply = FetchTestHost.Response(HttpStatusCode.TooManyRequests);
+            reply.Headers.RetryAfter = new RetryConditionHeaderValue(isFirst ? TimeSpan.FromHours(6) : TimeSpan.FromSeconds(30));
+            return reply;
+        };
+
+        var first = host.Fetcher.FetchAsync(Request(Gap));
+        while (host.Hosts.Disposals < 1)
+            await Task.Delay(5);
+        var second = host.Fetcher.FetchAsync(Request(Gap));
+        await first;
+        release.SetResult();
+        (await second).OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
+
+        host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now.AddHours(6));
+        host.Hosts.State.RetryAfterUntil.Should().Be(host.Clock.Now.AddHours(6));
+    }
+
+    [Fact]
     public async Task Paced_ShouldReadARateLimit_WhenTheStoredPauseReasonCombinesNames()
     {
         var host = Create();

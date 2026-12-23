@@ -17,6 +17,7 @@ internal sealed class SourceFetchClientFactory(
     public HttpClient CreateClient(CookieContainer? cookies = null) => new(
         new SourceFetchHandler(transports, hosts, options.Value, challenges, clock, cookies, robotsByRoute), disposeHandler: true)
     {
-        Timeout = options.Value.Timeout
+        // The handler applies the deadline.
+        Timeout = System.Threading.Timeout.InfiniteTimeSpan
     };
 }

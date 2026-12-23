@@ -71,7 +71,8 @@ public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDet
             return null;
         if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) && seconds >= 0)
             return TimeSpan.FromSeconds(Math.Min(seconds, 31536000));
-        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
+        // A timestamp states a time; without this check "3.5" reads as 5 March.
+        if (value.Contains(':') && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
             return date > now ? date - now : TimeSpan.Zero;
 
         return null;

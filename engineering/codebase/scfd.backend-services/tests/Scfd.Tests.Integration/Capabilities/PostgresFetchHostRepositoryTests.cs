@@ -67,6 +67,52 @@ public sealed class PostgresFetchHostRepositoryTests
     }
 
     [Fact]
+    public async Task AcquireAsync_ShouldUnlockTheHost_WhenCancelledAtTheHostRow()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        // A session outside the pool: it first holds the host table, then asks for the host's lock.
+        await using var outside = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(host.ConnectionString) { Pooling = false }.ConnectionString);
+        await outside.OpenAsync();
+        await using (var table = await outside.BeginTransactionAsync())
+        {
+            await ScalarAsync(outside, "LOCK TABLE scfd.host_state IN ACCESS EXCLUSIVE MODE");
+            using var cancellation = new CancellationTokenSource();
+            var acquiring = repository.AcquireAsync("example.com", cancellation.Token);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            // The host lock is granted by now: the acquire waits for the table.
+            while (!(bool)(await ScalarAsync(outside,
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'scfd.host_state'::regclass AND NOT granted)"))!)
+                await Task.Delay(20, deadline.Token);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => acquiring);
+            await table.RollbackAsync();
+        }
+
+        var free = await ScalarAsync(outside, "SELECT count(*) = 0 FROM pg_locks WHERE locktype = 'advisory' AND classid = 239017 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");
+
+        free.Should().Be(true, "an idle pooled connection must not keep the host locked");
+    }
+
+    [Fact]
+    public async Task SaveAsync_ShouldStoreRobotsWithoutItsNulCharacters()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        await using (var first = await repository.AcquireAsync("example.com", CancellationToken.None))
+        {
+            first.State.RobotsBody = "User-agent: *\nDisallow: /private\0";
+            await first.SaveAsync(CancellationToken.None);
+        }
+
+        await using var second = await repository.AcquireAsync("example.com", CancellationToken.None);
+
+        second.State.RobotsBody.Should().Be("User-agent: *\nDisallow: /private");
+    }
+
+    [Fact]
     public async Task PacedRequests_ShouldReserveStartsOneGapApartThroughTheRealLock_AndOverlapInFlight()
     {
         await using var host = await ModuleHost.StartAsync();
@@ -147,6 +193,13 @@ public sealed class PostgresFetchHostRepositoryTests
         });
 
         response.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
+    }
+
+    private static async Task<object?> ScalarAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+
+        return await command.ExecuteScalarAsync();
     }
 
     /// <summary>A fake clock that tells when a request has started waiting on it for its reserved start.</summary>

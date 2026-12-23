@@ -320,6 +320,112 @@ public sealed class FetchTransportTests
         nonstandard.IsAllowed(new Uri("https://example.com/final")).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(bool paced, bool robots)
+    {
+        var host = new FetchTestHost();
+        host.Options.Timeout = TimeSpan.FromMilliseconds(200);
+        host.Transport.SendOverride = async (_, cancellation) =>
+        {
+            await Task.Delay(Timeout.Infinite, cancellation);
+            return FetchTestHost.Response();
+        };
+        var request = Request() with
+        {
+            RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore, Pace = paced ? new RequestPace() : null,
+        };
+
+        var hung = await host.Fetcher.FetchAsync(request);
+        var next = await host.Fetcher.FetchAsync(request);
+
+        hung.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.FetchTimeout));
+        host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now + host.Options.RefusalBackoff);
+        next.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        next.ResourceUsage.Requests.Should().Be(0, "the paused host is not asked again");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldNotPauseTheHost_WhenTheDeadlineEndsBeforeTheRequestIsSent(bool paced)
+    {
+        var host = new FetchTestHost();
+        host.Options.Timeout = TimeSpan.FromMilliseconds(200);
+        host.Hosts.State.NextAllowedAt = host.Clock.Now.AddSeconds(30);
+
+        var result = await host.Fetcher.FetchAsync(Request() with { Pace = paced ? new RequestPace() : null });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        host.Transport.Requests.Should().BeEmpty();
+        host.Hosts.State.PausedUntil.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldNotPauseTheHost_WhenTheCallerCancelsASentRequest(bool paced)
+    {
+        var host = new FetchTestHost();
+        using var cancellation = new CancellationTokenSource();
+        host.Transport.SendOverride = (_, token) => { cancellation.Cancel(); return Task.FromCanceled<HttpResponseMessage>(token); };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Fetcher.FetchAsync(Request() with { Pace = paced ? new RequestPace() : null }, cancellation.Token));
+
+        host.Hosts.State.PausedUntil.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task FetchAsync_ShouldRefuseTheRedirect_WhenItsLocationIsNotAUrl(bool paced, bool robots)
+    {
+        var host = new FetchTestHost();
+        var redirect = FetchTestHost.Response(HttpStatusCode.Redirect);
+        redirect.Headers.TryAddWithoutValidation("Location", "//").Should().BeTrue();
+        host.Transport.Responses.Enqueue(redirect);
+
+        var result = await host.Fetcher.FetchAsync(Request() with
+        {
+            RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore, Pace = paced ? new RequestPace() : null,
+        });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
+        host.Transport.Requests.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, false)]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    [InlineData(HttpStatusCode.Forbidden, true)]
+    public async Task FetchAsync_ShouldRefuseForTheRefusalPauseOnly_WhenRobotsIsForbidden(HttpStatusCode status, bool paced)
+    {
+        var host = new FetchTestHost();
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(status));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.NotFound, string.Empty, "text/plain"));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "event"));
+        var request = Request() with { RobotsPolicyType = RobotsPolicyType.Obey, Pace = paced ? new RequestPace() : null };
+
+        var refused = await host.Fetcher.FetchAsync(request);
+        var paused = await host.Fetcher.FetchAsync(request);
+        var pausedUntil = host.Hosts.State.PausedUntil;
+        host.Clock.Now += host.Options.RefusalBackoff;
+        var later = await host.Fetcher.FetchAsync(request);
+
+        refused.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
+        paused.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
+        paused.ResourceUsage.Requests.Should().Be(0);
+        pausedUntil.Should().Be(host.Clock.Now);
+        later.OutcomeType.Should().Be(FetchOutcomeType.Ok, "the refusal is read again once its pause ends, not a day later");
+        host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/robots.txt", "/robots.txt", "/event");
+    }
+
     [Fact]
     public void AddSourceCollection_ShouldRetainAnExplicitTransportFactory_WhenTheHostRegistersOne()
     {

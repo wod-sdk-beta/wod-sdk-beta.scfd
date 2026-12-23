@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
@@ -58,7 +59,17 @@ internal sealed class PostgresFetchHostRepository(
         }
         catch
         {
-            await connection.DisposeAsync();
+            await using (connection)
+            {
+                // The lock may be granted already, and an idle pooled connection would keep it. A broken one has lost it.
+                if (connection.State == ConnectionState.Open)
+                {
+                    await using var unlock = new NpgsqlCommand(AdvisoryLocks.UnlockFetchHostSession, connection);
+                    unlock.Parameters.AddWithValue(host);
+                    await unlock.ExecuteNonQueryAsync(CancellationToken.None);
+                }
+            }
+
             throw;
         }
     }
@@ -84,7 +95,7 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.PauseReason ?? DBNull.Value });
             command.Parameters.AddWithValue(State.ConsecutiveFailures);
             command.Parameters.AddWithValue(State.AdaptiveDelayMilliseconds);
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsBody ?? DBNull.Value });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsBody?.Replace("\0", string.Empty) ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = State.RobotsStatus is null ? DBNull.Value : (short)State.RobotsStatus });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)State.RobotsCachedAt ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsOrigin ?? DBNull.Value });

@@ -19,7 +19,9 @@ internal sealed class FetchTestHost
     internal bool CanStopBodyEarly { get; set; }
     internal IChallengeDetector? Challenges { get; set; }
     internal SourceFetchOptions Options { get; } = new() { MinimumDelay = TimeSpan.Zero };
-    internal IPageFetcher Fetcher => new PageFetcher(new Factory(this), Clock);
+    internal IPageFetcher Fetcher => new PageFetcher(new SourceFetchClientFactory(
+        TransportFactory ?? new TestTransportFactory(Transport, CanStopBodyEarly), Hosts, Microsoft.Extensions.Options.Options.Create(Options),
+        Challenges ?? new GenericChallengeDetector(Clock), Clock, RouteRobots), Clock);
 
     internal static HttpResponseMessage Response(HttpStatusCode status = HttpStatusCode.OK, string body = "content", string type = "text/html") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
@@ -33,13 +35,6 @@ internal sealed class FetchTestHost
             response.Content.Headers.ContentEncoding.Add(encoding);
 
         return response;
-    }
-
-    private sealed class Factory(FetchTestHost host) : IFetchClientFactory
-    {
-        public HttpClient CreateClient(CookieContainer? cookies = null) => new(new SourceFetchHandler(
-            host.TransportFactory ?? new TestTransportFactory(host.Transport, host.CanStopBodyEarly), host.Hosts, host.Options, host.Challenges ?? new GenericChallengeDetector(host.Clock), host.Clock, cookies,
-            host.RouteRobots));
     }
 
     private sealed class TestTransportFactory(HttpMessageHandler handler, bool canStopBodyEarly) : IFetchTransportFactory

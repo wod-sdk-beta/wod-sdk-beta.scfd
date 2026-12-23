@@ -37,7 +37,7 @@ internal sealed partial class SourceCollectionPipelineService(
                 if (await pipelines.RunAsync(name, stoppingToken) is Result<SourceCollectionPipelineRun>.Failure failure)
                     LogRunFailed(name, failure.Error.Type.ToString(), failure.Error.Message);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
                 LogRunCrashed(error, name);
             }
