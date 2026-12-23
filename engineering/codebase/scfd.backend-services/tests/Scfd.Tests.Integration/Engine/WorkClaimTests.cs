@@ -35,8 +35,7 @@ public sealed class WorkClaimTests
 
         (await ClaimAsync(host, ClaimPoolType.Shared)).Should().NotBeNull();
 
-        // A closed connection reports what it read.
-        await host.Services.DisposeAsync();
+        await CloseAsync(host);
         (await host.ScalarAsync<long>(QueueIndexReads)).Should().BeInRange(1, 20);
     }
 
@@ -51,8 +50,17 @@ public sealed class WorkClaimTests
 
         (await ClaimAsync(host, Enum.Parse<ClaimPoolType>(pool))).Should().BeNull();
 
-        await host.Services.DisposeAsync();
+        await CloseAsync(host);
         (await host.ScalarAsync<long>(QueueIndexReads)).Should().Be(0);
+    }
+
+    /// <summary>Closes the host's connections and waits until their server processes have reported what they read.</summary>
+    private static async Task CloseAsync(EngineHost host)
+    {
+        await host.Services.DisposeAsync();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (await host.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()") > 0)
+            await Task.Delay(20, deadline.Token);
     }
 
     /// <summary>Starts a run and gives it queued items of every priority, several of them due at the same time.</summary>
