@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -405,6 +406,30 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
+    public async Task Backoff_ShouldDouble_WhenTheLaneIsRefusedAgainWithNoSuccessBetween()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        // The first step is refused: a step that succeeds would end the streak.
+        host.Fetcher.Set("https://mstar.uz/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse
+        {
+            OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
+        }));
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+
+        foreach (int minutes in new[] { 15, 30, 60 })
+        {
+            EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+            (await host.ProcessAsync()).Should().BeTrue();
+            (await host.ScalarAsync<DateTimeOffset>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'"))
+                .Should().Be(host.Clock.GetUtcNow().AddMinutes(minutes));
+            host.Clock.Advance(TimeSpan.FromMinutes(minutes + 1));
+        }
+    }
+
+    [Fact]
     public async Task Backoff_ShouldRestartFromTheFirstStep_AfterASuccessfulNetworkStepOnTheLane()
     {
         await using var host = await EngineHost.StartAsync();
@@ -621,7 +646,7 @@ public sealed class ScfdEngineTests
         complete.Status.Should().Be(RunStatus.Completed);
         complete.Captured.Should().Be(2);
 
-        var page = await PullExpectedAsync(delivery, registration.SubscriptionId, 2);
+        var page = await delivery.PullUntilAsync(registration.SubscriptionId, page => page.Data.Count >= 2, null, 100);
 
         page.Data.Count(item => item.Type == DeliveryEventType.PostNew).Should().Be(2);
         page.Data.Should().OnlyHaveUniqueItems(item => item.ItemId);
@@ -762,6 +787,107 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
+    public async Task LateOwner_ShouldWriteNothing_WhenAReplacementHoldsTheItem()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        TaskCompletionSource[] entered = [new(TaskCreationOptions.RunContinuationsAsynchronously), new(TaskCreationOptions.RunContinuationsAsynchronously)];
+        TaskCompletionSource[] release = [new(TaskCreationOptions.RunContinuationsAsynchronously), new(TaskCreationOptions.RunContinuationsAsynchronously)];
+        int calls = -1;
+        host.Fetcher.Set("https://mstar.uz/events/1", async (_, _) =>
+        {
+            int call = Interlocked.Increment(ref calls);
+            entered[call].SetResult();
+            await release[call].Task;
+
+            return host.Fetcher.Response("https://mstar.uz/events/1", Event("mstar.uz", 1));
+        });
+        var oldOwner = host.ProcessAsync();
+        await entered[0].Task.WaitAsync(TimeSpan.FromSeconds(30));
+        host.Clock.Advance(TimeSpan.FromSeconds(31));
+        var replacement = host.ProcessAsync();
+        await entered[1].Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        release[0].SetResult();
+        await oldOwner;
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0, "the replacement owns the item now");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@run AND state='running'", ("run", run.Id))).Should().Be(1);
+
+        release[1].SetResult();
+        await replacement;
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
+    }
+
+    [Fact]
+    public async Task Cancel_ShouldDiscardTheResult_WhenTheClaimIsStillAtWork()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Fetcher.Set("https://mstar.uz/events/1", async (_, _) =>
+        {
+            entered.SetResult();
+            await release.Task;
+
+            return host.Fetcher.Response("https://mstar.uz/events/1", Event("mstar.uz", 1));
+        });
+        var claim = host.ProcessAsync();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        EngineHost.Data(await runs.CancelAsync(run.Id)).Status.Should().Be(RunStatus.Cancelled);
+
+        release.SetResult();
+        await claim;
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
+        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task Run_ShouldStopAtItsByteLimit()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(limits: new() { MaxBytes = 1 });
+        Fixtures(host, "mstar.uz", count: 2);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
+        await host.DrainAsync();
+
+        var stopped = EngineHost.Data(await runs.GetAsync(run.Id));
+        (stopped.Status, stopped.CompletionReasonType).Should().Be((RunStatus.Partial, (RunReasonType?)RunReasonType.ByteLimit));
+        host.Fetcher.Calls.Should().ContainSingle("the listing page alone passes the limit");
+    }
+
+    [Fact]
+    public async Task Start_ShouldReturnThePausedRun_WhenACaptureWaitsForItsCooldown()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(new RateLimitedEnumerate()));
+        var registration = await host.RegisterAsync();
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        (await host.ProcessAsync()).Should().BeTrue();
+        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Paused);
+
+        // Past the slot of the first start, which alone would hand the same run back.
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId)).Id.Should().Be(run.Id, "a paused run is still the current one");
+    }
+
+    [Fact]
     public async Task Scheduler_ShouldQueueOneCurrentRunAndAdvanceItsNextSlot()
     {
         await using var host = await EngineHost.StartAsync();
@@ -806,22 +932,19 @@ public sealed class ScfdEngineTests
         for (var index = 1; index <= count; index++) host.Fetcher.Set($"https://{site}/events/{index}", Event(site, index));
     }
 
-    private static async Task<CursorPage<DeliveryEvent>> PullExpectedAsync(IDeliveryBroker delivery, Guid subscription, int count)
-    {
-        for (var attempt = 0; attempt < 100; attempt++)
-        {
-            var page = EngineHost.Data(await delivery.PullAsync(subscription));
-
-            if (page.Data.Count >= count) return page;
-
-            // Another parallel test's open transaction can legitimately hold the shared PostgreSQL snapshot horizon.
-            await Task.Delay(20);
-        }
-        throw new InvalidOperationException("Committed fixture events did not pass the snapshot horizon.");
-    }
-
     private static string Event(string site, int index) => $$"""
         <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
         "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
         """;
+
+    /// <summary>Plays the generic adapter's enumerate step as one that resumes after a rate limit.</summary>
+    private sealed class RateLimitedEnumerate : IStepBroker
+    {
+        public string AdapterKey => "generic-site";
+        public string StepKey => "enumerate";
+        public bool ShouldResumeAfterRateLimit => true;
+
+        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(20), ResourceUsage = new() { Requests = 1 } });
+    }
 }

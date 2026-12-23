@@ -247,6 +247,28 @@ public sealed class PostStoreTests
     }
 
     [Fact]
+    public async Task SaveCapture_ShouldKeepEqualTextsApart_WhenTheirDatesOrContactsDiffer()
+    {
+        await using var host = await PostHost.StartAsync();
+        const string text = "The community choir rehearses in the old library hall and welcomes new voices of any age.";
+        async Task<Guid> SaveAsync(string key, string day, string phone) => PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            Capture(host, key, text), Envelope("Choir", text) with
+            {
+                Dates = [new() { RoleType = DateRoleType.Start, Value = day, PrecisionLevel = DatePrecisionLevel.Day }],
+                Contacts = [new() { Type = ContactType.Phone, Value = phone }],
+            })).Post.Id;
+
+        var first = await SaveAsync("first", "2026-11-05", "+998901112233");
+        var otherDate = await SaveAsync("other-date", "2026-11-12", "+998901112233");
+        var otherPhone = await SaveAsync("other-phone", "2026-11-05", "+998909998877");
+        var repost = await SaveAsync("repost", "2026-11-05", "+998901112233");
+
+        otherDate.Should().NotBe(first, "the text announces another date");
+        otherPhone.Should().NotBe(first, "the text names another contact");
+        repost.Should().Be(first);
+    }
+
+    [Fact]
     public async Task Observe_ShouldRequireAnother404AndRestoreGonePosts_WhenCheckedAgain()
     {
         await using var host = await PostHost.StartAsync();

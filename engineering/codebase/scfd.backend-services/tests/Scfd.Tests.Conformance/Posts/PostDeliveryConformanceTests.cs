@@ -58,7 +58,7 @@ public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConform
 {
     private static readonly FakeRegistrationBroker Registration = new(TimeProvider.System);
     private static readonly FakePostBroker PostStore = new(Registration);
-    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration);
+    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration, null, [PostDeliveryBrokerConformance.TagQuietFilter]);
     protected override IRegistrationBroker Registry => Registration;
     protected override IContentSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;

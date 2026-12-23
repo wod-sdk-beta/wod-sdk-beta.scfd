@@ -18,8 +18,7 @@ internal sealed partial class ModulePostBroker
     /// <summary>The most text searches one changed reading runs; a copy past them stands alone.</summary>
     private const int TextSearchLimit = 16;
 
-    private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant,
-        TimeSpan.FromMilliseconds(100));
+    private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant);
 
     /// <summary>Rechecks a changed reading and the copies that depended on it, inside the container lock.</summary>
     private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)

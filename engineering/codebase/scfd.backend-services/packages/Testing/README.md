@@ -8,7 +8,8 @@ The SCFD test kit:
   rule of the contract runs against that implementation. Cases make their own tenants and sources, so a shared store is
   fine; the one pool is reused when it exists.
 - `FakePostBroker` and `FakeDeliveryBroker` — captures, provenance, merges and pull delivery over the same registry fake.
-- `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes.
+- `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes;
+  each host under test registers its `TagQuietFilter`.
 - `FakeRunBroker` and `RunBrokerConformance` — queue controls and reading paces without source network calls, and the
   shared run contract.
 - `FakeContentSourceOverviewBroker` and `ContentSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,

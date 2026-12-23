@@ -163,7 +163,7 @@ public sealed class SelectorDeliveryTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var page = await PullUntilAsync(host.Delivery, subscription.Id, page => page.Data.Count >= 1);
+        var page = await host.Delivery.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, null, 100);
         var item = page.Data.Should().ContainSingle().Subject;
         item.Type.Should().Be(DeliveryEventType.PostNew);
         item.PostId.Should().Be(saved.Post.Id);
@@ -627,19 +627,6 @@ public sealed class SelectorDeliveryTests
 
     private static async Task ExpectUpdateFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate update, AppErrorType type) =>
         (await host.Delivery.SetSelectorAsync(subscriptionId, update)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
-
-    private static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(IDeliveryBroker delivery, Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null)
-    {
-        var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
-        {
-            var page = PostHost.Value(await delivery.PullAsync(subscriptionId, cursor));
-
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
-
-            await Task.Delay(50);
-        }
-    }
 
     private static HookScope Open(PostHost host, params ISelectorUpdateHook[] hooks)
     {

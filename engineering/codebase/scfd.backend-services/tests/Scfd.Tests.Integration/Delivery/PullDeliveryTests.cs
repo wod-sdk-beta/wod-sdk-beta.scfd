@@ -65,14 +65,16 @@ public sealed class PullDeliveryTests
         resumed.Data.Select(item => item.ItemId).Should().Equal("earlier", "later");
     }
 
-    [Fact]
-    public async Task Pull_ShouldOrderTransactionIdsNumerically_WhenTheirDigitCountsDiffer()
+    [Theory]
+    [InlineData("9", "10")]
+    [InlineData("10", "9")] // The row written last belongs to the earlier transaction: the cursor still has to reach it.
+    public async Task Pull_ShouldOrderTransactionIdsNumerically_WhenTheirDigitCountsDiffer(string writtenFirst, string writtenLast)
     {
         await using var host = await PostHost.StartAsync();
         var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
-        foreach (var (transactionId, revision) in new[] { ("9", 1), ("10", 2) })
+        foreach (var transactionId in new[] { writtenFirst, writtenLast })
         {
             await using var command = new NpgsqlCommand("""
                 INSERT INTO scfd.subscription_event(tx,subscription_id,event_id,item_id,type,revision,occurred_at,payload)
@@ -82,7 +84,7 @@ public sealed class PullDeliveryTests
             command.Parameters.AddWithValue("subscription", subscription.Id);
             command.Parameters.AddWithValue("event", Guid.NewGuid());
             command.Parameters.AddWithValue("item", "transaction-" + transactionId);
-            command.Parameters.AddWithValue("revision", revision);
+            command.Parameters.AddWithValue("revision", transactionId == "9" ? 1 : 2);
             command.Parameters.AddWithValue("at", host.Clock.GetUtcNow());
             await command.ExecuteNonQueryAsync();
         }

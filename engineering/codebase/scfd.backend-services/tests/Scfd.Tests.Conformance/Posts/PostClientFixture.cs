@@ -13,6 +13,7 @@ using Scfd.Api;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.Conformance.Posts;
@@ -57,6 +58,7 @@ public sealed class PostClientFixture : IAsyncLifetime
                 ConfigureServicesHook = services =>
                 {
                     services.AddFakeFiles();
+                    services.AddSingleton(PostDeliveryBrokerConformance.TagQuietFilter);
                     // The startup sync would store the OLX and Afisha sources, which the source directory case does not expect.
                     services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
                 },

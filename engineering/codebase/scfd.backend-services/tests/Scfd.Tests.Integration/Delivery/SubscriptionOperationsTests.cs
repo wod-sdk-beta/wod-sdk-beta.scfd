@@ -275,7 +275,7 @@ public sealed class SubscriptionOperationsTests
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending, adopted.IsDryRun).Should().Be((5, 1, 2, 1, 1, false));
 
-        var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
+        var page = await scope.Delivery.PullUntilAsync(seed.Into.Id, page => page.Data.Count >= 4, null, 100);
 
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.B, seed.E);
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostUnmatched);
@@ -303,7 +303,7 @@ public sealed class SubscriptionOperationsTests
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending).Should().Be((3, 1, 0, 1, 1),
             "the filter never delivered the marathon and unmatched the revised expo, so only the fashion week, the news and the gala are considered");
 
-        var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 2);
+        var page = await scope.Delivery.PullUntilAsync(seed.Into.Id, page => page.Data.Count >= 2, null, 100);
 
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A);
     }
@@ -350,7 +350,7 @@ public sealed class SubscriptionOperationsTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id AND post_id=@post", ("id", seed.Into.Id), ("post", seed.B)))
             .Should().Be(0, "the selector never learns a deleted post");
 
-        var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 3);
+        var page = await scope.Delivery.PullUntilAsync(seed.Into.Id, page => page.Data.Count >= 3, null, 100);
 
         page.Data.Select(item => item.PostId).Should().Equal(seed.D, seed.A, seed.E);
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(3);
@@ -408,7 +408,7 @@ public sealed class SubscriptionOperationsTests
 
         PostHost.Value(await Adopt(scope, seed.Into.Id, seed.Old.Id)).New.Should().Be(1);
 
-        var page = await PullUntilAsync(scope.Delivery, seed.Into.Id, page => page.Data.Count >= 4);
+        var page = await scope.Delivery.PullUntilAsync(seed.Into.Id, page => page.Data.Count >= 4, null, 100);
         page.Data.Single(item => item.PostId == seed.A).Data!.Value.GetProperty("status").GetString().Should().Be("suspect");
     }
 
@@ -504,19 +504,6 @@ public sealed class SubscriptionOperationsTests
 
     private static void ExpectFailure<T>(Result<T> result, AppErrorType type) where T : notnull =>
         result.Should().BeOfType<Result<T>.Failure>().Which.Error.Type.Should().Be(type);
-
-    private static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(IDeliveryBroker delivery, Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready)
-    {
-        var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
-        {
-            var page = PostHost.Value(await delivery.PullAsync(subscriptionId));
-
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
-
-            await Task.Delay(50);
-        }
-    }
 
     /// <summary>Opens the module again over the host's database with the operations broker and test filter.</summary>
     private static OperationsScope Open(PostHost host)

@@ -67,18 +67,8 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
-    internal async Task<CursorPage<DeliveryEvent>> PullUntilAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100)
-    {
-        var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
-        {
-            var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
-
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
-
-            await Task.Delay(50);
-        }
-    }
+    internal Task<CursorPage<DeliveryEvent>> PullUntilAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100) =>
+        Delivery.PullUntilAsync(subscriptionId, ready, cursor, limit);
 
     internal static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

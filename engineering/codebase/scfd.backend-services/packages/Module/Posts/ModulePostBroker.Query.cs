@@ -131,8 +131,9 @@ internal sealed partial class ModulePostBroker
         _ => true,
     };
 
-    private static string NormalizeText(PostEnvelope value) => Regex.Replace(
-        $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ", RegexOptions.None, TimeSpan.FromMilliseconds(100)).Trim();
+    /// <summary>Returns the text a post is matched by: composed, lower case, one space between words.</summary>
+    internal static string NormalizeText(PostEnvelope value) => Regex.Replace(
+        $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ").Trim();
 
     /// <summary>Hashes an envelope's dates and prices for duplicate matching.</summary>
     /// <remarks>The hashed key names never change, so every stored <c>num_sig</c> still matches.</remarks>

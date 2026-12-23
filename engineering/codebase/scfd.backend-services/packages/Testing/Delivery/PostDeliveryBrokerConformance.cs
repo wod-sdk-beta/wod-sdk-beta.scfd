@@ -33,6 +33,9 @@ public abstract class PostDeliveryBrokerConformance
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
+
+    /// <summary>Gets a filter that passes every post and ignores tag-only updates; each host registers it.</summary>
+    public static IDeliveryPostFilter TagQuietFilter { get; } = new QuietFilter();
     /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
     /// <param name="contentSourceId">The pipeline's source.</param>
     /// <param name="pipelineId">The pipeline.</param>
@@ -123,6 +126,99 @@ public abstract class PostDeliveryBrokerConformance
         second.Post.Id.Should().Be(first.Post.Id); second.Post.Links.Should().HaveCount(2);
         second.Post.FieldSources.Should().ContainKey("title");
         second.Post.Links.Select(link => link.Id).Should().Contain(second.Post.FieldSources["title"]);
+    }
+
+    /// <summary>Links whose URLs differ only by their fragment are one page, so they share a post.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldShareOnePost_WhenUrlsDifferOnlyByTheirFragment()
+    {
+        var context = await ContextAsync();
+        var page = Capture("page");
+        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, page, Envelope("Page")));
+        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("anchored") with { Url = page.Url + "#comments" }, Envelope("Anchored")));
+
+        second.Post.Id.Should().Be(first.Post.Id); second.Post.Links.Should().HaveCount(2);
+    }
+
+    /// <summary>One text under two post types is two posts; under the same type it stays one.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldKeepEqualTextsApart_WhenTheirPostTypesDiffer()
+    {
+        var context = await ContextAsync();
+        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
+        async Task<Guid> SaveAsync(string key, PostType type) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).Post.Id;
+
+        var announcement = await SaveAsync("announcement", PostType.Event);
+        var report = await SaveAsync("report", PostType.News);
+        var repost = await SaveAsync("repost", PostType.Event);
+
+        report.Should().NotBe(announcement);
+        repost.Should().Be(announcement);
+    }
+
+    /// <summary>An unchanged capture brings its media and source warnings to the post, with no new revision.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldRefreshItsEvidence_WhenTheContentIsUnchanged()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("evidence");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Evidence")));
+
+        foreach (var (minute, image) in new[] { (1, "first"), (2, "second") })
+        {
+            var repeated = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minute) },
+                Envelope("Evidence") with { Media = [new() { Type = MediaType.Image, Url = $"https://fixture.example/{run}/{image}.jpg" }], Flags = [$"source_warning:{image}"] }));
+
+            repeated.IsUpdated.Should().BeFalse(); repeated.Post.Revision.Should().Be(saved.Post.Revision);
+            repeated.Post.Base.Media.Should().ContainSingle().Which.Url.Should().EndWith($"/{image}.jpg");
+            repeated.Post.FieldSources["media"].Should().Be(saved.LinkId);
+        }
+
+        await AnswerTagsAsync(saved.Post.Id);
+
+        Value(await Posts.GetPostAsync(saved.Post.Id)).Base.Flags.Should().Equal("source_warning:second");
+    }
+
+    /// <summary>A new link does not join posts that were unmerged, though it matches one of them.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldStartAPost_WhenItsOnlyMatchWasUnmerged()
+    {
+        var context = await ContextAsync();
+        var kept = Capture("kept");
+        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept")));
+        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted"), Envelope("Parted")));
+        var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+        Value(await Posts.UnmergeAsync(merge.Id));
+
+        var third = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third") with { Url = kept.Url }, Envelope("Third")));
+
+        third.Post.Id.Should().NotBe(first.Post.Id).And.NotBe(second.Post.Id);
+    }
+
+    /// <summary>A capture cannot name a run of another source.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldRefuseARun_WhenItBelongsToAnotherSource()
+    {
+        var context = await ContextAsync();
+        var other = await ContextAsync();
+        var foreign = await AddRunAsync(other.ContentSource, other.Pipeline, WorkType.Capture);
+
+        Error(await Posts.SaveCaptureAsync(context.ContentSource, foreign, Capture("foreign"), Envelope("Foreign"))).Type.Should().Be(AppErrorType.Validation);
+    }
+
+    /// <summary>An observation cannot name a run of another source, and moves nothing.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldRefuseARun_WhenItBelongsToAnotherSource()
+    {
+        var context = await ContextAsync();
+        var other = await ContextAsync();
+        var capture = Capture("observed");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Observed")));
+        var foreign = await AddRunAsync(other.ContentSource, other.Pipeline, WorkType.Check);
+
+        Error(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture), foreign)).Type.Should().Be(AppErrorType.Validation);
+        Value(await Posts.GetPostAsync(saved.Post.Id)).Status.Should().Be(PostStatus.Live);
     }
 
     /// <summary>A merge can restore its original links without destroying either post identity.</summary>
@@ -424,6 +520,23 @@ public abstract class PostDeliveryBrokerConformance
             .Type.Should().Be(AppErrorType.Validation);
     }
 
+    /// <summary>A filter that ignores tag-only updates gets no <c>post.changed</c> for a tag answer.</summary>
+    [Fact]
+    public async Task Pull_ShouldSendNoUpdate_WhenOnlyTagsChangedAndTheFilterIgnoresThem()
+    {
+        var context = await ContextAsync();
+        var quiet = Value(await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = TagQuietFilter.Key }));
+        var every = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var capture = Capture("tagged");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Tagged")));
+        await AnswerTagsAsync(saved.Post.Id);
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Retitled"), Envelope("Retitled")));
+
+        (await PollAsync(every.Id, page => page.Data.Count >= 3)).Data.Select(item => item.Revision).Should().Equal(1, 2, 3);
+        (await PollAsync(quiet.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.Type, item.Revision))
+            .Should().Equal((DeliveryEventType.PostNew, 1), (DeliveryEventType.PostChanged, 3));
+    }
+
     /// <summary>A write to a post of one pipeline reaches no other pipeline of the source.</summary>
     /// <param name="write">What happens to the post that only the first pipeline found.</param>
     [Theory]
@@ -688,6 +801,18 @@ public abstract class PostDeliveryBrokerConformance
     };
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+    private sealed class QuietFilter : IDeliveryPostFilter
+    {
+        /// <inheritdoc />
+        public string Key => "conformance-tag-quiet-v1";
+
+        /// <inheritdoc />
+        public bool IsMatch(PostEnvelope envelope) => true;
+
+        /// <inheritdoc />
+        public bool ShouldIgnoreTagOnlyUpdate => true;
+    }
+
     private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline);
     private sealed record Siblings(Guid Tenant, Guid ContentSource, string Host, Guid First, Guid Second, Guid FirstSubscription, Guid SecondSubscription);
 }

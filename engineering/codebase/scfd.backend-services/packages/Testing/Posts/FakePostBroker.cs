@@ -68,8 +68,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             {
                 var candidates = links.Values.Where(link => !keptApart.Contains(link.PostId)
                     && (string.IsNullOrWhiteSpace(capture.OriginKey) || link.Origin is null || link.Origin == capture.OriginKey)
-                    && (link.Url == capture.Url || (capture.OriginKey is not null && link.Origin == capture.OriginKey)
-                        || (capture.ContentProjection.Length >= 64 && link.Hash == hash)))
+                    && (NormalizeUrl(link.Url) == NormalizeUrl(capture.Url) || (capture.OriginKey is not null && link.Origin == capture.OriginKey)
+                        || (capture.ContentProjection.Length >= 64 && link.Hash == hash && posts[link.PostId].Base.Type == envelope.Type)))
                     .Select(link => link.PostId).Distinct().Take(2).ToArray();
                 var postId = candidates.Length == 1 ? candidates[0] : Guid.CreateVersion7(now);
                 isNewPost = !posts.ContainsKey(postId);
@@ -99,6 +99,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 captureId = Guid.CreateVersion7(now); entry.CaptureId = captureId; entry.At = capture.CapturedAtUtc;
                 entry.Hash = hash; entry.Envelope = envelope; entry.Origin = capture.OriginKey; entry.Url = capture.Url;
             }
+            else RefreshEvidence(entry, envelope);
             if (restored) { entry.Status = entry.Status == LinkStatus.Gone ? LinkStatus.Relisted : LinkStatus.Live; entry.StateSince = now; }
             entry.ReadAt = capture.CapturedAtUtc;
             if (entry.LastSeen is null || entry.LastSeen < capture.CapturedAtUtc) entry.LastSeen = capture.CapturedAtUtc;
@@ -316,8 +317,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private void Resolve(Guid postId, bool bump)
     {
         var before = posts[postId].Base;
-        var rows = links.Values.Where(link => link.PostId == postId).OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1)
-            .ThenByDescending(link => link.At).ThenBy(link => link.Id).ToArray();
+        var rows = Ranked(postId);
 
         if (rows.Length == 0) return;
 
@@ -345,6 +345,37 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         Record(postId, bump ? before : null);
     }
 
+    /// <summary>Takes an unchanged reading's source warnings and media; the post keeps its revision.</summary>
+    private void RefreshEvidence(LinkEntry entry, PostEnvelope envelope)
+    {
+        entry.Envelope = entry.Envelope with { Flags = [.. envelope.Flags.Where(IsSourceWarning), .. entry.Envelope.Flags.Where(flag => !IsSourceWarning(flag))] };
+
+        if (envelope.Media.Count == 0) return;
+
+        entry.Envelope = entry.Envelope with { Media = envelope.Media };
+        var post = posts[entry.PostId];
+
+        if (post.FieldSources.TryGetValue("media", out var provider))
+        {
+            if (provider == entry.Id) posts[entry.PostId] = post with { Base = post.Base with { Media = envelope.Media } };
+        }
+        else if (post.Base.Media.Count == 0)
+        {
+            var best = Ranked(entry.PostId).First(row => row.Envelope.Media.Count > 0);
+            posts[entry.PostId] = post with
+            {
+                Base = post.Base with { Media = best.Envelope.Media },
+                FieldSources = new Dictionary<string, Guid>(post.FieldSources) { ["media"] = best.Id },
+            };
+        }
+    }
+
+    /// <summary>Lists a post's links in the order their readings resolve it: live first, then newest.</summary>
+    private LinkEntry[] Ranked(Guid postId) => [.. links.Values.Where(link => link.PostId == postId)
+        .OrderBy(link => link.Status is LinkStatus.Live or LinkStatus.Relisted ? 0 : 1).ThenByDescending(link => link.At).ThenBy(link => link.Id)];
+
+    private static bool IsSourceWarning(string flag) => flag.StartsWith("source_warning:", StringComparison.Ordinal);
+    private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);

@@ -354,6 +354,28 @@ public sealed class SectionImpliedTagsTests
     }
 
     [Fact]
+    public async Task Answer_ShouldSkipASubscription_WhenItIsNotActive()
+    {
+        await using var host = await StartAsync();
+        var olx = await OlxAsync(host);
+        var pipeline = await olx.PipelineAsync(ApartmentsUrl);
+        var active = await SubscribeAsync(host, pipeline);
+        var suspended = await SubscribeAsync(host, pipeline);
+        var archived = await SubscribeAsync(host, pipeline);
+        await olx.SaveAsync(pipeline, "IDidle", Title, Text);
+        PostHost.Value(await host.Delivery.SetStateAsync(suspended, SubscriptionStatus.Suspended));
+        PostHost.Value(await host.Delivery.SetStateAsync(archived, SubscriptionStatus.Archived));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(PostExtractionTests.ListingAnswer()));
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        // One transaction writes the answer to every holder, so the active log showing it settles the others.
+        Events(await PullAsync(host, active, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
+        foreach (var idle in new[] { suspended, archived })
+            Events(await PullAsync(host, idle, 1)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
+    }
+
+    [Fact]
     public async Task Answer_ShouldDeliverOnceAPromptVersionAndModel_AndAgainForAnotherModel()
     {
         await using var host = await StartAsync();
