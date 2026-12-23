@@ -23,12 +23,12 @@
   through that statement with its own gate and conflict rule, one after another, so the rows get their log ids in the order
   given; a selector change and an adoption write through it. A subscribe writes its backfill in one statement instead
   (`PostgresBackfillRepository`), with the same gate
-- a subscription can access the shared pool or its tenant's own container; its pipeline must belong to that container
+- every subscription reads the one shared pool; a channel subscription's pipeline must exist
 - a tenant holds one channel subscription per pipeline, schema, filter and context, among those not archived: an equal one is
   refused with `Conflict`, so a subscribe sent again after a lost answer delivers nothing twice. Two equal ones serve nobody,
   since a pull cursor is the reader's own and one log serves any number of readers. A different filter, schema or context
   is its own subscription; the backfill is no part of the comparison
-- live/since backfill and capture writes share the container transaction lock, so joining cannot miss a racing write. A
+- live/since backfill and capture writes share the posts lock, so joining cannot miss a racing write. A
   subscribe reads, judges and renders the pool before the lock (`ChannelJudge`, `SelectorJudge`) and keeps the events in a
   temporary table of its session; under the lock it judges only the posts that changed or were found meanwhile and copies
   the events into the log, so a capture waits under a second for a backfill of 20,000 posts
@@ -136,18 +136,18 @@ goes in the order of their ids.
 ### Selector subscriptions
 
 A selector subscription (`kind='selector'`, with `name`, `selector jsonb` and `selector_version`, migration
-`018-subscription-selectors`) follows Layer 1 tags and sources over one container instead of one pipeline.
+`018-subscription-selectors`) follows Layer 1 tags and sources over the shared pool instead of one pipeline.
 `PostgresSelectorRepository` reads and writes what it needs; the rules live in `engineering/architecture/contract.md` § Subscription
 selectors.
 
 - Every write: `DeliveryEventWriter.AppendAsync` runs the channel loop, then judges the revision against each active
-  selector subscription of the container with `SubscriptionSelectorMatcher.Evaluate` and `Choose`, so a write reaches a
+  selector subscription with `SubscriptionSelectorMatcher.Evaluate` and `Choose`, so a write reaches a
   selector whatever run caused it. The verdict, the selector version, the clauses and the merged ref context are stored in
   `scfd.subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
   refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
-  a group, source or pipeline of the container). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
+  a stored group, source or pipeline). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
   suspect match, judged before the posts lock, and version 1 enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` writes nothing for an equal selector, and otherwise raises the version and re-judges one
   window on the same cursor: every post the log has an event of, plus live and suspect posts it has none of, changed since

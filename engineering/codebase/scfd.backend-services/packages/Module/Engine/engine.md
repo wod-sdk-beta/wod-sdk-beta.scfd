@@ -100,7 +100,7 @@ calls the adapter's brokers.
   ended: a host that refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
   scheduler lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the
   record and sets `failures_since`
-- a page result's follow-up targets are admitted in groups: details the container has no link for, listings and other
+- a page result's follow-up targets are admitted in groups: details with no link yet, listings and other
   targets, known details not read within the run's schedule interval (6 h with none), known details read since; each
   group keeps page order except the stale one, which goes least recently read first -- a page-limited run reaches new
   items before it re-reads known ones, and its stale items take turns
@@ -247,7 +247,7 @@ calls the adapter's brokers.
 - attention is failed, interrupted, or partial for a reason other than the page or item limit: `RunSqlConstants` states
   `RunAttention.IsMatch` in SQL, and a `RunBrokerConformance` case ties the two
 - the host rows: `PostgresHostRepository` holds the pause and the reading pace, `PostgresFetchHostRepository` the fetch lease over
-  the same rows; a host's row is shared by every source and container on it, and the planner creates it the same way
+  the same rows; a host's row is shared by every source on it, and the planner creates it the same way
 - a pipeline pause by the operator changes no row when refused; a resume needs its source active and on
 
 ## Run feed

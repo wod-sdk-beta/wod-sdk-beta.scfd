@@ -15,12 +15,12 @@ using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
 
-/// <summary>Exposes the subject reads and change feed inside the containers a caller may see.</summary>
+/// <summary>Exposes the subject reads and change feed.</summary>
 [ApiController]
 [Route(SubjectRouteConstants.Subjects)]
 public sealed class SubjectsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Finds a visible container's subjects by name, year, type and domain, with their years.</summary>
+    /// <summary>Finds subjects by name, year, type and domain, with their years.</summary>
     /// <param name="query">The name to search for; blank lists by filters only.</param>
     /// <param name="year">The year to keep; every year when left out.</param>
     /// <param name="type">The subject type, <c>event</c> or <c>listing</c>.</param>
@@ -87,7 +87,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a visible container's occurrences that overlap a window, predicted ones marked.</summary>
+    /// <summary>Lists the occurrences that overlap a window, predicted ones marked.</summary>
     /// <param name="from">The window's first day, <c>yyyy-MM-dd</c>.</param>
     /// <param name="to">The window's last day, at most 366 days later.</param>
     /// <param name="domain">The taxonomy key the primary domain equals or sits under.</param>
@@ -111,7 +111,7 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a snapshot-stable page of a visible container's subject change feed, plus a cursor.</summary>
+    /// <summary>Reads a snapshot-stable page of the subject change feed, plus a cursor.</summary>
     /// <param name="cursor">The cursor a previous page returned.</param>
     /// <param name="limit">The page size, 1 to 500.</param>
     /// <param name="type">The subject type.</param>

@@ -18,7 +18,7 @@ public static class RegistrationRouteConstants
     /// <summary>Holds the pipelines resource.</summary>
     public const string Pipelines = "api/pipelines";
 
-    /// <summary>Holds the query parameter that filters containers by tenant.</summary>
+    /// <summary>Holds the query parameter that names a tenant.</summary>
     public const string TenantIdParameter = "tenantId";
 
 }

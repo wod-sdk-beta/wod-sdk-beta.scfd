@@ -481,7 +481,7 @@ public sealed class SectionImpliedTagsTests
     private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
-    /// <summary>One OLX source in the test container: its pipelines are the sections.</summary>
+    /// <summary>One OLX source of the test: its pipelines are the sections.</summary>
     private sealed record Olx(TagsHost Host, Guid ContentSourceId)
     {
         internal async Task<Guid> PipelineAsync(string searchUrl) =>

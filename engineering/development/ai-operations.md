@@ -93,7 +93,7 @@ dotnet Scfd.Api.dll processing status --run <run-id>
 | `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors |
 
 Both are operator only (`harvest:manage-storage`: operator only, no scope), as is every `api/processing` control: they
-spend on model calls and rewrite stored answers across containers; a tenant key gets `403`. Each route is mirrored by a
+spend on model calls and rewrite stored answers that every tenant shares; a tenant key gets `403`. Each route is mirrored by a
 `processing` verb, and tests answer every provider with a scripted caller.
 
 - **Scope**, exactly one: `postIds` (`--posts`, at most 1,000), `contentSourceIds` (`--sources`, at most 100) or `shouldIncludeAllContentSources`

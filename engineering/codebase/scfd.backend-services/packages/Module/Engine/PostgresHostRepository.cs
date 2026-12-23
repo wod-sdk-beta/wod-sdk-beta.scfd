@@ -39,7 +39,7 @@ internal static class PostgresHostRepository
         return hosts;
     }
 
-    /// <summary>Sets the minimum delay between reads of a host, shared by every source and container on it.</summary>
+    /// <summary>Sets the minimum delay between reads of a host, shared by every source on it.</summary>
     internal static async Task SetMinDelayAsync(NpgsqlConnection connection, string hostKey, int minDelayMs, DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(null,

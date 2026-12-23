@@ -5,7 +5,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 /// <summary>Reads saved processing results without executing a processor or modifying captured facts.</summary>
 public interface IPostProcessingBroker
 {
-    /// <summary>Reads the newest results for an unpurged post in the named container.</summary>
+    /// <summary>Reads the newest results for an unpurged post.</summary>
     /// <param name="postId">The captured post.</param>
     /// <param name="limit">The maximum results, from 1 to 100.</param>
     /// <param name="contentSourceId">An optional source restriction, applied before the result limit.</param>

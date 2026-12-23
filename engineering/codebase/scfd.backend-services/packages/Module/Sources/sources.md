@@ -22,8 +22,8 @@ Settings equality compares stored values. Hashing uses the row and source IDs. F
 None of these operations follows the navigation back to the source.
 See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).
 
-The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source of a
-container, the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdContentSources()` registers the PostgreSQL
+The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source,
+the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdContentSources()` registers the PostgreSQL
 implementation. Content publishers and display names are the registry's (`Registration/`), the reading pace the engine's
 (`IRunBroker.SetReadingPaceAsync`).
 
@@ -68,7 +68,7 @@ implementation. Content publishers and display names are the registry's (`Regist
   publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.
-- The pace is per host, so setting it for one source paces every source and container on that host.
+- The pace is per host, so setting it for one source paces every source on that host.
 - Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
   `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
   newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
@@ -81,7 +81,7 @@ implementation. Content publishers and display names are the registry's (`Regist
   stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and
   `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty (a repaired or dropped one)
   is left out. Each pass's `inferenceId` is the row's stored `inference_id`.
-- The overview is one query per table for the whole container, so it costs the same few round trips however many sources
+- The overview is one query per table for every source together, so it costs the same few round trips however many sources
   it holds; it reads the run, post and delivery tables whether or not the host registers their brokers.
 - The overview's state and the summary's sections share `SectionStages`, so a failed stage means the same in both;
   `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query; `SectionCountsAsync` counts a

@@ -8,9 +8,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <remarks>Read-only; <c>ContentSourceOverviewBrokerConformance</c> runs against every form.</remarks>
 public interface IContentSourceOverviewBroker
 {
-    /// <summary>Reads one overview per registered source of a container; no source is invented.</summary>
+    /// <summary>Reads one overview per registered source; no source is invented.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The overviews, by name; <c>NotFound</c> for an unknown container.</returns>
+    /// <returns>The overviews, by name.</returns>
     Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reads one source's Overview tab: attention, section stages and activity by UTC day.</summary>
@@ -51,6 +51,6 @@ public interface IContentSourceOverviewBroker
     /// <summary>Lists a post's revisions, newest first; a post from before revisions were kept has none.</summary>
     /// <param name="postId">The post.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The revisions; <c>NotFound</c> when the container holds no such post.</returns>
+    /// <returns>The revisions; <c>NotFound</c> when no post has the id.</returns>
     Task<Result<IReadOnlyList<PostRevisionModel>>> ListPostRevisionsAsync(Guid postId, CancellationToken cancellationToken = default);
 }

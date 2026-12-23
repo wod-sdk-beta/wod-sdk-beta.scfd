@@ -1,7 +1,7 @@
 # Posts/
 
 The post store resolves one post from the links that show it. `IPostBroker` exposes capture writes, observations,
-container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementation.
+reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementation.
 
 | Implements | Over |
 |---|---|
@@ -20,7 +20,7 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - a post whose title and text come only from sections that imply tags gets them in its first write (`ImpliedTagResolver`,
   `Tagging/tagging.md`) and queues `extract-listing` directly; a done `extract-listing` answer about the current content raises
   `post.extracted` on the subscriptions that hold the post (`WriteExtractionAsync`), with no revision of its own
-- capture writes and subscription backfills share a container advisory transaction lock; a content projection's
+- capture writes and subscription backfills share the posts lock, an advisory transaction lock; a content projection's
   SHA-256 controls capture creation, so replaying a completed write appends neither a capture nor an event
 - local capture bodies use `scfd.captures.body_inline` while Files is unbound; the retention policy determines
   whether raw bytes may be retained, and `expires_at` records their expiry
@@ -109,15 +109,15 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   answer that changes nothing (a listing, the same kind, a stated start) raises no revision; a failed or unavailable
   answer, and one about content the post has moved past, delivers nothing
 - `QueueExtractionAsync` runs inside the write's transaction once the tags are done: the use case of the tagged subject
-  type, when the demand gate wants a pair the tags match in the post's container (or in every container) and the content
-  has no done answer for it; a host without AI or demand, or a container nothing is wanted in, skips it before any
+  type, when the demand gate wants a pair the tags match and the content
+  has no done answer for it; a host that neither extracts nor resolves subjects skips it before any
   query; tags an operator asked for (`explicitRow`) queue extraction under a `manual` source too
 - `QueueFollowUpAsync` reads what the new revision changed (`updated_fields`): a price that changed alone queues
   `extract-listing` over its done answer; a text set back to one with a done extraction queues `subject-resolve` for that
   answer, or `extract-listing` when the price moved after the answer and is not the one it states; nothing else about an
   extracted text queues work
 - `QueueRerunExtractionAsync` carries the run: forced (a done answer is replaced) when the run asked for the tagged
-  type's use case, or when the tags extraction reads changed and the demand wants the pair in the post's container,
+  type's use case, or when the tags extraction reads changed and the demand wants the pair,
   otherwise as after any tags; a run over listed or all sources asks only for what the demand wants, one over named
   posts for any post tagged with the use case's subject type
 - a scrub batch skips a row another host holds, and a scrubbed row no longer matches, so hosts and repeats never overlap
@@ -143,4 +143,4 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   `ReadSourceAvailabilityAsync` returns null for a missing source and false when its mode or the catalog turned it off
 - the processing-evidence read (`PostgresPostProcessingReadRepository`) runs in one read-only snapshot, so the post, its
   links and their results show as of the same moment; it takes no posts lock and no row lock, so it neither waits
-  for the container's writes nor holds them up
+  for the post writes nor holds them up

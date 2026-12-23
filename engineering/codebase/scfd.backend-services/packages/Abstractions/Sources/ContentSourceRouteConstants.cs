@@ -3,10 +3,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Holds the HTTP routes of the console's Sources area, shared by the service and the client.</summary>
 public static class ContentSourceRouteConstants
 {
-    /// <summary>Holds the overview of a container's sources, read with <c>containerId</c>.</summary>
+    /// <summary>Holds the overview of the sources.</summary>
     public const string Overview = "api/content-sources/overview";
 
-    /// <summary>Holds the content publishers resource, listed with <c>containerId</c>.</summary>
+    /// <summary>Holds the content publishers resource.</summary>
     public const string ContentPublishers = "api/content-publishers";
 
     /// <summary>Holds the instance's source catalog, <c>api/content-sources/catalog/{key}</c> for one entry.</summary>

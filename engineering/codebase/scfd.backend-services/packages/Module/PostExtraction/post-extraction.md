@@ -17,7 +17,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   adds each active selector's (subject type × domain) pairs, its required subject types or both, crossed with its domain
   includes, and the configured list keeps serving pairs no selector names. The selector, not this lane, decides what a
   subscription receives (`subscription-selectors.md`). A host registers its own `IPostExtractionDemand` before
-  `AddScfdPostExtraction`; a pair wanted in another container never queues the post (`PostExtractionDemand.Match`).
+  `AddScfdPostExtraction`; a pair the post's tags do not match never queues it (`PostExtractionDemand.Match`).
 - Queue: the Posts lane queues in the write's transaction — after a done tags answer about the current content, and on
   any resolve whose content already has done tags — keyed by the same title-and-text hash, so the tag-only revision
   queues nothing and a changed text queues again once its new tags are done. The price is not in the hash: a price that

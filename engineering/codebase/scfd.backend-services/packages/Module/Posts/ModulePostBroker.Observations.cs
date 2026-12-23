@@ -31,9 +31,9 @@ internal sealed partial class ModulePostBroker
         await connection.LockPostsAsync(transaction, cancellationToken);
         var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, StoredText.Clean(observation.ExternalKey), cancellationToken);
 
-        if (link is null) return Missing<PostModel>("Link not found in the source and container.");
+        if (link is null) return Missing<PostModel>("Link not found in the source.");
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
-            return Invalid<PostModel>("The observation's run must belong to its source and container.");
+            return Invalid<PostModel>("The observation's run must belong to its source.");
 
         var now = Now();
         var checkable = await PostgresLinkRepository.IsCheckableAsync(connection, transaction, link.Id, cancellationToken);

@@ -10,12 +10,12 @@ using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
-/// <summary>Exposes the sources a caller can read within a container.</summary>
+/// <summary>Exposes the sources a caller can read.</summary>
 [ApiController]
 [Route(PostSearchRouteConstants.ContentSources)]
 public sealed class AvailableContentSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Lists visible source and publisher IDs for the container.</summary>
+    /// <summary>Lists the available source and publisher IDs.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]

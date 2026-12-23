@@ -33,7 +33,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
         return records;
     }
 
-    /// <summary>Reads the stored sources that carry an entry key, by key, across containers.</summary>
+    /// <summary>Reads the stored sources that carry an entry key, by key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<CatalogContentSourceRef>>> StampedContentSourcesAsync(CancellationToken cancellationToken = default)
     {

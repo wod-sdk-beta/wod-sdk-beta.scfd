@@ -476,7 +476,7 @@ public sealed class ReprocessingTests
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE run_id=@run AND post_id=@post AND kind='extract-event'",
             ("run", runId), ("post", postId));
 
-    /// <summary>A demand whose pairs a test sets, as a selector host's would carry a container.</summary>
+    /// <summary>A demand whose pairs a test sets.</summary>
     private sealed class SwitchableDemand : IPostExtractionDemand
     {
         internal IReadOnlyList<PostExtractionWant> Wanted { get; set; } = [];

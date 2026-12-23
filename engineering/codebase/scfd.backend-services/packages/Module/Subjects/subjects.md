@@ -32,14 +32,15 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - payloads carry names, dates, statuses and places, never post text
 
   Reads
-  (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; cursors (`SubjectCursors`) bind to their container
-  or subject. An empty filtered page returns the last position below the horizon, read in the page's own statement. Subscription delivery never reads it.
+  (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; a posts cursor (`SubjectCursors`) binds to its
+  subject. An empty filtered page returns the last position below the horizon, read in the page's own statement.
+  Subscription delivery never reads it.
   On a shared server, feed delivery waits for the oldest open write anywhere, so any database's long write delays it.
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
   moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag, unless their done tags rule the answer out. The worker re-checks the post
-  and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
+  and its hash, resolves under the subjects lock (`AdvisoryLocks.LockSubjects`) and drops a row whose post moved
   on; it claims and settles rows through the shared queue (`PostgresPostWorkRepository`, `../Tagging/tagging.md` § Claim and
   settle), so a row re-queued or re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its
   row, a failure sets the retry time and error, and the lease is released. A post whose text went back to one with a done
@@ -61,7 +62,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
     reads `k`), so `Yunusobod tumani` and `Юнусабадский район` compare by stem; two place keys name one place when equal,
     or when every word of the shorter one starts or is started by a word of the other, five letters or more; an empty
     key never matches
-- Events (`SubjectResolver`): candidates are the container's events whose `name_key` or an alias key reaches the floor in
+- Events (`SubjectResolver`): candidates are the stored events whose `name_key` or an alias key reaches the floor in
   pg_trgm similarity; a known different city or tier-1 domain rules one out; the same city and an edition overlap
   (dates within `EventDateWindowDays`, or the edition label's year) add 0.1 each. Roles: `announcement` creates or
   confirms occurrences (a predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed`
@@ -93,7 +94,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   the cadence's confidence reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once
   that date has passed, and none once both have passed. A real run replaces it. Resolution and merge recompute it, and
   the worker re-checks stored predictions, and events with a post merged or purged since they were saved last, once a UTC
-  day (`SubjectBroker.RollPredictionsAsync`), each in its own transaction under its container's lock. Whatever saves an
+  day (`SubjectBroker.RollPredictionsAsync`), each in its own transaction under the subjects lock. Whatever saves an
   event settles it first, so its `updated_at` says from when it holds; the pass saves it also when nothing changed.
   - the median gap picks the period: ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, each within its
     configured tolerance; anything else is `irregular`
@@ -102,7 +103,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - the prediction is the last start plus the period in calendar units (a year, six months, three months, a month),
     keeping the last run's length
 - Listings: the same post or the same `(content_source_id, external_key)` is an `update` on its listing; otherwise
-  `ListingIdentity` scores item identity against the container's open listings of the same offer type and city (where
+  `ListingIdentity` scores item identity against the open listings of the same offer type and city (where
   both are known), most recently seen first, the same author (a hash of the post's author url, handle or name on its
   source) adding 0.2.
   - a known fact that differs rules the pair out: offer type, category path (neither a prefix of the other), city,

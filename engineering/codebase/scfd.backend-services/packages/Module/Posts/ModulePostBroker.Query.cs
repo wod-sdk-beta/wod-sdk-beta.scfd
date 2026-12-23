@@ -23,7 +23,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var post = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, null, postId, cancellationToken);
 
-        return post is null ? Missing<PostModel>("Post not found in the container.") : Result<PostModel>.Ok(post);
+        return post is null ? Missing<PostModel>("Post not found.") : Result<PostModel>.Ok(post);
     }
 
     /// <inheritdoc />

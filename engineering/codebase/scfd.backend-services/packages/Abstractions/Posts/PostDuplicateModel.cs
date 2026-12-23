@@ -2,7 +2,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
-/// <summary>Represents a content match to a different external URL in the same container.</summary>
+/// <summary>Represents a content match to a different external URL.</summary>
 /// <param name="GroupId">The reference link identifier shared by the group's members.</param>
 /// <param name="ReferencePostId">The post that contains the reference link.</param>
 /// <param name="ReferenceUrl">The external URL the copy was matched against.</param>

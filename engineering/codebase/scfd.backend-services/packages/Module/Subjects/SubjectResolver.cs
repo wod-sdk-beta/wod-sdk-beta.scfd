@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Binds a post's extraction answers to subjects in the caller's transaction and container lock.</summary>
+/// <summary>Binds a post's extraction answers to subjects in the caller's transaction and subjects lock.</summary>
 /// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>
 internal sealed partial class SubjectResolver(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectOptions options, DateTimeOffset now)
 {

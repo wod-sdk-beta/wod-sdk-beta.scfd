@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
-/// <summary>Reads processor evidence through the owning post and container.</summary>
+/// <summary>Reads processor evidence through the owning post.</summary>
 internal sealed class ModulePostProcessingBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database) : IPostProcessingBroker
 {

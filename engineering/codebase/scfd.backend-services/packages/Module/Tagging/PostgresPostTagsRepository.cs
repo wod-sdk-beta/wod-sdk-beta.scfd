@@ -71,7 +71,7 @@ internal static class PostgresPostTagsRepository
         return (keys, string.Join('\n', lines));
     }
 
-    /// <summary>Reads a post by id, whatever its container, or null when it does not exist.</summary>
+    /// <summary>Reads a post by id, or null when it does not exist.</summary>
     internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, ListingFieldMaps maps, Guid postId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);

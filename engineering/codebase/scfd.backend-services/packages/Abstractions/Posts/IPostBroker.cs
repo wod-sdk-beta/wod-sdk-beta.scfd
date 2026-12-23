@@ -13,9 +13,9 @@ public interface IPostBroker
     Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default);
     /// <summary>Applies existence evidence to a source-local link and rolls up the post state.</summary>
     Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default);
-    /// <summary>Reads a post, restricted to its owning container.</summary>
+    /// <summary>Reads a post.</summary>
     Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default);
-    /// <summary>Lists the container's surviving posts, most recently changed first.</summary>
+    /// <summary>Lists the surviving posts, most recently changed first.</summary>
     Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default);
     /// <summary>Moves one post's links to another and records the exact moved set.</summary>
     Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId, CancellationToken cancellationToken = default);

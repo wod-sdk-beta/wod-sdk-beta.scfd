@@ -136,7 +136,7 @@ internal sealed class SubscriptionOperationsBroker(
         if (subscription.Selector is not { } selector)
             return Invalid<SelectorExplainModel>("Only a selector subscription has a verdict to explain.");
         if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
-            return Missing<SelectorExplainModel>("Post not found in the subscription's container.");
+            return Missing<SelectorExplainModel>("Post not found.");
 
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
         var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], post.Links.Select(link => link.Id), cancellationToken);

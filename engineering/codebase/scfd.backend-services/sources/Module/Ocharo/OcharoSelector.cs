@@ -38,8 +38,8 @@ public sealed record OcharoSelector
     public static OcharoSelector Current { get; } = Load();
 
     /// <summary>Resolves the selector against the provisioned content publishers.</summary>
-    /// <param name="publishers">The container's content publishers, matched by key, never by name.</param>
-    /// <returns>The selector to subscribe with, or a validation error naming a publisher the container lacks.</returns>
+    /// <param name="publishers">The instance's content publishers, matched by key, never by name.</param>
+    /// <returns>The selector to subscribe with, or a validation error naming a publisher that is not provisioned.</returns>
     public Result<SubscriptionSelector> Resolve(IReadOnlyList<ContentPublisherDto> publishers)
     {
         ArgumentNullException.ThrowIfNull(publishers);
@@ -57,7 +57,7 @@ public sealed record OcharoSelector
 
             if (stored is null)
                 return Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
-                    $"Publisher {source.ContentPublisher} is not provisioned in the Ocharo container; run setup with --publisher {source.ContentPublisher}."));
+                    $"Publisher {source.ContentPublisher} is not provisioned; run setup with --publisher {source.ContentPublisher}."));
 
             include.Add(Bind(stored, publisher, source.Context));
         }
@@ -78,7 +78,7 @@ public sealed record OcharoSelector
 
         return include.Count == 0
             ? Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
-                "No registry publisher is provisioned in the Ocharo container; run setup."))
+                "No registry publisher is provisioned; run setup."))
             : Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 

@@ -168,9 +168,9 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 | `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
 
 - `ISubjectsBroker` is read-only over the subject layer's tables; `SubjectsBrokerConformance` runs against every form.
-- Every read is scoped to a container: a subject of another container is `NotFound`, as a post read is; a tenant reads
-  the pool's and its own subjects only, and each route answers its page shape.
-- Failures: `Validation` for a malformed request, `NotFound` for an unknown container or subject; the HTTP form adds
+- Every read covers the one shared pool: an unknown subject is `NotFound`, as a post read is; any caller with the read
+  scope reads every subject, and each route answers its page shape.
+- Failures: `Validation` for a malformed request, `NotFound` for an unknown subject; the HTTP form adds
   `Unauthorized`, `Forbidden` and `ExternalUnavailable`.
 - `SubjectQueryRules` is the one request check the module, the client's service and the fake share: filter values are
   trimmed and lowercased, then checked.

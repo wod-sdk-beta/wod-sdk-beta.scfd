@@ -1,7 +1,7 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents how a source's host is read: its pace, its pause and its failures.</summary>
-/// <remarks>The host's state is shared by every source and container on that host.</remarks>
+/// <remarks>The host's state is shared by every source on that host.</remarks>
 public sealed record ContentSourceHealthModel
 {
     /// <summary>Gets the host key, the source's handle.</summary>

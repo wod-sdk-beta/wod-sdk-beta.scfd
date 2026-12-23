@@ -13,7 +13,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <summary>Holds the reads a subscription preview makes over the pool; no table group's repository owns it.</summary>
 internal static class PostgresSubscriptionPreviewReadRepository
 {
-    /// <summary>Refuses a taxonomy key that is not an active node and a source ref outside the container.</summary>
+    /// <summary>Refuses a taxonomy key that is not an active node and a source ref to nothing stored.</summary>
     internal static async Task<string?> ValidateStoreAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
     {
         string[] keys = [.. selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
@@ -47,7 +47,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
             while (await reader.ReadAsync(ct)) present.Add(reader.GetGuid(0));
 
             if (ids.Where(id => !present.Contains(id)).Select(id => (Guid?)id).FirstOrDefault() is { } missing)
-                return $"The {label} {missing} is not in the container.";
+                return $"The {label} {missing} does not exist.";
         }
 
         return null;

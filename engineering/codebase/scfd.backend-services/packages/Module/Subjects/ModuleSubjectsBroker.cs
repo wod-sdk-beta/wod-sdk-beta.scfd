@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
-/// <summary>Reads subjects, years, posts, the calendar and the change feed over PostgreSQL in one container.</summary>
+/// <summary>Reads subjects, years, posts, the calendar and the change feed over PostgreSQL.</summary>
 internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource) : ISubjectsBroker
 {
     /// <inheritdoc />

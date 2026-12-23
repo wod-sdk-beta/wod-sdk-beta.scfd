@@ -53,7 +53,7 @@ public sealed class SelectorContractPagesTests
         var wire = host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
         var normalizer = new ContractNormalizer(wire, hasSelectorItemIds: true);
 
-        // One container, one publisher and one source in it; the selector follows the publisher.
+        // One publisher and one source; the selector follows the publisher.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "selector-contract", name = "Selector contract" });
         var declarer = new HostSourceDeclarer(host.Services);
         var contentPublisher = (await declarer.DeclareContentPublisherAsync(new ContentPublisherSpec

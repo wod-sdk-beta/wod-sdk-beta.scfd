@@ -28,7 +28,7 @@ public interface IRunBroker
     Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Pauses or resumes a pipeline without discarding its history.</summary>
     Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default);
-    /// <summary>Reads host health limited to a container.</summary>
+    /// <summary>Reads every host's health.</summary>
     Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default);
     /// <summary>Sets the least gap between two requests to a source's host, shared by its sources.</summary>
     /// <param name="contentSourceId">The source whose host to pace.</param>

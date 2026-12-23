@@ -29,7 +29,7 @@ public sealed record SubscriptionSelector
     [JsonConverter(typeof(EnumNameListConverter<PostTimeframeType>))]
     public IReadOnlyList<PostTimeframeType> ExcludeTimeframes { get; init; } = [];
 
-    /// <summary>Gets the sources the post must come from; empty includes mean the whole container.</summary>
+    /// <summary>Gets the sources the post must come from; empty includes mean every source.</summary>
     public SelectorContentSources ContentSources { get; init; } = new();
 }
 
@@ -46,7 +46,7 @@ public sealed record SelectorDomain
 /// <summary>Represents the source clause of a selector: which links of a post count.</summary>
 public sealed record SelectorContentSources
 {
-    /// <summary>Gets the refs a link must match; empty means every link of the container.</summary>
+    /// <summary>Gets the refs a link must match; empty means every link.</summary>
     public IReadOnlyList<SelectorContentSourceRef> Include { get; init; } = [];
 
     /// <summary>Gets the refs that remove a link, even one an include matches.</summary>

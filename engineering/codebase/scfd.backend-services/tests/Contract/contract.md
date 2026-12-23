@@ -144,8 +144,8 @@ to the folder). The existing channel files keep their bytes; Events copies the f
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
   `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
 - The subscription: `ocharo-events`, schema `wod.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
-  `domains [style-fashion]`, one include ref to the container's content publisher with context `{"defaultKind":"exhibition"}`;
-  one container, one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses
+  `domains [style-fashion]`, one include ref to the content publisher with context `{"defaultKind":"exhibition"}`;
+  one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses
   that matter to the wire.
 - `01-match`: an event post the model tagged `type:event` and `domain:style-fashion/high-fashion` (with its ancestor, as
   the tags overlay writes it) arrives as `post.new`, reason `ingest`, `match {selectorVersion 1, verdictType match, clauses

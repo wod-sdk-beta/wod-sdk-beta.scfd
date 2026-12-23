@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Represents an active selector subscription of a container, with what its log holds of one post.</summary>
+/// <summary>Represents an active selector subscription, with what its log holds of one post.</summary>
 /// <param name="Id">The subscription's identifier.</param>
 /// <param name="Version">The version of <paramref name="Selector"/>.</param>
 /// <param name="Selector">The stored, normalized selector.</param>
@@ -37,7 +37,7 @@ internal sealed record StoredMatch(int SelectorVersion, SelectorVerdictType Verd
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
 internal static class PostgresSelectorRepository
 {
-    /// <summary>Reads the container's active selector subscriptions with what each log holds of one post.</summary>
+    /// <summary>Reads the active selector subscriptions with what each log holds of one post.</summary>
     internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid postId, CancellationToken ct)
     {
@@ -86,7 +86,7 @@ internal static class PostgresSelectorRepository
             """, reader => new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3)), ct, ("subscription", subscriptionId), ("since", since.ToUniversalTime()), ("limit", limit));
     }
 
-    /// <summary>Reads the content publisher of each source of the container.</summary>
+    /// <summary>Reads the content publisher of each source.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, Guid>> ReadContentPublishersAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct) =>
         (await connection.ListAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
             reader => (ContentSourceId: reader.GetGuid(0), ContentPublisherId: reader.GetGuid(1)), ct)).ToDictionary(row => row.ContentSourceId, row => row.ContentPublisherId);
@@ -211,7 +211,7 @@ internal static class PostgresSelectorRepository
             """, reader => (reader.GetGuid(0), reader.GetString(1), reader.GetString(2)), ct, ("since", since));
     }
 
-    /// <summary>Reads each source of the container by its key.</summary>
+    /// <summary>Reads each source by its key.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, string>> ReadContentSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {

@@ -36,7 +36,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         }
     }
 
-    /// <summary>Appends a change event to its container's feed.</summary>
+    /// <summary>Appends a change event to the feed.</summary>
     /// <param name="change">The event.</param>
     public void Append(SubjectEvent change)
     {

@@ -185,9 +185,9 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
   to the post publisher whose `key` is its registry id and adds `contentPublisher` and `sourceName` to that ref's context, where
   the payload `context` carries them. Only `afisha` has a collector, so naming another
-  publisher is refused. An instance with no registry publisher refuses with `No registry publisher is provisioned in the
-  Ocharo container; run setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
-  needs provisioning first, and a missing one refuses with `Publisher {id} is not provisioned in the Ocharo container; run
+  publisher is refused. An instance with no registry publisher refuses with `No registry publisher is provisioned; run
+  setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
+  needs provisioning first, and a missing one refuses with `Publisher {id} is not provisioned; run
   setup with --publisher {id}.`. Repeating the verb keeps the subscription as it is, a client's edits included;
   `--selector-reset` (only with `--selector`) puts the file's selector back as a selector change by `ocharo setup`, and
   a file equal to the stored selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being

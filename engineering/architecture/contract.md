@@ -268,9 +268,9 @@ the step contract. Every type references the BCL and the kernel only.
 - `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `ListSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
   `SetStateAsync`. Routes: `api/subscriptions`, `api/subscriptions/{id}/events`, `api/subscriptions/{id}/selector`,
   `api/subscriptions/{id}/state`.
-- `POST api/subscriptions` subscribes a tenant to a pipeline of an accessible container, or with a selector to Layer 1
-  tags and sources over one. A channel subscription equal to one the tenant holds and has not archived -- the same
-  pipeline, schema, filter and context -- answers `Conflict`.
+- `POST api/subscriptions` subscribes a tenant to a pipeline, or with a selector to Layer 1
+  tags and sources over the shared pool. A channel subscription equal to one the tenant holds and has not archived --
+  the same pipeline, schema, filter and context -- answers `Conflict`.
 - `ISubscriptionPreviewBroker`: `PreviewAsync`. Route: `api/subscriptions/preview`.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
@@ -438,7 +438,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
   source ref that repeats an earlier ref's ids and context is dropped. Source ref contexts keep their keys and values as
   given.
 - The module also refuses a domain key absent from the active taxonomy, and a source ref that names no source, publisher
-  or pipeline of the subscription's container.
+  or pipeline that is stored.
 - A change window defaults to 30 days, reaches back at most 365 days and takes in at most 10,000 posts the subscription
   does not hold. The posts it holds are always judged, however many there are.
 

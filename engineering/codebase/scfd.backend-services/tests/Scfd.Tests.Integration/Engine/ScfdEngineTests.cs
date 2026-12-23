@@ -385,7 +385,7 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
-    public async Task PageLimit_ShouldAdmitDetailsTheContainerHasNoLinkForBeforeKnownOnes_AndStaleBeforeRecent()
+    public async Task PageLimit_ShouldAdmitDetailsWithNoLinkBeforeKnownOnes_AndStaleBeforeRecent()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxPages = 3 });

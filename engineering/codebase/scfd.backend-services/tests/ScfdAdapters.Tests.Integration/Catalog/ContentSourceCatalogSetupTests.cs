@@ -91,8 +91,8 @@ public sealed class ContentSourceCatalogSetupTests
 
         await host.Provider.ReconcileScfdContentSourceCatalogAsync(accepted, CancellationToken.None);
 
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NULL")).Should().Be(0, "every collectible channel's host in the tenant's container is matched");
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%' AND catalog_key IS NOT NULL")).Should().Be(0, "no tenant's container holds OLX");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NULL")).Should().Be(0, "every collectible channel's host is matched");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.olx.uz/%' AND catalog_key IS NOT NULL")).Should().Be(0, "Ocharo setup sets up no OLX source");
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be("ocharo.afisha");
         (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().Be("true:existing");
         (await host.ScalarAsync<string>("SELECT is_turned_on || ':' || updated_by FROM scfd.catalog_sources WHERE key='ocharo.anons'")).Should().Be("false:subject-1",

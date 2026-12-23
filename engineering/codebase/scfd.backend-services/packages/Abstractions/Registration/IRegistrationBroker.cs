@@ -62,9 +62,9 @@ public interface IRegistrationBroker
     /// <returns>The source; <c>NotFound</c> when no source has the identifier.</returns>
     Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists a container's sources, by family and handle.</summary>
+    /// <summary>Lists the sources, by family and handle.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The sources; <c>NotFound</c> for an unknown container.</returns>
+    /// <returns>The sources.</returns>
     Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Lists the content publishers, by name.</summary>
@@ -93,8 +93,8 @@ public interface IRegistrationBroker
     /// <returns>The pipeline; <c>NotFound</c> when no pipeline has the identifier.</returns>
     Task<Result<PipelineModel>> GetPipelineAsync(Guid pipelineId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists a container's pipelines, oldest first.</summary>
+    /// <summary>Lists the pipelines, oldest first.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The pipelines; <c>NotFound</c> for an unknown container.</returns>
+    /// <returns>The pipelines.</returns>
     Task<Result<IReadOnlyList<PipelineModel>>> ListPipelinesAsync(CancellationToken cancellationToken = default);
 }

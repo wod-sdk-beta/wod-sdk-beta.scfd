@@ -18,7 +18,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 [Route(RegistrationRouteConstants.ContentSources)]
 public sealed class ContentSourcesController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Reads a source in a container the caller may see.</summary>
+    /// <summary>Reads a source.</summary>
     /// <param name="contentSourceId">The source's identifier.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{contentSourceId:guid}")]
@@ -50,7 +50,7 @@ public sealed class ContentSourcesController(ISender sender, CallerResolver call
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a container's sources.</summary>
+    /// <summary>Lists the sources.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.AnyCaller)]

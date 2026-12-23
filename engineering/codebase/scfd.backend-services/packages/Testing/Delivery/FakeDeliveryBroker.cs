@@ -217,7 +217,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         }
     }
 
-    /// <summary>Subscribes a tenant to a selector over one container and backfills the posts it matches.</summary>
+    /// <summary>Subscribes a tenant to a selector over the pool and backfills the posts it matches.</summary>
     private async Task<Result<SubscriptionModel>> SubscribeSelectorAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken)
     {
         if (declaration.PipelineId is not null) return Invalid<SubscriptionModel>("A selector subscription follows no pipeline; its sources are in the selector.");

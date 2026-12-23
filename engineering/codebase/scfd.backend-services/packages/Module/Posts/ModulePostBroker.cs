@@ -63,11 +63,11 @@ internal sealed partial class ModulePostBroker(
         var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, contentSourceId, cancellationToken);
 
         if (source is null || available is null)
-            return Missing<CaptureSaveResult>("Source not found in the container.");
+            return Missing<CaptureSaveResult>("Source not found.");
         if (available is false)
             return Result<CaptureSaveResult>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
-            return Invalid<CaptureSaveResult>("The capture's run must belong to its source and container.");
+            return Invalid<CaptureSaveResult>("The capture's run must belong to its source.");
 
         var now = Now();
         capture = capture with { CapturedAtUtc = ToMicroseconds(capture.CapturedAtUtc) };

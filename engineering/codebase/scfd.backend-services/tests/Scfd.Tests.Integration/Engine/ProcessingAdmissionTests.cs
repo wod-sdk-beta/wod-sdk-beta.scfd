@@ -262,7 +262,7 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
-    public async Task ProcessingRead_ShouldNotWaitForTheContainerLock_AndStillHideAMissingOrPurgedPost()
+    public async Task ProcessingRead_ShouldNotWaitForThePostsLock_AndStillHideAMissingOrPurgedPost()
     {
         var processor = new RecordingProcessor();
         await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));

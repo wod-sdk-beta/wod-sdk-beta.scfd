@@ -54,10 +54,10 @@ Only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`) a
   starts collecting anywhere by itself.
 - A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run; a
   publisher or channel that is not registered is no entry or channel either.
-- An Ocharo entry's sources land in the owning tenant's `ocharo-events` container, as `ocharo setup` puts them, one per host (an
+- An Ocharo entry's sources land in the shared pool, as `ocharo setup` puts them, one per host (an
   Instagram channel's host is its username, a Telegram channel's `tg:{username}`).
-- A marketplace site's searches turn on and off with its entry, whichever profile lists them; its sources land in each profile's
-  private container, one per site and intake mode, so a site with a collected and an import-only variant (BirBir) is one entry
+- A marketplace site's searches turn on and off with its entry, whichever profile lists them; its sources land in the shared
+  pool, one per site and intake mode, so a site with a collected and an import-only variant (BirBir) is one entry
   covering two sources.
 - Listing the entries performs no I/O.
 - Tests reach the sources the instance does not register through `EverySource`: in the unit tier the registered sets

@@ -13,7 +13,7 @@ internal static class DeliveryMediaFiles
 
     /// <summary>Reads the copied file of every (post, image URL) the events' payloads name.</summary>
     /// <param name="connection">An open connection.</param>
-    /// <param name="subscriptionId">The subscription whose container holds the posts.</param>
+    /// <param name="subscriptionId">The subscription whose events these are.</param>
     /// <param name="events">The events of one page.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The copied file by post and URL; empty when no image has a copy.</returns>

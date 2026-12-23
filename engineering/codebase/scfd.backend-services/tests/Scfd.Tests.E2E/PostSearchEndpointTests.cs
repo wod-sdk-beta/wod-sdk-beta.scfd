@@ -340,25 +340,25 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             return data;
         }
 
-        string inContainer = "?";
-        await BrowseAsync($"apartments/search{inContainer}", duplicate, birBir, tagged, answered, rentOrSale, commercialSale);
-        await BrowseAsync($"apartments/search{inContainer}&transactionType=rent", birBir, tagged, answered, rentOrSale, rent);
-        await BrowseAsync($"apartments/search{inContainer}&transactionType=sale", duplicate, answered, rentOrSale, commercialSale);
-        await BrowseAsync($"apartments/search{inContainer}&propertyUseType=residential", duplicate, birBir, tagged, answered, rentOrSale);
-        await BrowseAsync($"apartments/search{inContainer}&propertyUseType=commercial", commercialSale);
-        await BrowseAsync($"apartments/search{inContainer}&tag=deal:fast", birBir, rentOrSale);
-        await BrowseAsync($"houses/search{inContainer}", house);
-        await BrowseAsync($"offices/search{inContainer}", office);
-        await BrowseAsync($"rooms/search{inContainer}");
-        var commercial = await BrowseAsync($"commercial/search{inContainer}", office, commercialSale);
+        string queryStart = "?";
+        await BrowseAsync($"apartments/search{queryStart}", duplicate, birBir, tagged, answered, rentOrSale, commercialSale);
+        await BrowseAsync($"apartments/search{queryStart}&transactionType=rent", birBir, tagged, answered, rentOrSale, rent);
+        await BrowseAsync($"apartments/search{queryStart}&transactionType=sale", duplicate, answered, rentOrSale, commercialSale);
+        await BrowseAsync($"apartments/search{queryStart}&propertyUseType=residential", duplicate, birBir, tagged, answered, rentOrSale);
+        await BrowseAsync($"apartments/search{queryStart}&propertyUseType=commercial", commercialSale);
+        await BrowseAsync($"apartments/search{queryStart}&tag=deal:fast", birBir, rentOrSale);
+        await BrowseAsync($"houses/search{queryStart}", house);
+        await BrowseAsync($"offices/search{queryStart}", office);
+        await BrowseAsync($"rooms/search{queryStart}");
+        var commercial = await BrowseAsync($"commercial/search{queryStart}", office, commercialSale);
 
         var facts = commercial.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("listing")).Select(listing =>
             $"{listing.GetProperty("type").GetString()}|{listing.GetProperty("propertyUseType").GetString()}|"
             + string.Join(',', listing.GetProperty("transactions").EnumerateArray().Select(item => item.GetString())));
         facts.Should().Equal("office|commercial|rent", "apartment|commercial|sale");
 
-        var first = await DataAsync(await reader.GetAsync($"/api/apartments/search{inContainer}&transactionType=rent&pageSize=2"));
-        string saved = $"apartments/search{inContainer}&searchId={first.GetProperty("searchId").GetGuid()}&pageToken=";
+        var first = await DataAsync(await reader.GetAsync($"/api/apartments/search{queryStart}&transactionType=rent&pageSize=2"));
+        string saved = $"apartments/search{queryStart}&searchId={first.GetProperty("searchId").GetGuid()}&pageToken=";
         var second = await DataAsync(await reader.GetAsync($"/api/{saved}1"));
         var last = await DataAsync(await reader.GetAsync($"/api/{saved}2"));
 

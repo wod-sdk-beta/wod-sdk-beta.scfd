@@ -19,7 +19,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Posts.Controllers;
 [Route(PostRouteConstants.Posts)]
 public sealed class PostsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Lists canonical posts inside a visible container.</summary>
+    /// <summary>Lists canonical posts.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     public async Task<IActionResult> List([FromQuery] int limit = 100, CancellationToken ct = default)

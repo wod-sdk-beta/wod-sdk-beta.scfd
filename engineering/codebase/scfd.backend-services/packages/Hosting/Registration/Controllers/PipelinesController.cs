@@ -56,7 +56,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a pipeline in a container the caller may see.</summary>
+    /// <summary>Reads a pipeline.</summary>
     /// <param name="pipelineId">The pipeline's identifier.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{pipelineId:guid}")]
@@ -72,7 +72,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists a container's pipelines.</summary>
+    /// <summary>Lists the pipelines.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]

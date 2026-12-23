@@ -9,10 +9,10 @@ public static class SubjectErrors
     /// <param name="message">What is malformed.</param>
     public static AppError Invalid(string message) => AppErrorFactory.Validation(message);
 
-    /// <summary>Creates the error for a subject the container does not hold.</summary>
+    /// <summary>Creates the error for a subject that does not exist.</summary>
     /// <param name="subjectId">The identifier.</param>
-    public static AppError SubjectNotFound(Guid subjectId) => AppErrorFactory.NotFound($"No subject has the id {subjectId} in this container.");
+    public static AppError SubjectNotFound(Guid subjectId) => AppErrorFactory.NotFound($"No subject has the id {subjectId}.");
 
     /// <summary>Creates the error for a cursor that is malformed or belongs to another feed or subject.</summary>
-    public static AppError InvalidCursor() => AppErrorFactory.Validation("The cursor is malformed or belongs to a different container or subject.");
+    public static AppError InvalidCursor() => AppErrorFactory.Validation("The cursor is malformed or belongs to a different feed or subject.");
 }

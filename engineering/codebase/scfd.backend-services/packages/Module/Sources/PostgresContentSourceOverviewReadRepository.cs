@@ -49,7 +49,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             AND e.content_source_id=fl.content_source_id AND (e.first_seen_at,e.id)<(fl.first_seen_at,fl.id))
         """;
 
-    /// <summary>Starts from the container's posts, each with its first link of the source.</summary>
+    /// <summary>Starts from the posts, each with its first link of the source.</summary>
     private const string PostsStart = """
         FROM scfd.posts p
         JOIN LATERAL (

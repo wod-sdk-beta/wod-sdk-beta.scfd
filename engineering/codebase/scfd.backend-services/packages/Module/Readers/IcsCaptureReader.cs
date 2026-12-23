@@ -75,7 +75,7 @@ public sealed class IcsCaptureReader : ICaptureReader
             ["recurrenceRule"] = Value("RRULE"),
         });
         var externalKey = Value("RECURRENCE-ID") is { } recurrence ? $"{uid}/{recurrence}" : uid;
-        // Dedup matches origin keys across the container, so only a UID that names its own namespace may merge sources.
+        // Dedup matches origin keys across sources, so only a UID that names its own namespace may merge sources.
         return ReaderSupport.Capture(document, externalKey, url, node.GetRawText(), [node], IsGlobalUid(uid) ? externalKey : null,
             published: ReaderSupport.Timestamp(Date(Value("CREATED"))), warnings: recurring ? ["recurrence_master_only"] : []);
     }

@@ -12,7 +12,7 @@ using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 
-/// <summary>Counts what a selector would deliver over a container's posts, before a subscription holds it.</summary>
+/// <summary>Counts what a selector would deliver over the stored posts, before a subscription holds it.</summary>
 [ApiController]
 [Route("api/subscriptions/preview")]
 public sealed class SubscriptionPreviewController(ISender sender, CallerResolver callers) : ControllerBase

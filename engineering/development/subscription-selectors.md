@@ -88,7 +88,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
   writer, the change window and the preview use. `preview`, `diff` and `explain` read in one repeatable-read transaction and
   write nothing; `adopt` writes under the posts lock through the same `DeliveryEventWriter.AppendOneAsync` a selector
   change uses.
-- `explain` is not found for a missing subscription or a post outside its container, and refuses a subscription that is not
+- `explain` is not found for a missing subscription or post, and refuses a subscription that is not
   a selector.
 
 ### Changing a selector

@@ -54,7 +54,7 @@ internal static class PostgresSubjectReadRepository
         return subject is { MergedInto: null } ? subject : null;
     }
 
-    /// <summary>Finds the container's open subjects by name and alias similarity, best first; else newest.</summary>
+    /// <summary>Finds the open subjects by name and alias similarity, best first; else newest.</summary>
     /// <remarks>A year keeps the subjects <see cref="YearsAsync"/> lists it for, before the limit cuts.</remarks>
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
         int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
@@ -181,7 +181,7 @@ internal static class PostgresSubjectReadRepository
         return posts;
     }
 
-    /// <summary>Reads the occurrences of the container's open subjects that overlap a window, earliest first.</summary>
+    /// <summary>Reads the occurrences of the open subjects that overlap a window, earliest first.</summary>
     internal static async Task<List<SubjectCalendarEntryModel>> CalendarAsync(NpgsqlConnection connection, DateOnly from, DateOnly to,
         string? subjectType, string? domain, CancellationToken ct)
     {

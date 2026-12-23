@@ -22,7 +22,7 @@ public interface ISubjectsBroker
     /// <summary>Reads a subject with its occurrences by year; a merged-away id reads as its target.</summary>
     /// <param name="subjectId">The subject.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The subject; <c>NotFound</c> when the container holds no such subject.</returns>
+    /// <returns>The subject; <c>NotFound</c> when no subject has the id.</returns>
     Task<Result<SubjectTimelineModel>> GetAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
     /// <summary>Lists the posts bound to a subject, newest posted first; with a year, only that year's.</summary>
@@ -51,7 +51,7 @@ public interface ISubjectsBroker
     /// <param name="subjectType">The subject type to keep.</param>
     /// <param name="domain">The taxonomy key the subject's primary domain must equal or sit under.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>One page; <c>Validation</c> for a malformed cursor or one of another container.</returns>
+    /// <returns>One page; <c>Validation</c> for a malformed cursor.</returns>
     Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
         SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default);
 }

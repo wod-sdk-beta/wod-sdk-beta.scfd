@@ -31,7 +31,7 @@ internal static class PostgresSubjectRepository
             ORDER BY v.at DESC,a.created_at DESC LIMIT 1) edit ON true
         """;
 
-    /// <summary>Serializes resolution and operator changes within a container.</summary>
+    /// <summary>Serializes resolution and operator changes.</summary>
     internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
         connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
             ct);

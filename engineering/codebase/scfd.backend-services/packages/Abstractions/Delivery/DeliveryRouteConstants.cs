@@ -6,7 +6,7 @@ public static class DeliveryRouteConstants
     /// <summary>Holds the subscription collection route.</summary>
     public const string Subscriptions = "api/subscriptions";
 
-    /// <summary>Holds the route that previews a selector over a container's posts.</summary>
+    /// <summary>Holds the route that previews a selector over the stored posts.</summary>
     public const string SubscriptionPreview = "api/subscriptions/preview";
 
     /// <summary>Returns the route that replaces a selector subscription's selector.</summary>

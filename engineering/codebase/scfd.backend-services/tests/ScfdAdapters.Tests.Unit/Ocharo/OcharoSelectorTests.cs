@@ -16,9 +16,7 @@ namespace ScfdAdapters.Tests.Unit.Ocharo;
 /// <summary>The shipped <c>ocharo-selector.json</c>, judged by <see cref="SubscriptionSelectorMatcher"/>.</summary>
 public sealed class OcharoSelectorTests
 {
-    private static readonly Guid Container = Guid.Parse("00000000-0000-7000-8000-000000000001");
-
-    /// <summary>Holds the container publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
+    /// <summary>Holds the content publishers by registry id: the file's four and Hunarmand, which it does not list.</summary>
     private static readonly IReadOnlyDictionary<string, ContentPublisherDto> ContentPublishers = new[] { "afisha", "anons", "caex", "uzexpocentre", "hunarmand" }
         .Select((id, index) => (Id: id, ContentPublisher: new ContentPublisherDto
         {
@@ -77,22 +75,22 @@ public sealed class OcharoSelectorTests
     }
 
     [Fact]
-    public void Resolve_ShouldRefuseAPublisherTheContainerLacks()
+    public void Resolve_ShouldRefuseAPublisherThatIsNotProvisioned()
     {
         var result = Explicit.Resolve([.. ContentPublishers.Values.Where(publisher => publisher.Id != ContentPublishers["caex"].Id)]);
 
         var failure = result.Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
-        failure.Error.Message.Should().Be("Publisher caex is not provisioned in the Ocharo container; run setup with --publisher caex.");
+        failure.Error.Message.Should().Be("Publisher caex is not provisioned; run setup with --publisher caex.");
     }
 
     [Fact]
-    public void Resolve_WithoutFollowRegistry_ShouldLeaveOutAPublisherTheFileDoesNotList_AndRefuseAnEmptyContainer()
+    public void Resolve_WithoutFollowRegistry_ShouldLeaveOutAPublisherTheFileDoesNotList_AndRefuseWhenNoneIsProvisioned()
     {
         Resolved.ContentSources.Include.Select(reference => reference.ContentPublisherId).Should()
-            .NotContain(ContentPublishers["hunarmand"].Id, "the container holds Hunarmand but the explicit file does not list it");
+            .NotContain(ContentPublishers["hunarmand"].Id, "Hunarmand is provisioned but the explicit file does not list it");
 
         var failure = Explicit.Resolve([]).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
-        failure.Error.Message.Should().Be("Publisher afisha is not provisioned in the Ocharo container; run setup with --publisher afisha.");
+        failure.Error.Message.Should().Be("Publisher afisha is not provisioned; run setup with --publisher afisha.");
     }
 
     [Fact]
@@ -100,14 +98,14 @@ public sealed class OcharoSelectorTests
     {
         // Out of rank order, with Teplo (rank 2) that the file does not list and a publisher the registry does not know.
         var stranger = new ContentPublisherDto { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
-        var container = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
+        var provisioned = new[] { "uzexpocentre", "teplo", "caex", "afisha", "hunarmand" }.Select(GroupOf).Append(stranger).ToList();
 
-        var resolved = OcharoSelector.Current.Resolve(container).ValueOrThrow();
+        var resolved = OcharoSelector.Current.Resolve(provisioned).ValueOrThrow();
 
         var include = resolved.ContentSources.Include;
         include.Select(reference => reference.Context["contentPublisher"]).Should().Equal("hunarmand", "teplo", "afisha", "caex", "uzexpocentre");
         include.Select(reference => reference.ContentPublisherId).Should().Equal(
-            container[4].Id, container[1].Id, container[3].Id, container[2].Id, container[0].Id);
+            provisioned[4].Id, provisioned[1].Id, provisioned[3].Id, provisioned[2].Id, provisioned[0].Id);
         include.Should().OnlyContain(reference => !reference.ContentSourceId.HasValue && !reference.PipelineId.HasValue);
         include[0].Context.Should().Equal(new Dictionary<string, string>
             { ["contentPublisher"] = "hunarmand", ["sourceName"] = "Hunarmand and Craftfair" }, "a followed publisher with no entry adds no defaults");
@@ -138,7 +136,7 @@ public sealed class OcharoSelectorTests
     }
 
     [Fact]
-    public void Resolve_WithFollowRegistry_ShouldSkipAListedPublisherTheContainerLacks()
+    public void Resolve_WithFollowRegistry_ShouldSkipAListedPublisherThatIsNotProvisioned()
     {
         var resolved = OcharoSelector.Current.Resolve([ContentPublishers["afisha"], ContentPublishers["anons"]]).ValueOrThrow();
 
@@ -157,14 +155,14 @@ public sealed class OcharoSelectorTests
     }
 
     [Fact]
-    public void Resolve_WithFollowRegistry_ShouldRefuseAContainerWithNoRegistryPublisher()
+    public void Resolve_WithFollowRegistry_ShouldRefuseWhenNoRegistryPublisherIsProvisioned()
     {
         var stranger = new ContentPublisherDto { Id = Guid.Parse("00000000-0000-7000-8000-000000000999"), Key = "not_a_publisher", Name = "Not a publisher", Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
 
-        foreach (IReadOnlyList<ContentPublisherDto> container in new IReadOnlyList<ContentPublisherDto>[] { [], [stranger] })
+        foreach (IReadOnlyList<ContentPublisherDto> provisioned in new IReadOnlyList<ContentPublisherDto>[] { [], [stranger] })
         {
-            var failure = OcharoSelector.Current.Resolve(container).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
-            failure.Error.Message.Should().Be("No registry publisher is provisioned in the Ocharo container; run setup.");
+            var failure = OcharoSelector.Current.Resolve(provisioned).Should().BeOfType<Result<SubscriptionSelector>.Failure>().Subject;
+            failure.Error.Message.Should().Be("No registry publisher is provisioned; run setup.");
         }
     }
 
@@ -363,7 +361,7 @@ public sealed class OcharoSelectorTests
         SubscriptionSelectorMatcher.Evaluate(selector ?? Resolved, post,
             new Dictionary<Guid, SelectorSection>(), OcharoSelector.Current.Schema, OcharoSelector.Current.Context);
 
-    /// <summary>The container's publisher for a registry publisher, keyed and named as the registry has it.</summary>
+    /// <summary>The stored publisher for a registry publisher, keyed and named as the registry has it.</summary>
     private static ContentPublisherDto GroupOf(string id)
     {
         var publisher = OcharoContentSourceRegistry.Current.ContentPublishers.Single(publisher => publisher.Id == id);

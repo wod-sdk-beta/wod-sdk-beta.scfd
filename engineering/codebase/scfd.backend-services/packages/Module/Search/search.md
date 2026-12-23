@@ -48,8 +48,8 @@ source discovery and full post reads.
 
 | Operation | Request | Access and purpose |
 | --- | --- | --- |
-| `GetAllContentSources` | `GET /api/content-sources/available?containerId=<id>` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
-| `GetPostById` | `GET /api/posts/<postId>?containerId=<id>` | `posts:read`. Returns the canonical post and its links. |
+| `GetAllContentSources` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
+| `GetPostById` | `GET /api/posts/<postId>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
 
 Each category has its own route under `/api`: `apartments`, `houses`, `rooms`, `townhouses`, `cottages`, `villas`,
@@ -63,8 +63,6 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   corresponding use when the ad has no explicit use. An extraction marking an ad invalid excludes it. Listings
   with no evidenced type stay out of category search.
 
-- `containerId` is the UUID of the visible SCFD collection, either the shared pool or a tenant's private collection.
-  It scopes all three reads and travels in the query string.
 - Source discovery includes eligible registered sources with no posts and only groups represented by those
   sources. Catalog-off, retired and denied sources are omitted. Each source also reports its availability and model processing setting.
 - `includeContentSourceIds` and `includeContentPublisherIds` intersect when both are supplied. For example,
@@ -77,11 +75,11 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - `postDate` filters on publication days in UTC. `collectedDate` uses first-collected days in UTC. Both sort newest first.
 - A date range orders all saved pages in each search mode. Relevance breaks ties within the same date and determines
   the order when the request omits a date range.
-- Start a search with `containerId` and optional `searchText` and filters. The request mapper supplies `text` when `mode`
+- Start a search with optional `searchText` and filters. The request mapper supplies `text` when `mode`
   is omitted. Select `mode=ai` explicitly and supply `searchText` for it. The response
   reports the effective mode and ranking in `data.method`, including the providers and models used for ranking.
 - `pageToken` is an integer page index. Omit it or pass `0` for the first page. Read a saved page on its original
-  category route with `containerId`, the returned `searchId` and the desired `pageToken`. Send the saved-search
+  category route with the returned `searchId` and the desired `pageToken`. Send the saved-search
   fields and an optional `pageSize` for this operation.
   The API rejects a `mode` on a saved-page request. It marks search responses `Cache-Control: no-store`.
 - `pageSize` defaults to 5 and accepts 1–500. A saved search uses its initial size by default.
@@ -90,15 +88,15 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   ranks. It omits changed or unavailable posts, so a page can be short or empty. Use `nextPageToken` while `hasMore`
   is true. Continuing a search reuses its ranking and makes no model calls.
 - A new request can reuse a nonempty ranking completed in the last minute. SCFD hashes the normalized search text,
-  filter values, container and tenant scope, initial page size and ranking configuration. It returns the existing
+  filter values, tenant scope, initial page size and ranking configuration. It returns the existing
   `searchId` and original expiration, and checks current evidence on the first page before reuse.
 - `includeAnswer=true` on a new `ai` search adds a model call to generate an answer from up to six first-page hits
   when evidence is available, including when the ranking is reused. AI ranking returns posts by itself.
   Claim citations are 1-based indices into `answer.evidence`. Empty claims indicate insufficient evidence.
 
 ```http
-GET /api/apartments/search?containerId=<id>&transaction=rent&propertyUse=residential&searchText=balcony
-GET /api/apartments/search?containerId=<id>&searchId=<search-id>&pageToken=1
+GET /api/apartments/search?transaction=rent&propertyUse=residential&searchText=balcony
+GET /api/apartments/search?searchId=<search-id>&pageToken=1
 ```
 
 ## Broker

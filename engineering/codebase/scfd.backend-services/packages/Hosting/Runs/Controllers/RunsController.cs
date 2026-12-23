@@ -82,7 +82,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads a run in a visible container.</summary>
+    /// <summary>Reads a run.</summary>
     [HttpGet("{runId:guid}")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Get(Guid runId, CancellationToken ct)
@@ -137,7 +137,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Reads host lanes without exposing another container's queue.</summary>
+    /// <summary>Reads every host's lanes.</summary>
     [HttpGet("/api/hosts")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Hosts([FromQuery] CancellationToken ct)

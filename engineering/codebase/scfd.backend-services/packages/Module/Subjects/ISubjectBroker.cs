@@ -32,7 +32,7 @@ public interface ISubjectBroker
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<IReadOnlyList<SubjectSearchHitModel>>> SearchAsync(SubjectSearchRequest request, CancellationToken cancellationToken = default);
 
-    /// <summary>Merges a subject into another of its container and type; the cadence is inferred again.</summary>
+    /// <summary>Merges a subject into another of its type; the cadence is inferred again.</summary>
     /// <param name="fromId">The subject that stops existing on its own.</param>
     /// <param name="intoId">The subject that stays.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
@@ -41,7 +41,7 @@ public interface ISubjectBroker
 
     /// <summary>Records that two subjects differ: no post binds across the pair and a merge is refused.</summary>
     /// <param name="leftId">One subject.</param>
-    /// <param name="rightId">The other, in the same container.</param>
+    /// <param name="rightId">The other.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     Task<Result<SubjectKeepApartModel>> SplitAsync(Guid leftId, Guid rightId, CancellationToken cancellationToken = default);
 

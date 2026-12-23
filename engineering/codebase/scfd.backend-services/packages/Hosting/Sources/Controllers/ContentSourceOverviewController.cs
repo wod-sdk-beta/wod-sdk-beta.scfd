@@ -16,11 +16,11 @@ using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Controllers;
 
-/// <summary>Exposes the console's Sources reads inside the containers a caller may see.</summary>
+/// <summary>Exposes the console's Sources reads.</summary>
 [ApiController]
 public sealed class ContentSourceOverviewController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Reads one overview per registered source of a visible container.</summary>
+    /// <summary>Reads one overview per registered source.</summary>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("/" + ContentSourceRouteConstants.Overview)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]

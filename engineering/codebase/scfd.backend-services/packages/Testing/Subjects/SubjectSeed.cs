@@ -41,7 +41,7 @@ public sealed record SubjectSeed
 /// <summary>Describes one post's binding to a seeded subject.</summary>
 public sealed record SubjectRelationSeed
 {
-    /// <summary>Gets the post, which the store already holds in the subject's container.</summary>
+    /// <summary>Gets the post, which the store already holds.</summary>
     public required Guid PostId { get; init; }
 
     /// <summary>Gets the role.</summary>

@@ -21,7 +21,7 @@ internal sealed partial class ModulePostBroker
         var survivor = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken);
         var loser = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken);
 
-        if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must belong to the specified container.");
+        if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must exist.");
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
             return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
         if (await PostgresPostDuplicateRepository.HasOpenMergeAsync(connection, transaction, [survivorId, loserId], cancellationToken))
@@ -50,7 +50,7 @@ internal sealed partial class ModulePostBroker
         await connection.LockPostsAsync(transaction, cancellationToken);
         var merge = await PostgresPostDuplicateRepository.ReadMergeAsync(connection, transaction, mergeId, cancellationToken);
 
-        if (merge is null) return Missing<PostMergeModel>("Merge not found in the container.");
+        if (merge is null) return Missing<PostMergeModel>("Merge not found.");
 
         var (survivorId, loserId, links, undone) = (merge.SurvivorId, merge.LoserId, merge.LinkIds, merge.IsUndone);
 

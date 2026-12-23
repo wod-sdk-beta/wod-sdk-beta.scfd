@@ -166,7 +166,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         if (!await PostgresContentSourceOverviewReadRepository.PostExistsAsync(connection, postId, cancellationToken))
-            return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found in the container."));
+            return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found."));
 
         var revisions = await PostgresContentSourceOverviewReadRepository.ReadRevisionsAsync(connection, postId, cancellationToken);
 
