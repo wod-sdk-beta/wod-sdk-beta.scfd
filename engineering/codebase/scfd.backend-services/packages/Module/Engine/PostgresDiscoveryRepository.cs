@@ -169,8 +169,8 @@ internal static class PostgresDiscoveryRepository
                             THEN excluded.next_detail_at ELSE saved.next_detail_at END
                 RETURNING id,detail_state
             ), scoped AS (
-                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
-                SELECT @pipeline,id,@catalog,@now FROM recorded
+                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
+                SELECT @pipeline,id,@catalog,@now,@now FROM recorded
                 ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at
             )
             SELECT EXISTS(SELECT 1 FROM recorded WHERE detail_state='pending')

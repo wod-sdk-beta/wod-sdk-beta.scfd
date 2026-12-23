@@ -16,6 +16,7 @@ import ProcessingPasses from '../src/admin/scfdConsole/ProcessingPasses.vue';
 import RunAuditPanel from '../src/admin/scfdConsole/RunAuditPanel.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
+import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import type { ScheduleModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
@@ -150,6 +151,7 @@ function serve(routes: Record<string, Route>) {
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -465,6 +467,35 @@ describe('a write whose answer is lost', () => {
     expect(api.count('GET /api/pipelines/p1/stages')).toBe(reads + 1);
     expect(wrapper.text()).toContain('the result is unknown');
   });
+
+  it('holds Run now until the stages are read once, so one lost answer queues no second run', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let isDown = false;
+    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const api = serve({
+      'GET /api/pipelines/p1/stages': () => (isDown ? failed(503) : ok([{ ...stage, pending: 1, failed: 0 }])),
+      'POST /api/runs': () => failed(502),
+    });
+    const { wrapper } = await open(api, ContentSourcePipelinesTab, { source: { ...overview, sections: [section] } });
+    const runNow = () => wrapper.findAll('button').find((item) => item.text() === 'Run now')!;
+    const poll = async () => {
+      vi.advanceTimersByTime(PipelinePollMs);
+      await settle();
+    };
+
+    isDown = true;
+    await runNow().trigger('click');
+    await settle();
+    await poll();
+    expect(runNow().attributes('disabled')).toBeDefined();
+    await runNow().trigger('click');
+    await settle();
+    expect(api.count('POST /api/runs')).toBe(1);
+
+    isDown = false;
+    await poll();
+    expect(runNow().attributes('disabled')).toBeUndefined();
+  });
 });
 
 describe('a runs retry', () => {
@@ -508,6 +539,17 @@ describe('subscriptions without a section', () => {
 
     const home = await open(serve(routes), HomePanel);
     expect(home.wrapper.get('[aria-label="Health"]').text()).toContain('Active subscriptions3');
+  });
+});
+
+describe('the Register form', () => {
+  it.each([
+    ['shows to a session known to hold tenants:manage', ['tenants:manage'], true],
+    ['stays away from a session known not to hold it', ['posts:read'], false],
+    ['stays away while nobody told the session’s permissions', undefined, false],
+  ] as const)('%s', async (_who, permissions, isShown) => {
+    const { wrapper } = await open(serve({}), SubscribersPanel, {}, { permissions });
+    expect(wrapper.find('form[aria-label="Register a subscriber"]').exists()).toBe(isShown);
   });
 });
 

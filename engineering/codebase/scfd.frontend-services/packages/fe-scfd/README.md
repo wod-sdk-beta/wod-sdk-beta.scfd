@@ -28,7 +28,9 @@ screens a console composes.
   three SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.
   The panels offer run, stop, pause and pipeline edits only to an operator: pass `isOperator: true` for one, whatever
   scopes the session holds. Without the option only a key the console connected itself can be one, when the server
-  answers it the operator's catalog.
+  answers it the operator's catalog; a catalog read that fails for another reason than access fails the connect. Pass
+  `permissions` as well: without them the server decides, so the Access page lists nothing the session can do and
+  Subscribers offers no Register form. An operator's own key holds every permission.
 
 ```bash
 pnpm add @wod-sdk-beta/fe-scfd @wod-sdk-beta/fe vue

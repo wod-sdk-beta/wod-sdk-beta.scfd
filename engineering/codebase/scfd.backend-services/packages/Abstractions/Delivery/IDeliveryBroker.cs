@@ -7,6 +7,7 @@ public interface IDeliveryBroker
 {
     /// <summary>Subscribes a tenant to a pipeline, or with a selector to Layer 1 tags and sources.</summary>
     /// <remarks>Supply a pipeline for a channel, or a selector and name; <c>Since</c> backfill needs a start.</remarks>
+    /// <returns>The subscription; <c>Conflict</c> when the tenant already has it and has not archived it.</returns>
     Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default);
     /// <summary>Reads subscription metadata.</summary>
     Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default);

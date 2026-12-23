@@ -4,8 +4,7 @@ import { Icon, SeverityIconClasses, SeverityIcons } from '@wod-sdk-beta/fe/found
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import type { ContentSourceOverviewModel, ContentSourceSummaryModel } from '../../contracts';
+import { type ContentSourceOverviewModel, type ContentSourceSummaryModel, ScfdScopeConstants } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ContentSourceActivityGrid from './ContentSourceActivityGrid.vue';

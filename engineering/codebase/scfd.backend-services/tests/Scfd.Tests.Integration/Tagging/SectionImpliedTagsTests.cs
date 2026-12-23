@@ -459,6 +459,7 @@ public sealed class SectionImpliedTagsTests
         PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
+            Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
         })).Id;
 
     /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>

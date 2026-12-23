@@ -176,6 +176,27 @@ describe('subject page layout', () => {
   });
 });
 
+describe('subject page years', () => {
+  it('lists a post in every year its occurrence has a day in, and one without an occurrence in its own', async () => {
+    const run = { ...timeline.years[0]!.occurrences[0]!, starts: '2025-12-28', ends: '2026-01-05' };
+    const years = [2025, 2026].map((year) => ({ year, posts: 1, occurrences: [run] }));
+    const wrapper = await show(
+      readOk({ ...timeline, years }),
+      pageOk([
+        { ...post('p1', 2025, 'Winter run'), occurrenceId: run.id },
+        post('p2', 2025, 'Season review'),
+        post('p3', 2024, 'First plans'),
+      ]),
+    );
+    const titlesOf = (year: number) =>
+      wrapper.findAll(`section[aria-label="${year}"] [aria-label="Posts"] a`).map((link) => link.text());
+
+    expect(titlesOf(2026)).toEqual(['Winter run']);
+    expect(titlesOf(2025)).toEqual(['Winter run', 'Season review']);
+    expect(titlesOf(2024)).toEqual(['First plans']);
+  });
+});
+
 describe('subject page partial posts', () => {
   it('says the posts failed and reads them again on Retry', async () => {
     const page = vi

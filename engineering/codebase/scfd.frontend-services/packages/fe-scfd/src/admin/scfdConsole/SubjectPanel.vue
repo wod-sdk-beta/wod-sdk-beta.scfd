@@ -16,7 +16,6 @@ import {
   occurrenceDates,
   occurrenceStatusWords,
   occurrenceTone,
-  postsByYear,
   roleTone,
   roleWords,
 } from './SubjectWords';
@@ -56,18 +55,23 @@ const title = computed(() => subject.value?.name.trim() || 'Subject');
 const predicted = computed(() =>
   subject.value?.years.flatMap((year) => year.occurrences).find((occurrence) => occurrence.isPredicted),
 );
-const byYear = computed(() => postsByYear(posts.value));
+/** The subject's years, newest first; a post stands in every year its occurrence has a day in. */
 const years = computed(() => {
   const value = subject.value;
   if (!value) return [];
   const known = new Map(value.years.map((year) => [year.year, year]));
-  const all = [...new Set([...known.keys(), ...byYear.value.keys()])].sort((a, b) => b - a);
-  return all.map((year) => ({
-    year,
-    occurrences: known.get(year)?.occurrences ?? [],
-    count: known.get(year)?.posts ?? 0,
-    posts: byYear.value.get(year) ?? [],
-  }));
+  const all = [...new Set([...known.keys(), ...posts.value.map((post) => post.year)])].sort((a, b) => b - a);
+  return all.map((year) => {
+    const occurrences = known.get(year)?.occurrences ?? [];
+    return {
+      year,
+      occurrences,
+      count: known.get(year)?.posts ?? 0,
+      posts: posts.value.filter(
+        (post) => post.year === year || occurrences.some((occurrence) => occurrence.id === post.occurrenceId),
+      ),
+    };
+  });
 });
 
 async function load() {

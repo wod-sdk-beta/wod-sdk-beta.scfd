@@ -664,12 +664,21 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
     },
   ];
 
-  const yearOf = (post: SubjectPostModel) => post.year;
+  /** Every year an occurrence has a day in. */
+  const yearsHeld = ({ starts, ends = starts }: OccurrenceModel) => {
+    const [first, last] = [starts, ends].map((date) => Number(date.slice(0, YearLength))) as [number, number];
+    return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+  };
+  /** The years a post is about: its occurrence's, else its own. */
+  const yearsAbout = (subject: DemoSubject, post: SubjectPostModel) => {
+    const held = subject.occurrences.find((row) => row.id === post.occurrenceId);
+    return held ? yearsHeld(held) : [post.year];
+  };
   function summary(subject: DemoSubject, score?: number): SubjectSummaryModel {
     const years = [
       ...new Set([
-        ...subject.occurrences.map((row) => Number(row.starts.slice(0, YearLength))),
-        ...subject.posts.map(yearOf),
+        ...subject.occurrences.flatMap(yearsHeld),
+        ...subject.posts.flatMap((row) => yearsAbout(subject, row)),
       ]),
     ].sort();
     const predicted = subject.occurrences.find((row) => row.isPredicted);
@@ -684,10 +693,9 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       ...(score !== undefined ? { score } : {}),
       years: years.map((value) => ({
         year: value,
-        occurrences: subject.occurrences.filter((row) => !row.isPredicted && row.starts.startsWith(String(value)))
-          .length,
-        isPredicted: subject.occurrences.some((row) => row.isPredicted && row.starts.startsWith(String(value))),
-        posts: subject.posts.filter((row) => row.year === value).length,
+        occurrences: subject.occurrences.filter((row) => !row.isPredicted && yearsHeld(row).includes(value)).length,
+        isPredicted: subject.occurrences.some((row) => row.isPredicted && yearsHeld(row).includes(value)),
+        posts: subject.posts.filter((row) => yearsAbout(subject, row).includes(value)).length,
       })),
       ...(predicted ? { predicted: predicted.starts } : {}),
       occurrences: subject.occurrences.filter((row) => !row.isPredicted).length,
@@ -738,7 +746,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
         contentSources: head.contentSources,
         years: head.years.map((row) => ({
           year: row.year,
-          occurrences: subject.occurrences.filter((item) => item.starts.startsWith(String(row.year))),
+          occurrences: subject.occurrences.filter((item) => yearsHeld(item).includes(row.year)),
           posts: row.posts,
         })),
       };
@@ -748,7 +756,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       if (!subject) return undefined;
       const year = params.get('year');
       const rows = [...subject.posts]
-        .filter((row) => !year || String(row.year) === year)
+        .filter((row) => !year || yearsAbout(subject, row).includes(Number(year)))
         .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
       const offset = Number(params.get('cursor') || 0);
       const limit = Number(params.get('limit') ?? DefaultEventsLimit);

@@ -509,6 +509,33 @@ public abstract class PostDeliveryBrokerConformance
         page.Data[0].Context["catalog"].Should().Be("fixture");
     }
 
+    /// <summary>A second equal subscription is refused, so a request sent again after a lost answer adds none.</summary>
+    [Fact]
+    public async Task Subscribe_ShouldRefuseAnEqualSubscription_UntilTheFirstIsArchived()
+    {
+        var context = await ContextAsync();
+        var declaration = Declaration(context) with { FilterKey = "tag:fashion", Context = new Dictionary<string, string> { ["catalog"] = "one", ["search"] = "flats" } };
+        var held = Value(await Delivery.SubscribeAsync(declaration));
+
+        Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict);
+        Error(await Delivery.SubscribeAsync(declaration with { BackfillModeType = BackfillModeType.None })).Type
+            .Should().Be(AppErrorType.Conflict, "the backfill only sets where a log starts");
+        Value(await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Suspended));
+        Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict, "a suspended one can be turned on again");
+        // Each of these receives something else, so it is a subscription of its own.
+        foreach (var other in new[]
+        {
+            declaration with { FilterKey = null },
+            declaration with { Schema = PostEnvelopeConstants.EventSchema },
+            declaration with { Context = new Dictionary<string, string> { ["catalog"] = "one", ["search"] = "houses" } },
+        })
+            Value(await Delivery.SubscribeAsync(other)).Id.Should().NotBe(held.Id);
+        Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().HaveCount(4);
+
+        Value(await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Archived));
+        Value(await Delivery.SubscribeAsync(declaration)).Id.Should().NotBe(held.Id);
+    }
+
     /// <summary>Opaque cursor ownership is checked by every form.</summary>
     [Fact]
     public async Task Read_ShouldRejectAnotherSubscriptionsCursor()
@@ -519,7 +546,7 @@ public abstract class PostDeliveryBrokerConformance
         Error(await Posts.GetPostAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
         var first = Value(await Delivery.SubscribeAsync(Declaration(context)));
-        var second = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var second = Value(await Delivery.SubscribeAsync(Declaration(context) with { Context = new Dictionary<string, string> { ["copy"] = "second" } }));
         var cursor = Value(await Delivery.PullAsync(first.Id)).Next;
 
         Error(await Delivery.PullAsync(second.Id, cursor)).Type.Should().Be(AppErrorType.Validation);
@@ -865,7 +892,11 @@ public abstract class PostDeliveryBrokerConformance
     }
 
     private async Task<Guid> SubscribeAsync(Siblings siblings, Guid pipeline, BackfillModeType backfill) =>
-        Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill })).Id;
+        Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill,
+            Context = new Dictionary<string, string> { ["backfill"] = backfill.ToString() },
+        })).Id;
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
     private async Task<CaptureSaveResult> FindAsync(Siblings siblings, Guid pipeline, Capture capture, string title) =>

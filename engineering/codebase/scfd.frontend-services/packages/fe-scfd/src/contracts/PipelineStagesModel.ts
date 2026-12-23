@@ -105,14 +105,27 @@ export interface RunAttemptModel {
   readonly operations?: readonly RunOperationModel[];
 }
 
+/** Defines how an operation of a run ended. */
+export const OperationResultStatus = {
+  /** Refers to the completed status. */
+  Completed: 'completed',
+  /** Refers to the failed status. */
+  Failed: 'failed',
+  /** Refers to the skipped status. */
+  Skipped: 'skipped',
+  /** Refers to the interrupted status. */
+  Interrupted: 'interrupted',
+} as const;
+
+export type OperationResultStatus = (typeof OperationResultStatus)[keyof typeof OperationResultStatus];
+
 /** A single recorded operation inside a page, listing, or saved-capture attempt. */
 export interface RunOperationModel {
   readonly key: string;
   readonly startedAtUtc: string;
   readonly finishedAtUtc?: string;
   readonly result?: {
-    /** How the operation ended. */
-    readonly status: 'completed' | 'failed' | 'skipped' | 'interrupted';
+    readonly status: OperationResultStatus;
     readonly input?: number;
     readonly output?: number;
     readonly message?: string;

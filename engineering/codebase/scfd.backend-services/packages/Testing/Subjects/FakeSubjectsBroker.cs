@@ -104,7 +104,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             Years = [.. Years(subject, bound).Select(year => new SubjectTimelineYearModel
             {
                 Year = year.Year, Posts = year.Posts,
-                Occurrences = [.. subject.Occurrences.Where(occurrence => occurrence.Starts.Year == year.Year).OrderBy(occurrence => occurrence.Starts)
+                Occurrences = [.. subject.Occurrences.Where(occurrence => SubjectQueryRules.IsInYear(occurrence, year.Year)).OrderBy(occurrence => occurrence.Starts)
                     .ThenBy(occurrence => occurrence.Id)],
             })],
         });
@@ -127,7 +127,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
 
         var ordered = (await PostsAsync(subject, cancellationToken))
-            .Where(post => (year is null || post.Model.Year == year) && IsMatch(kept, post.Model.RoleType))
+            .Where(post => (year is not { } wanted || post.Years.Contains(wanted)) && IsMatch(kept, post.Model.RoleType))
             .OrderByDescending(post => post.SortKey, StringComparer.Ordinal).ThenByDescending(post => post.Model.PostId.ToString("N"), StringComparer.Ordinal)
             .Where(post => afterKey is null || IsBefore(post, afterKey, afterPost))
             .ToList();
@@ -223,7 +223,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
                 Link = link?.Url, ContentSourceId = link?.ContentSourceId, ContentSource = source, PostedAt = posted, FirstSeenAtUtc = post.FirstSeenAtUtc,
                 BoundAtUtc = relation.BoundAtUtc,
             }, posted ?? post.FirstSeenAtUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
-                [.. post.Links.Select(candidate => candidate.ContentSourceId).Distinct()]));
+                [.. post.Links.Select(candidate => candidate.ContentSourceId).Distinct()], occurrence is null ? [year] : YearsOf(occurrence)));
         }
 
         return bound;
@@ -231,14 +231,17 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
     private static List<SubjectYearSummaryModel> Years(SubjectSeed subject, List<BoundPost> bound) =>
     [
-        .. subject.Occurrences.Select(occurrence => occurrence.Starts.Year).Concat(bound.Select(post => post.Model.Year)).Distinct().Order()
+        .. subject.Occurrences.SelectMany(YearsOf).Concat(bound.SelectMany(post => post.Years)).Distinct().Order()
             .Select(year => new SubjectYearSummaryModel
             {
-                Year = year, Occurrences = subject.Occurrences.Count(occurrence => occurrence.Starts.Year == year && !occurrence.IsPredicted),
-                IsPredicted = subject.Occurrences.Any(occurrence => occurrence.Starts.Year == year && occurrence.IsPredicted),
-                Posts = bound.Count(post => post.Model.Year == year),
+                Year = year, Occurrences = subject.Occurrences.Count(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && !occurrence.IsPredicted),
+                IsPredicted = subject.Occurrences.Any(occurrence => SubjectQueryRules.IsInYear(occurrence, year) && occurrence.IsPredicted),
+                Posts = bound.Count(post => post.Years.Contains(year)),
             }),
     ];
+
+    private static int[] YearsOf(OccurrenceModel occurrence) =>
+        [.. Enumerable.Range(occurrence.Starts.Year, (occurrence.Ends ?? occurrence.Starts).Year - occurrence.Starts.Year + 1)];
 
     private static decimal? Score(string? text, SubjectSeed subject)
     {
@@ -353,5 +356,5 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         }
     }
 
-    private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> ContentSources);
+    private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> ContentSources, int[] Years);
 }

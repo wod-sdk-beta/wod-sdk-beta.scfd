@@ -22,6 +22,10 @@
   trip, each event through that statement with its own gate and conflict rule, one after another, so the rows get their log
   ids in the order given; subscribe, a selector change and an adoption all write through it
 - a subscription can access the shared pool or its tenant's own container; its pipeline must belong to that container
+- a tenant holds one channel subscription per pipeline, schema, filter and context, among those not archived: an equal one is
+  refused with `Conflict`, so a subscribe sent again after a lost answer delivers nothing twice. Two equal ones serve nobody,
+  since a pull cursor is the reader's own and one log serves any number of readers. A different filter, schema or context
+  is its own subscription; the backfill is no part of the comparison
 - live/since backfill and capture writes share the container transaction lock, so joining cannot miss a racing write
 - hosts register `IDeliveryPostFilter` implementations; nullable `FilterKey` selects one independently of opaque
   `Context`. Null accepts all posts; unknown keys fail subscription validation

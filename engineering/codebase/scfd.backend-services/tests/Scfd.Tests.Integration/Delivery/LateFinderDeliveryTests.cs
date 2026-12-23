@@ -206,7 +206,11 @@ public sealed class LateFinderDeliveryTests
     }
 
     private static async Task<Guid> SubscribeAsync(PostHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live) => PostHost.Value(
-        await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill })).Id;
+        await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill,
+            Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
+        })).Id;
 
     private static async Task<IEnumerable<DeliveryEventType>> TypesAsync(PostHost host, Guid subscription, int atLeast) =>
         (await host.PullUntilAsync(subscription, page => page.Data.Count >= atLeast)).Data.Select(item => item.Type);

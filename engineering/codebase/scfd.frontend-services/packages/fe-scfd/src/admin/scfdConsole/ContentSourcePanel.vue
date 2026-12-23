@@ -9,7 +9,7 @@ import {
   TabsGroupTab,
 } from '@wod-sdk-beta/fe/presentation/display';
 import { LockedHeadLayout } from '@wod-sdk-beta/fe/presentation/layout';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
+import { ScfdScopeConstants } from '../../contracts';
 import BackLink from './BackLink.vue';
 import ContentSourceRunsTab from './ContentSourceRunsTab.vue';
 import ContentSourceHeader from './ContentSourceHeader.vue';

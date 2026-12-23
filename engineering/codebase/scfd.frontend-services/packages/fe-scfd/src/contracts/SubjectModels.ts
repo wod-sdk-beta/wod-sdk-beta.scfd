@@ -119,6 +119,7 @@ export interface SubjectPostModel {
   readonly roleType: SubjectRoleType;
   readonly updates: readonly SubjectPostUpdateType[];
   readonly occurrenceId?: string;
+  /** The occurrence's start year, else the year posted or first seen. */
   readonly year: number;
   readonly title?: string;
   readonly link?: string;

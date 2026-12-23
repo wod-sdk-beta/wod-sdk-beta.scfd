@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
-import { ScfdScopeConstants, type ScfdScope } from '../../contracts/ScfdScopeConstants';
+import { ScfdScopeConstants, type ScfdScope } from '../../contracts';
 /** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
 export const PermissionWords: readonly { readonly scope: ScfdScope; readonly words: string }[] = [
   { scope: ScfdScopeConstants.pipelinesRead, words: 'See sources, their sections and collections' },
@@ -21,7 +21,7 @@ import { useScfdConsole } from './ScfdConsole';
 
 /** Who may do what: this session's permissions in words. */
 defineOptions({ name: 'AccessPanel' });
-const { can, canOperate } = useScfdConsole();
+const { can, canOperate, arePermissionsKnown } = useScfdConsole();
 const allowed = computed(() => PermissionWords.filter((item) => can(item.scope)));
 const denied = computed(() => PermissionWords.filter((item) => !can(item.scope)));
 </script>
@@ -37,8 +37,11 @@ const denied = computed(() => PermissionWords.filter((item) => !can(item.scope))
             : 'You belong to a subscriber: operators run and change collections; your permissions cover the rest.'
         }}
       </p>
-      <h3 class="mt-5 text-sm font-semibold">You can</h3>
-      <ul class="mt-2 space-y-1.5 text-sm" aria-label="Allowed">
+      <p v-if="!arePermissionsKnown" class="mt-1 text-sm text-muted-foreground">
+        This console does not know your permissions, so the server decides on every action.
+      </p>
+      <h3 v-if="arePermissionsKnown" class="mt-5 text-sm font-semibold">You can</h3>
+      <ul v-if="arePermissionsKnown" class="mt-2 space-y-1.5 text-sm" aria-label="Allowed">
         <li v-for="item in allowed" :key="item.scope" class="flex items-start gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" class="mt-0.5 shrink-0 text-success" aria-hidden="true">
             <path

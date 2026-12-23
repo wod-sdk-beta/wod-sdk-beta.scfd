@@ -27,7 +27,7 @@ public interface ISubjectsBroker
 
     /// <summary>Lists the posts bound to a subject, newest posted first; with a year, only that year's.</summary>
     /// <param name="subjectId">The subject; one merged away lists the posts of the one it was merged into.</param>
-    /// <param name="year">The year to keep, by <see cref="SubjectPostModel.Year"/>.</param>
+    /// <param name="year">The year to keep: the posts about it and those of an occurrence with a day in it.</param>
     /// <param name="role">The relation role to keep, one of <see cref="SubjectRoleType"/>.</param>
     /// <param name="limit">The most posts per page, 1 to <see cref="SubjectRouteConstants.MaxPostsLimit"/>.</param>
     /// <param name="cursor">The opaque cursor a previous page returned; the first page when null.</param>

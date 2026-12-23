@@ -498,6 +498,7 @@ describe('SCFD console session', () => {
 
     expect(current.canOperate.value).toBe(false);
     expect(current.can('pipelines:run')).toBe(false);
+    expect(current.can('sources:manage')).toBe(false);
     expect(current.can('posts:read')).toBe(true);
     expect(document.body.textContent).toContain('You belong to a subscriber');
   });
@@ -528,8 +529,49 @@ describe('SCFD console session', () => {
 
     expect(wrapper.text()).toContain('Afisha.uz');
     expect(current.canOperate.value).toBe(operates);
+    expect(current.arePermissionsKnown.value).toBe(operates);
+    expect(current.can('sources:manage')).toBe(operates);
     current.disconnect();
     expect(current.canOperate.value).toBe(false);
+  });
+
+  it.each([
+    ['a 503', () => Promise.resolve(Response.json({ title: 'Down', status: 503 }, { status: 503 }))],
+    ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('fails the connect after %s of the catalog, never taking the key for a tenant’s', async (_after, down) => {
+    const pool = fixtureFetch();
+    let isDown = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
+        if (url.pathname !== '/api/content-sources/catalog') return pool(input, init);
+        return isDown ? down() : Promise.resolve(Response.json({ data: [] }));
+      }),
+    );
+    let session!: ScfdConsole;
+    wrappers.push(
+      mount(ScfdConsoleProvider, {
+        slots: {
+          default: (slot: { session: ScfdConsole }) => {
+            session = slot.session;
+            return h('div');
+          },
+        },
+      }),
+    );
+    await session.connect('hv_fixture');
+
+    expect(session.connectFailed.value).toBe(true);
+    expect(session.connected.value).toBe(false);
+    expect(session.failure.value).toBeTruthy();
+
+    isDown = false;
+    await session.retryConnect();
+
+    expect(session.connected.value).toBe(true);
+    expect(session.failure.value).toBeNull();
+    expect(session.canOperate.value).toBe(true);
   });
 
   it('offers Identity sign-in without requesting an integration key', async () => {

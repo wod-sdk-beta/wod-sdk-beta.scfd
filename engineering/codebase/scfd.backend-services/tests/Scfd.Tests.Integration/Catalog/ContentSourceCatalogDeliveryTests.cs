@@ -31,7 +31,10 @@ public sealed class ContentSourceCatalogDeliveryTests
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.ContentSourceId);
 
         await IngestAsync(host, saved.Post.Id, DeliveryEventType.PostChanged);
-        var late = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillModeType.Live) with { Name = null }));
+        var late = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host, BackfillModeType.Live) with
+        {
+            Name = null, Context = new Dictionary<string, string> { ["reader"] = "late" },
+        }));
 
         PostHost.Value(await host.Delivery.PullAsync(held.Id)).Data.Should().ContainSingle("the write for an off source's post appends nothing");
         PostHost.Value(await host.Delivery.PullAsync(late.Id)).Data.Should().BeEmpty("a replay writes no event for an off source's post");

@@ -11,18 +11,21 @@ export function usePipelineStages(pipelineId: MaybeRefOrGetter<string>) {
   const session = useScfdConsole();
   const client = computed(() => session.client.value?.pipelineStages);
   const { data: stages, state: readState, land, reset } = createReadSlot<readonly PipelineStageModel[]>([]);
-  /** True from a change until it is read back, so no stage is edited from its values before that change. */
+  /** True from a change until it is read back, so no stage is edited or run from its values before that change. */
   const isRefreshing = ref(false);
   const read = createLatestRead(async (signal) => {
     const api = client.value;
     const id = toValue(pipelineId);
-    if (api && id) await land(signal, () => api.list(id, timed(signal)));
+    if (!api || !id) return;
+    const result = await land(signal, () => api.list(id, timed(signal)));
+    if (result.ok && !signal.aborted) isRefreshing.value = false;
   });
 
   watch(
     [client, () => toValue(pipelineId)],
     (_now, _before, cancel) => {
       reset();
+      isRefreshing.value = false;
       void read.start();
       const timer = window.setInterval(() => {
         if (!read.isReading && !document.hidden) void read.start();
@@ -35,13 +38,9 @@ export function usePipelineStages(pipelineId: MaybeRefOrGetter<string>) {
     { immediate: true },
   );
 
-  async function refresh() {
+  function refresh() {
     isRefreshing.value = true;
-    try {
-      await read.start();
-    } finally {
-      isRefreshing.value = false;
-    }
+    return read.start();
   }
 
   return {

@@ -104,7 +104,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   publisher or an unknown one; the source leads with its type glyph and carries the type's label, or its name where
   `contentSourceCrumbOf` says so. A post and a subject are named by the title their page sets (`pageTitle`), `Post` or
   `Subject` until it is read. The phone's short trail reuses these crumbs.
-- `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, an earlier one keeping its words up to 40% of
+- `phoneTrailOf` draws glyph crumbs on one line when any item has a glyph, an earlier one keeping its words up to half
   the bar and the current page taking the rest and trimming; otherwise the page's one plain title. A source's page or
   tab shows its publisher (when it has one) and the source, each with its glyph, never the page root or a tab; a post
   shows the source, linked, then the post's title; any other page its own name, plain; no trail is empty. A plain crumb
@@ -628,6 +628,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   provider shares one session with every SCFD panel inside, refreshing every five seconds; key it to start a fresh one.
 - Connecting loads the visible registry before the workspace shows. A refused key or sign-in drops the client; any other
   failure keeps it, so `retryConnect` can try again without a reload.
+- A console that connects with an API key learns from the source catalog whether the key operates SCFD: 401 and 403 say it
+  does not, and any other failure fails the connect.
+- `can(scope)` hides what the session may not do. `arePermissionsKnown` is false while nobody told the session's scopes:
+  then the server decides, and the console promises nothing and offers no Register form.
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
   seconds, as failed when it hangs.

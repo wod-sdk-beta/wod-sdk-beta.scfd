@@ -12,9 +12,9 @@ import {
   ContentSourceOverviewState,
   WorkType,
   ContentSourceStatus,
+  ScfdScopeConstants,
 } from '../../contracts';
 
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import { activeRun, isActiveRun } from './ConsoleFormat';
 import { isReadKnown } from './ConsoleRead';
 import KnobButton from './KnobButton.vue';

@@ -190,8 +190,8 @@ internal static class DetailsBacklog
                     CASE WHEN n=@pending+1 AND @failed>0 THEN 'infinity'::timestamptz ELSE now() END
                 FROM generate_series(1,@pending+@failed+2) n
                 RETURNING id)
-            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
-            SELECT @pipeline,id,'https://example.test/catalog',now() FROM saved
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
+            SELECT @pipeline,id,'https://example.test/catalog',now(),now() FROM saved
             """, connection);
         command.Parameters.AddWithValue("source", pipeline.ContentSourceId);
         command.Parameters.AddWithValue("pipeline", pipeline.Id);

@@ -420,4 +420,33 @@ describe('standalone demo client', () => {
     const calendar = await subjects.calendar({ from: iso(today), to: iso(next) });
     expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.isPredicted)).toBe(true);
   });
+
+  it('holds a run that spans the New Year, and its posts, in both years', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // The demo's next Tashkent Fashion Week starts two days from now and lasts three.
+    vi.setSystemTime(new Date('2026-12-29T09:00:00Z'));
+    try {
+      const subjects = createDemoScfdClient().subjects!;
+      const found = await subjects.search({ q: 'fashion week', year: 2027 });
+      if (!found.ok) throw new Error('Demo subjects missing');
+      const week = found.value[0]!;
+      const timeline = await subjects.get(week.id);
+      if (!timeline.ok) throw new Error('Demo subject missing');
+      const runs = (year: number) => timeline.value.years.find((row) => row.year === year)!;
+      const run = runs(2026).occurrences.find((row) => row.starts === '2026-12-31')!;
+      const posts = async (year: number) => {
+        const page = await subjects.posts(week.id, { year });
+        return page.ok ? page.value.data.filter((post) => post.occurrenceId === run.id).length : -1;
+      };
+
+      expect(run.ends).toBe('2027-01-02');
+      expect(runs(2027).occurrences.map((row) => row.id)).toContain(run.id);
+      expect(await posts(2026)).toBeGreaterThan(0);
+      expect(await posts(2027)).toBe(await posts(2026));
+      expect(week.years.find((row) => row.year === 2027)!.posts).toBe(runs(2027).posts);
+      expect(runs(2027).posts).toBe(await posts(2027));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

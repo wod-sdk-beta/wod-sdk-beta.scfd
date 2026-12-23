@@ -143,6 +143,27 @@ describe('media sizes', () => {
     expect(getContentSourceImagePolicy).toHaveBeenCalledTimes(2);
   });
 
+  it('takes no second save until the stored sizes are read after a save without an answer', async () => {
+    let answer!: (stored: unknown) => void;
+    const lost = ApiFailureFactory.create('http', { status: 502, headers: new Headers() });
+    const wrapper = await mountPanel();
+    const save = () => wrapper.get('button[type="submit"]').attributes('disabled');
+    saveContentSourceImagePolicy.mockResolvedValueOnce(ResultExtensions.fail(lost));
+    getContentSourceImagePolicy.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await wrapper.get('button[data-tile="s2"]').trigger('click');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(save()).toBeDefined();
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(saveContentSourceImagePolicy).toHaveBeenCalledOnce();
+
+    answer(ResultExtensions.ok({ postPresets: ['s1', 's3'], hasFilesConfigured: true }));
+    await flushPromises();
+    expect(save()).toBeUndefined();
+    expect(wrapper.get('button[data-tile="s2"]').attributes('aria-pressed')).toBe('true');
+  });
+
   it('pads its card through the SDK content step', async () => {
     const wrapper = await mountPanel();
     const card = wrapper.getComponent(Card);

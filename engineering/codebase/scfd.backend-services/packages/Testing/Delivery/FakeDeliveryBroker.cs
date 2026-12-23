@@ -58,6 +58,9 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         lock (posts.Gate)
         {
+            if (subscriptions.Values.Any(entry => IsSameChannel(entry.Subscription, declaration)))
+                return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
+
             var now = time.GetUtcNow();
             var subscription = new SubscriptionModel
             {
@@ -380,6 +383,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         !Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue
         || declaration.BackfillSinceUtc > time.GetUtcNow() || SubscriptionSchemas.Problem(declaration.Schema) is not null
         || declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096);
+
+    private static bool IsSameChannel(SubscriptionModel held, SubscriptionDeclaration declaration) =>
+        held.TenantId == declaration.TenantId && held.PipelineId == declaration.PipelineId && held.Status != SubscriptionStatus.Archived
+        && held.Schema == declaration.Schema && held.FilterKey == declaration.FilterKey && held.Context.Count == declaration.Context.Count
+        && CopyContext(declaration.Context).All(entry => held.Context.TryGetValue(entry.Key, out string? value) && value == entry.Value);
 
     private static Dictionary<string, string> CopyContext(IReadOnlyDictionary<string, string> context) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(context, TestWireJson.Options))!;

@@ -101,13 +101,6 @@ export function roleTone(role: SubjectRoleType): InertPillVariant {
   return InertPillVariant.Neutral;
 }
 
-/** Groups posts by the year they are about, newest year first, keeping each year's order. */
-export function postsByYear(posts: readonly SubjectPostModel[]) {
-  const years = new Map<number, SubjectPostModel[]>();
-  for (const post of posts) years.set(post.year, [...(years.get(post.year) ?? []), post]);
-  return years;
-}
-
 /** The years a list of subjects covers, newest first. */
 export function yearsOf(subjects: readonly Pick<SubjectSummaryModel, 'years'>[]) {
   return [...new Set(subjects.flatMap((subject) => subject.years.map((year) => year.year)))].sort((a, b) => b - a);

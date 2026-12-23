@@ -49,8 +49,8 @@ public sealed class PipelineStageBacklogTests
                     VALUES (gen_random_uuid(),@source,@key,'https://mstar.uz/events/'||@key,now(),now(),@state,
                         CASE WHEN @parked THEN 'infinity'::timestamptz ELSE now() END)
                     RETURNING id)
-                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
-                SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now() FROM saved
+                INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
+                SELECT @pipeline,id,'https://mstar.uz/sitemap.xml',now(),now() FROM saved
                 """, ("source", pipeline.ContentSourceId), ("pipeline", pipeline.Id),
                 ("key", Guid.NewGuid().ToString("N")), ("state", state), ("parked", isParked));
     }

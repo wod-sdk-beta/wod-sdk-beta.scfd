@@ -111,8 +111,8 @@ describe('console trail on a phone', () => {
     expect(items.map((item) => item.text())).toEqual(['OLX', 'Website']);
     const link = items[0]!.get('a');
     expect(link.attributes('href')).toBe('/sources#publisher-olx');
-    // An earlier crumb keeps its words up to 40% of the bar; the current page takes the rest and trims.
-    expect(items[0]!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'max-w-[40%]']));
+    // An earlier crumb keeps its words up to half the bar; the current page takes the rest and trims.
+    expect(items[0]!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'max-w-1/2']));
     expect(items[1]!.classes()).toEqual(expect.arrayContaining(['min-w-0', 'shrink']));
     expect(items[1]!.find('a').exists()).toBe(false);
     expect(items[1]!.get('[aria-current="page"]').text()).toBe('Website');

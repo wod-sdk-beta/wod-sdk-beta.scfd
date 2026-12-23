@@ -4,8 +4,12 @@ import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import { type CatalogContentSourceModel, CatalogContentSourceState, PlatformInstanceType } from '../../contracts';
+import {
+  type CatalogContentSourceModel,
+  CatalogContentSourceState,
+  PlatformInstanceType,
+  ScfdScopeConstants,
+} from '../../contracts';
 
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableContentSourceWords';
 

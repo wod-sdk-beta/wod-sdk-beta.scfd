@@ -153,7 +153,7 @@ export interface ScfdConsoleOptions {
   readonly connectionManaged?: boolean;
   /** Where an opted-in local tab keeps its key between reloads. */
   readonly connectionStorage?: Storage;
-  /** The signed-in scopes; omitted, scopes hide no action and the server decides. */
+  /** The signed-in scopes; omitted, scopes hide no action and the server decides, save for an operator's own key. */
   readonly permissions?: readonly string[];
   /**
    * Whether the account operates SCFD; a tenant runs, pauses and edits no pipeline, whatever its scopes. Omitted, the
@@ -190,8 +190,14 @@ export interface SubscriptionDraft {
 
 /** The time zone a new schedule keeps when the console creates it. @internal */
 const DefaultTimeZone = 'Asia/Tashkent';
-/** The scopes that run and change pipelines, which the server allows an operator alone. @internal */
-const OperatorScopes: readonly ScfdScope[] = [ScfdScopeConstants.pipelinesRun, ScfdScopeConstants.pipelinesManage];
+/** The scopes that change sources and run or change pipelines, which the server allows an operator alone. @internal */
+const OperatorScopes: readonly ScfdScope[] = [
+  ScfdScopeConstants.contentSourcesManage,
+  ScfdScopeConstants.pipelinesRun,
+  ScfdScopeConstants.pipelinesManage,
+];
+/** Every scope, which an operator's key holds. @internal */
+const EveryScope: readonly string[] = Object.values(ScfdScopeConstants);
 /** A section turned on collects every six hours until an operator changes it. @internal */
 const DefaultCaptureEvery = 'PT6H';
 /** The intervals a check for changes runs at. @internal */
@@ -211,6 +217,11 @@ function slugOf(name: string) {
     .replace(EdgeHyphens, '')
     .slice(0, SlugMaxLength)
     .replace(EdgeHyphens, '');
+}
+
+/** Whether the server refused the caller, which another try with the same key or sign-in cannot change. @internal */
+function isRefused(failure: ApiFailure) {
+  return failure.status === HttpStatus.Unauthorized || failure.status === HttpStatus.Forbidden;
 }
 
 /** Creates the console's shared session: connection, pool, data and every mutation; call it from setup. */
@@ -266,10 +277,15 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     () => catalog.value.filter((entry) => entry.status !== CatalogContentSourceState.On).length,
   );
 
+  /** The scopes the session holds: as the host says, or every one for an operator's key; else nobody told. */
+  const permissions = computed(() => options.permissions ?? (isOperatorKey.value ? EveryScope : undefined));
+  /** Whether the session's scopes are known; until they are, the server alone decides. */
+  const arePermissionsKnown = computed(() => permissions.value !== undefined);
+
   /** Whether the session may act under a scope; without a permission list the server decides. */
   function can(scope: ScfdScope) {
     if (!canOperate.value && OperatorScopes.includes(scope)) return false;
-    return options.permissions === undefined || options.permissions.includes(scope);
+    return permissions.value === undefined || permissions.value.includes(scope);
   }
 
   function contentSourceOf(id: string) {
@@ -407,9 +423,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       const result = await api.listContentSources(timed(controller.signal));
       if (controller.signal.aborted) return;
       if (!result.ok) {
+        const refused = isRefused(result.failure);
         failure.value = failureText(result.failure);
-        const refused =
-          result.failure.status === HttpStatus.Unauthorized || result.failure.status === HttpStatus.Forbidden;
         connectFailed.value = !refused;
         if (refused) {
           client.value = null;
@@ -421,6 +436,12 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       if (options.client === undefined && options.isOperator === undefined) {
         const catalogRead = await api.listContentSourceCatalog(timed(controller.signal));
         if (controller.signal.aborted) return;
+        // Only a refusal says the key is no operator's; an unread catalog says nothing, so the connect is tried again.
+        if (!catalogRead.ok && !isRefused(catalogRead.failure)) {
+          failure.value = failureText(catalogRead.failure);
+          connectFailed.value = true;
+          return;
+        }
         isOperatorKey.value = catalogRead.ok;
       }
       connectFailed.value = false;
@@ -991,6 +1012,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     navigation: computed(() => options.navigation),
     canOperate,
     can,
+    arePermissionsKnown,
     canCapture,
     contentSourceOf,
     pipelineOf,

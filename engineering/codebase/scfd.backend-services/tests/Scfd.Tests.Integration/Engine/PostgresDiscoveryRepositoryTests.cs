@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -141,6 +142,63 @@ public sealed class PostgresDiscoveryRepositoryTests
     }
 
     [Fact]
+    public async Task Discoveries_ShouldPutAListingFirst_WhenTheSectionFindsItAfterAnotherSectionDid()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var first = await host.RegisterAsync(Host);
+        using var scope = host.Services.CreateScope();
+        var second = await DeclareSectionAsync(scope.ServiceProvider, first.PipelineId);
+        var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(Guid pipeline, string? cursor, int limit) =>
+            EngineHost.Data(await stages.DiscoveriesAsync(pipeline, null, cursor, limit, CancellationToken.None));
+        PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(1)]);
+        await RunAsync(host, first.PipelineId, WorkType.PostPreviewCapture);
+        host.Clock.Advance(TimeSpan.FromDays(30));
+        // Two rows of the second section share one first sighting, so a page may end between them.
+        PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(2), Listing(3)]);
+        await RunAsync(host, second.Id, WorkType.PostPreviewCapture);
+        host.Clock.Advance(TimeSpan.FromDays(30));
+
+        PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(1), Listing(2), Listing(3)]);
+        await RunAsync(host, second.Id, WorkType.PostPreviewCapture);
+
+        var page = await PageAsync(second.Id, null, 1);
+        page.Data.Single().Url.Should().Be(Listing(1), "this section found it last, whenever the source first listed it");
+        var read = page.Data.ToList();
+        while (page.HasMore)
+        {
+            page = await PageAsync(second.Id, page.Next, 1);
+            read.AddRange(page.Data);
+        }
+
+        read.Select(row => row.Url).Should().HaveCount(3).And.BeEquivalentTo([Listing(1), Listing(2), Listing(3)], "a tie neither repeats nor skips a row");
+        // A later sighting moves nothing.
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(2)]);
+        await RunAsync(host, second.Id, WorkType.PostPreviewCapture);
+        (await PageAsync(second.Id, null, 3)).Data.Select(row => row.Id).Should().Equal(read.Select(row => row.Id));
+    }
+
+    [Fact]
+    public async Task Discoveries_ShouldRefuseTheCursorOfAnotherSection()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var first = await host.RegisterAsync(Host);
+        using var scope = host.Services.CreateScope();
+        var second = await DeclareSectionAsync(scope.ServiceProvider, first.PipelineId);
+        PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(1), Listing(2)]);
+        await RunAsync(host, first.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, second.Id, WorkType.PostPreviewCapture);
+        var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
+        string cursor = EngineHost.Data(await stages.DiscoveriesAsync(first.PipelineId, null, null, 1, CancellationToken.None)).Next;
+
+        EngineHost.Data(await stages.DiscoveriesAsync(first.PipelineId, null, cursor, 1, CancellationToken.None)).Data.Should().ContainSingle();
+        (await stages.DiscoveriesAsync(second.Id, null, cursor, 1, CancellationToken.None))
+            .Should().BeOfType<Result<CursorPage<PipelineDiscoveryModel>>.Failure>()
+            .Which.Error.Type.Should().Be(AppErrorType.Validation);
+    }
+
+    [Fact]
     public async Task DiscoveryStore_ShouldResetTheAttemptsWhenTheDetailIsCaptured()
     {
         await using var host = await EngineHost.StartAsync();
@@ -203,19 +261,12 @@ public sealed class PostgresDiscoveryRepositoryTests
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(Host);
         using var scope = host.Services.CreateScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var wholeContentSource = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
-        var section = EngineHost.Data(await registry.DeclarePipelineAsync(new()
-        {
-            
-            ContentSourceId = wholeContentSource.ContentSourceId,
-            Scope = new() { Url = Catalog },
-        }));
+        var section = await DeclareSectionAsync(scope.ServiceProvider, registration.PipelineId);
 
-        section.Id.Should().NotBe(wholeContentSource.Id);
+        section.Id.Should().NotBe(registration.PipelineId);
         PublishCatalog(host, "2026-10-25T09:00:00Z");
 
-        await RunAsync(host, wholeContentSource.Id, WorkType.PostPreviewCapture);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
         await RunAsync(host, section.Id, WorkType.PostPreviewCapture);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(1);
@@ -227,7 +278,16 @@ public sealed class PostgresDiscoveryRepositoryTests
             WHERE discovery.url=@detail AND scope.catalog_url=@catalog
             """, ("detail", Detail), ("catalog", Catalog));
 
-        memberships.Should().BeEquivalentTo(new[] { wholeContentSource.Id, section.Id });
+        memberships.Should().BeEquivalentTo(new[] { registration.PipelineId, section.Id });
+    }
+
+    /// <summary>Declares a second section, the catalog page's own, on a pipeline's source.</summary>
+    private static async Task<PipelineModel> DeclareSectionAsync(IServiceProvider services, Guid pipelineId)
+    {
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var whole = EngineHost.Data(await registry.GetPipelineAsync(pipelineId));
+
+        return EngineHost.Data(await registry.DeclarePipelineAsync(new() { ContentSourceId = whole.ContentSourceId, Scope = new() { Url = Catalog } }));
     }
 
     private static void PublishCatalog(EngineHost host, string lastModified) => PublishCatalog(host, lastModified, [Detail]);

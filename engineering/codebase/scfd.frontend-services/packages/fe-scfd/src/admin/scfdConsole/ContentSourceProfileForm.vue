@@ -2,8 +2,7 @@
 import { computed, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import type { PipelineModel, PipelineUpdate } from '../../contracts';
+import { type PipelineModel, type PipelineUpdate, ScfdScopeConstants } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type ContentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';

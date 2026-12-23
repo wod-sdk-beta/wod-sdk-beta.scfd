@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import type { ContentSourceOverviewModel } from '../../contracts';
+import { type ContentSourceOverviewModel, ScfdScopeConstants } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourcePauseReason, contentSourceUnavailableReason } from './ContentSourcePresentation';

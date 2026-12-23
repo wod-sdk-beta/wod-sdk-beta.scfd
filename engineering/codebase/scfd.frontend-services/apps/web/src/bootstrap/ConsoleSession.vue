@@ -5,6 +5,7 @@ import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
 import { ScfdConsoleProvider, type ConsoleNavigation, type ScfdConsole } from '@wod-sdk-beta/fe-scfd/admin';
+import { ScfdScopeConstants } from '@wod-sdk-beta/fe-scfd/contracts';
 import { useDemoConsole } from '../application/demo/UseDemoConsole';
 import { useScfdIdentity } from '../application/identity/UseScfdIdentity';
 import { placeLocation } from '../application/navigation/ConsolePlaces';
@@ -57,6 +58,12 @@ const signInPath = computed(() =>
   needsSignIn.value ? `/api/identity/sign-in?returnUrl=${encodeURIComponent(returnPath.value)}` : undefined,
 );
 
+/** What the session may do: everything in the demo, the Identity account's own permissions, else not known here. */
+const permissions = computed(() => {
+  if (demo) return Object.values(ScfdScopeConstants);
+  return identity.identityEnabled.value ? identity.permissions.value : undefined;
+});
+
 /** Names who holds the session: the demo, the Identity account, or an API key. */
 function account(session: ScfdConsole): ConsoleAccount {
   if (demo) return { name: 'Demo operator', description: 'Synthetic data in this tab' };
@@ -101,7 +108,7 @@ function account(session: ScfdConsole): ConsoleAccount {
     :client="demo ? demoClient : identity.client.value"
     :connection-managed="demo || identity.identityEnabled.value"
     :connection-storage="identity.identityEnabled.value ? undefined : connectionStorage"
-    :permissions="identity.identityEnabled.value ? identity.permissions.value : undefined"
+    :permissions="permissions"
     :is-operator="demo ? true : identity.identityEnabled.value ? identity.isOperator.value : undefined"
     :local-worker-enabled="status?.isLocalWorkerEnabled"
     :navigation="navigation"

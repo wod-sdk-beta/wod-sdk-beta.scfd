@@ -52,7 +52,7 @@ function onClick(event: MouseEvent): void {
             <path d="m9 18 6-6-6-6" />
           </svg>
         </li>
-        <li v-if="index < phoneCrumbs.length - 1" class="max-w-[40%] shrink-0 text-muted-foreground">
+        <li v-if="index < phoneCrumbs.length - 1" class="max-w-1/2 shrink-0 text-muted-foreground">
           <a v-if="item.href" :href="item.href" class="block min-w-0 truncate hover:text-foreground">
             <TrailLabel :item="item" />
           </a>

@@ -108,6 +108,7 @@ public static class ScfdTestMigrations
         "100-refusal-times",
         "101-ai-queue-reads",
         "102-robots-per-origin",
+        "103-scope-first-seen",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>

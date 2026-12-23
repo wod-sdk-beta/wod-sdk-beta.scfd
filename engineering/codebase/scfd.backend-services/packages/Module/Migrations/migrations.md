@@ -442,6 +442,15 @@ rows intact and avoid a general checksum repair.
   port) answered, by origin, or the redirect its read stopped at (`sources/Collection/README.md` § Fetching). It drops the
   four `robots_*` columns, which held one answer for the whole host, and copies nothing: each origin's file is read again
   before its next page. Rollback brings the four back empty.
+- `103-scope-first-seen` adds `scfd.discovery_scopes.first_seen_at`, when a section first found a discovery: a listing one
+  section found in March is new to the section that finds it today. A stored row takes the discovery's own first sighting,
+  the only one known, and a later sighting never changes it.
+  - `scfd.ix_discovery_scopes_first_seen` (`pipeline_id`, `first_seen_at DESC`, `discovery_id DESC`) is the order a page of a
+    section's discoveries reads. Measured on 120,000 rows of two sections: a page of 50 read 5,645 buffers in 52 ms before and
+    164 buffers in 0.2 ms with it, the first page and one in the middle alike.
+  - It drops 008's `ix_discovery_scopes_recent`, which no query read: none orders a section by its last sighting.
+  - Filling 120,000 rows took 3.7 s and the build 0.5 s; both indexes are built and dropped concurrently.
+  - Rollback drops the column with its index and builds 008's index again.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

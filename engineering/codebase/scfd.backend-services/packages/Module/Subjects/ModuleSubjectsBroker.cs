@@ -60,7 +60,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
             Years = [.. years.Select(year => new SubjectTimelineYearModel
             {
                 Year = year.Year, Posts = year.Posts,
-                Occurrences = [.. occurrences.Where(occurrence => occurrence.Starts.Year == year.Year).OrderBy(occurrence => occurrence.Starts)
+                Occurrences = [.. occurrences.Where(occurrence => SubjectQueryRules.IsInYear(occurrence, year.Year)).OrderBy(occurrence => occurrence.Starts)
                     .ThenBy(occurrence => occurrence.Id)],
             })],
         });

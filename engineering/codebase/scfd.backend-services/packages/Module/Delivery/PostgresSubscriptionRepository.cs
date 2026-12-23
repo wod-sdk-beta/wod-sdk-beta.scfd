@@ -74,6 +74,17 @@ internal static class PostgresSubscriptionRepository
         await connection.ScalarAsync(transaction, "SELECT 1 FROM scfd.subscriptions WHERE tenant_id=@tenant AND name=@name AND status<>'archived'",
             ct, ("tenant", tenantId), ("name", name)) is not null;
 
+    /// <summary>Reads whether the tenant has an unarchived channel subscription that would deliver the same.</summary>
+    internal static async Task<bool> IsChannelTakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        SubscriptionDeclaration declaration, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT 1 FROM scfd.subscriptions
+            WHERE tenant_id=@tenant AND pipeline_id=@pipeline AND status<>'archived' AND context=CAST(@context AS jsonb)
+              AND schema IS NOT DISTINCT FROM CAST(@schema AS text) AND filter_key IS NOT DISTINCT FROM CAST(@filter AS text)
+            LIMIT 1
+            """, ct, ("tenant", declaration.TenantId), ("pipeline", declaration.PipelineId), ("context", StoreJson.Write(declaration.Context)),
+            ("schema", declaration.Schema), ("filter", declaration.FilterKey)) is not null;
+
     /// <summary>Inserts a channel subscription over a pipeline.</summary>
     internal static async Task InsertChannelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id,
         SubscriptionDeclaration declaration, DateTimeOffset now, CancellationToken ct) =>

@@ -41,6 +41,7 @@ import {
   MediaType,
   PostType,
   RunStatus,
+  DiscoveryStatus,
   ContentSourceReadinessType,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import {
@@ -49,6 +50,8 @@ import {
   ContentSourceScopeSchemaId,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import { DemoPostTitle, demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
+import { demoDiscoveries, demoDiscoveriesPage } from './DemoDiscoveries';
+import { pageTokenOf, readPageToken } from './DemoPageToken';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
 import { DemoProcessors, scheduleProblem, secondsOf, type DemoScheduleDeclaration } from './DemoScheduleRules';
 
@@ -75,21 +78,6 @@ const DefaultContentSourcePostsLimit = 200;
 
 /** The demo events read when the url names no limit (events). @internal */
 const DefaultEventsLimit = 50;
-
-/** Every plus sign. @internal */
-const PlusSigns = /\+/g;
-
-/** Every slash. @internal */
-const Slashes = /\//g;
-
-/** The padding at the end of a base64 text. @internal */
-const TrailingPadding = /=+$/;
-
-/** Every dash. @internal */
-const Dashes = /-/g;
-
-/** Every underscore. @internal */
-const Underscores = /_/g;
 
 /** Every run of characters that are not word characters. @internal */
 const NonWordRuns = /\W+/g;
@@ -1041,10 +1029,18 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
-  /** Found links waiting for a details capture, per section: queued and failed apart. */
-  const backlog = new Map([[concerts.id, { pending: 10, failed: 2 }]]);
-  /** The Post FollowUp Capture stage's `pending` and `failed` for a section; none waiting when it has no backlog. */
-  const backlogOf = (pipelineId: string) => backlog.get(pipelineId) ?? { pending: 0, failed: 0 };
+  /** The posts each section's previews found, the newest first; the other sections found none. */
+  const discoveries = new Map([
+    [concerts.id, demoDiscoveries(concerts.scope.url!, (position) => fixed(5000 - position), ago)],
+  ]);
+  /** The Post FollowUp Capture stage's `pending` and `failed` for a section: its links still without details. */
+  const backlogOf = (pipelineId: string) => {
+    const found = discoveries.get(pipelineId) ?? [];
+    return {
+      pending: found.filter((row) => row.status === DiscoveryStatus.Pending).length,
+      failed: found.filter((row) => row.status === DiscoveryStatus.Failed).length,
+    };
+  };
 
   /** Mirrors `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than its page or item limit. */
   const needsAttention = (row: DemoRun) =>
@@ -1055,34 +1051,13 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       row.completionReasonType !== RunReasonType.ItemLimit);
   /** A run as the API sends it, with the attention the server computes. */
   const served = (row: DemoRun): RunModel => ({ ...row, isAttentionNeeded: needsAttention(row) });
-  /** Writes the opaque token after a run: base64url of its queue time and id, as the service's keyset tokens are. */
-  const runToken = (row: DemoRun) =>
-    btoa(JSON.stringify([row.queuedAtUtc, row.id]))
-      .replace(PlusSigns, '-')
-      .replace(Slashes, '_')
-      .replace(TrailingPadding, '');
-  /** Reads a token back to the queue time and id it continues after; `undefined` for one no page answered with. */
-  const readRunToken = (token: string): readonly [string, string] | undefined => {
-    try {
-      const keys: unknown = JSON.parse(atob(token.replace(Dashes, '+').replace(Underscores, '/')));
-      return Array.isArray(keys) &&
-        keys.length === 2 &&
-        typeof keys[0] === 'string' &&
-        !Number.isNaN(Date.parse(keys[0])) &&
-        typeof keys[1] === 'string'
-        ? [keys[0], keys[1]]
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  };
   /** Pages a source's synthetic runs as `GET api/content-sources/{id}/runs` does. */
   const contentSourceRuns = (contentSourceId: string, params: URLSearchParams): Response => {
     if (!sources.some((source) => source.id === contentSourceId))
       return Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
     const token = params.get('pageToken');
-    const after = token ? readRunToken(token) : undefined;
-    if (token && !after)
+    const [queuedBefore = '', afterId = ''] = (token && readPageToken(token, 2)) || [];
+    if (token && Number.isNaN(Date.parse(queuedBefore)))
       return Response.json(
         { title: 'The page token is not valid; start again from the first page.', messageKey: 'PageTokenInvalid' },
         { status: 400 },
@@ -1121,15 +1096,17 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         (attention === null || row.isAttentionNeeded === (attention === 'true')) &&
         inRange(row),
     );
-    const rest = after
-      ? matching.filter((row) => row.queuedAtUtc < after[0] || (row.queuedAtUtc === after[0] && row.id < after[1]))
+    const rest = token
+      ? matching.filter(
+          (row) => row.queuedAtUtc < queuedBefore || (row.queuedAtUtc === queuedBefore && row.id < afterId),
+        )
       : matching;
     const items = rest.slice(0, size);
     const last = items[items.length - 1];
     return reply({
       items,
       pageSize: size,
-      ...(rest.length > size && last ? { nextPageToken: runToken(last) } : {}),
+      ...(rest.length > size && last ? { nextPageToken: pageTokenOf([last.queuedAtUtc, last.id]) } : {}),
       totalCount: matching.length,
       counts: {
         all: history.length,
@@ -1756,7 +1733,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       }
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Discoveries)
         return pipelines.some((pipeline) => pipeline.id === itemId)
-          ? reply({ data: [], next: '', hasMore: false })
+          ? demoDiscoveriesPage(itemId, discoveries.get(itemId) ?? [], url.searchParams)
           : missing();
       if (resource === DemoResource.Pipelines) return reply(pipelines);
       if (resource === DemoResource.Posts && itemId && path[3] === DemoSegment.Revisions)

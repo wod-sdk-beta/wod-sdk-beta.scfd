@@ -3,8 +3,13 @@ import { computed, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import { type SubscriptionModel, SubscriptionMode, SubscriptionStatus, SubscriptionType } from '../../contracts';
+import {
+  type SubscriptionModel,
+  SubscriptionMode,
+  SubscriptionStatus,
+  SubscriptionType,
+  ScfdScopeConstants,
+} from '../../contracts';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { combinedState, isReadKnown } from './ConsoleRead';
@@ -20,7 +25,7 @@ import { PlaceKind } from './PlaceKind';
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
 const { tenants, tenantState, subscriptions, subscriptionState, pipelines, pipelineState } = session;
-const { pending, can, registerTenant, subscribe } = session;
+const { pending, can, arePermissionsKnown, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
 const name = ref('');
 const tenantId = ref('');
@@ -158,7 +163,7 @@ function create() {
           v-bind="{ 'data-subscribers-failed': '' }"
         />
         <form
-          v-if="!props.section && can(ScfdScopeConstants.tenantsManage)"
+          v-if="!props.section && arePermissionsKnown && can(ScfdScopeConstants.tenantsManage)"
           class="mt-5 flex flex-wrap items-end gap-3 border-t border-border pt-5"
           aria-label="Register a subscriber"
           @submit.prevent="register"

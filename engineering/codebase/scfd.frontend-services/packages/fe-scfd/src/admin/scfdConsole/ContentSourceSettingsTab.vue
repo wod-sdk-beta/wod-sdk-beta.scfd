@@ -21,8 +21,8 @@ import {
   ContentSourceStatus,
   ScheduleModeType,
   WorkType,
+  ScfdScopeConstants,
 } from '../../contracts';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';

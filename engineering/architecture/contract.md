@@ -264,7 +264,8 @@ the step contract. Every type references the BCL and the kernel only.
   `SetStateAsync`. Routes: `api/subscriptions`, `api/subscriptions/{id}/events`, `api/subscriptions/{id}/selector`,
   `api/subscriptions/{id}/state`.
 - `POST api/subscriptions` subscribes a tenant to a pipeline of an accessible container, or with a selector to Layer 1
-  tags and sources over one.
+  tags and sources over one. A channel subscription equal to one the tenant holds and has not archived -- the same
+  pipeline, schema, filter and context -- answers `Conflict`.
 - `ISubscriptionPreviewBroker`: `PreviewAsync`. Route: `api/subscriptions/preview`.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
@@ -606,6 +607,9 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, a window over 366 days, type, domain |
 | `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `updates`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
 
+- An occurrence is in every year it has a day in, so one from 28 December to 5 January counts in both years. The search's
+  `year`, the `years` of a subject and its timeline, and the `year` of `ListPostsAsync` all follow it, and a post goes with
+  its occurrence.
 - A post's `year` is its occurrence's start year, else its posted year, else its first-seen year; only surviving posts
   count. `SubjectQueryRules` holds the request rules every form applies; `SubjectErrors` the subject errors.
 - The change feed is `scfd.subject_events`, appended in the changing transaction: `subject.created`, `subject.updated`,
@@ -746,7 +750,7 @@ the standard `data` envelope.
 |---|---|---|
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
 | `PUT /api/pipelines/{id}/stages` | operator holding `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
-| `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `status` (`pending`, `captured`, `failed`, `gone`), `cursor` and `limit` (default 50, maximum 200). Returns `{data, next, hasMore}` of `PipelineDiscoveryModel`, the newest found first. The opaque cursor is the last row's first sighting and id, so a run that sees rows again or finds more neither repeats nor skips one: pass `next` back while `hasMore`. A malformed cursor answers 400 |
+| `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `status` (`pending`, `captured`, `failed`, `gone`), `cursor` and `limit` (default 50, maximum 200). Returns `{data, next, hasMore}` of `PipelineDiscoveryModel`, the newest found first. The opaque cursor is the last row's first sighting by this section and its id, so a run that sees rows again or finds more neither repeats nor skips one: pass `next` back while `hasMore`. A malformed cursor, or one of another section, answers 400 |
 | `GET /api/content-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `ContentSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
 | `POST /api/content-sources/{id}/posts/query` | `posts:read` | `ContentSourcePostQuery` `{search, filters: {key: [values]}, sort, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `ContentSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |

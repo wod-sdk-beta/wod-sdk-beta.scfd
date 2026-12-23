@@ -286,6 +286,34 @@ test('bottom bar: no label is cut at a phone size', async ({ browser }) => {
   expect(failures, failures.join('\n')).toEqual([]);
 });
 
+/** The phone's top bar on a post page: the crumb back to its source shows in full, and only the title trims. */
+test('phone trail: the source crumb is not cut at a phone size', async ({ browser }) => {
+  const page = await openRun(browser, 'touch', SizeGroups.phone[0]!);
+  await load(page, Routes.posts, SizeGroups.phone[0]!);
+  const post = await page.locator(`a[href^="${Routes.posts}/"]`).first().getAttribute('href');
+  const failures: string[] = [];
+  let shown = 0;
+  for (const size of SizeGroups.phone) {
+    await load(page, post!, size);
+    await settle(page, false);
+    const crumbs = await page
+      .locator('nav[aria-label="Breadcrumb"].not-phone\\:hidden a:visible')
+      .evaluateAll((links) =>
+        links.map((link) => {
+          // The label trims inside its own span, so the widest overflow within the link counts.
+          const cut = [link, ...link.querySelectorAll('span')].find((part) => part.scrollWidth > part.clientWidth);
+          return { label: link.textContent?.trim(), words: cut?.scrollWidth ?? 0, box: cut?.clientWidth ?? 0 };
+        }),
+      );
+    shown += crumbs.length;
+    for (const { label, words, box } of crumbs)
+      if (words > box) failures.push(`${label} @${size.join('x')}: ${words}px of words in ${box}px`);
+  }
+  await page.context().close();
+  expect(shown).toBeGreaterThan(0);
+  expect(failures, failures.join('\n')).toEqual([]);
+});
+
 /** The phone the drawer step opens at: under 768px wide, where the bottom bar's More tab holds the full sidebar. */
 const DrawerSize: Size = [375, 667];
 

@@ -22,12 +22,21 @@ internal static class PostgresSubjectReadRepository
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
     private const string LivePost = "JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
 
+    /// <summary>The first year of an occurrence <c>o</c>.</summary>
+    private const string FirstYear = "CAST(extract(year FROM o.starts) AS integer)";
+
+    /// <summary>The last year of an occurrence <c>o</c>; one without an end date ends in the year it starts.</summary>
+    private const string LastYear = "CAST(extract(year FROM COALESCE(o.ends,o.starts)) AS integer)";
+
     /// <summary>The year a relation is about: occurrence start, else posted year, else first-seen year.</summary>
-    private const string PostYear = """
-        COALESCE(CAST(extract(year FROM o.starts) AS integer),
+    private const string PostYear = $$"""
+        COALESCE({{FirstYear}},
             CASE WHEN p.base->'postedAt'->>'value' ~ '^[0-9]{4}' THEN CAST(left(p.base->'postedAt'->>'value',4) AS integer) END,
             CAST(extract(year FROM p.first_seen_at AT TIME ZONE 'UTC') AS integer))
         """;
+
+    /// <summary>The last year a relation is about: its occurrence's, else <see cref="PostYear"/>.</summary>
+    private const string PostLastYear = $"COALESCE({LastYear},{PostYear})";
 
     /// <summary>The domain filter over a primary-domain column: equal, or under it.</summary>
     private const string DomainFilter =
@@ -63,9 +72,10 @@ internal static class PostgresSubjectReadRepository
                 WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
                   AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
                   AND (CAST(@year AS integer) IS NULL
-                    OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND CAST(extract(year FROM o.starts) AS integer)=@year)
+                    OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id
+                        AND o.starts<make_date(@year+1,1,1) AND COALESCE(o.ends,o.starts)>=make_date(@year,1,1))
                     OR EXISTS (SELECT 1 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
-                        WHERE r.subject_id=e.id AND {PostYear}=@year))) h
+                        WHERE r.subject_id=e.id AND @year BETWEEN {PostYear} AND {PostLastYear}))) h
             WHERE h.score IS NULL OR h.score>=0.35
             ORDER BY h.score DESC NULLS LAST,h.last_seen_at DESC,h.id LIMIT @limit
             """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("limit", limit));
@@ -79,6 +89,7 @@ internal static class PostgresSubjectReadRepository
     }
 
     /// <summary>Reads the years each subject has an occurrence or a surviving post in, earliest first.</summary>
+    /// <remarks>An occurrence that runs into a later year counts in each of its years, and so do its posts.</remarks>
     internal static async Task<Dictionary<Guid, List<SubjectYearSummaryModel>>> YearsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids,
         CancellationToken ct)
     {
@@ -89,12 +100,14 @@ internal static class PostgresSubjectReadRepository
 
         await using var command = connection.Command(null, $"""
             SELECT subject_id,year,CAST(sum(occurrences) AS bigint),bool_or(predicted),CAST(sum(posts) AS bigint) FROM (
-                SELECT o.subject_id,CAST(extract(year FROM o.starts) AS integer) AS year,count(*) FILTER (WHERE NOT o.is_predicted) AS occurrences,
+                SELECT o.subject_id,held.year,count(*) FILTER (WHERE NOT o.is_predicted) AS occurrences,
                     bool_or(o.is_predicted) AS predicted,CAST(0 AS bigint) AS posts
-                FROM scfd.subject_occurrences o WHERE o.subject_id=ANY(@ids) GROUP BY 1,2
+                FROM scfd.subject_occurrences o CROSS JOIN LATERAL generate_series({FirstYear},{LastYear}) held(year)
+                WHERE o.subject_id=ANY(@ids) GROUP BY 1,2
                 UNION ALL
-                SELECT r.subject_id,{PostYear},CAST(0 AS bigint),false,count(*)
+                SELECT r.subject_id,held.year,CAST(0 AS bigint),false,count(*)
                 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
+                CROSS JOIN LATERAL generate_series({PostYear},{PostLastYear}) held(year)
                 WHERE r.subject_id=ANY(@ids) GROUP BY 1,2) y
             GROUP BY 1,2 ORDER BY 1,2
             """, ("ids", ids.ToArray()));
@@ -144,7 +157,7 @@ internal static class PostgresSubjectReadRepository
                 SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,{PostYear} AS year,p.base->>'title' AS title,l.url,l.content_source_id,
                     s.name AS source,p.base->'postedAt'->>'value' AS posted,p.first_seen_at,r.created_at,
                     COALESCE(NULLIF(p.base->'postedAt'->>'value',''),to_char(p.first_seen_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS'))
-                        COLLATE "C" AS sort_key
+                        COLLATE "C" AS sort_key,{PostLastYear} AS last_year
                 FROM scfd.subject_relations r {LivePost}
                 LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
                 LEFT JOIN LATERAL (SELECT l.content_source_id,l.url FROM scfd.post_links l WHERE l.post_id=p.id
@@ -152,7 +165,7 @@ internal static class PostgresSubjectReadRepository
                         l.first_seen_at,l.id LIMIT 1) l ON true
                 LEFT JOIN scfd.content_sources s ON s.id=l.content_source_id
                 WHERE r.subject_id=@subject AND (CAST(@role AS text) IS NULL OR r.role_type=@role)) x
-            WHERE (CAST(@year AS integer) IS NULL OR x.year=@year)
+            WHERE (CAST(@year AS integer) IS NULL OR @year BETWEEN x.year AND x.last_year)
               AND (CAST(@key AS text) IS NULL OR (x.sort_key,x.post_id) < (CAST(@key AS text) COLLATE "C",@post))
             ORDER BY x.sort_key DESC,x.post_id DESC LIMIT @limit
             """, ("subject", subjectId), ("role", role), ("year", year), ("key", afterKey), ("post", afterPost), ("limit", limit));

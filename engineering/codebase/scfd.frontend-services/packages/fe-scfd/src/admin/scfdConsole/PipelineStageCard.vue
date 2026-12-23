@@ -2,8 +2,7 @@
 import { computed, shallowRef, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
-import { type RunModel, PipelineStageKind } from '../../contracts';
+import { type RunModel, PipelineStageKind, ScfdScopeConstants } from '../../contracts';
 
 import type { ScheduleModel } from '../../contracts/PipelineModel';
 
@@ -204,7 +203,7 @@ async function run() {
       emit('updated', result.value);
     } else if (result) {
       message.value = failureText(result.failure) || 'The stage could not be queued.';
-      // The run may be queued: the stages are read again before Run is offered.
+      // The run may be queued: Run stays off until the stages are read again.
       if (result.failure === UnansweredWrite) emit('updated');
     }
   } finally {

@@ -3057,6 +3057,42 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(100));
     }
 
+    [Fact]
+    public async Task ScopeFirstSeen_ShouldTakeTheDiscoverysFirstSighting_AndRollBackToTheIndexOf008()
+    {
+        const string indexes = "SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes WHERE schemaname = 'scfd' AND tablename = 'discovery_scopes'";
+        const string times = "SELECT string_agg((s.first_seen_at AT TIME ZONE 'UTC')::date::text, ',' ORDER BY s.first_seen_at) FROM scfd.discovery_scopes s";
+        const string column = "table_name = 'scfd.discovery_scopes' AND column_name = 'first_seen_at'";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 102, CancellationToken.None)).Should().Equal(Migrations.Skip(102).Reverse());
+        (await ColumnCountAsync(column)).Should().Be(0);
+        (await ScalarAsync<string>(indexes)).Should().Be("discovery_scopes_pkey,ix_discovery_scopes_recent");
+        await ExecuteAsync("""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.discoveries(id,content_source_id,external_key,url,first_seen_at,last_seen_at,next_detail_at,detail_state)
+            VALUES('00000000-0000-7000-8000-0000000103a1',gen_random_uuid(),'a','https://example.uz/a','2026-03-01T10:00:00Z',now(),now(),'pending'),
+                  ('00000000-0000-7000-8000-0000000103a2',gen_random_uuid(),'b','https://example.uz/b','2026-04-01T10:00:00Z',now(),now(),'gone');
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,last_seen_at)
+            SELECT gen_random_uuid(),id,'https://example.uz/',now() FROM scfd.discoveries
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(102));
+
+        (await ScalarAsync<string>(times)).Should().Be("2026-03-01,2026-04-01");
+        (await ColumnCountAsync(column + " AND is_nullable = 'NO'")).Should().Be(1);
+        (await ScalarAsync<string>(indexes)).Should().Be("discovery_scopes_pkey,ix_discovery_scopes_first_seen");
+        await ExecuteAsync("UPDATE scfd.discovery_scopes SET first_seen_at = '2026-05-01T10:00:00Z' WHERE discovery_id = '00000000-0000-7000-8000-0000000103a1'");
+        foreach (string statement in MigrationSql("103-scope-first-seen", "Apply").Split(";\n", StringSplitOptions.RemoveEmptyEntries))
+            await ExecuteAsync(statement);
+        (await ScalarAsync<string>(times)).Should().Be("2026-04-01,2026-05-01", "a rerun keeps a section's own time");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 102, CancellationToken.None));
+        await ExecuteAsync(MigrationSql("103-scope-first-seen", "Rollback"));
+        (await ScalarAsync<string>(indexes)).Should().Be("discovery_scopes_pkey,ix_discovery_scopes_recent");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.discovery_scopes")).Should().Be(2, "the rollback keeps the rows");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(102));
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

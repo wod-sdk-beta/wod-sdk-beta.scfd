@@ -49,6 +49,9 @@ internal sealed partial class ModuleDeliveryBroker(
         if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, declaration.PipelineId.Value, cancellationToken)
             is not { } section)
             return Missing<SubscriptionModel>("Pipeline not found.");
+        // The posts lock is held, so of two equal requests sent at once the second finds the first one's row.
+        if (await PostgresSubscriptionRepository.IsChannelTakenAsync(connection, transaction, declaration, cancellationToken))
+            return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
 
         var now = time.GetUtcNow();
         now = now.AddTicks(-(now.Ticks % 10));

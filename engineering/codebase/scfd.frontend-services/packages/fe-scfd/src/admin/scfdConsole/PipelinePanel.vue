@@ -10,9 +10,9 @@ import {
   PipelineStatus,
   PlatformInstanceType,
   WorkType,
+  ScfdScopeConstants,
 } from '../../contracts';
 
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';

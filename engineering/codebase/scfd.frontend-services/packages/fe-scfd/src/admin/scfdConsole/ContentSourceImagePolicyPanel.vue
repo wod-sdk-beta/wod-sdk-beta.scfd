@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
+import { ScfdScopeConstants } from '../../contracts';
 import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
 import { isUnansweredWrite, timed, UnansweredWrite, writeDeadline } from './ConsoleRead';
 import { failureText } from './FailureText';
@@ -79,18 +79,19 @@ async function save() {
   const deadline = writeDeadline();
   const result = await api.saveContentSourceImagePolicy(selection.value, AbortSignal.any([signal, deadline]));
   if (signal.aborted) return;
-  saving.value = false;
   if (result.ok) {
     apply(result.value);
     status.value = 'Saved for newly collected posts.';
+    saving.value = false;
     return;
   }
   const unanswered = isUnansweredWrite(result.failure, deadline);
   failure.value = failureText(unanswered ? UnansweredWrite : result.failure) || 'The media policy could not be saved.';
-  if (!unanswered) return;
-  // The save may have landed: the stored sizes are read again, and the choice on screen stays.
-  const stored = await api.getContentSourceImagePolicy(timed(signal));
-  if (!signal.aborted && stored.ok) policy.value = stored.value;
+  // The save may have landed: the stored sizes are read again before the next save, and the choice on screen stays.
+  const stored = unanswered ? await api.getContentSourceImagePolicy(timed(signal)) : undefined;
+  if (signal.aborted) return;
+  if (stored?.ok) policy.value = stored.value;
+  saving.value = false;
 }
 </script>
 

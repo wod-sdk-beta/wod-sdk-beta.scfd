@@ -12,6 +12,7 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  window.history.replaceState(null, '', '/');
 });
 
 /** Renders a link with the place it names and the classes it was given. */
@@ -110,6 +111,16 @@ describe('subjects list count', () => {
     await flushPromises();
     expect(offered()).toEqual(['', ...recent]);
     expect(wrapper.text()).toContain('No subject matches.');
+  });
+
+  it.each([
+    ['takes a year the search knows', '2019', { year: 2019, limit: 100 }],
+    ['leaves out one past its last', '99999', { limit: 100 }],
+    ['leaves out words', 'soon', { limit: 100 }],
+  ] as const)('reads the year from the address and %s', async (_rule, asked, query) => {
+    window.history.replaceState(null, '', `/?year=${asked}`);
+    await show([subjectOf('a', thisYear)]);
+    expect(session.searchSubjects).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
   });
 
   it('shows no count when nothing was found', async () => {

@@ -49,3 +49,18 @@ it('opens the demo console without a key or backend and resets its state', async
     wrapper.unmount();
   }
 });
+
+it('names everything the demo operator may do on the Access page', async () => {
+  vi.stubEnv('MODE', 'demo');
+  const router = createWebRouter(RouterHistoryMode.Memory);
+  await router.push('/access');
+  await router.isReady();
+  const wrapper = mount(AppRoot, { global: { plugins: [router] }, attachTo: document.body });
+  try {
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="This session"]').exists()).toBe(true));
+    expect(wrapper.find('[aria-label="Allowed"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Not allowed"]').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});

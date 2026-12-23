@@ -62,6 +62,12 @@ public static partial class SubjectQueryRules
     public static bool IsAtOrUnder(string? node, string? key) =>
         key is null || node is not null && (node == key || node.Length > key.Length && node.StartsWith(key, StringComparison.Ordinal) && node[key.Length] == '/');
 
+    /// <summary>Whether any day of an occurrence falls in a year.</summary>
+    /// <param name="occurrence">The occurrence; without a stated last day it ends in the year it starts.</param>
+    /// <param name="year">The year.</param>
+    public static bool IsInYear(OccurrenceModel occurrence, int year) =>
+        occurrence.Starts.Year <= year && year <= (occurrence.Ends ?? occurrence.Starts).Year;
+
     /// <summary>Checks a search; null when it is valid.</summary>
     /// <param name="query">The trimmed text, or null.</param>
     /// <param name="year">The year, or null.</param>

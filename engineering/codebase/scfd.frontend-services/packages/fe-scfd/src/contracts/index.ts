@@ -38,6 +38,7 @@ export { RegistrationRouteConstants } from './RegistrationRouteConstants';
 export { ApiKeyConstants, ScfdScopeConstants, type ScfdScope } from './ScfdScopeConstants';
 export {
   DiscoveryWalkType,
+  OperationResultStatus,
   PipelineStageKind,
   type PipelineStageOptions,
   type PipelineStageModel,

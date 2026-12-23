@@ -86,6 +86,31 @@ describe('discoveries', () => {
     expect(asked()).toEqual(['p1', undefined, 50, 'failed']);
   });
 
+  it('starts another section on its first page, never with the cursor of the section before', async () => {
+    const discoveries = vi.fn((...[, cursor]: [string, string | undefined, number, string?, AbortSignal?]) =>
+      Promise.resolve({ ok: true, value: { data: [discoveryOf(cursor ?? 'first')], next: 'c1', hasMore: true } }),
+    );
+    session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
+    const wrapper = mount(PipelineDiscoveries, {
+      props: { contentSourceId: 'olx', pipelineId: 'p1' },
+      global: { stubs: { ConsoleLink: LinkStub } },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const button = (name: string) => wrapper.findAll('button').find((item) => item.text() === name)!;
+    await button('Next').trigger('click');
+    await flushPromises();
+
+    await wrapper.setProps({ pipelineId: 'p2' });
+    await flushPromises();
+    expect(discoveries.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['p1', undefined],
+      ['p1', 'c1'],
+      ['p2', undefined],
+    ]);
+    expect(button('Previous').attributes('disabled')).toBeDefined();
+  });
+
   it('is one content card holding an SDK table that stacks below md', async () => {
     const { wrapper } = await show([discoveryOf('d1')]);
     const card = wrapper.getComponent(Card);

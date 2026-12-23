@@ -104,6 +104,40 @@ public abstract class SubjectsBrokerConformance
         Error(await Subjects.SearchAsync(null, SubjectQueryRules.MaxYear + 1)).Type.Should().Be(AppErrorType.Validation);
     }
 
+    /// <summary>An occurrence that runs over New Year belongs to both years in every read, and so do its posts.</summary>
+    [Fact]
+    public async Task Years_ShouldHoldAnOccurrenceInEveryYearItHasADayIn()
+    {
+        var source = await ContentSourceAsync($"new-year-{Guid.NewGuid():N}.example");
+        var opens = await PostAsync(source, "new-year-fair", "New Year fair opens", "2017-12-20");
+        var occurrence = Guid.NewGuid();
+        var fair = new SubjectSeed
+        {
+            Name = $"New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow(),
+            Occurrences = [Occurrence(occurrence, new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
+            Relations = [Relation(opens, occurrence, SubjectRoleType.Announcement, Clock.GetUtcNow())],
+        };
+        await SeedAsync(fair);
+
+        foreach (int year in new[] { 2017, 2018 })
+        {
+            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().Contain(fair.Id, "it has a day in {0}", year);
+            Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
+        }
+
+        foreach (int year in new[] { 2016, 2019 })
+        {
+            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().NotContain(fair.Id, "it has no day in {0}", year);
+            Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Should().BeEmpty();
+        }
+
+        var summary = Value(await Subjects.SearchAsync(null, 2018)).Single(found => found.Id == fair.Id);
+        summary.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal((2017, 1L, false, 1L), (2018, 1L, false, 1L));
+        (summary.Occurrences, summary.Posts).Should().Be((1L, 1L), "the totals count it once");
+        var timeline = Value(await Subjects.GetAsync(fair.Id));
+        timeline.Years.Select(year => (year.Year, year.Posts, year.Occurrences.Single().Id)).Should().Equal((2017, 1L, occurrence), (2018, 1L, occurrence));
+    }
+
     /// <summary>A subject reads with its occurrences by year: dates, status, place and the predicted run.</summary>
     [Fact]
     public async Task Get_ShouldGroupOccurrencesByYear_AndMarkThePredictedRun()

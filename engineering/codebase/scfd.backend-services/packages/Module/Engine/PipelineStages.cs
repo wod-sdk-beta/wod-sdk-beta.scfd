@@ -271,13 +271,13 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Lists one page of catalog discoveries in an authorized section, the newest found first.</summary>
-    /// <remarks>A page starts after a discovery's first sighting and id, which no later run changes.</remarks>
+    /// <remarks>A page starts after the section's first sighting of a discovery, which no later run changes.</remarks>
     /// <param name="pipelineId">The section's pipeline.</param>
     /// <param name="state">The detail status to keep, or null for every one.</param>
     /// <param name="cursor">The previous page's <c>next</c>, or null for the first page.</param>
     /// <param name="limit">The page size.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>The page, or a validation failure for a cursor this list did not issue.</returns>
+    /// <returns>The page, or a validation failure for a malformed cursor or one of another section's list.</returns>
     public async Task<Result<CursorPage<PipelineDiscoveryModel>>> DiscoveriesAsync(Guid pipelineId, string? state, string? cursor,
         int limit, CancellationToken ct)
     {
@@ -285,10 +285,10 @@ public sealed class PipelineStages(
         Guid? afterId = null;
         if (!string.IsNullOrEmpty(cursor))
         {
-            if (!PageTokenMapper.TryDecode(cursor, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
-                || keys[0] is not DateTimeOffset firstSeen || keys[1] is not Guid id)
-                return Result<CursorPage<PipelineDiscoveryModel>>.Fail(
-                    AppErrorFactory.Validation("The cursor is malformed: pass the previous page's next value."));
+            if (!PageTokenMapper.TryDecode(cursor, [typeof(Guid), typeof(DateTimeOffset), typeof(Guid)], out var keys)
+                || keys[0] is not Guid owner || owner != pipelineId || keys[1] is not DateTimeOffset firstSeen || keys[2] is not Guid id)
+                return Result<CursorPage<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation(
+                    "The cursor is malformed or belongs to another section's list: pass the previous page's next value."));
 
             (seenBefore, afterId) = (firstSeen.ToUniversalTime(), id);
         }
@@ -296,12 +296,12 @@ public sealed class PipelineStages(
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
             SELECT d.id,d.external_key,d.url,d.title,d.published_at,s.last_seen_at,s.catalog_url,d.detail_state,
-                d.next_detail_at,l.post_id,d.native_fields,d.first_seen_at
+                d.next_detail_at,l.post_id,d.native_fields,s.first_seen_at
             FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
             LEFT JOIN scfd.post_links l ON l.id=d.link_id
             WHERE s.pipeline_id=@pipeline AND (@state::text IS NULL OR d.detail_state=@state)
-                AND (@seen::timestamptz IS NULL OR (d.first_seen_at,d.id)<(@seen::timestamptz,@after::uuid))
-            ORDER BY d.first_seen_at DESC,d.id DESC LIMIT @limit
+                AND (@seen::timestamptz IS NULL OR (s.first_seen_at,s.discovery_id)<(@seen::timestamptz,@after::uuid))
+            ORDER BY s.first_seen_at DESC,s.discovery_id DESC LIMIT @limit
             """, ("pipeline", pipelineId), ("state", state), ("seen", seenBefore), ("after", afterId), ("limit", limit + 1));
         await using var reader = await command.ExecuteReaderAsync(ct);
         var rows = new List<PipelineDiscoveryModel>();
@@ -321,7 +321,7 @@ public sealed class PipelineStages(
                 SnakeCaseEnum<DiscoveryStatus>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
                 reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
-            next = PageTokenMapper.Encode([reader.GetFieldValue<DateTimeOffset>(11), rows[^1].Id]);
+            next = PageTokenMapper.Encode([pipelineId, reader.GetFieldValue<DateTimeOffset>(11), rows[^1].Id]);
         }
 
         return Result<CursorPage<PipelineDiscoveryModel>>.Ok(

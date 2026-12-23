@@ -8,8 +8,8 @@ import {
   type ContentSourceOverviewModel,
   PipelineStatus,
   ContentSourceStatus,
+  ScfdScopeConstants,
 } from '../../contracts';
-import { ScfdScopeConstants } from '../../contracts/ScfdScopeConstants';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './ConsoleFormat';
