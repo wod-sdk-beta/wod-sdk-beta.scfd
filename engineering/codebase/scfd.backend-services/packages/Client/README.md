@@ -49,7 +49,7 @@ Call `AddScfdClient` first: every other `AddScfd…Client` call takes its settin
   `AddScfdRealEstateClient` with its own URL and credential.
 - `IRegistrationBroker` — tenants, API keys, containers, sources and their groups, pipelines; sent with the key in
   `X-Api-Key`. It maps the service's problems back onto the contract: 400 `Validation`, 401 `Unauthorized`, 403
-  `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable or failing service is `ExternalUnavailable`.
+  `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable, timed-out or failing service is `ExternalUnavailable`.
 - `IRunBroker` — pipeline executions, cancellation, pause controls, container-scoped host health and a source host's
   reading pace.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.

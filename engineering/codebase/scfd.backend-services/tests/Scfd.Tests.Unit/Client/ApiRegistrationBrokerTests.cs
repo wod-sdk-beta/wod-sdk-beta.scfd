@@ -60,7 +60,32 @@ public sealed class ApiRegistrationBrokerTests
         Error(await broker.GetPipelineAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.ExternalUnavailable);
     }
 
-    private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler) where T : HttpMessageHandler
+    [Fact]
+    public async Task GetPipeline_ShouldFailAsUnavailable_WhenTheClientTimesOut()
+    {
+        var (broker, _) = Broker(new HangingHandler(), TimeSpan.FromMilliseconds(50));
+
+        var error = Error(await broker.GetPipelineAsync(Guid.NewGuid()));
+
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+        error.Message.Should().Be("The SCFD service timed out.");
+    }
+
+    [Fact]
+    public async Task GetPipeline_ShouldThrow_WhenTheCallerCancels()
+    {
+        var (broker, _) = Broker(new HangingHandler(), Timeout.InfiniteTimeSpan);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var read = () => broker.GetPipelineAsync(Guid.NewGuid(), cancellation.Token);
+
+        await read.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler) where T : HttpMessageHandler =>
+        Broker(handler, TimeSpan.FromSeconds(30));
+
+    private static (IRegistrationBroker Broker, T Handler) Broker<T>(T handler, TimeSpan timeout) where T : HttpMessageHandler
     {
         var services = new ServiceCollection();
         services.AddScfdClient(options =>
@@ -68,6 +93,7 @@ public sealed class ApiRegistrationBrokerTests
                 options.BaseAddress = new Uri("http://harvest.test");
                 options.ApiKey = Key;
             })
+            .ConfigureHttpClient(http => http.Timeout = timeout)
             .ConfigurePrimaryHttpMessageHandler(() => handler);
         return (services.BuildServiceProvider().GetRequiredService<IRegistrationBroker>(), handler);
     }
@@ -88,6 +114,16 @@ public sealed class ApiRegistrationBrokerTests
             LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
 
             return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    /// <summary>Answers nothing until the request is cancelled.</summary>
+    private sealed class HangingHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("The delay ends only by cancellation.");
         }
     }
 

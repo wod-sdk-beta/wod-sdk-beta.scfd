@@ -8,10 +8,10 @@ using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 
-/// <summary>Maps post and subscription HTTP responses onto the capability result contract.</summary>
+/// <summary>Sends every SCFD client call and maps the answer onto the contract's result.</summary>
 internal static class ScfdDataHttp
 {
-    internal static async Task<Result<T>> SendAsync<T>(HttpClient http, HttpMethod method, string path, object? body, CancellationToken ct, bool unwrapped = false) where T : notnull
+    internal static async Task<Result<T>> SendAsync<T>(HttpClient http, HttpMethod method, string path, object? body, CancellationToken ct) where T : notnull
     {
         try
         {
@@ -21,13 +21,6 @@ internal static class ScfdDataHttp
 
             if (response.IsSuccessStatusCode)
             {
-                if (unwrapped)
-                {
-                    var value = await response.Content.ReadFromJsonAsync<T>(JsonOptionsConstants.Default, ct);
-
-                    return value is null ? Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered without data.")) : Result<T>.Ok(value);
-                }
-
                 var envelope = await response.Content.ReadFromJsonAsync<DataEnvelope<T>>(JsonOptionsConstants.Default, ct);
 
                 return envelope is { Data: { } data } ? Result<T>.Ok(data)
