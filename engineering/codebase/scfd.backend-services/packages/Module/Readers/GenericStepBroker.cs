@@ -100,7 +100,7 @@ public sealed class GenericStepBroker : IStepBroker
                 OutcomeType = response.OutcomeType, ChallengeType = response.ChallengeType, RetryAfter = response.RetryAfter,
                 Message = response.Message, ResourceUsage = resourceUsage,
                 Links = response.OutcomeType == FetchOutcomeType.Gone && document?.StatusCode is 404 or 410
-                    ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode }] : [],
+                    ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode, ObservedAtUtc = document.FetchedAtUtc }] : [],
             };
         // A check proves only the page it asked for: a redirect elsewhere says nothing about the link.
         bool landedElsewhere = document is not null && !IsSamePage(uri, document.FinalUrl);
@@ -111,7 +111,7 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 OutcomeType = FetchOutcomeType.Ok, ResourceUsage = resourceUsage,
-                Links = StepKey == "check" ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 304 }] : [],
+                Links = StepKey == "check" ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 304, ObservedAtUtc = document?.FetchedAtUtc }] : [],
             };
         }
         if (document is null) return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = resourceUsage };
@@ -133,7 +133,7 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 OutcomeType = FetchOutcomeType.Ok, ResourceUsage = resourceUsage,
-                Links = [new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = document.StatusCode }],
+                Links = [new() { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = document.StatusCode, ObservedAtUtc = document.FetchedAtUtc }],
             };
         }
 
@@ -157,7 +157,7 @@ public sealed class GenericStepBroker : IStepBroker
             // A source that marks the item removed answers 200 with a page its reader refuses; that retires the link.
             if (StepKey == "detail" && availability is not null
                 && await availability.ReadAvailabilityAsync(document, externalKey, cancellationToken) is { SignalType: LinkSignalType.StrongNegative } removed)
-                return new() { OutcomeType = FetchOutcomeType.Gone, ResourceUsage = resourceUsage, Links = [removed] };
+                return new() { OutcomeType = FetchOutcomeType.Gone, ResourceUsage = resourceUsage, Links = [removed with { ObservedAtUtc = document.FetchedAtUtc }] };
 
             return new()
             {
@@ -199,13 +199,15 @@ public sealed class GenericStepBroker : IStepBroker
             Links = read.Captures.Select(capture => new LinkObservation
             {
                 ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = document.StatusCode,
+                ObservedAtUtc = capture.CapturedAtUtc,
             }).ToList(),
         };
     }
 
     private static Task<LinkObservation?> InspectLinkAsync(ILinkAvailabilityReader availability, FetchedDocument document,
         string externalKey, IStepContext context, CancellationToken ct)
-        => context.RunOperationAsync("inspect-link", () => availability.ReadAvailabilityAsync(document, externalKey, ct),
+        => context.RunOperationAsync("inspect-link", async () => await availability.ReadAvailabilityAsync(document, externalKey, ct) is { } observation
+                ? observation with { ObservedAtUtc = document.FetchedAtUtc } : null,
             evidence => new(evidence is null ? StepOperationStatus.Failed : StepOperationStatus.Completed,
                 Input: 1, Output: evidence is null ? 0 : 1,
                 Message: evidence is null ? "No availability evidence was found." : null));

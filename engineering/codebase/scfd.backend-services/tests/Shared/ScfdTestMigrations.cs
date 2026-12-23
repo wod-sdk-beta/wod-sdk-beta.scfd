@@ -99,6 +99,7 @@ public static class ScfdTestMigrations
         "091-category-route-transfers",
         "092-host-source-availability",
         "093-post-link-pipelines",
+        "094-link-last-read",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>

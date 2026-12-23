@@ -38,8 +38,24 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   supporting link for each resolved field
 - a first direct 404 marks a link suspect; another independent check confirms gone; 410 confirms immediately;
   a refusal never supplies negative evidence and a source with no check capability abstains
-- a check's `(link_id, run_id)` is unique so a replay cannot count as another check; captures older than a later
-  absence observation cannot revive the post
+- a link ends on its newest read, whatever order workers store their results in. Reads are compared by the time their
+  page was read (`Capture.CapturedAtUtc`, `LinkObservation.ObservedAtUtc`), in the microseconds PostgreSQL keeps, never
+  by the time they were stored
+  - text: a capture older than `link_schedule.last_read_at`, the newest saved read whether it had changed or not, is
+    ignored. A check that only saw the page is no read of its text and does not move that time
+  - state: the newest evidence is the later of `last_seen_at` and `last_checked_at`. An observation that is not newer is
+    written to `scfd.link_check_log` and does not change the link; `last_checked_at` moves only with evidence the link
+    took, and the read model shows the log row of that time
+  - a capture read before the page was found missing cannot revive the link; when its text is the newest one, the post
+    takes the text and keeps its state
+  - evidence of equal time moves no state again: a restoring capture and the sighting of the same read give one state
+    and one revision, and the sighting still counts as a check
+  - an observation without a time is taken as read when it is stored, and always applies
+  - two hosts whose clocks differ by seconds can order two reads within those seconds the wrong way; the next check,
+    eligible six hours after the newest evidence, settles the link
+- a suspect link seen again is `live`; only a gone one is `relisted` and counts in `relist_count`. A relisted link stays
+  so until an observation newer than its newest capture sees it again
+- a check's `(link_id, run_id)` is unique so a replay cannot count as another check
 - merge records the exact moved link identifiers in `scfd.post_merges`; undo restores them and records the pair
   in `scfd.post_keep_apart`, preserving both post identities
 - the resolve writes a `scfd.post_revisions` row in its transaction when it creates a post (`updated_fields = {created}`)
@@ -93,6 +109,16 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - a new link's check capability is `full` when its source declares a check schedule on a pipeline, else `none`
 - duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
   best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart
+- the text search sets `pg_trgm.similarity_threshold` to its own floor for the transaction, so the index drops the texts
+  the floor would drop afterwards; at pg_trgm's default of 0.3 it returns nearly every advertisement of one kind
+  - PostgreSQL costs a text comparison like that of two numbers, so it would rather compare every text than use the
+    trigram index: by a sequential scan, or on a table of a few thousand rows by a walk through the primary key. The
+    lookup turns `enable_seqscan` and `enable_indexscan` off while it runs; the trigram index is read by a bitmap scan
+- when a reference changes, each of its copies is matched by projection hash and against the references already found in
+  that save, and only then by text. One save runs at most 16 text searches (`TextSearchLimit`); a copy past them stands
+  alone until its own reading changes
+- `scfd.post_texts` holds a text per language the post still has: a resolve deletes a text whose link left the post or
+  now reads in another language, so no new post matches a text the post no longer shows
 - `PostgresPostRepository` projects a post's base from the link its extras came from, else its first link;
   `ReadSourceAvailabilityAsync` returns null for a missing source and false when its mode or the catalog turned it off
 - the processing-evidence read (`PostgresPostProcessingReadRepository`) runs in one read-only snapshot, so the post, its

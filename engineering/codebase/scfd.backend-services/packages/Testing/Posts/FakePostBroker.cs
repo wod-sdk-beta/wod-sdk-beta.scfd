@@ -59,6 +59,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (!IsValidRun(runId, contentSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
 
             var now = time.GetUtcNow();
+            capture = capture with { CapturedAtUtc = ToMicroseconds(capture.CapturedAtUtc) };
             var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == capture.ExternalKey);
             var isNew = entry is null;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection)));
@@ -82,26 +83,30 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             }
             var foundBy = RecordFound(entry, runId, pipelines);
 
-            if ((entry.At is { } at && capture.CapturedAtUtc < at)
-                || (entry.Status is LinkStatus.Suspect or LinkStatus.Gone && capture.CapturedAtUtc <= entry.StateSince))
+            var isMissing = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
+            var isOutdated = isMissing && capture.CapturedAtUtc <= entry.EvidenceAt;
+            if (capture.CapturedAtUtc < entry.ReadAt || (isOutdated && capture.CapturedAtUtc == entry.ReadAt))
             {
                 Captured?.Invoke(Read(entry.PostId), null, foundBy, runId, entry.Id);
                 return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = Read(entry.PostId), LinkId = entry.Id, IsUpdated = false });
             }
 
             var changed = entry.Hash != hash;
-            var restored = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
+            var restored = isMissing && !isOutdated;
             Guid? captureId = null;
             if (changed)
             {
                 captureId = Guid.CreateVersion7(now); entry.CaptureId = captureId; entry.At = capture.CapturedAtUtc;
                 entry.Hash = hash; entry.Envelope = envelope; entry.Origin = capture.OriginKey; entry.Url = capture.Url;
             }
-            if (restored) { entry.Status = LinkStatus.Relisted; entry.StateSince = now; }
-            entry.Missing = 0;
+            if (restored) { entry.Status = entry.Status == LinkStatus.Gone ? LinkStatus.Relisted : LinkStatus.Live; entry.StateSince = now; }
+            entry.ReadAt = capture.CapturedAtUtc;
             if (entry.LastSeen is null || entry.LastSeen < capture.CapturedAtUtc) entry.LastSeen = capture.CapturedAtUtc;
-            if (entry.NextCheck is null || entry.NextCheck < capture.CapturedAtUtc.AddHours(6))
-                entry.NextCheck = capture.CapturedAtUtc.AddHours(6);
+            if (!isOutdated)
+            {
+                entry.Missing = 0;
+                if (entry.NextCheck is null || entry.NextCheck < capture.CapturedAtUtc.AddHours(6)) entry.NextCheck = capture.CapturedAtUtc.AddHours(6);
+            }
             DeliveryEventType? written = !changed && !restored && !isNew ? null : isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged;
             if (written is not null) Resolve(entry.PostId, !isNewPost);
             Captured?.Invoke(Read(entry.PostId), written, foundBy, runId, entry.Id);
@@ -114,7 +119,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)) return Invalid<PostModel>("Invalid observation.");
+        if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
+            || (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)) return Invalid<PostModel>("Invalid observation.");
 
         var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
 
@@ -128,7 +134,14 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
-            entry.CheckedAt = time.GetUtcNow();
+            var now = ToMicroseconds(time.GetUtcNow());
+            var newest = entry.EvidenceAt;
+            var observedAt = observation.ObservedAtUtc is { } read ? ToMicroseconds(read) : newest > now ? newest.Value : now;
+            var isNewer = observation.ObservedAtUtc is null || newest is null || observedAt > newest;
+            var isSavedRead = observedAt == newest && observation.SignalType == LinkSignalType.Present && entry.Status is LinkStatus.Live or LinkStatus.Relisted;
+            if (!isNewer && !isSavedRead) return Result<PostModel>.Ok(Read(entry.PostId));
+
+            entry.CheckedAt = observedAt;
             entry.NextCheck = entry.CheckedAt.Value.AddHours(6);
             entry.CheckCount++;
             entry.OutcomeType = observation.SignalType;
@@ -138,6 +151,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             entry.Missing = observation.SignalType == LinkSignalType.Present ? 0 : entry.Missing + 1;
             var next = observation.SignalType switch
             {
+                _ when !isNewer => entry.Status,
                 LinkSignalType.Present when entry.Status == LinkStatus.Gone => LinkStatus.Relisted,
                 LinkSignalType.Present => LinkStatus.Live,
                 LinkSignalType.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkStatus.Gone,
@@ -329,6 +343,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         Record(postId, bump ? before : null);
     }
 
+    private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
@@ -347,8 +362,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal LinkStatus Status;
         internal LinkRoleType RoleType;
         internal Guid? CaptureId;
-        internal DateTimeOffset? At;
+        internal DateTimeOffset? At, ReadAt;
         internal DateTimeOffset? CheckedAt, LastSeen, NextCheck;
+        internal DateTimeOffset? EvidenceAt => LastSeen is null || CheckedAt > LastSeen ? CheckedAt : LastSeen;
         internal LinkSignalType? OutcomeType;
         internal int CheckCount;
         internal int? CheckHttpStatus;

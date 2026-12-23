@@ -21,6 +21,8 @@ internal sealed partial class ModulePostBroker
     {
         if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.SignalType))
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
+        if (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)
+            return Invalid<PostModel>("ObservedAtUtc must use UTC.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -42,19 +44,26 @@ internal sealed partial class ModulePostBroker
             return Result<PostModel>.Ok(abstained);
         }
 
-        var logged = await PostgresLinkRepository.LogCheckAsync(connection, transaction, link.Id, now, observation, runId, cancellationToken);
+        var newest = link.EvidenceAtUtc;
+        // Evidence without a time of its own is the newest there is, even when another host's clock runs ahead.
+        var observedAt = observation.ObservedAtUtc is { } read ? ToMicroseconds(read) : newest > now ? newest.Value : now;
+        var isNewer = observation.ObservedAtUtc is null || newest is null || observedAt > newest;
+        // The sighting of a read already saved is a check of the link; it moves no state a second time.
+        var isSavedRead = observedAt == newest && observation.SignalType == LinkSignalType.Present && link.Status is LinkStatus.Live or LinkStatus.Relisted;
+        var logged = await PostgresLinkRepository.LogCheckAsync(connection, transaction, link.Id, observedAt, observation, runId, cancellationToken);
 
-        if (logged == 0)
+        if (logged == 0 || !(isNewer || isSavedRead))
         {
-            var replay = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
+            var current = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<PostModel>.Ok(replay);
+            return Result<PostModel>.Ok(current);
         }
 
-        var missing = await PostgresLinkRepository.RecordCheckAsync(connection, transaction, link.Id, now, observation.SignalType, cancellationToken);
+        var missing = await PostgresLinkRepository.RecordCheckAsync(connection, transaction, link.Id, observedAt, observation.SignalType, cancellationToken);
         var next = observation.SignalType switch
         {
+            _ when !isNewer => link.Status,
             LinkSignalType.Present when link.Status == LinkStatus.Gone => LinkStatus.Relisted,
             LinkSignalType.Present => LinkStatus.Live,
             LinkSignalType.StrongNegative when observation.Reason is "direct_410" or "compliance_delete" or "delete_update" => LinkStatus.Gone,

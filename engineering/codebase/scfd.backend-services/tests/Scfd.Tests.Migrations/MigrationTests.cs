@@ -2706,6 +2706,44 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LinkLastRead_ShouldStartAtTheNewestChangedCapture_AndRollbackShouldKeepTheSchedule()
+    {
+        const string Reads = "SELECT string_agg(l.external_key || ':' || coalesce((s.last_read_at AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY l.external_key) "
+            + "FROM scfd.post_links l JOIN scfd.link_schedule s ON s.link_id = l.id";
+        const string Seen = "SELECT string_agg(coalesce((last_seen_at AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY last_seen_at) FROM scfd.link_schedule";
+        await ApplyThroughAsync("094-link-last-read");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 93, CancellationToken.None)).Should().Equal("094-link-last-read");
+        (await ColumnCountAsync("table_name = 'scfd.link_schedule' AND column_name = 'last_read_at'")).Should().Be(0);
+        Guid publisher = Guid.NewGuid(), source = Guid.NewGuid(), post = Guid.NewGuid(), read = Guid.NewGuid(), unread = Guid.NewGuid();
+        // The first link was captured at ten and seen by a check at noon; the second has no capture.
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+            VALUES('{{publisher}}','olx','OLX','A publisher.',now(),now(),gen_random_uuid());
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
+            VALUES('{{source}}','olx_website','OLX','{{publisher}}','olx','other','https://olx.uz/','page',now(),now());
+            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,field_prov)
+            VALUES('{{post}}','listing',now(),now(),now(),'{"title":"Flat"}','{}');
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at,latest_captured_at)
+            VALUES('{{read}}','{{source}}','{{post}}','read','https://olx.uz/read',decode(md5('read'),'hex'),now(),now(),now(),'2026-12-01 10:00:00.123456Z'),
+                  ('{{unread}}','{{source}}','{{post}}','unread','https://olx.uz/unread',decode(md5('unread'),'hex'),now(),now(),now(),NULL);
+            INSERT INTO scfd.link_schedule(link_id,last_seen_at,last_checked_at)
+            VALUES('{{read}}','2026-12-01 12:00:00Z','2026-12-01 12:00:00Z'),('{{unread}}',NULL,NULL);
+            """);
+
+        (await ApplyThroughAsync("094-link-last-read")).Should().Equal("094-link-last-read");
+
+        (await ScalarAsync<string>(Reads)).Should().Be("read:2026-12-01 10:00:00.123456,unread:none", "a check read no text");
+        await ExecuteAsync("UPDATE scfd.link_schedule SET last_read_at = '2026-12-02 10:00:00Z' WHERE last_read_at IS NOT NULL");
+        await ExecuteAsync(MigrationSql("094-link-last-read", "Apply"));
+        (await ScalarAsync<string>(Reads)).Should().Be("read:2026-12-02 10:00:00,unread:none", "a rerun keeps a later read");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 93, CancellationToken.None)).Should().Equal("094-link-last-read");
+        await ExecuteAsync(MigrationSql("094-link-last-read", "Rollback"));
+        (await ScalarAsync<string>(Seen)).Should().Be("2026-12-01 12:00:00,none");
+        (await ApplyThroughAsync("094-link-last-read")).Should().Equal("094-link-last-read");
+    }
+
+    [Fact]
     public async Task CategoryRoutes_ShouldBeDeferredOnlyAfter091_AndMemberIdentityShouldStayImmediate()
     {
         const string route = "ux_content_source_categories_source_route";

@@ -81,7 +81,7 @@ internal static class PostgresPostRepository
         LEFT JOIN scfd.link_readings n ON n.link_id=l.id
         LEFT JOIN LATERAL (
             SELECT http_status,run_id FROM scfd.link_check_log
-            WHERE link_id=l.id ORDER BY checked_at DESC,id DESC LIMIT 1
+            WHERE link_id=l.id AND checked_at=s.last_checked_at ORDER BY id DESC LIMIT 1
         ) c ON true
         LEFT JOIN scfd.runs r ON r.id=c.run_id
         LEFT JOIN scfd.post_duplicates d ON d.link_id=l.id
@@ -228,7 +228,7 @@ internal static class PostgresPostRepository
                 status=rollup.state FROM rollup WHERE p.id=@post
             """, ct, ("post", postId), ("now", now));
 
-    /// <summary>Writes a resolved post: base, provenance, kind and revision, and its text for the language.</summary>
+    /// <summary>Writes a resolved post and its text, and drops texts in a language their link has left.</summary>
     internal static Task<int> WriteResolvedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, PostEnvelope resolved,
         IReadOnlyDictionary<string, Guid> provenance, string kind, int bump, DateTimeOffset now, string matchText, byte[] textHash, byte[] signature,
         Guid linkId, CancellationToken ct) =>
@@ -236,6 +236,10 @@ internal static class PostgresPostRepository
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
                 revision=revision+@bump,last_updated_at=@now,dedup_state='settled',primary_locale=@locale
             WHERE id=@post;
+            DELETE FROM scfd.post_texts t WHERE t.post_id=@post AND t.locale<>@textLocale AND NOT EXISTS(
+                SELECT 1 FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
+                WHERE l.id=t.link_id AND l.post_id=@post AND l.retired_at IS NULL
+                  AND COALESCE(r.fields->'language'->>'code','und')=t.locale);
             INSERT INTO scfd.post_texts(post_id,locale,title,body,match_text,text_norm_hash,num_sig,link_id,updated_at)
             VALUES(@post,@textLocale,@title,@text,@match,@hash,@signature,@link,@now)
             ON CONFLICT(post_id,locale) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,match_text=EXCLUDED.match_text,

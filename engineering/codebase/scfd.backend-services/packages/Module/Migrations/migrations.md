@@ -388,6 +388,13 @@ rows intact and avoid a general checksum repair.
   - a link stored only without a run, for every pipeline of its source.
   - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
     row. Rollback drops the table; a later Apply fills it again.
+- `094-link-last-read` adds `last_read_at` to `scfd.link_schedule`: when the link's newest saved text was read, changed
+  or not. Neither stored time says that: `post_links.latest_captured_at` moves only with a changed capture and is joined
+  to its `captures` row, and `link_schedule.last_seen_at` also moves with a check that read no text. The column sits on
+  `link_schedule` because every read rewrites that row. No column holds the newest evidence: it is the later of
+  `last_seen_at` and `last_checked_at`, which both hold the time a page was read.
+  - A stored link starts at its `latest_captured_at`. The check log says when an unchanged read was stored, not when its
+    page was read, so it is not used. Rollback drops the column; older code compares with `latest_captured_at`.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

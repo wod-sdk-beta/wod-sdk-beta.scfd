@@ -17,9 +17,9 @@ internal sealed record CapturedLinkModel
     /// <summary>Gets where the link stands.</summary>
     public required LinkStatus Status { get; init; }
 
-    /// <summary>Gets when the link's latest capture was taken, or null before any capture.</summary>
-    public DateTimeOffset? CapturedAtUtc { get; init; }
+    /// <summary>Gets when the newest saved text of the link was read, changed or not, or null before any.</summary>
+    public DateTimeOffset? ReadAtUtc { get; init; }
 
-    /// <summary>Gets when the link entered its state.</summary>
-    public required DateTimeOffset StateSinceUtc { get; init; }
+    /// <summary>Gets when the link's page was last read for any evidence, or null before any.</summary>
+    public DateTimeOffset? EvidenceAtUtc { get; init; }
 }

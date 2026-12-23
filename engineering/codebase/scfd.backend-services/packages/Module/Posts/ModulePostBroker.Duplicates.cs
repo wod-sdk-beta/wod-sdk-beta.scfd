@@ -14,6 +14,10 @@ internal sealed partial class ModulePostBroker
     private const int CandidateLimit = 16;
     private const int MaximumSimilarText = 24_000;
     private const float SimilarityFloor = .89f;
+
+    /// <summary>The most text searches one changed reading runs; a copy past them stands alone.</summary>
+    private const int TextSearchLimit = 16;
+
     private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant,
         TimeSpan.FromMilliseconds(100));
 
@@ -25,17 +29,26 @@ internal sealed partial class ModulePostBroker
             if (copy != linkId)
                 recheck.Add(copy);
 
+        var references = new HashSet<Guid>();
+        int searches = 0;
         foreach (var member in recheck)
         {
-            var match = await FindContentMatchAsync(connection, transaction, member, ct);
+            if (references.Contains(member))
+                continue;
+
+            var match = await FindContentMatchAsync(connection, transaction, member, references, isTextSearched: false, ct);
+            if (match is null && searches++ < TextSearchLimit)
+                match = await FindContentMatchAsync(connection, transaction, member, references, isTextSearched: true, ct);
+            references.Add(match?.LinkId ?? member);
             if (match is { } confirmed)
                 await PostgresPostDuplicateRepository.InsertAsync(connection, transaction, member, confirmed.LinkId,
                     confirmed.Score == 1f ? PostDuplicateMatchType.Exact : PostDuplicateMatchType.Similar, confirmed.Score, now, ct);
         }
     }
 
+    /// <summary>Finds the link's best match by projection hash, among given links and, when asked, by text.</summary>
     private static async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid linkId, CancellationToken ct)
+        Guid linkId, IReadOnlyCollection<Guid> givenLinkIds, bool isTextSearched, CancellationToken ct)
     {
         if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
             return null;
@@ -51,8 +64,8 @@ internal sealed partial class ModulePostBroker
         if (chars < normalized.Length && char.IsHighSurrogate(normalized[chars - 1]))
             chars--;
         string prefix = normalized[..chars];
-        var candidates = await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, prefix,
-            prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct);
+        var candidates = await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, [.. givenLinkIds], prefix,
+            isTextSearched && prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct);
 
         (Guid LinkId, float Score)? best = null;
         foreach (var candidate in candidates)

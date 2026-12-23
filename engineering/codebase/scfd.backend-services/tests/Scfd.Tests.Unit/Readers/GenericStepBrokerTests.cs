@@ -244,7 +244,7 @@ public sealed class GenericStepBrokerTests
             .ExecuteAsync(Item(stepKey: "detail"), new Context());
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Gone);
-        result.Links.Should().ContainSingle().Which.Should().BeSameAs(evidence);
+        result.Links.Should().ContainSingle().Which.Should().Be(evidence with { ObservedAtUtc = CaptureReaderTests.Document("").FetchedAtUtc });
         result.Captures.Should().BeEmpty();
     }
 
@@ -384,6 +384,31 @@ public sealed class GenericStepBrokerTests
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         result.Links.Should().ContainSingle().Which.SignalType.Should().Be(LinkSignalType.StrongNegative);
+    }
+
+    [Theory]
+    [InlineData("check", 200, true)]
+    [InlineData("check", 410, true)]
+    [InlineData("check", 410, false)]
+    [InlineData("check", 304, false)]
+    [InlineData("check", 200, false)]
+    [InlineData("detail", 200, true)]
+    [InlineData("detail", 200, false)]
+    public async Task Execute_ShouldCarryTheTimeThePageWasRead_OnEveryObservation(string step, int status, bool hasAvailabilityReader)
+    {
+        var read = new DateTimeOffset(2026, 12, 1, 9, 30, 0, TimeSpan.Zero).AddTicks(7);
+        var document = CaptureReaderTests.Document(status == 200 ? "<h1>Show</h1><p>Body</p>" : string.Empty) with { StatusCode = status, FetchedAtUtc = read };
+        var fetcher = new Fetcher(new()
+        {
+            OutcomeType = status == 410 ? FetchOutcomeType.Gone : FetchOutcomeType.Ok, IsNotModified = status == 304, Document = document,
+        });
+        var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = status };
+        ICaptureReader reader = hasAvailabilityReader ? new RefusingReader("The item is unavailable.", evidence) : new PageCaptureReader();
+
+        StepResult result = await new GenericStepBroker("fixture", step, fetcher, [reader]).ExecuteAsync(Item(stepKey: step), new Context());
+
+        result.Links.Should().ContainSingle().Which.ObservedAtUtc.Should().Be(read);
+        result.Captures.Should().OnlyContain(capture => capture.CapturedAtUtc == read);
     }
 
     private sealed class AvailabilityReader(LinkObservation? observation) : ICaptureReader, ILinkAvailabilityReader

@@ -14,4 +14,7 @@ public sealed record LinkObservation
 
     /// <summary>Gets the HTTP status behind the evidence.</summary>
     public int? HttpStatus { get; init; }
+
+    /// <summary>Gets when the page behind the evidence was read (UTC); null means when it is stored.</summary>
+    public DateTimeOffset? ObservedAtUtc { get; init; }
 }

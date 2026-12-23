@@ -69,8 +69,7 @@ internal static class PostgresLinkRepository
 
     /// <summary>Refreshes source warnings and expiring media references within the current content revision.</summary>
     internal static Task<int> RefreshEvidenceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid postId, Guid linkId, PostEnvelope envelope, DateTimeOffset capturedAt,
-        DateTimeOffset now, CancellationToken ct) => connection.ExecuteAsync(transaction, """
+        Guid postId, Guid linkId, PostEnvelope envelope, DateTimeOffset now, CancellationToken ct) => connection.ExecuteAsync(transaction, """
             WITH fresh_warnings AS (
                 SELECT r.link_id,
                     CAST(@warnings AS jsonb) || (
@@ -78,9 +77,7 @@ internal static class PostgresLinkRepository
                         FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(r.fields->'flags')='array'
                             THEN r.fields->'flags' ELSE '[]'::jsonb END) WITH ORDINALITY f(flag,position)
                         WHERE f.flag NOT LIKE 'source_warning:%') AS flags
-                FROM scfd.link_readings r JOIN scfd.link_schedule s
-                    ON s.link_id=r.link_id
-                WHERE r.link_id=@link AND s.last_seen_at<=@at
+                FROM scfd.link_readings r WHERE r.link_id=@link
             )
             UPDATE scfd.link_readings r
             SET fields=jsonb_set(r.fields,'{flags}',fresh.flags),updated_at=@now
@@ -90,9 +87,7 @@ internal static class PostgresLinkRepository
             WITH refreshed AS (
                 UPDATE scfd.link_readings r
                 SET fields=jsonb_set(r.fields,'{media}',CAST(@media AS jsonb)),updated_at=@now
-                FROM scfd.link_schedule s
-                WHERE @has_media AND r.link_id=@link AND s.link_id=r.link_id
-                    AND s.last_seen_at<=@at
+                WHERE @has_media AND r.link_id=@link
                     AND r.fields->'media' IS DISTINCT FROM CAST(@media AS jsonb)
                 RETURNING r.link_id
             )
@@ -118,23 +113,26 @@ internal static class PostgresLinkRepository
                 AND (p.base->'media' IS NULL OR p.base->'media'='[]'::jsonb)
             """, ct, ("post", postId), ("link", linkId),
             ("warnings", StoreJson.Write(envelope.Flags.Where(flag => flag.StartsWith("source_warning:", StringComparison.Ordinal)).ToArray())),
-            ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("at", capturedAt), ("now", now));
+            ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("now", now));
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
     internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, string externalKey,
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
-            "SELECT id,post_id,latest_content_hash,status,latest_captured_at,state_since FROM scfd.post_links WHERE content_source_id=@source AND external_key=@key",
-            ("source", contentSourceId), ("key", externalKey));
+            """
+            SELECT l.id,l.post_id,l.latest_content_hash,l.status,s.last_read_at,GREATEST(s.last_seen_at,s.last_checked_at)
+            FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
+            WHERE l.content_source_id=@source AND l.external_key=@key
+            """, ("source", contentSourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return await reader.ReadAsync(ct)
             ? new CapturedLinkModel
             {
                 Id = reader.GetGuid(0), PostId = reader.GetGuid(1), Hash = reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2),
-                Status = Enum.Parse<LinkStatus>(reader.GetString(3), true), CapturedAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
-                StateSinceUtc = reader.GetFieldValue<DateTimeOffset>(5),
+                Status = Enum.Parse<LinkStatus>(reader.GetString(3), true), ReadAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                EvidenceAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
             }
             : null;
     }
@@ -191,6 +189,13 @@ internal static class PostgresLinkRepository
             ("url", capture.Url), ("urlKey", urlKey), ("origin", capture.OriginKey), ("locale", capture.Locale), ("now", now), ("link", linkId),
             ("version", envelope.Extraction!.RulesVersion), ("title", envelope.Title), ("text", envelope.Text),
             ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
+
+    /// <summary>Records when the link's newest saved text was read, whether it had changed or not.</summary>
+    internal static Task<int> RecordReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset readAtUtc,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction,
+            "UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at) WHERE link_id=@id", ct,
+            ("at", readAtUtc), ("id", linkId));
 
     /// <summary>Records a sighting on the link's schedule: counters reset, next check six hours on.</summary>
     internal static Task<int> TouchScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,

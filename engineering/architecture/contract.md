@@ -283,6 +283,10 @@ the step contract. Every type references the BCL and the kernel only.
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
   existing post; replayed negative observations count once per run
+- evidence about a link is ordered by when its page was read, never by when it was stored: a capture carries
+  `capturedAtUtc`, an observation `observedAtUtc` (UTC, optional; left out it means "read when stored"). An observation read
+  no later than the link's newest evidence is logged and moves no state, so a page read before an absence never revives a
+  link; `lastCheckedAtUtc` and `lastSeenAtUtc` hold read times
 - 404/410 evidence counts only for a link whose source declares a check schedule (check capability `full`); challenges and rate limits never establish disappearance
 - post links expose the last recorded availability observation and last confirmed-present time separately from
   their immutable content-capture time; outcome, HTTP status, run ID/kind and observation count explain the evidence

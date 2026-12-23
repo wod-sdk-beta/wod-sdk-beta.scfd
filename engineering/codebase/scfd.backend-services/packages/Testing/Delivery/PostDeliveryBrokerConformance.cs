@@ -186,6 +186,203 @@ public abstract class PostDeliveryBrokerConformance
         page.Data.Should().OnlyContain(item => item.PostId == saved.Post.Id);
     }
 
+    /// <summary>A page read before the link was found gone does not bring it back, whenever it is stored.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldNotReviveAGoneLink_WhenItsPageWasReadBefore()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("late-present");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Late present")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+
+        var late = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5) };
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, late, Envelope("Late present")));
+        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(late)));
+
+        observed.Status.Should().Be(PostStatus.Gone);
+        observed.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Gone);
+        observed.Revision.Should().Be(saved.Post.Revision);
+        observed.Links[0].LastCheckOutcomeType.Should().Be(LinkSignalType.StrongNegative);
+        observed.Links[0].LastCheckHttpStatus.Should().Be(410);
+        observed.Links[0].CheckCount.Should().Be(1);
+    }
+
+    /// <summary>An absence read before the newest capture leaves the link live, whenever it is stored.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldNotMarkGone_WhenANewerCaptureExists()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("late-gone");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Late gone")));
+
+        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5)));
+
+        observed.Status.Should().Be(PostStatus.Live);
+        observed.Revision.Should().Be(saved.Post.Revision);
+        var link = observed.Links.Should().ContainSingle().Subject;
+        link.Status.Should().Be(LinkStatus.Live);
+        link.CheckCount.Should().Be(0);
+        link.LastCheckedAtUtc.Should().BeNull();
+        link.LastCheckHttpStatus.Should().BeNull("evidence the link did not take is not its latest check");
+        link.NextCheckEligibleAtUtc.Should().Be(saved.Post.Links[0].NextCheckEligibleAtUtc);
+    }
+
+    /// <summary>A page read after the link was found gone brings it back, by the time of both reads.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldRestoreAGoneLink_WhenItsPageWasReadAfterTheAbsence()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("read-after");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-20) }, Envelope("Read after")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: -10))).Status.Should().Be(PostStatus.Gone);
+
+        var restored = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-5) }, Envelope("Read after")));
+
+        restored.Post.Status.Should().Be(PostStatus.Live);
+        restored.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Relisted);
+    }
+
+    /// <summary>A capture and the observation of its own read restore a gone link in one revision.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldKeepTheRestoredState_WhenItCarriesTheTimeOfTheSavedRead()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("one-restore");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("One restore")));
+        var gone = Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5)));
+
+        // Ticks below a microsecond, which PostgreSQL does not keep.
+        var read = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10).AddTicks(7) };
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, read, Envelope("One restore"))).Post.Revision.Should().Be(gone.Revision + 1);
+        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(read)));
+
+        observed.Revision.Should().Be(gone.Revision + 1);
+        var link = observed.Links.Should().ContainSingle().Subject;
+        link.Status.Should().Be(LinkStatus.Relisted);
+        link.CheckCount.Should().Be(2, "the read is recorded as a check of the link");
+        link.LastCheckOutcomeType.Should().Be(LinkSignalType.Present);
+
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(read) with { ObservedAtUtc = read.CapturedAtUtc.AddMinutes(1) }))
+            .Links[0].Status.Should().Be(LinkStatus.Live, "a later sighting settles the return");
+    }
+
+    /// <summary>One absence sent twice counts as one check, so the link stays suspect.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldCountOneAbsence_WhenTheSameReadIsSentTwice()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("sent-twice");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Sent twice")));
+        var missing = Gone(capture, minutes: 5) with { Reason = "direct_404", HttpStatus = 404 };
+
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) }))
+            .Status.Should().Be(PostStatus.Gone);
+    }
+
+    /// <summary>An observation time outside UTC is refused.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldRefuseALocalTime()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("local-time");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Local time")));
+
+        Error(await Posts.ObserveLinkAsync(context.ContentSource,
+            Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.ToOffset(TimeSpan.FromHours(5)) })).Type.Should().Be(AppErrorType.Validation);
+    }
+
+    /// <summary>An older read never replaces a newer one, though the newer one found nothing changed.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldIgnoreAnOlderCapture_WhenANewerUnchangedOneWasSaved()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("unchanged");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Price 500")));
+
+        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "interim" }, Envelope("Price 700")));
+
+        late.IsUpdated.Should().BeFalse(); late.CaptureId.Should().BeNull();
+        late.Post.Revision.Should().Be(saved.Post.Revision);
+        late.Post.Base.Title.Should().Be("Price 500");
+    }
+
+    /// <summary>A check that only saw the page does not outrank a changed text read before it.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldTakeTheNewestText_WhenOnlyACheckSawThePageLater()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("checked-later");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }));
+
+        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "changed" }, Envelope("Price 450")));
+
+        late.IsUpdated.Should().BeTrue();
+        late.Post.Base.Title.Should().Be("Price 450");
+        late.Post.Links[0].LastSeenAtUtc.Should().Be(Stored(capture.CapturedAtUtc.AddMinutes(10)));
+    }
+
+    /// <summary>A gone post takes the last text read before its page disappeared and stays gone.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldKeepThePostGone_WhenItsLastTextIsStoredAfterTheAbsence()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("last-text");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
+        var missing = Gone(capture, minutes: 10) with { Reason = "direct_404", HttpStatus = 404 };
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
+
+        var last = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "changed" };
+        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450")));
+        var replayed = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450")));
+
+        late.Post.Base.Title.Should().Be("Price 450");
+        late.Post.Status.Should().Be(PostStatus.Suspect);
+        late.Post.Links[0].LastSeenAtUtc.Should().Be(Stored(last.CapturedAtUtc));
+        replayed.IsUpdated.Should().BeFalse(); replayed.Post.Revision.Should().Be(late.Post.Revision);
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) }))
+            .Status.Should().Be(PostStatus.Gone, "the earlier read does not restart the count of absences");
+    }
+
+    /// <summary>A suspect link seen again is live; only a gone one counts as relisted.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldReturnASuspectLinkToLive()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("suspect");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5) with { Reason = "direct_404", HttpStatus = 404 }))
+            .Status.Should().Be(PostStatus.Suspect);
+
+        var seen = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Suspect")));
+
+        seen.Post.Status.Should().Be(PostStatus.Live);
+        seen.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Live);
+    }
+
+    /// <summary>A new post does not join one that only once held its text, in a language it has left.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldNotJoinAPost_ThatOnlyOnceHeldItsText()
+    {
+        var context = await ContextAsync();
+        var former = $"Two-room flat for rent near the park, furnished, long term only, call after six in the evening. {run}";
+        var current = $"Парк ёнида икки хонали квартира ижарага берилади, мебели билан, фақат узоқ муддатга. {run}";
+        var capture = Capture("left-language") with { ContentProjection = former };
+        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(former) with { Language = new PostLanguage { Code = "en" } }));
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = current },
+            Envelope(current) with { Language = new PostLanguage { Code = "uz" } })).Post.Id.Should().Be(first.Post.Id);
+
+        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("new-ad") with { ContentProjection = former },
+            Envelope(former) with { Language = new PostLanguage { Code = "en" } }));
+
+        second.Post.Id.Should().NotBe(first.Post.Id);
+    }
+
     /// <summary>A subscription can replay existing live posts when its consumer joins.</summary>
     [Fact]
     public async Task Subscribe_ShouldBackfillLivePosts_WhenConsumerJoins()
@@ -472,6 +669,16 @@ public abstract class PostDeliveryBrokerConformance
     private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
     private static LinkObservation Missing(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
     private static LinkObservation SeenAgain(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 };
+    private static LinkObservation Present(Capture read) => new()
+    {
+        ExternalKey = read.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200, ObservedAtUtc = read.CapturedAtUtc,
+    };
+    private static LinkObservation Gone(Capture capture, int minutes) => new()
+    {
+        ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
+        ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes),
+    };
+    private static DateTimeOffset Stored(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Type = PostType.Event,
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
     private static SubscriptionDeclaration Declaration(Context context) => new()

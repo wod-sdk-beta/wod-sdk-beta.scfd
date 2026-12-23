@@ -47,18 +47,25 @@ internal static class PostgresPostDuplicateRepository
         return await read.ExecuteScalarAsync(ct) as string;
     }
 
-    /// <summary>Reads the link's candidate references, best first: equal projection hash, else similar text.</summary>
+    /// <summary>Reads the link's candidates, best first: equal projection hash, similar text, given links.</summary>
     internal static async Task<List<DuplicateCandidateModel>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
-        string textPrefix, bool isRich, float similarityFloor, int limit, CancellationToken ct)
+        Guid[] givenLinkIds, string textPrefix, bool isTextSearched, float similarityFloor, int limit, CancellationToken ct)
     {
+        // PostgreSQL costs comparing two texts too low and would read every text; posts.md says why each setting is here.
+        if (isTextSearched)
+            await connection.ExecuteAsync(transaction, """
+                SELECT set_config('pg_trgm.similarity_threshold',CAST(CAST(@floor AS float8) AS text),true),
+                       set_config('enable_seqscan','off',true),set_config('enable_indexscan','off',true)
+                """, ct, ("floor", similarityFloor));
+
         var candidates = new List<DuplicateCandidateModel>();
-        await using var command = connection.Command(transaction, """
+        await using (var command = connection.Command(transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT id,url_key,post_id,latest_content_hash
                 FROM scfd.post_links WHERE id=@link
             ), text_matches AS MATERIALIZED (
                 SELECT t.post_id,max(similarity(t.match_text,@text)) AS score FROM scfd.post_texts t
-                WHERE @rich AND t.match_text % @text
+                WHERE @searched AND t.match_text % @text
                 GROUP BY t.post_id
             ), candidate_ids AS (
                 SELECT l.id FROM incoming a JOIN scfd.post_links l
@@ -68,6 +75,9 @@ internal static class PostgresPostDuplicateRepository
                 SELECT l.id FROM text_matches t JOIN scfd.post_links l
                   ON l.post_id=t.post_id
                 WHERE t.score>=@floor AND l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
+                UNION
+                SELECT l.id FROM scfd.post_links l
+                WHERE l.id=ANY(@given) AND l.retired_at IS NULL AND l.role_type IN ('primary','alternate','copy')
             )
             SELECT l.id,r.fields::text,l.latest_content_hash=a.latest_content_hash
             FROM incoming a CROSS JOIN candidate_ids c
@@ -82,14 +92,16 @@ internal static class PostgresPostDuplicateRepository
               AND NOT EXISTS (SELECT 1 FROM scfd.post_keep_apart ka WHERE ka.left_post_id=LEAST(a.post_id,p.id) AND ka.right_post_id=GREATEST(a.post_id,p.id))
             ORDER BY (l.latest_content_hash=a.latest_content_hash) DESC,t.score DESC NULLS LAST,l.first_seen_at,l.id
             LIMIT @limit
-            """, ("link", linkId), ("text", textPrefix), ("rich", isRich), ("floor", similarityFloor), ("limit", limit));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            candidates.Add(new DuplicateCandidateModel
-            {
-                LinkId = reader.GetGuid(0), Envelope = StoreJson.Read(reader.GetString(1), PostgresPostRepository.EmptyEnvelope()),
-                IsExactProjection = reader.GetBoolean(2),
-            });
+            """, ("link", linkId), ("given", givenLinkIds), ("text", textPrefix), ("searched", isTextSearched), ("floor", similarityFloor), ("limit", limit)))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
+                candidates.Add(new DuplicateCandidateModel
+                {
+                    LinkId = reader.GetGuid(0), Envelope = StoreJson.Read(reader.GetString(1), PostgresPostRepository.EmptyEnvelope()),
+                    IsExactProjection = reader.GetBoolean(2),
+                });
+        if (isTextSearched)
+            await connection.ExecuteAsync(transaction, "SET LOCAL enable_seqscan TO DEFAULT; SET LOCAL enable_indexscan TO DEFAULT", ct);
 
         return candidates;
     }
