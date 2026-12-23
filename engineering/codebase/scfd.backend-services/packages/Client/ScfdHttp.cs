@@ -29,7 +29,7 @@ internal static class ScfdHttp
             http.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, options.ApiKey);
     }
 
-    /// <summary>Adds the client-credentials handler when <c>AddScfdClient</c> configured an Identity client.</summary>
+    /// <summary>Turns redirects off and adds the token handler when <c>AddScfdClient</c> named Identity.</summary>
     /// <param name="builder">A broker's HTTP client builder.</param>
     /// <returns>The same builder.</returns>
     internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder)
@@ -43,6 +43,16 @@ internal static class ScfdHttp
 
     internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder, bool isUsingIdentity, string optionsName)
     {
+        // A followed redirect takes X-Api-Key to whatever host it names; .NET strips only Authorization.
+        // The handler is adjusted, not replaced, so a consumer's own handler, proxy and certificates stay.
+        builder.ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        {
+            if (handler is SocketsHttpHandler { AllowAutoRedirect: true } sockets)
+                sockets.AllowAutoRedirect = false;
+            else if (handler is HttpClientHandler { AllowAutoRedirect: true } client)
+                client.AllowAutoRedirect = false;
+        });
+
         if (!isUsingIdentity)
             return builder;
 

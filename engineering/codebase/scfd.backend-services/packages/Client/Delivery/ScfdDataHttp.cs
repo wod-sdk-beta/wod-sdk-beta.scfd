@@ -29,11 +29,12 @@ internal static class ScfdDataHttp
 
             ProblemBody? problem = null;
 
+            // An unknown charset in the answer's content type throws InvalidOperationException.
             try { problem = await response.Content.ReadFromJsonAsync<ProblemBody>(JsonOptionsConstants.Default, ct); }
-            catch (JsonException) { }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException) { }
 
             var message = problem?.Detail ?? problem?.Title ?? $"The SCFD service answered {(int)response.StatusCode}.";
-            return Result<T>.Fail(response.StatusCode switch
+            var error = response.StatusCode switch
             {
                 HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => AppErrorFactory.Validation(message),
                 HttpStatusCode.Unauthorized => AppErrorFactory.Unauthorized(message),
@@ -41,10 +42,20 @@ internal static class ScfdDataHttp
                 HttpStatusCode.NotFound => AppErrorFactory.NotFound(message),
                 HttpStatusCode.Conflict => AppErrorFactory.Conflict(message),
                 _ => AppErrorFactory.ExternalUnavailable(message),
-            });
+            };
+
+            return Result<T>.Fail(problem?.MessageKey is { } key ? WithMessageKey(error, key) : error);
         }
         catch (HttpRequestException) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service is unreachable.")); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service timed out.")); }
         catch (JsonException exception) { return Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered malformed JSON.", exception)); }
     }
+
+    /// <summary>Returns the error carrying its message key, as the in-process form of the same error does.</summary>
+    private static AppError WithMessageKey(AppError error, string key) => AppError.Of(error.Type, error.Message,
+        new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["messageKey"] = key,
+            ["problemExtensions"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["messageKey"] = key },
+        });
 }
