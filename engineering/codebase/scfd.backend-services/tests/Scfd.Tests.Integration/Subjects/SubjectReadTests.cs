@@ -249,7 +249,7 @@ public sealed class SubjectReadTests
         {
             var page = (await host.Reads().PullEventsAsync(limit: 500, subjectType: subjectType)).ValueOrThrow();
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(10))
+            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(30))
                 return page;
 
             await Task.Delay(50);

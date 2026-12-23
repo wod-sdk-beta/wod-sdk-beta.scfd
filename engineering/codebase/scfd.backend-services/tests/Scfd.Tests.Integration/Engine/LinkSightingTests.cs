@@ -94,6 +94,7 @@ public sealed class LinkSightingTests
     }
 
     /// <summary>Reads a subscription's event types once at least <paramref name="expected"/> are visible.</summary>
+    /// <remarks>An open transaction of any test's database on the server keeps later events back.</remarks>
     private static async Task<IReadOnlyList<DeliveryEventType>> PulledAsync(EngineHost host, Guid subscriptionId, int expected)
     {
         await using var scope = host.Services.CreateAsyncScope();
@@ -103,7 +104,7 @@ public sealed class LinkSightingTests
         {
             var page = EngineHost.Data(await delivery.PullAsync(subscriptionId));
 
-            if (page.Data.Count >= expected || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return [.. page.Data.Select(item => item.Type)];
+            if (page.Data.Count >= expected || elapsed.Elapsed > TimeSpan.FromSeconds(30)) return [.. page.Data.Select(item => item.Type)];
 
             await Task.Delay(50);
         }
