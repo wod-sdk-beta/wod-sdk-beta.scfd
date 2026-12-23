@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -9,7 +8,6 @@ using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
-using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
@@ -285,8 +283,6 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
         {
-            var stored = (NpgsqlTransaction)transaction.GetDbTransaction();
-            await PostgresLinkPipelineRepository.AddImportedAsync(stored.Connection!, stored, pipeline.ContentSourceId, pipeline.Id, now, cancellationToken);
             if (schedules.Any(row => row.Type == WorkType.Check))
                 await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -305,11 +301,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
         await db.Database.ExecuteSqlRawAsync(
             AdvisoryLocks.LockScheduler, cancellationToken);
-        // Before the pipeline row: a capture that holds the posts lock waits for a key share of that row.
+        // Before the pipeline row, as in a capture's save.
         if (update.Schedules.Any(spec => spec.Type == WorkType.Check))
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
+        // No key lock: a completing listing holds a key share of this row while it waits for the posts lock.
         var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+            $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR NO KEY UPDATE").SingleOrDefaultAsync(cancellationToken);
 
         if (pipeline is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
@@ -474,7 +471,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     {
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await NewPipelines.SaveAsync(db, cancellationToken);
 
             return Result<T>.Ok(model());
         }

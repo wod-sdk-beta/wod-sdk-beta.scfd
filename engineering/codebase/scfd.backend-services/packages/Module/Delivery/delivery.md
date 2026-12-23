@@ -33,10 +33,11 @@
   posts and captures remain available. Stored filter keys survive restarts. A throwing filter's warning (key and
   exception) logs at most once per key per minute across every owner, since the owners are scoped
 - known posts retain lifecycle events after a filter stops matching; new post identities always require a match
-- a write that brings a post back (a check or a capture that finds it again, an undone merge) sends `post.new` to a
-  matching subscription that never saw the post. A gone or merged post is announced to nobody new, whatever is written to it;
-  a suspect one only by a content write. `ChannelDeliveryRules.Choose` and `SubscriptionSelectorMatcher.Choose` hold the two
-  rules, shared with the fake
+- a write that brings a post back (a check or a capture that finds it again, a merge with a live post, an undone merge)
+  sends `post.new` to a matching subscription that never saw the post. The post's status before and after the write says
+  whether it came back (`ChannelDeliveryRules.IsReturning`), never the status of the link that was written. A gone or
+  merged post is announced to nobody new, whatever is written to it; a suspect one only by a content write.
+  `ChannelDeliveryRules.Choose` and `SubscriptionSelectorMatcher.Choose` hold the two rules, shared with the fake
 - a known post's first revision that fails its filter or section goes out as `post.unmatched`; later failing
   revisions, a `post.changed` that restores a gone post included, wait until one passes and goes out as its own type
   (`ChannelDeliveryRules.Choose`). An absent or throwing filter decides nothing: no `post.unmatched`, and
@@ -75,13 +76,14 @@
 
 Several pipelines may read one source (Haven's three OLX searches, Afisha's two channels), so a link's source does not say
 whose post it is. `scfd.post_link_pipelines` holds one row per link and pipeline that found it; `PostgresLinkPipelineRepository`
-is its only SQL, and every write holds the posts lock.
+is its only SQL, and every write holds the posts lock. A row locks its pipeline's row, so a write to several pipelines
+goes in the order of their ids.
 
 | Writer | Records |
 |---|---|
 | `ModulePostBroker.SaveCaptureAsync` with a run | the run's pipeline, when the run finds links: capture, preview, follow-up, sweep, link or intake |
 | the same without a run (operator import) | every pipeline of the source with `is_imported`, only while no run has found the link |
-| `ModuleRegistrationBroker.DeclarePipelineAsync` | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
+| `NewPipelines.SaveAsync`: `DeclarePipelineAsync`, the plan sync and the section staging | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
 | `LinkSightingWriter.RecordListedAsync`, on each completed results page | the run's pipeline for every listed link the store already holds, whether the run then reads its page or not |
 | `LinkSightingWriter.RecordDetailAsync`, on each captured discovery | every pipeline whose results page listed that discovery before it was captured |
 

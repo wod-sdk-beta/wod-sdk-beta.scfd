@@ -2,13 +2,17 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -204,6 +208,116 @@ public sealed class PipelinePlanSyncTests
         (await ColumnsAsync(connectionString, $"p.id = '{legacy.Id}' AND s.type = 'capture'")).Should().Be(stored);
     }
 
+    [Fact]
+    public async Task Sync_ShouldGiveANewTargetTheImportedPosts_AndLinkNothingTwice()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        Guid sourceId, imported;
+        await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services, PlanSamples.Stalls)))
+        {
+            sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
+            imported = await SaveAsync(before, sourceId, "imported", runId: null);
+            var stalls = (await PipelinesAsync(before)).Single();
+            await SaveAsync(before, sourceId, "found", await ScalarAsync<Guid>(connectionString, $$"""
+                INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,frozen)
+                VALUES(gen_random_uuid(),'{{stalls.Id}}','capture','manual',now(),now(),'completed','{}') RETURNING id
+                """));
+        }
+
+        await using (var host = await StartAsync(connectionString, files, services => LoadWithPosts(services, PlanSamples.Stalls, PlanSamples.Fruit)))
+        {
+            (await host.SyncedAsync()).PipelineTargetsAdded.Should().Be(1);
+
+            var fruit = (await PipelinesAsync(host)).Single(row => row.TargetKey == "fruit");
+            (await BackfilledAsync(host, fruit.Id)).Should().Equal([imported], "a run of the stalls target found the other post");
+        }
+        const string owned = "SELECT string_agg(row_to_json(f)::text, E'\n' ORDER BY f.link_id, f.pipeline_id) FROM scfd.post_link_pipelines f";
+        var rows = await ScalarAsync<string>(connectionString, owned);
+        clock.Advance(TimeSpan.FromHours(1));
+        await using var again = await StartAsync(connectionString, files, services => LoadWithPosts(services, PlanSamples.Stalls, PlanSamples.Fruit));
+
+        await again.SyncedAsync();
+
+        (await ScalarAsync<string>(connectionString, owned)).Should().Be(rows);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldWaitForAPostWrite_SoNoImportIsMissed_WhenThePlanHasNoCheck()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls with { Operations = [PlanSamples.Stalls.Operations[0]] }));
+        await using var writer = new NpgsqlConnection(connectionString);
+        await writer.OpenAsync();
+        await using var held = await writer.BeginTransactionAsync();
+        await writer.LockPostsAsync(held, CancellationToken.None);
+
+        var syncing = host.SyncedAsync();
+        await PostsLock.WaitForWaitersAsync(connectionString, 1);
+        await held.CommitAsync();
+
+        (await syncing).PipelineTargetsAdded.Should().Be(1);
+    }
+
+    /// <summary>Interleaves the two by a rival that holds the row the first of them needs last.</summary>
+    /// <param name="isImportFirst">Whether the import, not the sync, is the one that waits for the rival.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SyncAndImport_ShouldBothFinish_WhenTheyLockTheSamePipelinesAtOnce(bool isImportFirst)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        PipelineTargetSpec[] targets = [.. new[] { PlanSamples.Stalls, PlanSamples.Fruit, PlanSamples.Target("tools") }
+            .Select(target => target with { Operations = [target.Operations[0]] })];
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        Guid sourceId;
+        await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services, targets)))
+            sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
+        var ids = await ScalarAsync<Guid[]>(connectionString, "SELECT array_agg(id ORDER BY id) FROM scfd.pipelines");
+        // The rows lie in the table in the order that a statement without an order of its own would deadlock in.
+        var (stored, held) = isImportFirst ? (new[] { ids[1], ids[2], ids[0] }, ids[2]) : (new[] { ids[2], ids[0], ids[1] }, ids[1]);
+        foreach (string scan in new[] { "indexscan", "indexonlyscan", "bitmapscan" })
+            await ExecuteAsync(connectionString, $"DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET enable_{scan} = off', current_database()); END $$");
+        foreach (var id in stored)
+            await ExecuteAsync(connectionString, $"UPDATE scfd.pipelines SET created_at = created_at WHERE id = '{id}'");
+        await using var host = await StartAsync(connectionString, files, services => LoadWithPosts(services, targets));
+        await using var rival = new NpgsqlConnection(connectionString);
+        await rival.OpenAsync();
+        await using var holding = await rival.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand($"SELECT 1 FROM scfd.pipelines WHERE id = '{held}' FOR UPDATE", rival, holding))
+            await hold.ExecuteNonQueryAsync();
+
+        Task Import() => SaveAsync(host, sourceId, "imported", runId: null);
+        var first = isImportFirst ? Import() : host.SyncedAsync();
+        await PostsLock.WaitForWaitersAsync(connectionString, 1);
+        var second = isImportFirst ? host.SyncedAsync() : Import();
+        await PostsLock.WaitForWaitersAsync(connectionString, 2);
+        await holding.CommitAsync();
+
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
+        (await ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldNotWaitForACompletingListing_ThatWaitsForThePostsLockItself()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var before = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await before.SyncedAsync();
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(Changed(PlanSamples.Stalls)));
+        await using var completion = new NpgsqlConnection(connectionString);
+        await completion.OpenAsync();
+        await using var held = await completion.BeginTransactionAsync();
+        // As a completing listing: its new work items hold their pipeline's key, and then it asks for the posts lock.
+        await using (var insert = new NpgsqlCommand("SELECT 1 FROM scfd.pipelines FOR KEY SHARE", completion, held))
+            await insert.ExecuteNonQueryAsync();
+
+        (await host.SyncedAsync().WaitAsync(TimeSpan.FromSeconds(20))).PipelineTargetsUpdated.Should().Be(1);
+
+        await completion.LockPostsAsync(held, CancellationToken.None);
+    }
+
     [Theory]
     [InlineData("stalls")]
     [InlineData("legacy")]
@@ -212,21 +326,11 @@ public sealed class PipelinePlanSyncTests
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         // The target adopts the row at its own URL; beside another URL it is a new row of the same source.
-        await using (var before = await StartAsync(connectionString, files, services =>
-        {
-            PlanSamples.Load(services);
-            services.AddScfdPosts().AddScfdDelivery();
-        }))
+        await using (var before = await StartAsync(connectionString, files, services => LoadWithPosts(services)))
         {
             var sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
             await ValueAsync(before, registry => registry.DeclarePipelineAsync(new() { ContentSourceId = sourceId, Scope = new() { Url = PlanSamples.Origin + path } }));
-            var url = PlanSamples.Origin + path + "/1";
-            var saved = await before.RunAsync<IPostBroker, Result<CaptureSaveResult>>(posts => posts.SaveCaptureAsync(sourceId, null, new Capture
-            {
-                ExternalKey = "1", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
-                Body = "text"u8.ToArray(), ContentProjection = "text", HttpStatus = 200, ContentType = "text/html",
-            }, PostStoreTests.Envelope("A stall", "text")));
-            saved.Should().BeOfType<Result<CaptureSaveResult>.Success>();
+            await SaveAsync(before, sourceId, path + "/1", runId: null);
         }
         (await ScalarAsync<string>(connectionString, "SELECT check_capability FROM scfd.post_links")).Should().Be("none");
 
@@ -355,7 +459,7 @@ public sealed class PipelinePlanSyncTests
     [Fact]
     public async Task Sync_ShouldLeaveAFreshDatabaseAsItWas_WhenTheSecondTargetFailsAfterEveryEarlierWrite()
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         // Targets apply in key order, so the valid "bread" pipeline is written before "stalls" is refused.
         var refused = PlanSamples.Stalls with { Limits = new() { MaxPages = 51 } };
         await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Target("bread"), refused));
@@ -378,7 +482,7 @@ public sealed class PipelinePlanSyncTests
     [InlineData("two packages declaring one publisher", true)]
     public async Task Sync_ShouldPublishNoPlanAndNoRow_WhenTwoDeclarationsConflictInEitherOrder(string conflict, bool isReversed)
     {
-        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var plan = PlanSamples.Plan(PlanSamples.Stalls);
         Action<IServiceCollection> rival = conflict switch
         {
@@ -438,6 +542,38 @@ public sealed class PipelinePlanSyncTests
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
         await UpdateAsync(host, planned, new() { Name = "Stalls", Scope = planned.Scope, Schedules = [] });
         (await PipelinesAsync(host)).Single().Name.Should().Be("Stalls");
+    }
+
+    /// <summary>Loads the package with a plan over the targets, if any, and the post and delivery lanes.</summary>
+    private static void LoadWithPosts(IServiceCollection services, params PipelineTargetSpec[] targets)
+    {
+        PlanSamples.Load(services, targets.Length == 0 ? [] : [PlanSamples.Plan(targets)]);
+        services.AddScfdPosts().AddScfdDelivery();
+    }
+
+    /// <summary>Saves a new page of the source and returns its post; without a run it is an import.</summary>
+    private async Task<Guid> SaveAsync(SyncHost host, Guid sourceId, string path, Guid? runId)
+    {
+        var url = PlanSamples.Origin + path;
+        var saved = await host.RunAsync<IPostBroker, Result<CaptureSaveResult>>(posts => posts.SaveCaptureAsync(sourceId, runId, new Capture
+        {
+            ExternalKey = path, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
+            Body = "text"u8.ToArray(), ContentProjection = path, HttpStatus = 200, ContentType = "text/html",
+        }, PostStoreTests.Envelope(path, "text")));
+
+        return saved.Should().BeOfType<Result<CaptureSaveResult>.Success>().Which.Value.Post.Id;
+    }
+
+    /// <summary>Subscribes a new tenant to a pipeline and returns the posts its live backfill brought.</summary>
+    private static async Task<IReadOnlyList<Guid?>> BackfilledAsync(SyncHost host, Guid pipelineId)
+    {
+        var tenant = await ValueAsync(host, registry => registry.RegisterTenantAsync(new() { Slug = "market", Name = "Market" }));
+        await using var scope = host.Services.CreateAsyncScope();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var subscribed = await delivery.SubscribeAsync(new() { TenantId = tenant.Id, PipelineId = pipelineId, BackfillModeType = BackfillModeType.Live });
+        var subscription = subscribed.Should().BeOfType<Result<SubscriptionModel>.Success>().Which.Value;
+
+        return [.. (await delivery.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, cursor: null, limit: 100)).Data.Select(item => item.PostId)];
     }
 
     /// <summary>Changes every value a target's row holds, bar the route.</summary>

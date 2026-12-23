@@ -108,7 +108,7 @@ public sealed class ContentSourceCatalogDeliveryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await DeliveryEventWriter.AppendAsync(connection, transaction, post, type, null, null, host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([]),
+        await DeliveryEventWriter.AppendAsync(connection, transaction, post, post.Status, type, null, null, host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([]),
             [], CancellationToken.None);
         await transaction.CommitAsync();
     }

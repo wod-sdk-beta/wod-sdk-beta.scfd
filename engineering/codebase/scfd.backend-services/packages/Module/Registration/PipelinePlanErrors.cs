@@ -38,10 +38,6 @@ internal static class PipelinePlanErrors
         Error("SelectionChanged", nameof(PipelineTargetSpec.Selection),
             $"Target {targetKey} selects something else than the stored target of that key. Give the new selection a new key.");
 
-    /// <summary>Creates the error for a pipeline another writer declared during the sync.</summary>
-    public static AppError Raced() =>
-        AppErrorFactory.Conflict("Another writer declared a pipeline of the plan during the sync; start the host again.");
-
     private static AppError Error(string code, string property, string message) =>
         ValidationError.From([new FieldError { Property = property, Code = code, Message = message }]);
 }

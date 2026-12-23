@@ -200,7 +200,7 @@ input tokens make 600,000 input tokens (about $0.06) soft and a second such call
 - **Spent** is the cost of every use case and data scope in the window, evals included.
 - **A model without a price costs nothing**, so its calls never move the spend toward the limit. The reading's `unpricedCalls`
   counts the window's attempts on models with no price in effect, and the host logs one warning per such model and process: add
-  the model's price in the AI module. Calls made before a price took effect stay at cost 0 and leave the count once it does.
+  the model's price in the AI module. Calls made before a price took effect stay at cost 0, and in the count, until the window ends.
 - **Operator single runs** are `post-tags run`, `extract run` and the `rental-terms@2` stage run. At `hard` the first two
   answer `Conflict` — "The AI spend limit for this window is reached (… of … USD); raise
   Scfd:Processing:Budget:LimitUsd or wait for the next window." — and the stage reports its unavailable outcome with

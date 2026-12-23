@@ -157,6 +157,50 @@ public abstract class PostDeliveryBrokerConformance
         repost.Should().Be(announcement);
     }
 
+    /// <summary>One text that states another date, price or contact is another post; an equal repost is not.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldKeepEqualTextsApart_WhenTheirDatesPricesOrContactsDiffer()
+    {
+        var context = await ContextAsync();
+        string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {run}";
+        async Task<Guid> SaveAsync(string key, string day = "2026-11-05", decimal price = 500, string phone = "+998901112233") =>
+            Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
+            {
+                Dates = [new() { RoleType = DateRoleType.Start, Value = day, PrecisionLevel = DatePrecisionLevel.Day }],
+                Prices = [new() { Amount = price, Currency = "UZS" }],
+                Contacts = [new() { Type = ContactType.Phone, Value = phone }],
+            })).Post.Id;
+
+        var first = await SaveAsync("first");
+        var otherDate = await SaveAsync("other-date", day: "2026-11-12");
+        var otherPrice = await SaveAsync("other-price", price: 600);
+        var otherPhone = await SaveAsync("other-phone", phone: "+998909998877");
+        var repost = await SaveAsync("repost");
+
+        new[] { first, otherDate, otherPrice, otherPhone }.Should().OnlyHaveUniqueItems("each states something the others do not");
+        repost.Should().Be(first);
+    }
+
+    /// <summary>A part or a reply has a post of its own, and no later link with its text joins it.</summary>
+    /// <param name="role">The role of the link that shares the text.</param>
+    [Theory]
+    [InlineData(LinkRoleType.Part)]
+    [InlineData(LinkRoleType.Reply)]
+    public async Task SaveCapture_ShouldKeepAPartOrAReplyApart_WhenItsTextIsEqual(LinkRoleType role)
+    {
+        var context = await ContextAsync();
+        string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
+        async Task<Guid> SaveAsync(string key, LinkRoleType roleType) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).Post.Id;
+
+        var post = await SaveAsync("post", LinkRoleType.Primary);
+        var other = await SaveAsync("other", role);
+        var repost = await SaveAsync("repost", LinkRoleType.Copy);
+
+        other.Should().NotBe(post);
+        repost.Should().Be(post);
+    }
+
     /// <summary>An unchanged capture brings its media and source warnings to the post, with no new revision.</summary>
     [Fact]
     public async Task SaveCapture_ShouldRefreshItsEvidence_WhenTheContentIsUnchanged()
@@ -679,6 +723,95 @@ public abstract class PostDeliveryBrokerConformance
             .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
     }
 
+    /// <summary>A gone post that another link brings back is new to everyone who never saw it.</summary>
+    [Fact]
+    public async Task SiblingPipelines_ShouldReceivePostNew_WhenAnotherLinkBringsAGonePostBack()
+    {
+        var siblings = await SiblingsAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var capture = Capture("removed") with { OriginKey = origin };
+        var saved = await FindAsync(siblings, siblings.First, capture, "One ad");
+        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var late = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
+
+        var reposted = await FindAsync(siblings, siblings.Second, Capture("reposted") with { OriginKey = origin }, "One ad");
+
+        (reposted.Post.Id, reposted.Post.Status).Should().Be((saved.Post.Id, PostStatus.Live));
+        foreach (var unseen in new[] { late, siblings.SecondSubscription })
+            (await PollAsync(unseen, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((saved.Post.Id, DeliveryEventType.PostNew));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 3)).Data.Select(item => item.Type)
+            .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
+    }
+
+    /// <summary>A link that returns to a post another link kept live makes the post new to nobody.</summary>
+    [Fact]
+    public async Task Subscription_ShouldNotReceivePostNew_WhenALinkReturnsToAPostThatStayedLive()
+    {
+        var siblings = await SiblingsAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var capture = Capture("returning-link") with { OriginKey = origin };
+        var saved = await FindAsync(siblings, siblings.First, capture, "One ad");
+        await FindAsync(siblings, siblings.First, Capture("standing-link") with { OriginKey = origin }, "One ad");
+        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Live, "the other link stands");
+        var unseen = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
+
+        var returned = await FindAsync(siblings, siblings.First, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(20) }, "One ad");
+
+        returned.Post.Links.Should().Contain(link => link.Id == saved.LinkId && link.Status == LinkStatus.Relisted);
+        (await PollAsync(unseen, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((saved.Post.Id, DeliveryEventType.PostChanged));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 4)).Data.Select(item => item.Type)
+            .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
+    }
+
+    /// <summary>A merge that brings a gone survivor back sends it as new to everyone who never saw it.</summary>
+    /// <param name="reason">Why the merged post's own page is in doubt, or null when it is live.</param>
+    /// <param name="status">The survivor's status after the merge.</param>
+    [Theory]
+    [InlineData(null, PostStatus.Live)]
+    [InlineData("direct_404", PostStatus.Suspect)]
+    public async Task Merge_ShouldSendPostNew_WhenItBringsAGoneSurvivorBack(string? reason, PostStatus status)
+    {
+        var siblings = await SiblingsAsync();
+        var (gone, live) = (Capture("gone"), Capture("live"));
+        var survivor = await FindAsync(siblings, siblings.First, gone, "Gone");
+        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(gone, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var loser = await FindAsync(siblings, siblings.Second, live, "Live");
+        if (reason is not null)
+            Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Missing(live) with { Reason = reason })).Status.Should().Be(status);
+        var late = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
+
+        Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+
+        Value(await Posts.GetPostAsync(survivor.Post.Id)).Status.Should().Be(status);
+        (await PollAsync(late, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((survivor.Post.Id, DeliveryEventType.PostNew));
+        (await PollAsync(siblings.SecondSubscription, page => page.Data.Any(item => item.PostId == survivor.Post.Id))).Data
+            .Where(item => item.PostId == survivor.Post.Id).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 3)).Data.Select(item => item.Type)
+            .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
+    }
+
+    /// <summary>An undone merge announces the post that is live again, and not the one that is gone.</summary>
+    [Fact]
+    public async Task Unmerge_ShouldSendPostNew_OnlyOfThePostThatIsLive()
+    {
+        var siblings = await SiblingsAsync();
+        var capture = Capture("gone");
+        var survivor = await FindAsync(siblings, siblings.First, capture, "Gone");
+        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var loser = await FindAsync(siblings, siblings.Second, Capture("live"), "Live");
+        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        var first = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
+        var second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.None);
+
+        Value(await Posts.UnmergeAsync(merge.Id));
+        var mark = await FindAsync(siblings, siblings.First, Capture("mark"), "Mark");
+
+        (await PollAsync(first, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
+        (await PollAsync(second, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((loser.Post.Id, DeliveryEventType.PostNew));
+        var held = (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 5)).Data.Single(item => item.Type == DeliveryEventType.PostUnmerged);
+        (held.PostId, held.Data!.Value.GetProperty("status").GetString()).Should().Be((survivor.Post.Id, "gone"), "a holder learns that the post is gone again");
+    }
+
     /// <summary>A write to a gone post reaches nobody who never saw it; the post's return does, once.</summary>
     /// <param name="write">What is written while the post is gone.</param>
     [Theory]
@@ -895,7 +1028,7 @@ public abstract class PostDeliveryBrokerConformance
         Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill,
-            Context = new Dictionary<string, string> { ["backfill"] = backfill.ToString() },
+            Context = new Dictionary<string, string> { ["subscriber"] = Guid.NewGuid().ToString("N") },
         })).Id;
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>

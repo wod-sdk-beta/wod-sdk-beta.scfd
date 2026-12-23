@@ -66,19 +66,20 @@ internal static class BudgetCalculator
             UseCase = total.UseCase, Model = $"{total.Provider}/{total.Model}", Attempts = total.Attempts, CostMicroUsd = total.CostMicroUsd,
         })];
 
+    /// <summary>Returns when each model's first price takes effect; a model without a price is left out.</summary>
+    /// <param name="prices">Every price row of the AI module.</param>
+    internal static IReadOnlyDictionary<string, DateTimeOffset> FirstPrices(IEnumerable<ModelPriceModel> prices) =>
+        prices.GroupBy(price => $"{price.Provider}/{price.Model}", StringComparer.Ordinal)
+            .ToDictionary(model => model.Key, model => model.Min(price => price.EffectiveFromUtc), StringComparer.Ordinal);
+
     /// <summary>Returns each model of the rows that has no price in effect, with its attempts.</summary>
     /// <param name="rows">The window's attempts and cost per use case and model.</param>
-    /// <param name="prices">Every price row of the AI module.</param>
+    /// <param name="firstPrices">When each model's first price takes effect.</param>
     /// <param name="now">The time of the reading.</param>
     internal static IReadOnlyList<(string Model, long Calls)> Unpriced(IEnumerable<BudgetUsageModel> rows,
-        IEnumerable<ModelPriceModel> prices, DateTimeOffset now)
-    {
-        var priced = prices.Where(price => price.EffectiveFromUtc <= now).Select(price => $"{price.Provider}/{price.Model}")
-            .ToHashSet(StringComparer.Ordinal);
-
-        return [.. rows.Where(row => !priced.Contains(row.Model)).GroupBy(row => row.Model)
+        IReadOnlyDictionary<string, DateTimeOffset> firstPrices, DateTimeOffset now) =>
+        [.. rows.Where(row => !firstPrices.TryGetValue(row.Model, out var from) || from > now).GroupBy(row => row.Model)
             .Select(model => (model.Key, model.Sum(row => row.Attempts)))];
-    }
 
     /// <summary>Builds the reading for a window's rows at a time.</summary>
     /// <param name="options">The guard's settings.</param>

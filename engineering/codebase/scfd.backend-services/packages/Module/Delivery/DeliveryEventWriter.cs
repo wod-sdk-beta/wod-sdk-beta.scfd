@@ -33,9 +33,21 @@ internal sealed record ChannelSubscription(Guid Id, Guid PipelineId, string? Fil
 internal static class DeliveryEventWriter
 {
     /// <summary>Appends a post write to the channel subscriptions that follow it, then to its selectors.</summary>
-    /// <remarks>A pipeline in <paramref name="foundBy"/> found the post with this write: <c>post.new</c> to it.</remarks>
-    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, IReadOnlyCollection<Guid> foundBy, CancellationToken ct)
+    /// <param name="connection">The connection the write runs on.</param>
+    /// <param name="transaction">The post write's transaction.</param>
+    /// <param name="post">The post after the write.</param>
+    /// <param name="before">The post's status before the write.</param>
+    /// <param name="type">The write's own type.</param>
+    /// <param name="runId">The run that caused the write, or null.</param>
+    /// <param name="linkId">The link that caused the write, or null.</param>
+    /// <param name="at">The write's time.</param>
+    /// <param name="filters">The host's post filters.</param>
+    /// <param name="foundBy">The pipelines that found the post with this write.</param>
+    /// <param name="ct">Cancels the write.</param>
+    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, PostStatus? before, DeliveryEventType type,
+        Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, IReadOnlyCollection<Guid> foundBy, CancellationToken ct)
     {
+        bool isReturning = ChannelDeliveryRules.IsReturning(before, StatusOf(post));
         var joined = new List<ChannelSubscription>();
         foreach (var subscription in await ReadChannelsAsync(connection, transaction, post, null, type == DeliveryEventType.PostChanged, ct))
         {
@@ -46,9 +58,8 @@ internal static class DeliveryEventWriter
                 && filters.ShouldIgnoreTagOnlyUpdate(subscription.FilterKey) && IsTagOnlyUpdate(received, post))
                 continue;
 
-            var written = !subscription.WasSeen && foundBy.Contains(subscription.PipelineId) ? DeliveryEventType.PostNew : type;
-
-            if (ChannelDeliveryRules.Choose(written, verdict, subscription.WasSeen, subscription.IsUnmatched, isStateUpdated, StatusOf(post)) is not { } delivered)
+            if (ChannelDeliveryRules.Choose(type, verdict, subscription.WasSeen, subscription.IsUnmatched, isStateUpdated, StatusOf(post),
+                    isReturning || foundBy.Contains(subscription.PipelineId)) is not { } delivered)
                 continue;
 
             await AppendOneAsync(connection, transaction, subscription.Id, post, delivered, runId, linkId, "ingest", at, ct);

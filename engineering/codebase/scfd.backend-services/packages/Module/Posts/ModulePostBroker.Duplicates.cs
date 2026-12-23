@@ -83,7 +83,7 @@ internal sealed partial class ModulePostBroker
     private static float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
     {
         if (!NumberSignature(incoming).AsSpan().SequenceEqual(NumberSignature(candidate))
-            || !string.Equals(StoreJson.Write(incoming.Contacts), StoreJson.Write(candidate.Contacts), StringComparison.Ordinal)
+            || !PostDuplicateRules.HasSameContacts(incoming, candidate)
             || incoming.Media.Count != candidate.Media.Count
             || !incoming.Media.Zip(candidate.Media, IsSameMedia).All(same => same))
             return 0;

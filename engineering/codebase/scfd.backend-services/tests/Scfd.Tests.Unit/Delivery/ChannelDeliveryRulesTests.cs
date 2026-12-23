@@ -38,10 +38,35 @@ public sealed class ChannelDeliveryRulesTests
     }
 
     [Fact]
-    public void Choose_ShouldStillSendAWriteOfAGonePost_ToWhoHoldsIt() =>
-        ChannelDeliveryRules.Choose(DeliveryEventType.PostChanged, true, wasSeen: true, isUnmatched: false, isStateUpdated: false, PostStatus.Gone)
-            .Should().Be(DeliveryEventType.PostChanged);
+    public void Choose_ShouldSendPostNew_WhenAChangeIsHowTheUnseenPostArrives()
+    {
+        foreach (var status in new[] { PostStatus.Live, PostStatus.Suspect })
+            Choose(DeliveryEventType.PostChanged, status, isArriving: true).Should().Be(DeliveryEventType.PostNew);
+        Choose(DeliveryEventType.PostChanged, PostStatus.Gone, isArriving: true).Should().BeNull();
+        Choose(DeliveryEventType.PostUnmerged, PostStatus.Suspect, isArriving: true).Should().BeNull("a lifecycle write announces a live post only");
+    }
 
-    private static DeliveryEventType? Choose(DeliveryEventType type, PostStatus? status) =>
-        ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status);
+    [Fact]
+    public void Choose_ShouldSendTheWritesOwnType_ToWhoHoldsThePost()
+    {
+        foreach (var status in new[] { PostStatus.Live, PostStatus.Gone })
+            ChannelDeliveryRules.Choose(DeliveryEventType.PostChanged, true, wasSeen: true, isUnmatched: false, isStateUpdated: false, status, isArriving: true)
+                .Should().Be(DeliveryEventType.PostChanged);
+    }
+
+    [Theory]
+    [InlineData(PostStatus.Gone, PostStatus.Live, true)]
+    [InlineData(PostStatus.Suspect, PostStatus.Live, true)]
+    [InlineData(PostStatus.Gone, PostStatus.Suspect, true)]
+    [InlineData(PostStatus.Live, PostStatus.Live, false)]
+    [InlineData(PostStatus.Suspect, PostStatus.Suspect, false)]
+    [InlineData(PostStatus.Live, PostStatus.Suspect, false)]
+    [InlineData(PostStatus.Suspect, PostStatus.Gone, false)]
+    [InlineData(PostStatus.Gone, null, false)]
+    [InlineData(null, PostStatus.Live, false)]
+    public void IsReturning_ShouldCompareThePostBeforeAndAfterTheWrite(PostStatus? before, PostStatus? after, bool expected) =>
+        ChannelDeliveryRules.IsReturning(before, after).Should().Be(expected);
+
+    private static DeliveryEventType? Choose(DeliveryEventType type, PostStatus? status, bool isArriving = false) =>
+        ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status, isArriving);
 }

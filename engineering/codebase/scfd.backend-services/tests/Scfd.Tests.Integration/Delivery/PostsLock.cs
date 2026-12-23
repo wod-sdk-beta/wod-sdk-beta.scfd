@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AwesomeAssertions;
+using Scfd.Tests.Integration.ContentPackages;
 using Scfd.Tests.Integration.Posts;
 
 namespace Scfd.Tests.Integration.Delivery;
@@ -21,5 +22,16 @@ internal static class PostsLock
             elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20), "the other session reaches the lock");
             await Task.Delay(20);
         }
+    }
+
+    /// <summary>Waits until that many sessions of a database wait for a lock of any kind.</summary>
+    /// <param name="connectionString">The test database.</param>
+    /// <param name="waiters">The number of waiting sessions to reach.</param>
+    internal static async Task WaitForWaitersAsync(string connectionString, int waiters)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (await ContentStoreProbe.ScalarAsync<long>(connectionString,
+                   "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'") < waiters)
+            await Task.Delay(20, deadline.Token);
     }
 }

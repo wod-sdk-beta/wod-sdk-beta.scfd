@@ -235,16 +235,18 @@ internal static class PostgresPostRepository
             ("base", StoreJson.Write(resolved)), ("post", postId)) is true;
 
     /// <summary>Rolls the post's state up from its checkable links; the state time moves with the state.</summary>
-    internal static Task<int> RollUpStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+    /// <returns>The state the post had before.</returns>
+    internal static async Task<PostStatus> RollUpStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now,
+        CancellationToken ct) =>
+        Enum.Parse<PostStatus>((string)(await connection.ScalarAsync(transaction, """
             WITH rollup AS (SELECT CASE
                 WHEN NOT EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none') THEN 'live'
                 WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND status IN ('live','relisted')) THEN 'live'
                 WHEN EXISTS(SELECT 1 FROM scfd.post_links WHERE post_id=@post AND retired_at IS NULL AND check_capability<>'none' AND status='suspect') THEN 'suspect'
                 ELSE 'gone' END AS state)
             UPDATE scfd.posts p SET state_since=CASE WHEN p.status<>rollup.state THEN @now ELSE p.state_since END,
-                status=rollup.state FROM rollup WHERE p.id=@post
-            """, ct, ("post", postId), ("now", now));
+                status=rollup.state FROM rollup WHERE p.id=@post RETURNING old.status
+            """, ct, ("post", postId), ("now", now)))!, true);
 
     /// <summary>Writes a resolved post and its text, and drops texts in a language their link has left.</summary>
     internal static Task<int> WriteResolvedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, PostEnvelope resolved,

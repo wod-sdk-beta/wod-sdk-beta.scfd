@@ -285,8 +285,9 @@ the step contract. Every type references the BCL and the kernel only.
   a run finds the link; the pipelines that own the link by then keep it
 - a backfill, an adoption and a selector's change window take live and suspect posts, each with its `status`: a suspect post
   missed one check and may still be on offer. Gone, merged and purged posts are left out, and a write to a gone post
-  reaches no subscription that never saw it. A post that comes back from suspect or gone, by a check or by a capture,
-  reaches a matching subscription that never saw it as `post.new`
+  reaches no subscription that never saw it. A post that comes back from suspect or gone, by a check, a capture, a merge
+  or an unmerge, reaches a matching subscription that never saw it as `post.new`. The post's own status before and after
+  the write decides that, never one link's: a link that returns to a post another link kept live brings nothing back
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the

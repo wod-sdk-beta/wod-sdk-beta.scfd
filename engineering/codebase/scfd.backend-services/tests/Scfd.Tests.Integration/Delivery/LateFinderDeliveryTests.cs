@@ -113,13 +113,39 @@ public sealed class LateFinderDeliveryTests
         await using var host = await PostHost.StartAsync();
         var (capture, post) = await ImportAsync(host);
         var late = await LatePipelineAsync(host);
-        // As a section the catalog declared at startup, which takes no stored link.
+        // As a pipeline stored without the link.
         await host.ScalarAsync<Guid>("DELETE FROM scfd.post_link_pipelines WHERE pipeline_id=@pipeline RETURNING pipeline_id", ("pipeline", late.Pipeline));
 
         PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope("ad", Text, 500)));
 
         (await host.PullUntilAsync(late.Subscription, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type))
             .Should().Equal((post.Id, DeliveryEventType.PostNew));
+    }
+
+    [Fact]
+    public async Task Import_ShouldLockItsPipelinesInIdOrder_SoAWriterInThatOrderNeverDeadlocksWithIt()
+    {
+        await using var host = await PostHost.StartAsync();
+        await LatePipelineAsync(host);
+        // The lowest id lies last in the table and in the source's index, so only a stated order reads it first.
+        var lowest = await host.ScalarAsync<Guid>("UPDATE scfd.pipelines SET scope_key='zz' WHERE id=(SELECT id FROM scfd.pipelines ORDER BY id LIMIT 1) RETURNING id");
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        async Task LockAsync(string rows)
+        {
+            await using var command = new NpgsqlCommand($"SELECT 1 FROM scfd.pipelines WHERE {rows} FOR UPDATE", writer, transaction);
+            await command.ExecuteNonQueryAsync();
+        }
+        await LockAsync($"id='{lowest}'");
+
+        var importing = ImportAsync(host);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        await LockAsync($"id<>'{lowest}'");
+        await transaction.CommitAsync();
+
+        await importing;
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(2);
     }
 
     [Fact]

@@ -26,12 +26,14 @@ internal static class PostgresLinkPipelineRepository
         Guid contentSourceId, Guid? runId, DateTimeOffset now, CancellationToken ct)
     {
         var added = new List<Guid>();
+        // Each row locks its pipeline's row: one order keeps two writers from waiting for each other.
         await using var command = connection.Command(transaction, """
             INSERT INTO scfd.post_link_pipelines AS known(link_id,pipeline_id,first_seen_at,is_imported)
             SELECT @link,p.id,@now,CAST(@run AS uuid) IS NULL FROM scfd.pipelines p
             WHERE p.content_source_id=@source AND CASE WHEN CAST(@run AS uuid) IS NULL
                 THEN NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=@link AND NOT f.is_imported)
                 ELSE EXISTS(SELECT 1 FROM scfd.runs r WHERE r.id=@run AND r.pipeline_id=p.id AND r.type=ANY(@finding)) END
+            ORDER BY p.id
             ON CONFLICT(link_id,pipeline_id) DO UPDATE SET is_imported=false WHERE known.is_imported AND NOT EXCLUDED.is_imported
             RETURNING new.pipeline_id,old.link_id IS NULL
             """, ("link", linkId), ("source", contentSourceId), ("run", runId), ("finding", FindingRunTypes.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()), ("now", now));
@@ -55,20 +57,6 @@ internal static class PostgresLinkPipelineRepository
                OR NOT EXISTS(SELECT 1 FROM scfd.captures c WHERE c.link_id=u.id AND c.run_id IS NOT NULL)
             ON CONFLICT DO NOTHING
             """, ct, ("source", contentSourceId), ("pipeline", pipelineId), ("now", now));
-
-    /// <summary>Lists the pipelines that own any of the post's live links.</summary>
-    internal static async Task<IReadOnlyList<Guid>> ListPipelineIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct)
-    {
-        var ids = new List<Guid>();
-        await using var command = connection.Command(transaction, """
-            SELECT DISTINCT f.pipeline_id FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id
-            WHERE l.post_id=@post AND l.retired_at IS NULL
-            """, ("post", postId));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) ids.Add(reader.GetGuid(0));
-
-        return ids;
-    }
 
     /// <summary>Reads the known links a pipeline's listing names that no run of the pipeline has found yet.</summary>
     /// <param name="connection">The connection the read runs on.</param>
@@ -120,6 +108,7 @@ internal static class PostgresLinkPipelineRepository
             WITH added AS (
                 INSERT INTO scfd.post_link_pipelines AS known(link_id,pipeline_id,first_seen_at,is_imported)
                 SELECT DISTINCT f.link_id,f.pipeline_id,@now,false FROM unnest(@links,@pipelines) f(link_id,pipeline_id)
+                ORDER BY f.pipeline_id,f.link_id
                 ON CONFLICT(link_id,pipeline_id) DO UPDATE SET is_imported=false WHERE known.is_imported
                 RETURNING new.link_id,new.pipeline_id,old.link_id IS NULL AS is_new)
             SELECT l.post_id,added.link_id,added.pipeline_id FROM added JOIN scfd.post_links l ON l.id=added.link_id

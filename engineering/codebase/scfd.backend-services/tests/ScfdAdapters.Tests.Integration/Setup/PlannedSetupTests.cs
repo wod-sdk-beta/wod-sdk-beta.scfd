@@ -214,7 +214,7 @@ public sealed class PlannedSetupTests
     [Fact]
     public async Task Setup_ShouldLeaveANewerPlanInForce_WhenItSyncsWhileSetupRuns()
     {
-        string connectionString = await SetupHost.NewDatabaseAsync();
+        await using var connectionString = await SetupHost.NewDatabaseAsync();
         var clock = SetupHost.NewClock();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
         await using var host = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Compose));

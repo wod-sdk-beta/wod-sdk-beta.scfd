@@ -44,7 +44,7 @@ internal sealed partial class ModulePostBroker
 
     private static async Task<Guid?> FindDuplicateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Capture capture, PostEnvelope envelope, byte[] contentHash, CancellationToken ct)
     {
-        if (capture.RoleType is LinkRoleType.Part or LinkRoleType.Reply) return null;
+        if (!PostDuplicateRules.CanJoin(capture.RoleType)) return null;
 
         var normalized = NormalizeText(envelope);
         var candidates = await PostgresPostRepository.ReadDuplicateCandidatesAsync(connection, transaction, UrlKey(capture),
@@ -56,12 +56,13 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Resolves a post from its links' readings and records its revision.</summary>
     /// <remarks>With <paramref name="onlyIfChanged"/> an unchanged <c>base</c> writes nothing.</remarks>
-    private async Task<bool> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, bool increment, CancellationToken ct,
+    /// <returns>The post's status before the write, or null when nothing was written.</returns>
+    private async Task<PostStatus?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, bool increment, CancellationToken ct,
         bool onlyIfChanged = false)
     {
         var readings = await PostgresPostRepository.ReadReadingsAsync(connection, transaction, postId, ct);
 
-        if (readings.Count == 0) return false;
+        if (readings.Count == 0) return null;
 
         var previous = increment ? await PostRevisionLog.ReadAsync(connection, transaction, postId, ct) : null;
         var (resolved, provenance) = ResolveFields(readings);
@@ -75,20 +76,20 @@ internal sealed partial class ModulePostBroker
         resolved = PostExtractionOverlay.Apply(resolved, stored.Event);
 
         if (onlyIfChanged && await PostgresPostRepository.IsBaseUnchangedAsync(connection, transaction, postId, resolved, ct))
-            return false;
+            return null;
 
         string normalizedText = NormalizeText(resolved);
         int matchLength = Math.Min(1000, normalizedText.Length);
         if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
             matchLength--;
-        await PostgresPostRepository.RollUpStateAsync(connection, transaction, postId, now, ct);
+        var before = await PostgresPostRepository.RollUpStateAsync(connection, transaction, postId, now, ct);
         await PostgresPostRepository.WriteResolvedAsync(connection, transaction, postId, resolved, provenance, Kind(resolved), increment ? 1 : 0, now,
             normalizedText[..matchLength], MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
         await PostRevisionLog.RecordAsync(connection, transaction, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, postId, resolved, contentHash, now, ct);
         await QueueFollowUpAsync(connection, transaction, postId, contentHash, now, ct);
 
-        return true;
+        return before;
     }
 
     /// <summary>Holds the field sources that qualify another field: <c>organizer</c> qualifies <c>author</c>.</summary>
@@ -135,13 +136,7 @@ internal sealed partial class ModulePostBroker
     internal static string NormalizeText(PostEnvelope value) => Regex.Replace(
         $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ").Trim();
 
-    /// <summary>Hashes an envelope's dates and prices for duplicate matching.</summary>
-    /// <remarks>The hashed key names never change, so every stored <c>num_sig</c> still matches.</remarks>
-    internal static byte[] NumberSignature(PostEnvelope value) => MD5.HashData(Encoding.UTF8.GetBytes(StoreJson.Write(new
-        {
-            value.Dates, value.Prices,
-        })
-        .Replace("\"isYearInferred\":", "\"yearInferred\":", StringComparison.Ordinal)
-        .Replace("\"isNegotiable\":", "\"negotiable\":", StringComparison.Ordinal)));
-
+    /// <summary>Hashes an envelope's dates and prices as <c>num_sig</c> stores them.</summary>
+    internal static byte[] NumberSignature(PostEnvelope value) =>
+        PostDuplicateRules.NumberSignature(value, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
 }

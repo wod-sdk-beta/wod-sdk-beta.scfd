@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -43,10 +42,11 @@ internal sealed class PipelinePlanSyncService(
         var normalized = PipelinePlanRules.Normalize(plans);
         // The scheduler's gate, then the pipeline rows: the order of every other writer. No holder of the gate waits for a source row.
         if (normalized.Count > 0)
+        {
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
-        // A new check schedule writes links; the posts lock comes first, as a capture's save waits for pipeline rows.
-        if (normalized.Any(plan => plan.Targets.Any(Checks)))
+            // A new pipeline takes stored links. The posts lock comes before any pipeline row, as in a capture.
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
+        }
 
         int added = 0, updated = 0;
         foreach (var plan in normalized)
@@ -59,16 +59,7 @@ internal sealed class PipelinePlanSyncService(
             updated += counts.Updated;
         }
 
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            // Declaring a pipeline takes no scheduler lock, so its insert can win between the read above and this save.
-            return Result<PipelinePlanSyncOutcome>.Fail(
-                ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.PipelinePlans, PipelinePlanErrors.Raced(), null, null));
-        }
+        await NewPipelines.SaveAsync(db, cancellationToken);
 
         return Result<PipelinePlanSyncOutcome>.Ok(new PipelinePlanSyncOutcome
         {
@@ -87,8 +78,9 @@ internal sealed class PipelinePlanSyncService(
             return Fail(PipelinePlanErrors.NoAdapter(plan.ContentSourceKey.Value));
 
         var descriptor = adapter.Describe(source);
+        // No key lock: a completing listing holds a key share of its pipeline's row while it waits for the posts lock.
         var pipelines = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM scfd.pipelines WHERE content_source_id = {contentSourceId} ORDER BY id FOR UPDATE").ToListAsync(ct);
+            $"SELECT * FROM scfd.pipelines WHERE content_source_id = {contentSourceId} ORDER BY id FOR NO KEY UPDATE").ToListAsync(ct);
         var ids = pipelines.Select(row => row.Id).ToArray();
         var schedules = (await db.Schedules.Where(row => ids.Contains(row.PipelineId)).ToListAsync(ct)).ToLookup(row => row.PipelineId);
         int added = 0, updated = 0;

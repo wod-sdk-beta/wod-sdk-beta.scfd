@@ -24,10 +24,14 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules`
   (migration `001-baseline`). Reads only: `scfd.content_source_settings`, `scfd.content_publishers` (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
   reads as turned off.
-- SQL it issues beside the context: `SELECT … FOR UPDATE` on the source and the pipeline it updates. A pipeline
+- SQL it issues beside the context: `SELECT … FOR NO KEY UPDATE` on the pipeline it updates (a finished work item holds
+  the row's key while it waits for the posts lock) and `FOR UPDATE` on the settings the section staging reads. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run.
-- A declaration or update with a check schedule also takes the posts lock, before the pipeline row, and a check
+- Every write that can add a pipeline takes the posts lock before it reads or writes a pipeline row: a declaration, the plan
+  sync and the section staging. `NewPipelines.SaveAsync` saves the staged rows and gives each new pipeline its source's
+  imported links (`Delivery/delivery.md`), in the same transaction.
+- An update with a check schedule also takes the posts lock, after the scheduler's and before the pipeline row, and a check
   schedule added or turned on writes `scfd.post_links.check_capability` (`Posts/posts.md`).
 - The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
   writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).

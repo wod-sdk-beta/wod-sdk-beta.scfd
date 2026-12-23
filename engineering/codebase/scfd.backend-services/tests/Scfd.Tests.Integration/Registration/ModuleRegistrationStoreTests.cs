@@ -1,5 +1,7 @@
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using Scfd.Tests.Integration.Delivery;
+using Scfd.Tests.Integration.Engine;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -257,6 +260,44 @@ public sealed class ModuleRegistrationStoreTests
 
         var filed = Value(await declarer.DeclareContentSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));
         filed.ContentPublisherId.Should().Be(await declarer.PublisherIdAsync("olx.uz"));
+    }
+
+    [Fact]
+    public async Task UpdatePipeline_ShouldFinishBesideACompletingListing_WhenItListsACheckSchedule()
+    {
+        const string site = "https://beside.example.test", listing = site + "/sitemap.xml", ad = site + "/events/1";
+        await using var host = await EngineHost.StartAsync();
+        var finder = (await host.RegisterAsync("beside.example.test")).PipelineId;
+        var edited = (await host.RegisterAsync("beside.example.test", pipelineScope: new() { Url = listing })).PipelineId;
+        host.Fetcher.Set(listing, $"<urlset><url><loc>{ad}</loc></url></urlset>", "application/xml");
+        host.Fetcher.Set(ad, """
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+            "name":"The fixture","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+            """);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        Value(await runs.StartAsync(finder, WorkType.Capture));
+        await host.DrainAsync();
+        Value(await runs.StartAsync(edited, WorkType.Capture));
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await rival.LockPostsAsync(held, CancellationToken.None);
+
+        // The update asks for the posts lock first; the listing then does, with a key share of the update's row.
+        var updating = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().UpdatePipelineAsync(edited, new()
+        {
+            Name = "Edited", Scope = new() { Url = listing }, Schedules = [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
+        });
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        var completing = host.ProcessAsync();
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 2);
+        await held.CommitAsync();
+
+        await Task.WhenAll(updating, completing).WaitAsync(TimeSpan.FromSeconds(30));
+        Value(await updating).Schedules.Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE state='running'")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(2, "the listing recorded the ad it found");
     }
 
     private static IRegistrationBroker Broker(ModuleHost host) =>

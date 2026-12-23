@@ -85,15 +85,16 @@ internal sealed partial class ProcessingBudget(
             }
         }
 
-        var unpriced = await UnpricedCallsAsync(scope.ServiceProvider, rows, now, ct);
+        var unpriced = await UnpricedCallsAsync(scope.ServiceProvider, inferences, start, rows, now, ct);
         var reading = BudgetCalculator.Compose(settings, now, rows) with { UnpricedCalls = unpriced };
         lastGood = reading;
         return reading;
     }
 
-    /// <summary>Counts the attempts on models with no price, warning once per model; null when not known.</summary>
-    private async Task<long?> UnpricedCallsAsync(IServiceProvider services, IReadOnlyList<BudgetUsageModel> rows, DateTimeOffset now,
-        CancellationToken ct)
+    /// <summary>Counts the attempts made while their model had no price; null when not known.</summary>
+    /// <remarks>Warns once per model that still has none.</remarks>
+    private async Task<long?> UnpricedCallsAsync(IServiceProvider services, IInferencesBroker inferences, DateTimeOffset start,
+        IReadOnlyList<BudgetUsageModel> rows, DateTimeOffset now, CancellationToken ct)
     {
         if (services.GetService<IModelPricesBroker>() is not { } broker)
             return null;
@@ -103,13 +104,26 @@ internal sealed partial class ProcessingBudget(
             if (await broker.ListAsync(ct) is not Result<IReadOnlyList<ModelPriceModel>>.Success { Value: var prices })
                 return null;
 
-            var unpriced = BudgetCalculator.Unpriced(rows, prices, now);
+            var firstPrices = BudgetCalculator.FirstPrices(prices);
+            var unpriced = BudgetCalculator.Unpriced(rows, firstPrices, now);
 
             foreach (var (model, calls) in unpriced)
                 if (warned.Add(model))
                     LogModelPriceMissed(model, calls);
 
-            return unpriced.Sum(model => model.Calls);
+            long total = unpriced.Sum(model => model.Calls);
+            // A price never changes a cost already logged, so the calls before a model's first price stay in the count.
+            foreach (var priced in firstPrices.Where(price => price.Value > start && price.Value <= now && rows.Any(row => row.Model == price.Key))
+                         .GroupBy(price => price.Value, price => price.Key))
+            {
+                if (await inferences.TotalsAsync(start, priced.Key, ct)
+                    is not Result<IReadOnlyList<InferenceTotals>>.Success { Value: var earlier })
+                    return null;
+
+                total += BudgetCalculator.Rows(earlier).Where(row => priced.Contains(row.Model)).Sum(row => row.Attempts);
+            }
+
+            return total;
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {

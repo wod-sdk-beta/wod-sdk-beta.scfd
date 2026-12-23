@@ -33,11 +33,13 @@ internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumer
                 continue;
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            // Before any row: a declaration of the same section waits for this insert while it holds the lock.
+            await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, ct);
             ContentSourceSettingsEntity? current = await RelationalQueryableExtensions.FromSql(db.ContentSourceSettings,
                 $"SELECT * FROM scfd.content_source_settings WHERE content_source_id = {row.ContentSourceId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
             if (current is { Status: ContentSourceStatus.Active })
                 await StageAsync(current.ToModel(), ct);
-            await db.SaveChangesAsync(ct);
+            await NewPipelines.SaveAsync(db, ct);
             await transaction.CommitAsync(ct);
             db.ChangeTracker.Clear();
         }

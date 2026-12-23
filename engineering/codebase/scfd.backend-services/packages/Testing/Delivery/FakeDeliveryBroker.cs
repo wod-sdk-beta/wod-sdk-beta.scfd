@@ -36,7 +36,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
-        posts.Updated += (post, type, runId, linkId) => Observe(post, type, [], runId, linkId);
+        posts.Updated += (post, before, type, runId, linkId) => Observe(post, before, type, [], runId, linkId);
         posts.Captured += Observe;
     }
 
@@ -73,7 +73,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (declaration.BackfillModeType != BackfillModeType.None)
                 foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.IsFoundBy(post.Id, pipeline)
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)).OrderBy(post => post.Id))
-                    AppendChannel(entry, post, DeliveryEventType.PostNew, null, null, "backfill");
+                    AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, null, null, "backfill");
 
             return Result<SubscriptionModel>.Ok(subscription);
         }
@@ -272,18 +272,19 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
     private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
 
-    private void Observe(PostModel post, DeliveryEventType? written, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    private void Observe(PostModel post, PostStatus before, DeliveryEventType? written, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
     {
+        bool isReturning = ChannelDeliveryRules.IsReturning(before, StatusOf(post));
         lock (posts.Gate)
         {
             foreach (var entry in subscriptions.Values.Where(entry => entry.Subscription.Type == SubscriptionType.Channel && entry.Subscription.Status == SubscriptionStatus.Active))
             {
                 bool isHeld = entry.Events.Any(item => item.PostId == post.Id);
-                bool isFoundNow = !isHeld && foundBy.Contains(entry.Pipeline!.Id);
+                bool isFoundNow = foundBy.Contains(entry.Pipeline!.Id);
 
                 // An unchanged post goes only to the pipelines that found it with this capture.
-                if (written is null ? isFoundNow && IsDeliverable(post) : isHeld || posts.IsFoundBy(post.Id, entry.Pipeline!))
-                    AppendChannel(entry, post, isFoundNow ? DeliveryEventType.PostNew : written!.Value, runId, linkId, "ingest");
+                if (written is null ? !isHeld && isFoundNow && IsDeliverable(post) : isHeld || posts.IsFoundBy(post.Id, entry.Pipeline!))
+                    AppendChannel(entry, post, written ?? DeliveryEventType.PostNew, isReturning || isFoundNow, runId, linkId, "ingest");
             }
 
             if (written is not { } type) return;
@@ -306,7 +307,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         }
     }
 
-    private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason)
+    private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, bool isArriving, Guid? runId, Guid? linkId, string reason)
     {
         // A passing revision goes out; a held post's first failing one goes out once as post.unmatched.
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
@@ -321,7 +322,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (verdict == true && type == DeliveryEventType.PostChanged && previous is not null && !isStateUpdated && !isUnmatched
             && ShouldIgnoreTagOnlyUpdate(entry.Subscription.FilterKey) && IsTagOnlyUpdate(previous.Data!.Value.GetProperty("base"), post.Base)) return;
 
-        if (ChannelDeliveryRules.Choose(type, verdict, previous is not null, isUnmatched, isStateUpdated, StatusOf(post)) is not { } delivered) return;
+        if (ChannelDeliveryRules.Choose(type, verdict, previous is not null, isUnmatched, isStateUpdated, StatusOf(post), isArriving) is not { } delivered) return;
 
         type = delivered;
         var itemId = ItemId(post, type, string.Empty);

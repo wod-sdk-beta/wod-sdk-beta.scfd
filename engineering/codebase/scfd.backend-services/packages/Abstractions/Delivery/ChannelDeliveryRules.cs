@@ -15,8 +15,10 @@ internal static class ChannelDeliveryRules
     /// <param name="isUnmatched">Whether the subscription's newest record of the post is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the subscription's newest record.</param>
     /// <param name="status">The post's status after the write, or null when it is merged into another post.</param>
+    /// <param name="isArriving">Whether this write finds the post for the pipeline, or brings the post back.</param>
     /// <remarks>A passing revision goes out; a held post's first failure goes out as <c>post.unmatched</c>.</remarks>
-    internal static DeliveryEventType? Choose(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, PostStatus? status)
+    internal static DeliveryEventType? Choose(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, PostStatus? status,
+        bool isArriving)
     {
         bool isLifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
             or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted or DeliveryEventType.PostUnmatched;
@@ -25,7 +27,7 @@ internal static class ChannelDeliveryRules
         if (!wasSeen)
             return verdict != true ? null
                 : isLifecycle ? status == PostStatus.Live ? DeliveryEventType.PostNew : null
-                : status is PostStatus.Live or PostStatus.Suspect ? type
+                : status is PostStatus.Live or PostStatus.Suspect ? isArriving ? DeliveryEventType.PostNew : type
                 : null;
 
         return verdict == true || isLifecycle ? type
@@ -34,6 +36,16 @@ internal static class ChannelDeliveryRules
             : isStateUpdated ? type
             : null;
     }
+
+    /// <summary>Tells whether a write brings a suspect or gone post back, whichever of its links did it.</summary>
+    /// <param name="before">The post's status before the write, or null when nothing was resolved.</param>
+    /// <param name="after">The post's status after the write, or null when it is merged into another post.</param>
+    internal static bool IsReturning(PostStatus? before, PostStatus? after) => after switch
+    {
+        PostStatus.Live => before is PostStatus.Suspect or PostStatus.Gone,
+        PostStatus.Suspect => before == PostStatus.Gone,
+        _ => false,
+    };
 
     /// <summary>Tells whether a revision differs from the received one only by tags and Layer 2 answers.</summary>
     /// <param name="received">The <c>base</c> of the subscription's newest event of the post; changed by the call.</param>

@@ -26,10 +26,10 @@ internal sealed partial class ModulePostBroker
         if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
             && PostTagsContent.Hash(post.Base).AsSpan().SequenceEqual(record.ContentHash)
-            && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
+            && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true) is { } before)
         {
             var updated = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, before, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);
             revised = updated.Revision;
         }
         else if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.ListingUseCase }

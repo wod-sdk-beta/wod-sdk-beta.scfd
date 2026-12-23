@@ -46,7 +46,7 @@ public sealed class ProcessingBudgetTests
             Totals("post-tags", "anthropic", "claude-sonnet-5-5", attempts: 2, cost: 0),
             Totals("extract-listing", "anthropic", "claude-sonnet-5-5", attempts: 3, cost: 0));
         // Sonnet's price starts tomorrow, so no price is in effect for it yet.
-        var prices = new FakePrices(Price("claude-haiku-5-5", Start.AddDays(-1)), Price("claude-sonnet-5-5", Start.AddDays(1)));
+        var prices = new FakePrices(Price("claude-haiku-5-5", Start.AddMonths(-1)), Price("claude-sonnet-5-5", Start.AddDays(1)));
         var warnings = new Warnings();
         using var host = Build(log, options => options.LimitUsd = 10m, prices: prices, warnings: warnings);
 
@@ -56,6 +56,45 @@ public sealed class ProcessingBudgetTests
 
         log.Queries.Should().HaveCount(2);
         warnings.Messages.Should().ContainSingle().Which.Should().Contain("anthropic/claude-sonnet-5-5 has no price");
+    }
+
+    [Fact]
+    public async Task Read_ShouldKeepTheCallsMadeBeforeAModelsFirstPrice_UntilTheWindowEnds()
+    {
+        var log = new FakeLog(
+            Totals("post-tags", "anthropic", "claude-haiku-5-5", attempts: 40, cost: 1_500_000),
+            Totals("post-tags", "anthropic", "claude-sonnet-5-5", attempts: 9, cost: 20_000));
+        // Sonnet was priced an hour ago and repriced since; the log holds five calls it made before the first price.
+        var priced = Start.AddHours(-1);
+        log.TotalsUntil[priced] =
+        [
+            Totals("post-tags", "anthropic", "claude-haiku-5-5", attempts: 30, cost: 1_000_000),
+            Totals("post-tags", "anthropic", "claude-sonnet-5-5", attempts: 3, cost: 0),
+            Totals("extract-listing", "anthropic", "claude-sonnet-5-5", attempts: 2, cost: 0),
+        ];
+        var prices = new FakePrices(Price("claude-haiku-5-5", Start.AddMonths(-1)), Price("claude-sonnet-5-5", Start), Price("claude-sonnet-5-5", priced));
+        var warnings = new Warnings();
+        using var host = Build(log, options => options.LimitUsd = 10m, prices: prices, warnings: warnings);
+
+        (await host.Budget.ReadAsync()).UnpricedCalls.Should().Be(5);
+        host.Clock.Advance(TimeSpan.FromDays(3));
+        (await host.Budget.ReadAsync()).UnpricedCalls.Should().Be(5, "they are as free on a later day of the same window");
+        host.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 0, 5, TimeSpan.Zero));
+        (await host.Budget.ReadAsync()).UnpricedCalls.Should().Be(0, "the next window's spend has a price for every call");
+
+        warnings.Messages.Should().BeEmpty("the model has a price now");
+    }
+
+    [Fact]
+    public async Task Read_ShouldNotKnowTheUnpricedCalls_WhenTheLogRefusesTheEarlierPeriod()
+    {
+        var log = new FakeLog(Totals("post-tags", "anthropic", "claude-sonnet-5-5", attempts: 9, cost: 20_000)) { RefusedUntil = Start.AddHours(-1) };
+        using var host = Build(log, options => options.LimitUsd = 10m, prices: new FakePrices(Price("claude-sonnet-5-5", Start.AddHours(-1))));
+
+        var reading = await host.Budget.ReadAsync();
+
+        reading.UnpricedCalls.Should().BeNull();
+        reading.SpentMicroUsd.Should().Be(20_000, "the spend was read");
     }
 
     [Fact]
@@ -472,6 +511,12 @@ public sealed class ProcessingBudgetTests
 
         internal IReadOnlyList<InferenceTotals> Totals { get; set; } = totals;
 
+        /// <summary>Gets the answers to reads that end at a time; others answer <see cref="Totals"/>.</summary>
+        internal Dictionary<DateTimeOffset, IReadOnlyList<InferenceTotals>> TotalsUntil { get; } = [];
+
+        /// <summary>Gets the end of the reads the log refuses.</summary>
+        internal DateTimeOffset? RefusedUntil { get; init; }
+
         internal IReadOnlyList<InferenceTotalsQuery> Queries => queries;
 
         /// <summary>Makes every read fail: with an exception, or with a failed result.</summary>
@@ -498,9 +543,9 @@ public sealed class ProcessingBudgetTests
             if (error is not null)
                 return Task.FromException<Result<IReadOnlyList<InferenceTotals>>>(error);
 
-            return Task.FromResult(isRefusing
+            return Task.FromResult(isRefusing || query.ToUtc == RefusedUntil
                 ? Result<IReadOnlyList<InferenceTotals>>.Fail(AppErrorFactory.Conflict("The log is unavailable."))
-                : Result<IReadOnlyList<InferenceTotals>>.Ok(Totals));
+                : Result<IReadOnlyList<InferenceTotals>>.Ok(TotalsUntil.GetValueOrDefault(query.ToUtc, Totals)));
         }
 
         public Task<Result<IReadOnlyList<InferenceModel>>> ListAsync(InferenceQuery query, CancellationToken cancellationToken = default) =>

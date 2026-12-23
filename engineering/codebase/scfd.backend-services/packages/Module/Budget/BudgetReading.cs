@@ -46,7 +46,8 @@ public sealed record BudgetReading
     /// <summary>Gets when the log was summed (UTC); a reading kept after a failed read keeps its old time.</summary>
     public required DateTimeOffset ReadAtUtc { get; init; }
 
-    /// <summary>Gets the window's attempts on models with no price, which count as free; none when not known.</summary>
+    /// <summary>Gets the window's attempts made while their model had no price; none when not known.</summary>
+    /// <remarks>They count as free, and a price added since does not change that.</remarks>
     public long? UnpricedCalls { get; init; }
 
     /// <summary>Gets whether an unreadable log with no earlier reading made the guard fail closed.</summary>

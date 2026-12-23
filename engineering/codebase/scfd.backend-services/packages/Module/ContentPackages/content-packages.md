@@ -106,13 +106,16 @@ an operator's.
   refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
 - A target no loaded plan declares any more keeps its rows and runs under its switch. The sync names such targets in one
   warning per start (`2106`); a host without an adapter for the source collects nothing and warns about nothing.
-- The step takes the scheduler's lock, then the source's pipeline rows, after the source rows are written. That order cannot
-  deadlock while no holder of the scheduler's lock writes `content_publishers`, `content_sources` or
-  `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a waiting sync. A host with no plan never takes the lock.
-- A plan with a check also takes the posts lock, between the two: a check schedule the step adds makes the source's
-  stored links checkable (`Posts/posts.md`), and a capture's save holds that lock while it waits for a pipeline row.
-- `DeclarePipelineAsync` takes no scheduler lock. When it declares a planned URL while the sync runs, the sync fails with a
-  `Conflict` and rolls back; the next start adopts the pipeline.
+- The step takes the scheduler's lock, then the posts lock, then the source's pipeline rows in the order of their ids, after
+  the source rows are written. That order cannot deadlock while no holder of the scheduler's lock writes
+  `content_publishers`, `content_sources` or `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a
+  waiting sync. A host with no plan takes neither lock.
+- The posts lock comes before any pipeline row because a capture's save and a finished work item hold or wait for the same
+  rows under it. The rows are locked `FOR NO KEY UPDATE`: a finished work item holds their key while it waits for the posts lock.
+- A pipeline the step adds gets the source's imported posts in the same transaction (`Delivery/delivery.md`), and a check
+  schedule it adds makes the source's stored links checkable (`Posts/posts.md`).
+- `DeclarePipelineAsync` takes the posts lock and no scheduler lock, so it and the sync run one after the other: a planned URL
+  it declared first is adopted, and one the sync wrote first answers it with a `Conflict`.
 
 ## Identity and updates
 
