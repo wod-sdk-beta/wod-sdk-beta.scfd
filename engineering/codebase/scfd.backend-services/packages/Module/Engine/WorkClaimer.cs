@@ -21,6 +21,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal sealed class WorkClaimer(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
+    IOptions<SourceFetchOptions> fetching,
     PipelineAutoOff autoOff,
     EligibleContentSources eligible,
     TimeProvider clock,
@@ -75,7 +76,7 @@ internal sealed class WorkClaimer(
             $"""
             SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
               (SELECT count(*)::int FROM scfd.step_attempts ga
-               WHERE ga.work_item_id=w.id AND ga.outcome='rate_limited' AND ga.http_status IS NULL),
+               WHERE ga.work_item_id=w.id AND (ga.outcome='rate_limited' AND ga.http_status IS NULL OR ga.outcome='fetch_timeout')),
               r.type,p.content_source_id
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
             JOIN scfd.pipelines p ON p.id=w.pipeline_id JOIN scfd.content_source_settings s ON s.content_source_id=p.content_source_id
@@ -89,11 +90,12 @@ internal sealed class WorkClaimer(
               AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
               AND NOT {CatalogGate.ContentSourceOff}
               AND (h.paused_until IS NULL OR h.paused_until<=@now)
-              AND (r.type='post_content_processing' OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now)
+              AND (r.type='post_content_processing'
+                OR COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now AND hs.next_allowed_at<=@reachable)
               AND (w.plan_ref->'requirements'->>'shouldQueueAtHostPace' IS DISTINCT FROM 'true' OR hs.next_allowed_at<=@now)
               {poolRule}
             ORDER BY w.priority DESC,w.due_at,w.id LIMIT 1 FOR UPDATE OF r,w,h SKIP LOCKED
-            """, ("now", now), ("eligible", loaded));
+            """, ("now", now), ("eligible", loaded), ("reachable", now + fetching.Value.MaximumStartWait));
         WorkClaim? claim = null;
         string? unrunnable = null;
         StepItem item;
@@ -111,7 +113,7 @@ internal sealed class WorkClaimer(
                 Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
                 Attempt = reader.GetInt32(8),
             };
-            // A gated rate-limit resume made no request and is unlimited, so it does not count toward the ceiling.
+            // A gated resume or a refused start made no request; an item that really timed out is never claimed again.
             int counted = item.Attempt - reader.GetInt32(11);
             Exception? failure;
 

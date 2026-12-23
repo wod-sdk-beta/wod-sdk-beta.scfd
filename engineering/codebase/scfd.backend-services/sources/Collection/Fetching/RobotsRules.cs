@@ -7,6 +7,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 /// <summary>Evaluates the matching robots groups with longest-path and allow-on-tie precedence.</summary>
 internal sealed class RobotsRules
 {
+    /// <summary>Holds the longest <c>Crawl-delay</c> obeyed as stated.</summary>
+    internal static readonly TimeSpan MaximumCrawlDelay = TimeSpan.FromDays(1);
+
     private readonly IReadOnlyList<Rule[]> _readings;
 
     private RobotsRules(IReadOnlyList<Rule[]> readings, TimeSpan? delay)
@@ -28,7 +31,8 @@ internal sealed class RobotsRules
         {
             var matched = rules.Where(rule => rule.IsMatch(rule.IsAllow ? path : encoded)).ToArray();
 
-            return IsAllowedBy(matched, rule => rule.Length) && IsAllowedBy(matched, rule => rule.LiteralLength);
+            return IsAllowedBy(matched, rule => rule.Length) && IsAllowedBy(matched, rule => rule.LiteralLength)
+                && IsAllowedBy(matched, rule => rule.EncodedLength);
         });
     }
 
@@ -73,14 +77,14 @@ internal sealed class RobotsRules
                 sawDirective = true;
                 // A leading * and encoded reserved characters are read on Disallow only: on Allow they would open paths.
                 if (value.StartsWith('/') || !isAllow && value.StartsWith('*'))
-                    group.Rules.Add(new Rule(isAllow ? NormalizePath(value) : EncodeReserved(NormalizePath(value)), isAllow));
+                    group.Rules.Add(new Rule(NormalizePath(value), isAllow));
             }
             else if (key.Equals("crawl-delay", StringComparison.OrdinalIgnoreCase))
             {
                 sawDirective = true;
                 if (double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double delay)
                     && double.IsFinite(delay) && delay >= 0)
-                    group.Delay = TimeSpan.FromSeconds(Math.Min(delay, 30));
+                    group.Delay = TimeSpan.FromSeconds(Math.Min(delay, MaximumCrawlDelay.TotalSeconds));
             }
         }
 
@@ -145,12 +149,13 @@ internal sealed class RobotsRules
 
     private sealed class Rule(string pattern, bool isAllow)
     {
-        private readonly Regex _pattern = new("^" + Regex.Escape(pattern.TrimEnd('$')).Replace("\\*", ".*")
+        private readonly Regex _pattern = new("^" + Regex.Escape((isAllow ? pattern : EncodeReserved(pattern)).TrimEnd('$')).Replace("\\*", ".*")
             + (pattern.EndsWith('$') ? "$" : string.Empty), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
         internal bool IsAllow { get; } = isAllow;
         internal int Length { get; } = pattern.Length;
         internal int LiteralLength { get; } = pattern.Count(character => character is not '*' and not '$');
+        internal int EncodedLength { get; } = EncodeReserved(pattern).Length;
         internal bool IsMatch(string path) => _pattern.IsMatch(path);
     }
 }

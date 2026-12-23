@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -231,7 +232,7 @@ public sealed class GenericStepBroker : IStepBroker
     {
         string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (text.Length > ReasonLimit) text = text[..ReasonLimit].TrimEnd() + "…";
+        if (text.Length > ReasonLimit) text = TextExtensions.Cut(text, ReasonLimit).TrimEnd() + "…";
 
         return text.Length == 0 ? "The source document could not be parsed." : "The source document could not be parsed: " + text;
     }

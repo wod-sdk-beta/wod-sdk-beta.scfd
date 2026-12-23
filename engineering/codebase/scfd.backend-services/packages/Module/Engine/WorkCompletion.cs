@@ -65,6 +65,9 @@ internal sealed class WorkCompletion(
         bool withinLimits = limit is null;
         bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
         bool refused = IsRefusal(result.OutcomeType);
+        // The fetch names a wait only for a page it never asked for, so the item is not yet read rather than failed.
+        bool isNotYet = claim.Frozen.Type != WorkType.PostContentProcessing
+            && result is { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: not null };
         int captured = 0;
         int created = 0;
         int unchanged = 0;
@@ -120,13 +123,13 @@ internal sealed class WorkCompletion(
             }
 
         // A link that could not be read moves on in the queue, so the links behind it are reached.
-        if (!ok && claim.Frozen.Type is WorkType.Check or WorkType.Refresh
+        if (!ok && !isNotYet && claim.Frozen.Type is WorkType.Check or WorkType.Refresh
             && PostgresDiscoveryRepository.PayloadId(claim.Item, "linkId") is { } unread)
             await PostgresLinkRepository.RecordFailedCheckAsync(connection, transaction, unread, now, ct);
 
         int discovered = 0;
         int savedResults = 0;
-        if (claim.Frozen.Type == WorkType.PostFollowUpCapture && limit is null)
+        if (claim.Frozen.Type == WorkType.PostFollowUpCapture && limit is null && !isNotYet)
         {
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
@@ -198,7 +201,7 @@ internal sealed class WorkCompletion(
             await BackoffAsync(connection, transaction, claim, result, now, ct);
         else if (ok && claim.Frozen.Type != WorkType.PostContentProcessing)
             await ClearBackoffAsync(connection, transaction, claim, now, ct);
-        DateTimeOffset? resumeAt = rateLimitedCapture && limit is null
+        DateTimeOffset? resumeAt = isNotYet ? now + result.RetryAfter : rateLimitedCapture && limit is null
             ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
             : null;
         bool deferred = resumeAt is not null;
@@ -231,7 +234,8 @@ internal sealed class WorkCompletion(
               captured=captured+@captured,new_posts=new_posts+@created,unchanged=unchanged+@unchanged,
               discovered=discovered+@discovered,failed=failed+@failed,requests=requests+@requests,bytes=bytes+@bytes,
               cost_usd_est=cost_usd_est+@cost,is_enumeration_complete=(is_enumeration_complete OR @complete) AND completion_reason_type IS NULL,
-              fetch_outcome_type=CASE WHEN @ok THEN fetch_outcome_type ELSE @outcome END,message=@message WHERE id=@run
+              fetch_outcome_type=CASE WHEN @ok OR @notyet THEN fetch_outcome_type ELSE @outcome END,
+              message=CASE WHEN @notyet THEN message ELSE @message END WHERE id=@run
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed"),
             ("outcome", SnakeCaseEnum<FetchOutcomeType>.ToText(result.OutcomeType)), ("deferred", deferred), ("resume", resumeAt),
@@ -240,7 +244,8 @@ internal sealed class WorkCompletion(
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
             ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
-            ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok));
+            ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok),
+            ("notyet", isNotYet));
         foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
         {
             if (units <= 0)
@@ -279,7 +284,7 @@ internal sealed class WorkCompletion(
                 ("reason", SnakeCaseEnum<RunReasonType>.ToText(limit ?? RunReasonType.SourceOutcome)));
             verdict = await finish.ExecuteScalarAsync(ct) as string;
         }
-        else if (deferred)
+        else if (deferred && !isNotYet)
         {
             await connection.ExecuteAsync(transaction,
                 """

@@ -60,6 +60,7 @@ public sealed class RobotsRulesTests
     [InlineData("User-agent: *\nDisallow: /a\nAllow: *.html", "/a/x.html")]
     [InlineData("User-agent: *\nDisallow: /list\nAllow: /list?f[a]", "/list?f%5Ba%5D=1")]
     [InlineData("User-agent: *\nDisallow: /\nUser-agent: SCFD/0.1\nAllow: /", "/event")]
+    [InlineData("User-agent: *\nDisallow: /a:bc\nAllow: /a%3Ab", "/a%3Abc")]
     public void Allows_ShouldKeepRefusing_WhenOnlyANewlyReadRuleWouldOpenThePath(string robots, string path)
     {
         RobotsRules.Parse(robots, "SCFD/0.1").IsAllowed(new Uri("https://example.com" + path)).Should().BeFalse();
@@ -73,11 +74,40 @@ public sealed class RobotsRulesTests
         RobotsRules.Parse(robots, "SCFD/0.1").IsAllowed(new Uri("https://example.com" + path)).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData('[')]
+    [InlineData(']')]
+    [InlineData(':')]
+    [InlineData('@')]
+    [InlineData('!')]
+    [InlineData('\'')]
+    [InlineData('(')]
+    [InlineData(')')]
+    [InlineData(',')]
+    [InlineData(';')]
+    public void Allows_ShouldLetTheAllowWinATie_WhenBothRulesHoldAReservedCharacter(char reserved)
+    {
+        string path = $"/a{reserved}b";
+        var rules = RobotsRules.Parse($"User-agent: *\nDisallow: {path}\nAllow: {path}", "SCFD/0.1");
+
+        rules.IsAllowed(new Uri("https://example.com" + path)).Should().BeTrue();
+    }
+
     [Fact]
     public void CrawlDelay_ShouldKeepTheLongerDelay_WhenAGroupNamesUsWithAVersion()
     {
         RobotsRules.Parse("User-agent: *\nCrawl-delay: 10\nUser-agent: SCFD/0.1\nDisallow: /x", "SCFD/0.1")
             .CrawlDelay.Should().Be(TimeSpan.FromSeconds(10));
+    }
+
+    [Theory]
+    [InlineData("120", 120)]
+    [InlineData("86400", 86_400)]
+    [InlineData("604800", 86_400)]
+    [InlineData("99999999999999999999", 86_400)]
+    public void CrawlDelay_ShouldBeObeyedAsStated_UpToOneDay(string stated, int seconds)
+    {
+        RobotsRules.Parse("User-agent: *\nCrawl-delay: " + stated, "SCFD/0.1").CrawlDelay.Should().Be(TimeSpan.FromSeconds(seconds));
     }
 
     [Fact]

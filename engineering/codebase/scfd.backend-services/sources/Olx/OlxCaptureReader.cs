@@ -410,10 +410,17 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
 
     private static string? ChallengeMarker(IDocument html)
     {
-        if (ChallengeTitle().IsMatch(html.Title ?? string.Empty)) return "challenge_title";
+        string title = html.Title ?? string.Empty;
+
+        if (ChallengeTitle().IsMatch(title) || ChallengeWords().IsMatch(title) && !IsShowingAds(html)) return "challenge_title";
 
         return html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha']") is not null ? "challenge_element" : null;
     }
+
+    /// <summary>Tells whether a page shows an ad, a catalog or a removed ad, whose own words its title repeats.</summary>
+    private static bool IsShowingAds(IDocument html) =>
+        html.QuerySelector("[data-testid='offer_title'], [data-testid='ad_description'], [data-testid='listing-grid']") is not null
+        || IsRemoved(html) || OlxEmbeddedData.Ad(html) is not null;
 
     private static Dictionary<string, string> Attributes(IDocument html)
     {

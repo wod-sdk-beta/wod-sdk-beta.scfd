@@ -32,7 +32,7 @@ internal sealed class SourceFetchHandler(
     private async Task<HttpResponseMessage> SendWithinAsync(HttpRequestMessage request, CancellationToken expiry,
         CancellationToken cancellationToken)
     {
-        var resourceUsage = new FetchResourceUsageCounters();
+        var resourceUsage = new FetchResourceUsageCounters { ArrivedAt = clock.GetUtcNow() };
         request.Options.Set(FetchResourceUsageCounters.Key, resourceUsage);
         Uri? uri = request.RequestUri;
 
@@ -69,7 +69,7 @@ internal sealed class SourceFetchHandler(
 
             bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
-            var robotsState = RobotsState(request, route, isSharedCache, lease.State, uri.IdnHost.TrimEnd('.').ToLowerInvariant());
+            var (robotsState, isKept) = RobotsState(request, route, isSharedCache, lease.State, uri.IdnHost.TrimEnd('.').ToLowerInvariant());
             TimeSpan gap = options.MinimumDelay;
             if (TimeSpan.FromMilliseconds(lease.State.MinimumDelayMilliseconds) > gap)
                 gap = TimeSpan.FromMilliseconds(lease.State.MinimumDelayMilliseconds);
@@ -84,7 +84,7 @@ internal sealed class SourceFetchHandler(
             {
                 if (policy.RobotsPolicyType == RobotsPolicyType.Obey)
                 {
-                    var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
+                    var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, isKept, gap, request, resourceUsage, cancellationToken);
 
                     if (robots.Failure is { } failure)
                         return failure;
@@ -115,6 +115,7 @@ internal sealed class SourceFetchHandler(
                     }
 
                     response.Dispose();
+                    resourceUsage.IsCommitted = true;
                     uri = next!;
                     continue;
                 }
@@ -171,6 +172,10 @@ internal sealed class SourceFetchHandler(
                 return response;
             }
         }
+        catch (StartTooLateException late)
+        {
+            return Synthetic(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, late.Message, late.Wait);
+        }
         catch (FetchTransportUnavailableException)
         {
             return Synthetic(request, FetchOutcomeType.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
@@ -194,9 +199,9 @@ internal sealed class SourceFetchHandler(
             var delay = Pause(lease.State, FetchOutcomeType.NetworkError, null);
             return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
         }
-        catch (OperationCanceledException) when (expiry.IsCancellationRequested && resourceUsage.IsAwaitingReply)
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested && IsHostSilent(resourceUsage))
         {
-            // A sent request got no reply before the deadline: a silent host pauses as a failed connection does.
+            // A silent host pauses as a failed connection does.
             Pause(lease.State, FetchOutcomeType.FetchTimeout, null);
             throw;
         }
@@ -249,6 +254,7 @@ internal sealed class SourceFetchHandler(
                     }
 
                     response.Dispose();
+                    resourceUsage.IsCommitted = true;
                     uri = next!;
                     continue;
                 }
@@ -288,6 +294,10 @@ internal sealed class SourceFetchHandler(
                 return response;
             }
         }
+        catch (StartTooLateException late)
+        {
+            return Synthetic(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, late.Message, late.Wait);
+        }
         catch (FetchTransportUnavailableException)
         {
             return Synthetic(request, FetchOutcomeType.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
@@ -313,7 +323,7 @@ internal sealed class SourceFetchHandler(
 
             return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
         }
-        catch (OperationCanceledException) when (expiry.IsCancellationRequested && resourceUsage.IsAwaitingReply)
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested && IsHostSilent(resourceUsage))
         {
             await RecordPauseAsync(host, FetchOutcomeType.FetchTimeout, null);
             throw;
@@ -346,7 +356,7 @@ internal sealed class SourceFetchHandler(
 
             bool isSharedCache = !route.IsPrivate && route.Cookies is null
                 && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie");
-            var robotsState = RobotsState(request, route, isSharedCache, lease.State, host);
+            var (robotsState, isKept) = RobotsState(request, route, isSharedCache, lease.State, host);
             TimeSpan gap;
             TimeSpan adaptive = TimeSpan.FromMilliseconds(lease.State.AdaptiveDelayMilliseconds);
             if (pace.Gap is { } own)
@@ -373,7 +383,7 @@ internal sealed class SourceFetchHandler(
 
             if (policy.RobotsPolicyType == RobotsPolicyType.Obey)
             {
-                var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, gap, request, resourceUsage, cancellationToken);
+                var robots = await EnsureRobotsAsync(uri, route, lease, robotsState, isKept, gap, request, resourceUsage, cancellationToken);
 
                 if (robots.Failure is { } failure)
                     return new(failure);
@@ -387,6 +397,7 @@ internal sealed class SourceFetchHandler(
                     return new(Synthetic(request, FetchOutcomeType.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
             }
 
+            RefuseLateStart(lease.State.NextAllowedAt, resourceUsage);
             var validators = isSharedCache && policy.ShouldCacheResponse ? await lease.GetValidatorsAsync(uri.AbsoluteUri, cancellationToken) : null;
             var start = clock.GetUtcNow();
             if (lease.State.NextAllowedAt > start)
@@ -499,25 +510,28 @@ internal sealed class SourceFetchHandler(
         bool IsSharedCache = false);
 
     /// <summary>Picks where a request's robots are cached: the host, the route or this fetch only.</summary>
-    private FetchHostState RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool isSharedCache, FetchHostState hostState, string host)
+    private (FetchHostState State, bool IsKept) RobotsState(HttpRequestMessage request, IFetchTransportLease route, bool isSharedCache, FetchHostState hostState, string host)
     {
         if (isSharedCache)
-            return hostState;
+            return (hostState, true);
 
         return route.IsRobotsCachedByRoute && route.Cookies is null
             && !request.Headers.Contains("Authorization") && !request.Headers.Contains("Cookie")
-            ? RouteRobots.For(host, route.RouteKey) : new FetchHostState();
+            ? (RouteRobots.For(host, route.RouteKey), true) : (new FetchHostState(), false);
     }
 
     private async Task<(HttpResponseMessage? Failure, bool IsLoaded)> EnsureRobotsAsync(
-        Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, TimeSpan gap, HttpRequestMessage original, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
+        Uri uri, IFetchTransportLease route, IFetchHostLease lease, FetchHostState robotsState, bool isKept, TimeSpan gap, HttpRequestMessage original, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         string origin = uri.GetLeftPart(UriPartial.Authority);
         TimeSpan lifetime = robotsState.RobotsStatus >= 500 ? TimeSpan.FromMinutes(5)
-            : robotsState.RobotsStatus is 401 or 403 ? options.RefusalBackoff : options.RobotsCacheDuration;
+            : robotsState.RobotsStatus is 401 or 403 ? options.RefusalBackoff
+            // A delay as long as the cache would give every start to robots.txt and none to a page.
+            : options.RobotsCacheDuration + gap;
         bool fresh = robotsState.RobotsOrigin == origin && robotsState.RobotsCachedAt is { } cached && cached + lifetime > clock.GetUtcNow();
         if (!fresh)
         {
+            bool wasCommitted = resourceUsage.IsCommitted;
             Uri target = new(origin + "/robots.txt");
             for (int redirects = 0; ; redirects++)
             {
@@ -532,6 +546,7 @@ internal sealed class SourceFetchHandler(
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(target, next) || !route.IsAllowed(next!))
                         return (Synthetic(original, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host."), false);
 
+                    resourceUsage.IsCommitted = true;
                     target = next!;
                     continue;
                 }
@@ -554,6 +569,9 @@ internal sealed class SourceFetchHandler(
                     Pause(lease.State, FetchOutcomeType.RobotsDisallowed, null);
                 break;
             }
+
+            // The next fetch reads a kept file from the cache; one kept nowhere is lost with this fetch.
+            resourceUsage.IsCommitted = wasCommitted || !isKept;
         }
 
         if (robotsState.RobotsStatus >= 500)
@@ -571,6 +589,7 @@ internal sealed class SourceFetchHandler(
         if (!route.IsAllowed(uri))
             throw new FetchTransportUnavailableException("The configured route does not allow this origin.");
 
+        RefuseLateStart(lease.State.NextAllowedAt, resourceUsage);
         TimeSpan wait = lease.State.NextAllowedAt - clock.GetUtcNow();
         if (wait > TimeSpan.Zero)
             await Task.Delay(wait, clock, cancellationToken);
@@ -582,6 +601,22 @@ internal sealed class SourceFetchHandler(
         HttpResponseMessage response = await SendAndReadAsync(message, uri, route, method, PrefixPolicy(original, uri), resourceUsage, cancellationToken);
         lease.State.NextAllowedAt = clock.GetUtcNow() + gap;
         return response;
+    }
+
+    /// <summary>Tells whether a request waited half the deadline for its reply; less is our own wait's doing.</summary>
+    private bool IsHostSilent(FetchResourceUsageCounters resourceUsage) =>
+        resourceUsage.SentAt is { } sent && clock.GetElapsedTime(sent) >= options.Timeout / 2;
+
+    /// <summary>Refuses a start that leaves the reply too little of the deadline; nothing is reserved or sent.</summary>
+    /// <remarks>Described in <c>sources/Collection/README.md</c> § Slow hosts.</remarks>
+    private void RefuseLateStart(DateTimeOffset start, FetchResourceUsageCounters resourceUsage)
+    {
+        TimeSpan wait = start - clock.GetUtcNow();
+        TimeSpan longest = resourceUsage.IsCommitted ? options.Timeout : options.MaximumStartWait;
+
+        // Counted from the arrival, since the wait for the host's lock used the same deadline.
+        if (wait > TimeSpan.Zero && start - resourceUsage.ArrivedAt >= longest)
+            throw new StartTooLateException(resourceUsage.IsCommitted ? null : wait);
     }
 
     private HttpRequestMessage CreateMessage(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage? original,
@@ -618,7 +653,7 @@ internal sealed class SourceFetchHandler(
         IFetchHtmlPrefixPolicy? prefixPolicy, FetchResourceUsageCounters resourceUsage, CancellationToken cancellationToken)
     {
         resourceUsage.Requests++;
-        resourceUsage.IsAwaitingReply = true;
+        resourceUsage.SentAt = clock.GetTimestamp();
         HttpResponseMessage response = await route.Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         try
@@ -712,7 +747,7 @@ internal sealed class SourceFetchHandler(
             response.RequestMessage = message;
             if (stoppedEarly)
                 message.Options.Set(SourceFetchMetadata.BodyPrefixKey, true);
-            resourceUsage.IsAwaitingReply = false;
+            resourceUsage.SentAt = null;
 
             return response;
         }
@@ -755,8 +790,13 @@ internal sealed class SourceFetchHandler(
         TimeSpan delay = TimeSpan.FromSeconds(Math.Min(options.RefusalBackoff.TotalSeconds * factor, 3600));
         if (retryAfter is { } requested && requested > delay)
             delay = requested;
-        state.PausedUntil = Later(state.PausedUntil, clock.GetUtcNow() + delay);
-        state.PauseReason = outcome.ToString();
+        DateTimeOffset until = clock.GetUtcNow() + delay;
+        // The reason belongs to the pause that lasts longest.
+        if (state.PausedUntil is not { } paused || until > paused)
+        {
+            state.PausedUntil = until;
+            state.PauseReason = outcome.ToString();
+        }
         if (retryAfter is { } wait)
             state.RetryAfterUntil = Later(state.RetryAfterUntil, clock.GetUtcNow() + wait);
         state.AdaptiveDelayMilliseconds = (int)Math.Min(Math.Max(state.AdaptiveDelayMilliseconds * 2L, (long)options.MinimumDelay.TotalMilliseconds), 30000);
@@ -816,6 +856,14 @@ internal sealed class SourceFetchHandler(
         reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
 
     private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
+
+    /// <summary>Carries the wait until a start that is too far off, or none when asking again would not help.</summary>
+    private sealed class StartTooLateException(TimeSpan? wait) : Exception(wait is null
+        ? "The host's pace is too slow to finish this read in one fetch."
+        : "The host's next start is too far off; the page was not requested.")
+    {
+        internal TimeSpan? Wait { get; } = wait;
+    }
 
     private sealed class ResponseTooLargeException : Exception;
 

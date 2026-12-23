@@ -95,7 +95,7 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.PauseReason ?? DBNull.Value });
             command.Parameters.AddWithValue(State.ConsecutiveFailures);
             command.Parameters.AddWithValue(State.AdaptiveDelayMilliseconds);
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsBody?.Replace("\0", string.Empty) ?? DBNull.Value });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsBody ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = State.RobotsStatus is null ? DBNull.Value : (short)State.RobotsStatus });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)State.RobotsCachedAt ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.RobotsOrigin ?? DBNull.Value });

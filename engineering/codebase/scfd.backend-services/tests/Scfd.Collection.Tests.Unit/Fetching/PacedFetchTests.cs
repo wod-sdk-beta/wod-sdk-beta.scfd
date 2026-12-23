@@ -225,6 +225,42 @@ public sealed class PacedFetchTests
         host.Hosts.State.RetryAfterUntil.Should().Be(host.Clock.Now.AddHours(6));
     }
 
+    [Theory]
+    [InlineData(6 * 3600, FetchOutcomeType.RateLimited)]
+    [InlineData(1, FetchOutcomeType.HttpError)]
+    public async Task Paced_ShouldNameThePauseByTheRefusalThatLastsLongest(int retryAfterSeconds, FetchOutcomeType expected)
+    {
+        var host = Create();
+        var secondSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sent = 0;
+        host.Transport.SendOverride = async (_, cancellation) =>
+        {
+            if (Interlocked.Increment(ref sent) == 1)
+            {
+                await secondSent.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+                var limited = FetchTestHost.Response(HttpStatusCode.TooManyRequests);
+                limited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(retryAfterSeconds));
+                return limited;
+            }
+
+            secondSent.TrySetResult();
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            return FetchTestHost.Response(HttpStatusCode.InternalServerError);
+        };
+
+        var first = host.Fetcher.FetchAsync(Request(Gap));
+        while (host.Hosts.Disposals < 1)
+            await Task.Delay(5);
+        var second = host.Fetcher.FetchAsync(Request(Gap));
+        await first;
+        release.SetResult();
+        await second;
+
+        (await host.Fetcher.FetchAsync(Request(Gap))).OutcomeType.Should().Be(expected);
+        host.Hosts.State.PauseReason.Should().Be(expected.ToString());
+    }
+
     [Fact]
     public async Task Paced_ShouldReadARateLimit_WhenTheStoredPauseReasonCombinesNames()
     {

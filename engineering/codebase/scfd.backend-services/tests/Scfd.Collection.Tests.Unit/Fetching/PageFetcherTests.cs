@@ -373,7 +373,7 @@ public sealed class PageFetcherTests
     public async Task FetchAsync_ShouldCancelWhileWaitingForAHost_WithoutSending()
     {
         var host = new FetchTestHost();
-        host.Hosts.State.NextAllowedAt = host.Clock.Now.AddHours(1);
+        host.Hosts.State.NextAllowedAt = host.Clock.Now.AddSeconds(20);
         using var cancellation = new CancellationTokenSource();
         var fetch = host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a"), RobotsPolicyType = RobotsPolicyType.Ignore }, cancellation.Token);
         cancellation.Cancel();

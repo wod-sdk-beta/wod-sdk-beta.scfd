@@ -69,7 +69,7 @@ internal static partial class AfishaEventProjector
         if (start is not null)
             node["startDate"] = start;
         // The end can come from another showing's schedule; one before the start is dropped.
-        if (end is not null && (start is null || string.CompareOrdinal(end[..10], start[..10]) >= 0))
+        if (end is not null && (start is null || !IsBefore(end, start)))
             node["endDate"] = end;
 
         return (JsonSerializer.SerializeToElement(node), evidence);
@@ -240,6 +240,11 @@ internal static partial class AfishaEventProjector
 
         return new { raw = TextExtensions.Cut(evidence, 500), date };
     }
+
+    /// <summary>Tells whether an end is before its start: as instants when both state a time, else as days.</summary>
+    private static bool IsBefore(string end, string start) => end.Length > 10 && start.Length > 10
+        ? DateTimeOffset.Parse(end, CultureInfo.InvariantCulture) < DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)
+        : string.CompareOrdinal(end[..10], start[..10]) < 0;
 
     private static string? ValidDate(string? raw)
     {

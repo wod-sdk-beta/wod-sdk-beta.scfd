@@ -461,7 +461,9 @@ prints one JSON object as its last stdout line and exits `0` done, `1` refused, 
 pipeline ids are the setup output's `searches[].pipelineId`.
 
 - `pipelines pace --source site/www.olx.uz --ms 15000` sets the least gap between two requests to the source's
-  host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone.
+  host, 1000–60000 ms. Every source on that host shares it, so the pace is the host's, not Haven's alone. A slow pace costs
+  time only: while the next start is more than half of `Scfd:Fetch:Timeout` away, the host's items stay queued. A page that
+  redirects needs its second start within the timeout, so at a pace of the whole timeout (60 s) it fails and is parked.
 - `pipelines run --pipeline <id> [--kind capture|check|refresh|post_preview_capture|post_follow_up_capture]` queues one run (capture by default) and is
   refused while a run of that kind is queued or running. `sweep` is a usage error. The last line is
   `{"pipelineId","runId","kind","status","isWorkerEnabled"}`; on a target whose `Scfd:Worker:Enabled` is false the run is still
@@ -530,7 +532,7 @@ pipeline ids are the setup output's `searches[].pipelineId`.
   - A stage's own gap replaces the host's pace (`pipelines pace`), the reader's declared gap and the 2 s fetch minimum for
     that stage's requests, so a host pace under 2000 ms still behaves as 2000 ms for every request that has no gap of its own;
     `--gap-ms` is the way to go under it. What still binds a request that has its own gap: the host's `robots.txt`
-    `Crawl-delay`, a `Retry-After`, a pause after a challenge, block or rate limit (for every pipeline on the host), and a
+    `Crawl-delay` (as stated, up to one day), a `Retry-After`, a pause after a challenge, block or rate limit (for every pipeline on the host), and a
     delay a refusal raised above the minimum. A refusal stops the run and pauses the host, and a reply still in flight does not
     lift that pause.
 - `pipelines auto-off --pipeline <id> --after <0-1000|default>` sets how many failed runs in a row turn this pipeline's
@@ -849,11 +851,11 @@ unset key keeps the module's default, and its `ConnectionString` is always SCFD'
 | `Scfd:Worker:AutoOffAfter` | `10` | 0–1000 | failed runs in a row that turn a pipeline's schedules off; `0` never |
 | `Scfd:Fetch:UserAgent` | `SCFD/0.1` | names SCFD | the user agent every source request sends |
 | `Scfd:Fetch:MinimumDelay` | `00:00:02` | 2–30 s | the least gap between two requests to one host |
-| `Scfd:Fetch:Timeout` | `00:01:00` | up to 10 min | a fetch's deadline, robots and pacing waits included |
+| `Scfd:Fetch:Timeout` | `00:01:00` | up to 10 min | a fetch's deadline, robots and pacing waits included; a start half of it or more away is not waited for, and the item stays queued |
 | `Scfd:Fetch:MaximumResponseBytes` | `5242880` | 1 KiB–100 MiB | the largest decoded response |
 | `Scfd:Fetch:MaximumRedirects` | `5` | 0–10 | same-host redirects followed |
-| `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused |
-| `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first refusal pause; repeats widen it, up to one hour |
+| `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused, plus one gap of the host |
+| `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first refusal pause; repeats widen it, up to one hour. A host that answers 401 or 403 on `robots.txt` is read as disallowing everything and is asked for it again after each pause, so about once an hour |
 
 `deploy.yml` declares `Scfd:Worker:Enabled` only; set the other keys as owner keys on the target, with `__` for `:` in an
 environment variable (`Scfd__Worker__AutoOffAfter`).

@@ -328,7 +328,7 @@ public sealed class FetchTransportTests
     public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(bool paced, bool robots)
     {
         var host = new FetchTestHost();
-        host.Options.Timeout = TimeSpan.FromMilliseconds(200);
+        host.Options.Timeout = TimeSpan.FromMilliseconds(600);
         host.Transport.SendOverride = async (_, cancellation) =>
         {
             await Task.Delay(Timeout.Infinite, cancellation);
@@ -363,6 +363,42 @@ public sealed class FetchTransportTests
         result.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
         host.Transport.Requests.Should().BeEmpty();
         host.Hosts.State.PausedUntil.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldNotPauseTheHost_WhenOurOwnWaitLeftItsReplyTooLittleTime(bool paced)
+    {
+        var host = new FetchTestHost();
+        host.Options.Timeout = TimeSpan.FromSeconds(1);
+        host.Transport.SendOverride = async (_, cancellation) =>
+        {
+            await Task.Delay(Timeout.Infinite, cancellation);
+            return FetchTestHost.Response();
+        };
+        var held = await host.Hosts.AcquireAsync("example.com", CancellationToken.None);
+        var fetch = host.Fetcher.FetchAsync(Request() with { Pace = paced ? new RequestPace() : null });
+        await Task.Delay(700); // Another fetch keeps the host locked for most of the deadline.
+        await held.DisposeAsync();
+
+        (await fetch).OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+
+        host.Hosts.State.PausedUntil.Should().BeNull("the host had a third of the deadline to answer");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldReadRobotsWithoutItsNulCharacters_WhenItJudgesTheFirstPage(bool paced)
+    {
+        var host = new FetchTestHost();
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "User-agent: *\nDis\0allow: /", type: "text/plain"));
+
+        var result = await host.Fetcher.FetchAsync(Request() with { RobotsPolicyType = RobotsPolicyType.Obey, Pace = paced ? new RequestPace() : null });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
+        host.Hosts.State.RobotsBody.Should().Be("User-agent: *\nDisallow: /");
     }
 
     [Theory]

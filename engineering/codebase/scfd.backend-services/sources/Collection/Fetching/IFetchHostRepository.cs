@@ -63,8 +63,8 @@ public sealed class FetchHostState
     /// <summary>Gets or sets the gap a refusal raised above the minimum, in milliseconds.</summary>
     public int AdaptiveDelayMilliseconds { get; set; } = 2000;
 
-    /// <summary>Gets or sets the cached <c>robots.txt</c> body.</summary>
-    public string? RobotsBody { get; set; }
+    /// <summary>Gets or sets the cached <c>robots.txt</c> body, kept without its NUL characters.</summary>
+    public string? RobotsBody { get; set => field = value?.Replace("\0", string.Empty); }
 
     /// <summary>Gets or sets the origin the cached robots were read from.</summary>
     public string? RobotsOrigin { get; set; }

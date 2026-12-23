@@ -266,6 +266,17 @@ public sealed class GenericStepBrokerTests
     }
 
     [Fact]
+    public async Task Detail_ShouldCutALongReason_WithoutSplittingASurrogatePair()
+    {
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.Ok, Document = CaptureReaderTests.Document("<h1>Teaser</h1>") });
+
+        StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader(new string('r', 299) + "\U0001F600 tail", null)])
+            .ExecuteAsync(Item(stepKey: "detail"), new Context());
+
+        result.Message.Should().Be(Prefix + new string('r', 299) + "…");
+    }
+
+    [Fact]
     public async Task Enumerate_ShouldKeepAReaderRefusalAsAParseFailure()
     {
         var evidence = new LinkObservation { ExternalKey = "stable-id", SignalType = LinkSignalType.StrongNegative, Reason = "soft_404", HttpStatus = 200 };

@@ -63,7 +63,21 @@ internal sealed class FetchTestHost
     internal sealed class TestClock : TimeProvider
     {
         internal DateTimeOffset Now { get; set; } = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero);
+
+        /// <summary>Gets or sets whether a wait ends at once with the clock moved on by it.</summary>
+        internal bool IsSkippingWaits { get; set; }
+
         public override DateTimeOffset GetUtcNow() => Now;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (!IsSkippingWaits || dueTime <= TimeSpan.Zero)
+                return base.CreateTimer(callback, state, dueTime, period);
+
+            Now += dueTime;
+
+            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 
     internal sealed class ScriptedTransport : HttpMessageHandler

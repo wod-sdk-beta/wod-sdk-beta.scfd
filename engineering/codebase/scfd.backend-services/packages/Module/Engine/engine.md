@@ -74,8 +74,8 @@ calls the adapter's brokers.
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
   busy lane or a paused host does not count
 - so no run lives for ever: the page and item limits admit finitely many items, each is claimed at most `MaxAttemptsPerItem` times for
-  one lease, a host's pause ends (after 64 x `RefusalBackoff` at most, or its Retry-After), and a lane claims its items oldest first
-  (no adapter sets a priority), so a newer run never overtakes an older one
+  one lease, a host's pause ends (after 64 x `RefusalBackoff` at most, or its Retry-After), its next start comes (its pace, at most a day
+  for a `Crawl-delay`), and a lane claims its items oldest first (no adapter sets a priority), so a newer run never overtakes an older one
 - a run with no work left is `completed` when no item failed, `partial` when at least one finished, `failed` when none did
   (`PostgresRunRepository.FinishAsync`); a limit or a refusal ends it `partial`
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
@@ -133,8 +133,14 @@ calls the adapter's brokers.
 
 ## Claims and completion
 
-- a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes aside, or
-  whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
+- a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
+  timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
+- a `FetchTimeout` with a `RetryAfter` says the page was never asked for (`sources/Collection/README.md` § Slow hosts): the item goes back to
+  the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
+  no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
+  retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again
+- a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes and refused starts
+  aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
   names the exception's type and JSON path only, as its text may quote the post. Its target is released as after a failed read: a
   catalog page is finished, a discovery counts a failed attempt, a link's next check moves on
 - an operator-paused source holds its runs that have not started; a run that already started finishes its work

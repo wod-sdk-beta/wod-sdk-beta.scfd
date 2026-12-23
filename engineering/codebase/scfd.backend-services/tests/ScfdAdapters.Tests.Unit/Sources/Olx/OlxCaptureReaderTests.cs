@@ -417,6 +417,8 @@ public sealed class OlxCaptureReaderTests
     [Theory]
     [InlineData("<html><head><title>Access denied</title></head></html>", "challenge_title")]
     [InlineData("<title>Just a moment...</title><form id='challenge-form'></form>", "challenge_title")]
+    [InlineData("<title>OLX.uz - Access Denied</title>", "challenge_title")]
+    [InlineData("<title>Please solve the captcha</title><h1>One more step</h1>", "challenge_title")]
     [InlineData("<html><body><form action='/captcha/verify'></form></body></html>", "challenge_element")]
     [InlineData("<html><body><div id='cf-challenge-running'></div></body></html>", "challenge_element")]
     public void Detect_ShouldReportOlxChallengePagesAsChallenges(string html, string evidence)
@@ -437,6 +439,15 @@ public sealed class OlxCaptureReaderTests
         reader.Detect(Probe(Visible() + Product())).Should().BeNull();
         reader.Detect(Probe("<title>Access denied</title>", "https://example.com/d/obyavlenie/desk-IDAb12.html")).Should().BeNull();
         reader.Detect(Probe("{\"title\":\"Access denied\"}", contentType: "application/json")).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("<div data-testid='offer_title'><h4>Ввод captcha на дому</h4></div>")]
+    [InlineData("<div data-testid='listing-grid'><a href='/d/obyavlenie/other-IDQ7.html'>Ввод captcha на дому</a></div>")]
+    [InlineData("<div data-testid='ad-inactive'>Объявление неактивно</div>")]
+    public void Detect_ShouldPassAPageOfAds_WhenTheirWordsAreInItsTitle(string content)
+    {
+        new OlxCaptureReader().Detect(Probe("<title>Ввод captcha на дому - OLX.uz</title>" + content)).Should().BeNull();
     }
 
     [Fact]

@@ -602,6 +602,8 @@ public sealed class AfishaCaptureReaderTests
     [Theory]
     [InlineData("2026-09-17T10:00:00+05:00", "2026-09-18T18:00:00+05:00", null)]
     [InlineData("2026-11-21T10:00:00+05:00", "2026-11-23T18:00:00+05:00", "2026-11-23T18:00:00+05:00")]
+    [InlineData("2026-11-21T12:00:00+05:00", "2026-11-21T14:00:00+05:00", null)]
+    [InlineData("2026-11-21T17:00:00+05:00", "2026-11-21T13:00:00Z", "2026-11-21T13:00:00Z")]
     public async Task Read_ShouldDropAScheduleEnd_WhenItIsBeforeTheEventStart(string scheduleStart, string scheduleEnd, string? expected)
     {
         string html = Page(
@@ -614,6 +616,23 @@ public sealed class AfishaCaptureReaderTests
 
         node.GetProperty("startDate").GetString().Should().Be("2026-11-21T17:00:00+05:00");
         (node.TryGetProperty("endDate", out JsonElement end) ? end.GetString() : null).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("2026-11-21T00:30+05:00", "2026-11-20T22:00Z", true)]
+    [InlineData("2026-11-21T00:30+05:00", "2026-11-20T19:00Z", false)]
+    [InlineData("2026-11-21T17:00:00+05:00", "2026-11-21", true)]
+    [InlineData("2026-11-21", "2026-11-21T14:00:00+05:00", true)]
+    [InlineData("2026-11-21T17:00:00+05:00", "2026-11-20", false)]
+    public async Task Read_ShouldKeepAnEnd_WhenItIsNotBeforeTheStart(string start, string end, bool isKept)
+    {
+        string html = Page($$"""
+            <script type="application/ld+json">{"@type":"Event","startDate":"{{start}}","endDate":"{{end}}"}</script>
+            """, new { title = "Fair", type = "EVENT" });
+
+        JsonElement node = (await Read(html)).Captures.Single().Structured[0];
+
+        node.TryGetProperty("endDate", out _).Should().Be(isKept);
     }
 
     [Theory]

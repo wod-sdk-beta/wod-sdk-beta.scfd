@@ -15,6 +15,9 @@ public sealed class SourceFetchOptions
     /// <summary>Gets or sets the deadline, including robots and pacing waits.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>Gets the wait for a start at which a fetch is refused: half of <see cref="Timeout"/>.</summary>
+    public TimeSpan MaximumStartWait => Timeout / 2;
+
     /// <summary>Gets or sets the maximum uncompressed response size.</summary>
     public int MaximumResponseBytes { get; set; } = 5 * 1024 * 1024;
 

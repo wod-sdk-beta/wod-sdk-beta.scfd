@@ -160,6 +160,19 @@ public sealed class SourceCollectionPipelinesTests
     }
 
     [Fact]
+    public async Task HostedService_ShouldStopCleanly_WhenARunFailsOnTheHostsStop()
+    {
+        var pipelines = new FailingOnStopPipelines();
+        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), TimeProvider.System);
+        await service.StartAsync(CancellationToken.None);
+        await pipelines.Running.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await service.StopAsync(CancellationToken.None);
+
+        service.ExecuteTask!.IsFaulted.Should().BeFalse("a handler that fails while it is stopped does not fail the host");
+    }
+
+    [Fact]
     public void AddPipeline_ShouldReject_ASecondPipelineOfTheSameName()
     {
         var builder = new ServiceCollection().AddSourceCollection().AddPipeline<RecordingHandler>(Name, _ => { });
@@ -210,6 +223,25 @@ public sealed class SourceCollectionPipelinesTests
 
             second.TrySetResult();
             return Task.FromResult(Result<SourceCollectionPipelineRun>.Fail(AppErrorFactory.NotFound("Nothing to run.")));
+        }
+    }
+
+    /// <summary>Runs until it is stopped, then fails with an error that is no cancellation.</summary>
+    private sealed class FailingOnStopPipelines : ISourceCollectionPipelines
+    {
+        private readonly TaskCompletionSource running = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IReadOnlyCollection<string> Names => [Name];
+        internal Task Running => running.Task;
+
+        public async Task<Result<SourceCollectionPipelineRun>> RunAsync(string name, CancellationToken cancellationToken = default)
+        {
+            var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = cancellationToken.Register(stopped.SetResult);
+            running.TrySetResult();
+            await stopped.Task;
+
+            throw new InvalidOperationException("The handler's store is closed.");
         }
     }
 
