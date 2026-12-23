@@ -197,7 +197,13 @@ readable. Register an updated event prompt through the command above to start as
   - A month without a day backs any day of it, but only when the quote names no day at all. Outside English, a number after
     a month name that a word follows counts something else (`в декабре 3 показа`).
   - Without any month the quote's bare numbers are its days (`17 числа`). Clock times, grouped thousands, money, scaled
-    numbers and percents name no day.
+    numbers, percents and phone numbers name no day.
+  - Nor does a number that belongs to a floor, a rating, an area or a version (`4/9 этаж`, `Рейтинг 4.9`), to an address
+    or a room (`дом 12, 15 декабря`), to a count (`Dec 12 artists`), or `24/7`. A place's number stays a day when the month
+    follows it (`Модный дом 12 декабря`). Of two numbers parted by a comma, the one after a capitalized name is a house
+    (`Навои 12, 15 декабря`), unless the word names a day, a month or a show.
+  - A month without a day does not back the very number the quote gives to something else (`декабрь 12 мастеров` is not the
+    12th). `may` after `you`, `we` or the like is a verb.
   - It reads no weekday, relative phrase or spelled-out number. A range passes on its start or its end.
   - Two cases pass without it: an `estimated` occurrence, whose quote is the model's working-out and is only checked to
     exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
@@ -208,6 +214,9 @@ readable. Register an updated event prompt through the command above to start as
 - Layer 2 reads a conventional unit (`у.е.`, `у. е.`, `y.e.`, `уе`) in a deposit or advance claim as USD, so a claim of USD
   passes and a claim of no or another currency does not. `rental-terms@2` (`RentalTermEvidence.Parse`) keeps its pinned
   rule that a USD claim for `500 у.е.` is rejected (`RentalTermsV2Tests`).
+- The checks take time in proportion to the quote and its clause (`HostileTextTests`): a run of blanks counts as two at
+  most, a list of days is read once from its month leftwards, and a value looks only at the nearest label on each side,
+  up to 300 characters away.
 - The utilities cue reads `kommunal`, `komunal`, `kamunal`, `коммунал…` and `комунал…`.
 - The `commission` term takes the checks of the other terms (`RentalTermEvidence.CheckListingTerms` maps the listing's
   types onto them): the quote holds a commission cue (`комиссия`, `komissiya`, `commission`, `vositachilik haqi`); a

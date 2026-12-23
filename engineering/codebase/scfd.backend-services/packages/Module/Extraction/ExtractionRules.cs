@@ -155,7 +155,7 @@ internal static partial class ExtractionRules
     private static partial Regex Phone();
     [GeneratedRegex(@"^(?:20|33|50|55|61|62|65|66|67|69|70|71|72|73|74|75|76|77|78|79|88|90|91|93|94|95|97|98|99)\d{7}$", RegexOptions.CultureInvariant)]
     private static partial Regex UzbekLocal();
-    [GeneratedRegex(@"\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b[A-Z0-9._%+\-]{1,64}@[A-Z0-9.\-]+\.[A-Z]{2,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Email();
     [GeneratedRegex(@"\b(?:uchun|bilan|tadbir|narxi|toshkent|bo['‘’ʻ`]ladi|ko['‘’ʻ`]rgazma)\b", RegexOptions.CultureInvariant)]
     private static partial Regex UzbekWords();

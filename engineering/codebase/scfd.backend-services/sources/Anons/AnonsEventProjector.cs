@@ -128,10 +128,10 @@ internal static partial class AnonsEventProjector
         return OffsetDate().IsMatch(raw) && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? raw : null;
     }
 
-    [GeneratedRegex(@"вход\s+(?:для\s+посетител\w*\s+)?(?:свободн\w*|бесплатн\w*)|бесплатн\w*\s+вход|kirish\s+bepul|free\s+(?:entry|admission)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"вход\s+(?:для\s+посетител\w*\s+)?(?:свободн\w*|бесплатн\w*)|бесплатн\w{0,20}\s+вход|kirish\s+bepul|free\s+(?:entry|admission)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FreeAdmission();
 
-    [GeneratedRegex(@"при[её]м\s+заявок|заявки\s+на\s+(?:конкурс|участие)|открыт\w*\s+конкурс|ariza(?:lar)?\s+qabul|ochiq\s+tanlov", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"при[её]м\s+заявок|заявки\s+на\s+(?:конкурс|участие)|открыт\w{0,20}\s+конкурс|ariza(?:lar)?\s+qabul|ochiq\s+tanlov", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ApplicationTitle();
 
     [GeneratedRegex(@"\bUZS\b|сум(?:ов|а)?|so['‘’ʻ]?m|сўм", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

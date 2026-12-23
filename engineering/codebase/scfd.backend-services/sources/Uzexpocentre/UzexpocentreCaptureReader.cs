@@ -230,7 +230,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     private static string Clean(string? text) => Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
     [GeneratedRegex(@"\b20\d{2}\b", RegexOptions.CultureInvariant)]
     private static partial Regex Year();
-    [GeneratedRegex(@"\S+@\S+|(?<![\w-])\+?\d[\d\s().\-–]{6,}\d|\b(?:tel|phone|fax|web-?site|e-?mail)\b|\bwww\.|https?://",
+    [GeneratedRegex(@"(?<!\S)\S+@\S|(?<![\w-])\+?\d[\d\s().\-–]{6,}\d|\b(?:tel|phone|fax|web-?site|e-?mail)\b|\bwww\.|https?://",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ContactStart();
     [GeneratedRegex(@"^\d{1,3}\.?$", RegexOptions.CultureInvariant)]

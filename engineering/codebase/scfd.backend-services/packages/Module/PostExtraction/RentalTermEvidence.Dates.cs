@@ -17,7 +17,10 @@ internal static partial class RentalTermEvidence
     private const string WeekdayPattern = @"(?:\s?\([^()0-9]{1,20}\))?";
     private const string DayPattern = "(?<day>[0-9]{1,2})(?![0-9])" + DaySuffixPattern + WeekdayPattern;
     private const string AfterDayPattern = "(?<day>[0-9]{1,2})(?![0-9]|[.:][0-9])" + DaySuffixPattern;
-    private const string DayJoinPattern = @"(?:\.?\s*[-–—−]\s*,?\s*|\s*[,&]\s*(?:(?:и|va|ва|and)\s+)?|\s*(?:-\s*)?(?:и|va|ва|hamda|and|to|до|по|dan|дан)\s*)";
+    // Each blank has one place to go: a second one would double the ways to read every joined number.
+    private const string DayJoinPattern = @"(?:\.?\s*[-–—−]\s*(?:,\s*)?|\s*[,&]\s*(?:(?:и|va|ва|and)\s+)?|\s*(?:-\s*)?(?:и|va|ва|hamda|and|to|до|по|dan|дан)\s*)";
+    private const string MonthStemPattern = "(?:jan|yan|feb|fev|mar|apr|may|jun|iyun|jul|iyul|aug|avg|sep|sen|oct|okt|nov|noy|dec|dek|янв|фев|мар|апр|ма[йяею]|июн|июл|авг|сен|окт|ноя|дек)";
+    private const string GradeWordPattern = @"(?:этаж(?:е|а|и|ей|ный|ного)?|эт|floors?|qavat\p{L}*|қават\p{L}*|рейтинг\p{L}*|reyting\p{L}*|rating|оценк[аи]|балл\p{L}*|score|верси[яи]|version|площадь|участок)";
     private const string YearWordPattern = @"\s?-?\s?(?:yil\p{L}*|йил\p{L}*|г(?:\.|ода?|оду)?)(?!\p{L})";
 
     /// <summary>Whether <paramref name="quote"/> states the date <paramref name="value"/> at its precision.</summary>
@@ -46,19 +49,27 @@ internal static partial class RentalTermEvidence
             return false;
 
         // With no date in the quote its bare numbers are the only days it can name.
-        return dates.Count == 0 ? numbers.Contains(stated)
-            : named.Any(date => date.Days.Contains(stated)) || (named.Count > 0 && dates.All(date => date.Days.Length == 0));
+        if (dates.Count == 0)
+            return numbers.Contains(stated);
+        if (named.Any(date => date.Days.Contains(stated)))
+            return true;
+
+        // A month alone backs any day but the number the quote gives something else: "Dec 12 artists".
+        return named.Count > 0 && dates.All(date => date.Days.Length == 0)
+            && (numbers.Contains(stated) || QuoteNumber().Matches(quote).All(number => NumberOf(number.Value) != stated));
     }
 
-    /// <summary>Returns the quote without the numbers that name no date: money, clock times, percents.</summary>
+    /// <summary>Returns the quote without the numbers that name no date: phones, money, times, places, counts.</summary>
     private static string DateText(string quote)
     {
-        string text = Normalize(quote);
+        // Only the raw quote shows a name's capital letter and tells "may" from "May".
+        string text = PhoneNumber().Replace(Normalize(VerbMay().Replace(NamedPlace().Replace(quote, " "), " ")), " ");
+        char[] rest = text.ToCharArray();
         foreach (TextAmount money in TextAmountReader.Read(text))
             if (money.Currency is not null)
-                text = text.Remove(money.Index, money.Length).Insert(money.Index, new string(' ', money.Length));
+                Array.Fill(rest, ' ', money.Index, money.Length);
 
-        return NotADate().Replace(text, " ");
+        return ShortGaps(NotADate().Replace(ShortGaps(new string(rest)), " "));
     }
 
     private static List<StatedDate> StatedDates(string text)
@@ -142,7 +153,7 @@ internal static partial class RentalTermEvidence
     /// <summary>Returns the last days that only grow: "с 10 до 18, 5 декабря" names the 5th alone.</summary>
     private static int[] LastRun(Group group)
     {
-        int[] days = [.. group.Captures.Select(day => NumberOf(day.Value))];
+        int[] days = [.. group.Captures.OrderBy(day => day.Index).Select(day => NumberOf(day.Value))];
         int first = days.Length - 1;
         while (first > 0 && days[first - 1] < days[first])
             first--;
@@ -164,21 +175,39 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex("(?<![0-9])[0-9]{1,4}(?![0-9])", PatternOptions)]
     private static partial Regex QuoteNumber();
 
-    // Clock times (19:00, 19.00, soat 19), grouped thousands, scaled numbers, money and percents hold digits that name no day or month.
+    [GeneratedRegex(TextAmountReader.PhonePattern, PatternOptions)]
+    private static partial Regex PhoneNumber();
+
+    // "Навои 12, 15 декабря": of two numbers parted by a comma, the one after a name is a house.
+    [GeneratedRegex(@"(?<=(?<!\p{L})(?!(?i:" + MonthStemPattern + @"\p{L}*|со?|во?|на|по|до|от|on|from|(?:дат|числ|дн|sana|сана|kun|кун|пон|вторн|сред|четв|пятн|субб|воскр|mon|tue|wed|thu|fri|sat|sun"
+        + @"|показ|концерт|спектакл|сеанс|выставк|ярмарк|мероприят|show|concert)\p{L}*)(?!\p{L}))\p{Lu}[\p{L}'’‘ʻʼ`]{2,30}\s)[0-9]{1,3}"
+        + @"(?=,\s?[0-9]{1,2}(?:\s?[-–—−]\s?[0-9]{1,2})?(?:(?:\s?-?\s?(?:го|е|th|st|nd|rd))?[\s-]{0,2}(?i:" + MonthStemPattern + @")|[./][0-9]{1,2}(?![0-9])))", PatternOptions)]
+    private static partial Regex NamedPlace();
+
+    // "You may bring 2 guests", but "See you May 5".
+    [GeneratedRegex(@"(?<=(?<!\p{L})(?i:(?<!see\s)you|i|we|they|he|she|it|who|guests|visitors|participants)\s)may(?:\s[0-9]{1,2}(?![0-9]))?(?!\p{L})"
+        + @"|(?<!\p{L})may(?=\s(?:be|not|also|have|still|only)(?!\p{L}))", PatternOptions)]
+    private static partial Regex VerbMay();
+
+    // Clock times, thousands, percents, floors, ratings, places and counts name no day.
     [GeneratedRegex(@"(?<![0-9])(?:[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![0-9])|[0-9]{1,3}(?:[\s.,][0-9]{3})+(?![0-9])|[0-9]+(?:[.,][0-9]+)?\s*(?:"
         + CurrencyOrUnitPattern + "|" + TextAmountReader.ScaleWordPattern + @"|%|час(?:а|ов)?|[ap]\.?m)(?!\p{L}))"
         + @"|(?<![0-9.])[0-9]{1,2}(?:\.(?:00|1[3-9]|[2-5][0-9])|-00)(?!\.?[0-9])"
-        + @"|(?<!\p{L})(?:(?:в|at)\s+[0-9]{1,2}\.[0-9]{2}|(?:soat|соат)\s+[0-9]{1,2}(?:\.[0-9]{2})?)(?!\.?[0-9])", PatternOptions)]
+        + @"|(?<!\p{L})(?:(?:в|at)\s+[0-9]{1,2}\.[0-9]{2}|(?:soat|соат)\s+[0-9]{1,2}(?:\.[0-9]{2})?)(?!\.?[0-9])"
+        + @"|(?<![0-9./])24\s?/\s?7(?![0-9./])"
+        + @"|(?<!\p{L})" + GradeWordPattern + @"\.?\s?[:-]?\s?[0-9]+(?:[./][0-9]{1,2}){0,2}(?![0-9]|[./][0-9]|[\s-]{0,2}" + MonthStemPattern + ")"
+        + @"|(?<![0-9./])[0-9]{1,4}(?:[./][0-9]{1,2})?\s?(?:-?\s?(?:й|м|ом|ем|ый|ий|ой)\s)?(?:" + GradeWordPattern + "|соток|сотки|" + TextAmountReader.CountedWordPattern + @")(?!\p{L})"
+        + @"|(?<!\p{L})(?:(?:" + TextAmountReader.PlaceWordPattern + "|" + TextAmountReader.RoomWordPattern + @")\.?\s?№?\s?|at\s)[0-9]{1,4}(?:[а-д](?!\p{L}))?(?![0-9]|[./:][0-9]|(?:\s?(?:[-–—−&/]|(?:и|va|ва|and|to|до|по)\s)\s?[0-9]{1,2}){0,3}[\s-]{0,2}(?:(?:го|е|th|st|nd|rd)\s)?(?:of\s)?" + MonthStemPattern + ")", PatternOptions)]
     private static partial Regex NotADate();
 
-    // An ISO date, or a day (or a list of days) and a month joined by dots or slashes, or a month and a year; hyphens need the year.
+    // An ISO date, days and a month joined by dots or slashes, or a month and a year; from the right a list is tried once.
     [GeneratedRegex(@"(?<![0-9./№])(?:(?<year>[0-9]{4})[-./](?<month>[0-9]{2})(?:[-./](?<day>[0-9]{2}))?|" + DayPattern + "(?:" + DayJoinPattern + DayPattern
         + @")*[./](?<month>[0-9]{1,2})(?:[./](?<year>[0-9]{4}|[0-9]{2}))?|(?<month>[0-9]{1,2})[./](?<year>(?:19|20)[0-9]{2})"
-        + "|(?<day>[0-9]{1,2})-(?<month>[0-9]{1,2})-(?<year>[0-9]{4}))(?![0-9])", PatternOptions)]
+        + "|(?<day>[0-9]{1,2})-(?<month>[0-9]{1,2})-(?<year>[0-9]{4}))(?![0-9])", PatternOptions | RegexOptions.RightToLeft)]
     private static partial Regex NumericDate();
 
     [GeneratedRegex("(?<![0-9№])(?:(?:(?<year>(?:19|20)[0-9]{2})" + YearWordPattern + @"[\s,]*)?" + DayPattern + "(?:(?:" + DayJoinPattern + @"|\s*/\s*)" + DayPattern
-        + @")*[\s\-]*(?:of\s+)?|(?<year>(?:19|20)[0-9]{2})" + YearWordPattern + @"[\s,]*)$", PatternOptions)]
+        + @")*[\s\-]*(?:of\s+)?|(?<year>(?:19|20)[0-9]{2})" + YearWordPattern + @"[\s,]*)$", PatternOptions | RegexOptions.RightToLeft)]
     private static partial Regex BeforeMonth();
 
     // A day after a comma counts only when no word follows it: "December 5, 12 artists".

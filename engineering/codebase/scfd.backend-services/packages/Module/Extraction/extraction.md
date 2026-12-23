@@ -71,17 +71,26 @@ offer states a price. `TextAmountReader` reads them; the check of a model's quot
   belongs to the number it touches, the one before it first (`500$2 комнатная` is 500). `у.е.` and `y.e.` read as `USD`.
   As `UZS` read `uzs`, `сум`, `сумм`, `сўм`, `сом`, `so'm`, `som` and `sum` with their case endings, also when Latin and
   Cyrillic letters mix (`cум`).
-- Ranges: `5-7 млн сум` and `от 300 до 500 $` fill `Min` and `Max`. A year, a date, a floor or a house number before a
-  price is no lower bound, so only the price is read; after `$50 - ` a number that counts something else
-  (`12 декабря`, `2 комнаты`) is no upper bound.
+- Ranges: `5-7 млн сум` and `от 300 до 500 $` fill `Min` and `Max`. A year or a date before a price is no lower bound, so
+  only the price is read; after `$50 - ` a number that counts something else (`12 декабря`, `2 комнаты`) is no upper
+  bound.
+- A number that names a place is no lower bound either. After `№`, `кв`, `дом`, `д.`, `эт` or the like, a number of up to
+  three digits never is (`Кв. 45 - 400$` reads 400). After a room (`комната`, `зал`, `стенд`) or a name, which is a
+  capitalized word that does not speak of a price, it is one only from 100 up and from a third of the price up:
+  `Комната 100-150$` is a range, `Юнусабад 19 - 150$` and `Сумки 20-50$` read their second number.
 - Left unread, because the size has two readings: `1,250 млн` (1.25 or 1250 million), `1 млн 500 сум`,
-  `2 тысячи 500 USD`, a signed amount that touches an unknown letter (`$2B`) or stands before an area (`$100 м2`), and
-  two currencies around one number (`$700 000 сум`).
-- Not prices: a number without a currency, a phone number, a dash chain (`2-5-9`), a floor (`5/9`), a size (`3х3`), a
-  number after `№`, two joined days or a time right before the price (`12-14 100 $`, `19-30 100 000 сум`), an area or a
-  percent.
-- Known misreadings: a number right before a three-digit price joins it (`этаж 3 500 USD` reads 3500), since
+  `2 тысячи 500 USD`, a signed amount that touches an unknown letter (`$2B`) or stands before an area, a short scale or a
+  count (`$100 м2`, `$2 bn`, `$1 500 чел`), and two currencies around one number (`$700 000 сум`).
+- Another dollar is not `USD` and stays unread: `C$100`, `HK$500`, `$500 CAD`; `US$500` is `USD`.
+- Not prices: a number without a currency, a phone number, a dash chain (`2-5-9`), a floor (`5/9`, `этаж 3 500 USD` reads
+  500), a size (`3х3`), an offer (`1+1`), a number after `№`, two joined days, hours or a time right before the price
+  (`12-14 100 $`, `с 10 до 19 100 000 сум`, `19-30 100 000 сум`), an area or a percent, a room count (`2к$450` reads 450),
+  and the people or seats after a price (`$50 500 мест` reads 50).
+- Known misreadings: any other number right before a three-digit price joins it (`Юнусабад 11 400 $` reads 11400), since
   `комната 2 000 $` is written the same way.
+- Cost: reading takes time in proportion to the text, whatever it holds (`HostileTextTests`). A pattern repeats only
+  parts that cannot match the same characters two ways, a run of blanks is atomic, and a chain of slashes or thousands
+  has a bound.
 
 ## Boundaries
 

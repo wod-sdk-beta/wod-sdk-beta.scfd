@@ -257,13 +257,13 @@ internal static partial class AfishaEventProjector
             && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? raw : null;
     }
 
-    [GeneratedRegex(@"при[её]м\s+заявок|заявки\s+на\s+(?:конкурс|участие)|открыт\w*\s+конкурс|ariza(?:lar)?\s+qabul|ochiq\s+tanlov", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"при[её]м\s+заявок|заявки\s+на\s+(?:конкурс|участие)|открыт\w{0,20}\s+конкурс|ariza(?:lar)?\s+qabul|ochiq\s+tanlov", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ApplicationTitle();
 
     [GeneratedRegex(@"заяв(?:к|ок)|дедлайн|крайний\s+срок|ariza|muddat|ариза", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DeadlineWords();
 
-    [GeneratedRegex(@"(?:\bдо|не\s+позднее|дедлайн|deadline|until|muddat)\s*[:—-]?\s*(?<date>20\d{2}-\d{2}-\d{2}|\d{2}\.\d{2}\.20\d{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\bдо|не\s+позднее|дедлайн|deadline|until|muddat)\s*(?:[:—-]\s*)?(?<date>20\d{2}-\d{2}-\d{2}|\d{2}\.\d{2}\.20\d{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DeadlineDate();
 
     [GeneratedRegex(@"^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$", RegexOptions.CultureInvariant)]

@@ -40,8 +40,9 @@ internal static partial class RentalTermEvidence
                 return false;
 
             var found = PercentValue().Matches(quote);
+            var labels = cue.Matches(quote);
             return found.All(match => CountOf(match.Groups["count"].Value) == percent)
-                && found.Any(match => IsConnected(quote, cue, match));
+                && found.Any(match => IsConnected(quote, labels, match));
         }
         if (PercentValue().IsMatch(quote))
             return false;

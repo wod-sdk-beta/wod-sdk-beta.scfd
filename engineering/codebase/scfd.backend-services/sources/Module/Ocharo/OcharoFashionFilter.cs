@@ -38,7 +38,7 @@ public sealed partial class OcharoFashionFilter : IDeliveryPostFilter
         return NamedOpportunity().IsMatch(text) || EventContext().IsMatch(text);
     }
 
-    [GeneratedRegex(@"\b(?:fashion|runway|fashline|texworld|heimtextil|apparel|uzcharm|caitme|textile|garment|hand[-\s]*made|hand[-\s]*craft|hand\s*fest|craft(?!\s+(?:beer|brew))\w*|designer|atlas\s+bayram|silk|embroid|accessor|jewel)|\bмод(?:а|ы|е|у|н\w*)?\b|\bmoda\b|дизайнер|одежд|текстил|ткан[ьи]|ш[её]лк|вышив|рем[её]сл|рукодел|ручн\w*\s+работ|мастериц|аксессуар|украшен|hunarmand|to['‘’ʻ]?qimach|kiyim|ipak|kashta|dizayn|zargar|taqinchoq|qo['‘’ʻ]?l\s+mehnat|ҳунарманд|тўқимач|кийим|ипак|кашта|қўл\s+меҳнат", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:fashion|runway|fashline|texworld|heimtextil|apparel|uzcharm|caitme|textile|garment|hand[-\s]*made|hand[-\s]*craft|hand\s*fest|craft(?!\s+(?:beer|brew))\w*|designer|atlas\s+bayram|silk|embroid|accessor|jewel)|\bмод(?:а|ы|е|у|н\w*)?\b|\bmoda\b|дизайнер|одежд|текстил|ткан[ьи]|ш[её]лк|вышив|рем[её]сл|рукодел|ручн\w{0,20}\s+работ|мастериц|аксессуар|украшен|hunarmand|to['‘’ʻ]?qimach|kiyim|ipak|kashta|dizayn|zargar|taqinchoq|qo['‘’ʻ]?l\s+mehnat|ҳунарманд|тўқимач|кийим|ипак|кашта|қўл\s+меҳнат", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Subject();
     [GeneratedRegex(@"silk[\s-]+road|ш[её]лков\w*\s+пут\w*|ipak\s+yo['‘’ʻ`]?li\w*|ипак\s+йўли\w*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SilkRoad();

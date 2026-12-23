@@ -25,27 +25,55 @@ internal static partial class TextAmountReader
     /// <summary>Matches an Uzbek case suffix (<c>800 mingdan</c>), in Latin or Cyrillic.</summary>
     internal const string UzbekCaseSuffixPattern = "(?:gacha|ning|dan|lik|ga|da|ni|гача|нинг|дан|лик|га|да|ни)";
 
+    /// <summary>Matches an Uzbek phone number, with its country code or without it.</summary>
+    internal const string PhonePattern = @"(?:(?<!\d)(?:\+|00)?998(?:[\p{Zs}\-()]*\d){9}(?!\d)"
+        + @"|(?<![\d$€])(?:\(?\d{2}\)?[\p{Zs}\-]?\d{3}[\p{Zs}\-]\d{2}[\p{Zs}\-]\d{2}|\d{3}\p{Zs}\d{2}\p{Zs}\d{2})(?!\d))";
+
+    /// <summary>Matches a word for the people, seats or things a number counts.</summary>
+    internal const string CountedWordPattern = @"(?:мест(?:а|о)?|человека?|чел|людей|участник(?:а|ов)|гост(?:ей|я)|зрител(?:ей|я)|посетител(?:ей|я)"
+        + "|мастер(?:а|ов)|дизайнер(?:а|ов)|бренд(?:а|ов)|модел(?:и|ей)|показ(?:а|ов)|концерт(?:а|ов)|зал(?:а|ов)|kishi|nafar|киши|нафар"
+        + "|seats|guests|people|persons|participants|visitors|artists|designers|brands|models|shows|halls)";
+
+    /// <summary>Matches a word whose number is an address, a floor or an age, never a price.</summary>
+    internal const string PlaceWordPattern = "(?:кв|квартал|кв-л|д|дом[еу]?|корп(?:ус)?|подъезд|эт|этаж|ул|улиц[аеы]|мкр|м-н|массив|школ[аеы]"
+        + "|сад(?:ик)?|метро|маршрут|возраст|мест[ао]?|ряд|блок|kv|kvartal|mavze|uy|dom|qavat|maktab|daha|floor|apt|row|seat|age)";
+
+    /// <summary>Matches a room or a stand, which a number may name and a price may follow.</summary>
+    internal const string RoomWordPattern = "(?:квартир[аеу]|комнат[аеу]|офис[еа]?|зал[еау]?|стенд[еа]?|стол|павильон[еа]?|помещение|каб(?:инет[еа]?)?"
+        + "|kvartira|xona|ofis|zal|stend|room|hall|office|booth|stand)";
+
+    private const int LabelWindow = 40;
     private const RegexOptions PatternOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     // Letters that look alike in Latin and Cyrillic mix freely: сум, cум, cym, so'm, sum, сўм, сом.
     private const string SumPattern = @"(?:s[oоuуў]['‘’ʻʼ`]?[mм]|(?!com)[cс][уyўoо][mм])(?:" + UzbekCaseSuffixPattern + "|ов|а|ы)?|[cс]умм(?:ов)?";
-    private const string CurrencyPattern = @"(?:\p{Zs}*(?:(?<uzs>uzs|" + SumPattern + ")|(?<usd>usd|доллар(?:ов|а|ы|" + UzbekCaseSuffixPattern
+    private const string CurrencyPattern = @"(?:(?>\p{Zs}*)(?:(?<uzs>uzs|" + SumPattern + ")|(?<usd>usd|доллар(?:ов|а|ы|" + UzbekCaseSuffixPattern
         + ")?|dollars?" + UzbekCaseSuffixPattern + "?|" + ConventionalUnitPattern + @")|(?<eur>eur|euros?|evro|евро))(?!\p{L})"
         // A sign belongs to the number it touches, the one before it first.
-        + @"|(?:(?<usd>\$)|(?<eur>€))|\p{Zs}+(?:(?<usd>\$)|(?<eur>€))(?!\d))";
+        + @"|(?:(?<usd>\$)|(?<eur>€))|(?>\p{Zs}+)(?:(?<usd>\$)|(?<eur>€))(?!\d))";
     private const string AreaPattern = @"(?:(?:кв|kv|sq)\.?(?:\p{Zs}?[мm]\p{L}*|(?!\p{L}))|квадрат\p{L}*|kvadrat\p{L}*|square\p{Zs}met\p{L}*"
         + @"|сот(?:ок|ки|ка|ых)|sotix|метр\p{L}*|metr\p{L}*|(?:км|km)(?!\p{L})|[мm](?:[²2](?!\d)|(?![\p{L}\d²\-/])))";
 
     // Thousands groups may use a space, a dot, a comma or an apostrophe; the whole number is read, never its tail.
     private const string NumberPattern =
         @"(?>0[.,]\d{1,3}|(?:[1-9]\d{0,2}(?:[\p{Zs}.,'’]\d{3}(?!\d))+|\d+)(?:[.,]\d{1,2}(?!\d))?)(?!\d|[.,'’:]\d)";
+    // "2к$450", "2к кв": a digit with "к" counts rooms.
+    private const string RoomCountPattern = @"(?<=(?<!\d)\d)к(?:[$€]\d|\.?\p{Zs}?кв)";
     // Apart from its number "к" may be a preposition ("300 к оплате") and "т" a ton; "m" scales only after a currency sign.
-    private const string ScalePattern = @"(?:\p{Zs}*(?<scale>" + ScaleWordPattern + @")(?=(?:[-'’]?" + UzbekCaseSuffixPattern + @")?(?!\p{L}))\.?"
-        + @"|\p{Zs}*(?<scale>k)(?!\p{L})|(?<scale>к)(?!\p{L})|\p{Zs}*(?:(?<scale>[кт])\.?(?=" + CurrencyPattern + @")|(?<scale>к)(?!\p{Zs}*[\p{L}\d]))"
+    private const string ScalePattern = "(?!" + RoomCountPattern + @")(?:(?>\p{Zs}*)(?<scale>" + ScaleWordPattern + @")(?=(?:[-'’]?" + UzbekCaseSuffixPattern + @")?(?!\p{L}))\.?"
+        + @"|(?>\p{Zs}*)(?<scale>k)(?!\p{L})|(?<scale>к)(?!\p{L})|(?>\p{Zs}*)(?:(?<scale>[кт])\.?(?=" + CurrencyPattern + @")|(?<scale>к)(?!\p{Zs}*[\p{L}\d]))"
         + @"|(?(sign)(?<scale>m)(?![\p{L}\d²])|(?!)))";
-    private const string TermPattern = @"(?:(?<number>\d{1,3})\p{Zs}*(?<scale>" + ScaleWordPattern + @")\.?\p{Zs}*(?=\d)){0,2}(?<number>" + NumberPattern
+    private const string TermPattern = @"(?:(?<number>\d{1,3})(?>\p{Zs}*)(?<scale>" + ScaleWordPattern + @")\.?(?>\p{Zs}*)(?=\d)){0,2}(?<number>" + NumberPattern
         + ")" + ScalePattern + "?";
-    private const string JoinPattern = @"\p{Zs}*(?:[-–—−]|до|to|[-'’]?(?:dan|дан)\p{Zs}*[-–—−]?)\p{Zs}*";
+    private const string JoinPattern = @"(?>\p{Zs}*)(?:[-–—−]|до|to|[-'’]?(?:dan|дан)(?>\p{Zs}*)[-–—−]?)(?>\p{Zs}*)";
+    private const string OtherDollarPattern = @"(?<!\p{L})(?:ca?|au?|hk|nz|sg?|nt|r|mx|(?:cad|aud|hkd|nzd|sgd|twd|mxd)\p{Zs}?)";
+    // Words that leave a signed amount open: "$500 CAD", "$2 bn", "$1 500 чел".
+    private const string OpenWordPattern = @"(?:(?<=[$€]\p{Zs}?\d\p{Zs}[1-9]\d{2}\p{Zs})" + CountedWordPattern
+        + "|cad|aud|hkd|nzd|sgd|twd|mxd|brl|rub|kzt|canadian|australian|руб|рублей|bn|bln|mn|tn|b)";
+    private const string PriceWordPattern = @"(?:(?:цен|стоим|аренд|оплат|плат|предоплат|бюджет|зарплат|оклад|доход|вход|билет|взнос|депозит|залог|аванс|тариф"
+        + "|сумм|скидк|сезон|курс|сут|посуточ|ноч|narx|нарх|ijara|ижара|kirish|кириш|chipta|чипта|to['’‘ʻʼ`]?lov|тўлов|maosh|маош|oylik|ойлик|depozit|kun|tun"
+        + @"|pric|cost|rent|rate|fee|ticket|entr|budget|salar|deposit)\p{L}*|от|до|за|по|в|на|из|[сc]|день|месяц|час|всего|итого|около|примерно|между"
+        + "|from|for|about|around|between|only|vip|стандарт|usd|eur|uzs)";
     private const string LinkWordPattern = "(?:per|an?|for|at|and|or|за|в|на|и|или|для|oyiga|ойига|kuniga|кунига|" + UzbekCaseSuffixPattern + ")";
 
     /// <summary>Reads every amount of <paramref name="text"/>, with or without a currency, in text order.</summary>
@@ -56,7 +84,7 @@ internal static partial class TextAmountReader
         var amounts = new List<TextAmount>();
 
         for (Match match = Amount().Match(readable); match.Success;)
-            match = Amount().Match(readable, Add(match, amounts));
+            match = Amount().Match(readable, Add(readable, match, amounts));
 
         return amounts;
     }
@@ -73,7 +101,7 @@ internal static partial class TextAmountReader
     };
 
     /// <summary>Adds what <paramref name="match"/> states and returns where the next reading starts.</summary>
-    private static int Add(Match match, List<TextAmount> amounts)
+    private static int Add(string text, Match match, List<TextAmount> amounts)
     {
         Group rest = match.Groups["rest"];
         string? before = CurrencyOf(match, "Before"), after = CurrencyOf(match, string.Empty);
@@ -107,15 +135,16 @@ internal static partial class TextAmountReader
         bool isShared = low is [{ Scale: "" }] && high[0].Scale.Length > 0;
         decimal? min = isShared ? Scaled(low[0].Raw, high[0].Scale) : Sum(low), max = Sum(high);
         bool isClosed = after is not null || high[^1].Scale.Length > 0 || rest.Value[0] is '$' or '€' || !match.Groups["noun"].Success;
+        bool isNumbered = IsNumbered(text, low[0], min, max);
 
-        if (isClosed && JoinedCount(high, currency) == high.Length && IsRange(low, min, high, max))
+        if (isClosed && !isNumbered && JoinedCount(high, currency) == high.Length && IsRange(low, min, high, max))
         {
             if (!isUnclear)
                 AddAmount(min, max, currency, match.Index, end);
 
             return end;
         }
-        if (before is not null || !isShared)
+        if (!isNumbered && (before is not null || !isShared))
             AddAmount(Sum(low), null, before, match.Index, low[^1].End);
 
         return rest.Index;
@@ -165,6 +194,19 @@ internal static partial class TextAmountReader
             || (min * 10m >= max && (high[^1].Scale.Length > 0 || !Fraction().IsMatch(first.Raw) || Fraction().IsMatch(high[^1].Raw)));
     }
 
+    /// <summary>Whether the word before a number makes it an address, a floor or the like, not a price.</summary>
+    private static bool IsNumbered(string text, Term first, decimal? min, decimal? max)
+    {
+        if (first.Scale.Length > 0 || !PlaceNumber().IsMatch(first.Raw))
+            return false;
+
+        int start = Math.Max(0, first.Index - LabelWindow);
+        Match label = Label().Match(text, start, first.Index - start);
+
+        // "Комната 100-150$" may be a price; a number below 100 or far below the price is not.
+        return label.Groups["place"].Success || (label.Success && (min < 100m || min * 3m < max));
+    }
+
     private static Term[] TermsOf(Match match)
     {
         CaptureCollection numbers = match.Groups["number"].Captures, scales = match.Groups["scale"].Captures;
@@ -210,25 +252,32 @@ internal static partial class TextAmountReader
     }
 
     // \G lets the second number of a pair that is no range be read as its own amount.
-    [GeneratedRegex(@"(?:(?<sign>(?<usdBefore>\$|(?<!\p{L})usd(?=\p{Zs}?\d))|(?<eurBefore>€|(?<!\p{L})eur(?=\p{Zs}?\d))|(?<uzsBefore>(?<!\p{L})uzs(?=\p{Zs}?\d)))\p{Zs}?)?"
+    [GeneratedRegex(@"(?:(?<sign>(?<usdBefore>(?<!" + OtherDollarPattern + @")\$|(?<!\p{L})usd(?=\p{Zs}?\d))|(?<eurBefore>€|(?<!\p{L})eur(?=\p{Zs}?\d))|(?<uzsBefore>(?<!\p{L})uzs(?=\p{Zs}?\d)))\p{Zs}?)?"
         + @"(?:\G|(?<!\d|\d[.,:'’\-–—−]|[мm](?=2(?!\d))))" + TermPattern + "(?:" + JoinPattern + @"(?<rest>(?(sign)[$€]?\p{Zs}?)" + TermPattern + "))?"
-        + "(?<unclear>(?(sign)(?!" + UzbekCaseSuffixPattern + @"(?!\p{L})|" + CurrencyPattern + @")\p{L}+|\p{Zs}?т(?![\p{L}\-/]))|(?(sign)\p{Zs}?" + AreaPattern + "|(?!)))?"
+        + "(?<unclear>(?(sign)(?!" + UzbekCaseSuffixPattern + @"(?!\p{L})|" + CurrencyPattern + @")\p{L}+|\p{Zs}?т(?![\p{L}\-/]))|(?(sign)\p{Zs}?(?:" + AreaPattern + "|" + OpenWordPattern + @"(?!\p{L}))|(?!)))?"
         + @"(?:(?=[\p{Zs}\-]?(?!" + LinkWordPattern + @"(?!\p{L}))(?<noun>\p{L})))?"
-        + @"(?:(?:\p{Zs}*[-'’]?" + UzbekCaseSuffixPattern + @"(?!\p{L}))?" + CurrencyPattern + ")?", PatternOptions)]
+        + @"(?:(?:(?>\p{Zs}*)[-'’]?" + UzbekCaseSuffixPattern + @"(?!\p{L}))?" + CurrencyPattern + ")?", PatternOptions)]
     private static partial Regex Amount();
 
-    // Phones, dash chains, areas and percents; then what stands right before a price: "№5", "5/9", "3х3", and a pair of days or a time ("19-30").
-    [GeneratedRegex(@"(?<!\d)(?:\+|00)?998(?:[\p{Zs}\-()]*\d){9}(?!\d)"
-        + @"|(?<![\d$€])(?:\(?\d{2}\)?[\p{Zs}\-]?\d{3}[\p{Zs}\-]\d{2}[\p{Zs}\-]\d{2}|\d{3}\p{Zs}\d{2}\p{Zs}\d{2})(?!\d)"
-        + @"|(?<![\d.,$€])\d{1,4}(?:[-–]\d{1,4}){2,}(?!\d)"
+    // Phones, chains, areas, percents; then numbers beside a price: "№5", "5/9", "1+1", "$50 500 мест", "с 10 до 19".
+    [GeneratedRegex(PhonePattern + @"|(?<![\d.,$€])\d{1,4}(?:[-–]\d{1,4}){2,}(?!\d)|(?<!\d)\d{1,3}(?:[\p{Zs}.,'’]\d{3}(?!\d)){7,}"
         + @"|(?<![\d.,]|[$€]\p{Zs}?(?:\d{1,2}\p{Zs})?|[$€][\d.,]+m?\p{Zs}?[-–—−]\p{Zs}?(?=[\d.,]+m(?![\p{L}\d²])))"
-        + @"\d+(?:[.,]\d+)?(?:/\d+(?:[.,]\d+)?)*\p{Zs}?(?:" + AreaPattern + "|%|процент|foiz|фоиз)"
-        + @"|(?:[№#]\p{Zs}?|(?<!\d)\d{1,2}[/xх×])\d{1,2}(?=\p{Zs}\d{3}(?!\d))"
-        + @"|(?<!\d)\d{1,2}[-–]\d{1,2}(?=\p{Zs}[1-9]\d{2}(?:\p{Zs}\d{3}|\p{Zs}?(?:[$€]|usd))(?!\d))", PatternOptions)]
+        + @"(?>\d+(?:[.,]\d+)?(?:/\d+(?:[.,]\d+)?){0,5})\p{Zs}?(?:" + AreaPattern + "|%|процент|foiz|фоиз)"
+        + @"|(?:[№#]\p{Zs}?\d{1,3}|(?<!\d)\d{1,2}[/xх×+]\d{1,2}|(?<=(?<!\p{L}|\d(?:-?\p{L}{1,2})?\p{Zs})(?:этаж|эт\.?|floor)\p{Zs})\d{1,2})(?=\p{Zs}\d{3}(?!\d))"
+        + @"|(?<=[$€]\p{Zs}?\d{2,3}\p{Zs})[1-9]\d{2}(?=\p{Zs}" + CountedWordPattern + @"(?!\p{L}))"
+        + @"|(?:(?<!\d)\d{1,2}[-–]|(?<!\p{L})(?:[сc]|from)\p{Zs}\d{1,2}\p{Zs}(?:до|to)\p{Zs})\d{1,2}(?=\p{Zs}[1-9]\d{2}(?:\p{Zs}\d{3}(?!\d)|\p{Zs}?(?:[$€](?!\d)|usd|доллар|dollar|" + ConventionalUnitPattern + ")))", PatternOptions)]
     private static partial Regex NotAnAmount();
 
     [GeneratedRegex(@"^(?:19|20)\d{2}$", RegexOptions.CultureInvariant)]
     private static partial Regex Year();
+
+    // A place's word, or a name: a capitalized word that does not speak of a price.
+    [GeneratedRegex(@"(?:(?<place>(?<!\p{L})" + PlaceWordPattern + @"\.?|[№#])|(?<!\p{L})(?:" + RoomWordPattern + "|(?!" + PriceWordPattern
+        + @"(?!\p{L}))(?-i:\p{Lu})[\p{L}'’‘ʻʼ`]*(?:-\d{1,2})?))[\p{Zs}\-–]*$", PatternOptions | RegexOptions.RightToLeft)]
+    private static partial Regex Label();
+
+    [GeneratedRegex(@"^\d{1,3}$", RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceNumber();
 
     [GeneratedRegex(@"^\d{4}$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainThousands();

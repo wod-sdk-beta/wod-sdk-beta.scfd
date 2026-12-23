@@ -876,7 +876,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     [GeneratedRegex(@"^\s*(?<area>\d+(?:[.,]\d+)?)\s*(?:м²|m²|м2|m2)")]
     private static partial Regex AreaInTitle();
 
-    [GeneratedRegex(@"(?<rooms>\d+)\s*-\s*(?:комн|xonali)")]
+    [GeneratedRegex(@"(?<!\d)(?<rooms>\d+)\s*-\s*(?:комн|xonali)")]
     private static partial Regex RoomsInTitle();
 
     [GeneratedRegex(@",\s*(?:(?<floor>\d+)|\d+-\d+)/(?<floors>\d+)\s*$")]

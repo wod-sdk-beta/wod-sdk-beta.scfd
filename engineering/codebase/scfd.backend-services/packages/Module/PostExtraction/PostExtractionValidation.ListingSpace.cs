@@ -9,8 +9,11 @@ internal static partial class PostExtractionValidation
     private const string SemiBasementWordPattern = @"(?<!\p{L})(?:[цс]окол\p{L}*|полуподвал\p{L}*|(?:ts|s)okol\p{L}*|semi[- ]basement)(?!\p{L})";
     private const string SquareMetrePattern = @"(?:[mм]\s*[²2]|(?:кв\.?|kv\.?|sq\.?)\s*[mм]\.?|square met(?:er|re)s?|kvadrat metr(?:i)?)";
     private const string RateCurrencyPattern = @"(?:\$|usd\b|uzs\b|у\.?\s*е\.?(?!\p{L})|сум(?:ов)?\b|so['’ʻʼ]?m\b)";
-    private const string RateAmountPattern = @"(?<amount>\d+(?:[.,\u00A0\u202F '’]\d+)*(?:[ \t]*(?:тыс\.?|млн\.?|ming|million|[kк]))?)";
-    private const string RatePricePattern = @"(?:" + RateCurrencyPattern + @"[ \t]*)?" + RateAmountPattern + @"(?:[ \t]*" + RateCurrencyPattern + @")?";
+
+    // Every repetition is capped, so a text of nothing but digits and separators costs no more than its length.
+    private const string BlankPattern = @"[ \t]{0,20}";
+    private const string RateAmountPattern = @"(?<amount>\d{1,15}(?:[.,\u00A0\u202F '’]\d{1,15}){0,6}(?:" + BlankPattern + @"(?:тыс\.?|млн\.?|ming|million|[kк]))?)";
+    private const string RatePricePattern = @"(?:" + RateCurrencyPattern + BlankPattern + @")?" + RateAmountPattern + @"(?:" + BlankPattern + RateCurrencyPattern + @")?";
     private const RegexOptions ListingRegexOptions = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
     /// <summary>Requires evidence for a basement; a converted dwelling without a housing type keeps it.</summary>
@@ -114,7 +117,7 @@ internal static partial class PostExtractionValidation
     /// <summary>Finds the original rate wording when it qualifies the checked price amount.</summary>
     private static string? PriceRateEvidence(ListingAsk ask, string evidence, ExtractionCorpus corpus)
     {
-        string? rate = RateIn(evidence, ask.Amount);
+        string? rate = RateIn(evidence, ask.Amount, null);
 
         if (rate is not null)
             return rate;
@@ -126,7 +129,11 @@ internal static partial class PostExtractionValidation
             ?? RateIn(corpus.Attributes, ask.Amount, requiredQuote);
     }
 
-    private static string? RateIn(string? source, decimal amount, string? quote = null) => source is null
+    /// <summary>Finds the rate per square metre a text states for an amount; null when it states none.</summary>
+    /// <param name="source">The text to read.</param>
+    /// <param name="amount">The amount the rate must name.</param>
+    /// <param name="quote">The quote the rate must stand in, or null for any place in the text.</param>
+    internal static string? RateIn(string? source, decimal amount, string? quote) => source is null
         ? null
         : PerAreaPrice().Matches(source).FirstOrDefault(match =>
             RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)
@@ -160,8 +167,8 @@ internal static partial class PostExtractionValidation
     [GeneratedRegex(@"^(?:этаж|уровень|floor|qavati?|қавати?)\s*:", ListingRegexOptions)]
     private static partial Regex LevelAttribute();
 
-    [GeneratedRegex(@"(?<![\p{L}\d])(?:" + RatePricePattern + @"[ \t]*(?:/|за\b|per\b)[ \t]*(?:1[ \t]*)?" + SquareMetrePattern
-        + @"|(?:(?:за|per)[ \t]+)?(?:1[ \t]*)?" + SquareMetrePattern + @"[ \t]*(?::|=|[–—-]|uchun\b)[ \t]*" + RatePricePattern
+    [GeneratedRegex(@"(?<![\p{L}\d])(?:" + RatePricePattern + BlankPattern + @"(?:/|за\b|per\b)" + BlankPattern + @"(?:1" + BlankPattern + @")?" + SquareMetrePattern
+        + @"|(?:(?:за|per)[ \t]{1,20})?(?:1" + BlankPattern + @")?" + SquareMetrePattern + BlankPattern + @"(?::|=|[–—-]|uchun\b)" + BlankPattern + RatePricePattern
         + @")(?![\p{L}\d])", ListingRegexOptions)]
     private static partial Regex PerAreaPrice();
 }

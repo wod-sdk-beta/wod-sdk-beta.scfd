@@ -9,7 +9,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal static partial class RentalTermEvidence
 {
     private const RegexOptions PatternOptions = RegexOptions.CultureInvariant;
-    private const string NumberPattern = @"[+-]?(?:[0-9]{1,3}(?:\s[0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?";
+    private const int MaxConnection = 300;
+    // Seven groups hold any amount; an open repeat would read a long chain again from each of its numbers.
+    private const string NumberPattern = @"[+-]?(?:[0-9]{1,3}(?:\s[0-9]{3}){1,6}|[0-9]+)(?:[.,][0-9]+)?";
     private const string WrittenNumberPattern = @"(?:один|одна|одну|одного|одной|месячной|два|две|двух|три|тр[её]х|bir|birta|бир|ikki|икки|uch|уч|yarim|ярим|one|two|three|half)";
     private const string TimeUnitPattern = @"(?:ноч(?:ь|и|ей)|сут(?:ки|ок)|день|дня|дней|недел[яиюь]|месяц(?:а|ев)?|год(?:а|ов)?|лет|(?:tun|kun|hafta|oy|yil)(?:ga)?|(?:тун|кун|ҳафта|ой|йил)(?:га)?|nights?|days?|weeks?|months?|years?)";
     private const string ExplicitCurrencyPattern = @"(?:usd|доллар(?:ов|а)?|uzs|сум(?:ов|а)?|сўм|so'm|eur|евро|rub|kzt|[$€₽₸])";
@@ -150,15 +152,16 @@ internal static partial class RentalTermEvidence
     private static bool IsPayment(decimal? amount, string? currency, decimal? rentMultiple, string quote, Regex cue, bool conventionalUnits)
     {
         var currencyName = conventionalUnits ? CurrencyOrUnitName() : CurrencyName();
+        var labels = cue.Matches(quote);
 
         if (amount is null && currency is null && rentMultiple is null)
             return !Quantity().IsMatch(quote) && !currencyName.IsMatch(quote) && !DurationNumber().IsMatch(quote)
-                && !RentMultiple().IsMatch(quote) && RequiredPayment().Matches(quote).Any(requirement => IsConnected(quote, cue, requirement));
+                && !RentMultiple().IsMatch(quote) && RequiredPayment().Matches(quote).Any(requirement => IsConnected(quote, labels, requirement));
         if (rentMultiple is > 0 && amount is null && currency is null)
         {
             var times = RentMultiple().Matches(quote);
             return times.Count == 1 && Quantity().Matches(quote).Count <= 1
-                && CountOf(times[0].Groups["count"].Value) == rentMultiple && IsConnected(quote, cue, times[0]);
+                && CountOf(times[0].Groups["count"].Value) == rentMultiple && IsConnected(quote, labels, times[0]);
         }
 
         if (amount is not > 0 || rentMultiple is not null || DurationNumber().IsMatch(quote))
@@ -166,14 +169,14 @@ internal static partial class RentalTermEvidence
 
         if (conventionalUnits)
             return TextAmountReader.Read(quote) is [{ Max: null } stated] && stated.Value == amount && stated.Currency == currency
-                && (currency is not null || !currencyName.IsMatch(quote)) && IsConnected(quote, cue, stated.Index, stated.Index + stated.Length);
+                && (currency is not null || !currencyName.IsMatch(quote)) && IsConnected(quote, labels, stated.Index, stated.Index + stated.Length);
 
         // rental-terms@2 keeps its own pinned reading of amounts.
         var numbers = Quantity().Matches(quote);
-        return numbers.Count == 1 && IsMoneyMatch(quote, cue, numbers[0], currencyName.Matches(quote), amount.Value, currency);
+        return numbers.Count == 1 && IsMoneyMatch(quote, labels, numbers[0], currencyName.Matches(quote), amount.Value, currency);
     }
 
-    private static bool IsMoneyMatch(string quote, Regex cue, Match number, MatchCollection currencies, decimal expected, string? currency)
+    private static bool IsMoneyMatch(string quote, MatchCollection labels, Match number, MatchCollection currencies, decimal expected, string? currency)
     {
         int end = number.Index + number.Length;
         var scale = MoneyScale().Match(quote[end..]);
@@ -182,7 +185,7 @@ internal static partial class RentalTermEvidence
         int scaledEnd = end + scale.Length;
 
         if (CountOf(number.Value) is not { } count || count <= 0m || count > decimal.MaxValue / multiplier || count * multiplier != expected
-            || !IsConnected(quote, cue, number.Index, scaledEnd))
+            || !IsConnected(quote, labels, number.Index, scaledEnd))
             return false;
 
         if (currencies.Count == 0)
@@ -199,7 +202,7 @@ internal static partial class RentalTermEvidence
         var terms = DurationNumber().Matches(quote);
         return duration.Count > 0 && terms.Count == 1 && Quantity().Matches(quote).Count <= 1
             && CountOf(terms[0].Groups["count"].Value) == duration.Count
-            && UnitOf(terms[0].Groups["unit"].Value) == duration.UnitType && IsConnected(quote, cue, terms[0]);
+            && UnitOf(terms[0].Groups["unit"].Value) == duration.UnitType && IsConnected(quote, cue.Matches(quote), terms[0]);
     }
 
     private static bool IsUtilities(RentalUtilities utilities, string quote, Regex cue)
@@ -207,8 +210,9 @@ internal static partial class RentalTermEvidence
         if (InclusionOutsideRent().IsMatch(quote))
             return false;
 
-        bool separate = UtilitySeparate().Matches(quote).Any(value => IsConnected(quote, cue, value));
-        bool included = UtilityIncluded().Matches(quote).Any(value => IsConnected(quote, cue, value));
+        var labels = cue.Matches(quote);
+        bool separate = UtilitySeparate().Matches(quote).Any(value => IsConnected(quote, labels, value));
+        bool included = UtilityIncluded().Matches(quote).Any(value => IsConnected(quote, labels, value));
         bool partial = UtilityPartial().IsMatch(quote);
         return utilities.BillingType switch
         {
@@ -219,22 +223,29 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static bool IsConnected(string quote, Regex cue, Match value) =>
-        IsConnected(quote, cue, value.Index, value.Index + value.Length);
+    private static bool IsConnected(string quote, MatchCollection labels, Match value) =>
+        IsConnected(quote, labels, value.Index, value.Index + value.Length);
 
-    private static bool IsConnected(string quote, Regex cue, int start, int end)
+    /// <summary>Whether only connecting words stand between a value and a label of its term.</summary>
+    private static bool IsConnected(string quote, MatchCollection labels, int start, int end)
     {
-        foreach (Match label in cue.Matches(quote))
+        // No label is a connecting word, so only the nearest one on each side can name the value.
+        int before = -1;
+        foreach (Match label in labels)
         {
-            // A local value may sit before or after the label; reject a number or modifier from a nearby term.
-            string gap = Between(quote, label.Index, label.Index + label.Length, start, end);
-
-            if (Connector().IsMatch(CurrencyName().Replace(gap, string.Empty)))
+            if (label.Index >= end)
+                return IsConnector(quote, end, label.Index) || (before >= 0 && IsConnector(quote, before, start));
+            if (label.Index + label.Length > start)
                 return true;
+
+            before = label.Index + label.Length;
         }
 
-        return false;
+        return before >= 0 && IsConnector(quote, before, start);
     }
+
+    private static bool IsConnector(string quote, int start, int end) =>
+        end - start <= MaxConnection && Connector().IsMatch(CurrencyName().Replace(quote[start..end], string.Empty));
 
     private static string Between(string text, int firstStart, int firstEnd, int secondStart, int secondEnd)
     {
@@ -285,12 +296,10 @@ internal static partial class RentalTermEvidence
     {
         foreach (Match occurrence in cue.Matches(text))
         {
-            string before = text[..occurrence.Index];
-            string after = text[(occurrence.Index + occurrence.Length)..];
-            var prefix = AbsenceBefore().Match(before);
+            var prefix = AbsenceBefore().Match(text, 0, occurrence.Index);
 
             if (prefix.Success && (!ambiguousExclusion || prefix.Groups["word"].Value is not ("без" or "without"))
-                || AbsenceAfter().IsMatch(after))
+                || AbsenceAfter().IsMatch(text.AsSpan(occurrence.Index + occurrence.Length)))
                 return true;
         }
 
@@ -298,7 +307,10 @@ internal static partial class RentalTermEvidence
     }
 
     private static string Normalize(string raw) =>
-        raw.ToLowerInvariant().Replace('ё', 'е').Replace('’', '\'').Replace('‘', '\'').Replace('ʻ', '\'').Replace('ʼ', '\'').Replace('`', '\'');
+        ShortGaps(raw.ToLowerInvariant().Replace('ё', 'е').Replace('’', '\'').Replace('‘', '\'').Replace('ʻ', '\'').Replace('ʼ', '\'').Replace('`', '\''));
+
+    /// <summary>Cuts each run of blanks to two, so the patterns cost no more on a long gap.</summary>
+    private static string ShortGaps(string text) => LongGap().Replace(text, static gap => gap.ValueSpan.ContainsAny('\r', '\n') ? "\n\n" : "  ");
 
     private static decimal? CountOf(string raw)
     {
@@ -345,6 +357,9 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(@"\s+", PatternOptions)]
     private static partial Regex Space();
 
+    [GeneratedRegex(@"\s{3,}", PatternOptions)]
+    private static partial Regex LongGap();
+
     [GeneratedRegex(@"^[\s:=()\-–—]*(?:(?:в\s+(?:размере|сумме|виде)|в\s+цену|за|составля[а-я]*|обязател[а-я]*|аренды|проживания|услуг[а-я]*|платеж[а-я]*|оплачива[а-я]*|частично|часть|of|is|for|included\s+in\s+the\s+price|charges|partially|are|puli|пули|to'lov[а-яa-z]*|тўлов[а-я]*|narxga|нархга|qisman|қисман)(?:[\s:=()\-–—]+|$))*$", PatternOptions)]
     private static partial Regex Connector();
 
@@ -390,7 +405,7 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(@"\b(?:" + UtilityWordPattern + @"|utility|utilities)\b", PatternOptions)]
     private static partial Regex UtilitiesCue();
 
-    [GeneratedRegex(@"\b(?<word>без|нет|no|without)\s+(?:отдельн[а-я]*\s+)?$", PatternOptions)]
+    [GeneratedRegex(@"\b(?<word>без|нет|no|without)\s+(?:отдельн[а-я]*\s+)?$", PatternOptions | RegexOptions.RightToLeft)]
     private static partial Regex AbsenceBefore();
 
     [GeneratedRegex(@"^\s*[:=]?\s*(?:(?:" + NumberPattern + @")\s*(?:" + CurrencyOrUnitPattern + "|" + TimeUnitPattern + @")?\s+)?(?:не\s+(?:нуж[а-я]*|требу[а-я]*|берется|взимается|предусмотр[а-я]*)|нет|отсутств[а-я]*|отмен[а-я]*|yo'q|йўқ|olinmaydi|олинмайди|talab\s+qilinmaydi|талаб\s+қилинмайди|shart\s+emas|шарт\s+эмас|none|not\s+required|waived|0(?:[.,]0+)?)(?![\p{L}\d]|[.,]\d)", PatternOptions)]
