@@ -378,6 +378,16 @@ describe('Available sources', () => {
     expect(wrapper.find('article').exists()).toBe(false);
   });
 
+  it('says the instance offers no sources when its catalog is empty, as on a public host', async () => {
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch: service([]).fetch }) },
+      panels: () => h(AvailableContentSources),
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('This instance offers no sources.');
+    expect(wrapper.text()).not.toContain('Every registered source is turned on.');
+  });
+
   it('searches the name, the key and the addresses, and clears a search that matches nothing', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: service().fetch }) },

@@ -107,8 +107,14 @@ onMounted(() => void session.loadCatalog());
         class="rounded-2xl border border-border bg-card p-2"
       >
         <EmptyState
+          v-if="catalog.length"
           title="Every registered source is turned on."
           description="A source a later release registers shows up here, off until you turn it on."
+        />
+        <EmptyState
+          v-else
+          title="This instance offers no sources."
+          description="Sources stored earlier stay readable, but this instance reads none of them."
         />
       </div>
       <template v-else-if="isReadKnown(catalogState)">
