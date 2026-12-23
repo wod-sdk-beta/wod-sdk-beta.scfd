@@ -451,6 +451,12 @@ rows intact and avoid a general checksum repair.
   - It drops 008's `ix_discovery_scopes_recent`, which no query read: none orders a section by its last sighting.
   - Filling 120,000 rows took 3.7 s and the build 0.5 s; both indexes are built and dropped concurrently.
   - Rollback drops the column with its index and builds 008's index again.
+- `104-subject-names` adds `scfd.subject_names`: a row per name a subject is found by, its keys and its names in lower case,
+  each kind under its own trigram index (`../Subjects/subjects.md` § Finding a subject by name). A trigger on
+  `scfd.subjects` writes the rows and a deleted subject takes them along, so the Apply fills the standing ones once, after
+  the trigger holds the table; an older release writes subjects as before. The trigger deletes a lost name's row; the lint
+  reads that as a delete of the migration's own, so the file says why and carries the contract marker. Rollback drops the
+  table, the trigger and its function; the names stand in `scfd.subjects`.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

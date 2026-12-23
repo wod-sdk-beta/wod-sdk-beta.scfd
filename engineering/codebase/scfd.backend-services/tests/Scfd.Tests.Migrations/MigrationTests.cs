@@ -3093,6 +3093,54 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(102));
     }
 
+    [Fact]
+    public async Task SubjectNames_ShouldHoldEveryStoredName_AndFollowEachWrite()
+    {
+        const string names = """
+            SELECT string_agg(subject_id || ':' || is_key || ':' || name, ',' ORDER BY subject_id, is_key, name COLLATE "C") FROM scfd.subject_names
+            """;
+        const string subjects = "SELECT string_agg(to_jsonb(s)::text, ',' ORDER BY id) FROM scfd.subjects s";
+        const string built = """
+            SELECT array_remove(ARRAY[to_regclass('scfd.subject_names')::text, to_regclass('scfd.ix_subject_names_key')::text,
+                to_regclass('scfd.ix_subject_names_name')::text, to_regproc('scfd.write_subject_names')::text], NULL)
+            """;
+        const string fair = "00000000-0000-7000-8000-0000000104a1", keyless = "00000000-0000-7000-8000-0000000104a2";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        (await ScalarAsync<string[]>(built)).Should().HaveCount(4);
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 103, CancellationToken.None)).Should().Equal(Migrations.Skip(103).Reverse());
+        (await ScalarAsync<string[]>(built)).Should().BeEmpty();
+        await ExecuteAsync($"""
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,first_seen_at,last_seen_at,created_at,updated_at) VALUES
+                ('{fair}','event','Book Fair','book fair',ARRAY['Книжная Ярмарка','BOOK FAIR'],ARRAY['fair knijnaya'],now(),now(),now(),now()),
+                ('{keyless}','listing','2026','',ARRAY[]::text[],ARRAY[]::text[],now(),now(),now(),now());
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(103));
+
+        const string filled = $"{fair}:false:book fair,{fair}:false:книжная ярмарка,{fair}:true:book fair,{fair}:true:fair knijnaya,{keyless}:false:2026";
+        (await ScalarAsync<string>(names)).Should().Be(filled);
+        await ExecuteAsync(MigrationSql("104-subject-names", "Apply"));
+        (await ScalarAsync<string>(names)).Should().Be(filled, "a second apply changes nothing");
+
+        const string written = "SELECT string_agg(DISTINCT xmin::text, ',') FROM scfd.subject_names WHERE subject_id = '" + fair + "'";
+        var version = await ScalarAsync<string>(written);
+        await ExecuteAsync($"UPDATE scfd.subjects SET name = name, status = 'withdrawn', updated_at = now() WHERE id = '{fair}'");
+        (await ScalarAsync<string>(written)).Should().Be(version, "a write that keeps the names leaves their rows alone");
+        await ExecuteAsync($"UPDATE scfd.subjects SET aliases = ARRAY['Kitob'], alias_keys = ARRAY['kitob'] WHERE id = '{fair}'");
+        (await ScalarAsync<string>(names)).Should().Be($"{fair}:false:book fair,{fair}:false:kitob,{fair}:true:book fair,{fair}:true:kitob,{keyless}:false:2026");
+        await ExecuteAsync($"DELETE FROM scfd.subjects WHERE id = '{keyless}'");
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.subject_names")).Should().Be(4);
+
+        var (heldNames, heldSubjects) = (await ScalarAsync<string>(names), await ScalarAsync<string>(subjects));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 103, CancellationToken.None));
+
+        (await ScalarAsync<string[]>(built)).Should().BeEmpty();
+        (await ScalarAsync<string>(subjects)).Should().Be(heldSubjects, "the rollback keeps the subjects");
+        await ExecuteAsync(MigrationSql("104-subject-names", "Rollback"));
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(103));
+        (await ScalarAsync<string>(names)).Should().Be(heldNames);
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

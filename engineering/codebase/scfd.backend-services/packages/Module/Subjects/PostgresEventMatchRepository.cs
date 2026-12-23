@@ -15,6 +15,9 @@ internal static class PostgresEventMatchRepository
 
     private const int ResultLimit = 3;
 
+    /// <summary>Holds the name similarity that makes an event a candidate with no other evidence.</summary>
+    private const double NameFloor = 0.45;
+
     /// <summary>Reads the strictest model processing mode of the sources supplying a post's title and text.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="postId">The post.</param>
@@ -51,15 +54,24 @@ internal static class PostgresEventMatchRepository
 
         DateOnly? start = SubjectDates.Parse(evidence.StartsOn, Precision(evidence.StartsOn));
         DateOnly? end = SubjectDates.Parse(evidence.EndsOn, Precision(evidence.EndsOn)) ?? start;
-        await using var command = connection.Command(null, $"""
-            WITH ranked AS (
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, NameFloor, ct);
+        await using var command = connection.Command(transaction, $"""
+            WITH near AS (
+              SELECT subject_id FROM ({PostgresSubjectNameRepository.KeyMatchesSql}) named
+              UNION
+              SELECT o.subject_id FROM scfd.subject_occurrences o
+              WHERE NOT o.is_predicted AND o.starts<=CAST(@end AS date) AND COALESCE(o.ends,o.starts)>=CAST(@start AS date)
+              UNION
+              SELECT e.id FROM scfd.subjects e WHERE e.facts->'registration'->>'link'=@registration
+            ), ranked AS MATERIALIZED (
               SELECT e.*, GREATEST(
                 (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
                 COALESCE((SELECT max(similarity(a,k)) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0)
               ) AS name_score, o.starts, o.ends, o.exact_dates, o.same_venue,
               CAST(@organizer AS text) IS NOT NULL AND lower(trim(e.facts->>'organizer'))=lower(trim(@organizer)) AS same_organizer,
               CAST(@registration AS text) IS NOT NULL AND e.facts->'registration'->>'link'=@registration AS same_registration
-              FROM scfd.subjects e
+              FROM near JOIN scfd.subjects e ON e.id=near.subject_id
               LEFT JOIN LATERAL (
                 SELECT o.starts,o.ends,
                   CAST(@start AS date) IS NOT NULL AND o.starts<=CAST(@end AS date)
@@ -89,13 +101,13 @@ internal static class PostgresEventMatchRepository
               AND NOT EXISTS (SELECT 1 FROM scfd.subject_relations b JOIN scfd.posts p ON p.id=b.post_id
                 WHERE b.subject_id=q.id AND b.post_id<>@post AND p.merged_into IS NULL AND p.purged_at IS NULL
                   AND NOT ({PostgresPostTagsRepository.AutoSql}))
-            FROM ranked q WHERE q.name_score>=.45 OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
+            FROM ranked q WHERE q.name_score>=@floor OR (q.exact_dates AND (q.same_venue OR q.same_organizer)) OR q.same_registration
             ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
                 COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,
                 q.name_score DESC,q.last_seen_at DESC,q.id LIMIT @limit
             """, ("post", postId), ("keys", keys), ("start", start), ("end", end),
             ("venue", evidence.Venue), ("organizer", evidence.Organizer), ("registration", evidence.RegistrationUrl),
-            ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
+            ("floor", NameFloor), ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
         var results = new List<EventMatchModel>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

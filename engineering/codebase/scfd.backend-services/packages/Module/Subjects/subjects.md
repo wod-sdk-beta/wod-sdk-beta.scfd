@@ -12,7 +12,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 | `ISubjectsBroker` (`ModuleSubjectsBroker`, step D: search with years, a subject's timeline, its posts per year, the calendar, the change feed) | the tables below, the Posts lane's posts, links and sources; read only |
 
 - Owns: `scfd.subjects`, `scfd.subject_occurrences`, `scfd.subject_relations`, `scfd.subject_keep_apart`,
-  `scfd.subject_flags` and the `subject-resolve` kind of `scfd.post_work` (014); `scfd.subject_events` (015).
+  `scfd.subject_flags` and the `subject-resolve` kind of `scfd.post_work` (014); `scfd.subject_events` (015);
+  `scfd.subject_names` (104).
 - Entities (`Entities/`): `SubjectEntity` and `OccurrenceEntity` (rows of `scfd.subjects` and `scfd.subject_occurrences`)
   and `SubjectEventEntity` (a row of `scfd.subject_events`) hold data only. What resolution does to them is
   `SubjectEntityRules` (aliases, the seen window, an occurrence's last day, dates and history record), and which
@@ -50,7 +51,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - years, numbers, ordinals (`9th`, `9-chi`, `9-я`, `IX`) and stopwords drop
   - a small glossary maps the event and place words the sources use to English: `moda haftaligi`, `неделя моды` and
     `fashion week` all read `fashion week`; city stems (`Ташкентская`, `Toshkentda`) read the city
-  - names the glossary does not cover still match by trigram similarity in the store
+  - names the glossary does not cover still match by trigram similarity in the store (§ Finding a subject by name)
   - `aliases` keep the sources' names; `alias_keys` their keys
   - places compare by `PlaceKey` stems: the key without place words and with vowel spellings folded (`o` reads `a`, `q`
     reads `k`), so `Yunusobod tumani` and `Юнусабадский район` compare by stem; two place keys name one place when equal,
@@ -108,3 +109,25 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   of the same edition folds into the one that stays: its history joins, stated dates replace estimated ones, and a status
   beyond `scheduled` carries over.
 - Facts keep no evidence quotes and no post text; the verbs print none.
+
+## Finding a subject by name
+
+The resolver's candidates, the event match lookup and both subject searches compare a name with the names of every
+subject. `PostgresSubjectNameRepository` holds the two statements they share; both read `scfd.subject_names`.
+
+- One row per name: `is_key` rows hold `name_key` and each of `alias_keys`, the others the name and each alias in lower
+  case, which only a search compares. An empty key has no row and never matches.
+- The store writes the rows: the trigger `trg_subjects_write_names` adds and removes a subject's rows as its names change,
+  and the foreign key deletes them with it. No writer of `scfd.subjects` touches them.
+- `SetFloorAsync` sets pg_trgm's thresholds to the caller's own floor for its transaction, so `%` and `%>` keep the rows
+  the floor would keep and the index serves them: 0.35 for a search, 0.45 for the match lookup, and `CandidateFloor` less
+  0.2, what a city and an edition can add, for the resolver. At a floor of zero the resolver takes every open event.
+- The sought names reach both statements through `unnest`, so PostgreSQL plans without seeing them and takes the
+  index. It prices comparing two texts like comparing two numbers, so for a common word it would read every name.
+- The match lookup also takes the events with a run on the post's dates and those with its registration link. Both
+  read a table without an index, which costs a fraction of the name lookup.
+- Equal scores go by the newest `last_seen_at`, then by id.
+- Why a table: an index cannot hold the elements of an array, and one over the keys joined into one text would answer by
+  `word_similarity`, which finds the best stretch of a text step by step and can score a repeated word below the
+  `similarity` of the one key: `kano mi noraka` scores 0.421 in `ka kalino kano lino mi ali expo ka lino mira nor ali expo
+  kalino` and 0.429 against the key `ka kalino kano lino mi`. A match at the floor would be lost.

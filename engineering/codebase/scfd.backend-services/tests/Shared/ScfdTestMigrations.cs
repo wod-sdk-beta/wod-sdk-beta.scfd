@@ -109,6 +109,7 @@ public static class ScfdTestMigrations
         "101-ai-queue-reads",
         "102-robots-per-origin",
         "103-scope-first-seen",
+        "104-subject-names",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
@@ -130,7 +131,7 @@ public static class ScfdTestMigrations
         "scfd.stage_kind_rewrites", "scfd.subject_type_rewrites", "scfd.predicate_key_rewrites", "scfd.stored_name_rewrites",
         "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites",
         "scfd.publisher_description_fills", "scfd.content_source_categories", "scfd.content_sources", "scfd.content_key_rewrites",
-        "scfd.post_link_pipelines",
+        "scfd.post_link_pipelines", "scfd.subject_names",
     ];
 
     /// <summary>Lists SCFD tables, including any left over under their pre-032 public names.</summary>

@@ -84,9 +84,9 @@ A host with `MatchModel` set asks one model question for an event post, under th
 ## How a post binds
 
 - **Events**: candidates share a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and
-  English forms collapse; years and ordinals drop) or an alias, by pg_trgm similarity. A known different city or tier-1
-  domain rules a candidate out in the deterministic scorer (places compare by stem). The same city and an overlapping
-  edition each add 0.1.
+  English forms collapse; years and ordinals drop) or an alias, by pg_trgm similarity, found through an index
+  (`subjects.md` § Finding a subject by name). A known different city or tier-1 domain rules a candidate out in the
+  deterministic scorer (places compare by stem). The same city and an overlapping edition each add 0.1.
   Model-assisted lookup can also find candidates by venue or organizer with dates, or a specific registration link.
   Disjoint stated date ranges remain separate occurrences even in the same edition year.
 - **Roles**: `announcement` creates the subject or an occurrence, or confirms one (a predicted occurrence turns real);
@@ -216,7 +216,8 @@ dotnet Scfd.Api.dll subjects report
 
 ## Rollout
 
-1. Deploy with `Scfd__Subjects__Enabled=false`; migrations `014-entities` and `015-entity-events` add the tables.
+1. Deploy with `Scfd__Subjects__Enabled=false`; migrations `014-entities`, `015-entity-events` and `104-subject-names` add
+   the tables.
 2. Run `subjects resolve --post <id> --dry-run` on a few extracted posts and read the outcomes.
 3. Set `Scfd__Subjects__Enabled=true`, run `subjects backfill`, then `subjects report` for counts and open flags.
 4. Review flags with `subjects show` on each candidate; correct with `merge` or `split`, then `resolve` the post again.

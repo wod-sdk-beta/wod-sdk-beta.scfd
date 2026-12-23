@@ -60,24 +60,22 @@ internal static class PostgresSubjectReadRepository
         int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
-        await using var command = connection.Command(null, $"""
-            SELECT * FROM (
-                SELECT e.id,e.subject_type,e.name,e.aliases,e.primary_domain,e.status,e.cadence_type,e.last_seen_at,
-                    CASE WHEN CAST(@text AS text) IS NULL THEN NULL ELSE GREATEST(
-                        COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
-                        COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
-                        similarity(lower(e.name),lower(CAST(@text AS text))),
-                        COALESCE((SELECT max(similarity(lower(a),lower(CAST(@text AS text)))) FROM unnest(e.aliases) a),0)) END AS score
-                FROM scfd.subjects e
-                WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
-                  AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
-                  AND (CAST(@year AS integer) IS NULL
-                    OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id
-                        AND o.starts<make_date(@year+1,1,1) AND COALESCE(o.ends,o.starts)>=make_date(@year,1,1))
-                    OR EXISTS (SELECT 1 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
-                        WHERE r.subject_id=e.id AND @year BETWEEN {PostYear} AND {PostLastYear}))) h
-            WHERE h.score IS NULL OR h.score>=0.35
-            ORDER BY h.score DESC NULLS LAST,h.last_seen_at DESC,h.id LIMIT @limit
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, PostgresSubjectNameRepository.SearchFloor, ct);
+        var (score, matches) = text is null
+            ? ("CAST(NULL AS real)", "")
+            : ("m.score", $"JOIN ({PostgresSubjectNameRepository.SearchMatchesSql}) m ON m.subject_id=e.id");
+        await using var command = connection.Command(transaction, $"""
+            SELECT e.id,e.subject_type,e.name,e.aliases,e.primary_domain,e.status,e.cadence_type,e.last_seen_at,{score} AS score
+            FROM scfd.subjects e {matches}
+            WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+              AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
+              AND (CAST(@year AS integer) IS NULL
+                OR EXISTS (SELECT 1 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id
+                    AND o.starts<make_date(@year+1,1,1) AND COALESCE(o.ends,o.starts)>=make_date(@year,1,1))
+                OR EXISTS (SELECT 1 FROM scfd.subject_relations r {LivePost} LEFT JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id
+                    WHERE r.subject_id=e.id AND @year BETWEEN {PostYear} AND {PostLastYear}))
+            ORDER BY score DESC NULLS LAST,e.last_seen_at DESC,e.id LIMIT @limit
             """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

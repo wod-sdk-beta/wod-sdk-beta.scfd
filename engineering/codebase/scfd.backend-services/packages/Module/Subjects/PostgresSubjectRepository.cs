@@ -213,15 +213,19 @@ internal static class PostgresSubjectRepository
         NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
     {
         var candidates = new List<(SubjectEntity, double)>();
+        float least = (float)Math.Max(0, floor - 0.2);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, least, ct);
+        // At a floor of zero every open event is a candidate, one that shares no letters included.
         await using var command = connection.Command(transaction, $"""
-            SELECT * FROM (
-                SELECT {SubjectColumns},GREATEST(
-                    (SELECT max(similarity(e.name_key,k)) FROM unnest(CAST(@keys AS text[])) k),
-                    COALESCE((SELECT max(similarity(a,k)) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0)) AS score
-                FROM scfd.subjects e
-                WHERE e.subject_type='event' AND e.merged_into IS NULL) c
-            WHERE c.score>=@floor ORDER BY c.score DESC,c.last_seen_at DESC LIMIT 20
-            """, ("keys", keys.ToArray()), ("floor", (float)Math.Max(0, floor - 0.2)));
+            SELECT {SubjectColumns},c.score FROM (
+                SELECT subject_id,max(score) AS score FROM (
+                    {PostgresSubjectNameRepository.KeyMatchesSql}
+                    UNION ALL SELECT id,0 FROM scfd.subjects WHERE @floor<=0) found
+                GROUP BY subject_id) c
+            JOIN scfd.subjects e ON e.id=c.subject_id
+            WHERE e.subject_type='event' AND e.merged_into IS NULL
+            ORDER BY c.score DESC,e.last_seen_at DESC,e.id LIMIT 20
+            """, ("keys", keys.ToArray()), ("floor", least));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add((ReadSubject(reader), reader.GetFloat(16)));
@@ -472,21 +476,18 @@ internal static class PostgresSubjectRepository
     {
         var hits = new List<SubjectSearchHitModel>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await using var command = connection.Command(null, """
-            SELECT * FROM (
-                SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,e.status,GREATEST(
-                    COALESCE((SELECT max(GREATEST(similarity(e.name_key,k),word_similarity(k,e.name_key))) FROM unnest(CAST(@keys AS text[])) k),0),
-                    COALESCE((SELECT max(GREATEST(similarity(a,k),word_similarity(k,a))) FROM unnest(e.alias_keys) a,unnest(CAST(@keys AS text[])) k),0),
-                    similarity(lower(e.name),lower(@text)),
-                    COALESCE((SELECT max(similarity(lower(a),lower(@text))) FROM unnest(e.aliases) a),0)) AS score,
-                    (SELECT array_agg(DISTINCT CAST(extract(year FROM o.starts) AS integer) ORDER BY CAST(extract(year FROM o.starts) AS integer))
-                     FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted) AS years,
-                    (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted) AS predicted,
-                    (SELECT count(*) FROM scfd.subject_relations r WHERE r.subject_id=e.id) AS posts
-                FROM scfd.subjects e
-                WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
-                  AND (CAST(@domain AS text) IS NULL OR e.primary_domain=@domain OR left(e.primary_domain,length(@domain)+1)=@domain || '/')) h
-            WHERE h.score>=0.35 ORDER BY h.score DESC,h.name,h.id LIMIT @limit
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, PostgresSubjectNameRepository.SearchFloor, ct);
+        await using var command = connection.Command(transaction, $"""
+            SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,e.status,m.score,
+                (SELECT array_agg(DISTINCT CAST(extract(year FROM o.starts) AS integer) ORDER BY CAST(extract(year FROM o.starts) AS integer))
+                 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted) AS years,
+                (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted) AS predicted,
+                (SELECT count(*) FROM scfd.subject_relations r WHERE r.subject_id=e.id) AS posts
+            FROM ({PostgresSubjectNameRepository.SearchMatchesSql}) m JOIN scfd.subjects e ON e.id=m.subject_id
+            WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+              AND (CAST(@domain AS text) IS NULL OR e.primary_domain=@domain OR left(e.primary_domain,length(@domain)+1)=@domain || '/')
+            ORDER BY m.score DESC,e.name,e.id LIMIT @limit
             """, ("keys", keys.ToArray()), ("text", text), ("type", subjectType), ("domain", domain), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
