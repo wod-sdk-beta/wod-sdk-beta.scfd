@@ -81,7 +81,14 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
         if (!AfishaUrls.IsArticle(document.FinalUrl))
-            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), IsComplete = false });
+        {
+            IReadOnlyList<DiscoveredUrl> discovered = Discover(html, document.FinalUrl);
+
+            // A real listing always links something: none means a script shell, a block page or changed markup.
+            return discovered.Count > 0
+                ? Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = discovered, IsComplete = false })
+                : Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha listing exposed no article or section link."));
+        }
 
         JsonElement? material = AfishaEmbeddedData.Material(html);
         string? materialLocale = AfishaEmbeddedData.String(material, "locale");
@@ -153,6 +160,8 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             ?? html.QuerySelector("meta[property='article:published_time']")?.GetAttribute("content")
             ?? html.QuerySelector("article time[datetime]")?.GetAttribute("datetime"));
         var warnings = new List<string>();
+        if (material is null)
+            warnings.Add("source_material_missing");
         if (body is null && AfishaEmbeddedData.String(material, "content")?.StartsWith('$') == true)
             warnings.Add("source_content_reference_unresolved");
         if (eventNode is { } projected && !projected.TryGetProperty("startDate", out _))

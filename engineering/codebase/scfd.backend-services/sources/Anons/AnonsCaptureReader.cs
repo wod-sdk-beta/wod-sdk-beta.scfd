@@ -70,7 +70,14 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
         if (!AnonsUrls.IsArticle(document.FinalUrl))
-            return Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = Discover(html, document.FinalUrl), IsComplete = false });
+        {
+            IReadOnlyList<DiscoveredUrl> discovered = Discover(html, document.FinalUrl);
+
+            // A calendar day or a section fragment may be empty; the home page and the events list always link something.
+            return discovered.Count > 0 || AnonsUrls.IsCalendarDay(document.FinalUrl) || AnonsUrls.IsFragment(document.FinalUrl)
+                ? Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = discovered, IsComplete = false })
+                : Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The ANONS listing exposed no event or listing link."));
+        }
 
         JsonElement? original = AnonsStructuredData.Event(html);
         string title = Clean(html.QuerySelector(".section-container h1, article h1, h1")?.TextContent

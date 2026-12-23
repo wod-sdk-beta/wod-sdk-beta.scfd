@@ -471,6 +471,40 @@ public sealed class OlxCaptureReaderTests
         offer.GetProperty("priceCurrency").GetString().Should().Be(currency);
     }
 
+    [Theory]
+    [InlineData("Ввод captcha на дому", false)]
+    [InlineData("Access denied", true)]
+    public async Task Read_ShouldSeeAChallengeTitle_OnlyWhenTheTitleStartsWithItsWords(string title, bool challenged)
+    {
+        var reader = new OlxCaptureReader();
+        string html = Visible().Replace("<html lang='ru'>", $"<html lang='ru'><head><title>{title}</title></head>", StringComparison.Ordinal)
+            .Replace("Oak desk", title, StringComparison.Ordinal);
+
+        var read = await reader.ReadAsync(Document(html));
+
+        (reader.Detect(Probe(html)) is not null).Should().Be(challenged);
+        (read is Result<CaptureReadResult>.Failure).Should().Be(challenged);
+    }
+
+    [Theory]
+    [InlineData("3 млн сум", null, null)]
+    [InlineData("1,5 млн сум", null, null)]
+    [InlineData("700 у.е./мес", "700", "USD")]
+    [InlineData("500 000 сум.", "500000", "UZS")]
+    [InlineData("350 сум/мес", "350", "UZS")]
+    [InlineData("700", "700", null)]
+    public async Task Read_ShouldReadAShownPrice_OnlyUpToAKnownUnitOrItsEnd(string shown, string? price, string? currency)
+    {
+        string html = Visible().Replace("700 USD", shown, StringComparison.Ordinal);
+
+        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        JsonElement offer = capture.Structured[0].GetProperty("offers");
+
+        (offer.TryGetProperty("price", out JsonElement amount) ? amount.GetString() : null).Should().Be(price);
+        (offer.TryGetProperty("priceCurrency", out JsonElement unit) ? unit.GetString() : null).Should().Be(currency);
+        capture.Warnings.Contains("price_not_extracted").Should().Be(price is null);
+    }
+
     [Fact]
     public async Task Read_ShouldRespectCancellation()
     {

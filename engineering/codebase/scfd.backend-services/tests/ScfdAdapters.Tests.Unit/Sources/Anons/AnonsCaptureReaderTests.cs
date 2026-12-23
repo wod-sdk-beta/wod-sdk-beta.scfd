@@ -353,6 +353,21 @@ public sealed class AnonsCaptureReaderTests
         await read.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Theory]
+    [InlineData("https://anons.uz/ru", false)]
+    [InlineData("https://anons.uz/ru/events", false)]
+    [InlineData("https://anons.uz/ru/events?date=2026-10-31", true)]
+    [InlineData("https://anons.uz/ru/fragment/section/3", true)]
+    public async Task Read_ShouldFailOnlyAMainListing_WhenItExposesNoLink(string url, bool mayBeEmpty)
+    {
+        var result = await new AnonsCaptureReader().ReadAsync(Document("<html><body><p>Access denied</p></body></html>", url));
+
+        if (mayBeEmpty)
+            result.Should().BeOfType<Result<CaptureReadResult>.Success>().Which.Value.Discovered.Should().BeEmpty();
+        else
+            result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
     private static async Task<CaptureReadResult> Read(string html, string url = Article)
     {
         Result<CaptureReadResult> result = await new AnonsCaptureReader().ReadAsync(Document(html, url));

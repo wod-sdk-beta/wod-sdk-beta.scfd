@@ -211,7 +211,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     {
         bool html = probe.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true || probe.Body.TrimStart().StartsWith('<');
 
-        return html && (ChallengeTitle().IsMatch(probe.Body) || probe.Body.Contains("challenge-form", StringComparison.OrdinalIgnoreCase)
+        return html && (ChallengeWords().IsMatch(probe.Body) || probe.Body.Contains("challenge-form", StringComparison.OrdinalIgnoreCase)
             || probe.Body.Contains("cf-challenge-running", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -541,10 +541,12 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     [GeneratedRegex(@"^(?:объявление (?:неактивно|больше недоступно|больше не доступно)|это объявление больше недоступно|this ad is (?:inactive|no longer available)|e['’ʻ]lon (?:faol emas|mavjud emas))\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MissingText();
     [GeneratedRegex(@"access denied|just a moment|captcha|attention required", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChallengeWords();
+    [GeneratedRegex(@"^\s*(?:access denied|just a moment|captcha|attention required)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ChallengeTitle();
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$", RegexOptions.CultureInvariant)]
     private static partial Regex OffsetTimestamp();
-    [GeneratedRegex(@"^\s*(?<amount>\d+(?:[ \u00a0]\d{3})*(?:[.,]\d{1,2})?)\s*(?<currency>USD|UZS|EUR|\$|€|so['‘’ʻ`]?m|сўм|сум|[уy]\.?\s?[еe]\.?|uye|ue)?(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*(?<amount>\d+(?:[ \u00a0]\d{3})*(?:[.,]\d{1,2})?)\s*(?:(?<currency>USD|UZS|EUR|\$|€|so['‘’ʻ`]?m|сўм|сум|[уy]\.?\s?[еe]\.?|uye|ue)(?![\p{L}\p{N}])|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VisiblePrice();
     [GeneratedRegex(@"договорн|келиш|kelish|negotiab|обмен|ayirboshlash", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Negotiation();

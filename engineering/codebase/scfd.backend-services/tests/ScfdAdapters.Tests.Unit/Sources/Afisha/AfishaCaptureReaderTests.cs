@@ -572,6 +572,66 @@ public sealed class AfishaCaptureReaderTests
         second.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("viewsCount").GetInt32().Should().Be(11);
     }
 
+    [Theory]
+    [InlineData("https://www.afisha.uz/ru", "<html lang='ru'><body><div id='__next'></div><script src='/app.js'></script></body></html>")]
+    [InlineData("https://www.afisha.uz/ru/fashion", "<html><body><h1>Access denied</h1></body></html>")]
+    [InlineData("https://www.afisha.uz/ru/concerts", "<html><body><nav><a href='/ru'>Home</a><a href='/ru/fashion'>Fashion</a></nav></body></html>")]
+    public async Task Read_ShouldFailAListing_WhenItExposesNoArticleOrSectionLink(string url, string html)
+    {
+        (await new AfishaCaptureReader().ReadAsync(Document(html, url))).Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Fact]
+    public async Task Read_ShouldWarn_WhenTheEmbeddedMaterialIsMissing()
+    {
+        string page = Page("", new { title = "Designer fair", type = "EVENT", content = "<p>Garments.</p>" });
+        var material = new Dictionary<string, object> { ["@type"] = "Material", ["type"] = "EVENT" };
+        string deep = "5:" + new string('[', 70) + JsonSerializer.Serialize(new { initialData = material }) + new string(']', 70) + "\n";
+        string[] changed =
+        [
+            page.Replace("initialData", "initialEntry", StringComparison.Ordinal),
+            page.Replace("Material", "Article", StringComparison.Ordinal),
+            "<html lang='ru'><article><h1>Designer fair</h1></article>" + Flight(deep) + "</html>",
+        ];
+
+        (await Read(page)).Captures.Single().Warnings.Should().NotContain("source_material_missing");
+        foreach (string html in changed)
+            (await Read(html)).Captures.Single().Warnings.Should().Contain("source_material_missing");
+    }
+
+    [Theory]
+    [InlineData("2026-09-17T10:00:00+05:00", "2026-09-18T18:00:00+05:00", null)]
+    [InlineData("2026-11-21T10:00:00+05:00", "2026-11-23T18:00:00+05:00", "2026-11-23T18:00:00+05:00")]
+    public async Task Read_ShouldDropAScheduleEnd_WhenItIsBeforeTheEventStart(string scheduleStart, string scheduleEnd, string? expected)
+    {
+        string html = Page(
+            """
+            <script type="application/ld+json">{"@type":"Event","startDate":"2026-11-21T17:00:00+05:00"}</script>
+            """,
+            new { title = "Fair", type = "EVENT", eventSchedules = new[] { Schedule(scheduleStart, exact: true, end: scheduleEnd) } });
+
+        JsonElement node = (await Read(html)).Captures.Single().Structured[0];
+
+        node.GetProperty("startDate").GetString().Should().Be("2026-11-21T17:00:00+05:00");
+        (node.TryGetProperty("endDate", out JsonElement end) ? end.GetString() : null).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("200000", "200000")]
+    [InlineData("150.5", "150.5")]
+    [InlineData("150,5", null)]
+    public async Task Read_ShouldReadATicketPrice_OnlyWithADecimalPoint(string stated, string? expected)
+    {
+        string html = Page("", new
+        {
+            title = "Fair", type = "EVENT", eventSchedules = new[] { Schedule("2026-11-21T17:00:00+05:00", exact: true, minimum: stated) },
+        });
+
+        JsonElement node = (await Read(html)).Captures.Single().Structured[0];
+
+        (node.TryGetProperty("offers", out JsonElement offers) ? offers.GetProperty("lowPrice").GetString() : null).Should().Be(expected);
+    }
+
     private static string Flight(string chunk)
     {
         return "<script>self.__next_f.push(" + JsonSerializer.Serialize(new object[] { 1, chunk }) + ")</script>";

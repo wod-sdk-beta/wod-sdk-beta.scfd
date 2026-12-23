@@ -68,7 +68,8 @@ internal static partial class AfishaEventProjector
         }
         if (start is not null)
             node["startDate"] = start;
-        if (end is not null)
+        // The end can come from another showing's schedule; one before the start is dropped.
+        if (end is not null && (start is null || string.CompareOrdinal(end[..10], start[..10]) >= 0))
             node["endDate"] = end;
 
         return (JsonSerializer.SerializeToElement(node), evidence);
@@ -216,7 +217,7 @@ internal static partial class AfishaEventProjector
 
         string? raw = value.ValueKind == JsonValueKind.String ? value.GetString()
             : value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
-        return decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount) && amount >= 0
+        return decimal.TryParse(raw, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out decimal amount) && amount >= 0
             ? amount.ToString(CultureInfo.InvariantCulture) : null;
     }
 
