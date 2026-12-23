@@ -1,0 +1,287 @@
+{
+  "request": "POST /api/content-sources/00000000-0000-7000-8000-000000000001/processed/query",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "postId": "00000000-0000-7000-8000-000000000002",
+          "title": "Closed market",
+          "url": "https://events.example.test/closed",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "type": "event",
+          "status": "gone",
+          "goneAt": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "tags": {
+            "status": "done",
+            "isCurrent": true,
+            "subjectType": "event",
+            "domains": [],
+            "topics": [],
+            "timeframeType": "past",
+            "flags": [],
+            "answer": {
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          }
+        },
+        {
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "title": "Evening talk",
+          "url": "https://events.example.test/talk",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "type": "event",
+          "status": "live",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "tags": {
+            "status": "done",
+            "isCurrent": true,
+            "subjectType": "event",
+            "domains": [
+              {
+                "key": "style-fashion",
+                "label": "Style & Fashion",
+                "isPrimary": true
+              }
+            ],
+            "topics": [
+              "fashion-week"
+            ],
+            "about": "a craft fair",
+            "timeframeType": "upcoming",
+            "titleEn": "Autumn craft fair",
+            "confidence": 1,
+            "flags": [],
+            "answer": {
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "costMicroUsd": 1,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          },
+          "extraction": {
+            "useCaseType": "extract-event",
+            "status": "failed",
+            "errorType": "rateLimited",
+            "flags": [],
+            "answer": {
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "costMicroUsd": 1,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          }
+        },
+        {
+          "postId": "00000000-0000-7000-8000-000000000005",
+          "title": "Old fair page",
+          "url": "https://events.example.test/fair",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "type": "event",
+          "status": "live",
+          "postedAt": "2026-01-01",
+          "language": "en",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "imageUrl": "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000006",
+          "tags": {
+            "status": "done",
+            "isCurrent": true,
+            "subjectType": "event",
+            "domains": [
+              {
+                "key": "style-fashion",
+                "label": "Style & Fashion",
+                "isPrimary": true
+              }
+            ],
+            "topics": [
+              "fashion-week"
+            ],
+            "about": "a craft fair",
+            "timeframeType": "upcoming",
+            "titleEn": "Autumn craft fair",
+            "confidence": 1,
+            "flags": [
+              {
+                "field": "topics",
+                "reason": "unsure",
+                "proposed": "crafts"
+              }
+            ],
+            "answer": {
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "costMicroUsd": 1,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          },
+          "extraction": {
+            "useCaseType": "extract-event",
+            "status": "done",
+            "roleType": "announcement",
+            "event": {
+              "name": "Autumn craft fair",
+              "originalName": "Autumn craft fair",
+              "editionLabel": "2026",
+              "occurrences": [
+                {
+                  "starts": "2026-01-01",
+                  "ends": "2026-01-01",
+                  "precisionLevel": "day",
+                  "certaintyType": "stated"
+                }
+              ],
+              "venue": "Expo hall",
+              "city": "Fixture city",
+              "country": "Uzbekistan",
+              "formatType": "fair",
+              "accessType": "ticketed",
+              "prices": [
+                {
+                  "amount": 1,
+                  "currency": "UZS",
+                  "label": "Entry"
+                }
+              ],
+              "status": "scheduled",
+              "languages": [
+                "en"
+              ]
+            },
+            "flags": [
+              {
+                "field": "topics",
+                "reason": "unsure",
+                "proposed": "crafts"
+              }
+            ],
+            "answer": {
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "costMicroUsd": 1,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          }
+        }
+      ],
+      "matched": 1,
+      "total": 1,
+      "ignored": [],
+      "facets": [
+        {
+          "key": "type",
+          "label": "Type",
+          "options": [
+            {
+              "value": "event",
+              "label": "Event",
+              "count": 1
+            },
+            {
+              "value": "listing",
+              "label": "Listing",
+              "count": 1
+            },
+            {
+              "value": "offer",
+              "label": "Offer",
+              "count": 1
+            },
+            {
+              "value": "news",
+              "label": "News",
+              "count": 1
+            },
+            {
+              "value": "promo",
+              "label": "Promo",
+              "count": 1
+            },
+            {
+              "value": "discussion",
+              "label": "Discussion",
+              "count": 1
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "count": 1
+            },
+            {
+              "value": "none",
+              "label": "None",
+              "count": 1
+            },
+            {
+              "value": "unsure",
+              "label": "Unsure",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "section",
+          "label": "Section",
+          "options": [
+            {
+              "value": "00000000-0000-7000-8000-000000000003",
+              "label": "Whole source",
+              "count": 1
+            },
+            {
+              "value": "00000000-0000-7000-8000-000000000007",
+              "label": "Archive",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "language",
+          "label": "Language",
+          "options": [
+            {
+              "value": "en",
+              "label": "English",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "availability",
+          "label": "Availability",
+          "options": [
+            {
+              "value": "live",
+              "label": "Live",
+              "count": 1
+            },
+            {
+              "value": "gone",
+              "label": "Gone",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

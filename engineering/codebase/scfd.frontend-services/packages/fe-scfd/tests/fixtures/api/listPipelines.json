@@ -1,0 +1,182 @@
+{
+  "request": "GET /api/pipelines",
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "contentSourceId": "00000000-0000-7000-8000-000000000002",
+        "scopeKey": "*",
+        "scope": {
+          "isRestrictedToPath": false,
+          "parameters": {}
+        },
+        "name": "Absent package",
+        "status": "active",
+        "isPinned": false,
+        "aiModeType": "off",
+        "limits": {
+          "pageSize": 1,
+          "maxPages": 1,
+          "maxItems": 1
+        },
+        "steps": {},
+        "schedules": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "type": "capture",
+            "modeType": "interval",
+            "every": "PT6H",
+            "timeZone": "Asia/Tashkent",
+            "isEnabled": true
+          }
+        ],
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000004",
+        "contentSourceId": "00000000-0000-7000-8000-000000000005",
+        "scopeKey": "path:url=https%3A%2F%2Flistings.example.test%2Frent",
+        "scope": {
+          "url": "https://listings.example.test/rent",
+          "isRestrictedToPath": true,
+          "parameters": {}
+        },
+        "name": "Rentals",
+        "status": "paused",
+        "pauseReasonType": "operator",
+        "isPinned": false,
+        "aiModeType": "off",
+        "limits": {
+          "pageSize": 1,
+          "maxPages": 1,
+          "maxItems": 1
+        },
+        "steps": {},
+        "schedules": [
+          {
+            "id": "00000000-0000-7000-8000-000000000006",
+            "type": "postPreviewCapture",
+            "modeType": "cron",
+            "cron": "0 6 * * *",
+            "timeZone": "Asia/Tashkent",
+            "isEnabled": false,
+            "turnedOffAtUtc": "2026-01-01T00:00:00+00:00",
+            "stage": {
+              "batchSize": 1,
+              "walkType": "full"
+            }
+          }
+        ],
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000007",
+        "contentSourceId": "00000000-0000-7000-8000-000000000008",
+        "scopeKey": "*",
+        "scope": {
+          "isRestrictedToPath": false,
+          "parameters": {}
+        },
+        "name": "Events board",
+        "status": "active",
+        "isPinned": false,
+        "aiModeType": "off",
+        "limits": {
+          "pageSize": 1,
+          "maxPages": 1,
+          "maxItems": 1
+        },
+        "steps": {},
+        "schedules": [
+          {
+            "id": "00000000-0000-7000-8000-000000000009",
+            "type": "check",
+            "modeType": "interval",
+            "every": "PT6H",
+            "timeZone": "Asia/Tashkent",
+            "isEnabled": true,
+            "nextDueAtUtc": "2026-01-01T00:00:00+00:00"
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000010",
+            "type": "postFollowUpCapture",
+            "modeType": "interval",
+            "every": "PT1H",
+            "maxEvery": "PT6H",
+            "timeZone": "Asia/Tashkent",
+            "window": {
+              "start": "08:00:00",
+              "end": "20:00:00"
+            },
+            "isEnabled": true,
+            "nextDueAtUtc": "2026-01-01T00:00:00+00:00",
+            "stage": {
+              "batchSize": 1,
+              "gapMs": 1,
+              "parallel": 1,
+              "startsOn": "2026-01-01"
+            }
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000011",
+            "type": "postContentProcessing",
+            "modeType": "manual",
+            "timeZone": "Asia/Tashkent",
+            "isEnabled": true,
+            "nextDueAtUtc": "2026-01-01T00:00:00+00:00",
+            "stage": {
+              "batchSize": 1,
+              "titleContains": "fair",
+              "publishedSinceUtc": "2026-01-01T00:00:00+00:00",
+              "processor": "fixture-model@1",
+              "model": "fixture/model",
+              "promptVersion": 1
+            }
+          }
+        ],
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000012",
+        "contentSourceId": "00000000-0000-7000-8000-000000000008",
+        "scopeKey": "path:url=https%3A%2F%2Fevents.example.test%2Farchive",
+        "scope": {
+          "url": "https://events.example.test/archive",
+          "isRestrictedToPath": true,
+          "parameters": {}
+        },
+        "name": "Archive",
+        "status": "active",
+        "isPinned": false,
+        "aiModeType": "off",
+        "limits": {
+          "pageSize": 1,
+          "maxPages": 1,
+          "maxItems": 1
+        },
+        "steps": {},
+        "schedules": [
+          {
+            "id": "00000000-0000-7000-8000-000000000013",
+            "type": "postFollowUpCapture",
+            "modeType": "interval",
+            "every": "PT2H",
+            "timeZone": "Asia/Tashkent",
+            "isEnabled": false,
+            "stage": {
+              "batchSize": 1,
+              "isDisabled": false
+            }
+          }
+        ],
+        "autoOff": {
+          "atUtc": "2026-01-01T00:00:00+00:00",
+          "runId": "00000000-0000-7000-8000-000000000014",
+          "failures": 1,
+          "reasonType": "blocked"
+        },
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

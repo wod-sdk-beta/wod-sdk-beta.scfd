@@ -1,0 +1,1365 @@
+{
+  "request": "GET /api/subscriptions/00000000-0000-7000-8000-000000000001/events",
+  "response": {
+    "data": {
+      "data": [
+        {
+          "eventId": "00000000-0000-7000-8000-000000000002",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.new",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000005",
+          "runId": "00000000-0000-7000-8000-000000000006",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "base": {
+              "tags": [
+                {
+                  "tag": "fair",
+                  "version": "1",
+                  "tierLevel": "rules"
+                }
+              ],
+              "text": "Makers show their work in the expo hall.",
+              "type": "event",
+              "dates": [
+                {
+                  "end": "2026-01-01",
+                  "raw": "5-6 December",
+                  "value": "2026-01-01",
+                  "roleType": "start",
+                  "isYearInferred": false,
+                  "precisionLevel": "day"
+                }
+              ],
+              "flags": [
+                "source_warning:photos_not_extracted",
+                "source_warning:photos_incomplete",
+                "source_warning:phone_reveal_required"
+              ],
+              "links": [
+                {
+                  "url": "https://events.example.test/tickets",
+                  "text": "Tickets",
+                  "type": "ticket"
+                }
+              ],
+              "media": [
+                {
+                  "url": "https://events.example.test/media/fair-1.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                },
+                {
+                  "url": "https://events.example.test/media/fair-2.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                }
+              ],
+              "title": "Autumn craft fair",
+              "author": {
+                "url": "https://events.example.test/organiser",
+                "name": "Fixture organiser",
+                "handle": "fixture_organiser"
+              },
+              "extras": {
+                "source": {
+                  "category": "fairs"
+                }
+              },
+              "prices": [
+                {
+                  "raw": "10 UZS",
+                  "free": false,
+                  "amount": 1,
+                  "currency": "UZS",
+                  "roleType": "ticket"
+                }
+              ],
+              "schema": "wod.post.v1",
+              "contacts": [
+                {
+                  "raw": "@fixture",
+                  "type": "handle",
+                  "value": "@fixture"
+                }
+              ],
+              "language": {
+                "code": "en",
+                "script": "Latn",
+                "isMixed": false,
+                "confidence": 1
+              },
+              "location": {
+                "geo": {
+                  "latitude": 1,
+                  "longitude": 1
+                },
+                "mentions": [
+                  {
+                    "text": "Expo hall",
+                    "type": "venue"
+                  },
+                  {
+                    "text": "Fixture city",
+                    "type": "city"
+                  }
+                ]
+              },
+              "postedAt": {
+                "value": "2026-01-01",
+                "timeZone": "Asia/Tashkent",
+                "precisionLevel": "day"
+              },
+              "extraction": {
+                "ai": {
+                  "atUtc": "2026-01-01T00:00:00+00:00",
+                  "model": "fixture/model",
+                  "tokens": 1,
+                  "promptVersion": "1"
+                },
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [
+                "fair"
+              ],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000005",
+                "url": "https://events.example.test/fair",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000007",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair",
+                "sourceFields": {
+                  "category": "fairs"
+                },
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "tags": "00000000-0000-7000-8000-000000000005",
+              "text": "00000000-0000-7000-8000-000000000005",
+              "type": "00000000-0000-7000-8000-000000000005",
+              "dates": "00000000-0000-7000-8000-000000000005",
+              "flags": "00000000-0000-7000-8000-000000000005",
+              "links": "00000000-0000-7000-8000-000000000005",
+              "media": "00000000-0000-7000-8000-000000000005",
+              "title": "00000000-0000-7000-8000-000000000005",
+              "author": "00000000-0000-7000-8000-000000000005",
+              "extras": "00000000-0000-7000-8000-000000000005",
+              "prices": "00000000-0000-7000-8000-000000000005",
+              "contacts": "00000000-0000-7000-8000-000000000005",
+              "language": "00000000-0000-7000-8000-000000000005",
+              "location": "00000000-0000-7000-8000-000000000005",
+              "postedAt": "00000000-0000-7000-8000-000000000005",
+              "sourceTags": "00000000-0000-7000-8000-000000000005"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000009",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.changed",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000005",
+          "runId": "00000000-0000-7000-8000-000000000006",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "base": {
+              "tags": [
+                {
+                  "tag": "fair",
+                  "version": "1",
+                  "tierLevel": "rules"
+                }
+              ],
+              "text": "Makers show their work in the big expo hall.",
+              "type": "event",
+              "dates": [
+                {
+                  "end": "2026-01-01",
+                  "raw": "5-6 December",
+                  "value": "2026-01-01",
+                  "roleType": "start",
+                  "isYearInferred": false,
+                  "precisionLevel": "day"
+                }
+              ],
+              "flags": [
+                "source_warning:photos_not_extracted",
+                "source_warning:photos_incomplete",
+                "source_warning:phone_reveal_required"
+              ],
+              "links": [
+                {
+                  "url": "https://events.example.test/tickets",
+                  "text": "Tickets",
+                  "type": "ticket"
+                }
+              ],
+              "media": [
+                {
+                  "url": "https://events.example.test/media/fair-1.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                },
+                {
+                  "url": "https://events.example.test/media/fair-2.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                }
+              ],
+              "title": "Autumn craft fair",
+              "author": {
+                "url": "https://events.example.test/organiser",
+                "name": "Fixture organiser",
+                "handle": "fixture_organiser"
+              },
+              "extras": {
+                "source": {
+                  "category": "fairs"
+                }
+              },
+              "prices": [
+                {
+                  "raw": "10 UZS",
+                  "free": false,
+                  "amount": 1,
+                  "currency": "UZS",
+                  "roleType": "ticket"
+                }
+              ],
+              "schema": "wod.post.v1",
+              "contacts": [
+                {
+                  "raw": "@fixture",
+                  "type": "handle",
+                  "value": "@fixture"
+                }
+              ],
+              "language": {
+                "code": "en",
+                "script": "Latn",
+                "isMixed": false,
+                "confidence": 1
+              },
+              "location": {
+                "geo": {
+                  "latitude": 1,
+                  "longitude": 1
+                },
+                "mentions": [
+                  {
+                    "text": "Expo hall",
+                    "type": "venue"
+                  },
+                  {
+                    "text": "Fixture city",
+                    "type": "city"
+                  }
+                ]
+              },
+              "postedAt": {
+                "value": "2026-01-01",
+                "timeZone": "Asia/Tashkent",
+                "precisionLevel": "day"
+              },
+              "extraction": {
+                "ai": {
+                  "atUtc": "2026-01-01T00:00:00+00:00",
+                  "model": "fixture/model",
+                  "tokens": 1,
+                  "promptVersion": "1"
+                },
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [
+                "fair"
+              ],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000005",
+                "url": "https://events.example.test/fair",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000010",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair",
+                "sourceFields": {
+                  "category": "fairs"
+                },
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "tags": "00000000-0000-7000-8000-000000000005",
+              "text": "00000000-0000-7000-8000-000000000005",
+              "type": "00000000-0000-7000-8000-000000000005",
+              "dates": "00000000-0000-7000-8000-000000000005",
+              "flags": "00000000-0000-7000-8000-000000000005",
+              "links": "00000000-0000-7000-8000-000000000005",
+              "media": "00000000-0000-7000-8000-000000000005",
+              "title": "00000000-0000-7000-8000-000000000005",
+              "author": "00000000-0000-7000-8000-000000000005",
+              "extras": "00000000-0000-7000-8000-000000000005",
+              "prices": "00000000-0000-7000-8000-000000000005",
+              "contacts": "00000000-0000-7000-8000-000000000005",
+              "language": "00000000-0000-7000-8000-000000000005",
+              "location": "00000000-0000-7000-8000-000000000005",
+              "postedAt": "00000000-0000-7000-8000-000000000005",
+              "sourceTags": "00000000-0000-7000-8000-000000000005"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000011",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.new",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000012",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000013",
+          "runId": "00000000-0000-7000-8000-000000000006",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000012",
+            "base": {
+              "tags": [],
+              "text": "A talk on weaving in the small hall.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Evening talk",
+              "extras": {},
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000013",
+                "url": "https://events.example.test/talk",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000014",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/talk",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000013",
+              "type": "00000000-0000-7000-8000-000000000013",
+              "title": "00000000-0000-7000-8000-000000000013"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000015",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.new",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000016",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000017",
+          "runId": "00000000-0000-7000-8000-000000000006",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000016",
+            "base": {
+              "tags": [],
+              "text": "The market has closed.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Closed market",
+              "extras": {},
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000017",
+                "url": "https://events.example.test/closed",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000018",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/closed",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000017",
+              "type": "00000000-0000-7000-8000-000000000017",
+              "title": "00000000-0000-7000-8000-000000000017"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000019",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.new",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000020",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000021",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000020",
+            "base": {
+              "tags": [],
+              "text": "Makers show their work in the big expo hall.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Autumn craft fair",
+              "extras": {},
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000021",
+                "url": "https://events.example.test/fair-copy",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000022",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair-copy",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000021",
+              "type": "00000000-0000-7000-8000-000000000021",
+              "title": "00000000-0000-7000-8000-000000000021"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000023",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.new",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000024",
+          "revision": 1,
+          "linkId": "00000000-0000-7000-8000-000000000025",
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000024",
+            "base": {
+              "tags": [],
+              "text": "The page the fair had before.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Old fair page",
+              "extras": {},
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000025",
+                "url": "https://events.example.test/fair-old",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000026",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair-old",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000025",
+              "type": "00000000-0000-7000-8000-000000000025",
+              "title": "00000000-0000-7000-8000-000000000025"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000027",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.merged",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000024",
+          "revision": 1,
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000024",
+            "base": {
+              "tags": [],
+              "text": "The page the fair had before.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Old fair page",
+              "extras": {},
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [],
+            "status": "live",
+            "revision": 1,
+            "mergedInto": "00000000-0000-7000-8000-000000000004",
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000025",
+              "type": "00000000-0000-7000-8000-000000000025",
+              "title": "00000000-0000-7000-8000-000000000025"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000028",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.changed",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "revision": 1,
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "base": {
+              "tags": [
+                {
+                  "tag": "fair",
+                  "version": "1",
+                  "tierLevel": "rules"
+                }
+              ],
+              "text": "The page the fair had before.",
+              "type": "event",
+              "dates": [
+                {
+                  "end": "2026-01-01",
+                  "raw": "5-6 December",
+                  "value": "2026-01-01",
+                  "roleType": "start",
+                  "isYearInferred": false,
+                  "precisionLevel": "day"
+                }
+              ],
+              "flags": [
+                "source_warning:photos_not_extracted",
+                "source_warning:photos_incomplete",
+                "source_warning:phone_reveal_required"
+              ],
+              "links": [
+                {
+                  "url": "https://events.example.test/tickets",
+                  "text": "Tickets",
+                  "type": "ticket"
+                }
+              ],
+              "media": [
+                {
+                  "url": "https://events.example.test/media/fair-1.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                },
+                {
+                  "url": "https://events.example.test/media/fair-2.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                }
+              ],
+              "title": "Old fair page",
+              "author": {
+                "url": "https://events.example.test/organiser",
+                "name": "Fixture organiser",
+                "handle": "fixture_organiser"
+              },
+              "extras": {
+                "source": {
+                  "category": "fairs"
+                }
+              },
+              "prices": [
+                {
+                  "raw": "10 UZS",
+                  "free": false,
+                  "amount": 1,
+                  "currency": "UZS",
+                  "roleType": "ticket"
+                }
+              ],
+              "schema": "wod.post.v1",
+              "contacts": [
+                {
+                  "raw": "@fixture",
+                  "type": "handle",
+                  "value": "@fixture"
+                }
+              ],
+              "language": {
+                "code": "en",
+                "script": "Latn",
+                "isMixed": false,
+                "confidence": 1
+              },
+              "location": {
+                "geo": {
+                  "latitude": 1,
+                  "longitude": 1
+                },
+                "mentions": [
+                  {
+                    "text": "Expo hall",
+                    "type": "venue"
+                  },
+                  {
+                    "text": "Fixture city",
+                    "type": "city"
+                  }
+                ]
+              },
+              "postedAt": {
+                "value": "2026-01-01",
+                "timeZone": "Asia/Tashkent",
+                "precisionLevel": "day"
+              },
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [
+                "fair"
+              ],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000005",
+                "url": "https://events.example.test/fair",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000010",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair",
+                "sourceFields": {
+                  "category": "fairs"
+                },
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              },
+              {
+                "id": "00000000-0000-7000-8000-000000000025",
+                "url": "https://events.example.test/fair-old",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000026",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair-old",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "tags": "00000000-0000-7000-8000-000000000005",
+              "text": "00000000-0000-7000-8000-000000000025",
+              "type": "00000000-0000-7000-8000-000000000025",
+              "dates": "00000000-0000-7000-8000-000000000005",
+              "flags": "00000000-0000-7000-8000-000000000005",
+              "links": "00000000-0000-7000-8000-000000000005",
+              "media": "00000000-0000-7000-8000-000000000005",
+              "title": "00000000-0000-7000-8000-000000000025",
+              "author": "00000000-0000-7000-8000-000000000005",
+              "extras": "00000000-0000-7000-8000-000000000005",
+              "prices": "00000000-0000-7000-8000-000000000005",
+              "contacts": "00000000-0000-7000-8000-000000000005",
+              "language": "00000000-0000-7000-8000-000000000005",
+              "location": "00000000-0000-7000-8000-000000000005",
+              "postedAt": "00000000-0000-7000-8000-000000000005",
+              "sourceTags": "00000000-0000-7000-8000-000000000005"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000029",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.changed",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "revision": 1,
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "base": {
+              "tags": [
+                {
+                  "tag": "fair",
+                  "version": "1",
+                  "tierLevel": "rules"
+                },
+                {
+                  "tag": "type:event",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "domain:style-fashion",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "topic:fashion-week",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "timeframe:upcoming",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                }
+              ],
+              "text": "The page the fair had before.",
+              "type": "event",
+              "dates": [
+                {
+                  "end": "2026-01-01",
+                  "raw": "5-6 December",
+                  "value": "2026-01-01",
+                  "roleType": "start",
+                  "isYearInferred": false,
+                  "precisionLevel": "day"
+                }
+              ],
+              "flags": [
+                "source_warning:photos_not_extracted",
+                "source_warning:photos_incomplete",
+                "source_warning:phone_reveal_required"
+              ],
+              "links": [
+                {
+                  "url": "https://events.example.test/tickets",
+                  "text": "Tickets",
+                  "type": "ticket"
+                }
+              ],
+              "media": [
+                {
+                  "url": "https://events.example.test/media/fair-1.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                },
+                {
+                  "url": "https://events.example.test/media/fair-2.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                }
+              ],
+              "title": "Old fair page",
+              "author": {
+                "url": "https://events.example.test/organiser",
+                "name": "Fixture organiser",
+                "handle": "fixture_organiser"
+              },
+              "extras": {
+                "source": {
+                  "category": "fairs"
+                },
+                "postTags": {
+                  "titleEn": "Autumn craft fair"
+                }
+              },
+              "prices": [
+                {
+                  "raw": "10 UZS",
+                  "free": false,
+                  "amount": 1,
+                  "currency": "UZS",
+                  "roleType": "ticket"
+                }
+              ],
+              "schema": "wod.post.v1",
+              "contacts": [
+                {
+                  "raw": "@fixture",
+                  "type": "handle",
+                  "value": "@fixture"
+                }
+              ],
+              "language": {
+                "code": "en",
+                "script": "Latn",
+                "isMixed": false,
+                "confidence": 1
+              },
+              "location": {
+                "geo": {
+                  "latitude": 1,
+                  "longitude": 1
+                },
+                "mentions": [
+                  {
+                    "text": "Expo hall",
+                    "type": "venue"
+                  },
+                  {
+                    "text": "Fixture city",
+                    "type": "city"
+                  }
+                ]
+              },
+              "postedAt": {
+                "value": "2026-01-01",
+                "timeZone": "Asia/Tashkent",
+                "precisionLevel": "day"
+              },
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [
+                "fair"
+              ],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000005",
+                "url": "https://events.example.test/fair",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000010",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair",
+                "sourceFields": {
+                  "category": "fairs"
+                },
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              },
+              {
+                "id": "00000000-0000-7000-8000-000000000025",
+                "url": "https://events.example.test/fair-old",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000026",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair-old",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "tags": "00000000-0000-7000-8000-000000000005",
+              "text": "00000000-0000-7000-8000-000000000025",
+              "type": "00000000-0000-7000-8000-000000000025",
+              "dates": "00000000-0000-7000-8000-000000000005",
+              "flags": "00000000-0000-7000-8000-000000000005",
+              "links": "00000000-0000-7000-8000-000000000005",
+              "media": "00000000-0000-7000-8000-000000000005",
+              "title": "00000000-0000-7000-8000-000000000025",
+              "author": "00000000-0000-7000-8000-000000000005",
+              "extras": "00000000-0000-7000-8000-000000000005",
+              "prices": "00000000-0000-7000-8000-000000000005",
+              "contacts": "00000000-0000-7000-8000-000000000005",
+              "language": "00000000-0000-7000-8000-000000000005",
+              "location": "00000000-0000-7000-8000-000000000005",
+              "postedAt": "00000000-0000-7000-8000-000000000005",
+              "sourceTags": "00000000-0000-7000-8000-000000000005"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000030",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.changed",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000004",
+          "revision": 1,
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "base": {
+              "tags": [
+                {
+                  "tag": "fair",
+                  "version": "1",
+                  "tierLevel": "rules"
+                },
+                {
+                  "tag": "type:event",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "domain:style-fashion",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "topic:fashion-week",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "timeframe:upcoming",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                }
+              ],
+              "text": "The page the fair had before.",
+              "type": "event",
+              "dates": [
+                {
+                  "end": "2026-01-01",
+                  "raw": "5-6 December",
+                  "value": "2026-01-01",
+                  "roleType": "start",
+                  "isYearInferred": false,
+                  "precisionLevel": "day"
+                }
+              ],
+              "flags": [
+                "source_warning:photos_not_extracted",
+                "source_warning:photos_incomplete",
+                "source_warning:phone_reveal_required"
+              ],
+              "links": [
+                {
+                  "url": "https://events.example.test/tickets",
+                  "text": "Tickets",
+                  "type": "ticket"
+                }
+              ],
+              "media": [
+                {
+                  "url": "https://events.example.test/media/fair-1.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                },
+                {
+                  "url": "https://events.example.test/media/fair-2.jpg",
+                  "role": "poster",
+                  "type": "image",
+                  "width": 1,
+                  "height": 1
+                }
+              ],
+              "title": "Old fair page",
+              "author": {
+                "url": "https://events.example.test/organiser",
+                "name": "Fixture organiser",
+                "handle": "fixture_organiser"
+              },
+              "extras": {
+                "source": {
+                  "category": "fairs"
+                },
+                "postTags": {
+                  "titleEn": "Autumn craft fair"
+                }
+              },
+              "prices": [
+                {
+                  "raw": "10 UZS",
+                  "free": false,
+                  "amount": 1,
+                  "currency": "UZS",
+                  "roleType": "ticket"
+                }
+              ],
+              "schema": "wod.post.v1",
+              "contacts": [
+                {
+                  "raw": "@fixture",
+                  "type": "handle",
+                  "value": "@fixture"
+                }
+              ],
+              "language": {
+                "code": "en",
+                "script": "Latn",
+                "isMixed": false,
+                "confidence": 1
+              },
+              "location": {
+                "geo": {
+                  "latitude": 1,
+                  "longitude": 1
+                },
+                "mentions": [
+                  {
+                    "text": "Expo hall",
+                    "type": "venue"
+                  },
+                  {
+                    "text": "Fixture city",
+                    "type": "city"
+                  }
+                ]
+              },
+              "postedAt": {
+                "value": "2026-01-01",
+                "timeZone": "Asia/Tashkent",
+                "precisionLevel": "day"
+              },
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "formatType": "runway",
+              "sourceTags": [
+                "fair"
+              ],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000005",
+                "url": "https://events.example.test/fair",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000010",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair",
+                "sourceFields": {
+                  "category": "fairs"
+                },
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              },
+              {
+                "id": "00000000-0000-7000-8000-000000000025",
+                "url": "https://events.example.test/fair-old",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000026",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/fair-old",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "tags": "00000000-0000-7000-8000-000000000005",
+              "text": "00000000-0000-7000-8000-000000000025",
+              "type": "00000000-0000-7000-8000-000000000025",
+              "dates": "00000000-0000-7000-8000-000000000005",
+              "flags": "00000000-0000-7000-8000-000000000005",
+              "links": "00000000-0000-7000-8000-000000000005",
+              "media": "00000000-0000-7000-8000-000000000005",
+              "title": "00000000-0000-7000-8000-000000000025",
+              "author": "00000000-0000-7000-8000-000000000005",
+              "extras": "00000000-0000-7000-8000-000000000005",
+              "prices": "00000000-0000-7000-8000-000000000005",
+              "contacts": "00000000-0000-7000-8000-000000000005",
+              "language": "00000000-0000-7000-8000-000000000005",
+              "location": "00000000-0000-7000-8000-000000000005",
+              "postedAt": "00000000-0000-7000-8000-000000000005",
+              "sourceTags": "00000000-0000-7000-8000-000000000005"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        {
+          "eventId": "00000000-0000-7000-8000-000000000031",
+          "itemId": "0000000000000000000000000000000000000000000000000000000000000000",
+          "subscriptionId": "00000000-0000-7000-8000-000000000001",
+          "type": "post.changed",
+          "occurredAtUtc": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "postId": "00000000-0000-7000-8000-000000000012",
+          "revision": 1,
+          "reason": "ingest",
+          "context": {
+            "catalog": "fixtures"
+          },
+          "data": {
+            "id": "00000000-0000-7000-8000-000000000012",
+            "base": {
+              "tags": [
+                {
+                  "tag": "type:event",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "domain:style-fashion",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "topic:fashion-week",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                },
+                {
+                  "tag": "timeframe:upcoming",
+                  "score": 1,
+                  "version": "post-tags@1",
+                  "tierLevel": "smallModel"
+                }
+              ],
+              "text": "A talk on weaving in the small hall.",
+              "type": "event",
+              "dates": [],
+              "flags": [],
+              "links": [],
+              "media": [],
+              "title": "Evening talk",
+              "extras": {
+                "postTags": {
+                  "titleEn": "Autumn craft fair"
+                }
+              },
+              "prices": [],
+              "schema": "wod.post.v1",
+              "contacts": [],
+              "extraction": {
+                "tiersRun": [],
+                "normVersion": "norm@1",
+                "rulesVersion": "rules@1"
+              },
+              "sourceTags": [],
+              "fieldSources": {}
+            },
+            "links": [
+              {
+                "id": "00000000-0000-7000-8000-000000000013",
+                "url": "https://events.example.test/talk",
+                "status": "live",
+                "roleType": "primary",
+                "captureId": "00000000-0000-7000-8000-000000000014",
+                "checkCount": 1,
+                "externalKey": "https://events.example.test/talk",
+                "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+                "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+                "contentSourceId": "00000000-0000-7000-8000-000000000008",
+                "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00"
+              }
+            ],
+            "status": "live",
+            "revision": 1,
+            "fieldSources": {
+              "text": "00000000-0000-7000-8000-000000000013",
+              "type": "00000000-0000-7000-8000-000000000013",
+              "title": "00000000-0000-7000-8000-000000000013"
+            },
+            "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+            "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+          }
+        }
+      ],
+      "next": "cursor",
+      "hasMore": false
+    }
+  }
+}

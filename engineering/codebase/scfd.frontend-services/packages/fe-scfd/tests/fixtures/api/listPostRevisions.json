@@ -1,0 +1,44 @@
+{
+  "request": "GET /api/posts/00000000-0000-7000-8000-000000000001/revisions",
+  "response": {
+    "data": [
+      {
+        "revision": 1,
+        "at": "2026-01-01T00:00:00+00:00",
+        "updatedFields": [
+          "formatType"
+        ]
+      },
+      {
+        "revision": 1,
+        "at": "2026-01-01T00:00:00+00:00",
+        "updatedFields": [
+          "extras",
+          "tags"
+        ]
+      },
+      {
+        "revision": 1,
+        "at": "2026-01-01T00:00:00+00:00",
+        "updatedFields": [
+          "text",
+          "title"
+        ]
+      },
+      {
+        "revision": 1,
+        "at": "2026-01-01T00:00:00+00:00",
+        "updatedFields": [
+          "text"
+        ]
+      },
+      {
+        "revision": 1,
+        "at": "2026-01-01T00:00:00+00:00",
+        "updatedFields": [
+          "created"
+        ]
+      }
+    ]
+  }
+}

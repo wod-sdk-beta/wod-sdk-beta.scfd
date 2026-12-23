@@ -1,0 +1,105 @@
+{
+  "request": "GET /api/pipelines/00000000-0000-7000-8000-000000000001/stages",
+  "response": {
+    "data": [
+      {
+        "type": "postPreviewCapture",
+        "isAvailable": false,
+        "schedule": {
+          "id": "00000000-0000-7000-8000-000000000002",
+          "type": "postPreviewCapture",
+          "modeType": "cron",
+          "cron": "0 6 * * *",
+          "timeZone": "Asia/Tashkent",
+          "isEnabled": false,
+          "turnedOffAtUtc": "2026-01-01T00:00:00+00:00",
+          "stage": {
+            "batchSize": 1,
+            "walkType": "full"
+          }
+        },
+        "options": {
+          "batchSize": 1,
+          "walkType": "full"
+        },
+        "pending": 1,
+        "runs": [
+          {
+            "id": "00000000-0000-7000-8000-000000000003",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postPreviewCapture",
+            "triggerType": "schedule",
+            "status": "running",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "isAttentionNeeded": false
+          }
+        ],
+        "catalog": {
+          "label": "Rent",
+          "url": "https://listings.example.test/rent",
+          "locale": "en",
+          "key": "rent",
+          "isRestrictedToPath": true,
+          "shouldRegisterPassivePipeline": false
+        },
+        "processorKeys": [],
+        "processorLabels": {},
+        "operationKeys": [
+          "catalog",
+          "save-discoveries"
+        ]
+      },
+      {
+        "type": "postFollowUpCapture",
+        "isAvailable": false,
+        "options": {
+          "batchSize": 1
+        },
+        "pending": 1,
+        "failed": 1,
+        "runs": [],
+        "processorKeys": [],
+        "processorLabels": {},
+        "operationKeys": [
+          "detail",
+          "normalize-capture",
+          "save-capture"
+        ]
+      },
+      {
+        "type": "postContentProcessing",
+        "isAvailable": false,
+        "options": {
+          "batchSize": 1,
+          "processor": "saved-reading@1"
+        },
+        "runs": [],
+        "processorKeys": [
+          "fixture-model@1",
+          "rental-terms@1",
+          "saved-reading@1"
+        ],
+        "processorLabels": {
+          "fixture-model@1": "Fixture model",
+          "rental-terms@1": "Rental terms",
+          "saved-reading@1": "Saved reading"
+        },
+        "operationKeys": [
+          "load-capture",
+          "deserialize-capture",
+          "process-capture",
+          "save-result"
+        ]
+      }
+    ]
+  }
+}

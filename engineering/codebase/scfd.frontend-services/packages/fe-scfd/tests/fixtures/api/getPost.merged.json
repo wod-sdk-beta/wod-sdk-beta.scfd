@@ -1,0 +1,40 @@
+{
+  "request": "GET /api/posts/00000000-0000-7000-8000-000000000001",
+  "response": {
+    "data": {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "status": "live",
+      "revision": 1,
+      "base": {
+        "schema": "wod.post.v1",
+        "type": "event",
+        "title": "Old fair page",
+        "text": "The page the fair had before.",
+        "media": [],
+        "links": [],
+        "prices": [],
+        "dates": [],
+        "contacts": [],
+        "sourceTags": [],
+        "tags": [],
+        "extras": {},
+        "fieldSources": {},
+        "flags": [],
+        "extraction": {
+          "normVersion": "norm@1",
+          "rulesVersion": "rules@1",
+          "tiersRun": []
+        }
+      },
+      "fieldSources": {
+        "text": "00000000-0000-7000-8000-000000000002",
+        "type": "00000000-0000-7000-8000-000000000002",
+        "title": "00000000-0000-7000-8000-000000000002"
+      },
+      "links": [],
+      "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00",
+      "mergedInto": "00000000-0000-7000-8000-000000000003"
+    }
+  }
+}

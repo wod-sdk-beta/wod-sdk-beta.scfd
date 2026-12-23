@@ -1,0 +1,237 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/processed/00000000-0000-7000-8000-000000000002",
+  "response": {
+    "data": {
+      "post": {
+        "postId": "00000000-0000-7000-8000-000000000002",
+        "title": "Old fair page",
+        "url": "https://events.example.test/fair",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "type": "event",
+        "status": "live",
+        "postedAt": "2026-01-01",
+        "language": "en",
+        "pipelineId": "00000000-0000-7000-8000-000000000003",
+        "imageUrl": "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000004",
+        "tags": {
+          "status": "done",
+          "isCurrent": true,
+          "subjectType": "event",
+          "domains": [
+            {
+              "key": "style-fashion",
+              "label": "Style & Fashion",
+              "isPrimary": true
+            }
+          ],
+          "topics": [
+            "fashion-week"
+          ],
+          "about": "a craft fair",
+          "timeframeType": "upcoming",
+          "titleEn": "Autumn craft fair",
+          "confidence": 1,
+          "flags": [
+            {
+              "field": "topics",
+              "reason": "unsure",
+              "proposed": "crafts"
+            }
+          ],
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        "extraction": {
+          "useCaseType": "extract-event",
+          "status": "done",
+          "roleType": "announcement",
+          "event": {
+            "name": "Autumn craft fair",
+            "originalName": "Autumn craft fair",
+            "editionLabel": "2026",
+            "occurrences": [
+              {
+                "starts": "2026-01-01",
+                "ends": "2026-01-01",
+                "precisionLevel": "day",
+                "certaintyType": "stated"
+              }
+            ],
+            "venue": "Expo hall",
+            "city": "Fixture city",
+            "country": "Uzbekistan",
+            "formatType": "fair",
+            "accessType": "ticketed",
+            "prices": [
+              {
+                "amount": 1,
+                "currency": "UZS",
+                "label": "Entry"
+              }
+            ],
+            "status": "scheduled",
+            "languages": [
+              "en"
+            ]
+          },
+          "flags": [
+            {
+              "field": "topics",
+              "reason": "unsure",
+              "proposed": "crafts"
+            }
+          ],
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        }
+      },
+      "evidence": [
+        {
+          "field": "name",
+          "quotes": [
+            "craft fair"
+          ]
+        },
+        {
+          "field": "place",
+          "quotes": [
+            "expo hall"
+          ]
+        },
+        {
+          "field": "formatType",
+          "quotes": [
+            "fair"
+          ]
+        },
+        {
+          "field": "accessType",
+          "quotes": [
+            "tickets"
+          ]
+        },
+        {
+          "field": "status",
+          "quotes": [
+            "scheduled"
+          ]
+        },
+        {
+          "field": "occurrences[0]",
+          "certaintyType": "stated",
+          "quotes": [
+            "5-6 December"
+          ]
+        },
+        {
+          "field": "prices[0]",
+          "quotes": [
+            "10 UZS"
+          ]
+        },
+        {
+          "field": "registration.opens",
+          "value": "2026-01-01",
+          "quotes": [
+            "from November"
+          ]
+        },
+        {
+          "field": "registration.deadline",
+          "value": "2026-01-01",
+          "quotes": [
+            "until December"
+          ]
+        },
+        {
+          "field": "languages",
+          "certaintyType": "stated",
+          "quotes": [
+            "Makers"
+          ]
+        }
+      ],
+      "passes": [
+        {
+          "passType": "post-tags",
+          "status": "done",
+          "inferenceId": "00000000-0000-7000-8000-000000000005",
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": [
+            {
+              "id": "00000000-0000-7000-8000-000000000005",
+              "atUtc": "2026-01-01T00:00:00+00:00",
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "attempt": 1,
+              "outcome": "succeeded",
+              "costMicroUsd": 1,
+              "isPriced": true,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1
+            }
+          ]
+        },
+        {
+          "passType": "extract-event",
+          "status": "done",
+          "inferenceId": "00000000-0000-7000-8000-000000000006",
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": [
+            {
+              "id": "00000000-0000-7000-8000-000000000006",
+              "atUtc": "2026-01-01T00:00:00+00:00",
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "attempt": 1,
+              "outcome": "succeeded",
+              "costMicroUsd": 1,
+              "isPriced": true,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

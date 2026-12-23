@@ -1,0 +1,130 @@
+{
+  "request": "POST /api/content-sources/00000000-0000-7000-8000-000000000001/posts/query",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "postId": "00000000-0000-7000-8000-000000000002",
+          "title": "Two rooms by the park",
+          "type": "listing",
+          "status": "live",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+          "language": "en",
+          "url": "https://listings.example.test/rent/1",
+          "imageUrl": "https://listings.example.test/media/flat-1.jpg",
+          "imageUrls": [
+            "https://listings.example.test/media/flat-1.jpg"
+          ],
+          "captureFlags": [],
+          "listing": {
+            "propertyType": "apartment",
+            "rooms": 1,
+            "totalAreaM2": 1,
+            "floor": 1,
+            "buildingFloors": 1,
+            "city": "Fixture city",
+            "district": "Fixture district",
+            "transactionType": "rent",
+            "periodType": "month",
+            "price": {
+              "amount": 1,
+              "currency": "USD",
+              "raw": "500",
+              "min": 1,
+              "max": 1
+            }
+          },
+          "publisherCategory": "Agency"
+        }
+      ],
+      "matched": 1,
+      "total": 1,
+      "ignored": [],
+      "facets": [
+        {
+          "key": "type",
+          "label": "Type",
+          "options": [
+            {
+              "value": "event",
+              "label": "Event",
+              "count": 1
+            },
+            {
+              "value": "listing",
+              "label": "Listing",
+              "count": 1
+            },
+            {
+              "value": "offer",
+              "label": "Offer",
+              "count": 1
+            },
+            {
+              "value": "news",
+              "label": "News",
+              "count": 1
+            },
+            {
+              "value": "promo",
+              "label": "Promo",
+              "count": 1
+            },
+            {
+              "value": "discussion",
+              "label": "Discussion",
+              "count": 1
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "section",
+          "label": "Publisher category",
+          "options": [
+            {
+              "value": "agency",
+              "label": "Agency",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "language",
+          "label": "Language",
+          "options": [
+            {
+              "value": "en",
+              "label": "English",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "availability",
+          "label": "Availability",
+          "options": [
+            {
+              "value": "live",
+              "label": "Live",
+              "count": 1
+            },
+            {
+              "value": "gone",
+              "label": "Gone",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "defaultPageSize": 1,
+      "maxPageSize": 1
+    }
+  }
+}

@@ -20,7 +20,7 @@ import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
 
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, webUrlOf } from './ContentSourceWords';
+import { agoOf, dateTimeOf, statusWords, stopReasonWords, webUrlOf } from './ContentSourceWords';
 import { PipelinePollMs } from './UsePipelineStages';
 
 import { Size, Padding, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
@@ -259,7 +259,9 @@ function movePage(delta: number) {
         <div aria-live="polite"><RunFacts :run="run" /></div>
         <p v-if="run.completionReasonType || run.message" class="text-sm wrap-anywhere text-muted-foreground">
           {{
-            [run.completionReasonType ? outcome(run.completionReasonType) : '', run.message].filter(Boolean).join(' · ')
+            [run.completionReasonType ? stopReasonWords(run.completionReasonType) : '', run.message]
+              .filter(Boolean)
+              .join(' · ')
           }}
         </p>
       </header>

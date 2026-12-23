@@ -1,0 +1,27 @@
+{
+  "request": "GET /api/subjects/00000000-0000-7000-8000-000000000001/posts",
+  "response": {
+    "data": {
+      "data": [
+        {
+          "postId": "00000000-0000-7000-8000-000000000002",
+          "roleType": "update",
+          "updates": [
+            "dates"
+          ],
+          "occurrenceId": "00000000-0000-7000-8000-000000000003",
+          "year": 1,
+          "title": "Old fair page",
+          "link": "https://events.example.test/fair-old",
+          "contentSourceId": "00000000-0000-7000-8000-000000000004",
+          "contentSource": "events.example.test",
+          "postedAt": "2026-01-01",
+          "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "boundAtUtc": "2026-01-01T00:00:00+00:00"
+        }
+      ],
+      "next": "cursor",
+      "hasMore": false
+    }
+  }
+}

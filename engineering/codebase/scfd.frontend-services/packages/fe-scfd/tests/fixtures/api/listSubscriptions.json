@@ -1,0 +1,67 @@
+{
+  "request": "GET /api/subscriptions",
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "tenantId": "00000000-0000-7000-8000-000000000002",
+        "type": "channel",
+        "pipelineId": "00000000-0000-7000-8000-000000000003",
+        "rules": [],
+        "modeType": "pull",
+        "context": {},
+        "filterKey": "fixtures-all",
+        "schema": "wod.event.v1",
+        "backfillModeType": "none",
+        "status": "active",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000004",
+        "tenantId": "00000000-0000-7000-8000-000000000002",
+        "type": "selector",
+        "name": "fixture-events",
+        "selector": {
+          "subjectTypes": [
+            "event"
+          ],
+          "domains": [
+            {
+              "key": "style-fashion",
+              "except": []
+            }
+          ],
+          "topics": [],
+          "excludeDomains": [],
+          "excludeTopics": [],
+          "excludeTimeframes": [],
+          "contentSources": {
+            "include": [],
+            "exclude": []
+          }
+        },
+        "selectorVersion": 1,
+        "rules": [],
+        "modeType": "pull",
+        "context": {},
+        "backfillModeType": "none",
+        "status": "active",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000005",
+        "tenantId": "00000000-0000-7000-8000-000000000002",
+        "type": "channel",
+        "pipelineId": "00000000-0000-7000-8000-000000000006",
+        "rules": [],
+        "modeType": "pull",
+        "context": {
+          "catalog": "fixtures"
+        },
+        "backfillModeType": "none",
+        "status": "active",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

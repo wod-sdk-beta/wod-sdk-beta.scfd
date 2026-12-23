@@ -1,0 +1,68 @@
+{
+  "request": "GET /api/pipelines/00000000-0000-7000-8000-000000000001/discoveries",
+  "response": {
+    "data": {
+      "data": [
+        {
+          "id": "00000000-0000-7000-8000-000000000002",
+          "externalKey": "https://listings.example.test/rent/gone",
+          "url": "https://listings.example.test/rent/gone",
+          "title": "Two rooms by the park",
+          "publishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "catalogUrl": "https://listings.example.test/rent",
+          "status": "gone",
+          "nextDetailAtUtc": "2026-01-01T00:00:00+00:00",
+          "nativeFields": {
+            "price": "500"
+          }
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000003",
+          "externalKey": "https://listings.example.test/rent/failed",
+          "url": "https://listings.example.test/rent/failed",
+          "title": "Two rooms by the park",
+          "publishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "catalogUrl": "https://listings.example.test/rent",
+          "status": "failed",
+          "nextDetailAtUtc": "2026-01-01T00:00:00+00:00",
+          "nativeFields": {
+            "price": "500"
+          }
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000004",
+          "externalKey": "https://listings.example.test/rent/captured",
+          "url": "https://listings.example.test/rent/captured",
+          "title": "Two rooms by the park",
+          "publishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "catalogUrl": "https://listings.example.test/rent",
+          "status": "captured",
+          "nextDetailAtUtc": "2026-01-01T00:00:00+00:00",
+          "postId": "00000000-0000-7000-8000-000000000005",
+          "nativeFields": {
+            "price": "500"
+          }
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000006",
+          "externalKey": "https://listings.example.test/rent/pending",
+          "url": "https://listings.example.test/rent/pending",
+          "title": "Two rooms by the park",
+          "publishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "catalogUrl": "https://listings.example.test/rent",
+          "status": "pending",
+          "nextDetailAtUtc": "2026-01-01T00:00:00+00:00",
+          "nativeFields": {
+            "price": "500"
+          }
+        }
+      ],
+      "next": "cursor",
+      "hasMore": false
+    }
+  }
+}

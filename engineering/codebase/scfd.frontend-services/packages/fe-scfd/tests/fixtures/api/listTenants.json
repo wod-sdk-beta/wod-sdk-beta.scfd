@@ -1,0 +1,15 @@
+{
+  "request": "GET /api/tenants",
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "slug": "console-pages",
+        "name": "Console pages",
+        "status": "active",
+        "isPlatformCredentialsAllowed": false,
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

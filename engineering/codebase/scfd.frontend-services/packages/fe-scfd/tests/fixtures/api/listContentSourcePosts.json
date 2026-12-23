@@ -1,0 +1,77 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/posts",
+  "response": {
+    "data": [
+      {
+        "postId": "00000000-0000-7000-8000-000000000002",
+        "title": "Autumn craft fair",
+        "type": "event",
+        "status": "live",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+        "url": "https://events.example.test/fair-copy",
+        "duplicate": {
+          "groupId": "00000000-0000-7000-8000-000000000003",
+          "referencePostId": "00000000-0000-7000-8000-000000000004",
+          "referenceUrl": "https://events.example.test/fair",
+          "matchType": "exact",
+          "similarity": 1,
+          "referenceContentSourceId": "00000000-0000-7000-8000-000000000001"
+        },
+        "imageUrls": [],
+        "captureFlags": []
+      },
+      {
+        "postId": "00000000-0000-7000-8000-000000000005",
+        "title": "Closed market",
+        "type": "event",
+        "status": "gone",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+        "goneAt": "2026-01-01T00:00:00+00:00",
+        "pipelineId": "00000000-0000-7000-8000-000000000006",
+        "url": "https://events.example.test/closed",
+        "imageUrls": [],
+        "captureFlags": []
+      },
+      {
+        "postId": "00000000-0000-7000-8000-000000000007",
+        "title": "Evening talk",
+        "type": "event",
+        "status": "live",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+        "pipelineId": "00000000-0000-7000-8000-000000000006",
+        "url": "https://events.example.test/talk",
+        "imageUrls": [],
+        "captureFlags": []
+      },
+      {
+        "postId": "00000000-0000-7000-8000-000000000004",
+        "title": "Old fair page",
+        "type": "event",
+        "status": "live",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+        "pipelineId": "00000000-0000-7000-8000-000000000006",
+        "language": "en",
+        "startsAt": "2026-01-01",
+        "endsAt": "2026-01-01",
+        "postedAt": "2026-01-01",
+        "url": "https://events.example.test/fair",
+        "imageUrl": "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000008",
+        "imageUrls": [
+          "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000008",
+          "https://events.example.test/media/fair-2.jpg"
+        ],
+        "captureFlags": [],
+        "venue": "Expo hall",
+        "city": "Fixture city"
+      }
+    ]
+  }
+}

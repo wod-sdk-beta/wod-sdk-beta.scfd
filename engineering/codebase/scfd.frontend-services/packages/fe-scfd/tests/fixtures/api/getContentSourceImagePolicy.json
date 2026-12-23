@@ -1,0 +1,15 @@
+{
+  "request": "GET /api/settings/content-source-images",
+  "response": {
+    "data": {
+      "postPresets": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "hasFilesConfigured": false
+    }
+  }
+}

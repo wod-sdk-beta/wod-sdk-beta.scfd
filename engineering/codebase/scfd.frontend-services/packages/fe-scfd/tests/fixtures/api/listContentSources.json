@@ -1,0 +1,69 @@
+{
+  "request": "GET /api/content-sources",
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "key": "absent_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://absent.example.test/",
+        "readMethod": "sitemap",
+        "name": "absent.example.test",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000002",
+        "isAiAllowed": true,
+        "modelProcessingModeType": "auto",
+        "robotsPolicyType": "obey",
+        "retentionClass": "standard",
+        "capabilityPolicy": {
+          "steps": {}
+        },
+        "isTurnedOn": true,
+        "status": "active",
+        "stateSinceUtc": "2026-01-01T00:00:00+00:00",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000003",
+        "key": "events_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://events.example.test/",
+        "readMethod": "sitemap",
+        "name": "events.example.test",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000004",
+        "isAiAllowed": true,
+        "modelProcessingModeType": "auto",
+        "robotsPolicyType": "obey",
+        "retentionClass": "standard",
+        "capabilityPolicy": {
+          "steps": {}
+        },
+        "catalogKey": "fixtures.events",
+        "isTurnedOn": true,
+        "status": "active",
+        "stateSinceUtc": "2026-01-01T00:00:00+00:00",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000005",
+        "key": "listings_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://listings.example.test/",
+        "readMethod": "sitemap",
+        "name": "listings.example.test",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000006",
+        "isAiAllowed": true,
+        "modelProcessingModeType": "auto",
+        "robotsPolicyType": "obey",
+        "retentionClass": "standard",
+        "capabilityPolicy": {
+          "steps": {}
+        },
+        "catalogKey": "fixtures.listings",
+        "isTurnedOn": true,
+        "status": "active",
+        "stateSinceUtc": "2026-01-01T00:00:00+00:00",
+        "createdAtUtc": "2026-01-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

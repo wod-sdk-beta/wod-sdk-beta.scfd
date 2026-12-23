@@ -162,6 +162,8 @@ export const OfferType = {
   RentOrSale: 'rent-or-sale',
   /** Refers to the rent-to-own type. */
   RentToOwn: 'rent-to-own',
+  /** Refers to an offer the model could not tell. */
+  Unsure: 'unsure',
 } as const;
 
 export type OfferType = (typeof OfferType)[keyof typeof OfferType];
@@ -206,6 +208,8 @@ export type PriceBasis = (typeof PriceBasis)[keyof typeof PriceBasis];
 
 /** Defines what a listed space is used for. */
 export const SpaceUse = {
+  /** Refers to the residential use. */
+  Residential: 'residential',
   /** Refers to the commercial use. */
   Commercial: 'commercial',
   /** Refers to the mixed use. */
@@ -216,6 +220,14 @@ export type SpaceUse = (typeof SpaceUse)[keyof typeof SpaceUse];
 
 /** Defines the kind of a commercial space. */
 export const CommercialType = {
+  /** Refers to the office kind. */
+  Office: 'office',
+  /** Refers to the retail kind. */
+  Retail: 'retail',
+  /** Refers to the warehouse kind. */
+  Warehouse: 'warehouse',
+  /** Refers to the industrial kind. */
+  Industrial: 'industrial',
   /** Refers to the food-service kind. */
   FoodService: 'food-service',
 } as const;
@@ -228,6 +240,8 @@ export const AccessType = {
   Free: 'free',
   /** Refers to the ticketed kind. */
   Ticketed: 'ticketed',
+  /** Refers to entry by application. */
+  Application: 'application',
   /** Refers to the unknown kind. */
   Unknown: 'unknown',
 } as const;

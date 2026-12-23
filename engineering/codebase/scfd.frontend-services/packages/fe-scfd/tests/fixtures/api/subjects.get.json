@@ -1,0 +1,59 @@
+{
+  "request": "GET /api/subjects/00000000-0000-7000-8000-000000000001",
+  "response": {
+    "data": {
+      "id": "00000000-0000-7000-8000-000000000002",
+      "requestedId": "00000000-0000-7000-8000-000000000001",
+      "subjectType": "event",
+      "name": "Autumn craft fair",
+      "aliases": [],
+      "primaryDomain": "style-fashion",
+      "status": "active",
+      "cadenceType": "annual",
+      "cadenceConfidence": 1,
+      "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "posts": 1,
+      "contentSources": 1,
+      "years": [
+        {
+          "year": 1,
+          "occurrences": [
+            {
+              "id": "00000000-0000-7000-8000-000000000003",
+              "label": "2026",
+              "starts": "2026-01-01",
+              "ends": "2026-01-01",
+              "precisionLevel": "day",
+              "certaintyType": "stated",
+              "isPredicted": false,
+              "status": "scheduled",
+              "place": {
+                "venue": "Expo hall",
+                "city": "Fixture city",
+                "country": "Uzbekistan"
+              }
+            }
+          ],
+          "posts": 1
+        },
+        {
+          "year": 1,
+          "occurrences": [
+            {
+              "id": "00000000-0000-7000-8000-000000000004",
+              "label": "2027",
+              "starts": "2026-01-01",
+              "ends": "2026-01-01",
+              "precisionLevel": "day",
+              "certaintyType": "estimated",
+              "isPredicted": true,
+              "status": "scheduled"
+            }
+          ],
+          "posts": 1
+        }
+      ]
+    }
+  }
+}

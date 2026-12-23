@@ -1,0 +1,53 @@
+{
+  "request": "GET /api/content-sources/catalog",
+  "response": {
+    "data": [
+      {
+        "key": "fixtures.events",
+        "catalog": "fixtures",
+        "name": "Fixture events",
+        "description": "Fixture events of the console pages.",
+        "type": "events",
+        "hosts": [
+          {
+            "platformInstanceType": "other",
+            "url": "https://events.example.test/"
+          }
+        ],
+        "channels": 1,
+        "status": "on",
+        "updatedAtUtc": "2026-01-01T00:00:00+00:00",
+        "updatedBy": "operator-key",
+        "contentSources": [
+          {
+            "contentSourceId": "00000000-0000-7000-8000-000000000001",
+            "name": "events.example.test"
+          }
+        ]
+      },
+      {
+        "key": "fixtures.listings",
+        "catalog": "fixtures",
+        "name": "Fixture listings",
+        "description": "Fixture listings of the console pages.",
+        "type": "listings",
+        "hosts": [
+          {
+            "platformInstanceType": "other",
+            "url": "https://listings.example.test/"
+          }
+        ],
+        "channels": 1,
+        "status": "on",
+        "updatedAtUtc": "2026-01-01T00:00:00+00:00",
+        "updatedBy": "operator-key",
+        "contentSources": [
+          {
+            "contentSourceId": "00000000-0000-7000-8000-000000000002",
+            "name": "listings.example.test"
+          }
+        ]
+      }
+    ]
+  }
+}

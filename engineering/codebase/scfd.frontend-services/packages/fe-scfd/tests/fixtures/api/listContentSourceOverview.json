@@ -1,0 +1,223 @@
+{
+  "request": "GET /api/content-sources/overview",
+  "response": {
+    "data": [
+      {
+        "contentSourceId": "00000000-0000-7000-8000-000000000001",
+        "name": "absent.example.test",
+        "key": "absent_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://absent.example.test/",
+        "readMethod": "sitemap",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000002",
+        "status": "idle",
+        "contentSourceStatus": "active",
+        "isAvailable": false,
+        "postCount": 1,
+        "processedCount": 1,
+        "newPostsDaily": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "sections": [
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000003",
+            "name": "Absent package",
+            "isCollecting": false,
+            "isPaused": false,
+            "captureEvery": "PT6H",
+            "maxPages": 1,
+            "posts": 1,
+            "subscribers": 1
+          }
+        ],
+        "health": {
+          "hostKey": "absent.example.test",
+          "minDelayMs": 1,
+          "consecutiveFailures": 1
+        }
+      },
+      {
+        "contentSourceId": "00000000-0000-7000-8000-000000000004",
+        "name": "events.example.test",
+        "key": "events_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://events.example.test/",
+        "readMethod": "sitemap",
+        "catalogKey": "fixtures.events",
+        "faviconUrl": "/api/content-sources/00000000-0000-7000-8000-000000000004/assets/00000000-0000-7000-8000-000000000005",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000006",
+        "status": "needsAttention",
+        "contentSourceStatus": "active",
+        "isAvailable": true,
+        "lastPostFollowUpCapture": {
+          "runId": "00000000-0000-7000-8000-000000000007",
+          "pipelineId": "00000000-0000-7000-8000-000000000008",
+          "type": "postFollowUpCapture",
+          "triggerType": "schedule",
+          "at": "2026-01-01T00:00:00+00:00",
+          "status": "failed",
+          "reasonType": "sourceOutcome",
+          "newPosts": 1,
+          "found": 1
+        },
+        "lastSuccessfulPostFollowUpCapture": {
+          "runId": "00000000-0000-7000-8000-000000000009",
+          "pipelineId": "00000000-0000-7000-8000-000000000010",
+          "type": "postFollowUpCapture",
+          "triggerType": "schedule",
+          "at": "2026-01-01T00:00:00+00:00",
+          "status": "partial",
+          "reasonType": "pageLimit",
+          "newPosts": 1,
+          "found": 1
+        },
+        "nextPostFollowUpCaptureAt": "2026-01-01T00:00:00+00:00",
+        "postCount": 1,
+        "processedCount": 1,
+        "newPostsDaily": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "sections": [
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000010",
+            "name": "Events board",
+            "isCollecting": true,
+            "isPaused": false,
+            "postFollowUpCaptureType": "postFollowUpCapture",
+            "nextWorkType": "postFollowUpCapture",
+            "checkEvery": "PT6H",
+            "maxPages": 1,
+            "lastRun": {
+              "runId": "00000000-0000-7000-8000-000000000011",
+              "type": "postContentProcessing",
+              "triggerType": "manual",
+              "at": "2026-01-01T00:00:00+00:00",
+              "status": "queued",
+              "newPosts": 1,
+              "found": 1
+            },
+            "nextDueAt": "2026-01-01T00:00:00+00:00",
+            "posts": 1,
+            "subscribers": 1
+          },
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000008",
+            "name": "Archive",
+            "url": "https://events.example.test/archive",
+            "isCollecting": false,
+            "isPaused": false,
+            "postFollowUpCaptureType": "postFollowUpCapture",
+            "maxPages": 1,
+            "lastRun": {
+              "runId": "00000000-0000-7000-8000-000000000007",
+              "type": "postFollowUpCapture",
+              "triggerType": "schedule",
+              "at": "2026-01-01T00:00:00+00:00",
+              "status": "failed",
+              "reasonType": "sourceOutcome",
+              "newPosts": 1,
+              "found": 1
+            },
+            "posts": 1,
+            "subscribers": 1
+          }
+        ],
+        "health": {
+          "hostKey": "events.example.test",
+          "minDelayMs": 1,
+          "pausedUntil": "2026-01-01T00:00:00+00:00",
+          "pauseReasonType": "blocked",
+          "consecutiveFailures": 1,
+          "lastRefusal": {
+            "at": "2026-01-01T00:00:00+00:00",
+            "outcomeType": "blocked",
+            "message": "The host refused the request."
+          }
+        }
+      },
+      {
+        "contentSourceId": "00000000-0000-7000-8000-000000000012",
+        "name": "listings.example.test",
+        "key": "listings_example_test_source",
+        "platformInstanceType": "other",
+        "url": "https://listings.example.test/",
+        "readMethod": "sitemap",
+        "catalogKey": "fixtures.listings",
+        "contentPublisherId": "00000000-0000-7000-8000-000000000013",
+        "status": "collecting",
+        "contentSourceStatus": "active",
+        "isAvailable": true,
+        "postCount": 1,
+        "processedCount": 1,
+        "newPostsDaily": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "sections": [
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000014",
+            "name": "Rentals",
+            "url": "https://listings.example.test/rent",
+            "isCollecting": false,
+            "isPaused": true,
+            "maxPages": 1,
+            "lastRun": {
+              "runId": "00000000-0000-7000-8000-000000000015",
+              "type": "postPreviewCapture",
+              "triggerType": "schedule",
+              "at": "2026-01-01T00:00:00+00:00",
+              "status": "running",
+              "newPosts": 1,
+              "found": 1
+            },
+            "posts": 1,
+            "subscribers": 1
+          }
+        ],
+        "health": {
+          "hostKey": "listings.example.test",
+          "minDelayMs": 1,
+          "consecutiveFailures": 1
+        }
+      }
+    ]
+  }
+}

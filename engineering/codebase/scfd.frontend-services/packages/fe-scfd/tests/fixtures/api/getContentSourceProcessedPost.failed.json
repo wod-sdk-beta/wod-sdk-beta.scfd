@@ -1,0 +1,131 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/processed/00000000-0000-7000-8000-000000000002",
+  "response": {
+    "data": {
+      "post": {
+        "postId": "00000000-0000-7000-8000-000000000002",
+        "title": "Evening talk",
+        "url": "https://events.example.test/talk",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "type": "event",
+        "status": "live",
+        "pipelineId": "00000000-0000-7000-8000-000000000003",
+        "tags": {
+          "status": "done",
+          "isCurrent": true,
+          "subjectType": "event",
+          "domains": [
+            {
+              "key": "style-fashion",
+              "label": "Style & Fashion",
+              "isPrimary": true
+            }
+          ],
+          "topics": [
+            "fashion-week"
+          ],
+          "about": "a craft fair",
+          "timeframeType": "upcoming",
+          "titleEn": "Autumn craft fair",
+          "confidence": 1,
+          "flags": [],
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        "extraction": {
+          "useCaseType": "extract-event",
+          "status": "failed",
+          "errorType": "rateLimited",
+          "flags": [],
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        }
+      },
+      "evidence": [],
+      "passes": [
+        {
+          "passType": "post-tags",
+          "status": "done",
+          "inferenceId": "00000000-0000-7000-8000-000000000004",
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": [
+            {
+              "id": "00000000-0000-7000-8000-000000000004",
+              "atUtc": "2026-01-01T00:00:00+00:00",
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "attempt": 1,
+              "outcome": "succeeded",
+              "costMicroUsd": 1,
+              "isPriced": true,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1
+            }
+          ]
+        },
+        {
+          "passType": "extract-event",
+          "status": "failed",
+          "errorType": "rateLimited",
+          "inferenceId": "00000000-0000-7000-8000-000000000005",
+          "answer": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "promptVersion": 1,
+            "costMicroUsd": 1,
+            "latencyMs": 1,
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": [
+            {
+              "id": "00000000-0000-7000-8000-000000000005",
+              "atUtc": "2026-01-01T00:00:00+00:00",
+              "provider": "anthropic",
+              "model": "claude-haiku-5-5",
+              "promptVersion": 1,
+              "attempt": 1,
+              "outcome": "failed",
+              "errorKind": "rateLimited",
+              "error": "RateLimited",
+              "costMicroUsd": 1,
+              "isPriced": true,
+              "latencyMs": 1,
+              "inputTokens": 1,
+              "outputTokens": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

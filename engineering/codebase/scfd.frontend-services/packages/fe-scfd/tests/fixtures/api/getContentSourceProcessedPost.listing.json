@@ -1,0 +1,137 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/processed/00000000-0000-7000-8000-000000000002",
+  "response": {
+    "data": {
+      "post": {
+        "postId": "00000000-0000-7000-8000-000000000002",
+        "title": "Two rooms by the park",
+        "url": "https://listings.example.test/rent/1",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "type": "listing",
+        "status": "live",
+        "language": "en",
+        "imageUrl": "https://listings.example.test/media/flat-1.jpg",
+        "tags": {
+          "status": "done",
+          "isCurrent": true,
+          "subjectType": "listing",
+          "domains": [
+            {
+              "key": "style-fashion",
+              "label": "Style & Fashion",
+              "isPrimary": true
+            }
+          ],
+          "topics": [
+            "rent"
+          ],
+          "about": "a flat to rent",
+          "timeframeType": "ongoing",
+          "titleEn": "Two rooms by the park",
+          "confidence": 1,
+          "flags": [
+            {
+              "field": "topics",
+              "reason": "unsure",
+              "proposed": "crafts"
+            }
+          ],
+          "answer": {
+            "rule": "fixture",
+            "provider": "fixture",
+            "model": "model",
+            "promptVersion": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        },
+        "extraction": {
+          "useCaseType": "extract-listing",
+          "status": "done",
+          "roleType": "announcement",
+          "listing": {
+            "offerType": "rent",
+            "propertyType": "apartment",
+            "space": {
+              "useType": "commercial",
+              "level": "basement",
+              "commercialType": "food-service"
+            },
+            "price": {
+              "amount": 1,
+              "currency": "USD",
+              "label": "month",
+              "basisType": "per-square-meter"
+            },
+            "rooms": 1,
+            "areaM2": 1,
+            "floor": 1,
+            "buildingFloors": 1,
+            "district": "Fixture district",
+            "city": "Fixture city"
+          },
+          "flags": [
+            {
+              "field": "topics",
+              "reason": "unsure",
+              "proposed": "crafts"
+            }
+          ],
+          "answer": {
+            "provider": "fixture",
+            "model": "model",
+            "promptVersion": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          }
+        }
+      },
+      "evidence": [
+        {
+          "field": "price",
+          "quotes": [
+            "500 a month"
+          ]
+        },
+        {
+          "field": "space.level",
+          "quotes": [
+            "basement"
+          ]
+        },
+        {
+          "field": "rentalTerms.deposit",
+          "value": "500 USD",
+          "certaintyType": "present",
+          "quotes": [
+            "deposit 500"
+          ]
+        }
+      ],
+      "passes": [
+        {
+          "passType": "post-tags",
+          "status": "done",
+          "answer": {
+            "rule": "fixture",
+            "provider": "fixture",
+            "model": "model",
+            "promptVersion": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": []
+        },
+        {
+          "passType": "extract-listing",
+          "status": "done",
+          "answer": {
+            "provider": "fixture",
+            "model": "model",
+            "promptVersion": 1,
+            "answeredAt": "2026-01-01T00:00:00+00:00"
+          },
+          "attempts": []
+        }
+      ]
+    }
+  }
+}

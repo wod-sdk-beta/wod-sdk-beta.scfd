@@ -1,0 +1,186 @@
+{
+  "request": "POST /api/content-sources/00000000-0000-7000-8000-000000000001/processed/query",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "postId": "00000000-0000-7000-8000-000000000002",
+          "title": "Two rooms by the park",
+          "url": "https://listings.example.test/rent/1",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "type": "listing",
+          "status": "live",
+          "language": "en",
+          "imageUrl": "https://listings.example.test/media/flat-1.jpg",
+          "tags": {
+            "status": "done",
+            "isCurrent": true,
+            "subjectType": "listing",
+            "domains": [
+              {
+                "key": "style-fashion",
+                "label": "Style & Fashion",
+                "isPrimary": true
+              }
+            ],
+            "topics": [
+              "rent"
+            ],
+            "about": "a flat to rent",
+            "timeframeType": "ongoing",
+            "titleEn": "Two rooms by the park",
+            "confidence": 1,
+            "flags": [
+              {
+                "field": "topics",
+                "reason": "unsure",
+                "proposed": "crafts"
+              }
+            ],
+            "answer": {
+              "rule": "fixture",
+              "provider": "fixture",
+              "model": "model",
+              "promptVersion": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          },
+          "extraction": {
+            "useCaseType": "extract-listing",
+            "status": "done",
+            "roleType": "announcement",
+            "listing": {
+              "offerType": "rent",
+              "propertyType": "apartment",
+              "space": {
+                "useType": "commercial",
+                "level": "basement",
+                "commercialType": "food-service"
+              },
+              "price": {
+                "amount": 1,
+                "currency": "USD",
+                "label": "month",
+                "basisType": "per-square-meter"
+              },
+              "rooms": 1,
+              "areaM2": 1,
+              "floor": 1,
+              "buildingFloors": 1,
+              "district": "Fixture district",
+              "city": "Fixture city"
+            },
+            "flags": [
+              {
+                "field": "topics",
+                "reason": "unsure",
+                "proposed": "crafts"
+              }
+            ],
+            "answer": {
+              "provider": "fixture",
+              "model": "model",
+              "promptVersion": 1,
+              "answeredAt": "2026-01-01T00:00:00+00:00"
+            }
+          }
+        }
+      ],
+      "matched": 1,
+      "total": 1,
+      "ignored": [],
+      "facets": [
+        {
+          "key": "type",
+          "label": "Type",
+          "options": [
+            {
+              "value": "event",
+              "label": "Event",
+              "count": 1
+            },
+            {
+              "value": "listing",
+              "label": "Listing",
+              "count": 1
+            },
+            {
+              "value": "offer",
+              "label": "Offer",
+              "count": 1
+            },
+            {
+              "value": "news",
+              "label": "News",
+              "count": 1
+            },
+            {
+              "value": "promo",
+              "label": "Promo",
+              "count": 1
+            },
+            {
+              "value": "discussion",
+              "label": "Discussion",
+              "count": 1
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "count": 1
+            },
+            {
+              "value": "none",
+              "label": "None",
+              "count": 1
+            },
+            {
+              "value": "unsure",
+              "label": "Unsure",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "section",
+          "label": "Publisher category",
+          "options": [
+            {
+              "value": "agency",
+              "label": "Agency",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "language",
+          "label": "Language",
+          "options": [
+            {
+              "value": "en",
+              "label": "English",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "availability",
+          "label": "Availability",
+          "options": [
+            {
+              "value": "live",
+              "label": "Live",
+              "count": 1
+            },
+            {
+              "value": "gone",
+              "label": "Gone",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

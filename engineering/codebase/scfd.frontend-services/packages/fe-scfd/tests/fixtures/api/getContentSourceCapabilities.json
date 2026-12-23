@@ -1,0 +1,76 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/capabilities",
+  "response": {
+    "data": {
+      "contentSourceId": "00000000-0000-7000-8000-000000000001",
+      "adapterKey": "console-fixture",
+      "canScopeByPath": true,
+      "workTypes": [
+        "capture"
+      ],
+      "configuration": {
+        "displayName": "Fixture listings",
+        "readinessType": "ready",
+        "message": "Remote access is checked during execution.",
+        "scopeSchema": {
+          "schema": "scfd.scope.v1",
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "title": "Starting URL / saved filter",
+              "description": "Use a URL on the listings host."
+            },
+            "parameters": {
+              "type": "object",
+              "title": "Query parameter overrides",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "sourceFieldsSchema": {
+          "schema": "scfd.scope.v1",
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "title": "Starting URL / saved filter",
+              "description": "Fields the source states about an offer."
+            },
+            "parameters": {
+              "type": "object",
+              "title": "Query parameter overrides",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "postFilters": [
+          {
+            "key": "publisherCategory",
+            "label": "Publisher category",
+            "options": [
+              {
+                "value": "agency",
+                "label": "Agency"
+              }
+            ]
+          }
+        ],
+        "postView": {
+          "shouldShowPhotos": true,
+          "shouldShowSourceText": true
+        }
+      }
+    }
+  }
+}

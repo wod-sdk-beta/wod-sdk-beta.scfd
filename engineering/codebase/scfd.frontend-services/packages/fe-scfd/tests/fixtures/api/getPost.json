@@ -1,0 +1,212 @@
+{
+  "request": "GET /api/posts/00000000-0000-7000-8000-000000000001",
+  "response": {
+    "data": {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "status": "live",
+      "revision": 1,
+      "base": {
+        "schema": "wod.post.v1",
+        "type": "event",
+        "title": "Old fair page",
+        "text": "The page the fair had before.",
+        "author": {
+          "name": "Fixture organiser",
+          "handle": "fixture_organiser",
+          "url": "https://events.example.test/organiser"
+        },
+        "postedAt": {
+          "value": "2026-01-01",
+          "precisionLevel": "day",
+          "timeZone": "Asia/Tashkent"
+        },
+        "language": {
+          "code": "en",
+          "script": "Latn",
+          "isMixed": false,
+          "confidence": 1
+        },
+        "media": [
+          {
+            "type": "image",
+            "url": "https://events.example.test/media/fair-1.jpg",
+            "width": 1,
+            "height": 1,
+            "role": "poster"
+          },
+          {
+            "type": "image",
+            "url": "https://events.example.test/media/fair-2.jpg",
+            "width": 1,
+            "height": 1,
+            "role": "poster"
+          }
+        ],
+        "links": [
+          {
+            "url": "https://events.example.test/tickets",
+            "type": "ticket",
+            "text": "Tickets"
+          }
+        ],
+        "location": {
+          "mentions": [
+            {
+              "text": "Expo hall",
+              "type": "venue"
+            },
+            {
+              "text": "Fixture city",
+              "type": "city"
+            }
+          ],
+          "geo": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "prices": [
+          {
+            "amount": 1,
+            "currency": "UZS",
+            "free": false,
+            "raw": "10 UZS",
+            "roleType": "ticket"
+          }
+        ],
+        "dates": [
+          {
+            "roleType": "start",
+            "value": "2026-01-01",
+            "end": "2026-01-01",
+            "precisionLevel": "day",
+            "raw": "5-6 December",
+            "isYearInferred": false
+          }
+        ],
+        "contacts": [
+          {
+            "type": "handle",
+            "value": "@fixture",
+            "raw": "@fixture"
+          }
+        ],
+        "sourceTags": [
+          "fair"
+        ],
+        "tags": [
+          {
+            "tag": "fair",
+            "tierLevel": "rules",
+            "version": "1"
+          },
+          {
+            "tag": "type:event",
+            "score": 1,
+            "tierLevel": "smallModel",
+            "version": "post-tags@1"
+          },
+          {
+            "tag": "domain:style-fashion",
+            "score": 1,
+            "tierLevel": "smallModel",
+            "version": "post-tags@1"
+          },
+          {
+            "tag": "topic:fashion-week",
+            "score": 1,
+            "tierLevel": "smallModel",
+            "version": "post-tags@1"
+          },
+          {
+            "tag": "timeframe:upcoming",
+            "score": 1,
+            "tierLevel": "smallModel",
+            "version": "post-tags@1"
+          }
+        ],
+        "extras": {
+          "source": {
+            "category": "fairs"
+          },
+          "postTags": {
+            "titleEn": "Autumn craft fair"
+          }
+        },
+        "fieldSources": {},
+        "formatType": "runway",
+        "flags": [
+          "source_warning:photos_not_extracted",
+          "source_warning:photos_incomplete",
+          "source_warning:phone_reveal_required"
+        ],
+        "extraction": {
+          "normVersion": "norm@1",
+          "rulesVersion": "rules@1",
+          "tiersRun": []
+        }
+      },
+      "fieldSources": {
+        "tags": "00000000-0000-7000-8000-000000000002",
+        "text": "00000000-0000-7000-8000-000000000003",
+        "type": "00000000-0000-7000-8000-000000000003",
+        "dates": "00000000-0000-7000-8000-000000000002",
+        "flags": "00000000-0000-7000-8000-000000000002",
+        "links": "00000000-0000-7000-8000-000000000002",
+        "media": "00000000-0000-7000-8000-000000000002",
+        "title": "00000000-0000-7000-8000-000000000003",
+        "author": "00000000-0000-7000-8000-000000000002",
+        "extras": "00000000-0000-7000-8000-000000000002",
+        "prices": "00000000-0000-7000-8000-000000000002",
+        "contacts": "00000000-0000-7000-8000-000000000002",
+        "language": "00000000-0000-7000-8000-000000000002",
+        "location": "00000000-0000-7000-8000-000000000002",
+        "postedAt": "00000000-0000-7000-8000-000000000002",
+        "sourceTags": "00000000-0000-7000-8000-000000000002"
+      },
+      "links": [
+        {
+          "id": "00000000-0000-7000-8000-000000000002",
+          "contentSourceId": "00000000-0000-7000-8000-000000000004",
+          "externalKey": "https://events.example.test/fair",
+          "url": "https://events.example.test/fair",
+          "status": "live",
+          "roleType": "primary",
+          "captureId": "00000000-0000-7000-8000-000000000005",
+          "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastCheckedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastCheckOutcomeType": "Present",
+          "lastCheckHttpStatus": 1,
+          "lastCheckRunId": "00000000-0000-7000-8000-000000000006",
+          "lastCheckRunType": "post_content_processing",
+          "checkCount": 1,
+          "sourceFields": {
+            "category": "fairs"
+          }
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000003",
+          "contentSourceId": "00000000-0000-7000-8000-000000000004",
+          "externalKey": "https://events.example.test/fair-old",
+          "url": "https://events.example.test/fair-old",
+          "status": "live",
+          "roleType": "primary",
+          "captureId": "00000000-0000-7000-8000-000000000007",
+          "capturedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastCheckedAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "nextCheckEligibleAtUtc": "2026-01-01T00:00:00+00:00",
+          "lastCheckOutcomeType": "Present",
+          "lastCheckHttpStatus": 1,
+          "lastCheckRunId": "00000000-0000-7000-8000-000000000006",
+          "lastCheckRunType": "post_content_processing",
+          "checkCount": 1
+        }
+      ],
+      "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "lastUpdatedAtUtc": "2026-01-01T00:00:00+00:00"
+    }
+  }
+}

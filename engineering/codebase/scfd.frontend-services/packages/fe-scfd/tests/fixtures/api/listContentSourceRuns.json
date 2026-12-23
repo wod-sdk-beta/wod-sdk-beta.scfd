@@ -1,0 +1,87 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/runs",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "id": "00000000-0000-7000-8000-000000000002",
+          "pipelineId": "00000000-0000-7000-8000-000000000003",
+          "type": "postFollowUpCapture",
+          "triggerType": "schedule",
+          "status": "failed",
+          "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+          "startedAtUtc": "2026-01-01T00:00:00+00:00",
+          "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "discovered": 1,
+          "captured": 1,
+          "newPosts": 1,
+          "unchanged": 1,
+          "failed": 1,
+          "pages": 1,
+          "requests": 1,
+          "bytes": 1,
+          "fetchOutcomeType": "blocked",
+          "completionReasonType": "sourceOutcome",
+          "message": "The host refused the request.",
+          "isAttentionNeeded": true
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000004",
+          "pipelineId": "00000000-0000-7000-8000-000000000005",
+          "type": "postContentProcessing",
+          "triggerType": "manual",
+          "status": "queued",
+          "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+          "discovered": 1,
+          "captured": 1,
+          "newPosts": 1,
+          "unchanged": 1,
+          "failed": 1,
+          "pages": 1,
+          "requests": 1,
+          "bytes": 1,
+          "isAttentionNeeded": false
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000006",
+          "pipelineId": "00000000-0000-7000-8000-000000000005",
+          "type": "postContentProcessing",
+          "triggerType": "manual",
+          "status": "completed",
+          "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+          "startedAtUtc": "2026-01-01T00:00:00+00:00",
+          "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+          "discovered": 1,
+          "captured": 1,
+          "newPosts": 1,
+          "unchanged": 1,
+          "failed": 1,
+          "pages": 1,
+          "requests": 1,
+          "bytes": 1,
+          "completionReasonType": "exhausted",
+          "isAttentionNeeded": false
+        }
+      ],
+      "pageSize": 1,
+      "nextPageToken": "cursor",
+      "totalCount": 1,
+      "counts": {
+        "all": 1,
+        "needsAttention": 1,
+        "pipelines": [
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000005",
+            "all": 1,
+            "needsAttention": 1
+          },
+          {
+            "pipelineId": "00000000-0000-7000-8000-000000000003",
+            "all": 1,
+            "needsAttention": 1
+          }
+        ]
+      }
+    }
+  }
+}

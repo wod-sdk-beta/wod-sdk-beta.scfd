@@ -1,0 +1,16 @@
+{
+  "request": "GET /api/hosts",
+  "response": {
+    "data": [
+      {
+        "hostKey": "events.example.test",
+        "lane": "default",
+        "pausedUntilUtc": "2026-01-01T00:00:00+00:00",
+        "consecutiveFailures": 1,
+        "lastChallengeType": "JsInterstitial",
+        "queued": 1,
+        "running": 1
+      }
+    ]
+  }
+}

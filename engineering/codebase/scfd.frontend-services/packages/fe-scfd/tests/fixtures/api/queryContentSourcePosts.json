@@ -1,0 +1,137 @@
+{
+  "request": "POST /api/content-sources/00000000-0000-7000-8000-000000000001/posts/query",
+  "response": {
+    "data": {
+      "items": [
+        {
+          "postId": "00000000-0000-7000-8000-000000000002",
+          "title": "Autumn craft fair",
+          "type": "event",
+          "status": "live",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+          "url": "https://events.example.test/fair-copy",
+          "duplicate": {
+            "groupId": "00000000-0000-7000-8000-000000000003",
+            "referencePostId": "00000000-0000-7000-8000-000000000004",
+            "referenceUrl": "https://events.example.test/fair",
+            "matchType": "exact",
+            "similarity": 1,
+            "referenceContentSourceId": "00000000-0000-7000-8000-000000000001"
+          },
+          "imageUrls": [],
+          "captureFlags": [],
+          "eventTimingType": "undated"
+        },
+        {
+          "postId": "00000000-0000-7000-8000-000000000005",
+          "title": "Closed market",
+          "type": "event",
+          "status": "gone",
+          "revision": 1,
+          "firstSeenAt": "2026-01-01T00:00:00+00:00",
+          "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+          "goneAt": "2026-01-01T00:00:00+00:00",
+          "pipelineId": "00000000-0000-7000-8000-000000000006",
+          "url": "https://events.example.test/closed",
+          "imageUrls": [],
+          "captureFlags": [],
+          "eventTimingType": "undated"
+        }
+      ],
+      "nextCursor": "cursor",
+      "matched": 1,
+      "total": 1,
+      "ignored": [],
+      "facets": [
+        {
+          "key": "type",
+          "label": "Type",
+          "options": [
+            {
+              "value": "event",
+              "label": "Event",
+              "count": 1
+            },
+            {
+              "value": "listing",
+              "label": "Listing",
+              "count": 1
+            },
+            {
+              "value": "offer",
+              "label": "Offer",
+              "count": 1
+            },
+            {
+              "value": "news",
+              "label": "News",
+              "count": 1
+            },
+            {
+              "value": "promo",
+              "label": "Promo",
+              "count": 1
+            },
+            {
+              "value": "discussion",
+              "label": "Discussion",
+              "count": 1
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "section",
+          "label": "Section",
+          "options": [
+            {
+              "value": "00000000-0000-7000-8000-000000000006",
+              "label": "Whole source",
+              "count": 1
+            },
+            {
+              "value": "00000000-0000-7000-8000-000000000007",
+              "label": "Archive",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "language",
+          "label": "Language",
+          "options": [
+            {
+              "value": "en",
+              "label": "English",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "key": "availability",
+          "label": "Availability",
+          "options": [
+            {
+              "value": "live",
+              "label": "Live",
+              "count": 1
+            },
+            {
+              "value": "gone",
+              "label": "Gone",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "defaultPageSize": 1,
+      "maxPageSize": 1
+    }
+  }
+}

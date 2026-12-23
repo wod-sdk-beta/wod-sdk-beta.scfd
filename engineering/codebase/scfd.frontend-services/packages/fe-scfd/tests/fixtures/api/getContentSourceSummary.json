@@ -1,0 +1,153 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/summary",
+  "response": {
+    "data": {
+      "contentSourceId": "00000000-0000-7000-8000-000000000001",
+      "sections": [
+        {
+          "pipelineId": "00000000-0000-7000-8000-000000000002",
+          "name": "Events board",
+          "subscribers": 1,
+          "stages": [
+            {
+              "type": "postPreviewCapture",
+              "modeType": "onDemand",
+              "lastRun": {
+                "runId": "00000000-0000-7000-8000-000000000003",
+                "pipelineId": "00000000-0000-7000-8000-000000000002",
+                "type": "postPreviewCapture",
+                "triggerType": "manual",
+                "at": "2026-01-01T00:00:00+00:00",
+                "status": "cancelled",
+                "reasonType": "cancelled",
+                "newPosts": 1,
+                "found": 1
+              },
+              "isOverdue": false
+            },
+            {
+              "type": "postFollowUpCapture",
+              "modeType": "scheduled",
+              "every": "PT1H",
+              "lastRun": {
+                "runId": "00000000-0000-7000-8000-000000000004",
+                "pipelineId": "00000000-0000-7000-8000-000000000002",
+                "type": "postFollowUpCapture",
+                "triggerType": "schedule",
+                "at": "2026-01-01T00:00:00+00:00",
+                "status": "partial",
+                "reasonType": "pageLimit",
+                "newPosts": 1,
+                "found": 1
+              },
+              "nextDueAt": "2026-01-01T00:00:00+00:00",
+              "isOverdue": false,
+              "pending": 1,
+              "failed": 1
+            },
+            {
+              "type": "postContentProcessing",
+              "modeType": "onDemand",
+              "lastRun": {
+                "runId": "00000000-0000-7000-8000-000000000005",
+                "pipelineId": "00000000-0000-7000-8000-000000000002",
+                "type": "postContentProcessing",
+                "triggerType": "manual",
+                "at": "2026-01-01T00:00:00+00:00",
+                "status": "completed",
+                "reasonType": "exhausted",
+                "newPosts": 1,
+                "found": 1
+              },
+              "activeRun": {
+                "runId": "00000000-0000-7000-8000-000000000006",
+                "pipelineId": "00000000-0000-7000-8000-000000000002",
+                "type": "postContentProcessing",
+                "triggerType": "manual",
+                "at": "2026-01-01T00:00:00+00:00",
+                "status": "queued",
+                "newPosts": 1,
+                "found": 1
+              },
+              "isOverdue": false
+            }
+          ]
+        },
+        {
+          "pipelineId": "00000000-0000-7000-8000-000000000007",
+          "name": "Archive",
+          "url": "https://events.example.test/archive",
+          "subscribers": 1,
+          "stages": [
+            {
+              "type": "postFollowUpCapture",
+              "modeType": "onDemand",
+              "lastRun": {
+                "runId": "00000000-0000-7000-8000-000000000008",
+                "pipelineId": "00000000-0000-7000-8000-000000000007",
+                "type": "postFollowUpCapture",
+                "triggerType": "schedule",
+                "at": "2026-01-01T00:00:00+00:00",
+                "status": "failed",
+                "reasonType": "sourceOutcome",
+                "newPosts": 1,
+                "found": 1
+              },
+              "isOverdue": false,
+              "pending": 1,
+              "failed": 1
+            },
+            {
+              "type": "postContentProcessing",
+              "modeType": "onDemand",
+              "isOverdue": false
+            }
+          ]
+        }
+      ],
+      "attention": [
+        {
+          "type": "stageFailed",
+          "severityLevel": "danger",
+          "pipelineId": "00000000-0000-7000-8000-000000000007",
+          "stageType": "postFollowUpCapture",
+          "at": "2026-01-01T00:00:00+00:00"
+        },
+        {
+          "type": "refusal",
+          "severityLevel": "danger",
+          "at": "2026-01-01T00:00:00+00:00",
+          "reasonType": "blocked"
+        },
+        {
+          "type": "consecutiveFailures",
+          "severityLevel": "danger",
+          "count": 1
+        },
+        {
+          "type": "runsNeedAttention",
+          "severityLevel": "warning",
+          "at": "2026-01-01T00:00:00+00:00",
+          "count": 1
+        },
+        {
+          "type": "hostPaused",
+          "severityLevel": "warning",
+          "reasonType": "blocked"
+        }
+      ],
+      "days": [
+        {
+          "day": "2026-01-01",
+          "runs": {
+            "postPreviewCapture": 1,
+            "postFollowUpCapture": 1,
+            "postContentProcessing": 1
+          },
+          "failed": 1,
+          "newPosts": 1
+        }
+      ]
+    }
+  }
+}

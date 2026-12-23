@@ -1,0 +1,41 @@
+{
+  "request": "GET /api/content-sources/00000000-0000-7000-8000-000000000001/posts",
+  "response": {
+    "data": [
+      {
+        "postId": "00000000-0000-7000-8000-000000000002",
+        "title": "Two rooms by the park",
+        "type": "listing",
+        "status": "live",
+        "revision": 1,
+        "firstSeenAt": "2026-01-01T00:00:00+00:00",
+        "lastUpdatedAt": "2026-01-01T00:00:00+00:00",
+        "language": "en",
+        "url": "https://listings.example.test/rent/1",
+        "imageUrl": "https://listings.example.test/media/flat-1.jpg",
+        "imageUrls": [
+          "https://listings.example.test/media/flat-1.jpg"
+        ],
+        "captureFlags": [],
+        "listing": {
+          "propertyType": "apartment",
+          "rooms": 1,
+          "totalAreaM2": 1,
+          "floor": 1,
+          "buildingFloors": 1,
+          "city": "Fixture city",
+          "district": "Fixture district",
+          "transactionType": "rent",
+          "periodType": "month",
+          "price": {
+            "amount": 1,
+            "currency": "USD",
+            "raw": "500",
+            "min": 1,
+            "max": 1
+          }
+        }
+      }
+    ]
+  }
+}

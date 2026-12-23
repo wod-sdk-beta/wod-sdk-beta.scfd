@@ -1,0 +1,34 @@
+{
+  "request": "GET /api/content-publishers",
+  "response": {
+    "data": [
+      {
+        "id": "00000000-0000-7000-8000-000000000001",
+        "key": "absent_example_test",
+        "name": "absent_example_test",
+        "description": "The publisher absent_example_test.",
+        "logoFileId": "00000000-0000-7000-8000-000000000002",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000003",
+        "key": "events_example_test",
+        "name": "events_example_test",
+        "description": "The publisher events_example_test.",
+        "logoFileId": "00000000-0000-7000-8000-000000000004",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2026-01-01T00:00:00+00:00"
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000005",
+        "key": "listings_example_test",
+        "name": "listings_example_test",
+        "description": "The publisher listings_example_test.",
+        "logoFileId": "00000000-0000-7000-8000-000000000006",
+        "createdAt": "2026-01-01T00:00:00+00:00",
+        "updatedAt": "2026-01-01T00:00:00+00:00"
+      }
+    ]
+  }
+}

@@ -448,12 +448,39 @@ function codeWords(code: string) {
   return code.replace(CamelCaseBoundary, '$1 $2').replace(WordSeparators, ' ').trim().toLowerCase();
 }
 
+/** Each reason a run stops for, in words. */
+export const RunReasonWords: Readonly<Record<RunReasonType, string>> = {
+  exhausted: 'exhausted',
+  noItems: 'no items',
+  pageLimit: 'page limit',
+  itemLimit: 'item limit',
+  requestLimit: 'request limit',
+  byteLimit: 'byte limit',
+  timeLimit: 'time limit',
+  repeatedPage: 'repeated page',
+  repeatedItems: 'repeated items',
+  detailFailures: 'detail failures',
+  budgetHard: 'budget hard',
+  quotaExhausted: 'quota exhausted',
+  windowClosed: 'window closed',
+  cancelled: 'cancelled',
+  interrupted: 'interrupted',
+  leaseExpired: 'lease expired',
+  executionFailed: 'execution failed',
+  sourceOutcome: 'source outcome',
+};
+
+/** A stop reason's words; one this console does not know yet reads as its code split into words. */
+export function stopReasonWords(reason: RunReasonType) {
+  return RunReasonWords[reason] ?? codeWords(reason);
+}
+
 /** Why a run stopped, in words: `5-page limit`. */
 export function reasonWords(reason?: RunReasonType, maxPages?: number) {
   if (!reason) return undefined;
-  if (reason === RunReasonType.PageLimit) return maxPages ? `${maxPages}-page limit` : 'page limit';
+  if (reason === RunReasonType.PageLimit && maxPages) return `${maxPages}-page limit`;
   if (reason === RunReasonType.Exhausted) return undefined;
-  return codeWords(reason);
+  return stopReasonWords(reason);
 }
 
 /** The filter summary's words on the source lists: `12 of 40 sources`, `12 / 40` when narrow. */
@@ -468,7 +495,7 @@ export function statusWords(status: RunStatus) {
 export function lastPostFollowUpCaptureNote(collection?: ContentSourcePostFollowUpCaptureModel) {
   if (!collection || collection.status === RunStatus.Completed || isActiveRun(collection)) return '';
   const status = statusWords(collection.status);
-  const reason = collection.reasonType ? codeWords(collection.reasonType) : '';
+  const reason = collection.reasonType ? stopReasonWords(collection.reasonType) : '';
   return [status, reason.toLowerCase() === status.toLowerCase() ? '' : reason].filter(Boolean).join(' · ');
 }
 

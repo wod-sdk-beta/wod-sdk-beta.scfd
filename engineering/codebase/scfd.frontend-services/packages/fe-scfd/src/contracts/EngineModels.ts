@@ -157,7 +157,7 @@ export interface PostModel {
     readonly type?: PostType;
     readonly title?: string;
     readonly text?: string;
-    readonly author?: { readonly name?: string; readonly url?: string; readonly id?: string };
+    readonly author?: { readonly name?: string; readonly handle?: string; readonly url?: string };
     /** Published strings are displayed directly; this view performs no decimal arithmetic. */
     readonly prices?: readonly {
       readonly raw?: string;

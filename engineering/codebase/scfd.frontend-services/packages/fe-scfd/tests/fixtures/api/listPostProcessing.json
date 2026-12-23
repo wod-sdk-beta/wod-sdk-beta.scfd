@@ -1,0 +1,21 @@
+{
+  "request": "GET /api/posts/00000000-0000-7000-8000-000000000001/processing",
+  "response": {
+    "data": [
+      {
+        "isReviewRequired": false,
+        "captureId": "00000000-0000-7000-8000-000000000002",
+        "contentSourceId": "00000000-0000-7000-8000-000000000003",
+        "linkId": "00000000-0000-7000-8000-000000000004",
+        "runId": "00000000-0000-7000-8000-000000000005",
+        "processor": "fixture",
+        "isCurrent": true,
+        "processedAtUtc": "2026-01-01T00:00:00+00:00",
+        "runStatus": "completed",
+        "output": {
+          "words": 1
+        }
+      }
+    ]
+  }
+}

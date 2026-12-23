@@ -1,0 +1,34 @@
+{
+  "request": "GET /api/runs/00000000-0000-7000-8000-000000000001/audit",
+  "response": {
+    "data": [
+      {
+        "workItemId": "00000000-0000-7000-8000-000000000002",
+        "step": "detail",
+        "target": "https://events.example.test/archive/1",
+        "attempt": 1,
+        "startedAtUtc": "2026-01-01T00:00:00+00:00",
+        "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+        "outcomeType": "blocked",
+        "message": "The host refused the request.",
+        "retryAtUtc": "2026-01-01T00:00:00+00:00",
+        "httpStatus": 1,
+        "discovered": 1,
+        "operations": [
+          {
+            "key": "detail",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+            "result": {
+              "status": "failed",
+              "input": 1,
+              "output": 1,
+              "message": "The host refused the request.",
+              "httpStatus": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "request": "GET /api/pipelines/00000000-0000-7000-8000-000000000001/stages",
+  "response": {
+    "data": [
+      {
+        "type": "postPreviewCapture",
+        "isAvailable": true,
+        "options": {
+          "batchSize": 1
+        },
+        "pending": 1,
+        "runs": [
+          {
+            "id": "00000000-0000-7000-8000-000000000002",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postPreviewCapture",
+            "triggerType": "manual",
+            "status": "cancelled",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "completionReasonType": "cancelled",
+            "isAttentionNeeded": false
+          }
+        ],
+        "catalog": {
+          "label": "Sitemap",
+          "url": "https://events.example.test/sitemap.xml",
+          "locale": "und",
+          "key": "sitemap",
+          "isRestrictedToPath": false,
+          "shouldRegisterPassivePipeline": false
+        },
+        "processorKeys": [],
+        "processorLabels": {},
+        "operationKeys": [
+          "fetch",
+          "parse-response",
+          "paginate",
+          "save-discoveries"
+        ]
+      },
+      {
+        "type": "postFollowUpCapture",
+        "isAvailable": true,
+        "schedule": {
+          "id": "00000000-0000-7000-8000-000000000003",
+          "type": "postFollowUpCapture",
+          "modeType": "interval",
+          "every": "PT1H",
+          "maxEvery": "PT6H",
+          "timeZone": "Asia/Tashkent",
+          "window": {
+            "start": "08:00:00",
+            "end": "20:00:00"
+          },
+          "isEnabled": true,
+          "nextDueAtUtc": "2026-01-01T00:00:00+00:00",
+          "stage": {
+            "batchSize": 1,
+            "gapMs": 1,
+            "parallel": 1,
+            "startsOn": "2026-01-01"
+          }
+        },
+        "options": {
+          "batchSize": 1,
+          "gapMs": 1,
+          "parallel": 1,
+          "startsOn": "2026-01-01"
+        },
+        "pending": 1,
+        "failed": 1,
+        "runs": [
+          {
+            "id": "00000000-0000-7000-8000-000000000004",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postFollowUpCapture",
+            "triggerType": "schedule",
+            "status": "partial",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "completionReasonType": "pageLimit",
+            "isAttentionNeeded": false
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000005",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postFollowUpCapture",
+            "triggerType": "manual",
+            "status": "completed",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "completionReasonType": "exhausted",
+            "isAttentionNeeded": false
+          }
+        ],
+        "processorKeys": [],
+        "processorLabels": {},
+        "operationKeys": [
+          "fetch",
+          "parse-response",
+          "normalize-capture",
+          "save-capture"
+        ]
+      },
+      {
+        "type": "postContentProcessing",
+        "isAvailable": true,
+        "schedule": {
+          "id": "00000000-0000-7000-8000-000000000006",
+          "type": "postContentProcessing",
+          "modeType": "manual",
+          "timeZone": "Asia/Tashkent",
+          "isEnabled": true,
+          "nextDueAtUtc": "2026-01-01T00:00:00+00:00",
+          "stage": {
+            "batchSize": 1,
+            "titleContains": "fair",
+            "publishedSinceUtc": "2026-01-01T00:00:00+00:00",
+            "processor": "fixture-model@1",
+            "model": "fixture/model",
+            "promptVersion": 1
+          }
+        },
+        "options": {
+          "batchSize": 1,
+          "titleContains": "fair",
+          "publishedSinceUtc": "2026-01-01T00:00:00+00:00",
+          "processor": "fixture-model@1",
+          "model": "fixture/model",
+          "promptVersion": 1
+        },
+        "runs": [
+          {
+            "id": "00000000-0000-7000-8000-000000000007",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postContentProcessing",
+            "triggerType": "manual",
+            "status": "queued",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "isAttentionNeeded": false
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000008",
+            "pipelineId": "00000000-0000-7000-8000-000000000001",
+            "type": "postContentProcessing",
+            "triggerType": "manual",
+            "status": "completed",
+            "queuedAtUtc": "2026-01-01T00:00:00+00:00",
+            "startedAtUtc": "2026-01-01T00:00:00+00:00",
+            "finishedAtUtc": "2026-01-01T00:00:00+00:00",
+            "discovered": 1,
+            "captured": 1,
+            "newPosts": 1,
+            "unchanged": 1,
+            "failed": 1,
+            "pages": 1,
+            "requests": 1,
+            "bytes": 1,
+            "completionReasonType": "exhausted",
+            "isAttentionNeeded": false
+          }
+        ],
+        "processorKeys": [
+          "fixture-model@1",
+          "rental-terms@1",
+          "saved-reading@1"
+        ],
+        "processorLabels": {
+          "fixture-model@1": "Fixture model",
+          "rental-terms@1": "Rental terms",
+          "saved-reading@1": "Saved reading"
+        },
+        "operationKeys": [
+          "load-capture",
+          "deserialize-capture",
+          "process-capture",
+          "save-result"
+        ],
+        "readinessError": "The fixture model is not configured."
+      }
+    ]
+  }
+}
