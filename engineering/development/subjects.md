@@ -127,7 +127,8 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - a place or status that no live post states any more falls back to what another post states, else the place is empty
     and the status `scheduled`
   - a `place` update that names no venue leaves the event's place alone; the parts another one leaves out stay
-  - a post given back by an unmerge is told again in its place of the order, so a later update still holds
+  - an unmerge tells both posts again in their places of the order, so a later update still holds; the text it gives a
+    post back is no edit
   - each change keeps the prior dates, place or status in `history` with its post
 - **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
   relation is no news. A repeat of the date an update moved a run away from attaches to the moved run, also once it passed.

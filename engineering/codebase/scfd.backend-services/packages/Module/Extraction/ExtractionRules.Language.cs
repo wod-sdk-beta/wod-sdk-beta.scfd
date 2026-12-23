@@ -46,7 +46,6 @@ internal static partial class ExtractionRules
     {
         var cyrl = text.Count(IsCyrillic);
         var latn = text.Count(char.IsAsciiLetter);
-        var script = cyrl > latn ? "Cyrl" : latn > 0 ? "Latn" : cyrl > 0 ? "Cyrl" : null;
         var page = locale?.Split('-', '_')[0].ToLowerInvariant();
         var declared = page is "uz" or "ru" or "en" ? page : null;
         var counts = CountWords(text);
@@ -57,24 +56,26 @@ internal static partial class ExtractionRules
             // An English page claims nothing about a text mostly in Cyrillic.
             var isFromLocale = declared is not null && (declared != "en" || latn >= cyrl);
             var guess = isFromLocale ? declared! : cyrl > latn ? "ru" : "und";
+            var script = cyrl > latn ? "Cyrl" : latn > 0 ? "Latn" : cyrl > 0 ? "Cyrl" : null;
             return (new() { Code = guess, Script = script, Confidence = guess == "und" ? null : 0.4 }, isFromLocale);
         }
 
-        var leaders = counts.Where(count => count.Words == most).Select(count => count.Code).ToList();
-        var winner = declared is not null && leaders.Contains(declared) ? declared : leaders[0];
-        var confidence = leaders.Count > 1 ? 0.5 : winner == declared ? 1 : 0.8;
+        var leaders = counts.Where(count => count.Words == most).ToList();
+        var winner = leaders.FirstOrDefault(count => count.Code == declared, leaders[0]);
+        var confidence = leaders.Count > 1 ? 0.5 : winner.Code == declared ? 1 : 0.8;
         bool isMixed = counts.Count(count => count.Known >= MixedWords) > 1;
 
-        return (new() { Code = winner, Script = script, Confidence = confidence, IsMixed = isMixed }, false);
+        return (new() { Code = winner.Code, Script = winner.Script, Confidence = confidence, IsMixed = isMixed }, false);
     }
 
     /// <summary>Counts the known Uzbek, Russian and English words of a text and estimates each one's words.</summary>
-    private static (string Code, int Known, double Words)[] CountWords(string text)
+    private static (string Code, string Script, int Known, double Words)[] CountWords(string text)
     {
         var normalized = Apostrophe().Replace(text.Normalize(NormalizationForm.FormC).ToLowerInvariant(), "'");
         var words = Word().Matches(normalized).Select(match => match.Value).ToList();
         bool hasCyrillicWord = words.Any(word => word.Length >= 3 && word.Any(IsCyrillic));
         int cyrillic = 0, uzCyrillic = 0, uzLatin = 0, ru = 0, en = 0;
+        var openings = new HashSet<string>(StringComparer.Ordinal);
         foreach (var word in words)
         {
             if (word.Any(IsCyrillic))
@@ -88,18 +89,21 @@ internal static partial class ExtractionRules
             {
                 uzLatin += IsUzbek(word) ? 1 : 0;
                 en += EnglishWords.Contains(word) ? 1 : 0;
+                if (IsUzbekOpening(word)) openings.Add(word);
             }
         }
 
-        // One English word alone is as likely a brand's as the ad's own.
+        // One English word alone is as likely a brand's as the ad's own, and one o' or g' an o'clock or an O'Reilly.
         en = en > 1 ? en : 0;
+        uzLatin += uzLatin + openings.Count > 1 ? openings.Count : 0;
         var latin = words.Count - cyrillic;
+        var (uzCyrillicWords, uzLatinWords) = (Share(cyrillic, uzCyrillic, ru), Share(latin, uzLatin, en));
 
         return
         [
-            ("uz", uzCyrillic + uzLatin, Share(cyrillic, uzCyrillic, ru) + Share(latin, uzLatin, en)),
-            ("ru", ru, Share(cyrillic, ru, uzCyrillic)),
-            ("en", en, Share(latin, en, uzLatin)),
+            ("uz", uzCyrillicWords > uzLatinWords ? "Cyrl" : "Latn", uzCyrillic + uzLatin, uzCyrillicWords + uzLatinWords),
+            ("ru", "Cyrl", ru, Share(cyrillic, ru, uzCyrillic)),
+            ("en", "Latn", en, Share(latin, en, uzLatin)),
         ];
     }
 
@@ -109,8 +113,13 @@ internal static partial class ExtractionRules
 
     // ў қ ғ ҳ and the Latin o' g' are Uzbek letters; an English 's after o or g is not one of them.
     private static bool IsUzbek(string word) => UzbekWords.Contains(word) || word.AsSpan().IndexOfAny("ўқғҳ") >= 0
-        || ((word.Contains("o'", StringComparison.Ordinal) || word.Contains("g'", StringComparison.Ordinal))
-            && !word.EndsWith("'s", StringComparison.Ordinal));
+        || (HasUzbekLatinLetter(word.AsSpan(1)) && !word.EndsWith("'s", StringComparison.Ordinal));
+
+    // Known only by the o' or g' it opens with, as an English o'clock or an Irish name is.
+    private static bool IsUzbekOpening(string word) => HasUzbekLatinLetter(word) && !IsUzbek(word) && !word.EndsWith("'s", StringComparison.Ordinal);
+
+    private static bool HasUzbekLatinLetter(ReadOnlySpan<char> word) =>
+        word.Contains("o'", StringComparison.Ordinal) || word.Contains("g'", StringComparison.Ordinal);
 
     // Uzbek Cyrillic has neither ы nor щ.
     private static bool IsRussian(string word) => RussianWords.Contains(word) || word.AsSpan().IndexOfAny('ы', 'щ') >= 0;

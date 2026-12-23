@@ -73,7 +73,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   `engineering/development/subjects.md` § How a post binds.
   - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before an edit (`Previous`: the last
     text answered before the revision that brought this one); `IsNews` compares the two, so a changed statement overrules
-    other posts and a repeated one does not
+    other posts and a repeated one does not. A revision an undone merge wrote to give a post its own text back is no edit
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
   - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first, or
     the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order` and each on

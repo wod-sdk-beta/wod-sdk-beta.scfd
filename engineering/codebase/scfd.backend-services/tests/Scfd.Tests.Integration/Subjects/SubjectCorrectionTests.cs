@@ -705,6 +705,55 @@ public sealed class SubjectCorrectionTests
     }
 
     [Fact]
+    public async Task Edit_ShouldAddNoRun_WhenItsAnswerComesAfterALaterPostponement()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-19")], venue: "Old Hall"));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.PostAsync("fair", "The fair opens a day later");
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.EventAsync("news", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "status"], relationStatus: "postponed",
+            venue: "Old Hall"));
+
+        await host.ExtractAsync(fair, "extract-event", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"), "style-fashion/womens-fashion");
+        (await host.Subjects().ResolveAsync(fair)).ValueOrThrow();
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-27 postponed Old Hall [").And.NotContain("2026-12-20").And.NotContain("2026-12-19");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Unmerge_ShouldTellTheSurvivorsOwnTextInItsPlace_NotAsNews(bool isAnsweredWhileMerged, bool isEdited)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run(isEdited ? "2026-12-19" : "2026-12-20")], venue: "Old Hall"));
+        if (isEdited)
+            await CorrectAsync(host, fair, "fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        string postponed = Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "status"], relationStatus: "postponed",
+            venue: "Old Hall");
+        var (news, _) = await host.EventAsync("news", postponed);
+        string runs = await RunsAsync(host);
+        runs.Should().StartWith("2026-12-27 postponed Old Hall [");
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var merge = PostHost.Value(await host.Posts.MergeAsync(fair, news));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        if (isAnsweredWhileMerged)
+        {
+            await host.ExtractAsync(fair, "extract-event", postponed, "style-fashion/womens-fashion");
+            (await host.Subjects().ResolveAsync(fair)).ValueOrThrow();
+        }
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+        await UnmergeAsync(host, merge.Id);
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-27 postponed Old Hall [").And.NotContain("2026-12-20").And.NotContain("2026-12-19");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
     public async Task Unmerge_ShouldQueueBothPostsAgain_WhenAWorkerHoldsTheirRow()
     {
         await using var host = await StartAsync(options => options.Enabled = true);

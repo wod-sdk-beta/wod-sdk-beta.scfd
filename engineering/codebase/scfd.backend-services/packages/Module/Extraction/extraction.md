@@ -103,8 +103,10 @@ about the site around an ad, so it decides only when the words do not.
 - Words of a language: a script's words split between its two languages (Cyrillic: Russian, Uzbek; Latin: Uzbek,
   English) as their known words do. One known word speaks for at most 4, so a name in a list carries few others. A
   script with no known word holds names and model numbers.
-- Brands: beside Cyrillic words a Latin word of up to 3 letters is not read, and one English word alone is none.
-- Result: the most words; a tie goes to the page's locale. `isMixed`: two languages with 3 known words each.
+- Brands: beside Cyrillic words a Latin word of up to 3 letters is not read, and one English word alone is none. A word
+  known only by the `o'` or `g'` it opens with is Uzbek beside another Uzbek word: `o'clock` and `O'Reilly` open so too.
+- Result: the most words; a tie goes to the page's locale. `isMixed`: two languages with 3 known words each. `script` is
+  that of the language's words; without words, the one most letters are in.
 - `confidence`: 1 when the page agrees, 0.8 without it, 0.5 for a tie, 0.4 without words: the page's locale, else `ru`
   for a mostly Cyrillic text, else `und`. An English page claims nothing about a mostly Cyrillic text.
 - `fieldSources.language` is deterministic only when the page's locale gave the code, else the rules'.

@@ -112,7 +112,9 @@ internal sealed partial class SubjectResolver
 
         var bound = told.ToDictionary(post => post.Key, post => post.Value.Run is { } run && rows.Contains(run) ? run.Id : (Guid?)null);
         EventStatement Rebound(EventStatement by) => by with { OccurrenceId = bound.TryGetValue(by.PostId, out var id) ? id : by.OccurrenceId };
-        var (target, updates, _) = Tell(subject, rows, new(Rebound(said.Current), IsBound: true, IsRepeat: true, [.. said.Others.Select(Rebound)]));
+        // Told once more as a repeat: what the post said before its edit is behind it by now.
+        var current = Rebound(said.Current) with { Previous = null };
+        var (target, updates, _) = Tell(subject, rows, new(current, IsBound: true, IsRepeat: true, [.. said.Others.Select(Rebound)]));
 
         return (target, updates, bound);
     }

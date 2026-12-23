@@ -23,11 +23,15 @@ internal static class PostgresSubjectRepository
         + "o.created_at,o.updated_at";
 
     /// <summary>Joins as <c>edit</c> when a text replaced one with an event answer, and that answer.</summary>
+    /// <remarks>An undone merge that gives a post back a text it had is no edit: the post told that text before.</remarks>
     private static string EditJoin(string postId, string contentHash) => $"""
         LEFT JOIN LATERAL (SELECT v.at,a.role,a.answer::text AS answer FROM scfd.post_revisions v
             JOIN scfd.post_extractions a ON a.post_id=v.post_id AND a.use_case='extract-event' AND a.status='done'
                 AND a.content_hash<>v.content_hash AND a.created_at<=v.at
             WHERE v.post_id={postId} AND v.content_hash={contentHash} AND v.updated_fields && ARRAY['title','text']
+                AND NOT (EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.undone_at=v.at AND v.post_id IN (m.survivor_id,m.loser_id))
+                    AND EXISTS(SELECT 1 FROM scfd.post_revisions had WHERE had.post_id=v.post_id AND had.revision<v.revision
+                        AND had.content_hash=v.content_hash))
             ORDER BY v.at DESC,a.created_at DESC LIMIT 1) edit ON true
         """;
 

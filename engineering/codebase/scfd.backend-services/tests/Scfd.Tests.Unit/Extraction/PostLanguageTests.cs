@@ -45,13 +45,33 @@ public sealed class PostLanguageTests
     }
 
     [Theory]
-    [InlineData("Kvartira ijaraga beriladi, hamma sharoitlari bor, oila uchun. Сдаётся без посредников, звоните!", "uz")]
-    [InlineData("Сдаётся уютная квартира в центре, всё есть, звоните нам. Ijaraga beriladi, hamma sharoiti bilan", "ru")]
-    public void Language_ShouldTakeTheOneWithMoreWords_AndMarkAMixedText(string text, string code)
+    [InlineData("Doors open nine o'clock, live jazz night, free entry")]
+    [InlineData("Live music tonight, O'Reilly pub, jazz night")]
+    [InlineData("Quiz night from 7 o'clock to 9 o'clock")]
+    public void Language_ShouldNotCallATextUzbek_ForOneApostrophe(string text)
+    {
+        ExtractionRules.Language(text, "en").Language.Code.Should().Be("en");
+        ExtractionRules.Language(text, null).Language.Code.Should().NotBe("uz");
+    }
+
+    [Theory]
+    [InlineData("O'quv markazi, tajribali o'qituvchilar")]
+    [InlineData("O'yinchoqlar sotiladi")]
+    [InlineData("G'isht zavodi, 1 dona 900 so'm")]
+    public void Language_ShouldBeUzbek_ForWordsThatOpenWithAnUzbekLetter(string text) =>
+        ExtractionRules.Language(text, "ru").Language.Code.Should().Be("uz");
+
+    [Theory]
+    [InlineData("Kvartira ijaraga beriladi, hamma sharoitlari bor, oila uchun. Сдаётся без посредников, звоните!", "uz", "Latn")]
+    [InlineData("Сдаётся уютная квартира в центре, всё есть, звоните нам. Ijaraga beriladi, hamma sharoiti bilan", "ru", "Cyrl")]
+    [InlineData("Продаётся превосходная трёхкомнатная квартира, состояние великолепное, расположена рядом с метрополитеном. "
+        + "Uy sotiladi, narxi kelishiladi, holati yaxshi, manzil shahar tumani, yangi qulay.", "uz", "Latn")]
+    public void Language_ShouldTakeTheOneWithMoreWords_AndMarkAMixedText(string text, string code, string script)
     {
         var language = ExtractionRules.Language(text, null).Language;
 
         language.Code.Should().Be(code);
+        language.Script.Should().Be(script, "it is the script of the words that gave the code");
         language.IsMixed.Should().BeTrue();
     }
 
