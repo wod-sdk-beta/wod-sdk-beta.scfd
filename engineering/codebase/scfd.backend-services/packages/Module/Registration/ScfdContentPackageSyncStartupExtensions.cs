@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
@@ -22,6 +24,11 @@ public static class ScfdContentPackageSyncStartupExtensions
         var result = await scope.ServiceProvider.GetRequiredService<IContentPackageSyncService>().SyncAsync(ct);
         if (result is Result<ContentPackageSyncSummary>.Failure { Error: var error })
         {
+            // A cause made from an exception names its type; the one failure event carries that name and no more.
+            using var exceptionScope = error is ContentPackageSyncError { Cause.Metadata: { } metadata }
+                && metadata.TryGetValue(ContentPublisherSyncService.ExceptionTypeKey, out var exceptionType) && exceptionType is not null
+                    ? logger.BeginScope(new Dictionary<string, object> { ["ExceptionType"] = exceptionType })
+                    : null;
             logger.SyncFailed(error);
             return result;
         }

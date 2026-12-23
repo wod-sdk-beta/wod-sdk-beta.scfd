@@ -252,6 +252,21 @@ public sealed class ContentSourceSettingsRepositoryTests
         (await ReadAsync(host, source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
     }
 
+    [Fact]
+    public async Task UpdateModelProcessingModeAsync_ShouldReturnTheValidationErrorAndWriteNothing_WhenTheModeIsUndefined()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        await StoreAsync(host, RepositoryRows.Settings(source));
+
+        var refused = await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
+            repository.UpdateModelProcessingModeAsync(source.Id, (ModelProcessingModeType)99, host.Clock.GetUtcNow()));
+
+        refused.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(nameof(ContentSourceSettingsEntity.ModelProcessingModeType));
+        (await ReadAsync(host, source.Id))!.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
+    }
+
     private static async Task StoreAsync(RepositoryHost host, ContentSourceSettingsEntity settings) =>
         (await host.RunAsync<IContentSourceSettingsRepository, Result<ContentSourceSettingsEntity>>(
             repository => repository.CreateAsync(settings))).IsSuccess.Should().BeTrue();

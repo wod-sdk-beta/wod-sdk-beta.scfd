@@ -21,6 +21,9 @@ internal sealed class ContentPublisherSyncService(
     IFileUploadsBroker uploads,
     TimeProvider clock) : IContentPublisherSyncService
 {
+    /// <summary>The error metadata key that names the type of the exception behind a failure.</summary>
+    internal const string ExceptionTypeKey = "cause";
+
     /// <inheritdoc />
     public async Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
         IReadOnlyList<ContentPublisherSpec> specs,
@@ -31,7 +34,20 @@ internal sealed class ContentPublisherSyncService(
         var logos = new Dictionary<OrganizationKey, Guid>();
         foreach (var spec in specs)
         {
-            var logo = await ResolveLogoAsync(spec, cancellationToken);
+            Result<Guid> logo;
+            try
+            {
+                logo = await ResolveLogoAsync(spec, cancellationToken);
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The Files client timed out. Only the type is kept: the exception's message can name the URL.
+                logo = Result<Guid>.Fail(AppErrorFactory.ExternalUnavailable("Files did not answer in time.") with
+                {
+                    Metadata = new Dictionary<string, object?> { [ExceptionTypeKey] = exception.GetType().Name },
+                });
+            }
+
             if (logo is Result<Guid>.Failure { Error: var error })
                 return Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
                     ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Logos, error, null, spec.Key));

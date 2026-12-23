@@ -15,7 +15,7 @@ internal static class AdvisoryLocks
     /// <summary>The key of a content package sync's one lock, taken through the SDK's transaction locks.</summary>
     internal const string ContentPackageSyncKey = "scfd:content-package-sync";
 
-    /// <summary>Serializes scheduling, pause and catalog writes until the transaction ends.</summary>
+    /// <summary>Serializes run queueing, pipeline edits, pauses and catalog switches until the transaction ends.</summary>
     internal const string LockScheduler = "SELECT pg_advisory_xact_lock(" + SchedulerKey + ")";
 
     /// <summary>Takes the scheduler lock until the transaction ends, or returns false when another holds it.</summary>

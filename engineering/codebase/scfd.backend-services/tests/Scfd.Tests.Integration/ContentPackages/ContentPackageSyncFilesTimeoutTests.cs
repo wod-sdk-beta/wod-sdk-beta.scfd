@@ -1,0 +1,134 @@
+using System.Collections.Concurrent;
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+
+namespace Scfd.Tests.Integration.ContentPackages;
+
+/// <summary>A Files client timeout stops the sync like any other Files failure; a caller's cancellation does not.</summary>
+public sealed class ContentPackageSyncFilesTimeoutTests
+{
+    private const string Marker = "planted-marker-4c1e";
+
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+    private readonly ScopedErrors errors = new();
+
+    [Theory]
+    [InlineData("lookup")]
+    [InlineData("upload")]
+    [InlineData("restore")]
+    public async Task Sync_ShouldFailAtTheLogosStageWithOneSafeEvent_WhenAFilesCallTimesOut(string call)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString);
+        // HttpClient reports its own timeout as a cancellation nobody asked for, and its message can name the URL.
+        Action timeOut = () => throw new TaskCanceledException($"https://files.invalid/{Marker}", new TimeoutException(Marker));
+        switch (call)
+        {
+            case "upload":
+                host.Parts.FileUploads.Called = timeOut;
+                break;
+            case "lookup":
+                await host.SyncedAsync();
+                host.Parts.FileStore.Called = timeOut;
+                break;
+            default:
+                await host.SyncedAsync();
+                var logo = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers");
+                await host.Parts.Files.Store.DeleteAsync(new FileId(logo));
+                var calls = 0;
+                // The lookup answers; the restore that follows it times out.
+                host.Parts.FileStore.Called = () =>
+                {
+                    if (++calls == 2)
+                        timeOut();
+                };
+                break;
+        }
+
+        host.Parts.Sql.Reset();
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+        error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
+        host.Parts.Sql.Statements.Should().NotContain(statement => statement.Sql.Contains("pg_advisory", StringComparison.Ordinal)
+            || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
+        var logged = errors.Events.Should().ContainSingle().Subject;
+        logged.Id.Should().Be(2103);
+        logged.ExceptionType.Should().Be(nameof(TaskCanceledException));
+        logged.Text.Should().NotContain(Marker).And.NotContain("files.invalid");
+        logged.Exception.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStayCancelledAndLogNoError_WhenTheCallerCancelsDuringAFilesCall()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString);
+        using var shutdown = new CancellationTokenSource();
+        host.Parts.FileUploads.Called = () =>
+        {
+            shutdown.Cancel();
+            shutdown.Token.ThrowIfCancellationRequested();
+        };
+
+        var sync = () => host.SyncAsync(shutdown.Token);
+
+        await sync.Should().ThrowAsync<OperationCanceledException>();
+        errors.Events.Should().BeEmpty();
+    }
+
+    private Task<SyncHost> StartAsync(string connectionString) => SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock,
+        configure: services => services.AddLogging(logging => logging.AddProvider(errors)));
+
+    /// <summary>Records each event at <c>Error</c> or above with what its scopes add to it.</summary>
+    private sealed class ScopedErrors : ILoggerProvider, ISupportExternalScope
+    {
+        private readonly ConcurrentQueue<LoggedError> events = new();
+        private IExternalScopeProvider scopes = new LoggerExternalScopeProvider();
+
+        internal IReadOnlyList<LoggedError> Events => [.. events];
+
+        public ILogger CreateLogger(string categoryName) => new Recorder(this);
+
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => scopes = scopeProvider;
+
+        public void Dispose()
+        {
+        }
+
+        internal sealed record LoggedError(int Id, object? ExceptionType, string Text, Exception? Exception);
+
+        private sealed class Recorder(ScopedErrors owner) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => owner.scopes.Push(state);
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (!IsEnabled(logLevel))
+                    return;
+
+                List<KeyValuePair<string, object?>> properties =
+                    state is IReadOnlyList<KeyValuePair<string, object?>> own ? [.. own] : [];
+                owner.scopes.ForEachScope((scope, into) =>
+                {
+                    if (scope is IEnumerable<KeyValuePair<string, object>> pairs)
+                        into.AddRange(pairs.Select(pair => KeyValuePair.Create(pair.Key, (object?)pair.Value)));
+                }, properties);
+                var text = string.Join('\n', [formatter(state, exception), .. properties.Select(pair => $"{pair.Key}={pair.Value}")]);
+                owner.events.Enqueue(new LoggedError(
+                    eventId.Id, properties.FirstOrDefault(pair => pair.Key == "ExceptionType").Value, text, exception));
+            }
+        }
+    }
+}

@@ -10,7 +10,7 @@ internal interface IContentSourceModeService
     /// <param name="contentSourceId">The stored source's id.</param>
     /// <param name="modelProcessingModeType">The mode to store.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
-    /// <returns>Success, or <c>NotFound</c> when the source has no settings.</returns>
+    /// <returns>Success; <c>NotFound</c> without settings; a validation failure for an undefined mode.</returns>
     Task<Result> UpdateModelProcessingModeAsync(
         Guid contentSourceId,
         ModelProcessingModeType modelProcessingModeType,
