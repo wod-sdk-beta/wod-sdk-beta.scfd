@@ -89,21 +89,29 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50,
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (limit is < 1 or > 200)
-            return Result<IReadOnlyList<RunModel>>.Fail(AppErrorFactory.Validation("Limit must be between 1 and 200."));
-        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
-            return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+
+        Guid[] named = [.. pipelineIds.Distinct()];
+
+        if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
+            return Result<IReadOnlyList<RunModel>>.Fail(invalid);
+
+        foreach (var pipelineId in named)
+            if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
+                return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         lock (gate)
         {
-            IEnumerable<RunModel> history = runs.Values.Where(run => run.PipelineId == pipelineId)
+            var history = runs.Values.Where(run => named.Length == 0 || named.Contains(run.PipelineId))
+                .GroupBy(run => run.PipelineId)
+                .SelectMany(pipeline => pipeline.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit))
                 .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id);
 
-            return Result<IReadOnlyList<RunModel>>.Ok(history.Take(limit).ToArray());
+            return Result<IReadOnlyList<RunModel>>.Ok(history.ToArray());
         }
     }
 

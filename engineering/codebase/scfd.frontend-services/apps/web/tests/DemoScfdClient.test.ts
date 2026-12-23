@@ -21,9 +21,9 @@ describe('standalone demo client', () => {
     expect(saved.ok && saved.value.limits['maxPages']).toBe(9);
     const started = await api.startRun(original.id);
     expect(started.ok && started.value.status).toBe('queued');
-    const running = await api.listRuns(original.id);
+    const running = await api.listRuns([original.id]);
     expect(running.ok && running.value[0]?.status).toBe('running');
-    const completed = await api.listRuns(original.id);
+    const completed = await api.listRuns([original.id]);
     expect(completed.ok && completed.value[0]?.status).toBe('completed');
     const subscriptions = await api.listSubscriptions();
     if (!subscriptions.ok) throw new Error('Demo subscription missing');
@@ -34,6 +34,26 @@ describe('standalone demo client', () => {
     expect(next.ok && next.value.data).toEqual([]);
     expect(network).not.toHaveBeenCalled();
     network.mockRestore();
+  });
+
+  it('reads the newest runs of named pipelines or of all, and misses an unknown one', async () => {
+    const api = createDemoScfdClient();
+    const all = await api.listRuns([]);
+    const pipelines = await api.listPipelines();
+    if (!all.ok || !pipelines.ok) throw new Error('Demo runs missing');
+    const counts = pipelines.value.map((pipeline) => all.value.filter((run) => run.pipelineId === pipeline.id).length);
+    // The calendar has run more than 50 times: it keeps 50 of them, and every other section keeps its own.
+    expect(Math.max(...counts)).toBe(50);
+    expect(Math.min(...counts)).toBeGreaterThan(0);
+    expect(all.value).toEqual([...all.value].sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc)));
+
+    const [first, second] = pipelines.value.map((pipeline) => pipeline.id);
+    const named = await api.listRuns([first!, second!]);
+    expect(named.ok && named.value.map((run) => run.id)).toEqual(
+      all.value.filter((run) => run.pipelineId === first || run.pipelineId === second).map((run) => run.id),
+    );
+    const unknown = await api.listRuns([first!, 'no-such-pipeline']);
+    expect(!unknown.ok && unknown.failure.status).toBe(404);
   });
 
   it('serves the Sources area: twelve sources in seven publishers, Afisha.uz collected, its posts and revisions', async () => {

@@ -99,11 +99,11 @@ describe('source session recovery', () => {
     expect(session.overviewState.value).toBe('stale');
     expect(session.contentSources.value).toHaveLength(1);
     expect(session.overviews.value).toHaveLength(1);
-    expect(session.runStateOf('pipeline')).toBe('stale');
+    expect(session.runsState.value).toBe('stale');
     expect(session.runsOf('pipeline')[0]?.id).toBe('run');
     fail.clear();
-    await session.retryRuns(['pipeline']);
-    expect(session.runStateOf('pipeline')).toBe('ready');
+    await session.retryRuns();
+    expect(session.runsState.value).toBe('ready');
     await session.refresh();
     expect(session.contentSourceListState.value).toBe('ready');
     expect(session.overviewState.value).toBe('ready');

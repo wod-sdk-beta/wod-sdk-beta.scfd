@@ -37,14 +37,17 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Lists recent runs of a visible pipeline.</summary>
+    /// <summary>Lists the newest runs of each named pipeline, or of every pipeline, newest queued first.</summary>
+    /// <param name="pipelineIds">The query's <c>pipelineId</c>, repeated once per pipeline; none reads every one.</param>
+    /// <param name="limit">How many runs of each pipeline, 1–200.</param>
+    /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> List([FromQuery] Guid pipelineId, [FromQuery] int limit = 50,
+    public async Task<IActionResult> List([FromQuery(Name = "pipelineId")] Guid[] pipelineIds, [FromQuery] int limit = RunListConstants.DefaultLimit,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListRunsQuery(pipelineId, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListRunsQuery(pipelineIds, limit, resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<IReadOnlyList<RunModel>>.Ok(success.Data)),

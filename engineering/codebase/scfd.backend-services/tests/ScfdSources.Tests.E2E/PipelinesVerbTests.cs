@@ -1455,7 +1455,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var scope = services.CreateScope();
 
-        return Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync(pipelineId));
+        return Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync([pipelineId], RunListConstants.DefaultLimit));
     }
 
     private static async Task SetStatusAsync(IServiceProvider services, string runId, string status)

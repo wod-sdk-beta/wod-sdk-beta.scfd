@@ -241,9 +241,13 @@ the step contract. Every type references the BCL and the kernel only.
   `HostsAsync`, `SetReadingPaceAsync(contentSourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its
   `ContentSourceHealthModel`). Routes: `api/runs`, `GET api/content-sources/{id}/runs`, `api/runs/{id}/cancel`,
   `api/pipelines/{id}/pause`, `api/hosts`, `PUT api/content-sources/{id}/reading`.
-- `ListAsync` (`GET api/runs?pipelineId&limit`) returns one pipeline's newest runs (default 50) and takes no `before`
-  cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run history pages through
-  `ListByContentSourceAsync`.
+- `ListAsync(pipelineIds, limit)` (`GET api/runs?pipelineId&limit`, `pipelineId` repeated once per pipeline) returns the
+  newest `limit` runs (1–200, the route's default 50) of each named pipeline, or of every pipeline when none is named:
+  newest queued first over all, the run id breaking a tie. A read names at most 100 pipelines, a repeated id counted
+  once (`Validation` above that). One unknown pipeline is `NotFound`, alone or among others, and the read answers no
+  runs; a pipeline without runs adds none.
+- `ListAsync` takes no `before` cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run
+  history pages through `ListByContentSourceAsync`.
 - `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the

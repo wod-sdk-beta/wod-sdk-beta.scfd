@@ -121,7 +121,7 @@ public static partial class PipelinesVerb
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Type ?? WorkType.Capture;
-        var recent = Value(await runs.ListAsync(pipelineId, ActiveRunScan, ct));
+        var recent = Value(await runs.ListAsync([pipelineId], ActiveRunScan, ct));
 
         if (recent.FirstOrDefault(run => run.Type == kind && run.Status is RunStatus.Queued or RunStatus.Running) is { } active)
             throw new Refusal($"Pipeline {pipelineId:D} already has a {Snake(kind)} run {active.Id:D} {Snake(active.Status)}.");
@@ -461,7 +461,7 @@ public static partial class PipelinesVerb
         var pipeline = Value(await registry.GetPipelineAsync(pipelineId, ct));
         var autoOffState = Value(await autoOff.ReadAsync(pipelineId, ct));
         int count = request.Runs ?? DefaultRuns;
-        IReadOnlyList<RunModel> recent = count == 0 ? [] : Value(await runs.ListAsync(pipelineId, count, ct));
+        IReadOnlyList<RunModel> recent = count == 0 ? [] : Value(await runs.ListAsync([pipelineId], count, ct));
         var limits = pipeline.Limits;
         var last24h = await ReadLast24hAsync(services, pipelineId, ct);
 

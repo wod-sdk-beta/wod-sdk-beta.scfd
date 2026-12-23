@@ -114,7 +114,7 @@ public sealed class ProcessingAdmissionTests
         var refused = await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing);
 
         refused.Should().BeOfType<Result<RunModel>.Failure>().Which.Error.Message.Should().Contain("disabled for this source");
-        (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
+        (await runs.ListAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Should().BeEmpty();
 
         (await ContentSourceRunControls.SetAsync(services, source.Id, isAiAllowed: true)).ValueOrThrow().IsAiAllowed.Should().BeTrue();
 

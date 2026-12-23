@@ -97,7 +97,7 @@ function useSession() {
       .mockResolvedValue(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] })),
     pipelines: ref([]),
     runsOf: () => [],
-    runStateOf: () => 'ready',
+    runsState: shallowRef('ready'),
     retryRuns: vi.fn(),
   } as unknown as ScfdConsole;
 }

@@ -69,7 +69,7 @@ const {
   isRefreshing,
   refresh,
 } = usePipelineStages(() => (isInstagram.value ? '' : (pipeline.value?.id ?? '')));
-const { pipelineState } = session;
+const { pipelineState, runsState } = session;
 const kind = ref<WorkType | typeof AllStages>(AllStages);
 const submitted = shallowRef<RunModel>();
 const isUpdatingPipeline = ref(false);
@@ -129,12 +129,10 @@ const selectedId = computed(() => props.runId ?? current.value?.id ?? history.va
 const selectedRun = computed(() => recent.value.find((run) => run.id === selectedId.value));
 const selectedStage = computed(() => stages.value.find((item) => item.type === stage.value));
 const orderedStages = computed(() => inStageOrder(stages.value));
-/** Whether the session's own read of this pipeline's runs answered: until it does, an empty history proves nothing. */
-const runState = computed(() => session.runStateOf(props.pipelineId));
 /** What an empty run list says: still reading, unreadable, or truly none. */
 const noRunsWords = computed(() => {
-  if (runState.value === ReadState.Loading || stageState.value === ReadState.Loading) return 'Loading runs…';
-  if (runState.value === ReadState.Unavailable) return 'No run could be loaded.';
+  if (runsState.value === ReadState.Loading || stageState.value === ReadState.Loading) return 'Loading runs…';
+  if (runsState.value === ReadState.Unavailable) return 'No run could be loaded.';
   return filter.value === AllStages ? 'No runs yet.' : 'No runs for this pipeline yet.';
 });
 
@@ -145,7 +143,7 @@ function modelOf(kind?: WorkType) {
 }
 
 async function retryRuns() {
-  await Promise.all([session.retryRuns([props.pipelineId]), refresh()]);
+  await Promise.all([session.retryRuns(), refresh()]);
 }
 
 function workLabel(kind: WorkType) {
@@ -339,7 +337,7 @@ async function togglePipeline() {
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="font-semibold">Run history</h2>
               <InertPill
-                v-if="runState === ReadState.Stale"
+                v-if="runsState === ReadState.Stale"
                 :variant="InertPillVariant.Warning"
                 v-bind="{ 'data-runs-stale': '' }"
               >
@@ -350,15 +348,15 @@ async function togglePipeline() {
               <ChoicePicker v-model="kind" :choices="historyChoices" label="Filter history by stage" />
             </div>
           </div>
-          <ReadFailure what="The runs" :state="runState" :retry="retryRuns" v-bind="{ 'data-runs-failed': '' }" />
+          <ReadFailure what="The runs" :state="runsState" :retry="retryRuns" v-bind="{ 'data-runs-failed': '' }" />
           <p
-            v-if="!history.length && (runState === ReadState.Loading || stageState === ReadState.Loading)"
+            v-if="!history.length && (runsState === ReadState.Loading || stageState === ReadState.Loading)"
             class="text-sm text-muted-foreground"
             role="status"
           >
             Loading runs…
           </p>
-          <p v-else-if="!history.length && runState !== ReadState.Unavailable" class="text-sm text-muted-foreground">
+          <p v-else-if="!history.length && runsState !== ReadState.Unavailable" class="text-sm text-muted-foreground">
             No matching runs.
           </p>
           <ul v-else-if="history.length" class="max-h-96 divide-y divide-border overflow-y-auto">

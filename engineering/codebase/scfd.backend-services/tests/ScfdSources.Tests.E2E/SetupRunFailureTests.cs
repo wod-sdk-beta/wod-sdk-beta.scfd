@@ -105,8 +105,8 @@ public sealed class SetupRunFailureTests
         Task<Result<RunModel>> IRunBroker.GetAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
-        Task<Result<IReadOnlyList<RunModel>>> IRunBroker.ListAsync(Guid pipelineId, int limit, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        Task<Result<IReadOnlyList<RunModel>>> IRunBroker.ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
         Task<Result<ContentSourceRunPage>> IRunBroker.ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query,

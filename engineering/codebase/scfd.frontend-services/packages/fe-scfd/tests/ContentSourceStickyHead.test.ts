@@ -247,7 +247,7 @@ describe('source tab filter bars', () => {
     useSession({
       pipelines: ref([]),
       runsOf: () => [],
-      runStateOf: () => 'ready',
+      runsState: shallowRef('ready'),
       sectionLabel: () => 'Concerts',
       sectionParts: () => ({ name: 'Concerts', locale: 'ru' }),
       retryRuns: vi.fn(),

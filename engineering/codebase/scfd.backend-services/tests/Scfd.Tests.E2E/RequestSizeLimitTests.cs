@@ -5,11 +5,12 @@ using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Scfd.Api;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
+using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Testing;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Boots the API on Kestrel over its own database, since the test server enforces no body limit.</summary>
+/// <summary>Boots the API on Kestrel over its own database, since the test server enforces no size limit.</summary>
 public sealed class KestrelApiFixture : IAsyncLifetime
 {
     /// <summary>Gets the API host listening on a free local port.</summary>
@@ -32,7 +33,7 @@ public sealed class KestrelApiFixture : IAsyncLifetime
     }
 }
 
-/// <summary>Checks the routes' request body limits over Kestrel: a byte over is refused, a body at it passes.</summary>
+/// <summary>Checks the request size limits over Kestrel: each route's body limit, and the longest runs query.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFixture<KestrelApiFixture>
 {
@@ -66,6 +67,20 @@ public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFix
 
         // The usual answer to this body is neither 413 nor 500: 404 for the source queries, 400 for the listing import.
         response.StatusCode.Should().Be(usual, "a body at the limit reaches the route, so the limit is not lower than declared");
+    }
+
+    [Theory]
+    [InlineData(RunListConstants.MaxNamedPipelines, HttpStatusCode.NotFound)]
+    [InlineData(RunListConstants.MaxNamedPipelines + 1, HttpStatusCode.BadRequest)]
+    public async Task Get_ShouldReadTheRunsQuery_WhenItNamesTheMostPipelines(int count, HttpStatusCode answer)
+    {
+        using var client = Client();
+        string named = string.Concat(Enumerable.Range(0, count).Select(_ => $"pipelineId={Guid.NewGuid():D}&"));
+
+        using var response = await client.GetAsync($"/api/runs?{named}limit={RunListConstants.MaxLimit}");
+
+        // The route answers for the unknown pipelines, or refuses one too many: neither is Kestrel's 414.
+        response.StatusCode.Should().Be(answer);
     }
 
     /// <summary>Creates an operator client over the socket, naming <c>localhost</c>, which the target allows.</summary>

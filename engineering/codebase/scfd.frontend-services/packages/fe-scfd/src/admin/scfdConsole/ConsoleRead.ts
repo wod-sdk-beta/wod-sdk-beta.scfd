@@ -39,7 +39,7 @@ export function isReadKnown(state: ReadState): boolean {
 }
 
 /** The state after a failed read: a value already loaded stays on screen as stale. */
-export function stateAfterFailure(previous: ReadState): ReadState {
+function stateAfterFailure(previous: ReadState): ReadState {
   return isReadKnown(previous) ? ReadState.Stale : ReadState.Unavailable;
 }
 

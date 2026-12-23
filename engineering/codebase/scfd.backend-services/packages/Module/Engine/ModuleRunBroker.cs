@@ -59,17 +59,24 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50,
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
         CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 200)
-            return Result<IReadOnlyList<RunModel>>.Fail(AppErrorFactory.Validation("Limit must be between 1 and 200."));
-        if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
-            return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+
+        Guid[] named = [.. pipelineIds.Distinct()];
+
+        if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
+            return Result<IReadOnlyList<RunModel>>.Fail(invalid);
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        var (runs, read) = await PostgresRunRepository.ListAsync(connection, named, limit, cancellationToken);
 
-        return Result<IReadOnlyList<RunModel>>.Ok(await PostgresRunRepository.ListAsync(connection, pipelineId, limit, cancellationToken));
+        foreach (var pipelineId in named)
+            if (!read.Contains(pipelineId))
+                return Result<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
+        return Result<IReadOnlyList<RunModel>>.Ok(runs);
     }
 
     /// <inheritdoc />

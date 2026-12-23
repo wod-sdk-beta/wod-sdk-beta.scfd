@@ -192,7 +192,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         listed.Schedules.Single().IsEnabled.Should().BeFalse();
         listed.Schedules.Single().Stage!.IsDisabled.Should().BeTrue();
         (await runs.GetAsync(run.Id)).ValueOrThrow().Status.Should().Be(run.Status);
-        (await runs.ListAsync(pipeline.Id)).ValueOrThrow().Select(item => item.Id).Should().Equal(run.Id);
+        (await runs.ListAsync([pipeline.Id], RunListConstants.DefaultLimit)).ValueOrThrow().Select(item => item.Id).Should().Equal(run.Id);
 
         // Catalog records, the image policy and the taxonomy.
         (await catalog.ListRecordsAsync(CancellationToken.None))["ocharo.mstar"].Should()

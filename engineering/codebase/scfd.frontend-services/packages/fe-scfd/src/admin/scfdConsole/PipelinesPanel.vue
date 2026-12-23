@@ -43,7 +43,7 @@ bindTextFilterAddress({
   filter: { state: filter, unset: PipelinesFilter.All, choices: Object.values(PipelinesFilter) },
 });
 const canRead = computed(() => session.can(ScfdScopeConstants.pipelinesRead));
-const { pipelineState } = session;
+const { pipelineState, runsState } = session;
 
 /** When a run last moved: its end, else its start, else its queueing. @internal */
 const movedAt = (run: RunModel) => run.finishedAtUtc ?? run.startedAtUtc ?? run.queuedAtUtc;
@@ -83,7 +83,6 @@ const pipelines = computed(() => {
         inFlight: !unavailable && !!active,
         stages,
         hasRuns: runs.length > 0,
-        read: session.runStateOf(pipeline.id),
         attention:
           !unavailable &&
           ([runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) ||
@@ -161,6 +160,7 @@ function clearAll() {
       </p>
     </template>
     <template v-if="canRead && pipelines.length">
+      <ReadFailure what="The runs" :state="runsState" :retry="session.retryRuns" v-bind="{ 'data-runs-failed': '' }" />
       <div class="flex min-w-0 flex-wrap items-center gap-2.5" v-bind="{ 'data-pipelines-filters': '' }">
         <div class="min-w-[min(100%,12rem)] flex-1">
           <SearchInput
@@ -234,23 +234,10 @@ function clearAll() {
               </td>
               <td class="px-4 py-3 sm:px-5">
                 <div class="grid min-w-0 gap-1.5">
-                  <div
-                    v-if="row.unavailable || row.state || row.read === ReadState.Stale"
-                    class="flex flex-wrap gap-1.5"
-                  >
+                  <div v-if="row.unavailable || row.state" class="flex flex-wrap gap-1.5">
                     <ContentSourceStatePill v-if="row.unavailable" :source="row.unavailable" />
                     <InertPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.status }">
                       {{ row.state }}
-                    </InertPill>
-                    <InertPill
-                      v-if="row.read === ReadState.Stale"
-                      :variant="InertPillVariant.Warning"
-                      v-bind="{
-                        title: 'The latest read of these runs failed; the last ones read stay.',
-                        'data-runs-stale': '',
-                      }"
-                    >
-                      stale
                     </InertPill>
                   </div>
                   <div v-if="row.active">
@@ -296,20 +283,14 @@ function clearAll() {
                       </ConsoleLink>
                     </p>
                   </div>
-                  <div v-if="row.read === ReadState.Loading" class="py-0.5" v-bind="{ 'data-runs-loading': '' }">
+                  <div v-if="runsState === ReadState.Loading" class="py-0.5" v-bind="{ 'data-runs-loading': '' }">
                     <span
                       class="block h-4 w-32 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none"
                       aria-hidden="true"
                     ></span>
                     <span class="sr-only">Loading runs…</span>
                   </div>
-                  <ReadFailure
-                    v-else-if="row.read === ReadState.Unavailable"
-                    :what="`The runs of ${row.label}`"
-                    :state="row.read"
-                    :retry="() => session.retryRuns([row.pipeline.id])"
-                    v-bind="{ 'data-runs-unavailable': '' }"
-                  />
+                  <span v-else-if="runsState === ReadState.Unavailable" class="text-muted-foreground">—</span>
                   <span v-else-if="!row.hasRuns" class="text-muted-foreground">No runs yet</span>
                   <span v-else-if="!row.active && !row.autoOff && !row.state" class="text-muted-foreground">
                     Nothing in flight

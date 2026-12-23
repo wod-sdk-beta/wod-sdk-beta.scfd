@@ -28,12 +28,15 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<RunModel>>> HandleAsync(ListRunsQuery message, CancellationToken ct)
     {
-        var (pipelineId, limit, resolvedCaller) = message;
+        var (pipelineIds, limit, resolvedCaller) = message;
 
-        if (!await IsAllowedAsync(pipelineId, ct, resolvedCaller))
-            return AppResult<IReadOnlyList<RunModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+        if (resolvedCaller is null)
+            return AppResult<IReadOnlyList<RunModel>>.Fail(pipelineIds.Count > 0
+                ? RegistrationErrors.PipelineNotFound(pipelineIds[0])
+                : AppErrorFactory.Unauthorized());
 
-        return (await runs.ListAsync(pipelineId, limit, ct)).ToAppResult();
+        // The broker names an unknown pipeline itself, in the same statement that reads the runs.
+        return (await runs.ListAsync(pipelineIds, limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

@@ -13,6 +13,21 @@ internal static class PostgresRunRepository
     /// <summary>Holds the same page of the runs that finished in <c>[@from, @to)</c>; either end may be null.</summary>
     internal static readonly string ContentSourceRunRangePageSql = ContentSourceRunPage(ranged: true);
 
+    /// <summary>Holds each pipeline's newest <c>@limit</c> runs; an empty <c>@pipelines</c> names every pipeline.</summary>
+    /// <remarks>Each row ends with its pipeline's id; a pipeline without runs answers one row whose run is null.</remarks>
+    internal static readonly string PipelineRunsSql = $"""
+        SELECT r.*, p.id
+        FROM scfd.pipelines p
+        LEFT JOIN LATERAL (
+            SELECT {RunSqlConstants.Columns}
+            FROM scfd.runs
+            WHERE pipeline_id = p.id
+            ORDER BY queued_at DESC, id DESC
+            LIMIT @limit) r ON true
+        WHERE cardinality(@pipelines) = 0 OR p.id = ANY(@pipelines)
+        ORDER BY r.queued_at DESC, r.id DESC
+        """;
+
     /// <summary>Holds the <c>finished_at</c> range of the query's From and To; an active run drops out.</summary>
     private const string RunRangeSql =
         "finished_at >= coalesce(@from::timestamptz, '-infinity'::timestamptz) AND finished_at < coalesce(@to::timestamptz, 'infinity'::timestamptz)";
@@ -66,24 +81,22 @@ internal static class PostgresRunRepository
         return await reader.ReadAsync(ct) ? RunMapper.ToModel(reader) : null;
     }
 
-    /// <summary>Reads a pipeline's newest runs, newest first.</summary>
-    internal static async Task<List<RunModel>> ListAsync(NpgsqlConnection connection, Guid pipelineId, int limit, CancellationToken ct)
+    /// <summary>Reads each pipeline's newest runs, newest first over all, and the ids of the pipelines read.</summary>
+    internal static async Task<(List<RunModel> Runs, HashSet<Guid> PipelineIds)> ListAsync(NpgsqlConnection connection, Guid[] pipelineIds,
+        int limit, CancellationToken ct)
     {
-        await using NpgsqlCommand command = connection.Command(null,
-            $"""
-            SELECT {RunSqlConstants.Columns}
-            FROM scfd.runs
-            WHERE pipeline_id=@id
-            ORDER BY queued_at DESC,id DESC
-            LIMIT @limit
-            """,
-            ("id", pipelineId), ("limit", limit));
+        await using NpgsqlCommand command = connection.Command(null, PipelineRunsSql, ("pipelines", pipelineIds), ("limit", limit));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         var runs = new List<RunModel>();
+        var read = new HashSet<Guid>();
         while (await reader.ReadAsync(ct))
-            runs.Add(RunMapper.ToModel(reader));
+        {
+            read.Add(reader.GetGuid(reader.FieldCount - 1));
+            if (!await reader.IsDBNullAsync(0, ct))
+                runs.Add(RunMapper.ToModel(reader));
+        }
 
-        return runs;
+        return (runs, read);
     }
 
     /// <summary>Reads the source's runs counted per pipeline over the whole history.</summary>

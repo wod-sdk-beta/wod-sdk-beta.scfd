@@ -30,6 +30,7 @@ type Route = (init: RequestInit | undefined, n: number) => Response | Promise<Re
 
 interface Call {
   readonly key: string;
+  readonly query: string;
   readonly body?: Record<string, unknown>;
 }
 
@@ -138,14 +139,18 @@ function serve(routes: Record<string, Route>) {
   };
   const count = (key: string) => calls.filter((call) => call.key === key).length;
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const { pathname } = new URL(String(input), 'https://scfd.example.test');
+    const { pathname, search } = new URL(String(input), 'https://scfd.example.test');
     const key = `${init?.method ?? 'GET'} ${pathname}`;
-    calls.push({ key, ...(typeof init?.body === 'string' ? { body: JSON.parse(init.body) } : {}) });
+    calls.push({ key, query: search, ...(typeof init?.body === 'string' ? { body: JSON.parse(init.body) } : {}) });
     return all[key]?.(init, count(key)) ?? failed(404);
   };
   const schedulesSent = () =>
     calls.filter((call) => call.key.startsWith('PUT ')).map((call) => call.body!.schedules as ScheduleModel[]);
-  return { client: createScfdClient({ fetch }), count, schedulesSent };
+  /** The query string of each call of one route, in order. */
+  const queries = (key: string) => calls.filter((call) => call.key === key).map((call) => call.query);
+  /** Every request's key, in the order they were sent. */
+  const sent = () => calls.map((call) => call.key);
+  return { client: createScfdClient({ fetch }), count, queries, sent, schedulesSent };
 }
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -513,13 +518,113 @@ describe('a runs retry', () => {
       },
     });
     const { session } = await open(api);
-    const retried = session.retryRuns(['p1']);
+    const retried = session.retryRuns();
     await settle();
     expect(await session.startRun('p1')).toBe(true);
     release();
     await retried;
     await settle();
     expect(session.runsOf('p1').map((run) => run.id)).toEqual(['r1']);
+  });
+});
+
+describe('the runs of the pool', () => {
+  const ids = (session: ScfdConsole, pipelineId: string) => session.runsOf(pipelineId).map((run) => run.id);
+
+  it('are read in one request per refresh, however many pipelines there are', async () => {
+    const pipelines = Array.from({ length: 20 }, (_, index) => pipelineOf(`p${index + 1}`));
+    const api = serve({
+      'GET /api/pipelines': () => ok(pipelines),
+      [`GET /api/content-sources/${Source}/capabilities`]: () =>
+        ok({
+          contentSourceId: Source,
+          workTypes: [],
+          configuration: { displayName: 'A.uz', readinessType: 'ready', scopeSchema: {} },
+        }),
+    });
+    const { session } = await open(api);
+    const before = api.sent().length;
+    await session.refresh();
+    expect(api.sent().slice(before).sort()).toEqual([
+      'GET /api/content-publishers',
+      'GET /api/content-sources',
+      'GET /api/content-sources/overview',
+      'GET /api/pipelines',
+      'GET /api/runs',
+      'GET /api/subscriptions',
+      'GET /api/tenants',
+    ]);
+    expect(api.queries('GET /api/runs')).toEqual(['', '']);
+  });
+
+  it('group by pipeline, and a pipeline the answer holds none of has no runs', async () => {
+    let release!: () => void;
+    const answer = ok([
+      runOf('new', { pipelineId: 'p1', queuedAtUtc: '2026-12-22T02:00:00Z' }),
+      runOf('other', { pipelineId: 'p3', queuedAtUtc: '2026-12-22T01:00:00Z' }),
+      runOf('old', { pipelineId: 'p1' }),
+    ]);
+    const api = serve({
+      'GET /api/pipelines': () => ok(['p1', 'p2', 'p3'].map((id) => pipelineOf(id))),
+      'GET /api/runs': () => new Promise<Response>((resolve) => (release = () => resolve(answer))),
+    });
+    const { session } = await open(api);
+    expect(session.runsState.value).toBe('loading');
+    release();
+    await settle();
+    expect(session.runsState.value).toBe('ready');
+    expect([ids(session, 'p1'), ids(session, 'p2'), ids(session, 'p3')]).toEqual([['new', 'old'], [], ['other']]);
+    expect(session.runs.value.map((run) => run.id)).toEqual(['new', 'other', 'old']);
+  });
+
+  it('do not wait for the pipelines list', async () => {
+    const api = serve({ 'GET /api/pipelines': (init) => hang(init), 'GET /api/runs': () => ok([runOf('r1')]) });
+    const { session } = await open(api);
+    expect(api.count('GET /api/runs')).toBe(1);
+    expect(ids(session, 'p1')).toEqual(['r1']);
+  });
+
+  it('keep every pipeline’s last good rows after a failed read', async () => {
+    let answer = () => failed();
+    const api = serve({
+      'GET /api/pipelines': () => ok([pipelineOf('p1'), pipelineOf('p2')]),
+      'GET /api/runs': () => answer(),
+    });
+    const { session } = await open(api);
+    expect(session.runsState.value).toBe('unavailable');
+    answer = () => ok([runOf('r1'), runOf('r2', { pipelineId: 'p2' })]);
+    await session.refresh();
+    answer = () => failed();
+    await session.refresh();
+    expect(session.runsState.value).toBe('stale');
+    expect([ids(session, 'p1'), ids(session, 'p2')]).toEqual([['r1'], ['r2']]);
+  });
+
+  it('are all read again on a retry, a failed one keeping the last good rows', async () => {
+    let answer = () => ok([runOf('r1'), runOf('r2', { pipelineId: 'p2' })]);
+    const api = serve({
+      'GET /api/pipelines': () => ok([pipelineOf('p1'), pipelineOf('p2')]),
+      'GET /api/runs': () => answer(),
+    });
+    const { session } = await open(api);
+    answer = () => failed();
+    await session.refresh();
+
+    answer = () => ok([runOf('r3'), runOf('r4', { pipelineId: 'p2' })]);
+    await session.retryRuns();
+    expect(api.queries('GET /api/runs').at(-1)).toBe('');
+    expect(session.runsState.value).toBe('ready');
+    expect([ids(session, 'p1'), ids(session, 'p2')]).toEqual([['r3'], ['r4']]);
+
+    answer = () => failed();
+    await session.retryRuns();
+    expect(session.runsState.value).toBe('stale');
+    expect([ids(session, 'p1'), ids(session, 'p2')]).toEqual([['r3'], ['r4']]);
+
+    answer = () => ok([]);
+    await session.refresh();
+    expect(session.runsState.value).toBe('ready');
+    expect(session.runs.value).toEqual([]);
   });
 });
 

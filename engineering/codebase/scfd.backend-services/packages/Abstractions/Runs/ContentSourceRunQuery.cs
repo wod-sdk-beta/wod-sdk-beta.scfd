@@ -113,4 +113,15 @@ public static class RunErrors
 
         return query.From is { } from && query.To is { } to && from >= to;
     }
+
+    /// <summary>Builds the <c>Validation</c> error of a list outside <see cref="RunListConstants"/>' bounds.</summary>
+    /// <param name="pipelineCount">How many distinct pipelines the call names; zero reads every pipeline.</param>
+    /// <param name="limit">How many runs of each pipeline the call asks for.</param>
+    /// <returns>The error, or null when the call is within the bounds.</returns>
+    public static AppError? ListInvalid(int pipelineCount, int limit) =>
+        limit is < 1 or > RunListConstants.MaxLimit
+            ? AppErrorFactory.Validation($"Limit must be between 1 and {RunListConstants.MaxLimit}.")
+            : pipelineCount > RunListConstants.MaxNamedPipelines
+                ? AppErrorFactory.Validation($"Name at most {RunListConstants.MaxNamedPipelines} pipelines, or none to read them all.")
+                : null;
 }

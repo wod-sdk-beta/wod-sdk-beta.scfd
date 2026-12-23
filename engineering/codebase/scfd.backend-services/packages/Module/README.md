@@ -38,7 +38,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
 
 - `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines.
 - `IRunBroker` — queue, inspect, cancel and pause work, pace a host; `ScfdEngine` exposes one scheduler/claim tick
-  for hosts.
+  for hosts. `ListAsync` reads the newest runs of several pipelines, or of all, in one statement.
 - `IPostBroker` — immutable captures, deduplication, field provenance, deletion checks and reviewed merges.
 - `IDeliveryBroker` — pipeline subscriptions and resumable pull events with immutable revision payloads.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.

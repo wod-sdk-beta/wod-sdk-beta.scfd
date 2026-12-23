@@ -288,7 +288,7 @@ public abstract class RunBrokerConformance
         joined.TriggerType.Should().Be(RunTriggerType.Manual, "a started run was asked for by hand");
         joined.Requests.Should().Be(0);
         Value(await Runs.GetAsync(first.Id)).Id.Should().Be(first.Id);
-        Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle().Which.Id.Should().Be(first.Id);
+        Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Which.Id.Should().Be(first.Id);
     }
 
     /// <summary>A cancellation can be repeated without discarding the run history.</summary>
@@ -304,7 +304,7 @@ public abstract class RunBrokerConformance
         first.CompletionReasonType.Should().Be(RunReasonType.Cancelled);
         first.FinishedAtUtc.Should().NotBeNull();
         second.FinishedAtUtc.Should().Be(first.FinishedAtUtc);
-        Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Cancelled);
+        Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Cancelled);
     }
 
     /// <summary>A paused pipeline refuses a new execution until the operator resumes it.</summary>
@@ -331,7 +331,7 @@ public abstract class RunBrokerConformance
         SetLoaded(context.ContentSource, false);
 
         Error(await Runs.StartAsync(context.Pipeline)).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Runs.ListAsync(context.Pipeline)).Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
+        Value(await ListAsync(context.Pipeline)).Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
         SetLoaded(context.ContentSource, true);
         Value(await Runs.StartAsync(context.Pipeline)).Id.Should().Be(queued.Id);
     }
@@ -346,14 +346,14 @@ public abstract class RunBrokerConformance
         Value(await Runs.StartAsync(first.Pipeline, WorkType.PostPreviewCapture));
         var foreign = Value(await Runs.StartAsync(second.Pipeline));
 
-        Value(await Runs.ListAsync(first.Pipeline)).Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);
+        Value(await ListAsync(first.Pipeline)).Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);
 
-        var newest = Value(await Runs.ListAsync(first.Pipeline, limit: 1)).Should().ContainSingle().Subject;
+        var newest = Value(await ListAsync(first.Pipeline, 1)).Should().ContainSingle().Subject;
 
         newest.PipelineId.Should().Be(first.Pipeline);
         newest.Id.Should().NotBe(foreign.Id);
-        Error(await Runs.ListAsync(first.Pipeline, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Runs.ListAsync(first.Pipeline, limit: 201)).Type.Should().Be(AppErrorType.Validation);
+        Error(await ListAsync(first.Pipeline, 0)).Type.Should().Be(AppErrorType.Validation);
+        Error(await ListAsync(first.Pipeline, RunListConstants.MaxLimit + 1)).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>Host health counts each host's queue, and a cancelled run leaves it.</summary>
@@ -383,11 +383,65 @@ public abstract class RunBrokerConformance
         Error(await Runs.CancelAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>An unknown pipeline is a missing resource rather than an empty run list.</summary>
+    /// <summary>An unknown pipeline is a missing resource rather than an empty run list, alone or among others.</summary>
     [Fact]
     public async Task List_ShouldReportAMissingPipeline()
     {
-        Error(await Runs.ListAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+        var context = await ContextAsync();
+        var unknown = Guid.NewGuid();
+
+        Error(await ListAsync(unknown)).Type.Should().Be(AppErrorType.NotFound);
+        Error(await ListAsync(Guid.Empty)).Type.Should().Be(AppErrorType.NotFound);
+        var among = Error(await Runs.ListAsync([context.Pipeline, unknown], RunListConstants.DefaultLimit));
+
+        among.Type.Should().Be(AppErrorType.NotFound, "one unknown pipeline among several is missing as it is alone");
+    }
+
+    /// <summary>Each named pipeline keeps its own newest runs, so a busy one never crowds out a quiet one.</summary>
+    [Fact]
+    public async Task List_ShouldServeEachNamedPipelinesNewestRuns_NewestFirstOverAll()
+    {
+        var history = await HistoryAsync();
+        Guid busy = history.Context.Pipelines[0], tied = history.Context.Pipelines[1];
+        Guid quiet = history.Context.Pipelines[2], idle = history.Context.Pipelines[3];
+
+        var read = Value(await Runs.ListAsync([quiet, busy, idle, tied], 2));
+
+        read.Select(run => run.Id).Should().Equal(history.Newest(2, busy, tied, quiet),
+            "two of each pipeline, newest queued first over all, then the run id, both descending");
+        read.Should().ContainSingle(run => run.PipelineId == quiet, "a quiet pipeline keeps its old run beside a busy one");
+        Value(await Runs.ListAsync([busy, quiet], 3)).Select(run => run.Id).Should().Equal(history.Newest(3, busy, quiet));
+        Value(await Runs.ListAsync([busy, busy], 2)).Select(run => run.Id).Should().Equal(history.Newest(2, busy));
+        Value(await Runs.ListAsync([idle], 2)).Should().BeEmpty("a pipeline without runs is empty, not missing");
+    }
+
+    /// <summary>Naming no pipeline reads every pipeline, each to the same limit.</summary>
+    [Fact]
+    public async Task List_ShouldServeEveryPipelinesNewestRuns_WhenNoneIsNamed()
+    {
+        var history = await HistoryAsync();
+        var others = history.Context.Pipelines.Append(history.Other).ToArray();
+
+        var read = Value(await Runs.ListAsync([], 2));
+
+        read.Where(run => others.Contains(run.PipelineId)).Select(run => run.Id).Should().Equal(history.Newest(2, others));
+        read.GroupBy(run => run.PipelineId).Should().OnlyContain(pipeline => pipeline.Count() <= 2);
+        read.Zip(read.Skip(1)).Should().OnlyContain(pair => pair.First.QueuedAtUtc > pair.Second.QueuedAtUtc
+            || pair.First.QueuedAtUtc == pair.Second.QueuedAtUtc && pair.First.Id.CompareTo(pair.Second.Id) > 0);
+    }
+
+    /// <summary>A read names at most 100 pipelines, each counted once, and takes a limit of 1–200.</summary>
+    [Fact]
+    public async Task List_ShouldRefuseMorePipelinesOrRunsThanItsBounds()
+    {
+        var context = await ContextAsync();
+        static Guid[] Unknown(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+
+        Error(await Runs.ListAsync(Unknown(RunListConstants.MaxNamedPipelines + 1), 1)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Runs.ListAsync(Unknown(RunListConstants.MaxNamedPipelines), 1)).Type.Should().Be(AppErrorType.NotFound, "100 are read");
+        Value(await Runs.ListAsync([.. Enumerable.Repeat(context.Pipeline, RunListConstants.MaxNamedPipelines + 1)], 1)).Should().BeEmpty();
+        Error(await Runs.ListAsync([], 0)).Type.Should().Be(AppErrorType.Validation);
+        Error(await Runs.ListAsync([], RunListConstants.MaxLimit + 1)).Type.Should().Be(AppErrorType.Validation);
     }
 
     /// <summary>A pause cannot target a pipeline absent from the registry.</summary>
@@ -404,7 +458,7 @@ public abstract class RunBrokerConformance
         var context = await ContextAsync();
 
         Error(await Runs.StartAsync(context.Pipeline, (WorkType)999)).Type.Should().Be(AppErrorType.Validation);
-        Value(await Runs.ListAsync(context.Pipeline)).Should().BeEmpty();
+        Value(await ListAsync(context.Pipeline)).Should().BeEmpty();
     }
 
     /// <summary>The reading pace is set on the source's host within its range and reads back as its health.</summary>
@@ -422,6 +476,27 @@ public abstract class RunBrokerConformance
         Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MinDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(Guid.NewGuid(), 5000)).Type.Should().Be(AppErrorType.NotFound);
+    }
+
+    private Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipeline, int limit = RunListConstants.DefaultLimit) =>
+        Runs.ListAsync([pipeline], limit);
+
+    /// <summary>Seeds a busy, a tied, a quiet and an idle pipeline of one source, and one of another source.</summary>
+    private async Task<History> HistoryAsync()
+    {
+        var context = await ContentSourceContextAsync(4);
+        var other = await ContextAsync();
+        Guid busy = context.Pipelines[0], tied = context.Pipelines[1], quiet = context.Pipelines[2];
+        RunModel Run(Guid pipeline, int minute) =>
+            Seed(context, pipeline, SeedStart.AddMinutes(minute), RunStatus.Completed, RunReasonType.Exhausted);
+        RunModel[] runs =
+        [
+            .. Enumerable.Range(10, 5).Select(minute => Run(busy, minute)),
+            Run(tied, 14), Run(tied, 5), Run(quiet, 0), Run(other.Pipeline, 12),
+        ];
+        await SeedRunsAsync(runs);
+
+        return new History(context, other.Pipeline, runs);
     }
 
     private async Task<Context> ContextAsync()
@@ -473,4 +548,15 @@ public abstract class RunBrokerConformance
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
     private sealed record Context(Guid Pipeline, string Host, Guid ContentSource);
     private sealed record ContentSourceContext(Guid ContentSource, IReadOnlyList<Guid> Pipelines);
+
+    private sealed record History(ContentSourceContext Context, Guid Other, IReadOnlyList<RunModel> Runs)
+    {
+        /// <summary>The ids of each pipeline's newest runs up to the limit, newest first over all.</summary>
+        public Guid[] Newest(int limit, params Guid[] pipelines) =>
+        [
+            .. Runs.Where(run => pipelines.Contains(run.PipelineId)).GroupBy(run => run.PipelineId)
+                .SelectMany(group => group.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit))
+                .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id),
+        ];
+    }
 }

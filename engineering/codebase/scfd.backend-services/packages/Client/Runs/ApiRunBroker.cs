@@ -23,8 +23,20 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{Runs}/{runId}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{Runs}?pipelineId={pipelineId}&limit={limit}", null, cancellationToken);
+    public Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+
+        Guid[] named = [.. pipelineIds.Distinct()];
+
+        // Refused before sending: far over the bound, the query outgrows the request line before the service can answer.
+        if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
+            return Task.FromResult(Result<IReadOnlyList<RunModel>>.Fail(invalid));
+
+        string query = string.Concat(named.Select(id => $"pipelineId={id:D}&"));
+
+        return ScfdDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{Runs}?{query}limit={limit}", null, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default)

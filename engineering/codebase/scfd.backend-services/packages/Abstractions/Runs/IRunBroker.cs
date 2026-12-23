@@ -12,8 +12,12 @@ public interface IRunBroker
     Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default);
     /// <summary>Reads a run.</summary>
     Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default);
-    /// <summary>Lists the most recent executions of a pipeline.</summary>
-    Task<Result<IReadOnlyList<RunModel>>> ListAsync(Guid pipelineId, int limit = 50, CancellationToken cancellationToken = default);
+    /// <summary>Lists the newest runs of each named pipeline, or of every pipeline when none is named.</summary>
+    /// <param name="pipelineIds">At most <see cref="RunListConstants.MaxNamedPipelines"/>; empty reads all.</param>
+    /// <param name="limit">How many runs of each pipeline, 1 to <see cref="RunListConstants.MaxLimit"/>.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Newest queued first; <c>NotFound</c> for an unknown pipeline, <c>Validation</c> outside the bounds.</returns>
+    Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit, CancellationToken cancellationToken = default);
     /// <summary>Reads one keyset page of a source's runs, newest queued first, with the source's run counts.</summary>
     /// <param name="contentSourceId">The source whose pipelines' runs to read.</param>
     /// <param name="query">The pipeline and attention filters, the page token and the page size.</param>

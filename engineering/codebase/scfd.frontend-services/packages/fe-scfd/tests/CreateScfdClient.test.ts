@@ -6,13 +6,24 @@ describe('SCFD console client', () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
     const api = createScfdClient({ fetch });
     await api.listTenants();
-    await api.listRuns('pipeline');
+    await api.listRuns(['pipeline']);
     await api.listPosts();
     await api.listSubscriptions();
     await api.getContentSourceCapabilities('source');
     for (const [url] of fetch.mock.calls)
       expect(new URL(String(url), 'https://console.example/pipelines/one').pathname).toMatch(/^\/api\//);
   });
+  it('names each pipeline of a runs read by its own parameter, and none for the runs of all', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
+    const api = createScfdClient({ fetch });
+    await api.listRuns(['first', 'second']);
+    await api.listRuns([]);
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/runs?pipelineId=first&pipelineId=second',
+      '/api/runs',
+    ]);
+  });
+
   it('reads and writes the Sources area on the contract routes, from the origin root', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
       const path = new URL(String(input), 'https://console.example/sources/one/posts').pathname;
@@ -92,7 +103,7 @@ describe('SCFD console client', () => {
     });
 
     it('passes a run with its id, status and queued time and fails one without them', async () => {
-      expect((await answering([run]).listRuns('pl')).ok).toBe(true);
+      expect((await answering([run]).listRuns(['pl'])).ok).toBe(true);
       expect((await answering(run).startRun('pl')).ok).toBe(true);
       for (const bad of [
         { ...run, id: 7 },
@@ -100,7 +111,7 @@ describe('SCFD console client', () => {
         { ...run, queuedAtUtc: null },
       ]) {
         const api = answering(bad);
-        expect(isProtocol(await answering([bad]).listRuns('pl'))).toBe(true);
+        expect(isProtocol(await answering([bad]).listRuns(['pl']))).toBe(true);
         expect(isProtocol(await api.startRun('pl'))).toBe(true);
         expect(isProtocol(await api.cancelRun('r'))).toBe(true);
         expect(isProtocol(await api.pipelineStages!.run('r'))).toBe(true);

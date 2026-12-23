@@ -55,7 +55,7 @@ const runOf = (pipelineId: string, fields: Partial<RunModel>): RunModel =>
 function show(
   pipelines: readonly PipelineModel[],
   runs: readonly RunModel[] = [],
-  reads: Readonly<Record<string, ReadState>> = {},
+  runsState: ReadState = 'ready',
   overview?: ContentSourceOverviewModel,
 ) {
   const retryRuns = vi.fn(() => Promise.resolve());
@@ -67,7 +67,7 @@ function show(
     sourceName: () => 'Afisha.uz',
     overviewOf: () => overview,
     pipelineLabel: (pipeline: PipelineModel) => pipeline.name ?? pipeline.id,
-    runStateOf: (id: string) => reads[id] ?? 'ready',
+    runsState: shallowRef(runsState),
     retryRuns,
   } as unknown as ScfdConsole;
   const wrapper = mount(PipelinesPanel, { global: { stubs: { ConsoleLink: LinkStub } } });
@@ -165,7 +165,7 @@ describe('stage chips', () => {
         runOf('busy', { type: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
         runOf('idle', { status: 'completed' }),
       ],
-      {},
+      'ready',
       loaded as unknown as ContentSourceOverviewModel,
     );
     expect(wrapper.findAll('thead th').map((header) => header.text())).toEqual([
@@ -220,27 +220,31 @@ describe('auto-off and state', () => {
 
 describe('run history reads', () => {
   it('says "No runs yet" only after a successful empty read', () => {
-    const { wrapper } = show([pipelineOf('ready'), pipelineOf('loading')], [], { loading: 'loading' });
-    expect(rowOf(wrapper, 'ready').text()).toContain('No runs yet');
-    expect(rowOf(wrapper, 'loading').text()).not.toContain('No runs yet');
-    expect(rowOf(wrapper, 'loading').find('[data-runs-loading]').exists()).toBe(true);
+    const ready = rowOf(show([pipelineOf('p1')]).wrapper, 'p1');
+    const loading = rowOf(show([pipelineOf('p1')], [], 'loading').wrapper, 'p1');
+    expect(ready.text()).toContain('No runs yet');
+    expect(loading.text()).not.toContain('No runs yet');
+    expect(loading.find('[data-runs-loading]').exists()).toBe(true);
   });
 
-  it('offers a retry of that section when its history could not be read', async () => {
-    const { wrapper, retryRuns } = show([pipelineOf('p1', { name: 'Fashion' })], [], { p1: 'unavailable' });
-    const row = rowOf(wrapper, 'p1');
-    expect(row.text()).toContain('The runs of Fashion could not be loaded.');
-    expect(row.text()).not.toContain('No runs yet');
-    await row.get('button[aria-label="Retry: The runs of Fashion"]').trigger('click');
+  it('says once, above the list, that the runs could not be read, with one Retry', async () => {
+    const { wrapper, retryRuns } = show([pipelineOf('p1'), pipelineOf('p2')], [], 'unavailable');
+    expect(wrapper.findAll('[data-runs-failed]')).toHaveLength(1);
+    expect(wrapper.get('[data-runs-failed]').text()).toContain('The runs could not be loaded.');
+    expect(rowOf(wrapper, 'p1').text()).not.toContain('could not be loaded');
+    expect(rowOf(wrapper, 'p1').text()).not.toContain('No runs yet');
+    const retries = wrapper.findAll('button[aria-label="Retry: The runs"]');
+    expect(retries).toHaveLength(1);
+    await retries[0]!.trigger('click');
     await flushPromises();
-    expect(retryRuns).toHaveBeenCalledWith(['p1']);
+    expect(retryRuns).toHaveBeenCalledTimes(1);
   });
 
-  it('marks a history whose latest read failed as stale and keeps its runs', () => {
-    const { wrapper } = show([pipelineOf('p1')], [runOf('p1', { status: 'completed' })], { p1: 'stale' });
-    const row = rowOf(wrapper, 'p1');
-    expect(row.get('[data-runs-stale]').text()).toBe('stale');
-    expect(row.get('[data-stage-chip="postPreviewCapture"] [data-variant]').attributes('data-variant')).toBe('success');
+  it('says the history is stale after its latest read failed and keeps its runs', () => {
+    const { wrapper } = show([pipelineOf('p1')], [runOf('p1', { status: 'completed' })], 'stale');
+    expect(wrapper.get('[data-runs-failed]').text()).toContain('could not be refreshed. This is the last good read.');
+    const chip = rowOf(wrapper, 'p1').get('[data-stage-chip="postPreviewCapture"] [data-variant]');
+    expect(chip.attributes('data-variant')).toBe('success');
   });
 });
 
@@ -279,7 +283,7 @@ describe('a source this host has not loaded', () => {
     const { wrapper } = show(
       [pipelineOf('p1', { name: 'Fairs', status: 'paused' }), pipelineOf('p2', { schedules: [stored] as never })],
       [runOf('p1', { status: 'queued' }), runOf('p1', { status: 'failed' })],
-      {},
+      'ready',
       overview,
     );
     for (const id of ['p1', 'p2']) expect(rowOf(wrapper, id).text()).toContain('not available');

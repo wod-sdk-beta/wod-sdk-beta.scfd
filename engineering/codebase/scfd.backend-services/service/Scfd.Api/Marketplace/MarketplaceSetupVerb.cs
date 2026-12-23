@@ -164,7 +164,7 @@ public static class MarketplaceSetupVerb
                 continue;
             }
 
-            IReadOnlyList<RunModel> recent = await runs.ListAsync(pipeline.Id, 20, ct) is Result<IReadOnlyList<RunModel>>.Success { Value: var list }
+            IReadOnlyList<RunModel> recent = await runs.ListAsync([pipeline.Id], 20, ct) is Result<IReadOnlyList<RunModel>>.Success { Value: var list }
                 ? list : [];
             var parts = pipeline.Schedules.OrderBy(schedule => schedule.Type).Select(schedule =>
             {

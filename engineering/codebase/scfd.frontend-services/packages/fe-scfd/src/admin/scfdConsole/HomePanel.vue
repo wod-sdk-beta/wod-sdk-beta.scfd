@@ -54,9 +54,7 @@ interface AttentionReason {
 const SubscribersPlace: ConsolePlace = { kind: PlaceKind.Subscribers };
 
 /** The runs of every section, which need the sections themselves first. */
-const runsState = computed(() =>
-  combinedState([pipelineState.value, ...pipelines.value.map((pipeline) => session.runStateOf(pipeline.id))]),
-);
+const collectionsState = computed(() => combinedState([pipelineState.value, session.runsState.value]));
 
 /** The sources this host cannot run, by id. */
 const unavailable = computed(
@@ -150,16 +148,20 @@ const subscribersLink = computed(() => {
     <section aria-label="Health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         label="Collections running"
-        :value="isReadKnown(runsState) ? activeRuns : Unknown"
-        :helper="isReadKnown(runsState) ? `Across ${plural(pipelines.length, 'section')}` : pendingWords(runsState)"
+        :value="isReadKnown(collectionsState) ? activeRuns : Unknown"
+        :helper="
+          isReadKnown(collectionsState)
+            ? `Across ${plural(pipelines.length, 'section')}`
+            : pendingWords(collectionsState)
+        "
       />
       <StatCard
         label="Failed collections"
-        :value="isReadKnown(runsState) ? failedRuns : Unknown"
+        :value="isReadKnown(collectionsState) ? failedRuns : Unknown"
         :helper="
-          isReadKnown(runsState)
+          isReadKnown(collectionsState)
             ? 'Failed, interrupted or stopped early, recently; not page or item limits'
-            : pendingWords(runsState)
+            : pendingWords(collectionsState)
         "
       />
       <StatCard
@@ -192,15 +194,11 @@ const subscribersLink = computed(() => {
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <Card :padding="Padding.Xl">
         <h2 class="mb-4 text-lg font-semibold">Latest collections</h2>
-        <p v-if="runsState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+        <p v-if="collectionsState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
           Loading collections…
         </p>
         <template v-else>
-          <ReadFailure
-            :what="latestRuns.length ? 'Some sections’ collections' : 'The collections'"
-            :state="runsState"
-            :retry="session.refresh"
-          />
+          <ReadFailure what="The collections" :state="collectionsState" :retry="session.refresh" />
           <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest collections">
             <li
               v-for="run in latestRuns"
@@ -226,7 +224,7 @@ const subscribersLink = computed(() => {
               </span>
             </li>
           </ul>
-          <p v-else-if="isReadKnown(runsState)" class="text-sm text-muted-foreground">No collections yet.</p>
+          <p v-else-if="isReadKnown(collectionsState)" class="text-sm text-muted-foreground">No collections yet.</p>
         </template>
       </Card>
       <Card :padding="Padding.Xl" class="self-start">

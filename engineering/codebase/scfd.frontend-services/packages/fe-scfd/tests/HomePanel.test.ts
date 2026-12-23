@@ -104,7 +104,7 @@ async function mountHome(setup: Setup = {}) {
     pending: ref(false),
     createPool: vi.fn(),
     refresh: vi.fn(async () => undefined),
-    runStateOf: () => setup.runState ?? 'ready',
+    runsState: ref<ReadState>(setup.runState ?? 'ready'),
     pipelineOf: (id: string) => (id === 'fashion' ? pipeline : undefined),
     sourceName: () => 'Afisha.uz',
     sectionLabel: () => 'Fashion',
@@ -149,7 +149,7 @@ describe('Home while its reads are on their way', () => {
     expect(wrapper.text()).not.toContain('No collections yet');
   });
 
-  it('waits for every section’s runs once the sources arrived', async () => {
+  it('waits for the runs once the sources arrived', async () => {
     const { wrapper } = await mountHome({ runState: 'loading' });
     expect(valueOf(wrapper, 'Failed collections')).toBe('—');
     expect(valueOf(wrapper, 'Sources needing attention')).toBe('0');

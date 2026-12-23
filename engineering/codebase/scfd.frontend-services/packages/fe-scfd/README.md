@@ -64,6 +64,7 @@ theme.
 - Post sorts are each newest first: `posted` is the publisher's date, falling back to first collected; `collected` is first collected; `deleted` is the time a post went gone, live posts after the gone ones.
 - A posts query ORs the values of one filter key and ANDs the keys; an empty list or a missing key filters nothing; a key the server does not know is ignored and echoed back in the page's `ignored`.
 - A facet counts the search and every selection except its own; zero-count options stay, in a fixed order, and a selected option is always present.
+- `listRuns(pipelineIds)` reads the newest 50 runs of each named pipeline, or of every pipeline for an empty list, newest queued first; one unknown id fails the read with 404, and the server takes at most 100.
 - `ContentSourceRunQuery` reads one keyset page of the runs of every pipeline of a source, newest queued first; wire names follow the be SDK's token paging (`pageToken`, `pageSize`); every field is optional.
 - Run time bounds are ISO 8601 instants and either bound limits the results to finished runs; `to` must be after `from`; the server clamps the page size to 1 through `ContentSourceRunLimits.max` and uses its default when omitted.
 - `ContentSourceRunPage` carries the matching `totalCount` and the source's whole-history `counts`; an absent `nextPageToken` ends the collection.

@@ -51,7 +51,7 @@ Call `AddScfdClient` first: every other `AddScfd…Client` call takes its settin
   `X-Api-Key`. It maps the service's problems back onto the contract: 400 `Validation`, 401 `Unauthorized`, 403
   `Forbidden`, 404 `NotFound`, 409 `Conflict`; an unreachable, timed-out or failing service is `ExternalUnavailable`.
 - `IRunBroker` — pipeline executions, cancellation, pause controls, host health and a source host's
-  reading pace.
+  reading pace. `ListAsync` answers a read outside its bounds as `Validation` without sending it.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostBroker` — post queries and operator-only ingestion and merge controls.
 - `IDeliveryBroker` — tenant-owned subscriptions and pull cursors; replaying a cursor replays its stable event IDs.

@@ -27,7 +27,7 @@ public sealed class RunTriggerTests
         var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
 
         (await engine.QueueDueAsync()).Should().Be(1);
-        var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Should().ContainSingle().Subject;
+        var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Should().ContainSingle().Subject;
         var first = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
         scheduled.TriggerType.Should().Be(RunTriggerType.Schedule);
@@ -65,7 +65,7 @@ public sealed class RunTriggerTests
             ContentSourceId = pipeline.ContentSourceId, Scope = new() { Url = "https://mstar.uz/other" },
         }));
         (await engine.QueueDueAsync()).Should().Be(1);
-        var scheduled = EngineHost.Data(await runs.ListAsync(pipeline.Id)).Single();
+        var scheduled = EngineHost.Data(await runs.ListAsync([pipeline.Id], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue(); // The sitemap starts the run and queues its two details.
         var waiting = EngineHost.Data(await runs.StartAsync(other.Id));
 
@@ -109,7 +109,7 @@ public sealed class RunTriggerTests
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
-        var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
+        var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
         EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
         // A challenge, block or rate limit pauses the host or its lane, never the source's state.
@@ -138,7 +138,7 @@ public sealed class RunTriggerTests
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
-        var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
+        var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate-limited capture waits out the provider's cooldown as a paused run, its item queued again behind it.
         await host.ExecuteAsync("""
@@ -169,7 +169,7 @@ public sealed class RunTriggerTests
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
         var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
-        var scheduled = EngineHost.Data(await runs.ListAsync(registration.PipelineId)).Single();
+        var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
         // A rate limit's Retry-After holds the whole host; the queued item keeps no cooldown of its own.
         await host.ExecuteAsync("""

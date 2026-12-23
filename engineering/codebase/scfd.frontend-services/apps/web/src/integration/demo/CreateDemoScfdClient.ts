@@ -76,8 +76,8 @@ const DefaultPageLimit = 30;
 /** The demo source posts read when the url names no limit (posts). @internal */
 const DefaultContentSourcePostsLimit = 200;
 
-/** The demo events read when the url names no limit (events). @internal */
-const DefaultEventsLimit = 50;
+/** The demo runs of each pipeline read when the url names no limit (runs). @internal */
+const DefaultRunsLimit = 50;
 
 /** Every run of characters that are not word characters. @internal */
 const NonWordRuns = /\W+/g;
@@ -1754,7 +1754,9 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
           const row = runs.find((run) => run.id === itemId);
           return row ? reply(path[3] === DemoSegment.Audit ? [] : served(row)) : missing();
         }
-        const visible = runs.filter((row) => row.pipelineId === url.searchParams.get('pipelineId'));
+        const named = url.searchParams.getAll('pipelineId');
+        if (named.some((id) => !pipelines.some((pipeline) => pipeline.id === id))) return missing();
+        const visible = runs.filter((row) => !named.length || named.includes(row.pipelineId));
         for (const row of visible) {
           if (!['queued', 'running'].includes(row.status) || heldRuns.has(row.id)) continue;
           const stage = (stages.get(row.id) ?? 0) + 1;
@@ -1766,11 +1768,16 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
               : { status: 'completed', finishedAtUtc: now(), captured: 0, discovered: 12, unchanged: 12, pages: 2 },
           );
         }
-        const limit = Number(url.searchParams.get('limit') ?? DefaultEventsLimit);
-        const before = url.searchParams.get('before');
+        // The newest `limit` runs of each pipeline, newest first over all, as `GET api/runs` answers.
+        const limit = Number(url.searchParams.get('limit') ?? DefaultRunsLimit);
         visible.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
-        const cursor = before ? visible.findIndex((run) => run.id === before) : -1;
-        return reply(visible.slice(cursor + 1, cursor + 1 + limit).map(served));
+        const taken = new Map<string, number>();
+        const newest = visible.filter((row) => {
+          const count = (taken.get(row.pipelineId) ?? 0) + 1;
+          taken.set(row.pipelineId, count);
+          return count <= limit;
+        });
+        return reply(newest.map(served));
       }
       if (resource === DemoResource.Subscriptions && itemId && path[3] === DemoSegment.Events) {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();

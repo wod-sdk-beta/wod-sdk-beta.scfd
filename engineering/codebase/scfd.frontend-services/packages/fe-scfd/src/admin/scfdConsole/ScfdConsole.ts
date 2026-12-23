@@ -1017,7 +1017,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     contentSourceOf,
     pipelineOf,
     runsOf,
-    runStateOf: pool.runStateOf,
+    runsState: shallowReadonly(pool.runsState),
     retryRuns: pool.retryRuns,
     /** Reports a failed tab read; the caller asks once per failure episode. */
     reportReadFailure: (title: string, error: ApiFailure) => report(error, title),

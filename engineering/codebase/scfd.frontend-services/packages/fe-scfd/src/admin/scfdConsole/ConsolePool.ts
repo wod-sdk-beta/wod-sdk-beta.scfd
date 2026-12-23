@@ -12,7 +12,7 @@ import type {
   TenantModel,
 } from '../../contracts';
 import type { ScfdClient } from '../../kit';
-import { createLatestRead, createReadSlot, settle, stateAfterFailure, timed } from './ConsoleRead';
+import { createLatestRead, createReadSlot, settle, timed } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { ReadState } from './ReadState';
 
@@ -46,9 +46,9 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
   const subscriptions = createReadSlot<readonly SubscriptionModel[]>([]);
   /** The instance's source catalog: every registered source and whether this instance turned it on. */
   const catalog = createReadSlot<readonly CatalogContentSourceModel[]>([]);
-  const slots = [tenants, sources, pipelines, overviews, publishers, subscriptions, catalog];
-  const runsByPipeline = shallowRef<Readonly<Record<string, readonly RunModel[]>>>({});
-  const runStates = shallowRef<Readonly<Record<string, ReadState>>>({});
+  /** Every pipeline's newest runs, read in one request. */
+  const runList = createReadSlot<readonly RunModel[]>([]);
+  const slots = [tenants, sources, pipelines, overviews, publishers, subscriptions, catalog, runList];
   const capabilities = shallowRef<Readonly<Record<string, ContentSourceCapabilitiesModel>>>({});
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
@@ -61,7 +61,7 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
   const requestedCapabilities = new Set<string>();
 
   /** Every loaded run of the pool, newest first. */
-  const runs = computed(() => Object.values(runsByPipeline.value).flat().sort(newestFirst));
+  const runs = computed(() => [...runList.data.value].sort(newestFirst));
 
   const poolRead = createLatestRead(async (signal) => {
     const open = api;
@@ -69,14 +69,12 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     retries.abort();
     retries = new AbortController();
     const reading = timed(signal);
-    // Runs are listed per pipeline, so they wait for the pipelines, and no slower list holds them.
+    // Adapter metadata is asked per source, so it waits for the lists that name them, and no slower list holds it.
     const registryRead = Promise.all([
       sources.land(signal, () => open.listContentSources(reading)),
       pipelines.land(signal, () => open.listPipelines(reading)),
-    ]).then(async (results) => {
-      if (signal.aborted) return results;
-      void loadCapabilities();
-      await loadRuns(signal);
+    ]).then((results) => {
+      if (!signal.aborted) void loadCapabilities();
       return results;
     });
     const [[sourceResult, pipelineResult], overviewResult] = await Promise.all([
@@ -85,6 +83,7 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
       publishers.land(signal, () => open.listContentPublishers(reading)),
       subscriptions.land(signal, () => open.listSubscriptions(reading)),
       tenants.land(signal, () => open.listTenants(reading)),
+      runList.land(signal, () => open.listRuns([], reading)),
     ]);
     if (signal.aborted) return;
     if (!overviewResult.ok && sourceResult.ok) keepSourceStatuses(sourceResult.value);
@@ -108,28 +107,12 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     });
   }
 
-  /** Loads every pipeline's runs, or only the named ones; a failed read keeps its last good rows. */
-  async function loadRuns(signal: AbortSignal, onlyIds?: readonly string[]) {
+  /** Reads every pipeline's runs again; a failed read keeps the last good rows. */
+  async function retryRuns() {
     const open = api;
     if (!open) return;
-    const ids = pipelines.data.value.map((item) => item.id).filter((id) => !onlyIds || onlyIds.includes(id));
-    const reading = timed(signal);
-    const results = await Promise.all(ids.map((id) => settle(() => open.listRuns(id, reading))));
-    if (signal.aborted) return;
-    const nextRuns = { ...runsByPipeline.value };
-    const nextStates = { ...runStates.value };
-    results.forEach((result, index) => {
-      const id = ids[index]!;
-      if (result.ok) nextRuns[id] = result.value;
-      nextStates[id] = result.ok ? ReadState.Ready : stateAfterFailure(runStateOf(id));
-    });
-    const listed = new Set(pipelines.data.value.map((item) => item.id));
-    runsByPipeline.value = Object.fromEntries(Object.entries(nextRuns).filter(([id]) => listed.has(id)));
-    runStates.value = Object.fromEntries(Object.entries(nextStates).filter(([id]) => listed.has(id)));
-  }
-
-  function runStateOf(pipelineId: string): ReadState {
-    return runStates.value[pipelineId] ?? ReadState.Loading;
+    const signal = AbortSignal.any([connection.signal, retries.signal]);
+    await runList.land(signal, () => open.listRuns([], timed(signal)));
   }
 
   /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
@@ -163,8 +146,6 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     catalogRead.cancel();
     requestedCapabilities.clear();
     for (const slot of slots) slot.reset();
-    runsByPipeline.value = {};
-    runStates.value = {};
     capabilities.value = {};
     capabilityErrors.value = {};
   }
@@ -178,7 +159,7 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     subscriptions,
     catalog,
     runs,
-    runStateOf,
+    runsState: runList.state,
     capabilities,
     capabilityErrors,
     /** Starts reading with a connected client, from empty lists. */
@@ -199,8 +180,8 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     loadCatalog: () => catalogRead.join(),
     /** Reads the catalog afresh. */
     refreshCatalog: () => catalogRead.start(),
-    /** Reads only the named pipelines' runs again, unless a newer refresh starts meanwhile. */
-    retryRuns: (ids: readonly string[]) => loadRuns(AbortSignal.any([connection.signal, retries.signal]), ids),
+    /** Reads every pipeline's runs again, unless a newer refresh starts meanwhile. */
+    retryRuns,
     /** Reads a source's adapter metadata again, keeping the last good description. */
     retryCapabilities(contentSourceId: string) {
       requestedCapabilities.delete(contentSourceId);

@@ -19,6 +19,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
     [Theory]
     [InlineData("GET", "/api/runs?pipelineId=00000000-0000-0000-0000-000000000001")]
+    [InlineData("GET", "/api/runs")]
     [InlineData("POST", "/api/runs")]
     [InlineData("GET", "/api/posts")]
     [InlineData("GET", "/api/hosts")]
@@ -54,6 +55,11 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         // One shared pool: a run another lane started is the same pool's run, so a reader sees it too.
         await ExpectAsync(client.GetAsync($"/api/runs/{otherRunId}"), HttpStatusCode.OK);
+        var pool = await DataAsync(await client.GetAsync("/api/runs"));
+        var both = await DataAsync(await client.GetAsync($"/api/runs?pipelineId={own.PipelineId}&pipelineId={other.PipelineId}"));
+
+        pool.EnumerateArray().Select(run => run.GetProperty("id").GetString()).Should().Contain([ownRunId, otherRunId]);
+        both.EnumerateArray().Select(run => run.GetProperty("id").GetString()).Should().BeEquivalentTo([ownRunId, otherRunId]);
         var foreignAfter = await DataAsync(await operatorClient.GetAsync($"/api/runs/{otherRunId}"));
 
         foreignAfter.GetProperty("status").GetString().Should().Be("queued");
@@ -328,6 +334,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         await ExpectAsync(reader.GetAsync($"/api/posts"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.Forbidden);
+        await ExpectAsync(reader.GetAsync("/api/runs"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/runs", new { pipelineId = own.PipelineId }), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync($"/api/hosts"), HttpStatusCode.Forbidden);

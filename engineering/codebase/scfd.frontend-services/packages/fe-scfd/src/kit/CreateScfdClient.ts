@@ -150,7 +150,8 @@ export interface ScfdClient extends RegistryClient {
   updatePipeline(id: string, body: PipelineUpdate, signal?: AbortSignal): Promise<Result<PipelineModel, ApiFailure>>;
   startRun(pipelineId: string, kind?: WorkType, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
   cancelRun(id: string, signal?: AbortSignal): Promise<Result<RunModel, ApiFailure>>;
-  listRuns(pipelineId: string, signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
+  /** Reads each named pipeline's newest runs, or every pipeline's when none is named; newest queued first. */
+  listRuns(pipelineIds: readonly string[], signal?: AbortSignal): Promise<Result<readonly RunModel[], ApiFailure>>;
   /** Reads a source's runs, newest queued first, by keyset page; ISO 8601 bounds, `to` after `from`. */
   listContentSourceRuns(
     contentSourceId: string,
@@ -610,9 +611,9 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
         ...signalOf(signal),
         decode: objectWhere<RunModel>(hasRunShape),
       }),
-    listRuns: (pipelineId, signal) =>
+    listRuns: (pipelineIds, signal) =>
       api.get(RegistrationRouteConstants.runs, {
-        query: { pipelineId },
+        query: { pipelineId: pipelineIds },
         ...signalOf(signal),
         decode: listWhere<RunModel>(hasRunShape),
       }),

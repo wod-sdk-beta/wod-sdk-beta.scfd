@@ -639,9 +639,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
   seconds, as failed when it hangs.
-- Each refresh reads six lists, then the runs one pipeline at a time, on every page: 20 pipelines make 312 requests a
-  minute. `GET api/runs` takes one `pipelineId`, and a source's runs page would drop a quiet pipeline's newest runs.
-  One read is missing: the newest runs of several named pipelines, or of all, up to a limit for each.
+- Each refresh makes seven requests on every page, however many pipelines there are: 84 a minute. One of them,
+  `listRuns([])`, reads the newest runs of every pipeline and waits for no other list. A pipeline the answer holds no
+  run of has none, and a failed read keeps every pipeline's last good rows. The read has one state, `runsState`, and one
+  retry, `retryRuns()`, which reads all runs again.
 - `refresh()` always reads afresh and cancels the refresh and the runs retry under way, so no answer from before a
   change lands after it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone.
   A pipeline a write answers with is kept at once, so the next edit builds on it even when the read after it fails.
@@ -761,6 +762,8 @@ them away and drops the demo client and its data.
 - `isAttentionNeeded` mirrors `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than its page
   or item limit. A cancelled or interrupted run resolves itself, and the header shows a late schedule: neither is
   attention.
+- `GET api/runs` answers the newest runs of each named pipeline, or of every pipeline, as the service does; an unknown
+  pipeline is 404.
 - Runs answer `GET api/content-sources/{id}/runs`: newest queued first, the id breaking a tie; filtered by pipeline,
   attention and a finished-time range `[from, to)` that drops the active runs; with the source's counts per pipeline over
   the whole history. The page token is base64url of the run's queue time and id, as the service's keyset tokens are.

@@ -11,7 +11,7 @@ The SCFD test kit:
 - `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes;
   each host under test registers its `TagQuietFilter`.
 - `FakeRunBroker` and `RunBrokerConformance` — queue controls and reading paces without source network calls, and the
-  shared run contract.
+  shared run contract, the newest runs of several pipelines or all of them included.
 - `FakeContentSourceOverviewBroker` and `ContentSourceOverviewBrokerConformance` — the console's Sources reads over the other fakes,
   by the module's rules; `FakeRegistrationBroker.SetNextDue` stands in for the scheduler's due times.
 - `FakeSubjectsBroker` and `SubjectsBrokerConformance` — the subject reads and change feed over the registry and post
