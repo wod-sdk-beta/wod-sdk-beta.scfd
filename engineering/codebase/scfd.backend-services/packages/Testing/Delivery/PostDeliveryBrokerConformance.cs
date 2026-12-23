@@ -765,6 +765,33 @@ public abstract class PostDeliveryBrokerConformance
             .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
     }
 
+    /// <summary>A check of one link tells nobody new of a post that another link keeps live.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldSendNoPostNew_WhileAnotherLinkKeepsThePostLive()
+    {
+        var siblings = await SiblingsAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var capture = Capture("checked-link") with { OriginKey = origin };
+        var saved = await FindAsync(siblings, siblings.First, capture, "One ad");
+        await FindAsync(siblings, siblings.First, Capture("standing-link") with { OriginKey = origin }, "One ad");
+        var unseen = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
+
+        foreach (var (check, link) in new[]
+        {
+            (Gone(capture, minutes: 10), LinkStatus.Gone), (SeenAgain(capture), LinkStatus.Relisted),
+            (Missing(capture), LinkStatus.Suspect), (SeenAgain(capture), LinkStatus.Live),
+        })
+        {
+            var post = Value(await Posts.ObserveLinkAsync(siblings.ContentSource, check));
+            (post.Status, post.Links.Single(item => item.Id == saved.LinkId).Status).Should().Be((PostStatus.Live, link), "the other link stands");
+        }
+        var mark = await FindAsync(siblings, siblings.First, Capture("mark"), "Mark");
+
+        (await PollAsync(unseen, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 7)).Data.Count(item => item.Type == DeliveryEventType.LinkState)
+            .Should().Be(4, "who holds the post learns each state of its link");
+    }
+
     /// <summary>A merge that brings a gone survivor back sends it as new to everyone who never saw it.</summary>
     /// <param name="reason">Why the merged post's own page is in doubt, or null when it is live.</param>
     /// <param name="status">The survivor's status after the merge.</param>
@@ -792,14 +819,18 @@ public abstract class PostDeliveryBrokerConformance
             .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
     }
 
-    /// <summary>An undone merge announces the post that is live again, and not the one that is gone.</summary>
-    [Fact]
-    public async Task Unmerge_ShouldSendPostNew_OnlyOfThePostThatIsLive()
+    /// <summary>An undone merge announces the post it brings back, never the survivor: live all along, or gone again.</summary>
+    /// <param name="survivorStatus">The survivor's status before the merge and after it is undone.</param>
+    [Theory]
+    [InlineData(PostStatus.Gone)]
+    [InlineData(PostStatus.Live)]
+    public async Task Unmerge_ShouldSendPostNew_OnlyOfThePostThatComesBack(PostStatus survivorStatus)
     {
         var siblings = await SiblingsAsync();
-        var capture = Capture("gone");
-        var survivor = await FindAsync(siblings, siblings.First, capture, "Gone");
-        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var capture = Capture("survivor");
+        var survivor = await FindAsync(siblings, siblings.First, capture, "Survivor");
+        if (survivorStatus == PostStatus.Gone)
+            Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
         var loser = await FindAsync(siblings, siblings.Second, Capture("live"), "Live");
         var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
         var first = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
@@ -810,8 +841,8 @@ public abstract class PostDeliveryBrokerConformance
 
         (await PollAsync(first, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
         (await PollAsync(second, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((loser.Post.Id, DeliveryEventType.PostNew));
-        var held = (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 5)).Data.Single(item => item.Type == DeliveryEventType.PostUnmerged);
-        (held.PostId, held.Data!.Value.GetProperty("status").GetString()).Should().Be((survivor.Post.Id, "gone"), "a holder learns that the post is gone again");
+        var held = (await PollAsync(siblings.FirstSubscription, page => page.Data.Any(item => item.PostId == mark.Post.Id))).Data.Single(item => item.Type == DeliveryEventType.PostUnmerged);
+        (held.PostId, held.Data!.Value.GetProperty("status").GetString()).Should().Be((survivor.Post.Id, survivorStatus == PostStatus.Gone ? "gone" : "live"), "a holder learns the post's status");
     }
 
     /// <summary>A write to a gone post reaches nobody who never saw it; the post's return does, once.</summary>

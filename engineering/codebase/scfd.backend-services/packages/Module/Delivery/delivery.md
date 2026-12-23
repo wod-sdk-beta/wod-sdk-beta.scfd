@@ -35,7 +35,9 @@
 - known posts retain lifecycle events after a filter stops matching; new post identities always require a match
 - a write that brings a post back (a check or a capture that finds it again, a merge with a live post, an undone merge)
   sends `post.new` to a matching subscription that never saw the post. The post's status before and after the write says
-  whether it came back (`ChannelDeliveryRules.IsReturning`), never the status of the link that was written. A gone or
+  whether it came back (`ChannelDeliveryRules.IsReturning`), never the status of the link that was written; the merged
+  post an undone merge gives back counts as gone before it. A check, a merge or an unmerge of a post that stays live
+  tells such a subscription nothing. A gone or
   merged post is announced to nobody new, whatever is written to it; a suspect one only by a content write.
   `ChannelDeliveryRules.Choose` and `SubscriptionSelectorMatcher.Choose` hold the two rules, shared with the fake
 - a known post's first revision that fails its filter or section goes out as `post.unmatched`; later failing

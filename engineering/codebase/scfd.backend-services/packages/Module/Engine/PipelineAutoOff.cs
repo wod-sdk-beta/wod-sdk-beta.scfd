@@ -30,7 +30,7 @@ public sealed partial class PipelineAutoOff(
         .Select(outcome => $"'{SnakeCaseEnum<FetchOutcomeType>.ToText(outcome)}'"));
 
     /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: failed, reset or skip.</summary>
-    /// <remarks>Catalog pages alone never reset a run the host refused, or a capture run whose details all failed.</remarks>
+    /// <remarks>Catalog pages alone reset no refused run; a follow-up that only found its items gone resets.</remarks>
     internal static readonly string Verdict =
         $"""
         CASE
@@ -40,7 +40,8 @@ public sealed partial class PipelineAutoOff(
           WHEN r.status = 'completed'
             OR r.captured + r.unchanged + CASE WHEN r.type = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
           WHEN r.type IN ('capture','post_preview_capture') AND r.fetch_outcome_type IN ({Refusals}) THEN 'failed'
-          WHEN r.type <> 'capture' AND {RunSqlConstants.HasFinishedWork} THEN 'reset'
+          WHEN {RunSqlConstants.HasResult}
+            OR (r.type = 'post_follow_up_capture' AND r.failed = 0 AND {RunSqlConstants.HasFinishedWork}) THEN 'reset'
           WHEN r.status = 'failed' OR r.failed > 0 THEN 'failed'
           ELSE 'skip'
         END

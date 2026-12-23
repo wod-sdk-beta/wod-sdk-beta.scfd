@@ -235,11 +235,12 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             foreach (var id in state.Links) links[id].PostId = state.Merge.LoserId;
             posts[state.Merge.LoserId] = posts[state.Merge.LoserId] with { MergedInto = null };
             keptApart.Add(state.Merge.SurvivorId); keptApart.Add(state.Merge.LoserId);
-            var (survivorBefore, loserBefore) = (posts[state.Merge.SurvivorId].Status, posts[state.Merge.LoserId].Status);
+            var survivorBefore = posts[state.Merge.SurvivorId].Status;
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
             var undone = state.Merge with { IsUndone = true }; merges[mergeId] = (undone, state.Links);
             Updated?.Invoke(Read(undone.SurvivorId), survivorBefore, DeliveryEventType.PostUnmerged, null, null);
-            Updated?.Invoke(Read(undone.LoserId), loserBefore, DeliveryEventType.PostUnmerged, null, null);
+            // A merged post was out of sight, so it returns as a gone one does.
+            Updated?.Invoke(Read(undone.LoserId), PostStatus.Gone, DeliveryEventType.PostUnmerged, null, null);
             return Task.FromResult(Result<PostMergeModel>.Ok(undone));
         }
     }

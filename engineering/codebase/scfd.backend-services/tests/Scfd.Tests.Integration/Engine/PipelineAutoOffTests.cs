@@ -176,6 +176,33 @@ public sealed class PipelineAutoOffTests
         (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1, "a reader that reads no detail must not run on for ever");
     }
 
+    [Theory]
+    [InlineData(FetchOutcomeType.Blocked, 100, RunStatus.Failed, 2)]
+    [InlineData(FetchOutcomeType.Gone, 100, RunStatus.Completed, 0)]
+    [InlineData(FetchOutcomeType.Gone, 1, RunStatus.Partial, 0)]
+    public async Task AFollowUpRunThatFindsAnAdGone_ShouldCount_OnlyWhenTheHostRefusesTheNext(FetchOutcomeType next, int maxRequests, RunStatus status, int failures)
+    {
+        await using var host = await EngineHost.StartAsync(services => services.Configure<ScfdEngineOptions>(options => options.MaxRequests = maxRequests));
+        var registration = await host.RegisterAsync(schedules:
+            [Interval(WorkType.PostPreviewCapture), Manual(WorkType.PostFollowUpCapture) with { Stage = new() { BatchSize = 2 } }]);
+        string[] ads = ["https://mstar.uz/events/1", "https://mstar.uz/events/2"];
+        host.Fetcher.Set(Root, "<urlset>" + string.Concat(ads.Select(ad => $"<url><loc>{ad}</loc></url>")) + "</urlset>", "application/xml");
+        int asked = 0;
+        foreach (var ad in ads)
+            host.Fetcher.Set(ad, (_, _) => Task.FromResult(asked++ == 0 || next == FetchOutcomeType.Gone ? host.Fetcher.Response(ad, "", status: 410)
+                : new FetchResponse { OutcomeType = next, ResourceUsage = new() { Requests = 1 } }));
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        Block(host);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1);
+
+        var run = await RunAsync(host, registration.PipelineId, WorkType.PostFollowUpCapture);
+
+        (run.Status, run.Captured + run.Unchanged).Should().Be((status, 0));
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@run AND outcome='gone'", ("run", run.Id))).Should().BePositive();
+        (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(failures, "a gone ad is read well, and a refusal after it saved nothing");
+    }
+
     [Fact]
     public async Task APipelinesOwnCount_ShouldWinOverTheHostsAndZeroShouldNeverTurnItOff()
     {
@@ -314,6 +341,30 @@ public sealed class PipelineAutoOffTests
         var again = await RunAsync(host, registration.PipelineId);
 
         (await StateAsync(host, registration.PipelineId)).Off!.RunId.Should().Be(again.Id);
+    }
+
+    [Fact]
+    public async Task ASetupThatTurnsARowOn_ShouldStartTheCountAgain()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
+        await host.ExecuteAsync("UPDATE scfd.schedules SET is_enabled=false WHERE pipeline_id=@p", ("p", registration.PipelineId));
+        Block(host);
+        await RunAsync(host, registration.PipelineId);
+        await RunAsync(host, registration.PipelineId);
+        (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(2, "runs started by hand count while the row is off");
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        using (var scope = host.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>().TurnOnAsync(registration.PipelineId, [Interval(WorkType.Capture)]))
+                .Should().BeOfType<Result.Success>();
+
+        (await IsEnabledAsync(host, registration.PipelineId, "capture")).Should().BeTrue();
+        (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(10, true, 0, null));
+
+        await RunAsync(host, registration.PipelineId);
+
+        (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1, "the runs before the switch never count again");
     }
 
     [Fact]

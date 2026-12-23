@@ -13,7 +13,8 @@ const props = defineProps<{ contentSourceId: string; schema: ContentSourceProfil
 const session = useScfdConsole();
 const formId = useId();
 const url = ref('');
-const values = ref<Record<string, number | string>>({});
+/** Each bound as the text its input holds; `Number` reads it back. */
+const values = ref<Record<string, string>>({});
 const profileUrl = computed(() => props.schema.fixedUrl ?? url.value.trim());
 const createLabel = computed(() => (props.schema.fixedUrl ? 'Create pipeline' : 'Add profile'));
 const disabled = computed(
@@ -44,7 +45,7 @@ watch(
     ]),
   () => {
     values.value = Object.fromEntries(
-      props.schema.limits.map((bound) => [bound.key, profileLimitValue(bound, props.pipeline?.limits)]),
+      props.schema.limits.map((bound) => [bound.key, String(profileLimitValue(bound, props.pipeline?.limits))]),
     );
   },
   { immediate: true },

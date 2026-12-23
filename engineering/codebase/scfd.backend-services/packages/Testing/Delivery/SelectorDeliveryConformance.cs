@@ -473,6 +473,44 @@ public abstract class SelectorDeliveryConformance
         item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
     }
 
+    /// <summary>A check of one link tells a selector nothing new of a post that another link keeps live.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldSendNoPostNew_WhileAnotherLinkKeepsThePostLive()
+    {
+        var context = await ContextAsync();
+        string origin = "urn:ad:" + context.Unique;
+        var saved = await SaveAsync(context, "checked", FashionTags, origin: origin);
+        (await SaveAsync(context, "standing", FashionTags, origin: origin)).Post.Id.Should().Be(saved.Post.Id);
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None }));
+
+        foreach (var (signal, reason) in new[]
+        {
+            (LinkSignalType.StrongNegative, "direct_410"), (LinkSignalType.Present, "seen_again"),
+            (LinkSignalType.StrongNegative, "direct_404"), (LinkSignalType.Present, "seen_again"),
+        })
+            await ObserveAsync(context, "checked", signal, reason, PostStatus.Live);
+        var mark = await SaveAsync(context, "mark", FashionTags);
+
+        (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
+    }
+
+    /// <summary>An undone merge of two live posts announces the merged one alone; the survivor never left.</summary>
+    [Fact]
+    public async Task Unmerge_ShouldSendPostNew_OnlyOfThePostThatComesBack()
+    {
+        var context = await ContextAsync();
+        var survivor = await SaveAsync(context, "survivor", FashionTags);
+        var loser = await SaveAsync(context, "loser", FashionTags);
+        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None }));
+
+        Value(await Posts.UnmergeAsync(merge.Id));
+        var mark = await SaveAsync(context, "mark", FashionTags);
+
+        (await PollAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Type))
+            .Should().Equal((loser.Post.Id, DeliveryEventType.PostNew), (mark.Post.Id, DeliveryEventType.PostNew));
+    }
+
     /// <summary>A write to a gone post reaches no selector that never held it; the post's return does.</summary>
     [Fact]
     public async Task SaveCapture_ShouldSendNothing_WhenAMatchingPostTheLogNeverHeldIsGone()

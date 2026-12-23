@@ -23,10 +23,10 @@ internal static class ChannelDeliveryRules
         bool isLifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
             or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted or DeliveryEventType.PostUnmatched;
 
-        // A post that was never delivered starts with its content, and only while it is there to read.
+        // An unseen post starts with its content, while it is there to read; a lifecycle write announces only its return.
         if (!wasSeen)
             return verdict != true ? null
-                : isLifecycle ? status == PostStatus.Live ? DeliveryEventType.PostNew : null
+                : isLifecycle ? isArriving && status == PostStatus.Live ? DeliveryEventType.PostNew : null
                 : status is PostStatus.Live or PostStatus.Suspect ? isArriving ? DeliveryEventType.PostNew : type
                 : null;
 

@@ -33,11 +33,7 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     {
         var database = await ScfdTestDatabase.CreateMigratedAsync("posts");
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
-        var registration = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
-        registration.AddScfd().Configure(options => options.ConnectionString = database);
-        registration.AddFakeFiles();
-        registration.AddScfdPosts().AddScfdDelivery();
-        var provider = registration.BuildServiceProvider(validateScopes: true);
+        var provider = BuildServices(database, clock);
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new PostHost(provider, provider.CreateAsyncScope(), database, clock);
         host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
@@ -49,6 +45,20 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         })).Id;
 
         return host;
+    }
+
+    /// <summary>Builds the services of a second host on this database, whose pool holds one connection.</summary>
+    internal ServiceProvider BuildServicesOfOneConnection() =>
+        BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { MaxPoolSize = 1, Timeout = 2 }.ConnectionString, Clock);
+
+    private static ServiceProvider BuildServices(string connectionString, TimeProvider clock)
+    {
+        var registration = new ServiceCollection().AddLogging().AddSingleton(clock);
+        registration.AddScfd().Configure(options => options.ConnectionString = connectionString);
+        registration.AddFakeFiles();
+        registration.AddScfdPosts().AddScfdDelivery();
+
+        return registration.BuildServiceProvider(validateScopes: true);
     }
 
     internal async Task<Guid> ContentSourceAsync(string handle, string? publisher = null) =>

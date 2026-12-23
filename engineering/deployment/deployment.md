@@ -572,10 +572,11 @@ A pipeline stays as it is while its runs fail: each blocked run is data, so noth
 streak does, and only by itself. When 10 capture, check, refresh, Post Preview Capture or Post FollowUp Capture runs in a row have failed, the pipeline's
 schedules of those five kinds turn off (`isEnabled` false, no next due time) and the turn-off is logged and recorded with the time,
 the run that reached the count and what it ended on (`pipelines show`'s `autoOff`; the console's Pipelines pages). A run fails
-when it saved nothing and a step of it failed: a block, a challenge, a waiting room, a rate limit,
-a login or robots refusal, a network error, a limit reached with every step failing, or a queue-time failure. A run that
-captured anything, `partial` included, a Post Preview Capture run that saved previews and any other `completed` run start the count
-again; a `completed` `no_items` run, a cancelled run and a run with nothing saved and no failed step (a page limit) neither
+when a step of it failed and it saved nothing (a check or a refresh: read nothing; an ad found gone is nothing saved): a block,
+a challenge, a waiting room, a rate limit, a login or robots refusal, a network error, a limit reached with every step failing,
+or a queue-time failure. A run that captured anything, `partial` included, a Post Preview Capture run that saved previews, a
+Post FollowUp Capture run that only found ads gone and any other `completed` run start the count again; a `completed`
+`no_items` run, a cancelled run and a run with nothing saved and no failed step (a page limit) neither
 count nor reset. Post Content Processing schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
 `pipelines schedule … --on` (or `--every <d>`), the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,

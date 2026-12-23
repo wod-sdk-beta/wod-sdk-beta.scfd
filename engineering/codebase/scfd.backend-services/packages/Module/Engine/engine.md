@@ -94,9 +94,10 @@ calls the adapter's brokers.
 - `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
-  run with nothing saved and no failed step; `reset` for anything saved, any other `completed` run, and a run that finished an item.
-  Catalog pages alone do not reset a capture or preview run a refusal ended, or a capture run whose details all failed: a host that
-  refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
+  run with nothing saved and no failed step; `reset` for anything saved, any other `completed` run, and a run with a result as
+  `FinishAsync` means it. A follow-up run that a limit ended after it only found ads gone resets too, since no step of it
+  failed; one refused after a gone ad ends `failed` and counts. Catalog pages alone do not reset a preview run a refusal
+  ended: a host that refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
   scheduler lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the
   record and sets `failures_since`
 - a page result's follow-up targets are admitted in groups: details the container has no link for, listings and other
@@ -128,7 +129,12 @@ calls the adapter's brokers.
   insert that names a pipeline holds one until its commit. A statement that locks several rows takes them by id. So a tick, which
   locks one row after another in due order, never waits for an import that holds the same rows, and the scheduler lock keeps the
   other writers of several rows apart from it (`PipelineLockOrderTests`)
-- `IPipelineScheduleService.TurnOnAsync` is a product setup's one write to a stored pipeline: under the scheduler lock it turns on the
+- one transaction takes two of them the other way round: a finished results page stores rows that name its pipeline, then takes
+  the posts lock when the page lists stored links its pipeline had not found. Only a write of another URL waits for those
+  rows, as it takes the full row lock (`scope_key` is in a unique constraint), and can deadlock with the page. The plan's sync
+  then runs its step once more (`ContentPackages/content-packages.md` § Pipeline plans); an operator's update that moves a
+  pipeline and lists a check fails and can be sent again; a page that lost is read again after its lease
+- `IPipelineScheduleService.TurnOnAsync` is a product setup's one write to a stored pipeline, Ocharo's `instagramHourly` aside: under the scheduler lock it turns on the
   asked capture and check rows as they are stored then, never one an operator turned off (`turned_off_at`), a manual one, capture
   beside a live stage, or any row of a pipeline that went off automatically (`ScheduleSwitchRules`). It clears the row's next
   slot, starts the failed-run count again and adds an asked row the pipeline lacks; it writes no name, scope, limit or cadence

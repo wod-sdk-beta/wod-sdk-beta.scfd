@@ -5,6 +5,7 @@ using Scfd.Tests.Integration.ContentPackages;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -217,6 +218,7 @@ public sealed class LinkCheckQueueTests
     [InlineData("added")]
     [InlineData("declared on another pipeline")]
     [InlineData("turned on")]
+    [InlineData("turned on by a setup")]
     public async Task Links_ShouldBecomeCheckable_WhenACheckScheduleIsDeclaredLater(string arrival)
     {
         await using var host = await EngineHost.StartAsync();
@@ -230,6 +232,11 @@ public sealed class LinkCheckQueueTests
 
         if (arrival == "declared on another pipeline")
             checking = (await host.RegisterAsync(schedules: [ManualCheck()], pipelineScope: new() { Url = "https://mstar.uz/other" })).PipelineId;
+        else if (arrival == "turned on by a setup")
+        {
+            using var scope = host.Services.CreateScope();
+            (await scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>().TurnOnAsync(checking, [ManualCheck()])).Should().BeOfType<Result.Success>();
+        }
         else
             await SetSchedulesAsync(host, checking, ManualCheck());
 

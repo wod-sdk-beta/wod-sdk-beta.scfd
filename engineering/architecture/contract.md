@@ -287,7 +287,9 @@ the step contract. Every type references the BCL and the kernel only.
   missed one check and may still be on offer. Gone, merged and purged posts are left out, and a write to a gone post
   reaches no subscription that never saw it. A post that comes back from suspect or gone, by a check, a capture, a merge
   or an unmerge, reaches a matching subscription that never saw it as `post.new`. The post's own status before and after
-  the write decides that, never one link's: a link that returns to a post another link kept live brings nothing back
+  the write decides that, never one link's: a check that finds a link gone, or there again, while another link keeps the
+  post live tells such a subscriber nothing, and neither does an undone merge about a survivor that stayed. The merged
+  post an undone merge gives back counts as gone before it
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
@@ -379,8 +381,8 @@ call that one matcher, so a selector means the same everywhere.
 - Matching reads the delivered revision's own envelope: `Base.Tags` of tier `SmallModel` or `Rules` (`type:`, `domain:`,
   `topic:`, `timeframe:`), never `scfd.post_tags`, so the verdict judges exactly what the event carries. A `Rules` tag is
   a source section's implied tag (`section-implied@1`), so an OLX rental ad is judged by `subjectTypes: [listing]` at once.
-- A selector subscription's first event for a post is `post.new`, whatever content write came first; lifecycle events
-  of a post it has never seen are withheld.
+- A selector subscription's first event for a post is `post.new`, whatever content write came first; a lifecycle event
+  of a post it has never seen is withheld, unless it brings the post back live (§ Deliverability).
 - `archived` is terminal; `active` and `suspended` swap. Channel subscriptions are untouched: no data migration.
 
 ### The selector's wire
@@ -478,15 +480,15 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
 
 ### Deliverability
 
-`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged, status)` names the one event a write appends
-to a selector subscription's log, or none. Content writes are `post.new`, `post.changed` and `post.extracted`; every
+`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged, status, returning)` names the one event a
+write appends to a selector subscription's log, or none. Content writes are `post.new`, `post.changed` and `post.extracted`; every
 other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `post.purged`, `post.relisted`).
 
 | Seen by the subscription | Verdict | Write type | Appends |
 |---|---|---|---|
 | no | match | `post.new` · `post.changed` · `post.extracted`, the post live or suspect | `post.new` |
-| no | match | lifecycle, the post live after it | `post.new` |
-| no | match | lifecycle, the post suspect after it | nothing |
+| no | match | lifecycle, the post suspect or gone before it and live after it | `post.new` |
+| no | match | any other lifecycle write | nothing |
 | no | match | any, the post gone or merged after it | nothing |
 | no | noMatch · pending | any | nothing |
 | yes | match | any | the write's own type |

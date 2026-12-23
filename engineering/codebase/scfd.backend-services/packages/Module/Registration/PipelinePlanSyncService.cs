@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -26,7 +27,10 @@ internal sealed class PipelinePlanSyncService(
     IEnumerable<ISourceAdapter> adapters,
     IUtcClock clock)
 {
+    private const string Savepoint = "pipeline_plans";
+
     /// <summary>Writes each declared target in the caller's transaction, one pipeline and its schedule rows.</summary>
+    /// <remarks>A deadlock with a completing listing rolls these writes back and repeats them once.</remarks>
     /// <param name="plans">The registered plans, which passed <see cref="PipelinePlanRules.Validate"/>.</param>
     /// <param name="sources">The accepted sources by key.</param>
     /// <param name="cancellationToken">The token that cancels the sync.</param>
@@ -40,6 +44,25 @@ internal sealed class PipelinePlanSyncService(
         ArgumentNullException.ThrowIfNull(sources);
 
         var normalized = PipelinePlanRules.Normalize(plans);
+        var transaction = db.Database.CurrentTransaction!;
+        await transaction.CreateSavepointAsync(Savepoint, cancellationToken);
+        try
+        {
+            return await WriteAsync(normalized, sources, cancellationToken);
+        }
+        catch (Exception exception) when (exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })
+        {
+            // The rollback gives up the posts lock the listing waits for, so the second pass runs behind it.
+            await transaction.RollbackToSavepointAsync(Savepoint, cancellationToken);
+            db.ChangeTracker.Clear();
+
+            return await WriteAsync(normalized, sources, cancellationToken);
+        }
+    }
+
+    private async Task<Result<PipelinePlanSyncOutcome>> WriteAsync(IReadOnlyList<PipelinePlanDeclaration> normalized,
+        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources, CancellationToken cancellationToken)
+    {
         // The scheduler's gate, then the pipeline rows: the order of every other writer. No holder of the gate waits for a source row.
         if (normalized.Count > 0)
         {

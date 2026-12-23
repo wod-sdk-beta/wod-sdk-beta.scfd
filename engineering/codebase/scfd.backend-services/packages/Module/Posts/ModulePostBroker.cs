@@ -55,12 +55,14 @@ internal sealed partial class ModulePostBroker(
         if (envelope.Extras?.TryGetValue("listing", out var listing) == true && ListingProjection.HasCombinedOrNumericEnumValue(listing))
             return Invalid<CaptureSaveResult>("A listing field with a fixed set of values takes one name, not a number or a comma-separated list.");
 
+        // Read before this save holds a connection: under the posts lock it must never wait for a second one.
+        var source = await db.ContentSourceSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ContentSourceId == contentSourceId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
         var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, contentSourceId, cancellationToken);
 
-        if (available is null)
+        if (source is null || available is null)
             return Missing<CaptureSaveResult>("Source not found in the container.");
         if (available is false)
             return Result<CaptureSaveResult>.Fail(ContentSourceCatalogConstants.TurnedOff());
@@ -83,7 +85,6 @@ internal sealed partial class ModulePostBroker(
                 await PostgresPostRepository.InsertAsync(connection, transaction, postId.Value, Kind(envelope), now, envelope, capture.PublishedAtUtc, cancellationToken);
             }
             var linkId = Guid.CreateVersion7(now);
-            var source = await db.ContentSourceSettings.AsNoTracking().SingleAsync(row => row.ContentSourceId == contentSourceId, cancellationToken);
             await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture),
                 StoredLinkChecks.CanCheck(adapters, source.ToModel()), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);

@@ -28,12 +28,13 @@ public sealed class ChannelDeliveryRulesTests
     }
 
     [Fact]
-    public void Choose_ShouldSendPostNew_OnlyWhenALifecycleWriteLeavesTheUnseenPostLive()
+    public void Choose_ShouldSendPostNew_OnlyWhenALifecycleWriteBringsTheUnseenPostBackLive()
     {
         foreach (var type in LifecycleTypes)
         {
-            Choose(type, PostStatus.Live).Should().Be(DeliveryEventType.PostNew);
-            Choose(type, PostStatus.Suspect).Should().BeNull();
+            Choose(type, PostStatus.Live, isArriving: true).Should().Be(DeliveryEventType.PostNew);
+            Choose(type, PostStatus.Live).Should().BeNull("the post was live before {0} too", type);
+            Choose(type, PostStatus.Suspect, isArriving: true).Should().BeNull();
         }
     }
 

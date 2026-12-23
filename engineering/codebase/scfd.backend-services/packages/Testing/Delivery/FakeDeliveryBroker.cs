@@ -301,7 +301,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             {
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(entry.Subscription.Selector!, facts, scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
                 var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
-                if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, StatusOf(post)) is { } delivered)
+                if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, StatusOf(post), isReturning) is { } delivered)
                     AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation, string.Empty);
             }
         }

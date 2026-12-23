@@ -67,7 +67,7 @@ internal static class DeliveryEventWriter
                 joined.Add(subscription);
         }
         await AppendStoredAnswerAsync(connection, transaction, post, joined, at, filters, ct);
-        await AppendSelectorsAsync(connection, transaction, post, type, runId, linkId, at, ct);
+        await AppendSelectorsAsync(connection, transaction, post, type, isReturning, runId, linkId, at, ct);
     }
 
     /// <summary>Appends an unchanged post as <c>post.new</c> to the pipelines that found it only now.</summary>
@@ -153,7 +153,7 @@ internal static class DeliveryEventWriter
             if (IsWithinSection(holder.ContentSourceId, holder.Scope, carrying) && filters.IsPassing(holder.FilterKey, carrying.Base) == true)
                 await AppendOneAsync(connection, transaction, holder.Id, carrying, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
                     itemSuffix: itemSuffix);
-        await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventType.PostExtracted, null, null, at, ct, itemSuffix);
+        await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventType.PostExtracted, isReturning: false, null, null, at, ct, itemSuffix);
     }
 
     /// <summary>Appends the post's stored listing answer to subscriptions that got the post only now.</summary>
@@ -193,8 +193,8 @@ internal static class DeliveryEventWriter
 
     /// <summary>Appends a post write to the container's selector subscriptions, each judging the revision.</summary>
     /// <remarks>Every write reaches a selector; a post it cannot judge yet gets no event.</remarks>
-    private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
-        DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
+    private static async Task AppendSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, bool isReturning,
+        Guid? runId, Guid? linkId, DateTimeOffset at, CancellationToken ct, string? itemSuffix = null)
     {
         var selectors = await PostgresSelectorRepository.ReadSelectorsAsync(connection, transaction, post.Id, ct);
 
@@ -208,7 +208,7 @@ internal static class DeliveryEventWriter
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
-            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state, StatusOf(post)) is { } delivered)
+            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state, StatusOf(post), isReturning) is { } delivered)
                 await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
                     PostgresSelectorRepository.Matched(selector.Version, evaluation), itemSuffix);
         }

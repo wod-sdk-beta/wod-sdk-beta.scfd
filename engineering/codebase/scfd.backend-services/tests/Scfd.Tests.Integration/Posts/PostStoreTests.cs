@@ -1,5 +1,6 @@
 using System.Text;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -97,6 +98,20 @@ public sealed class PostStoreTests
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
         page.Data.Should().ContainSingle(); page.Data[0].Revision.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SaveCapture_ShouldTakeOneConnection_WhenTheLinkIsNew()
+    {
+        await using var host = await PostHost.StartAsync();
+        await using var services = host.BuildServicesOfOneConnection();
+        await using var scope = services.CreateAsyncScope();
+        var capture = Capture(host, "one-connection", "An ad that an import brings while every other connection is taken.");
+
+        var saved = PostHost.Value(await scope.ServiceProvider.GetRequiredService<IPostBroker>()
+            .SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope("One connection", capture.ContentProjection)));
+
+        saved.IsPostCreated.Should().BeTrue("the save holds the posts lock, so it must not wait for a second connection");
     }
 
     [Fact]

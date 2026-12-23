@@ -99,7 +99,8 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleProvisioning`):
 
-- Setup's only write to a pipeline that exists is `IPipelineScheduleService.TurnOnAsync`, which turns the asked rows on as they are
+- Setup's only write to a pipeline that exists, `instagramHourly` aside (it saves over the values it just read, so an operator's
+  save between the two is lost), is `IPipelineScheduleService.TurnOnAsync`, which turns the asked rows on as they are
   stored at that moment. A name, limit, cadence or switch an operator saves, or a newer plan another host syncs, while setup
   runs stays. Setup then reads the pipeline again, so its answer tells what is stored.
 - A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a row

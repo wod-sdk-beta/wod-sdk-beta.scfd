@@ -602,6 +602,19 @@ describe('stored source profiles', () => {
     expect(form.get('label[for="' + inputs[0]!.attributes('id') + '"]').text()).toBe('Publisher profile URL');
   });
 
+  it('gives the SDK text input a bound as text and saves the number it holds, typed as text or as a number', async () => {
+    const { wrapper, writes } = mountProfiles([existing]);
+    await flushPromises();
+    const form = wrapper.get('form[aria-label="Profile limits"]');
+    const [size, pages]: VueWrapper[] = form.findAllComponents(TextInput);
+    expect([size!, pages!].map((input) => (input.props() as { modelValue: unknown }).modelValue)).toEqual(['25', '4']);
+    size!.vm.$emit('update:modelValue', 10);
+    pages!.vm.$emit('update:modelValue', '2');
+    await form.trigger('submit');
+    await flushPromises();
+    expect(writes).toMatchObject([{ body: { limits: { pageSize: 10, maxPages: 2 } } }]);
+  });
+
   it('sits flat in the Settings Profiles panel and is its own content card on Pipelines', async () => {
     const cardsAround = (wrapper: ReturnType<typeof mount>) =>
       wrapper
