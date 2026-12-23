@@ -353,6 +353,61 @@ public sealed class PipelinePlanSyncTests
     }
 
     [Fact]
+    public async Task Sync_ShouldLeaveAFreshDatabaseAsItWas_WhenTheSecondTargetFailsAfterEveryEarlierWrite()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        // Targets apply in key order, so the valid "bread" pipeline is written before "stalls" is refused.
+        var refused = PlanSamples.Stalls with { Limits = new() { MaxPages = 51 } };
+        await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Target("bread"), refused));
+        var content = await ContentStoreProbe.AllRowsAsync(connectionString);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.PipelinePlans);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(content, "publishers, sources, categories and settings roll back");
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().BeEmpty();
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("two plans for one source", false)]
+    [InlineData("two plans for one source", true)]
+    [InlineData("two packages declaring one source", false)]
+    [InlineData("two packages declaring one source", true)]
+    [InlineData("two packages declaring one publisher", false)]
+    [InlineData("two packages declaring one publisher", true)]
+    public async Task Sync_ShouldPublishNoPlanAndNoRow_WhenTwoDeclarationsConflictInEitherOrder(string conflict, bool isReversed)
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var plan = PlanSamples.Plan(PlanSamples.Stalls);
+        Action<IServiceCollection> rival = conflict switch
+        {
+            "two plans for one source" => services => services.AddSingleton(PlanSamples.Plan(PlanSamples.Fruit)),
+            "two packages declaring one source" => services => services.AddSingleton(PackageSamples.Package(
+                [PackageSamples.Publisher("rival", "Rival")], [PackageSamples.Source(PlanSamples.SourceKey, "rival")])),
+            _ => services => services.AddSingleton(PackageSamples.Package(
+                [PackageSamples.Publisher("market", "Rival market")], [PackageSamples.Source("rival_site", "market")])),
+        };
+        await using var host = await StartAsync(connectionString, files: null, services =>
+        {
+            if (isReversed)
+                rival(services);
+            PlanSamples.Load(services, plan);
+            if (!isReversed)
+                rival(services);
+        });
+        var content = await ContentStoreProbe.AllRowsAsync(connectionString);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        (error.StageType, error.Type).Should().Be((ContentPackageSyncStageType.Composition, AppErrorType.Validation));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(content);
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().BeEmpty();
+        host.Parts.FileUploads.Uploads.Should().Be(0);
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Sync_ShouldFailAtTheCompositionStage_WhenAPlanNamesASourceNoLoadedPackageDeclares()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();

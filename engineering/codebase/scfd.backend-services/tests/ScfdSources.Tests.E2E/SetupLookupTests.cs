@@ -1,8 +1,12 @@
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -13,6 +17,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class SetupLookupTests
 {
     private static readonly string[] SourceTables = ["content_publishers", "content_sources", "content_source_categories"];
+    private static readonly string[] OperatorTables = ["tenants", "content_source_settings", "pipelines", "schedules", "subscriptions"];
 
     [Theory]
     [InlineData("marketplace")]
@@ -77,6 +82,45 @@ public sealed class SetupLookupTests
 
         second.Exit.Should().Be(0, second.Error);
         (await StoreSnapshot.TakeAsync(host)).ChangedSince(afterFirst).Should().NotContain(SourceTables);
+    }
+
+    [Theory]
+    [InlineData("marketplace")]
+    [InlineData("ocharo")]
+    public async Task Setup_ShouldRewriteNoSettingPipelineOrSubscription_WhenItRunsAgainOverAnOperatorsChanges(string verb)
+    {
+        await using var host = await SetupHost.StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), Packages(verb));
+        string[] withSchedules = [.. SetupArguments(verb), "--schedules"];
+        var first = await SetupHost.RunAsync(host, verb, withSchedules);
+        first.Exit.Should().Be(0, first.Error);
+        var asSetUp = await StoreSnapshot.TakeAsync(host);
+        await ChangeAsAnOperatorAsync(host);
+        var changed = await StoreSnapshot.TakeAsync(host);
+        changed.ChangedSince(asSetUp).Should().Contain(["content_source_settings", "pipelines", "schedules", "subscriptions"]);
+        SetupHost.ClockOf(host).Advance(TimeSpan.FromDays(2));
+
+        var second = await SetupHost.RunAsync(host, verb, withSchedules);
+
+        second.Exit.Should().Be(0, second.Error);
+        (await StoreSnapshot.TakeAsync(host)).ChangedSince(changed).Should().NotContain(OperatorTables);
+    }
+
+    /// <summary>Changes one subscription's source, pipeline and status the way an operator does.</summary>
+    private static async Task ChangeAsAnOperatorAsync(WebApplication host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var modes = scope.ServiceProvider.GetRequiredService<IContentSourceModeService>();
+        // Not every pipeline a setup subscribes to has a schedule to turn off.
+        var scheduled = (await registry.ListPipelinesAsync()).ValueOrThrow().Where(item => item.Schedules.Any(row => row.IsEnabled)).ToDictionary(item => item.Id);
+        var subscription = (await delivery.ListSubscriptionsAsync(null)).ValueOrThrow().First(item => item.PipelineId is { } id && scheduled.ContainsKey(id));
+        var pipeline = scheduled[subscription.PipelineId!.Value];
+
+        Assert.IsType<Result.Success>(await modes.UpdateModelProcessingModeAsync(pipeline.ContentSourceId, ModelProcessingModeType.Manual));
+        (await registry.UpdatePipelineAsync(pipeline.Id, new() { Name = "Renamed by the operator", Scope = pipeline.Scope, Schedules = [] }))
+            .ValueOrThrow();
+        (await delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
     }
 
     [Theory]

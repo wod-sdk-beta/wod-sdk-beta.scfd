@@ -292,6 +292,33 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task Subscriptions_ShouldRefuseAnotherTenantsStateAndSelectorWrite_AndLeaveItUnchanged()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var own = await LaneAsync(operatorClient);
+        var other = await LaneAsync(operatorClient);
+        using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, TenantScopes));
+        var foreign = await DataAsync(await PostAsync(operatorClient, "/api/subscriptions", new
+        {
+            tenantId = other.TenantId, name = "another-tenants-events", backfillModeType = "none",
+            selector = new { subjectTypes = new[] { "event" } },
+        }));
+        var path = $"/api/subscriptions/{foreign.GetProperty("id").GetString()}";
+        var change = new { selector = new { subjectTypes = new[] { "listing" } } };
+
+        await ExpectAsync(client.PutAsJsonAsync($"{path}/state", new { status = "archived" }), HttpStatusCode.NotFound);
+        await ExpectAsync(client.PutAsJsonAsync($"{path}/selector", change), HttpStatusCode.NotFound);
+        var kept = await DataAsync(await operatorClient.GetAsync(path));
+
+        kept.GetProperty("status").GetString().Should().Be("active");
+        kept.GetProperty("selectorVersion").GetInt32().Should().Be(1);
+
+        // The operator's same two writes apply, so the refusals above were about the tenant.
+        await ExpectAsync(operatorClient.PutAsJsonAsync($"{path}/selector", change), HttpStatusCode.OK);
+        await ExpectAsync(operatorClient.PutAsJsonAsync($"{path}/state", new { status = "archived" }), HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Keys_ShouldRequireEachEngineRouteScope()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);

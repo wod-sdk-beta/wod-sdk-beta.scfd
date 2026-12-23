@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Tagging;
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
@@ -11,6 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.Budget;
@@ -102,6 +104,31 @@ public sealed class SpendGuardTests
             .Should().Be("done:,unavailable:budgetExhausted");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='post-tags'")).Should().Be(1,
             "the unavailable row retries once the window allows it");
+    }
+
+    [Fact]
+    public async Task Tags_ShouldKeepTheSourcesModeAndTheBudget_WhenTheSavedPostsPipelineIsPaused()
+    {
+        await using var host = await StartAsync();
+        var waiting = await host.SaveAsync("waiting", Title, "Moda haftaligi dekabrda bo'ladi.");
+        await host.ScalarAsync<int>("UPDATE scfd.pipelines SET status='paused', pause_reason_type='operator' WHERE id=@pipeline RETURNING 1",
+            ("pipeline", host.PipelineId));
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
+
+        await host.Tags.ProcessDueAsync();
+
+        host.Caller.Requests.Should().BeEmpty("a manual source's saved post is not processed on its own");
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(), inputTokens: 1_000_000));
+        (await host.Tags.RunAsync(waiting.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done, "a hand run is allowed");
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Auto)).ValueOrThrow();
+        await host.SaveAsync("held", Title, "Moda haftaligi fevralda bo'ladi.");
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(0, "a hard guard claims nothing while collection is paused");
+
+        host.Caller.Requests.Should().ContainSingle();
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='post-tags'")).Should().Be(1, "the post waits");
     }
 
     [Fact]

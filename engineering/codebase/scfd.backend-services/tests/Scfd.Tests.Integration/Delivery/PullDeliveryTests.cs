@@ -131,6 +131,40 @@ public sealed class PullDeliveryTests
     }
 
     [Fact]
+    public async Task Pull_ShouldReturnTheSameEventIdsAndSources_WhenAnOldCursorResumesAfterThePostGainedASource()
+    {
+        await using var host = await PostHost.StartAsync();
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
+        const string origin = "https://organizer.example/fair/1";
+        async Task SaveAsync(Guid contentSourceId, string domain, string text)
+        {
+            host.Clock.Advance(TimeSpan.FromHours(1));
+            var capture = PostStoreTests.Capture(host, "fair", text, domain) with { OriginKey = origin };
+            PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId, null, capture, PostStoreTests.Envelope("Fair", text)));
+        }
+
+        await SaveAsync(host.ContentSourceId, "mstar.uz", "A fashion fair.");
+        var first = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
+        await SaveAsync(host.ContentSourceId, "mstar.uz", "A fashion fair, now in December.");
+        var second = await host.ContentSourceAsync("other.example");
+        await SaveAsync(second, "other.example", "A fashion fair, now in December.");
+        await SaveAsync(second, "other.example", "A fashion fair, moved to January.");
+        await SaveAsync(host.ContentSourceId, "mstar.uz", "A fashion fair, moved to February.");
+        int stored = (int)await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event");
+
+        var all = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == stored);
+        var resumed = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == stored - 1, first.Next);
+
+        stored.Should().BeGreaterThan(2);
+        (await host.ScalarAsync<long>("SELECT count(DISTINCT content_source_id) FROM scfd.post_links")).Should().Be(2);
+        resumed.Data.Select(Identity).Should().Equal(all.Data.Skip(1).Select(Identity));
+        Identity(all.Data[0]).Should().Be(Identity(first.Data[0]), "an event keeps the id, link and content it was written with");
+    }
+
+    private static (Guid, string, DeliveryEventType, int?, Guid?, string) Identity(DeliveryEvent item) =>
+        (item.EventId, item.ItemId, item.Type, item.Revision, item.LinkId, item.Data!.Value.GetRawText());
+
+    [Fact]
     public async Task Pull_ShouldProjectManuallyEnteredEvent_WhenNoStoredProjectionExists()
     {
         await using var host = await PostHost.StartAsync();
