@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module;
@@ -15,38 +16,42 @@ public sealed class ScheduleProvisioningTests
     ];
 
     [Fact]
-    public void EnabledCadence_ShouldReturnNull_WhenThePipelineWasTurnedOffAutomatically()
+    public void ToTurnOn_ShouldBeEmpty_WhenThePipelineWasTurnedOffAutomatically()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false), Row(WorkType.Check, isEnabled: false)) with
         {
             AutoOff = new() { AtUtc = DateTimeOffset.UtcNow, RunId = Guid.NewGuid(), Failures = 10, ReasonType = FetchOutcomeType.Blocked },
         };
 
-        ScheduleProvisioning.EnabledCadence(pipeline, Defaults).Should().BeNull("the setup leaves a turned-off pipeline as it is");
-        ScheduleProvisioning.EnabledCadence(pipeline with { Schedules = [] }, Defaults).Should().BeNull("a missing row is not added either");
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().BeEmpty("the setup leaves a turned-off pipeline as it is");
+        ScheduleSwitchRules.ToTurnOn(pipeline with { Schedules = [] }, Defaults).Should().BeEmpty("a missing row is not added either");
     }
 
     [Fact]
-    public void EnabledCadence_ShouldTurnOnTheDisabledRowsAndAddTheMissingOnes_WhenThePipelineHasNoAutoOff()
+    public void ToTurnOn_ShouldNameTheDisabledRowsAndTheMissingOnes_WhenThePipelineHasNoAutoOff()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false));
 
-        var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
-
-        cadence.Should().NotBeNull();
-        cadence!.Select(row => (row.Type, row.IsEnabled)).Should().BeEquivalentTo([(WorkType.Capture, true), (WorkType.Check, true)]);
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().Equal(Defaults);
+        ScheduleSwitchRules.ToTurnOn(pipeline, [.. Defaults.Select(row => row with { IsEnabled = false })]).Should().BeEmpty("nobody asked for schedules");
     }
 
     [Fact]
-    public void EnabledCadence_ShouldLeaveARowOff_WhenAnOperatorTurnedItOff()
+    public void ToTurnOn_ShouldLeaveARowOff_WhenAnOperatorTurnedItOff()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false) with { TurnedOffAtUtc = DateTimeOffset.UtcNow }, Row(WorkType.Check, isEnabled: false));
 
-        var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
-
-        cadence!.Select(row => (row.Type, row.IsEnabled)).Should().BeEquivalentTo([(WorkType.Capture, false), (WorkType.Check, true)]);
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
         ScheduleProvisioning.LeftOff(pipeline, Defaults).Should().Equal(WorkType.Capture);
         ScheduleProvisioning.LeftOff(pipeline, [.. Defaults.Select(row => row with { IsEnabled = false })]).Should().BeEmpty("nobody asked for schedules");
+    }
+
+    [Fact]
+    public void ToTurnOn_ShouldLeaveAManualRowOff_AsItHasNoCadence()
+    {
+        var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false) with { ModeType = ScheduleModeType.Manual }, Row(WorkType.Check, isEnabled: true));
+
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().BeEmpty();
     }
 
     [Fact]
@@ -60,23 +65,19 @@ public sealed class ScheduleProvisioningTests
     }
 
     [Fact]
-    public void EnabledCadence_ShouldReturnNull_WhenEveryRowIsAlreadyOn()
+    public void ToTurnOn_ShouldBeEmpty_WhenEveryRowIsAlreadyOn()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: true), Row(WorkType.Check, isEnabled: true));
 
-        ScheduleProvisioning.EnabledCadence(pipeline, Defaults).Should().BeNull();
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().BeEmpty();
     }
 
     [Fact]
-    public void EnabledCadence_ShouldKeepCaptureOff_WhenTheSectionRunsTheStagedPath()
+    public void ToTurnOn_ShouldKeepCaptureOff_WhenTheSectionRunsTheStagedPath()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false), Row(WorkType.PostPreviewCapture, isEnabled: true));
 
-        var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
-
-        cadence.Should().NotBeNull();
-        cadence!.Single(row => row.Type == WorkType.Capture).IsEnabled.Should().BeFalse();
-        cadence.Single(row => row.Type == WorkType.Check).IsEnabled.Should().BeTrue();
+        ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
     }
 
     private static PipelineModel Pipeline(params ScheduleModel[] schedules) => new()

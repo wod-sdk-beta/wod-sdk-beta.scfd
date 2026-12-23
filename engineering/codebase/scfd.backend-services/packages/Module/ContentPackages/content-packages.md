@@ -100,7 +100,8 @@ an operator's.
 - An operator changes a name, a limit or a cadence through `UpdatePipelineAsync`, and it survives every start and every later
   declaration. Setting the declared value again returns the row to the plan. The URL is the plan's: an update that moves a
   planned pipeline to another scope answers `Conflict`.
-- These fail the sync, with their code in event `2103`: a URL another pipeline of the source holds (`RouteTaken`), a new selection
+- These fail the sync, with their code in event `2103`: a URL another pipeline of the source keeps (`RouteTaken`; a target
+  that starts from another URL in the same plan gives its own up, so two targets may exchange them), a new selection
   under a stored key (`SelectionChanged`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
   refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
 - A target no loaded plan declares any more keeps its rows and runs under its switch. The sync names such targets in one

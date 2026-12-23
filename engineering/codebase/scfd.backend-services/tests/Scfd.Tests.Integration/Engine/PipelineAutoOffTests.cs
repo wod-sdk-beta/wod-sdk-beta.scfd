@@ -36,7 +36,7 @@ public sealed class PipelineAutoOffTests
         {
             tenth = await RunAsync(host, registration.PipelineId);
 
-            tenth.Status.Should().Be(RunStatus.Partial);
+            tenth.Status.Should().Be(RunStatus.Failed);
             tenth.FetchOutcomeType.Should().Be(FetchOutcomeType.Blocked);
             if (index < 10)
             {
@@ -67,7 +67,7 @@ public sealed class PipelineAutoOffTests
         warning.GetStructuredStateValue("FetchOutcomeType").Should().Be("blocked");
         warning.Message.Should().NotContain("http");
 
-        (await RunAsync(host, registration.PipelineId)).Status.Should().Be(RunStatus.Partial, "a run started by hand still runs");
+        (await RunAsync(host, registration.PipelineId)).Status.Should().Be(RunStatus.Failed, "a run started by hand still runs");
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public sealed class PipelineAutoOffTests
 
         var manual = await RunAsync(host, registration.PipelineId);
 
-        manual.Status.Should().Be(RunStatus.Partial);
+        manual.Status.Should().Be(RunStatus.Failed);
         (await StateAsync(host, registration.PipelineId)).Off.Should().Be(record);
         Warnings(logger).Should().ContainSingle();
     }

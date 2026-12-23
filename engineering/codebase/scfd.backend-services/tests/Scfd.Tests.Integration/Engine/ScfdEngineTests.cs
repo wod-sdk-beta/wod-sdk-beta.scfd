@@ -88,7 +88,7 @@ public sealed class ScfdEngineTests
         var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
 
         (await host.DrainAsync()).Should().Be(1);
-        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Partial);
+        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Failed);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state IN ('pending','failed')")).Should().Be(2);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.step_attempts WHERE outcome='network_error' AND retry_at IS NOT NULL")).Should().Be(1);
     }
@@ -744,7 +744,7 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
-    public async Task Challenge_ShouldRecordPartialRunAndPauseTheHostWithoutRetrying()
+    public async Task Challenge_ShouldFailTheRunAndPauseTheHostWithoutRetrying()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
@@ -765,7 +765,7 @@ public sealed class ScfdEngineTests
 
         var complete = EngineHost.Data(await runs.GetAsync(run.Id));
 
-        complete.Status.Should().Be(RunStatus.Partial);
+        complete.Status.Should().Be(RunStatus.Failed);
         complete.FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         host.Fetcher.Calls.Should().HaveCount(2);
         (await host.ScalarAsync<DateTimeOffset>("SELECT paused_until FROM scfd.host_lane WHERE host_key='mstar.uz'"))

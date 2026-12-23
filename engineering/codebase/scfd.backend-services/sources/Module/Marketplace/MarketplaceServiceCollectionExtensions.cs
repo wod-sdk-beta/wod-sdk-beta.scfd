@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -31,7 +32,7 @@ public static class MarketplaceServiceCollectionExtensions
         services.TryAddKeyedScoped<ICaptureProcessor, RentalTermsV2Processor>(RentalTermsDefinition.ProcessorKey);
         services.TryAddScoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
-            provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
             provider.GetService<IContentSourceCatalogRecords>(), provider.GetService<MarketplaceRegisteredSites>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentSourceCatalog, MarketplaceContentSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();

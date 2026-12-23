@@ -255,19 +255,11 @@ public sealed class DiscoveryRetryTests
     {
         await using var host = await EngineHost.StartAsync();
         var pipeline = (await host.RegisterAsync()).PipelineId;
-        host.Fetcher.Set(Entry, Listing(First), "application/xml");
-        Answer(host, First, refusal);
 
-        // The lane reads the catalog before each refusal of the ad, whose first refusal counts nothing.
-        for (int cycle = 0; cycle < PostgresDiscoveryRepository.DetailAttemptLimit + 1; cycle++)
-        {
-            (await host.ScalarAsync<long>("SELECT coalesce(max(detail_attempts),0)::bigint FROM scfd.discoveries")).Should().Be(Math.Max(0, cycle - 1));
-            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
-            await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
-            host.Clock.Advance(TimeSpan.FromHours(25));
-        }
+        // The first refusal counts nothing: no other listing was read between it and an earlier one.
+        await RefuseBesideReadListingsAsync(host, pipeline, refusal, PostgresDiscoveryRepository.DetailAttemptLimit + 1);
 
-        (await host.ScalarAsync<bool>("SELECT next_detail_at='infinity' FROM scfd.discoveries")).Should().BeTrue();
+        (await host.ScalarAsync<bool>("SELECT next_detail_at='infinity' FROM scfd.discoveries WHERE url=@url", ("url", First))).Should().BeTrue();
         host.Fetcher.Calls.Clear();
         for (int cycle = 0; cycle < 3; cycle++)
         {
@@ -285,20 +277,61 @@ public sealed class DiscoveryRetryTests
     {
         await using var host = await EngineHost.StartAsync();
         var pipeline = (await host.RegisterAsync()).PipelineId;
-        host.Fetcher.Set(Entry, Listing(First), "application/xml");
-        Answer(host, First, FetchOutcomeType.Blocked);
-        for (int cycle = 0; cycle < 3; cycle++)
-        {
-            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
-            await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
-            host.Clock.Advance(TimeSpan.FromHours(25));
-        }
-        (await host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries")).Should().Be(2);
+        await RefuseBesideReadListingsAsync(host, pipeline, FetchOutcomeType.Blocked, cycles: 3);
+        (await host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries WHERE url=@url", ("url", First))).Should().Be(2);
         host.Fetcher.Set(First, Event(1));
 
-        (await RunAsync(host, pipeline, WorkType.PostFollowUpCapture)).Captured.Should().Be(1);
+        await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
 
-        (await host.ScalarAsync<bool>("SELECT detail_attempts=0 AND refused_at IS NULL FROM scfd.discoveries")).Should().BeTrue();
+        (await host.ScalarAsync<bool>("SELECT detail_state='captured' AND detail_attempts=0 AND refused_at IS NULL FROM scfd.discoveries WHERE url=@url", ("url", First)))
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Details_ShouldAllBeRead_WhenTheHostRefusedEachOfThemForLongButServedItsCatalog()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        host.Fetcher.Set(Entry, Listing(First, Second), "application/xml");
+        Answer(host, First, FetchOutcomeType.Blocked);
+        Answer(host, Second, FetchOutcomeType.Blocked);
+
+        // Each run ends at its first refusal, so both are refused half as often as the runs go.
+        for (int cycle = 0; cycle < PostgresDiscoveryRepository.DetailAttemptLimit; cycle++)
+        {
+            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+            host.Clock.Advance(TimeSpan.FromMinutes(1));
+            (await RunAsync(host, pipeline, WorkType.PostFollowUpCapture)).FetchOutcomeType.Should().Be(FetchOutcomeType.Blocked);
+            host.Clock.Advance(TimeSpan.FromHours(25));
+        }
+
+        (await host.ScalarAsync<long>("SELECT sum(detail_attempts) FROM scfd.discoveries")).Should().Be(0, "a results page says nothing about the ads");
+        host.Fetcher.Set(First, Event(1));
+        host.Fetcher.Set(Second, Event(2));
+        (await RunAsync(host, pipeline, WorkType.PostFollowUpCapture)).Captured.Should().Be(2);
+    }
+
+    /// <summary>Refuses the first listing in each cycle, after the run read a new one beside it.</summary>
+    private static async Task RefuseBesideReadListingsAsync(EngineHost host, Guid pipeline, FetchOutcomeType refusal, int cycles)
+    {
+        Answer(host, First, refusal);
+        List<string> listed = [First];
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        for (int cycle = 0; cycle < cycles; cycle++)
+        {
+            (await host.ScalarAsync<long>("SELECT coalesce(max(detail_attempts),0)::bigint FROM scfd.discoveries WHERE url=@url", ("url", First)))
+                .Should().Be(Math.Max(0, cycle - 1));
+            listed.Add($"https://mstar.uz/events/other-{cycle}");
+            host.Fetcher.Set(listed[^1], Event(2));
+            host.Fetcher.Set(Entry, Listing([.. listed]), "application/xml");
+            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+            var run = EngineHost.Data(await runs.StartAsync(pipeline, WorkType.PostFollowUpCapture));
+            // A refusal ends the run, and items queued at one time have no order of their own.
+            await host.ExecuteAsync("UPDATE scfd.work_item SET priority=priority-1 WHERE run_id=@run AND target=@url", ("run", run.Id), ("url", First));
+            await host.DrainAsync();
+            host.Clock.Advance(TimeSpan.FromHours(25));
+        }
     }
 
     /// <summary>Finds the listing gone, publishes its page two days later and expects a saved post.</summary>

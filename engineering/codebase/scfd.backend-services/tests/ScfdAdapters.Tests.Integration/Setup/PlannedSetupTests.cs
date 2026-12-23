@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -182,6 +183,77 @@ public sealed class PlannedSetupTests
         (await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent)).Schedules.Should().OnlyContain(row => row.IsEnabled && row.TurnedOffAtUtc == null);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Setup_ShouldKeepWhatAnOperatorSaves_WhileItRuns(bool isMarketplace)
+    {
+        await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
+        var planned = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync()))
+            .First(row => isMarketplace ? row.TargetKey == OlxPipelinePlan.ApartmentsRent : row.Scope.Url!.Contains("afisha.uz", StringComparison.Ordinal));
+        Task SaveAsync(string name, int captureHours, bool isCheckOn) => UpdateAsync(host, planned, new PipelineUpdate
+        {
+            Name = name, Scope = planned.Scope,
+            Schedules =
+            [
+                new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(captureHours), IsEnabled = false },
+                new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), IsEnabled = isCheckOn },
+            ],
+        });
+        await SaveAsync("Before", captureHours: 6, isCheckOn: true);
+
+        var leftOff = await RunBesideAsync(host, isMarketplace, () => SaveAsync("Renamed", captureHours: 7, isCheckOn: false));
+
+        var stored = await host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.GetPipelineAsync(planned.Id));
+        stored.Name.Should().Be("Renamed");
+        stored.Schedules.Select(row => (row.Type, row.Every, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, TimeSpan.FromHours(7), true), (WorkType.Check, TimeSpan.FromHours(24), false));
+        leftOff[planned.Id].Should().Equal([WorkType.Check], "setup tells what is stored now");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldLeaveANewerPlanInForce_WhenItSyncsWhileSetupRuns()
+    {
+        string connectionString = await SetupHost.NewDatabaseAsync();
+        var clock = SetupHost.NewClock();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using var host = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Compose));
+
+        await RunBesideAsync(host, isMarketplace: true, () => StartChangedAsync("Second name", 3));
+
+        await AssertAsync("Second name", 3);
+        await StartChangedAsync("Third name", 4);
+        await AssertAsync("Third name", 4);
+
+        async Task StartChangedAsync(string name, int hours)
+        {
+            await using var next = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, services =>
+            {
+                Compose(services);
+                services.RemoveAll<PipelinePlanDeclaration>();
+                services.AddSingleton(OlxPipelinePlan.Declaration with
+                {
+                    Targets =
+                    [
+                        .. OlxPipelinePlan.Declaration.Targets.Select(target => target.Key != OlxPipelinePlan.ApartmentsRent ? target : target with
+                        {
+                            Name = name,
+                            Operations = [.. target.Operations.Select(item => item.Type == WorkType.Capture ? item with { Every = TimeSpan.FromHours(hours) } : item)],
+                        }),
+                    ],
+                });
+            }));
+        }
+
+        async Task AssertAsync(string name, int hours)
+        {
+            var stored = await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent);
+            stored.Name.Should().Be(name);
+            stored.Schedules.Select(row => (row.Type, row.IsEnabled)).Should().Equal((WorkType.Capture, true), (WorkType.Check, true));
+            stored.Schedules[0].Every.Should().Be(TimeSpan.FromHours(hours));
+        }
+    }
+
     [Fact]
     public async Task StageSave_ShouldRecordWhenTheOperatorTurnedTheStageOff()
     {
@@ -300,6 +372,29 @@ public sealed class PlannedSetupTests
         setup.Searches.Single(search => search.Key == "olx-apartments-rent").PipelineId.Should().Be(legacy.Id);
         (await host.ScalarAsync<string>(history)).Should().Be(stored, "the run and the subscription stay as stored");
         (await host.ScalarAsync<long>($"SELECT count(*) FROM scfd.subscriptions WHERE pipeline_id = '{legacy.Id}'")).Should().Be(1, "setup finds the legacy subscription");
+    }
+
+    /// <summary>Runs a setup with schedules, and a rival write between the setup's first read and its writes.</summary>
+    /// <returns>The schedules the setup left off, by pipeline.</returns>
+    private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<WorkType>>> RunBesideAsync(SetupHost host, bool isMarketplace, Func<Task> rival)
+    {
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var held = await connection.BeginTransactionAsync();
+        // Setup reads the pipelines first and its tenant next, and the rival needs no tenant.
+        await using (var take = new NpgsqlCommand("LOCK TABLE scfd.tenants IN ACCESS EXCLUSIVE MODE", connection, held))
+            await take.ExecuteNonQueryAsync();
+        var setup = Task.Run(async () => isMarketplace
+            ? (await SetupAsync(host, MarketplaceProfiles.Haven, schedules: true)).Searches.ToDictionary(row => row.PipelineId, row => row.SchedulesLeftOff)
+            : (await OcharoAsync(host, schedules: true)).ContentSources.ToDictionary(row => row.PipelineId, row => row.SchedulesLeftOff));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (await host.ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation='scfd.tenants'::regclass") == 0)
+            await Task.Delay(10, deadline.Token);
+
+        await rival();
+        await held.RollbackAsync();
+
+        return await setup;
     }
 
     private static void Compose(IServiceCollection services) => services.AddScfdListingContentSources().AddOcharoEventContentSources();

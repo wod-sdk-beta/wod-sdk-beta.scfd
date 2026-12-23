@@ -104,7 +104,9 @@ internal sealed class PipelinePlanSyncService(
 
             string scopeKey = RegistrationRules.CanonicalScopeKey(scope).ScopeKey!;
             var keyed = pipelines.SingleOrDefault(row => row.TargetKey == target.Key);
-            var holder = pipelines.SingleOrDefault(row => row.ScopeKey == scopeKey && row != keyed);
+            // A target that starts from another URL in this plan gives this one up, whichever of the two comes first.
+            var holder = pipelines.SingleOrDefault(row => row.ScopeKey == scopeKey && row != keyed && !plan.Targets.Any(other =>
+                other.Key == row.TargetKey && RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = other.Url }).ScopeKey != scopeKey));
             if (holder is not null && (keyed is not null || holder.TargetKey is not null))
                 return Fail(PipelinePlanErrors.RouteTaken(target.Key,
                     holder.TargetKey is { } other ? $"the target {other}" : $"the pipeline {holder.Id}"));
@@ -130,6 +132,11 @@ internal sealed class PipelinePlanSyncService(
             updated++;
         }
 
+        // The rows are written one by one, so each that moves leaves its address first and the next may take it.
+        var moved = pipelines.Where(row => db.Entry(row) is { State: EntityState.Modified } entry && entry.Property(item => item.ScopeKey).IsModified)
+            .Select(row => row.Id).ToArray();
+        if (moved.Length > 0)
+            await db.Database.ExecuteSqlAsync($"UPDATE scfd.pipelines SET scope_key = id::text WHERE id = ANY({moved})", ct);
         if (addsCheck)
             await StoredLinkChecks.EnableAsync(db, adapters, source, ct);
 

@@ -10,6 +10,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -315,6 +316,40 @@ public sealed class PipelinePlanSyncTests
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
         (await ScalarAsync<string>(connectionString, "SELECT name FROM scfd.content_publishers")).Should().Be("Old name");
         host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("stalls", "nuts", null)]
+    [InlineData("nuts", "fruit", null)]
+    [InlineData("stalls", "fruit", null)]
+    [InlineData("nuts", "stalls", "bread")]
+    [InlineData("nuts", "stalls", "zoo")]
+    public async Task Sync_ShouldMoveAUrlBetweenTargets_WhateverTheirKeyOrder(string fruitUrl, string stallsUrl, string? taker)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        IReadOnlyList<PipelineModel> stored;
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit)))
+        {
+            await first.SyncedAsync();
+            stored = await PipelinesAsync(first);
+        }
+        List<PipelineTargetSpec> targets =
+        [
+            PlanSamples.Fruit with { Url = PlanSamples.Origin + fruitUrl }, PlanSamples.Stalls with { Url = PlanSamples.Origin + stallsUrl },
+        ];
+        // A new target may take the URL that the fruit target gives up, its key before or after the fruit's.
+        if (taker is not null)
+            targets.Add(PlanSamples.Target(taker) with { Url = PlanSamples.Fruit.Url });
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan([.. targets]));
+        await host.SyncedAsync();
+
+        var moved = await PipelinesAsync(host);
+        moved.Select(row => (row.TargetKey, row.Scope.Url)).Should().BeEquivalentTo(targets.Select(target => ((string?)target.Key, (string?)target.Url)));
+        moved.Select(row => row.ScopeKey).Should().BeEquivalentTo(targets.Select(target => RegistrationRules.CanonicalScopeKey(new() { Url = target.Url }).ScopeKey));
+        foreach (var row in stored)
+            moved.Single(item => item.TargetKey == row.TargetKey).Id.Should().Be(row.Id, "a target keeps its pipeline when its URL moves");
     }
 
     [Fact]

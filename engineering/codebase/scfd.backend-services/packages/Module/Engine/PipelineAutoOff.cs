@@ -65,7 +65,7 @@ public sealed partial class PipelineAutoOff(
         int? own;
         DateTimeOffset? since;
         await using (NpgsqlCommand lockRow = connection.Command(transaction,
-            "SELECT auto_off_after,failures_since FROM scfd.pipelines WHERE id=@pipeline FOR UPDATE", ("pipeline", pipelineId)))
+            "SELECT auto_off_after,failures_since FROM scfd.pipelines WHERE id=@pipeline FOR NO KEY UPDATE", ("pipeline", pipelineId)))
         {
             await using NpgsqlDataReader reader = await lockRow.ExecuteReaderAsync(ct);
 

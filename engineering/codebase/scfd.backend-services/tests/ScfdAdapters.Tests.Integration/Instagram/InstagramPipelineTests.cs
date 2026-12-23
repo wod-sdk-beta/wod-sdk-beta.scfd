@@ -114,7 +114,7 @@ public sealed class InstagramPipelineTests
 
         RunModel refused = await fixture.CaptureAsync();
 
-        refused.Status.Should().Be(RunStatus.Partial);
+        refused.Status.Should().Be(RunStatus.Failed);
         refused.CompletionReasonType.Should().Be(RunReasonType.SourceOutcome);
         refused.FetchOutcomeType.Should().Be(FetchOutcomeType.LoginRequired);
         refused.Requests.Should().Be(1);
@@ -408,7 +408,7 @@ public sealed class InstagramPipelineTests
         var run = await fixture.CaptureAsync();
 
         run.Requests.Should().Be(1);
-        run.Status.Should().Be(RunStatus.Partial);
+        run.Status.Should().Be(RunStatus.Failed);
         run.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
         run.Captured.Should().Be(0);
         run.Failed.Should().Be(1);

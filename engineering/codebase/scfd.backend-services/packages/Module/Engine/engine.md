@@ -71,7 +71,7 @@ calls the adapter's brokers.
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
 - request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
-- a refusal pauses its lane and normally terminates the run as partial
+- a refusal pauses its lane and normally ends the run
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
@@ -81,10 +81,11 @@ calls the adapter's brokers.
   (after 64 x `RefusalBackoff` at most, or its Retry-After) and its next start comes (its pace, at most a day for a `Crawl-delay`)
 - a lane's items are claimed by priority, then `due_at`, then id, whatever run they belong to. No adapter sets a priority and
   `due_at` is when the item was queued, so the pages a run queues later wait behind what a newer run queued before them
-- a run with no work left is `completed` when no item failed. With a failed item it is `partial` when it has a result, else `failed`
-  (`PostgresRunRepository.FinishAsync`): a run that captures (`capture`, `post_follow_up_capture`, `sweep`, `link`, `intake`) needs
-  a saved item, changed or not, since the listing it read is no result; any other run needs one finished item. A limit or a
-  refusal ends it `partial`
+- `PostgresRunRepository.FinishAsync` alone says how a run ends, whether its work ran out or a limit or a refusal ended it:
+  `failed` when an item failed and the run has no result, else `partial` when an item failed or something ended it early, else
+  `completed`. A run that captures (`capture`, `post_follow_up_capture`, `sweep`, `link`, `intake`) needs a saved item, changed or
+  not, since the listing it read is no result; any other run needs one finished item. The reason stays beside the status, so 49
+  unreadable ads and a reached page limit read `failed` with `page_limit`
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
@@ -122,6 +123,15 @@ calls the adapter's brokers.
 
 ## Scheduling
 
+- lock order, for a transaction that takes more than one of them: the scheduler lock, the posts lock, the pipeline rows. A
+  pipeline row is locked `FOR NO KEY UPDATE`, which waits for no foreign-key lock: an import, a finished item and any other
+  insert that names a pipeline holds one until its commit. A statement that locks several rows takes them by id. So a tick, which
+  locks one row after another in due order, never waits for an import that holds the same rows, and the scheduler lock keeps the
+  other writers of several rows apart from it (`PipelineLockOrderTests`)
+- `IPipelineScheduleService.TurnOnAsync` is a product setup's one write to a stored pipeline: under the scheduler lock it turns on the
+  asked capture and check rows as they are stored then, never one an operator turned off (`turned_off_at`), a manual one, capture
+  beside a live stage, or any row of a pipeline that went off automatically (`ScheduleSwitchRules`). It clears the row's next
+  slot, starts the failed-run count again and adds an asked row the pipeline lacks; it writes no name, scope, limit or cadence
 - each due schedule row works under its own savepoint: a row that throws rolls back alone, is logged and tried again after
   `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
   `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created
@@ -145,6 +155,11 @@ calls the adapter's brokers.
 
 - a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
+- two worker processes can hold one lane, or one item more than a run's `parallel`: the busy check reads the claim's snapshot, which
+  misses a claim another process committed a moment before (11 lanes in 300 rounds of 4 workers claiming at once). One process
+  claims one item at a time, so it never does this. The host sees the same pace: every request takes its host's turn under the
+  fetch host lock, so two starts stay a gap apart whoever holds the items, and requests without a pace of their own never
+  overlap. Only a run with its own `gapMs` or `parallel` may have one request more in flight, so the claim keeps its one read
 - a `FetchTimeout` with `IsDeferred` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
@@ -195,10 +210,12 @@ calls the adapter's brokers.
 - a host that refuses (challenge, waiting room, block, rate limit) says nothing about the listing: it keeps its state and count and is
   due again at once, behind the others already due, or after the host's Retry-After; a page that robots rules, a restriction or a login
   keeps out of reach counts as a failure
-- a refusal is the listing's own, and a failed attempt like any other, when the lane read another page since it last refused that
-  listing: `host_lane.recovered_at`, set by the first successful step after refusals, is later than `discoveries.refused_at`. So an
-  ad that always answers 403 is parked after 9 fetches, its first refusal counting nothing, and a refusing host parks nothing. The
-  lane still pauses for each refusal
+- a refusal is the listing's own, and a failed attempt like any other, when the lane read another listing's own page since it last
+  refused this one: `host_lane.recovered_at`, set by the first detail page read after a refusal, is later than
+  `discoveries.refused_at`. A results page or a check that answers does not count, since a host may serve its catalog and refuse
+  every ad. So an ad that always answers 403 beside others that are read is parked after 9 fetches, its first refusal counting
+  nothing; a host that refuses every ad parks none, and neither is an ad parked that is alone on its host. The lane still pauses
+  for each refusal
 - a listing found gone is read again once `GoneDetailRetry` (24 h) has passed and a catalog still lists it; sightings before that
   change nothing, and each new gone finding starts the wait again
 - the fingerprint changes on a new URL, a later source modification time, or other native fields; a listing is new when first saved

@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -24,6 +25,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
 
     /// <summary>Gets the operator's mode change, written into the fake registry.</summary>
     internal IContentSourceModeService Modes { get; } = new FakeModes(registry);
+
+    /// <summary>Gets the setups' switch of schedules, written into the fake registry.</summary>
+    internal IPipelineScheduleService Schedules { get; } = new FakeSchedules(registry);
 
     /// <summary>Syncs the registered Ocharo sources and composes the provisioner over them.</summary>
     /// <param name="registry">The fake registry.</param>
@@ -61,14 +65,14 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     internal OcharoContentSourceProvisioner Ocharo(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
-        OcharoRegisteredSources? registered = null) => new(registry, Eligible, Modes, delivery, records, registered);
+        OcharoRegisteredSources? registered = null) => new(registry, Eligible, Modes, Schedules, delivery, records, registered);
 
     /// <summary>Composes the marketplace provisioner over what this host accepted so far.</summary>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
     internal MarketplaceProvisioner Marketplace(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
-        MarketplaceRegisteredSites? registered = null) => new(registry, Eligible, Modes, delivery, records, registered);
+        MarketplaceRegisteredSites? registered = null) => new(registry, Eligible, Modes, Schedules, delivery, records, registered);
 
     /// <summary>Stores and accepts every source of the registered Ocharo routes, each under its publisher.</summary>
     /// <param name="registered">The sources to store.</param>
@@ -129,6 +133,36 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
+
+    /// <summary>Turns the rows the store's rule allows on in the fake registry and keeps every other value.</summary>
+    private sealed class FakeSchedules(FakeRegistrationBroker registry) : IPipelineScheduleService
+    {
+        public async Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default)
+        {
+            if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
+                return Result.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
+
+            var turnedOn = ScheduleSwitchRules.ToTurnOn(pipeline, schedules);
+            if (turnedOn.Count == 0)
+                return Result.Ok();
+
+            var written = await registry.UpdatePipelineAsync(pipelineId, new PipelineUpdate
+            {
+                Name = pipeline.Name, Scope = pipeline.Scope,
+                Schedules =
+                [
+                    .. pipeline.Schedules.Select(row => new ScheduleDeclaration
+                    {
+                        Type = row.Type, ModeType = row.ModeType, Every = row.Every, MaxEvery = row.MaxEvery, Cron = row.Cron, TimeZone = row.TimeZone,
+                        Window = row.Window, IsEnabled = row.IsEnabled || turnedOn.Any(item => item.Type == row.Type), Stage = row.Stage,
+                    }),
+                    .. turnedOn.Where(item => pipeline.Schedules.All(row => row.Type != item.Type)),
+                ],
+            }, cancellationToken);
+
+            return written is Result<PipelineModel>.Failure failure ? Result.Fail(failure.Error) : Result.Ok();
+        }
+    }
 
     /// <summary>Writes the mode into the fake registry and keeps every other column of the source.</summary>
     private sealed class FakeModes(FakeRegistrationBroker registry) : IContentSourceModeService

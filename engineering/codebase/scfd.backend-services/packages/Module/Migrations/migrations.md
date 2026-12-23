@@ -421,14 +421,15 @@ rows intact and avoid a general checksum repair.
   (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
   drops both columns; the next start of a release with 097 adopts the rows again and writes their declared limits and names.
 - `098-schedule-turned-off` adds the nullable `scfd.schedules.turned_off_at`, when an operator turned the schedule off. A standing
-  row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued; rows of a
-  pipeline that went off by itself stay NULL. Its Rollback drops the column.
+  row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued. Rows of a
+  pipeline that went off by itself stay NULL, and so does a row the scheduler stopped for a cron or time zone it cannot
+  read: that row keeps its `next_due_at`, which every save that turns a row off clears. Its Rollback drops the column.
 - `099-work-item-open-index` builds `scfd.ix_work_item_open` concurrently: the queued and running items in claim order
   (`priority DESC, due_at, id`), so a claim stops at the first item it can work on (`../Engine/engine.md` § Claims and
   completion). 001's claim index holds one state and starts with the host, which gives no such order. Rollback drops it.
 - `100-refusal-times` adds `discoveries.refused_at`, when the host last refused the listing, and `host_lane.recovered_at`,
-  when the lane last read a page again after refusals. A refusal is the listing's own when the lane recovered since its
-  last one (`../Engine/engine.md` § Discovery). Stored rows start unknown. Rollback drops both and keeps the counts.
+  when the lane read a listing's own page again after refusals; a results page does not count. A refusal is the listing's
+  own when the lane recovered since its last one (`../Engine/engine.md` § Discovery). Stored rows start unknown. Rollback drops both and keeps the counts.
 - `101-ai-queue-reads` adds `content_hash` and `prices_hash` to `scfd.post_revisions`: which revisions hold one text and one
   price (`../Tagging/tagging.md`, the cap on invalid answers). No stored value told it: `updated_fields` names a change, not
   a value, and an answer row keeps its last revision only. A stored post's current text and prices are filled back to the

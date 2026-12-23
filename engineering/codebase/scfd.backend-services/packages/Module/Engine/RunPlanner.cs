@@ -53,8 +53,9 @@ internal static class RunPlanner
         QueueOutcome? outcome = null)
     {
         PipelineTargetSelection? selection;
+        // No key lock: a tick locks one pipeline after another, and an import holds the keys of several at once.
         await using (NpgsqlCommand gate = connection.Command(transaction,
-            "SELECT status, plan->'selection' FROM scfd.pipelines WHERE id = @id FOR UPDATE", ("id", pipeline.Id)))
+            "SELECT status, plan->'selection' FROM scfd.pipelines WHERE id = @id FOR NO KEY UPDATE", ("id", pipeline.Id)))
         await using (NpgsqlDataReader reader = await gate.ExecuteReaderAsync(ct))
         {
             if (!await reader.ReadAsync(ct) || reader.GetString(0) != "active")

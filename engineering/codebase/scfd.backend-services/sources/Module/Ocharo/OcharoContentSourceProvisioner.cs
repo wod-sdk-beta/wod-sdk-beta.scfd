@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -26,6 +27,7 @@ public sealed class OcharoContentSourceProvisioner
     private readonly IRegistrationBroker registry;
     private readonly EligibleContentSources eligible;
     private readonly IContentSourceModeService modes;
+    private readonly IPipelineScheduleService schedules;
     private readonly IDeliveryBroker delivery;
     private readonly IContentSourceCatalogRecords? records;
     private readonly OcharoRegisteredSources registered;
@@ -34,15 +36,18 @@ public sealed class OcharoContentSourceProvisioner
     /// <param name="registry">The registry setup writes to.</param>
     /// <param name="eligible">The sources this host's sync accepted.</param>
     /// <param name="modes">The operator's change of a source's model processing mode.</param>
+    /// <param name="schedules">The switch of a stored pipeline's schedules.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     internal OcharoContentSourceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
-        IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
+        IPipelineScheduleService schedules, IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
+        OcharoRegisteredSources? registered = null)
     {
         this.registry = registry;
         this.eligible = eligible;
         this.modes = modes;
+        this.schedules = schedules;
         this.delivery = delivery;
         this.records = records;
         this.registered = registered ?? OcharoRegisteredSources.Current;
@@ -144,28 +149,29 @@ public sealed class OcharoContentSourceProvisioner
 
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, channel.TargetKey, seed);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
-                var schedules = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline) :
+                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline) :
                 [
                     instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 ];
                 if (pipeline?.TargetKey is null && profile.CheckPolicy == "web-direct")
-                    schedules.Add(new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", IsEnabled = enableSchedules });
+                    cadence.Add(new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(24), TimeZone = "Asia/Tashkent", IsEnabled = enableSchedules });
                 if (pipeline is not null && instagramHourly is { } instagramEnabled)
                 {
+                    // This asks for a cadence and a limit, not a switch alone, so it writes over the pipeline as it is now.
+                    pipeline = Value(await registry.GetPipelineAsync(pipeline.Id, cancellationToken));
                     pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
                     {
                         Name = pipeline.Name, Scope = pipeline.Scope,
-                        Schedules = InstagramSchedules(pipeline, schedules[0]),
+                        Schedules = InstagramSchedules(pipeline, cadence[0]),
                         Limits = instagramEnabled ? new() { MaxItems = Math.Min(pipeline.Limits.MaxItems ?? 50, 50) } : null,
                     }, cancellationToken));
                     pipelines[pipelines.FindIndex(item => item.Id == pipeline.Id)] = pipeline;
                 }
-                else if (pipeline is not null && enableSchedules && ScheduleProvisioning.EnabledCadence(pipeline, schedules) is { } cadence)
+                else if (pipeline is not null && enableSchedules)
                 {
-                    pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
-                    {
-                        Name = pipeline.Name, Scope = pipeline.Scope, Schedules = cadence,
-                    }, cancellationToken));
+                    // An operator or a newer plan may have written the pipeline since setup read it, so it is read again.
+                    Require(await schedules.TurnOnAsync(pipeline.Id, cadence, cancellationToken));
+                    pipeline = Value(await registry.GetPipelineAsync(pipeline.Id, cancellationToken));
                     pipelines[pipelines.FindIndex(item => item.Id == pipeline.Id)] = pipeline;
                 }
                 if (pipeline is null)
@@ -175,7 +181,7 @@ public sealed class OcharoContentSourceProvisioner
                         ContentSourceId = source.Id, Scope = new() { Url = seed },
                         Name = profile.Name + (instagram ? " · @" + uri.AbsolutePath.Trim('/')
                             : telegram ? " · @" + address.AbsolutePath.Trim('/') : "") + " · Ocharo",
-                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules,
+                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = cadence,
                         Limits = new() { MaxPages = profile.MaxPages, MaxItems = instagramHourly is true ? 50 : 150, MaxRequests = 180,
                             MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10), MaxProbes = 100 },
                     }, cancellationToken));
@@ -210,7 +216,7 @@ public sealed class OcharoContentSourceProvisioner
                 {
                     ContentPublisherId = publisher.Id, ChannelId = channel.Id, EventFamily = channel.EventFamily,
                     SubscriptionStatus = subscription.Status,
-                    SchedulesLeftOff = enableSchedules ? ScheduleProvisioning.LeftOff(pipeline, schedules) : [],
+                    SchedulesLeftOff = enableSchedules ? ScheduleProvisioning.LeftOff(pipeline, cadence) : [],
                 });
             }
             if (records is not null && recordCatalog)

@@ -81,7 +81,7 @@ public sealed class ContentSourceCatalogSetupTests
         var scope = host.Scope;
         var before = new OcharoContentSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(),
             scope.ServiceProvider.GetRequiredService<EligibleContentSources>(), scope.ServiceProvider.GetRequiredService<IContentSourceModeService>(),
-            scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
+            scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>());
         Value(await before.EnsureAsync());
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");

@@ -2933,7 +2933,8 @@ public sealed class MigrationTests : IAsyncLifetime
         const string rows = "SELECT string_agg((to_jsonb(s) - 'turned_off_at')::text, ',' ORDER BY id) FROM scfd.schedules s";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 97, CancellationToken.None)).Should().Contain("098-schedule-turned-off");
-        // The first pipeline was switched by hand; the second went off by itself after failed runs.
+        // The first pipeline was switched by hand; the second went off by itself after failed runs; the third holds a cron
+        // the scheduler could not read, so it stopped the schedule and left its slot in place.
         await ExecuteAsync("""
             INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
             VALUES('00000000-0000-7000-8000-0000000098a1','market','Market','A publisher.',now(),now(),gen_random_uuid());
@@ -2941,19 +2942,22 @@ public sealed class MigrationTests : IAsyncLifetime
             VALUES('00000000-0000-7000-8000-0000000098b1','market_site','Market','00000000-0000-7000-8000-0000000098a1','market','other','https://market.example/','page',now(),now());
             INSERT INTO scfd.pipelines(id,content_source_id,scope_key,status,state_since,created_at,auto_off_at)
             VALUES('00000000-0000-7000-8000-0000000098c1','00000000-0000-7000-8000-0000000098b1','a','active',now(),now(),NULL),
-                  ('00000000-0000-7000-8000-0000000098c2','00000000-0000-7000-8000-0000000098b1','b','active',now(),now(),now());
+                  ('00000000-0000-7000-8000-0000000098c2','00000000-0000-7000-8000-0000000098b1','b','active',now(),now(),now()),
+                  ('00000000-0000-7000-8000-0000000098c3','00000000-0000-7000-8000-0000000098b1','c','active',now(),now(),NULL);
             INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,time_zone,is_enabled,last_queued_at,created_at)
             VALUES(gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','capture','interval','2 hours','Asia/Tashkent',false,'2026-12-01 10:00:00Z',now()),
                   (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','check','interval','1 day','Asia/Tashkent',false,NULL,now()),
                   (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','refresh','interval','1 day','Asia/Tashkent',true,'2026-12-01 11:00:00Z',now()),
                   (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c2','capture','interval','2 hours','Asia/Tashkent',false,'2026-12-01 12:00:00Z',now());
+            INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,cron,time_zone,is_enabled,last_queued_at,next_due_at,created_at)
+            VALUES(gen_random_uuid(),'00000000-0000-7000-8000-0000000098c3','capture','cron','not a cron','Asia/Tashkent',false,'2026-12-01 13:00:00Z','2026-12-01 14:00:00Z',now());
             """);
         var standing = await ScalarAsync<string>(rows);
 
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Contain("098-schedule-turned-off");
 
-        const string expected = "capture:2026-12-01 10:00:00,check:none,refresh:none,capture:none";
-        (await ScalarAsync<string>(stamped)).Should().Be(expected, "a row that never ran, is on or went off by itself was turned off by nobody");
+        const string expected = "capture:2026-12-01 10:00:00,check:none,refresh:none,capture:none,capture:none";
+        (await ScalarAsync<string>(stamped)).Should().Be(expected, "a row that never ran, is on, went off by itself or was stopped for its cron was turned off by nobody");
         (await ScalarAsync<string>(rows)).Should().Be(standing);
         await ExecuteAsync(MigrationSql("098-schedule-turned-off", "Apply"));
         (await ScalarAsync<string>(stamped)).Should().Be(expected, "a second apply changes nothing");

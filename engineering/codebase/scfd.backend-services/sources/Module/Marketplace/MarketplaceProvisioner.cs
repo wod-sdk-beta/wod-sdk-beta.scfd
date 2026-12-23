@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -22,6 +23,7 @@ public sealed class MarketplaceProvisioner
     private readonly IRegistrationBroker registry;
     private readonly EligibleContentSources eligible;
     private readonly IContentSourceModeService modes;
+    private readonly IPipelineScheduleService schedules;
     private readonly IDeliveryBroker delivery;
     private readonly IContentSourceCatalogRecords? records;
     private readonly MarketplaceRegisteredSites registered;
@@ -30,15 +32,18 @@ public sealed class MarketplaceProvisioner
     /// <param name="registry">The registry setup writes to.</param>
     /// <param name="eligible">The sources this host's sync accepted.</param>
     /// <param name="modes">The operator's change of a source's model processing mode.</param>
+    /// <param name="schedules">The switch of a stored pipeline's schedules.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
     internal MarketplaceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
-        IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
+        IPipelineScheduleService schedules, IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
+        MarketplaceRegisteredSites? registered = null)
     {
         this.registry = registry;
         this.eligible = eligible;
         this.modes = modes;
+        this.schedules = schedules;
         this.delivery = delivery;
         this.records = records;
         this.registered = registered ?? MarketplaceRegisteredSites.Current;
@@ -121,15 +126,13 @@ public sealed class MarketplaceProvisioner
                 bool canCapture = !search.Site.IsImportOnly && source.Status == ContentSourceStatus.Active;
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, search.TargetKey, search.Url);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
-                var schedules = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline)
+                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline)
                     : Cadence(profile, search.Site, enableSchedules && canCapture);
-                if (pipeline is not null && enableSchedules && canCapture
-                    && ScheduleProvisioning.EnabledCadence(pipeline, schedules) is { } cadence)
+                if (pipeline is not null && enableSchedules && canCapture)
                 {
-                    pipeline = Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
-                    {
-                        Name = pipeline.Name, Scope = pipeline.Scope, Schedules = cadence,
-                    }, cancellationToken));
+                    // An operator or a newer plan may have written the pipeline since setup read it, so it is read again.
+                    Require(await schedules.TurnOnAsync(pipeline.Id, cadence, cancellationToken));
+                    pipeline = Value(await registry.GetPipelineAsync(pipeline.Id, cancellationToken));
                     pipelines[pipelines.FindIndex(item => item.Id == pipeline.Id)] = pipeline;
                 }
                 if (pipeline is null)
@@ -137,7 +140,7 @@ public sealed class MarketplaceProvisioner
                     pipeline = Value(await registry.DeclarePipelineAsync(new()
                     {
                         ContentSourceId = source.Id, Scope = new() { Url = search.Url }, Name = search.Name,
-                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = schedules, Limits = profile.Limits,
+                        AiModeType = AiModeType.Off, IsPinned = false, Schedules = cadence, Limits = profile.Limits,
                     }, cancellationToken));
                     pipelines.Add(pipeline);
                 }
@@ -161,7 +164,7 @@ public sealed class MarketplaceProvisioner
                     canCapture && pipeline.Status == PipelineStatus.Active)
                 {
                     SubscriptionStatus = subscription.Status,
-                    SchedulesLeftOff = enableSchedules && canCapture ? ScheduleProvisioning.LeftOff(pipeline, schedules) : [],
+                    SchedulesLeftOff = enableSchedules && canCapture ? ScheduleProvisioning.LeftOff(pipeline, cadence) : [],
                 });
             }
 

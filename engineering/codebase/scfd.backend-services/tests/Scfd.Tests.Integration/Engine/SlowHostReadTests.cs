@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -196,6 +197,56 @@ public sealed class SlowHostReadTests
         starts.Select(start => start.Path).Should().BeEquivalentTo(pages, "each page is asked for once");
         starts.Zip(starts.Skip(1), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(seconds));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured' AND detail_attempts=0")).Should().Be(3);
+    }
+
+    /// <summary>A second worker process may claim a lane that another just took; the host still sees one pace.</summary>
+    [Theory]
+    [InlineData(null, null, 2, 2000)]
+    [InlineData(null, 250, 2, 250)]
+    [InlineData(2, 250, 3, 250)]
+    public async Task Claims_ShouldStartAGapApart_WhenWorkersHoldOneMoreItemThanTheLaneAllows(int? parallel, int? gapMs, int held, int milliseconds)
+    {
+        var requests = new ConcurrentQueue<(DateTime Start, DateTime End)>();
+        await using var host = await EngineHost.StartAsync(services => ReadThroughTheRealFetch(services, TimeProvider.System, request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+
+            if (!path.StartsWith("/events/", StringComparison.Ordinal))
+                return path == "/robots.txt" ? ("User-agent: *\nAllow: /", "text/plain") : (Listing(3), "application/xml");
+
+            var start = DateTime.UtcNow;
+            Thread.Sleep(400);
+            requests.Enqueue((start, DateTime.UtcNow));
+
+            return (Event(int.Parse(path[^1..], System.Globalization.CultureInfo.InvariantCulture)), "text/html");
+        }));
+        var pipeline = (await host.RegisterAsync(schedules: [FollowUp(parallel, gapMs)])).PipelineId;
+        await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+        await StartAsync(host, pipeline, WorkType.PostFollowUpCapture);
+        // Each claim is hidden from the next one, as it is from a worker whose snapshot is older.
+        using var scope = host.Services.CreateScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        var claims = new List<ScfdEngine.WorkClaim>();
+        while (claims.Count < held)
+        {
+            claims.Add((await engine.ClaimAsync(parallel > 1 ? ScfdEngine.ClaimPoolType.Parallel : ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!);
+            await host.ExecuteAsync("UPDATE scfd.work_item SET state='done' WHERE state='running'");
+        }
+        await host.ExecuteAsync("UPDATE scfd.work_item SET state='running' WHERE state='done' AND lease_owner IS NOT NULL");
+
+        await Task.WhenAll(claims.Select(claim => Task.Run(async () =>
+        {
+            using var worker = host.Services.CreateScope();
+            await worker.ServiceProvider.GetRequiredService<ScfdEngine>().ExecuteAsync(claim, CancellationToken.None);
+        })));
+
+        var sent = requests.OrderBy(request => request.Start).ToArray();
+        sent.Should().HaveCount(held);
+        // A request leaves a moment after its turn starts, which the tolerance covers.
+        sent.Zip(sent.Skip(1), (first, second) => second.Start - first.Start).Should().OnlyContain(gap => gap >= TimeSpan.FromMilliseconds(milliseconds - 50));
+        if (gapMs is null)
+            sent.Zip(sent.Skip(1), (first, second) => second.Start - first.End).Should().OnlyContain(gap => gap >= TimeSpan.FromMilliseconds(milliseconds - 50),
+                "an unpaced request keeps the host to itself until its reply");
     }
 
     /// <summary>Replaces the fixture's fetcher by the real one, over the engine's store and scripted replies.</summary>

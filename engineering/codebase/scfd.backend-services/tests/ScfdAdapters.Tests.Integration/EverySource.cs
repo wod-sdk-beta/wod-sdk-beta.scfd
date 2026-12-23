@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -34,7 +35,8 @@ internal static class EverySource
 
         return services.Replace(ServiceDescriptor.Scoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
-            provider.GetRequiredService<IDeliveryBroker>(), provider.GetService<IContentSourceCatalogRecords>(), Ocharo)));
+            provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), Ocharo)));
     }
 
     /// <summary>Replaces the marketplace provisioner with one for every site of the profiles; loads the packages.</summary>
@@ -47,7 +49,8 @@ internal static class EverySource
 
         return services.Replace(ServiceDescriptor.Scoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
-            provider.GetRequiredService<IDeliveryBroker>(), provider.GetService<IContentSourceCatalogRecords>(), Marketplace)));
+            provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetService<IContentSourceCatalogRecords>(), Marketplace)));
     }
 
     /// <summary>Builds one package per Ocharo publisher from the specs setup builds for its channels.</summary>

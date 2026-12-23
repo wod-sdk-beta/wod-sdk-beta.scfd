@@ -136,12 +136,13 @@ internal static class PostgresRunRepository
             ("run", runId), ("source", contentSourceId)) is not null;
 
     /// <summary>Finishes a run that has no work left; returns its auto-off verdict, or null while work is left.</summary>
+    /// <remarks>The one place that tells failed from partial, whether the work ran out or something ended the run.</remarks>
     internal static async Task<string?> FinishAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             $"""
-            UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
-                WHEN failed=0 THEN 'completed' WHEN {RunSqlConstants.HasResult} THEN 'partial' ELSE 'failed' END,
+            UPDATE scfd.runs r SET status=CASE WHEN failed>0 AND NOT ({RunSqlConstants.HasResult}) THEN 'failed'
+                WHEN failed>0 OR completion_reason_type IS NOT NULL THEN 'partial' ELSE 'completed' END,
               completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
               started_at=coalesce(started_at,@now),finished_at=@now
             WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))

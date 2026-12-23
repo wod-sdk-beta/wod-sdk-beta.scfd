@@ -269,7 +269,7 @@ internal static class PostgresDiscoveryRepository
             ("id", id), ("source", item.ContentSourceId), ("run", item.RunId));
     }
 
-    /// <summary>Tells whether the lane read another page since it last refused the listing.</summary>
+    /// <summary>Tells whether the lane read another listing's own page since it last refused this one.</summary>
     private static async Task<bool> IsOwnRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, Guid id,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """

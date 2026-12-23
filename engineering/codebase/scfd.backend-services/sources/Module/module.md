@@ -48,7 +48,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   when one is not stored or its package is not loaded on this host. A target without a stored pipeline answers `Conflict` too,
   before any write. Run it through one operator host at a time.
 - DI builds the provisioner (internal) from the registry, the host's `EligibleContentSources`, the internal
-  `IContentSourceModeService`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
+  `IContentSourceModeService` and `IPipelineScheduleService`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
   `OcharoRegisteredSources` (or `Current`).
 - Cadences start disabled unless `enableSchedules`, which on a planned pipeline only turns on the capture and check rows it
   holds. On an unplanned one a request also switches on the registry cadences of pipelines that
@@ -89,14 +89,19 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   `AddScfdReaders()`. A source reaches its adapter by type and read method, never by the profile key: the generic adapter of
   the source's read method serves it, unless a named adapter serves its host, and the named one wins, so a `generic-site`
   channel on a host a named reader owns runs that reader.
-- `ScheduleProvisioning` enables profile cadences while keeping the section's staged path and operator settings; an existing
-  capture row on a staged section stays disabled so it can be reused later, and a pipeline whose schedules went off
-  automatically (`PipelineModel.AutoOff`) gets none and stays as it is until an operator turns a row back on.
+- The switch keeps the section's staged path: an existing capture row on a staged section stays disabled so it can be reused
+  later, and a pipeline whose schedules went off automatically (`PipelineModel.AutoOff`) gets none and stays as it is until an
+  operator turns a row back on.
+- `instagramHourly` states a cadence and a limit, so it is no switch: it writes the pipeline through `UpdatePipelineAsync`, over the
+  values read just before.
 
 ## What setup leaves alone
 
 Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleProvisioning`):
 
+- Setup's only write to a pipeline that exists is `IPipelineScheduleService.TurnOnAsync`, which turns the asked rows on as they are
+  stored at that moment. A name, limit, cadence or switch an operator saves, or a newer plan another host syncs, while setup
+  runs stays. Setup then reads the pipeline again, so its answer tells what is stored.
 - A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a row
   that was never on, and the registration lists its kind in `SchedulesLeftOff`. Turning the row on again clears the mark.
 - A subscription setup made earlier is reused whatever its status, an active one before a suspended one before an archived one,

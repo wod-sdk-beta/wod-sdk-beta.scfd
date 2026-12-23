@@ -201,7 +201,7 @@ internal sealed class WorkCompletion(
         if (refused && !gatedByExistingCooldown)
             await BackoffAsync(connection, transaction, claim, result, now, ct);
         else if (ok && claim.Frozen.Type != WorkType.PostContentProcessing)
-            await ClearBackoffAsync(connection, transaction, claim, now, ct);
+            await ClearBackoffAsync(connection, transaction, claim, result.OutcomeType == FetchOutcomeType.Ok && IsDetail(claim), now, ct);
         DateTimeOffset? resumeAt = isNotYet ? now + result.RetryAfter : rateLimitedCapture && limit is null
             ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
             : null;
@@ -268,31 +268,23 @@ internal sealed class WorkCompletion(
                 limit ??= await LimitAsync(connection, transaction, claim, now, ct);
         }
 
-        // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
-        string? verdict;
-        if (stopForHost || limit is not null)
-        {
+        bool isEnded = stopForHost || limit is not null;
+        if (isEnded)
             await connection.ExecuteAsync(transaction,
                 """
                 UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
-                  WHERE run_id=@run AND state IN ('queued','running')
-                """, ct, ("run", claim.Item.RunId), ("now", now), ("message", StoredText.Clean(result.Message) ?? "Run limit reached."));
-            await using NpgsqlCommand finish = connection.Command(transaction,
-                $"""
-                UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason_type=@reason,
-                  is_enumeration_complete=false WHERE r.id=@run RETURNING {PipelineAutoOff.Verdict}
-                """, ("run", claim.Item.RunId), ("now", now),
+                  WHERE run_id=@run AND state IN ('queued','running');
+                UPDATE scfd.runs SET completion_reason_type=@reason,is_enumeration_complete=false WHERE id=@run
+                """, ct, ("run", claim.Item.RunId), ("now", now), ("message", StoredText.Clean(result.Message) ?? "Run limit reached."),
                 ("reason", SnakeCaseEnum<RunReasonType>.ToText(limit ?? RunReasonType.SourceOutcome)));
-            verdict = await finish.ExecuteScalarAsync(ct) as string;
-        }
-        else if (deferred && !isNotYet)
-        {
+
+        // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
+        string? verdict = null;
+        if (deferred && !isNotYet && !isEnded)
             await connection.ExecuteAsync(transaction,
                 """
                 UPDATE scfd.runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
                 """, ct, ("id", claim.Item.RunId));
-            verdict = null;
-        }
         else
             verdict = await PostgresRunRepository.FinishAsync(connection, transaction, claim.Item.RunId, now, ct);
         await transaction.CommitAsync(ct);
@@ -386,19 +378,27 @@ internal sealed class WorkCompletion(
             ("challenge", result.ChallengeType?.ToString()));
     }
 
-    /// <summary>Ends a lane's refusal streak once a network step on it succeeds.</summary>
+    /// <summary>Tells whether the claim read one item's own page, not a results page or a check.</summary>
+    private static bool IsDetail(WorkClaim claim) =>
+        claim.Frozen.Adapter.Steps.FirstOrDefault(step => step.Key == claim.Item.StepKey)?.RoleType == StepRoleType.Detail;
+
+    /// <summary>Ends a lane's refusal streak once a network step on it succeeds; a read detail marks recovery.</summary>
     private static Task<int> ClearBackoffAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         WorkClaim claim,
+        bool hasReadDetail,
         DateTimeOffset now,
         CancellationToken ct)
     {
+        // A refusal or a lifted pause moves updated_at past recovered_at, so only the first detail read after one writes.
         return connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_type=NULL,recovered_at=@now,updated_at=@now
-            WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_type IS NOT NULL)
-            """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
+            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_type=NULL,
+              recovered_at=CASE WHEN @detail THEN @now ELSE recovered_at END,updated_at=@now
+            WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_type IS NOT NULL
+              OR @detail AND recovered_at IS DISTINCT FROM updated_at)
+            """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now), ("detail", hasReadDetail));
     }
 
     internal static bool IsRefusal(FetchOutcomeType outcome)
