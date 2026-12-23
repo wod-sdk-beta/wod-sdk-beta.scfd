@@ -3,7 +3,7 @@
 Layer 2 extraction parses a tagged post's fields into one canonical shape per subject type: `extract-event` for events,
 `extract-listing` for listings. It runs only for the (subject type, domain) pairs a subscriber wants, keeps a verbatim
 quote behind every date, price and rental term, and stores each answer beside the post. The post takes two things from
-an `extract-event` answer: its format as the post's `eventKind` (`wod.event.v1`'s top-level `kind`), and an estimated
+an `extract-event` answer: its format as the post's `formatType` (`wod.event.v1`'s top-level `kind`), and an estimated
 date when the post states none.
 The subject layer (build plan step C) turns the answers into event and listing subjects.
 Design: wod-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
@@ -118,55 +118,55 @@ readable. Register an updated event prompt through the command above to start as
 |---|---|
 | `name` | `{en, original}`: the canonical name without year or ordinal, in English and as the source writes it |
 | `editionLabel` | the year or ordinal as written (`2026`, `9th`) |
-| `occurrences` | `[{starts, ends, precision, certainty: stated · estimated, evidence}]`, ISO dates at `year` · `month` · `day` · `hour` · `minute` |
+| `occurrences` | `[{starts, ends, precisionLevel, certaintyType: stated · estimated, evidence}]`, ISO dates at `year` · `month` · `day` · `hour` · `minute` |
 | `place` · `organizer` | `{venue, city, country}` · the organizer's name |
 | `languages` | optional `[{code, evidence}]` for the event itself, stored in the extraction's JSON answer |
 | `fieldEvidence` | optional `{name, place, formatType, accessType, status}`, a quote for each; an empty one is no quote and is stored as `null` |
-| `format` | `expo` · `trade-fair` · `runway` · `festival` · `competition` · `conference` · `market` · `exhibition` · `workshop` · `concert` · `other` · `unsure` |
-| `access` · `prices` | `free` · `ticketed` · `application` · `unknown` · `[{amount, currency, label, evidence}]` |
-| `registration` | `{opens, deadline, link}`, each date `{value, precision, evidence}` |
+| `formatType` | `expo` · `trade-fair` · `runway` · `festival` · `competition` · `conference` · `market` · `exhibition` · `workshop` · `concert` · `other` · `unsure` |
+| `accessType` · `prices` | `free` · `ticketed` · `application` · `unknown` · `[{amount, currency, label, evidence}]` |
+| `registration` | `{opens, deadline, link}`, each date `{value, precisionLevel, evidence}` |
 | `participation` | `exhibitor` · `visitor` · `contestant` · `speaker` · `unsure` |
 | `status` | `scheduled` · `cancelled` · `postponed` · `held` · `unsure` |
-| `relation` | `{role, changes, status}` (below) |
-| `fashion` | only for a primary domain under `style-fashion`: `segments` (`apparel` · `textile` · `accessories` · `jewelry` · `footwear` · `handmade` · `beauty`), `garmentCategories` (English slugs), `exhibitorProfile`, `audience` (`trade` · `consumer` · `mixed` · `unknown`) |
+| `relation` | `{roleType, changes, status}` (below) |
+| `fashion` | only for a primary domain under `style-fashion`: `segments` (`apparel` · `textile` · `accessories` · `jewelry` · `footwear` · `handmade` · `beauty`), `garmentCategories` (English slugs), `exhibitorProfile`, `audienceType` (`trade` · `consumer` · `mixed` · `unknown`) |
 
 | `extract-listing` field | Holds |
 |---|---|
 | `title` · `categoryPath` | a short title · the source's own category path, as given |
-| `propertyKind` | `apartment` · `house` · `room` · `bed-space` · `commercial` · `land` · `basement` · `unsure`, or `null`. Use `basement` for an offered basement or semi-basement without a more specific unit form. |
-| `invalid` | `null` for a usable offer, else `not-a-property` · `multi-listing` |
+| `propertyType` | `apartment` · `house` · `room` · `bed-space` · `commercial` · `land` · `basement` · `unsure`, or `null`. Use `basement` for an offered basement or semi-basement without a more specific unit form. |
+| `invalidReasonType` | `null` for a usable offer, else `not-a-property` · `multi-listing` |
 | `offerType` | `rent` · `sale` · `rent-or-sale` · `exchange` · `rent-to-own` · `unsure` |
-| `space` | Optional `{use, level, commercialKind}`. Advertised use is `residential` · `commercial` · `mixed`. The offered unit's level is `basement` or `semi-basement` with a source quote in `levelEvidence`. Commercial subtypes are `office` · `retail` · `warehouse` · `industrial` · `food-service`. Use `null` for unknown classifications and omit `levelEvidence` when the level is unknown. |
-| `price` | `null` without an amount, else `{amount, currency: usd · uzs · unsure, period, negotiable, evidence}`; `period` `hour` · `night` · `day` · `week` · `month` · `year` · `unsure` for a rent, else `null`. Optional `basis: per-square-meter` records the evidenced rate as quoted. |
-| `item` | the unit and its building, for deduplication and filters: `propertyType` (`new-build` · `secondary` · `unsure`), `buildingType` (`brick` · `panel` · `monolithic` · `block` · `wooden` · `unsure`), `yearBuilt`, `rooms`, `layout`, `areaM2` `{total, living, kitchen}`, `floor`, `floors`, `ceilingM`, `bathrooms` `{count, type}`, `renovation`, `building` (the complex's name); each `null` when unknown |
-| `furnished` | `yes` · `partly` · `no` · `unknown` · `unsure` |
+| `space` | Optional `{useType, level, commercialType}`. Advertised use is `residential` · `commercial` · `mixed`. The offered unit's level is `basement` or `semi-basement` with a source quote in `levelEvidence`. Commercial subtypes are `office` · `retail` · `warehouse` · `industrial` · `food-service`. Use `null` for unknown classifications and omit `levelEvidence` when the level is unknown. |
+| `price` | `null` without an amount, else `{amount, currencyType: usd · uzs · unsure, periodType, negotiable, evidence}`; `periodType` `hour` · `night` · `day` · `week` · `month` · `year` · `unsure` for a rent, else `null`. Optional `basisType: per-square-meter` records the evidenced rate as quoted. |
+| `item` | the unit and its building, for deduplication and filters: `propertyType` (`new-build` · `secondary` · `unsure`), `buildingType` (`brick` · `panel` · `monolithic` · `block` · `wooden` · `unsure`), `yearBuilt`, `rooms`, `layoutType`, `areaM2` `{total, living, kitchen}`, `floor`, `floors`, `ceilingM`, `bathrooms` `{count, type}`, `renovationLevel`, `building` (the complex's name); each `null` when unknown |
+| `furnishedType` | `yes` · `partly` · `no` · `unknown` · `unsure` |
 | `apartmentAmenities` · `nearbyAmenities` | lists over closed sets (24 and 14 values, plus `unsure`) |
 | `location` · `landmarks` | `{district, city, address}` · at most 10 of `{type, name, evidence}`, `type` one of 15 closed values or `unsure` |
-| `author` · `noAgents` | `{kind: owner · agent · agency · developer · management-company · unknown · unsure}`, no names or contacts · whether the ad refuses agents |
-| `relation` | `{role, changes, status}` (below) |
-| `rentalTerms` | only for a `rent` offer whose primary domain is under `real-estate`: `deposit`, `minimumStay`, `advanceRent`, `utilities`, `commission`, each `{status: unknown · absent · present · conflict, claims: [{evidence, value}]}` as `rental-terms@2`; `commission` holds `{amount, currency, percent, rentMultiple}` |
+| `author` · `noAgents` | `{type: owner · agent · agency · developer · management-company · unknown · unsure}`, no names or contacts · whether the ad refuses agents |
+| `relation` | `{roleType, changes, status}` (below) |
+| `rentalTerms` | only for a `rent` offer whose primary domain is under `real-estate`: `deposit`, `minimumStay`, `advanceRent`, `utilities`, `commission`, each `{status: unknown · absent · present · conflict, claims: [{evidence, value}]}` as `rental-terms@2`; `commission` holds `{amount, currencyType, percent, rentMultiple}` |
 | `acceptedTenants` · `excludedTenants` | lists over one closed set (15 values, plus `unsure`) |
 | `urgent` | whether the ad presses for a quick deal |
 
-- The answer may omit `space`, `price.basis`, an unknown number or `building` of `item`, and an unknown part of
+- The answer may omit `space`, `price.basisType`, an unknown number or `building` of `item`, and an unknown part of
   `location`; an omitted one is stored as `null`. Other fields with nothing to say use `null`, an empty list or `false`. There is
   no field for a name, a phone or any contact: a contact field is an unknown property and the normalizer removes it
   with a flag. `item.areaM2` has `living` and `kitchen` at or under `total`; `floor` is at or under `floors`; a number
   that breaks the first is dropped with a flag, one that breaks the second is kept with a flag.
 - The shape follows the prompt drafts' `schema-v2.json`, with the unit and building facts nested in `item`. Version 1's
-  `item.brand`, `model` and `year` and its `service` offer type are gone, and `author.kind` has no `business`.
+  `item.brand`, `model` and `year` and its `service` offer type are gone, and `author.type` has no `business`.
 - Any `unsure` pick, in a field, a list or a claim's currency, adds a flag; a rental term whose claim the version-2
   checks cannot back (an `hour` or `unsure` duration unit, an `unsure` billing) becomes `unknown` with a flag; an `unsure` or absent currency reads as no currency, which only a quote that names none can back.
 
-- `relation.role`: `announcement` · `update` · `report` · `mention` (#3.1). `changes` applies to an `update` only:
+- `relation.roleType`: `announcement` · `update` · `report` · `mention` (#3.1). `changes` applies to an `update` only:
   `dates` · `place` · `price` · `program` · `registration` · `deadline` · `results` · `status`, and `status` names the new
   one: `cancelled` · `postponed` · `sold-out` · `withdrawn`. Whether a later ad is the same author's update is the
   subject layer's call; the model reads the post alone.
 - `flags`: `[{field, reason, proposed}]`, the model's own plus the check's.
 - Normalizing (`AnswerNormalizer`, before the strict read; both passes run with `AiRunRequest.CheckEnums` false, so the
-  AI runner checks the answer's shape and types but leaves every out-of-list value, top-level ones such as `format`
+  AI runner checks the answer's shape and types but leaves every out-of-list value, top-level ones such as `formatType`
   included, to this repair): a value outside its enum becomes the enum's `unsure` member,
-  else its `unknown` one, else `null` for a nullable field (`relation.status`, `invalid`), plus a flag
+  else its `unknown` one, else `null` for a nullable field (`relation.status`, `invalidReasonType`), plus a flag
   `{field: <json path>, reason: "value outside the list", proposed: <the value, 40 characters>}` -- a required enum with
   none of these, a wrong JSON type and a missing field still reject the answer (`failed`, `answerInvalid`). In a list
   (`participation`, `fashion.segments`, `exhibitorProfile`, `relation.changes`, `apartmentAmenities`, `nearbyAmenities`,
@@ -297,11 +297,11 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
 
 ## Estimated dates (S17)
 
-- A post whose readers state no start gets the answer's first occurrence as a `PostDate` with `Certainty`
+- A post whose readers state no start gets the answer's first occurrence as a `PostDate` with `CertaintyType`
   `estimated`: a `start` at the occurrence's precision, an `end` when the occurrence has one and the post states none,
   each quoting the occurrence's evidence as `raw`.
 - A stated date always wins: the readers' dates resolve first, so a later capture that states the start replaces the
-  estimate on its next resolve. A stated date carries no `certainty` value; it reads as `stated`.
+  estimate on its next resolve. A stated date carries no `certaintyType` value; it reads as `stated`.
 - The answer used is the one about the same title and text as the post's applied tags, so the kind and the estimate
   always come from one reading; a new text keeps the old estimate until its own answers are done.
 - `wod.event.v1` emits `starts.certainty` and `ends.certainty`, `stated` or `estimated` (`../architecture/contract.md`).

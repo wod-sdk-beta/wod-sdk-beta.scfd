@@ -90,7 +90,84 @@ posts.base: tags[].version
 posts.base: text
 posts.base: title
 posts.base: type
-posts.base extras.event: * = posts.base
+posts.base extras.event: contacts
+posts.base extras.event: contacts[].raw
+posts.base extras.event: contacts[].type
+posts.base extras.event: contacts[].value
+posts.base extras.event: deadlines
+posts.base extras.event: deadlines[].kind
+posts.base extras.event: deadlines[].precisionLevel
+posts.base extras.event: deadlines[].raw
+posts.base extras.event: deadlines[].status
+posts.base extras.event: deadlines[].value
+posts.base extras.event: description
+posts.base extras.event: ends
+posts.base extras.event: ends.certaintyType
+posts.base extras.event: ends.precisionLevel
+posts.base extras.event: ends.value
+posts.base extras.event: kind
+posts.base extras.event: language
+posts.base extras.event: language.code
+posts.base extras.event: language.confidence
+posts.base extras.event: language.isMixed
+posts.base extras.event: language.script
+posts.base extras.event: links
+posts.base extras.event: links[].text
+posts.base extras.event: links[].type
+posts.base extras.event: links[].url
+posts.base extras.event: mapping
+posts.base extras.event: mapping.norm
+posts.base extras.event: mapping.parser
+posts.base extras.event: mapping.rules
+posts.base extras.event: mapping.schema
+posts.base extras.event: media
+posts.base extras.event: media[].fileRef
+posts.base extras.event: media[].hash
+posts.base extras.event: media[].height
+posts.base extras.event: media[].role
+posts.base extras.event: media[].type
+posts.base extras.event: media[].url
+posts.base extras.event: media[].width
+posts.base extras.event: offers
+posts.base extras.event: offers[].amount
+posts.base extras.event: offers[].currency
+posts.base extras.event: offers[].free
+posts.base extras.event: offers[].isNegotiable
+posts.base extras.event: offers[].max
+posts.base extras.event: offers[].min
+posts.base extras.event: offers[].per
+posts.base extras.event: offers[].raw
+posts.base extras.event: offers[].roleType
+posts.base extras.event: organizer
+posts.base extras.event: organizer.handle
+posts.base extras.event: organizer.name
+posts.base extras.event: organizer.url
+posts.base extras.event: place
+posts.base extras.event: place.geo
+posts.base extras.event: place.geo.latitude
+posts.base extras.event: place.geo.longitude
+posts.base extras.event: place.mentions
+posts.base extras.event: place.mentions[].geo
+posts.base extras.event: place.mentions[].geo.latitude
+posts.base extras.event: place.mentions[].geo.longitude
+posts.base extras.event: place.mentions[].text
+posts.base extras.event: place.mentions[].type
+posts.base extras.event: postedAt
+posts.base extras.event: postedAt.precisionLevel
+posts.base extras.event: postedAt.timeZone
+posts.base extras.event: postedAt.value
+posts.base extras.event: schema
+posts.base extras.event: schemaOrg
+posts.base extras.event: sourceTags
+posts.base extras.event: starts
+posts.base extras.event: starts.certaintyType
+posts.base extras.event: starts.precisionLevel
+posts.base extras.event: starts.value
+posts.base extras.event: title
+posts.base extras.event: titles
+posts.base extras.event: titles[].language
+posts.base extras.event: titles[].machine
+posts.base extras.event: titles[].text
 posts.base extras.listing: evidence
 posts.base extras.listing: evidence[].method
 posts.base extras.listing: evidence[].path
@@ -1027,7 +1104,6 @@ search_snapshots.criteria: realEstate
 search_snapshots.criteria: realEstate.propertyUseType
 search_snapshots.criteria: realEstate.transactionType
 search_snapshots.criteria: realEstate.type
-search_snapshots.criteria: searchText
 search_snapshots.criteria: tag
 search_snapshots.method: candidateModes
 search_snapshots.method: modeType

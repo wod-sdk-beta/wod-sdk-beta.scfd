@@ -97,31 +97,39 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
 
         (await DocumentsAsync()).Should().Equal(renamed);
         var touched = Documents.Index().Where(row => row.Item.Old != row.Item.New).ToList();
-        (await RowsAsync("SELECT target || ' ' || row_id FROM scfd.stored_member_rewrites")).Should()
+        (await RowsAsync($"SELECT target || ' ' || row_id FROM scfd.stored_member_rewrites WHERE target <> '{Revisions}'")).Should()
             .BeEquivalentTo(touched.Select(row => $"{row.Item.Target} {Id(row.Index)}"), "one record holds a document");
-        (await RowsAsync("SELECT row_id::text FROM scfd.stored_member_rewrites WHERE original IS NOT NULL")).Should()
-            .BeEquivalentTo(touched.Where(row => row.Item.IsKeptWhole).Select(row => Id(row.Index)), "any other document renames back");
+        (await RowsAsync($"SELECT row_id::text FROM scfd.stored_member_rewrites WHERE target <> '{Revisions}' AND original IS NOT NULL"))
+            .Should().BeEquivalentTo(touched.Where(row => row.Item.IsKeptWhole).Select(row => Id(row.Index)), "any other document renames back");
         (await RowsAsync(PriceHash)).Should().Equal(["true"], "the revision's hash follows the names it hashes");
+        (await RevisionFieldsAsync()).Should().Equal("2 {formatType,type,text}", "3 {type,type}", "4 {title}");
+        (await RowsAsync($"SELECT part || ' ' || (original IS NOT NULL) FROM scfd.stored_member_rewrites WHERE target = '{Revisions}' ORDER BY part"))
+            .Should().Equal(["2 false", "3 true"], "only the revision that held both names cannot rename back");
 
         var (versions, records) = (await VersionsAsync(), await RowsAsync(Records));
         await ExecuteAsync(MigrationSql("Apply"));
         (await VersionsAsync()).Should().Equal(versions, "a rerun finds no old name");
         (await RowsAsync(Records)).Should().Equal(records);
 
-        // A document written since is not the one 106 wrote.
+        // A document written since is not the one 106 wrote, and a revision written since names the newer members.
         int since = Array.FindIndex(Documents, document => document.Target == "subjects.facts");
         await ExecuteAsync($$"""UPDATE scfd.subjects SET facts = '{"formatType":"since"}' WHERE id = '{{Id(since)}}'""");
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields) VALUES('{{Id(0)}}',5,now(),'{formatType,type}')
+            """);
         (await Runner.RollbackAsync(targetOrdinal: Before, CancellationToken.None)).ValueOrThrow().Should().Equal(Applied.Reverse());
 
         old[since] = """{"formatType": "since"}""";
         (await DocumentsAsync()).Should().Equal(old);
         (await RowsAsync(PriceHash)).Should().Equal("true");
+        (await RevisionFieldsAsync()).Should().Equal("2 {eventKind,kind,text}", "3 {kind,type}", "4 {title}", "5 {formatType,type}");
         await ExecuteAsync(MigrationSql("Rollback"));
         (await DocumentsAsync()).Should().Equal(old, "a second rollback finds no record");
 
         (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Applied);
         renamed[since] = old[since];
         (await DocumentsAsync()).Should().Equal(renamed);
+        (await RevisionFieldsAsync()).Should().Equal("2 {formatType,type,text}", "3 {type,type}", "4 {title}", "5 {formatType,type}");
     }
 
     [Fact]
@@ -158,6 +166,9 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
             UPDATE scfd.link_readings SET fields = {{{ToOld("fields", EnvelopeNames)}}}, tier_map = {{{ToOld("tier_map", EnvelopeNames)}}},
                 contacts = {{{ToOld("contacts", EnvelopeNames)}}};
             UPDATE scfd.subscription_event SET payload = {{{ToOld("payload", [.. EnvelopeNames, "state|status"])}}};
+            UPDATE scfd.posts SET base = {{{ToOldFlag("base")}}};
+            UPDATE scfd.link_readings SET fields = {{{ToOldFlag("fields")}}};
+            UPDATE scfd.subscription_event SET payload = {{{ToOldFlag("payload")}}};
             UPDATE scfd.runs SET frozen = {{{ToOld("frozen", "kind|type", "state|status", "mode|modeType", "ai|aiModeType", "modelProcessing|modelProcessingModeType",
                 "robotsPolicy|robotsPolicyType", "role|roleType", "render|renderNeedType")}}}
                 #- '{contentSource,key}' #- '{contentSource,url}' #- '{contentSource,name}' #- '{contentSource,platformInstanceType}' #- '{contentSource,readMethod}';
@@ -166,8 +177,9 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
             UPDATE scfd.host_state SET next_allowed_at = now() - interval '1 minute';
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,timeframe_type,confidence,status,created_at)
             SELECT post_id,content_hash,revision,'event','upcoming',1,'done',now() FROM scfd.post_revisions WHERE post_id = '{{{post.Id}}}';
-            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)
-            SELECT post_id,content_hash,'extract-event',revision,'announcement','{{{OldNames(EventAnswer)}}}','done',now(),now()
+            INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,flags,status,created_at,updated_at)
+            SELECT post_id,content_hash,'extract-event',revision,'announcement','{{{OldNames(EventAnswer)}}}','{{{OldNames(EventFlags)}}}',
+                'done',now(),now()
             FROM scfd.post_revisions WHERE post_id = '{{{post.Id}}}';
             """);
         await FluentActions.Awaiting(() => posts.GetPostAsync(post.Id)).Should().ThrowAsync<JsonException>("an old name leaves a required member out");
@@ -184,9 +196,13 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         var delivered = (await delivery.PullUntilAsync(subscription.Id, page => page.Data.Count > 0, null, 10)).Data[0].Data!.Value;
         delivered.GetProperty("status").GetString().Should().Be("live");
         delivered.GetProperty("base").Deserialize<PostEnvelope>(JsonOptionsConstants.Default)!.Dates[0].RoleType.Should().Be(DateRoleType.Start);
+        delivered.GetProperty("base").GetProperty("extras").GetProperty("listingAi").GetProperty("flags")[0].GetProperty("field").GetString()
+            .Should().Be("propertyType");
 
         var processed = (await overview.GetContentSourceProcessedPostAsync(source.Id, post.Id)).ValueOrThrow();
-        processed.Post.Extraction!.Event!.FormatType.Should().Be("expo");
+        processed.Post.Extraction!.Flags.Select(flag => flag.Field).Should().Equal(
+            JsonSerializer.Deserialize<ProcessedFlagModel[]>(NewNames(EventFlags), JsonOptionsConstants.Default)!.Select(flag => flag.Field));
+        processed.Post.Extraction.Event!.FormatType.Should().Be("expo");
         processed.Post.Extraction.Event.Occurrences[0].CertaintyType.Should().Be("stated");
         processed.Evidence.Select(evidence => evidence.Field).Should().Contain(["formatType", "accessType"]);
 
@@ -222,6 +238,7 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         "fieldSources":{"kind|type":{"tier|tierLevel":"rules","rule":"test"},"eventKind|formatType":{"tier|tierLevel":"rules"}},
         "extraction":{"normVersion":"test@1","rulesVersion":"test@1"},
         "extras":{"schemaOrg":{"kind":"x","role":"y","precision":"z"},
+            "listingAi":{"flags":[{"field":"propertyKind|propertyType","reason":"a","proposed":null}]},
             "event":{"kind":"expo","starts":{"value":"2026-12-12","precision|precisionLevel":"day","certainty|certaintyType":"stated"},
                 "deadlines":[{"kind":"application","precision|precisionLevel":"day"}],"offers":[{"role|roleType":"ticket"}],
                 "links":[{"kind|type":"site"}],"media":[{"kind|type":"image","role":"cover"}],"contacts":[{"kind|type":"phone"}],
@@ -267,7 +284,7 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
             "utilities":{"status":"present","claims":[{"evidence":"a","value":{"billing|billingType":"included"}}]},
             "minimumStay":{"status":"present","claims":[{"evidence":"a","value":{"count":1,"unit|unitType":"year"}}]},
             "commission":{"status":"present","claims":[{"evidence":"a","value":{"amount":1,"currency|currencyType":"usd","percent":null,"rentMultiple":null}}]}},
-        "acceptedTenants":[],"excludedTenants":[],"urgent":false,"flags":[{"field":"furnished","reason":"unsure","proposed":null}],
+        "acceptedTenants":[],"excludedTenants":[],"urgent":false,"flags":[{"field":"furnished|furnishedType","reason":"unsure","proposed":null}],
         "space":{"use|useType":"commercial","level":null,"commercialKind|commercialType":"office"}}
         """;
 
@@ -279,8 +296,30 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         "registration":{"opens":{"value":"2026-11-01","precision|precisionLevel":"day","evidence":"a"},
             "deadline":{"value":"2026-12-01","precision|precisionLevel":"day","evidence":"a"},"link":null},
         "participation":["visitor"],"status":"scheduled","relation":{"role|roleType":"announcement","changes":[],"status":null},
-        "fashion":{"segments":[],"garmentCategories":[],"exhibitorProfile":[],"audience|audienceType":"trade"},"flags":[],
+        "fashion":{"segments":[],"garmentCategories":[],"exhibitorProfile":[],"audience|audienceType":"trade"},
+        "flags":[{"field":"format|formatType","reason":"unsure","proposed":null}],
         "fieldEvidence":{"name":"Fair","place":"Hall","format|formatType":"expo","access|accessType":"free","status":"on"}}
+        """;
+
+    /// <summary>Every path an event's flags take a new name for, then two that keep theirs.</summary>
+    private const string EventFlags = """
+        [{"field":"format|formatType","reason":"a"},{"field":"access|accessType","reason":"a"},
+        {"field":"fashion.audience|audienceType","reason":"a"},{"field":"relation.role|roleType","reason":"a"},
+        {"field":"occurrences[0].precision|precisionLevel","reason":"a"},{"field":"occurrences[12].certainty|certaintyType","reason":"a"},
+        {"field":"registration.opens.precision|precisionLevel","reason":"a"},
+        {"field":"registration.deadline.precision|precisionLevel","reason":"a","proposed":"format"},
+        {"field":"occurrences","reason":"a"},{"field":"fashion.segments[1]","reason":"a"}]
+        """;
+
+    /// <summary>Every path a listing's flags take a new name for, then two that keep theirs.</summary>
+    private const string ListingFlags = """
+        [{"field":"propertyKind|propertyType","reason":"a"},{"field":"invalid|invalidReasonType","reason":"a"},
+        {"field":"furnished|furnishedType","reason":"a"},{"field":"space.use|useType","reason":"a"},
+        {"field":"space.commercialKind|commercialType","reason":"a"},{"field":"price.currency|currencyType","reason":"a"},
+        {"field":"price.period|periodType","reason":"a"},{"field":"price.basis|basisType","reason":"a"},
+        {"field":"item.layout|layoutType","reason":"a"},{"field":"item.renovation|renovationLevel","reason":"a"},
+        {"field":"relation.role|roleType","reason":"a"},{"field":"item.bathrooms.type","reason":"a"},
+        {"field":"rentalTerms.deposit.claims[0].value.curr","reason":"a"}]
         """;
 
     private const string Post = $$"""
@@ -341,6 +380,27 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         new("subscription_event.matched", """{"verdict|verdictType":"match","clauses":[],"context":{"verdict":"mine"}}"""),
         new("subscription_event.payload", Post),
 
+        // A flag names a member by its path, by the use case.
+        new("post_extractions.flags", ListingFlags) { Part = "extract-listing" },
+        new("post_extractions.flags", EventFlags) { Part = "extract-event" },
+
+        // The listing check flags the author as author, so the model's author.kind takes that path and renames back.
+        new("post_extractions.flags", """[{"field":"author.kind"}]""", """[{"field":"author"}]""", false) { Part = "extract-listing" },
+
+        // Both paths of one member: renaming back would write the older one twice, so the record keeps the list.
+        new("post_extractions.flags", """[{"field":"author.kind"},{"field":"author"}]""", """[{"field":"author"},{"field":"author"}]""")
+            { Part = "extract-listing" },
+        new("post_extractions.flags", """[{"field":"propertyKind"},{"field":"propertyType"}]""",
+            """[{"field":"propertyType"},{"field":"propertyType"}]""") { Part = "extract-listing" },
+
+        // A path of the other use case, one that names no member and an item with no path stay.
+        new("post_extractions.flags", """
+            [{"field":"format"},{"field":"occurrences[0].precision"},{"field":"item.furnished"},{"field":null},{"reason":"a"},null,3]
+            """) { Part = "extract-listing" },
+        new("post_extractions.flags", """[{"field":"propertyKind"},{"field":"price.currency"},{"field":"author.kind"}]""")
+            { Part = "extract-event" },
+        new("post_extractions.flags", "[]") { Part = "extract-listing" },
+
         // Every other source's native fields.
         Source("etagi.ad.v1", """{"locale|localeType":"ru","transaction|transactionType":"sale","priceCurrency|priceCurrencyType":"usd"}"""),
         Source("immo.ad.v1", """{"kind|type":"flat","locale|localeType":"ru","currency|currencyType":"usd"}"""),
@@ -384,10 +444,12 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
 
     private const string PriceHash = """
         SELECT (r.prices_hash = sha256(convert_to((p.base -> 'prices')::text, 'UTF8')))::text
-        FROM scfd.post_revisions r JOIN scfd.posts p ON p.id = r.post_id
+        FROM scfd.post_revisions r JOIN scfd.posts p ON p.id = r.post_id WHERE r.prices_hash IS NOT NULL
         """;
 
-    private const string Records = "SELECT to_jsonb(r)::text || r.xmin FROM scfd.stored_member_rewrites r ORDER BY target, row_id";
+    private const string Records = "SELECT to_jsonb(r)::text || r.xmin FROM scfd.stored_member_rewrites r ORDER BY target, row_id, part";
+
+    private const string Revisions = "post_revisions.updated_fields";
 
     /// <summary>Each table's row id, and the columns and values a row needs beside its document.</summary>
     private static readonly Dictionary<string, (string Id, string Columns, string Values)> Tables = new()
@@ -433,6 +495,10 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         return reader.ReadToEnd();
     }
 
+    /// <summary>Builds the SQL that gives a document the old path of the flag in <see cref="Envelope"/>.</summary>
+    private static string ToOldFlag(string column) =>
+        $"replace({column}::text,'\"field\": \"propertyType\"','\"field\": \"propertyKind\"')::jsonb";
+
     /// <summary>Inserts each document in a row of its table, without the rows it would refer to.</summary>
     private async Task SeedDocumentsAsync()
     {
@@ -441,12 +507,17 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         {
             var (id, columns, values) = Tables[document.Table];
             string other = document.Column == "criteria" ? "method" : "criteria";
-            sql.AppendLine($"INSERT INTO scfd.{document.Table}({id},{columns.Replace("{other}", other)},{document.Column}) "
-                + $"VALUES('{Id(row)}',{values.Replace("{part}", document.Part)},'{document.Old}');");
+            // A done extraction holds an answer beside its flags.
+            var (beside, besideValue) = document.Column == "flags" ? (",answer", ",'{}'") : ("", "");
+            sql.AppendLine($"INSERT INTO scfd.{document.Table}({id},{columns.Replace("{other}", other)}{beside},{document.Column}) "
+                + $"VALUES('{Id(row)}',{values.Replace("{part}", document.Part)}{besideValue},'{document.Old}');");
         }
         sql.AppendLine($$"""
             INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields,prices_hash)
             SELECT id,1,now(),'{created}',sha256(convert_to((base -> 'prices')::text,'UTF8')) FROM scfd.posts WHERE id = '{{Id(0)}}';
+            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields)
+            SELECT '{{Id(0)}}', seeded.revision, now(), seeded.fields
+            FROM (VALUES (2,'{eventKind,kind,text}'::text[]),(3,'{kind,type}'),(4,'{title}')) AS seeded (revision, fields);
             INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
             VALUES('{{SourceId}}','mstar_website','MStar',gen_random_uuid(),'mstar','other','https://mstar.example/','sitemap',now(),now());
             """);
@@ -456,6 +527,9 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
     private Task<List<string>> DocumentsAsync() => ReadAsync(column => $"{column}::text");
 
     private Task<List<string>> VersionsAsync() => ReadAsync(_ => "xmin::text");
+
+    private Task<List<string>> RevisionFieldsAsync() =>
+        RowsAsync("SELECT revision || ' ' || updated_fields::text FROM scfd.post_revisions WHERE revision > 1 ORDER BY revision");
 
     private Task<List<string>> ReadAsync(Func<string, string> expression) => RowsAsync(string.Join(" UNION ALL ", Documents.Select((document, row) =>
         $"SELECT value FROM (SELECT {row} AS row, {expression(document.Column)} AS value FROM scfd.{document.Table} WHERE {Tables[document.Table].Id} = '{Id(row)}') AS stored{row}")));

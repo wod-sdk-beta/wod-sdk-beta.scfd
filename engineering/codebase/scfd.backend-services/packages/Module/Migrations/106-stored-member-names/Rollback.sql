@@ -2,6 +2,8 @@
 -- Restores only what 106 changed: a document scfd.stored_member_rewrites recorded takes its old names again while it is
 -- still the document 106 wrote, and the table is dropped. One written since stays, and so does one whose row is gone. A
 -- rerun finds no table and changes nothing. The functions are the ones of Apply.sql, called with back.
+-- updated_fields are told apart the same way: only a revision 106 recorded is renamed back. One written since is newer
+-- code's, where type and formatType mean those members, and no record names it.
 
 -- each key of a pair takes its other name wherever it stands in the value; a stored quote is escaped, so no text matches
 CREATE OR REPLACE FUNCTION pg_temp.scfd_names(document jsonb, pairs text[], back boolean) RETURNS jsonb
@@ -101,18 +103,59 @@ BEGIN
 END
 $$;
 
--- an extraction's answer; item.propertyType, landmarks[].type and bathrooms.type always had these names
+-- an extraction's flags; [] is a list's index, and the listing check flags the author as author, never author.type
+CREATE OR REPLACE FUNCTION pg_temp.scfd_flags(document jsonb, use_case text, back boolean) RETURNS jsonb
+    LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+    known integer := CASE WHEN back THEN 2 ELSE 1 END;
+    pairs text[] := CASE use_case
+        WHEN 'extract-event' THEN '{{format,formatType},{access,accessType},{fashion.audience,fashion.audienceType},
+            {relation.role,relation.roleType},{occurrences[].precision,occurrences[].precisionLevel},
+            {occurrences[].certainty,occurrences[].certaintyType},{registration.opens.precision,registration.opens.precisionLevel},
+            {registration.deadline.precision,registration.deadline.precisionLevel}}'::text[]
+        WHEN 'extract-listing' THEN '{{propertyKind,propertyType},{invalid,invalidReasonType},{furnished,furnishedType},
+            {space.use,space.useType},{space.commercialKind,space.commercialType},{price.currency,price.currencyType},
+            {price.period,price.periodType},{price.basis,price.basisType},{item.layout,item.layoutType},
+            {item.renovation,item.renovationLevel},{relation.role,relation.roleType},{author.kind,author}}' END;
+    named text;
+BEGIN
+    IF jsonb_typeof(document) IS DISTINCT FROM 'array' THEN
+        RETURN document;
+    END IF;
+    FOR flag IN 0 .. jsonb_array_length(document) - 1 LOOP
+        named := document -> flag ->> 'field';
+        FOR pair IN 1 .. COALESCE(array_length(pairs, 1), 0) LOOP
+            IF regexp_replace(named, '\[[0-9]+\]', '[]') = pairs[pair][known] THEN
+                document := jsonb_set(document, ARRAY[flag::text, 'field'],
+                    to_jsonb(replace(pairs[pair][3 - known], '[]', COALESCE(substring(named FROM '\[[0-9]+\]'), ''))));
+            END IF;
+        END LOOP;
+    END LOOP;
+    RETURN document;
+END
+$$;
+
+-- the same for the flags below one path
+CREATE OR REPLACE FUNCTION pg_temp.scfd_flags_at(document jsonb, path text[], use_case text, back boolean) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN jsonb_typeof(document #> path) = 'array'
+        THEN jsonb_set(document, path, pg_temp.scfd_flags(document #> path, use_case, back)) ELSE document END
+$$;
+
+-- an extraction's answer and its flags; item.propertyType, landmarks[].type and bathrooms.type always had these names
 CREATE OR REPLACE FUNCTION pg_temp.scfd_answer(document jsonb, use_case text, back boolean) RETURNS jsonb
     LANGUAGE sql IMMUTABLE AS $$
     SELECT CASE
         WHEN jsonb_typeof(document) IS DISTINCT FROM 'object' THEN document
-        WHEN use_case = 'extract-event' THEN pg_temp.scfd_names(document, '{{format,formatType},{access,accessType},
-            {precision,precisionLevel},{certainty,certaintyType},{role,roleType},{audience,audienceType}}', back)
-        WHEN use_case = 'extract-listing' THEN pg_temp.scfd_names_at(pg_temp.scfd_own_names(
+        WHEN use_case = 'extract-event' THEN pg_temp.scfd_flags_at(pg_temp.scfd_names(document, '{{format,formatType},
+            {access,accessType},{precision,precisionLevel},{certainty,certaintyType},{role,roleType},{audience,audienceType}}', back),
+            '{flags}', use_case, back)
+        WHEN use_case = 'extract-listing' THEN pg_temp.scfd_flags_at(pg_temp.scfd_names_at(pg_temp.scfd_own_names(
             pg_temp.scfd_names(document, '{{furnished,furnishedType},{role,roleType},{use,useType},{commercialKind,commercialType},
                 {currency,currencyType},{period,periodType},{basis,basisType},{layout,layoutType},{renovation,renovationLevel},
                 {unit,unitType},{billing,billingType}}', back),
-            '{{propertyKind,propertyType},{invalid,invalidReasonType}}', back), '{author}', '{{kind,type}}', back)
+            '{{propertyKind,propertyType},{invalid,invalidReasonType}}', back), '{author}', '{{kind,type}}', back),
+            '{flags}', use_case, back)
         ELSE document END
 $$;
 
@@ -154,6 +197,7 @@ BEGIN
     IF jsonb_typeof(extras #> '{listingAi,answer}') = 'object' THEN
         extras := jsonb_set(extras, '{listingAi,answer}', pg_temp.scfd_answer(extras #> '{listingAi,answer}', 'extract-listing', back));
     END IF;
+    extras := pg_temp.scfd_flags_at(extras, '{listingAi,flags}', 'extract-listing', back);
     RETURN jsonb_set(document, '{extras}', extras);
 END
 $$;
@@ -220,6 +264,7 @@ CREATE OR REPLACE FUNCTION pg_temp.scfd_document(target text, part text, documen
         WHEN target = 'link_readings.tier_map' THEN pg_temp.scfd_names(document, '{{kind,type},{eventKind,formatType},{tier,tierLevel}}', back)
         WHEN target = 'link_readings.contacts' THEN pg_temp.scfd_names(document, '{{kind,type}}', back)
         WHEN target = 'post_extractions.answer' THEN pg_temp.scfd_answer(document, split_part(part, ' ', 1), back)
+        WHEN target = 'post_extractions.flags' THEN pg_temp.scfd_flags(document, split_part(part, ' ', 1), back)
         WHEN target = 'processing_results.result' THEN pg_temp.scfd_names_at(CASE WHEN jsonb_typeof(document -> 'listing') = 'object'
             THEN jsonb_set(document, '{listing}', pg_temp.scfd_listing(document -> 'listing', back)) ELSE document END,
             '{fields}', '{{unit,unitType},{billing,billingType}}', back)
@@ -240,6 +285,13 @@ CREATE OR REPLACE FUNCTION pg_temp.scfd_document(target text, part text, documen
         ELSE document END
 $$;
 
+-- the envelope members a revision names as changed
+CREATE OR REPLACE FUNCTION pg_temp.scfd_updated_fields(fields text[], back boolean) RETURNS text[]
+    LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN back THEN array_replace(array_replace(fields, 'type', 'kind'), 'formatType', 'eventKind')
+        ELSE array_replace(array_replace(fields, 'kind', 'type'), 'eventKind', 'formatType') END
+$$;
+
 DO $$
 DECLARE
     item record;
@@ -255,6 +307,7 @@ BEGIN
             ('link_readings.tier_map', 'link_id', $q$''$q$),
             ('link_readings.contacts', 'link_id', $q$''$q$),
             ('post_extractions.answer', 'post_id', $q$use_case || ' ' || encode(content_hash, 'hex')$q$),
+            ('post_extractions.flags', 'post_id', $q$use_case || ' ' || encode(content_hash, 'hex')$q$),
             ('processing_results.result', 'capture_id', $q$processor$q$),
             ('subjects.facts', 'id', $q$subject_type$q$),
             ('subject_events.payload', 'event_id', $q$''$q$),
@@ -287,6 +340,13 @@ BEGIN
                 AND record.new_hash = md5(held.%3$I::text)::uuid
             $sql$, item.target, split_part(item.target, '.', 1), split_part(item.target, '.', 2), item.id_column, item.part);
     END LOOP;
+
+    UPDATE scfd.post_revisions AS held
+    SET updated_fields = CASE WHEN record.original IS NULL THEN pg_temp.scfd_updated_fields(held.updated_fields, true)
+        ELSE ARRAY(SELECT jsonb_array_elements_text(record.original)) END
+    FROM scfd.stored_member_rewrites AS record
+    WHERE record.target = 'post_revisions.updated_fields' AND held.post_id = record.row_id AND held.revision::text = record.part
+        AND record.new_hash = md5(held.updated_fields::text)::uuid;
 END
 $$;
 

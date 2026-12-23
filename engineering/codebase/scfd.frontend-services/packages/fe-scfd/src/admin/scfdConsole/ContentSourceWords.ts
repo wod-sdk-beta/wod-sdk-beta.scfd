@@ -576,6 +576,7 @@ const FieldWords: Readonly<Record<string, string>> = {
   title: 'the title',
   text: 'the text',
   type: 'the kind',
+  formatType: 'the format',
   author: 'the author',
   prices: 'the offers',
   postedAt: 'the posted date',

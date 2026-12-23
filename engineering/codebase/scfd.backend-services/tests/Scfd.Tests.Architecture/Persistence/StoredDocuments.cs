@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
 using Scfd.Tests.Architecture.Naming;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
@@ -31,7 +33,7 @@ internal static class StoredDocuments
     internal static IReadOnlyList<StoredDocument> All { get; } =
     [
         new(Envelope) { Type = typeof(PostEnvelope) },
-        new($"{Envelope} extras.event") { RepeatsNamesOf = Envelope },
+        new($"{Envelope} extras.event") { Sample = MappedEvent() },
         new($"{Envelope} extras.listing") { Type = typeof(ListingProjection) },
         .. SourceFields(),
         new("captures.warnings") { Untyped = Texts },
@@ -98,4 +100,36 @@ internal static class StoredDocuments
 
     private static string? SchemaName(JsonElement schema) =>
         schema.GetProperty("properties").GetProperty("schema").GetProperty("const").GetString();
+
+    /// <summary>Gets what <see cref="EventSchemaMapper"/> writes for a made-up event with every part filled.</summary>
+    private static JsonElement MappedEvent()
+    {
+        var point = new GeoPoint { Latitude = 1, Longitude = 1 };
+        var source = new FieldSource { TierLevel = ExtractionTierLevel.Rules, Rule = "a" };
+
+        return EventSchemaMapper.Map(new PostEnvelope
+        {
+            Type = PostType.Event, Title = "a", Text = "a", FormatType = "expo", SourceTags = ["a"],
+            Author = new() { Name = "a", Handle = "a", Url = "a" },
+            PostedAt = new() { Value = "2026-12-01", PrecisionLevel = DatePrecisionLevel.Day, TimeZone = "a" },
+            Language = new() { Code = "ru", Script = "a", Confidence = 1 },
+            Media = [new() { Type = MediaType.Image, Url = "a", FileRef = "a", Hash = "a", Width = 1, Height = 1, Role = "a" }],
+            Links = [new() { Type = PostLinkType.Ticket, Url = "a", Text = "a" }],
+            Location = new() { Geo = point, Mentions = [new() { Type = LocationType.City, Text = "a", Geo = point }] },
+            Prices = [new() { Amount = 1, Min = 1, Max = 1, Currency = "a", Per = "a", IsNegotiable = true, Raw = "a" }],
+            Dates = [.. new[] { DateRoleType.Start, DateRoleType.End, DateRoleType.Deadline }.Select(role => new PostDate
+            {
+                RoleType = role, Value = "2026-12-12", PrecisionLevel = DatePrecisionLevel.Day, Raw = "a", Status = CallStatus.Open,
+            })],
+            Contacts = [new() { Type = ContactType.Phone, Value = "a", Raw = "a" }],
+            // The publisher's own node is carried whole, so it names nothing here.
+            Extras = new Dictionary<string, JsonElement>
+            {
+                ["schemaOrg"] = JsonSerializer.SerializeToElement(new { }),
+                [PostTagsConstants.ExtrasNamespace] = JsonSerializer.SerializeToElement(new { titleEn = "a" }),
+            },
+            FieldSources = new Dictionary<string, FieldSource> { ["organizer"] = source, ["type"] = source },
+            Extraction = new() { NormVersion = "a", RulesVersion = "a" },
+        })!.Value;
+    }
 }

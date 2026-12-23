@@ -62,7 +62,7 @@ public interface IRegistrationBroker
     /// <returns>The source; <c>NotFound</c> when no source has the identifier.</returns>
     Task<Result<ContentSourceModel>> GetContentSourceAsync(Guid contentSourceId, CancellationToken cancellationToken = default);
 
-    /// <summary>Lists the sources, by family and handle.</summary>
+    /// <summary>Lists the sources, by key.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The sources.</returns>
     Task<Result<IReadOnlyList<ContentSourceModel>>> ListContentSourcesAsync(CancellationToken cancellationToken = default);

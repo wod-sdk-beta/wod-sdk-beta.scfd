@@ -74,7 +74,8 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - a revision row holds the hash of its title and text (`content_hash`, the key of a stored answer) and of its prices
   (`prices_hash`), so the cap on invalid answers finds every revision of a text that comes back
 - `updated_fields` comes from PostgreSQL's own jsonb comparison of the previous and the new `base`, so key order and
-  spacing never count as a change; a revision already recorded stays as it is
+  spacing never count as a change; a revision already recorded stays as it is, but for `106-stored-member-names`, which
+  renames `kind` to `type` and `eventKind` to `formatType` in it
 - `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done
   `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
   title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),

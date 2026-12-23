@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
@@ -17,6 +18,9 @@ internal sealed record StoredDocument(string Name)
     /// <summary>Gets the JSON Schema that names the members, for a document no type here can read.</summary>
     internal JsonElement? Schema { get; init; }
 
+    /// <summary>Gets a written document that names the members, for one no type declares.</summary>
+    internal JsonElement? Sample { get; init; }
+
     /// <summary>Gets the document whose member names this one repeats, as its keys or in its parts.</summary>
     internal string? RepeatsNamesOf { get; init; }
 
@@ -34,6 +38,8 @@ internal sealed record StoredDocument(string Name)
             paths = Walk(Type, "", documents, []);
         else if (Schema is { } schema)
             paths = Walk(schema, schema, "");
+        else if (Sample is { } sample)
+            paths = Walk(sample, "");
         if (RepeatsNamesOf is not null)
             paths = paths.Prepend($"* = {RepeatsNamesOf}");
 
@@ -53,11 +59,25 @@ internal sealed record StoredDocument(string Name)
         {
             JsonTypeInfoKind.Enumerable => Walk(info.ElementType!, $"{path}[]", documents, parents),
             JsonTypeInfoKind.Dictionary => Walk(info.ElementType!, $"{path}{{}}", documents, parents),
-            JsonTypeInfoKind.Object => info.Properties.Where(member => !member.IsExtensionData).SelectMany(member =>
+            JsonTypeInfoKind.Object => info.Properties.Where(member => !member.IsExtensionData && !IsNeverWritten(member)).SelectMany(member =>
                 Walk(member.PropertyType, Join(path, member.Name), documents, [.. parents, type]).Prepend(Join(path, member.Name))),
             _ => [],
         };
     }
+
+    /// <summary>Tells whether no JSON holds a member: it is ignored always, not only while it is null.</summary>
+    private static bool IsNeverWritten(JsonPropertyInfo member) => member.AttributeProvider?
+        .GetCustomAttributes(typeof(JsonIgnoreAttribute), true) is [JsonIgnoreAttribute { Condition: JsonIgnoreCondition.Always }];
+
+    /// <summary>Lists the names a written document holds below a path; an empty part would hide the names under it.</summary>
+    private static IEnumerable<string> Walk(JsonElement value, string path) => value.ValueKind switch
+    {
+        JsonValueKind.Object => value.EnumerateObject().SelectMany(member =>
+            Walk(member.Value, Join(path, member.Name)).Prepend(Join(path, member.Name))),
+        JsonValueKind.Array when value.GetArrayLength() > 0 => value.EnumerateArray().SelectMany(item => Walk(item, $"{path}[]")),
+        JsonValueKind.Array or JsonValueKind.Null => throw new InvalidOperationException($"The sample leaves {path} empty; fill it."),
+        _ => [],
+    };
 
     private JsonTypeInfo TypeInfo(Type type) => Options.TypeInfoResolver is not null
         ? Options.GetTypeInfo(type)

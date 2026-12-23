@@ -493,12 +493,18 @@ rows intact and avoid a general checksum repair.
     flag's `field`. So do the keys of a source's native fields, but for the five sources whose own types were renamed.
   - What names a member moves with it: `evidence[].path`, `unknownValues[].path` and `sourcePath` of a listing, `field` in an
     occurrence's history, and `post_revisions.prices_hash`, which hashes the stored prices.
+  - An extraction's flag names a member by its JSON path, so the `field` of `post_extractions.flags`, of the answer's own `flags`
+    and of `extras.listingAi.flags` takes the new one: a whole path, by the use case (`propertyKind` to `propertyType`,
+    `occurrences[0].precision` to `occurrences[0].precisionLevel`). A path no pair names stays. The model's `author.kind` takes
+    `author`, which the listing check flags. A path clipped at 40 characters reads the same either way.
+  - `post_revisions.updated_fields` takes `type` for `kind` and `formatType` for `eventKind`. A revision is written once, so
+    Rollback renames back only those `106` recorded; one written since keeps its `type`.
   - A run frozen before a source had a `key`, `url`, `platformInstanceType` and `readMethod` takes them from its source's row.
   - `scfd.stored_member_rewrites` records each document with the hash of its new text, and the old document only when renaming
     back would not give it exactly: one that held both names, where the new one stays, and every frozen run. A row per name would
-    be 1.6 million rows for 18,685 posts; this is 176,000 rows and 37 MB. Rollback restores a document only while it still has
+    be 1.6 million rows for 18,685 posts; this is 189,000 rows and 42 MB. Rollback restores a document only while it still has
     that hash, so one written since stays, and drops the table.
-  - It takes 43 s for that store, nearly all in one statement, so `Command Timeout` must be above the driver's 30 s. It locks the
+  - It takes 42 s for that store, nearly all in one statement, so `Command Timeout` must be above the driver's 30 s. It locks the
     rows it rewrites and keeps their tables from schema changes only, but commits with `104` and `105`, so `104`'s lock holds the
     writers of `scfd.subjects` for that time.
 - `107-post-year-index` indexes the year a post without an occurrence counts in, its posted year or else its first-seen year, for the
