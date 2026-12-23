@@ -1,49 +1,37 @@
 using System.Text.Json;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using ScfdAdapters.Tests.Integration.Setup;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
-using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
-/// <summary>Haven's OLX apartments section as setup leaves it, on a fresh host over a fake origin.</summary>
-internal sealed class OlxSection : IAsyncDisposable
+/// <summary>Represents one of Haven's OLX sections, on a fresh host over a fake origin.</summary>
+internal sealed class OlxSection : CollectedSection
 {
-    /// <summary>Holds the section's first search page.</summary>
+    /// <summary>Holds the first search page of the apartments section.</summary>
     internal const string Catalog = OlxSourceAdapter.ApartmentRentCatalog;
 
-    /// <summary>Holds the section's second search page.</summary>
+    /// <summary>Holds the second search page of the apartments section.</summary>
     internal const string SecondPage = Catalog + "&page=2";
 
-    /// <summary>Holds the interval of the preview stage, which lists the ads.</summary>
-    internal static readonly TimeSpan PreviewEvery = TimeSpan.FromMinutes(10);
+    private readonly MarketplaceSetup setup;
 
-    private static readonly TimeSpan FollowUpEvery = TimeSpan.FromMinutes(1);
-
-    private OlxSection(SetupHost host, FakeOrigin origin, MarketplaceSearchRegistration search)
+    private OlxSection(SetupHost host, FakeOrigin origin, MarketplaceSetup setup, MarketplaceSearchRegistration search)
+        : base(host, origin, search.PipelineId, search.SubscriptionId)
     {
-        Host = host;
-        Origin = origin;
-        PipelineId = search.PipelineId;
-        SubscriptionId = search.SubscriptionId;
+        this.setup = setup;
+        Listing = search.Url;
     }
 
-    /// <summary>Gets the host.</summary>
-    internal SetupHost Host { get; }
+    /// <inheritdoc />
+    internal override string Listing { get; }
 
-    /// <summary>Gets the origin the host fetches from.</summary>
-    internal FakeOrigin Origin { get; }
+    /// <inheritdoc />
+    internal override CollectedSection Neighbour => new OlxSection(Host, Origin, setup, Search(setup, OlxSourceAdapter.HouseRentCatalog));
 
-    /// <summary>Gets the section's pipeline, its schedules off.</summary>
-    internal Guid PipelineId { get; }
-
-    /// <summary>Gets Haven's subscription to the section.</summary>
-    internal Guid SubscriptionId { get; }
-
-    /// <summary>Boots a host with the listing sources and applies Haven's profile.</summary>
+    /// <summary>Boots a host with the listing sources and returns the apartments section of Haven's setup.</summary>
     internal static async Task<OlxSection> StartAsync()
     {
         var clock = SetupHost.NewClock();
@@ -56,23 +44,17 @@ internal sealed class OlxSection : IAsyncDisposable
         var setup = await host.ValueAsync<MarketplaceProvisioner, MarketplaceSetup>(
             provisioner => provisioner.EnsureAsync(MarketplaceProfiles.Haven));
 
-        return new(host, origin, setup.Searches.Single(search => search.Url == Catalog));
+        return new(host, origin, setup, Search(setup, Catalog));
     }
 
-    /// <summary>Turns the preview and follow-up schedules on and runs the preview that is then due.</summary>
-    internal async Task RunPreviewAsync()
+    /// <inheritdoc />
+    internal override string ServeItem()
     {
-        await Host.EnableStageAsync(PipelineId, WorkType.PostPreviewCapture, PreviewEvery);
-        await Host.EnableStageAsync(PipelineId, WorkType.PostFollowUpCapture, FollowUpEvery);
-        (await Host.TickAsync()).Should().Be(1, "the preview is due and the follow-up has nothing to read");
-        await Host.DrainAsync();
-    }
+        string id = Listing == Catalog ? "Aa001" : "Bb002";
+        Origin.Serve(Listing, Grid(AdUrl(id)));
+        Origin.Serve(AdUrl(id), Ad(id));
 
-    /// <summary>Moves to the follow-up's next slot and queues it, without working it.</summary>
-    internal async Task QueueFollowUpAsync()
-    {
-        Host.Clock.Advance(FollowUpEvery);
-        (await Host.TickAsync()).Should().Be(1, "the listed ads are due");
+        return AdUrl(id);
     }
 
     /// <summary>Builds the link of an ad.</summary>
@@ -113,6 +95,5 @@ internal sealed class OlxSection : IAsyncDisposable
             + JsonSerializer.Serialize(new { ad = new { ad = new { url = AdUrl(id), location } } }) + ";</script>";
     }
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync() => Host.DisposeAsync();
+    private static MarketplaceSearchRegistration Search(MarketplaceSetup setup, string url) => setup.Searches.Single(search => search.Url == url);
 }

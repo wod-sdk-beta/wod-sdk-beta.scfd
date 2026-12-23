@@ -150,6 +150,19 @@ internal sealed class SetupHost : IAsyncDisposable
         return RunAsync<ScfdEngine, bool>(engine => engine.ProcessNextAsync());
     }
 
+    /// <summary>Claims the next item as a worker does before it reads it; null when none can be claimed.</summary>
+    internal Task<ScfdEngine.WorkClaim?> ClaimAsync() =>
+        RunAsync<ScfdEngine, ScfdEngine.WorkClaim?>(engine => engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None));
+
+    /// <summary>Reads a claimed item and reports its result, as the worker that holds the claim does.</summary>
+    /// <param name="claim">The claim.</param>
+    internal Task FinishAsync(ScfdEngine.WorkClaim claim) => RunAsync<ScfdEngine, bool>(async engine =>
+    {
+        await engine.ExecuteAsync(claim, CancellationToken.None);
+
+        return true;
+    });
+
     /// <summary>Works until nothing can be claimed.</summary>
     internal async Task DrainAsync()
     {
@@ -184,11 +197,11 @@ internal sealed class SetupHost : IAsyncDisposable
         (await ValueAsync<IDeliveryBroker, CursorPage<DeliveryEvent>>(delivery => delivery.PullAsync(subscriptionId))).Data;
 
     /// <summary>Reads every run as one line, oldest first: its type, end and counts.</summary>
-    internal async Task<string[]> RunsAsync() => (await ScalarAsync<string>("""
-        SELECT coalesce(string_agg(concat_ws(' ', type, status, completion_reason_type, 'captured=' || captured,
-            'unchanged=' || unchanged, 'failed=' || failed, 'requests=' || requests), E'\n' ORDER BY queued_at, type), '')
-        FROM scfd.runs
-        """)).Split('\n');
+    internal Task<string[]> RunsAsync() => RunLinesAsync("true");
+
+    /// <summary>Reads the runs of one pipeline as <see cref="RunsAsync()"/> does.</summary>
+    /// <param name="pipelineId">The pipeline.</param>
+    internal Task<string[]> RunsAsync(Guid pipelineId) => RunLinesAsync($"pipeline_id = '{pipelineId}'");
 
     /// <summary>Runs a statement that writes, as an operator or an earlier setup left the store.</summary>
     /// <param name="sql">The statement.</param>
@@ -238,6 +251,12 @@ internal sealed class SetupHost : IAsyncDisposable
         if (owned is not null)
             await owned.DisposeAsync();
     }
+
+    private async Task<string[]> RunLinesAsync(string filter) => (await ScalarAsync<string>($"""
+        SELECT coalesce(string_agg(concat_ws(' ', type, status, completion_reason_type, 'captured=' || captured,
+            'unchanged=' || unchanged, 'failed=' || failed, 'requests=' || requests), E'\n' ORDER BY queued_at, type), '')
+        FROM scfd.runs WHERE {filter}
+        """)).Split('\n');
 
     private static ContentSourceSpec UnrelatedSpec(string key, string url) => new()
     {

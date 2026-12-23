@@ -3,9 +3,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Scfd.Tests.Shared;
+using ScfdAdapters.Tests.Integration.Marketplace;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -14,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
@@ -50,6 +53,56 @@ public sealed class PlannedSetupTests
         var plans = await PipelinePlanSnapshot.PlansAsync(havenFirst);
         plans.Should().Contain("apartments_rent").And.NotContain("Haven").And.NotContain("Listings");
         (await PipelinePlanSnapshot.PlansAsync(listingsFirst)).Should().Be(plans);
+    }
+
+    [Fact]
+    public async Task Setup_ShouldDeliverTheSameEvents_WhenHavenAndListingsRunInOppositeOrders()
+    {
+        var delivered = new List<string[]>();
+        foreach (var profiles in new[] { new[] { MarketplaceProfiles.Haven, MarketplaceProfiles.Listings }, [MarketplaceProfiles.Listings, MarketplaceProfiles.Haven] })
+        {
+            var clock = SetupHost.NewClock();
+            var origin = new FakeOrigin(clock);
+            await using var host = await SetupHost.StartAsync(await SetupHost.NewDatabaseAsync(), clock, services =>
+            {
+                Compose(services);
+                services.AddSingleton<IPageFetcher>(origin);
+            });
+            foreach (var profile in profiles)
+                await SetupAsync(host, profile, schedules: true);
+            foreach (var target in OlxPipelinePlan.Declaration.Targets)
+                origin.Serve(target.Url, OlxSection.Grid());
+
+            // Each round shows a section one new or repriced ad, since a run reads the ads of one page in no set order.
+            foreach (var (listing, id, price) in new[]
+            {
+                (OlxSourceAdapter.ApartmentRentCatalog, "Aa001", "700 USD"), (OlxSourceAdapter.ApartmentSaleCatalog, "Bb002", "90000 USD"),
+                (OlxSourceAdapter.ApartmentRentCatalog, "Aa001", "650 USD"), (OlxSourceAdapter.HouseRentCatalog, "Cc003", "900 USD"),
+                (OlxSourceAdapter.ApartmentRentCatalog, "Dd004", "500 USD"),
+            })
+            {
+                origin.Serve(listing, OlxSection.Grid(OlxSection.AdUrl(id)));
+                origin.Serve(OlxSection.AdUrl(id), OlxSection.Ad(id, price, "Chilanzar"));
+                (await host.TickAsync()).Should().BePositive();
+                await host.DrainAsync();
+                clock.Advance(TimeSpan.FromHours(2));
+            }
+
+            delivered.Add(await EventLinesAsync(host));
+        }
+
+        delivered[0].Should().Equal(
+            "haven apartments_rent: PostNew Aa001 700, PostChanged Aa001 650, PostNew Dd004 500",
+            "haven daily_rent: ",
+            "haven houses_rent: PostNew Cc003 900",
+            "listings apartments_rent: PostNew Aa001 700, PostChanged Aa001 650, PostNew Dd004 500",
+            "listings apartments_sale: PostNew Bb002 90000",
+            "listings commercial_rent: ",
+            "listings commercial_sale: ",
+            "listings daily_rent: ",
+            "listings houses_rent: PostNew Cc003 900",
+            "listings houses_sale: ");
+        delivered[1].Should().Equal(delivered[0]);
     }
 
     [Fact]
@@ -352,7 +405,7 @@ public sealed class PlannedSetupTests
                 Limits = new() { MaxPages = 100, MaxItems = 500, MaxRequests = 80, MaxBytes = 1_500_000_000, MaxDuration = TimeSpan.FromHours(4), MaxProbes = 100 },
                 Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(2), IsEnabled = true }],
             }));
-            var tenant = await before.ValueAsync<IRegistrationBroker, WoD.Sdk.Beta.Be.Scfd.Tenants.TenantModel>(registry =>
+            var tenant = await before.ValueAsync<IRegistrationBroker, TenantModel>(registry =>
                 registry.RegisterTenantAsync(new() { Slug = "listings", Name = "Listing sample" }));
             await before.ValueAsync<IDeliveryBroker, SubscriptionModel>(delivery => delivery.SubscribeAsync(new()
             {
@@ -408,6 +461,27 @@ public sealed class PlannedSetupTests
 
     private static Task<OcharoSetup> OcharoAsync(SetupHost host, bool schedules, bool selector = false) =>
         host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(setup => setup.EnsureAsync(enableSchedules: schedules, selector: selector));
+
+    /// <summary>Reads each tenant's events per search as one line: type, ad and price, in log order.</summary>
+    private static async Task<string[]> EventLinesAsync(SetupHost host)
+    {
+        var tenants = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<TenantModel>>(registry => registry.ListTenantsAsync()))
+            .ToDictionary(row => row.Id, row => row.Slug);
+        var targets = (await PipelinesAsync(host)).ToDictionary(row => row.Id, row => row.TargetKey);
+        var lines = new List<string>();
+        foreach (var row in await host.ValueAsync<IDeliveryBroker, IReadOnlyList<SubscriptionModel>>(delivery => delivery.ListSubscriptionsAsync()))
+        {
+            var events = (await host.EventsAsync(row.Id)).Select(item =>
+            {
+                var post = item.Data!.Value.GetProperty("base");
+
+                return $"{item.Type} {post.GetProperty("title").GetString()![^5..]} {post.GetProperty("prices")[0].GetProperty("amount").GetDecimal():0}";
+            });
+            lines.Add($"{tenants[row.TenantId]} {targets[row.PipelineId!.Value]}: {string.Join(", ", events)}");
+        }
+
+        return [.. lines.Order(StringComparer.Ordinal)];
+    }
 
     private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SetupHost host) =>
         host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(async registry =>

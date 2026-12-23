@@ -131,7 +131,7 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
         {
             if (held is null)
             {
-                var created = await settings.CreateAsync(new ContentSourceSettingsEntity
+                var created = await settings.CreateRangeAsync([new ContentSourceSettingsEntity
                 {
                     Id = Guid.CreateVersion7(now),
                     ContentSourceId = storedId,
@@ -143,19 +143,18 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
                     StateSince = now,
                     CreatedAt = now,
                     UpdatedAt = now,
-                }, cancellationToken);
-                if (created is Result<ContentSourceSettingsEntity>.Failure invalid)
+                }], cancellationToken);
+                if (created is Result.Failure invalid)
                     return Result<ContentSourceModel>.Fail(invalid.Error);
             }
             else if (await settings.GetByContentSourceIdAsync(storedId, cancellationToken) is { } current)
             {
                 // A redeclaration overwrites the mode, and the pause of a source that is on or paused.
-                var updated = current with { ModelProcessingModeType = registration.ModelProcessingModeType, UpdatedAt = now };
-                if (current.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && current.Status != status)
-                    updated = updated with { Status = status, StateSince = now };
-
-                if (await settings.UpdateAsync(updated, cancellationToken) is Result.Failure invalid)
+                if (await settings.UpdateModelProcessingModeAsync(storedId, registration.ModelProcessingModeType, now, cancellationToken) is Result.Failure invalid)
                     return Result<ContentSourceModel>.Fail(invalid.Error);
+                if (current.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && current.Status != status)
+                    await db.ContentSourceSettings.Where(row => row.ContentSourceId == storedId).ExecuteUpdateAsync(setters => setters
+                        .SetProperty(row => row.Status, status).SetProperty(row => row.StateSince, now), cancellationToken);
             }
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { ConstraintName: UnseededRetentionConstraint })

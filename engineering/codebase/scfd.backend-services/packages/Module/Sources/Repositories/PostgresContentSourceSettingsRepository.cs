@@ -12,13 +12,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 
 /// <summary>Accesses content source settings in the module's store.</summary>
 /// <param name="context">The module's context.</param>
-/// <param name="validator">The settings' validator, which guards every create and update.</param>
+/// <param name="validator">The settings' validator, which guards every create.</param>
 internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext context, IValidator<ContentSourceSettingsEntity> validator)
     : PostgresContentRepository<ContentSourceSettingsEntity>(context), IContentSourceSettingsRepository
 {
     private readonly ScfdDbContext store = context;
-
-    private readonly IValidator<ContentSourceSettingsEntity> rowValidator = validator;
 
     private readonly EfRepository<ContentSourceSettingsEntity, Guid> writer = new(context, validator);
 
@@ -43,23 +41,6 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceSettingsEntity>> CreateAsync(ContentSourceSettingsEntity entity, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        if (DetachedError(entity) is { } error)
-            return Result<ContentSourceSettingsEntity>.Fail(error);
-
-        try
-        {
-            return await writer.CreateAsync(entity, cancellationToken);
-        }
-        finally
-        {
-            store.Entry(entity).State = EntityState.Detached;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<Result> CreateRangeAsync(IEnumerable<ContentSourceSettingsEntity> entities, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entities);
@@ -75,51 +56,6 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
         {
             foreach (var row in batch)
                 store.Entry(row).State = EntityState.Detached;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<Result> UpdateAsync(ContentSourceSettingsEntity entity, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        if (DetachedError(entity) is { } error)
-            return Result.Fail(error);
-        if (rowValidator.Validate(entity) is { } invalid)
-            return Result.Fail(invalid);
-
-        if (!store.ChangeTracker.AutoDetectChangesEnabled)
-            store.ChangeTracker.DetectChanges();
-        if (store.ChangeTracker.HasChanges())
-            throw new InvalidOperationException("Save pending changes before applying content updates.");
-
-        var stored = await Rows.IgnoreAutoIncludes().AsNoTracking().SingleOrDefaultAsync(row => row.Id == entity.Id, cancellationToken);
-        if (stored is null)
-            return Result.Fail(Invalid(nameof(entity.Id), "The content row does not exist in this host."));
-        if (stored.ContentSourceId != entity.ContentSourceId)
-            return Result.Fail(Invalid(nameof(entity.ContentSourceId), "A stored identity cannot change."));
-        if (store.ChangeTracker.Entries<ContentSourceSettingsEntity>().Any(entry => entry.Entity.Id == stored.Id))
-            throw new InvalidOperationException("Apply changes to the tracked row or use a fresh content repository scope.");
-
-        // An outer transaction can still roll back after SaveChanges. A retry must read the database again.
-        try
-        {
-            store.Entry(stored).State = EntityState.Unchanged;
-            stored.ModelProcessingModeType = entity.ModelProcessingModeType;
-            stored.RobotsPolicyType = entity.RobotsPolicyType;
-            stored.RetentionClass = entity.RetentionClass;
-            stored.CapabilityPolicy = entity.CapabilityPolicy;
-            stored.CatalogKey = entity.CatalogKey;
-            stored.Status = entity.Status;
-            stored.StateSince = entity.StateSince;
-            stored.UpdatedAt = entity.UpdatedAt;
-            if (!store.ChangeTracker.AutoDetectChangesEnabled)
-                store.ChangeTracker.DetectChanges();
-            await store.SaveChangesAsync(cancellationToken);
-            return Result.Ok();
-        }
-        finally
-        {
-            store.Entry(stored).State = EntityState.Detached;
         }
     }
 

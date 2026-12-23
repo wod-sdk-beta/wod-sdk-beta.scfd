@@ -5,11 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using ScfdAdapters.Tests.Integration.Setup;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
@@ -105,10 +103,10 @@ public sealed class OlxScheduledStagesTests
         await section.RunPreviewAsync();
         await section.QueueFollowUpAsync();
 
-        var first = (await ClaimAsync(host))!;
-        (await ClaimAsync(host)).Should().BeNull("the first worker's lease holds the source's lane");
+        var first = (await host.ClaimAsync())!;
+        (await host.ClaimAsync()).Should().BeNull("the first worker's lease holds the source's lane");
         host.Clock.Advance(TimeSpan.FromMinutes(4));
-        var second = (await ClaimAsync(host))!;
+        var second = (await host.ClaimAsync())!;
         second.Item.WorkItemId.Should().Be(first.Item.WorkItemId);
 
         string ad = first.Item.Target;
@@ -119,13 +117,13 @@ public sealed class OlxScheduledStagesTests
         {
             host.Clock.Advance(TimeSpan.FromSeconds(3));
             section.Origin.Serve(ad, OlxSection.Ad(id, "600 USD", "Chilanzar"));
-            await ExecuteAsync(host, first);
+            await host.FinishAsync(first);
             section.Origin.Serve(ad, OlxSection.Ad(id));
         }
 
         if (!hasSecondFinished)
             await ReportFirstAsync();
-        await ExecuteAsync(host, second);
+        await host.FinishAsync(second);
         if (hasSecondFinished)
             await ReportFirstAsync();
         await host.DrainAsync();
@@ -150,11 +148,11 @@ public sealed class OlxScheduledStagesTests
         foreach (var id in listed.Concat(listedLater))
             section.Origin.Serve(OlxSection.AdUrl(id), OlxSection.Ad(id));
         section.Origin.Serve(OlxSection.Catalog, OlxSection.Grid([.. listed.Select(OlxSection.AdUrl)]));
-        await SaveCaptureAsync(section, maxItems: 60);
+        await section.SaveCaptureAsync(maxItems: 60);
         (await host.TickAsync()).Should().Be(1);
         (await host.WorkAsync()).Should().BeTrue("the search page is read and its ads are queued");
 
-        await SaveCaptureAsync(section, maxItems: 1);
+        await section.SaveCaptureAsync(maxItems: 1);
         await host.DrainAsync();
 
         (await host.PostsAsync()).Should().HaveCount(3, "the running capture keeps the limit it was queued with");
@@ -231,32 +229,4 @@ public sealed class OlxScheduledStagesTests
     private static string Mention(PostModel post, LocationType type) => post.Base.Location!.Mentions.Single(mention => mention.Type == type).Text;
 
     private static string Hash(string page) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(page)));
-
-    private static Task<ScfdEngine.WorkClaim?> ClaimAsync(SetupHost host) => host.RunAsync<ScfdEngine, ScfdEngine.WorkClaim?>(
-        engine => engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None));
-
-    private static Task<bool> ExecuteAsync(SetupHost host, ScfdEngine.WorkClaim claim) => host.RunAsync<ScfdEngine, bool>(async engine =>
-    {
-        await engine.ExecuteAsync(claim, CancellationToken.None);
-
-        return true;
-    });
-
-    /// <summary>Saves the section's item limit with its capture schedule on, as an operator updates a pipeline.</summary>
-    private static async Task SaveCaptureAsync(OlxSection section, int maxItems)
-    {
-        var pipeline = await section.Host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.GetPipelineAsync(section.PipelineId));
-        var update = new PipelineUpdate
-        {
-            Name = pipeline.Name, Scope = pipeline.Scope, Limits = new() { MaxItems = maxItems },
-            Schedules =
-            [
-                .. pipeline.Schedules.Select(row => new ScheduleDeclaration
-                {
-                    Type = row.Type, ModeType = row.ModeType, Every = row.Every, TimeZone = row.TimeZone, IsEnabled = row.Type == WorkType.Capture,
-                }),
-            ],
-        };
-        await section.Host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.UpdatePipelineAsync(pipeline.Id, update));
-    }
 }

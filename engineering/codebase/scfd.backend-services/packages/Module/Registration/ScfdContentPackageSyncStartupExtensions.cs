@@ -53,7 +53,7 @@ public static class ScfdContentPackageSyncStartupExtensions
             summary.CategoriesAdded, summary.CategoriesUpdated, summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated,
             elapsedMs);
         if (summary.UndeclaredPipelineTargets is { Count: > 0 } undeclared)
-            logger.PipelineTargetsUndeclared(undeclared.Count, string.Join(", ", undeclared));
+            logger.PipelineTargetsUndeclared(undeclared);
         return result;
     }
 }

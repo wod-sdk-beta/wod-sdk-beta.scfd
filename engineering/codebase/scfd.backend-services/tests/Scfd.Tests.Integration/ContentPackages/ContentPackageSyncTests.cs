@@ -274,11 +274,8 @@ public sealed class ContentPackageSyncTests
         await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
         await host.SyncedAsync();
         var afishaId = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", AfishaContentPackage.SourceKey));
-        await host.RunAsync<IContentSourceSettingsRepository, Result>(async repository =>
-        {
-            var row = (await repository.GetByContentSourceIdAsync(afishaId))!;
-            return await repository.UpdateAsync(row with { ModelProcessingModeType = ModelProcessingModeType.Manual });
-        });
+        (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
+            repository.UpdateModelProcessingModeAsync(afishaId, ModelProcessingModeType.Manual, clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         clock.Advance(TimeSpan.FromHours(1));
 

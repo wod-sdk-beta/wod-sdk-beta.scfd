@@ -14,7 +14,7 @@ internal static partial class ContentPackageSyncLogExtensions
     /// <summary>The exception data key that marks a thrown failure as already logged.</summary>
     public const string ReportedKey = "scfd.content-package-sync.reported";
 
-    private const int MaxLoggedFailures = 10;
+    private const int MaxLoggedItems = 10;
 
     /// <summary>Logs the failure that stopped a sync, as its stage, its keys, its type and capped failure codes.</summary>
     /// <param name="logger">The sync boundary's logger.</param>
@@ -41,7 +41,7 @@ internal static partial class ContentPackageSyncLogExtensions
             sync.ContentPublisherKey?.Value,
             sync.Type,
             failures.Length,
-            string.Join(';', failures.Take(MaxLoggedFailures)));
+            string.Join(';', failures.Take(MaxLoggedItems)));
     }
 
     /// <summary>Logs the summary of a committed sync.</summary>
@@ -72,13 +72,21 @@ internal static partial class ContentPackageSyncLogExtensions
         int pipelineTargetUpdatedCount,
         long elapsedMs);
 
-    /// <summary>Logs the stored plan targets no loaded plan declares; their rows and switches stand.</summary>
+    /// <summary>Logs the stored plan targets no loaded plan declares, as their count and capped keys.</summary>
     /// <param name="logger">The sync boundary's logger.</param>
-    /// <param name="targetCount">The number of targets.</param>
-    /// <param name="targets">The targets, as source key and target key.</param>
-    [LoggerMessage(EventId = 2106, Level = LogLevel.Warning, Message = "{TargetCount} stored pipeline targets are declared by no loaded "
-        + "plan: {Targets}; each keeps its rows and runs while its schedules are on, so turn them off to stop it")]
-    public static partial void PipelineTargetsUndeclared(this ILogger logger, int targetCount, string targets);
+    /// <param name="targets">Every target as its source key and target key.</param>
+    public static void PipelineTargetsUndeclared(this ILogger logger, IReadOnlyList<string> targets)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(targets);
+
+        logger.UndeclaredTargetsFound(targets.Count, string.Join(", ", targets.Take(MaxLoggedItems)));
+    }
+
+    [LoggerMessage(EventId = 2106, EventName = nameof(PipelineTargetsUndeclared), Level = LogLevel.Warning,
+        Message = "{TargetCount} stored pipeline targets are declared by no loaded "
+            + "plan: {Targets}; each keeps its rows and runs while its schedules are on, so turn them off to stop it")]
+    private static partial void UndeclaredTargetsFound(this ILogger logger, int targetCount, string targets);
 
     /// <summary>Logs a commit whose acknowledgement was lost, so its outcome is unknown.</summary>
     /// <param name="logger">The coordinator's logger.</param>
@@ -111,7 +119,7 @@ internal static partial class ContentPackageSyncLogExtensions
     private static string Describe(int? position, string kind, AppError error)
     {
         var codes = error is ValidationError validation
-            ? string.Join('+', validation.Failures.Select(field => field.Code).Distinct().Take(MaxLoggedFailures))
+            ? string.Join('+', validation.Failures.Select(field => field.Code).Distinct().Take(MaxLoggedItems))
             : string.Empty;
 
         return $"{(position is { } index ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-")}:{kind}:{error.Type}:{codes}";

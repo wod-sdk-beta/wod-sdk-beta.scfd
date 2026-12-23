@@ -8,7 +8,7 @@ namespace ScfdAdapters.Tests.Integration.Setup;
 /// <param name="clock">The clock each response is stamped with.</param>
 internal sealed class FakeOrigin(FakeTimeProvider clock) : IPageFetcher
 {
-    private readonly Dictionary<string, string> pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (int Status, string Html)> pages = new(StringComparer.Ordinal);
 
     /// <summary>Gets the requested URLs, in order.</summary>
     internal List<string> Requests { get; } = [];
@@ -16,24 +16,28 @@ internal sealed class FakeOrigin(FakeTimeProvider clock) : IPageFetcher
     /// <summary>Serves a page under its absolute URL, in place of what that URL served before.</summary>
     /// <param name="url">The page's absolute URL.</param>
     /// <param name="html">The page.</param>
-    internal void Serve(string url, string html) => pages[url] = html;
+    internal void Serve(string url, string html) => pages[url] = (200, html);
+
+    /// <summary>Answers a URL with a 500 until a page is served under it again.</summary>
+    /// <param name="url">The page's absolute URL.</param>
+    internal void Fail(string url) => pages[url] = (500, "<h1>Internal server error</h1>");
 
     /// <inheritdoc />
     public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
     {
         Requests.Add(request.Uri.AbsoluteUri);
-        if (!pages.TryGetValue(request.Uri.AbsoluteUri, out var html))
+        if (!pages.TryGetValue(request.Uri.AbsoluteUri, out var page))
             throw new InvalidOperationException("Unexpected fixture fetch: " + request.Uri.AbsoluteUri);
 
-        var body = Encoding.UTF8.GetBytes(html);
+        var body = Encoding.UTF8.GetBytes(page.Html);
 
         return Task.FromResult(new FetchResponse
         {
-            OutcomeType = FetchOutcomeType.Ok,
+            OutcomeType = page.Status == 200 ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError,
             ResourceUsage = new() { Requests = 1, Bytes = body.Length },
             Document = new()
             {
-                RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = "text/html", Body = body,
+                RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = page.Status, ContentType = "text/html", Body = body,
                 FetchedAtUtc = clock.GetUtcNow(),
             },
         });

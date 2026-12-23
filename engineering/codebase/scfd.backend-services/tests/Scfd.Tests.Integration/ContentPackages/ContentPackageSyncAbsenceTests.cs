@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -61,16 +62,15 @@ public sealed class ContentPackageSyncAbsenceTests
         (await ContentStoreProbe.AllRowVersionsAsync(connectionString)).Should().Equal(everythingBefore);
     }
 
-    private static async Task SetOperatorStateAsync(SyncHost host, string connectionString, string sourceKey)
+    private async Task SetOperatorStateAsync(SyncHost host, string connectionString, string sourceKey)
     {
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "INSERT INTO scfd.catalog_sources (key, is_turned_on, updated_at, updated_by) VALUES (@key, true, now(), 'operator')", ("key", CatalogKey));
         var id = await ContentStoreProbe.ScalarAsync<Guid>(connectionString,
             "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", sourceKey));
-        await host.RunAsync<IContentSourceSettingsRepository, object>(async repository =>
-        {
-            var row = (await repository.GetByContentSourceIdAsync(id))!;
-            return await repository.UpdateAsync(row with { ModelProcessingModeType = ModelProcessingModeType.Manual, CatalogKey = CatalogKey });
-        });
+        (await host.RunAsync<IContentSourceSettingsRepository, Result>(repository =>
+            repository.UpdateModelProcessingModeAsync(id, ModelProcessingModeType.Manual, clock.GetUtcNow()))).IsSuccess.Should().BeTrue();
+        await ContentStoreProbe.ExecuteAsync(connectionString,
+            "UPDATE scfd.content_source_settings SET catalog_key = @key WHERE content_source_id = @id", ("key", CatalogKey), ("id", id));
     }
 }

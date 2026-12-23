@@ -374,6 +374,24 @@ public sealed class PipelinePlanSyncTests
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
     }
 
+    [Fact]
+    public async Task Sync_ShouldCountEveryUndeclaredTargetAndNameTheFirstTen_WhenMoreAreStored()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        string[] keys = [.. Enumerable.Range(1, 12).Select(number => $"section_{number:00}")];
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan([.. keys.Select(PlanSamples.Target)])))
+            await first.SyncedAsync();
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+        var summary = await host.SyncedAsync();
+
+        summary.UndeclaredPipelineTargets.Should().HaveCount(12, "the summary keeps every target");
+        var warning = host.Parts.Events.SyncEvents.Should().ContainSingle(item => item.Id == 2106).Subject;
+        warning.Properties["TargetCount"].Should().Be(12);
+        warning.Properties["Targets"].Should().Be(string.Join(", ", keys.Take(10).Select(key => "market_site/" + key)));
+    }
+
     [Theory]
     [InlineData("route of another target", "RouteTaken")]
     [InlineData("route of a legacy row", "RouteTaken")]

@@ -133,8 +133,8 @@ public sealed class ContentSourceModeServiceTests
     }
 
     private static async Task StoreSettingsAsync(RepositoryHost host, ContentSourceSettingsEntity settings) =>
-        (await host.RunAsync<IContentSourceSettingsRepository, Result<ContentSourceSettingsEntity>>(
-            repository => repository.CreateAsync(settings))).IsSuccess.Should().BeTrue();
+        (await host.RunAsync<IContentSourceSettingsRepository, Result>(
+            repository => repository.CreateRangeAsync([settings]))).IsSuccess.Should().BeTrue();
 
     private static JsonObject Settings(string line) => (JsonObject)JsonNode.Parse(line[(line.IndexOf('|') + 1)..])!;
 

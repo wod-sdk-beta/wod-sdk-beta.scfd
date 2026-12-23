@@ -100,12 +100,14 @@ an operator's.
 - An operator changes a name, a limit or a cadence through `UpdatePipelineAsync`, and it survives every start and every later
   declaration. Setting the declared value again returns the row to the plan. The URL is the plan's: an update that moves a
   planned pipeline to another scope answers `Conflict`.
+- Adoption keeps the stored cadence. An operator's edit cannot be told from a value an old setup wrote, so two databases older
+  than the plans can collect one target at different cadences until an operator sets the declared one.
 - These fail the sync, with their code in event `2103`: a URL another pipeline of the source keeps (`RouteTaken`; a target
   that starts from another URL in the same plan gives its own up, so two targets may exchange them), a new selection
   under a stored key (`SelectionChanged`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
   refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
-- A target no loaded plan declares any more keeps its rows and runs under its switch. The sync names such targets in one
-  warning per start (`2106`); a host without an adapter for the source collects nothing and warns about nothing.
+- A target no loaded plan declares any more keeps its rows and runs under its switch. One warning per start (`2106`) counts
+  such targets and names the first ten; a host without an adapter for the source collects nothing and warns about nothing.
 - The step takes the scheduler's lock, then the posts lock, then the source's pipeline rows in the order of their ids, after
   the source rows are written. That order cannot deadlock while no holder of the scheduler's lock writes
   `content_publishers`, `content_sources` or `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a

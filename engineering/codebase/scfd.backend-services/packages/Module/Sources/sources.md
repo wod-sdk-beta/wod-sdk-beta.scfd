@@ -14,7 +14,8 @@ posts and history, and stays readable.
 
 `ContentSourceSettingsEntity` maps to `scfd.content_source_settings`. The row has its own ID and a unique
 `ContentSourceId`. A source can have no settings. Loading settings also loads `ContentSource`, while reading a
-source alone leaves `Settings` unloaded. `PostgresContentSourceSettingsRepository` updates the settings alone.
+source alone leaves `Settings` unloaded. `PostgresContentSourceSettingsRepository` creates rows and updates the model
+processing mode; it has no write of a whole stored row, which would undo a concurrent catalog stamp.
 `ListContentSourceIdsWithoutSettingsAsync` answers, in one query, which of the given sources have no row;
 the sync hook fails the sync for a stored source without one.
 Settings equality compares stored values. Hashing uses the row and source IDs. Formatting shows the settings ID.
