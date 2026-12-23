@@ -36,6 +36,8 @@
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Unit" />
     <InternalsVisibleTo Include="ScfdAdapters.Tests.Integration" />
     <InternalsVisibleTo Include="ScfdSources.Tests.E2E" />
+    <!-- The architecture tier reads the member names of the documents the processors store. -->
+    <InternalsVisibleTo Include="Scfd.Tests.Architecture" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Ocharo/ocharo-event-sources.json" LogicalName="Ocharo.EventSources.json" />

@@ -34,6 +34,9 @@ public abstract class PostDeliveryBrokerConformance
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract TimeProvider Clock { get; }
 
+    /// <summary>Gets what a role that is no member is refused as; a client that cannot write one never sends it.</summary>
+    protected virtual AppErrorType UnknownRoleRefusal => AppErrorType.Validation;
+
     /// <summary>Gets a filter that passes every post and ignores tag-only updates; each host registers it.</summary>
     public static IDeliveryPostFilter TagQuietFilter { get; } = new QuietFilter();
     /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
@@ -201,6 +204,41 @@ public abstract class PostDeliveryBrokerConformance
         repost.Should().Be(post);
     }
 
+    /// <summary>A post's own text joins another page of it; a short text does not.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldShareOnePost_WhenTheTextIsEqualAndThePagesWrapItDifferently()
+    {
+        var context = await ContextAsync();
+        string full = $"The community garden opens its gates on Sunday with seed swaps, soup and a tour of the beds. {run}";
+        string brief = $"Seed swap {run[..8]}";
+        async Task<Guid> SaveAsync(string key, string text) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).Post.Id;
+
+        (await SaveAsync("garden-board", full)).Should().Be(await SaveAsync("garden-feed", full));
+        (await SaveAsync("swap-board", brief)).Should().NotBe(await SaveAsync("swap-feed", brief));
+    }
+
+    /// <summary>A post keeps the text of each language a link of it still reads, and joins by any of them.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldShareOnePost_WhenThePostHoldsTheTextInAnotherLanguage()
+    {
+        var context = await ContextAsync();
+        var english = $"Two-room flat for rent near the central park, furnished, long term only, call after six. {run}";
+        var uzbek = $"Markaziy bog' yonida ikki xonali kvartira ijaraga beriladi, mebeli bilan, uzoq muddatga. {run}";
+        var origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        PostEnvelope In(string code, string text) => Envelope(text) with { Language = new PostLanguage { Code = code } };
+        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture("in-english") with { OriginKey = origin, ContentProjection = english }, In("en", english)));
+        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Later(Capture("in-uzbek") with { OriginKey = origin }, uzbek), In("uz", uzbek)));
+        (second.Post.Id, second.Post.Base.Language!.Code).Should().Be((first.Post.Id, "uz"), "the newer reading is the post's text");
+
+        var copy = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture("english-copy") with { ContentProjection = "copy: " + english }, In("en", english)));
+
+        copy.Post.Id.Should().Be(first.Post.Id);
+    }
+
     /// <summary>An unchanged capture brings its media and source warnings to the post, with no new revision.</summary>
     [Fact]
     public async Task SaveCapture_ShouldRefreshItsEvidence_WhenTheContentIsUnchanged()
@@ -238,6 +276,56 @@ public abstract class PostDeliveryBrokerConformance
         var third = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third") with { Url = kept.Url }, Envelope("Third")));
 
         third.Post.Id.Should().NotBe(first.Post.Id).And.NotBe(second.Post.Id);
+    }
+
+    /// <summary>Merging an unmerged pair once more lifts what kept the two apart.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldJoinThePost_WhenItsUnmergedPairWasMergedAgain()
+    {
+        var context = await ContextAsync();
+        var kept = Capture("kept-twice");
+        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept twice")));
+        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted-twice"), Envelope("Parted twice")));
+        Value(await Posts.UnmergeAsync(Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id)).Id));
+        Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+
+        var third = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third-twice") with { Url = kept.Url }, Envelope("Third twice")));
+
+        third.Post.Id.Should().Be(first.Post.Id);
+    }
+
+    /// <summary>A link's latest check names the run that made it and what that run did.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldNameTheRunAndItsType_WhenARunCheckedTheLink()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("checked-by-run");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Checked by run")));
+        var check = await AddRunAsync(context.ContentSource, context.Pipeline, WorkType.Check);
+
+        var link = Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture), check)).Links.Should().ContainSingle().Subject;
+
+        (link.LastCheckRunId, link.LastCheckRunType).Should().Be(((Guid?)check, (WorkType?)WorkType.Check));
+    }
+
+    /// <summary>An observation with a blank key is refused as invalid, not looked up.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldFailValidation_WhenTheKeyIsBlank()
+    {
+        var context = await ContextAsync();
+        var blank = new LinkObservation { ExternalKey = " ", SignalType = LinkSignalType.Present, Reason = "seen_again" };
+
+        Error(await Posts.ObserveLinkAsync(context.ContentSource, blank)).Type.Should().Be(AppErrorType.Validation);
+    }
+
+    /// <summary>A capture whose role is no member is refused, not stored.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldBeRefused_WhenTheRoleIsNoMember()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("no-role") with { RoleType = (LinkRoleType)99 };
+
+        Error(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("No role"))).Type.Should().Be(UnknownRoleRefusal);
     }
 
     /// <summary>A capture cannot name a run of another source.</summary>
@@ -947,6 +1035,28 @@ public abstract class PostDeliveryBrokerConformance
         var inside = await FindAsync(siblings, siblings.First, Capture("inside") with { Url = url, RequestUrl = url, FinalUrl = url }, "Inside");
 
         (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(inside.Post.Id);
+    }
+
+    /// <summary>A channel follows its pipeline's section as it stands, not as it stood at subscribe.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldStayInsideTheNewSection_WhenThePipelinesPathWasUpdated()
+    {
+        var siblings = await SiblingsAsync(isRestricted: true);
+        Value(await Registry.UpdatePipelineAsync(siblings.First, new PipelineUpdate
+        {
+            Scope = new PipelineScope { Url = $"https://{siblings.Host}/moved", IsRestrictedToPath = true }, Schedules = [],
+        }));
+        async Task<Guid> FindUnderAsync(string section)
+        {
+            string url = $"https://{siblings.Host}/{section}/inside";
+
+            return (await FindAsync(siblings, siblings.First, Capture(section) with { Url = url, RequestUrl = url, FinalUrl = url }, section)).Post.Id;
+        }
+
+        await FindUnderAsync("first");
+        var moved = await FindUnderAsync("moved");
+
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(moved);
     }
 
     /// <summary>A backfill takes a found post any of whose links lies in the section, as a live write does.</summary>

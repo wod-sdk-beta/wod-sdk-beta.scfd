@@ -43,6 +43,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
         if (!registry.IsLoaded(source.Id))
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
+        if (pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage?.IsDisabled is true)
+            return Result<RunModel>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
 
         lock (gate)
         {

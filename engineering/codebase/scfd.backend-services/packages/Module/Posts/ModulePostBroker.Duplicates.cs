@@ -53,7 +53,7 @@ internal sealed partial class ModulePostBroker
             return null;
 
         var incoming = StoreJson.Read(raw, PostgresPostRepository.EmptyEnvelope());
-        string normalized = NormalizeText(incoming);
+        string normalized = PostDuplicateRules.NormalizeText(incoming);
 
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)
             return null;
@@ -90,7 +90,7 @@ internal sealed partial class ModulePostBroker
         if (isExactProjection)
             return 1;
 
-        string reference = NormalizeText(candidate);
+        string reference = PostDuplicateRules.NormalizeText(candidate);
 
         if (normalized.Length < MinimumDuplicateText || reference.Length < MinimumDuplicateText)
             return 0;

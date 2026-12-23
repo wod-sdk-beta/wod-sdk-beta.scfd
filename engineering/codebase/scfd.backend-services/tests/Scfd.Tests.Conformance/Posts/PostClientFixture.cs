@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using Scfd.Tests.Conformance.Registration;
 using Scfd.Tests.Conformance.Skipping;
 using Scfd.Tests.Shared;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -63,6 +64,8 @@ public sealed class PostClientFixture : IAsyncLifetime
                     services.AddSingleton(PostDeliveryBrokerConformance.TagQuietFilter);
                     // The startup sync would store the OLX and Afisha sources, which the source directory case does not expect.
                     services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
+                    // A suite sends more from its one address than the host's per-IP limit lets through in a minute.
+                    services.PostConfigure<RateLimiterOptions>(limiter => limiter.GlobalLimiter = null);
                 },
             };
             var server = host.Server;

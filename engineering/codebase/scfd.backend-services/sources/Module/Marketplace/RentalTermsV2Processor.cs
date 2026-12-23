@@ -254,29 +254,24 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
     private CaptureProcessResult Complete(CaptureProcessInput input, RentalTermsAnswer answer, bool truncated, AiRunModel? run)
     {
-        var payload = new
-        {
-            schema = Key,
-            fields = new[]
-            {
+        var payload = new StoredResult(
+            Key,
+            [
                 Field("deposit", "Deposit", answer.Deposit),
                 Field("minimumStay", "Minimum stay", answer.MinimumStay),
                 Field("advanceRent", "Advance rent", answer.AdvanceRent),
                 Field("utilities", "Utilities", answer.Utilities),
-            },
-            modelRoute = input.Model,
-            promptVersion = input.PromptVersion,
-            descriptionHash = DescriptionHash(input.Text ?? string.Empty),
-            isInputTruncated = truncated,
-            isFromCache = run?.FromCache ?? false,
-            inferences = run?.Attempts.Select(attempt => new
-            {
+            ],
+            input.Model,
+            input.PromptVersion,
+            DescriptionHash(input.Text ?? string.Empty),
+            truncated,
+            run?.FromCache ?? false,
+            run?.Attempts.Select(attempt => new StoredInference(
                 attempt.Id, attempt.AtUtc, attempt.PromptVersion, attempt.PromptHash, attempt.Provider, attempt.Model,
                 attempt.InputHash, attempt.Attempt, attempt.InputTokens, attempt.OutputTokens, attempt.CacheReadTokens,
-                attempt.CacheWriteTokens, attempt.ReasoningTokens, attempt.CostMicroUsd, IsPriced = attempt.Priced, attempt.LatencyMs,
-                attempt.Outcome, attempt.ErrorKind,
-            }).ToArray() ?? [],
-        };
+                attempt.CacheWriteTokens, attempt.ReasoningTokens, attempt.CostMicroUsd, attempt.Priced, attempt.LatencyMs,
+                attempt.Outcome, attempt.ErrorKind)).ToArray() ?? []);
         return new(new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = ResourceUsage(run) },
             JsonSerializer.SerializeToElement(payload, RentalTermsDefinition.Wire));
     }
@@ -303,6 +298,12 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         new(key, label, term.Status, term.Claims.Select(claim => new ClaimResult(claim.Evidence,
             claim.Value is null ? null : JsonSerializer.SerializeToElement(claim.Value, RentalTermsDefinition.Wire))).ToArray());
 
+    // The document processing_results.result holds: a member renamed here needs a migration of the stored rows.
+    private sealed record StoredResult(string Schema, IReadOnlyList<FieldResult> Fields, string? ModelRoute, int? PromptVersion, string DescriptionHash,
+        bool IsInputTruncated, bool IsFromCache, IReadOnlyList<StoredInference> Inferences);
     private sealed record FieldResult(string Key, string Label, RentalTermStatus Status, IReadOnlyList<ClaimResult> Claims);
     private sealed record ClaimResult(string Evidence, JsonElement? Value);
+    private sealed record StoredInference(Guid Id, DateTimeOffset AtUtc, int PromptVersion, string PromptHash, string Provider, string Model,
+        string InputHash, int Attempt, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, long ReasoningTokens,
+        long CostMicroUsd, bool IsPriced, long LatencyMs, AiOutcome Outcome, AiErrorKind? ErrorKind);
 }

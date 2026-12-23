@@ -977,6 +977,38 @@ processing_results.result rental-terms: utilities.claims[].evidence
 processing_results.result rental-terms: utilities.claims[].value
 processing_results.result rental-terms: utilities.claims[].value.billingType
 processing_results.result rental-terms: utilities.status
+processing_results.result rental-terms@2: descriptionHash
+processing_results.result rental-terms@2: fields
+processing_results.result rental-terms@2: fields[].claims
+processing_results.result rental-terms@2: fields[].claims[].evidence
+processing_results.result rental-terms@2: fields[].claims[].value
+processing_results.result rental-terms@2: fields[].key
+processing_results.result rental-terms@2: fields[].label
+processing_results.result rental-terms@2: fields[].status
+processing_results.result rental-terms@2: inferences
+processing_results.result rental-terms@2: inferences[].atUtc
+processing_results.result rental-terms@2: inferences[].attempt
+processing_results.result rental-terms@2: inferences[].cacheReadTokens
+processing_results.result rental-terms@2: inferences[].cacheWriteTokens
+processing_results.result rental-terms@2: inferences[].costMicroUsd
+processing_results.result rental-terms@2: inferences[].errorKind
+processing_results.result rental-terms@2: inferences[].id
+processing_results.result rental-terms@2: inferences[].inputHash
+processing_results.result rental-terms@2: inferences[].inputTokens
+processing_results.result rental-terms@2: inferences[].isPriced
+processing_results.result rental-terms@2: inferences[].latencyMs
+processing_results.result rental-terms@2: inferences[].model
+processing_results.result rental-terms@2: inferences[].outcome
+processing_results.result rental-terms@2: inferences[].outputTokens
+processing_results.result rental-terms@2: inferences[].promptHash
+processing_results.result rental-terms@2: inferences[].promptVersion
+processing_results.result rental-terms@2: inferences[].provider
+processing_results.result rental-terms@2: inferences[].reasoningTokens
+processing_results.result rental-terms@2: isFromCache
+processing_results.result rental-terms@2: isInputTruncated
+processing_results.result rental-terms@2: modelRoute
+processing_results.result rental-terms@2: promptVersion
+processing_results.result rental-terms@2: schema
 processing_results.result saved-reading.listing: = posts.base extras.listing
 processing_runs.counts: {}.costBasis
 processing_runs.counts: {}.costPerPostMicroUsd

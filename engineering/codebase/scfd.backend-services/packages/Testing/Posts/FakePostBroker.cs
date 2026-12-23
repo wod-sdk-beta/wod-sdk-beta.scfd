@@ -22,7 +22,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private readonly Dictionary<Guid, PostModel> posts = [];
     private readonly Dictionary<Guid, LinkEntry> links = [];
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
-    private readonly HashSet<Guid> keptApart = [];
+    private readonly HashSet<(Guid, Guid)> keptApart = [];
+    // What a post is matched by in each language it holds, as the module's post_texts keeps it.
+    private readonly Dictionary<(Guid Post, string Language), (string Text, byte[] Numbers, Guid Link)> texts = [];
     private readonly HashSet<(Guid Link, Guid Run)> observed = [];
     private readonly Dictionary<Guid, (Guid ContentSource, Guid Pipeline, WorkType Type)> runs = [];
     private readonly Dictionary<Guid, List<PostRevisionModel>> revisions = [];
@@ -48,7 +50,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null || string.IsNullOrWhiteSpace(capture.ExternalKey)
-            || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero)
+            || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero
+            || !Enum.IsDefined(capture.RoleType))
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
             return Missing<CaptureSaveResult>("Source not found.");
@@ -69,10 +72,11 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (entry is null)
             {
                 var candidates = links.Values.Where(link => PostDuplicateRules.CanJoin(capture.RoleType) && PostDuplicateRules.CanJoin(link.RoleType)
-                    && !keptApart.Contains(link.PostId)
+                    && !keptApart.Any(pair => pair.Item1 == link.PostId || pair.Item2 == link.PostId)
                     && (string.IsNullOrWhiteSpace(capture.OriginKey) || link.Origin is null || link.Origin == capture.OriginKey)
                     && (NormalizeUrl(link.Url) == NormalizeUrl(capture.Url) || (capture.OriginKey is not null && link.Origin == capture.OriginKey)
-                        || (capture.ContentProjection.Length >= 64 && link.Hash == hash && HasSameFacts(link, envelope))))
+                        || HasSameReading(link, envelope,
+                            isSameProjection: capture.ContentProjection.Length >= PostDuplicateRules.MinJoinTextLength && link.Hash == hash)))
                     .Select(link => link.PostId).Distinct().Take(2).ToArray();
                 var postId = candidates.Length == 1 ? candidates[0] : Guid.CreateVersion7(now);
                 isNewPost = !posts.ContainsKey(postId);
@@ -124,7 +128,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
+        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
             || (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)) return Invalid<PostModel>("Invalid observation.");
         if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, time.GetUtcNow()))
             return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
@@ -211,6 +215,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             var ids = links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
             foreach (var id in ids) links[id].PostId = survivorId;
+            keptApart.Remove(Pair(survivorId, loserId));
             posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = time.GetUtcNow() };
             Record(loserId, loser.Base);
             Resolve(survivorId, true);
@@ -234,7 +239,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             foreach (var id in state.Links) links[id].PostId = state.Merge.LoserId;
             posts[state.Merge.LoserId] = posts[state.Merge.LoserId] with { MergedInto = null };
-            keptApart.Add(state.Merge.SurvivorId); keptApart.Add(state.Merge.LoserId);
+            keptApart.Add(Pair(state.Merge.SurvivorId, state.Merge.LoserId));
             var survivorBefore = posts[state.Merge.SurvivorId].Status;
             Resolve(state.Merge.SurvivorId, true); Resolve(state.Merge.LoserId, true);
             var undone = state.Merge with { IsUndone = true }; merges[mergeId] = (undone, state.Links);
@@ -298,6 +303,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         LastCheckedAtUtc = link.CheckedAt, LastSeenAtUtc = link.LastSeen, NextCheckEligibleAtUtc = link.NextCheck,
         LastCheckOutcomeType = link.OutcomeType, LastCheckHttpStatus = link.CheckHttpStatus,
         LastCheckRunId = link.CheckRunId, CheckCount = link.CheckCount,
+        LastCheckRunType = link.CheckRunId is { } checkedBy && runs.TryGetValue(checkedBy, out var run) ? run.Type : null,
         SourceFields = link.Envelope.Extras.TryGetValue("source", out var native) ? native : null,
     }).ToArray() };
 
@@ -360,6 +366,20 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 : checkable.Any(row => row.Status == LinkStatus.Suspect) ? PostStatus.Suspect : PostStatus.Gone,
         };
         Record(postId, bump ? before : null);
+        RecordText(postId, rows[0].Id);
+    }
+
+    /// <summary>Records the text the post is matched by, and drops one in a language its link has left.</summary>
+    private void RecordText(Guid postId, Guid linkId)
+    {
+        var post = posts[postId].Base;
+        var language = LanguageOf(post);
+
+        foreach (var (key, row) in texts.Where(text => text.Key.Post == postId && text.Key.Language != language).ToArray())
+            if (!(links.TryGetValue(row.Link, out var writer) && writer.PostId == postId && LanguageOf(writer.Envelope) == key.Language))
+                texts.Remove(key);
+
+        texts[(postId, language)] = (PostDuplicateRules.NormalizeText(post), PostDuplicateRules.NumberSignature(post, TestWireJson.Options), linkId);
     }
 
     /// <summary>Takes an unchanged reading's source warnings and media; the post keeps its revision.</summary>
@@ -387,13 +407,17 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         }
     }
 
-    /// <summary>Tells whether a link's reading states what the link's post does, so both are one post.</summary>
-    private bool HasSameFacts(LinkEntry link, PostEnvelope envelope)
+    /// <summary>Tells whether a reading repeats a link's post, by its projection or by its text.</summary>
+    private bool HasSameReading(LinkEntry link, PostEnvelope envelope, bool isSameProjection)
     {
-        var stored = posts[link.PostId].Base;
+        if (posts[link.PostId].Base.Type != envelope.Type || !PostDuplicateRules.HasSameContacts(link.Envelope, envelope))
+            return false;
 
-        return stored.Type == envelope.Type && PostDuplicateRules.HasSameContacts(link.Envelope, envelope)
-            && PostDuplicateRules.NumberSignature(stored, TestWireJson.Options).AsSpan().SequenceEqual(PostDuplicateRules.NumberSignature(envelope, TestWireJson.Options));
+        var text = PostDuplicateRules.NormalizeText(envelope);
+        var numbers = PostDuplicateRules.NumberSignature(envelope, TestWireJson.Options);
+
+        return texts.Any(row => row.Key.Post == link.PostId && row.Value.Numbers.AsSpan().SequenceEqual(numbers)
+            && (isSameProjection || (text.Length >= PostDuplicateRules.MinJoinTextLength && row.Value.Text == text)));
     }
 
     /// <summary>Lists a post's links in the order their readings resolve it: live first, then newest.</summary>
@@ -402,6 +426,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
     private static bool IsSourceWarning(string flag) => flag.StartsWith("source_warning:", StringComparison.Ordinal);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
+    private static string LanguageOf(PostEnvelope envelope) => envelope.Language?.Code ?? "und";
+    private static (Guid, Guid) Pair(Guid first, Guid second) => first.CompareTo(second) < 0 ? (first, second) : (second, first);
     private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);

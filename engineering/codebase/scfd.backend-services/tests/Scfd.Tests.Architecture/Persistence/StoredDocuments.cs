@@ -18,6 +18,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace Scfd.Tests.Architecture.Persistence;
 
@@ -58,7 +59,12 @@ internal static class StoredDocuments
         new("post_tags.domains") { Type = typeof(PostTagsDomain[]) },
         new("post_tags.flags") { Type = typeof(PostTagsFlag[]) },
         new("posts.field_prov") { RepeatsNamesOf = Envelope },
+        // The processor stores its answer's values inside a document of its own; both sets of names are stored.
         new("processing_results.result rental-terms") { Type = typeof(RentalTermsAnswer), Options = EvidenceWire.ReadOptions },
+        new("processing_results.result rental-terms@2")
+        {
+            Type = typeof(RentalTermsV2Processor).GetNestedType("StoredResult", BindingFlags.NonPublic)!, Options = EvidenceWire.ReadOptions,
+        },
         new("processing_results.result saved-reading.listing") { Type = typeof(ListingProjection) },
         new("processing_runs.counts") { Type = typeof(SortedDictionary<string, PostRerunCounts>) },
         new("runs.errors") { Untyped = Unread },

@@ -22,6 +22,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
+/// <remarks>Only the module judges whether a cron parses and falls due, and whether a processor can run.</remarks>
 /// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
 public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IContentSourceDeclarer
 {
@@ -297,9 +298,11 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
 
         var scopeKey = ScopeKey(declaration.Scope);
 
+        if (ScheduleError(declaration.Schedules, null) is { } refused)
+            return Fail<PipelineModel>(refused);
         if (scopeKey is null
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
-            || !IsValid(declaration.Schedules) || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
+            || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
             return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
 
         lock (gate)
@@ -354,10 +357,12 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var pipeline = pipelines[index];
             var source = sources.Single(candidate => candidate.Id == pipeline.ContentSourceId);
             var scopeKey = ScopeKey(update.Scope);
+            var disabledStages = pipeline.Schedules.Where(row => row.Stage?.IsDisabled is true).Select(row => row.Type).ToHashSet();
 
+            if (update.Schedules is not null && ScheduleError(update.Schedules, disabledStages) is { } refused)
+                return Fail<PipelineModel>(refused);
             if (update.Scope is null || update.Schedules is null || scopeKey is null
                 || (update.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
-                || !IsValid(update.Schedules)
                 || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
 
@@ -385,14 +390,17 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 if (update.Schedules.All(spec => spec.Type != previous.Type))
                     schedules[previous.Type] = previous with { IsEnabled = false, NextDueAtUtc = null, TurnedOffAtUtc = TurnedOffAt(previous, false) };
             foreach (var spec in update.Schedules)
+            {
+                var previous = schedules.GetValueOrDefault(spec.Type);
                 schedules[spec.Type] = new ScheduleModel
                 {
-                    Id = schedules.GetValueOrDefault(spec.Type)?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
+                    Id = previous?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
                     Type = spec.Type, ModeType = spec.ModeType, Every = spec.Every, MaxEvery = spec.MaxEvery,
                     Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
-                    Stage = spec.Stage ?? schedules.GetValueOrDefault(spec.Type)?.Stage,
-                    TurnedOffAtUtc = TurnedOffAt(schedules.GetValueOrDefault(spec.Type), spec.IsEnabled),
+                    Stage = spec.Stage is { } options ? PipelineScheduleRules.KeepSwitch(options, previous?.Stage) : previous?.Stage,
+                    TurnedOffAtUtc = TurnedOffAt(previous, spec.IsEnabled),
                 };
+            }
             pipelines[index] = pipeline with
             {
                 Name = update.Name?.Trim(), Scope = update.Scope, ScopeKey = scopeKey, Limits = limits,
@@ -552,22 +560,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         return key.Length <= PipelineConstants.MaxScopeKeyLength ? key : null;
     }
 
-    private static bool IsValid(IReadOnlyList<ScheduleDeclaration> schedules)
-    {
-        var kinds = new HashSet<WorkType>();
-        return schedules.All(schedule =>
-            PipelineConstants.SchedulableTypes.Contains(schedule.Type)
-            && kinds.Add(schedule.Type)
-            && TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out _)
-            && (schedule.Window is not { } window || window.Start != window.End)
-            && schedule.ModeType switch
-            {
-                ScheduleModeType.Interval => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Type) && schedule.Cron is null,
-                ScheduleModeType.Cron => schedule.Every is null && schedule.Cron?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6,
-                ScheduleModeType.Adaptive => schedule.Every >= PipelineConstants.MinIntervalFor(schedule.Type) && schedule.MaxEvery >= schedule.Every,
-                _ => true,
-            });
-    }
+    /// <summary>Returns the module's refusal of the rows by what they state, or null.</summary>
+    private static AppError? ScheduleError(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlySet<WorkType>? disabledStages) =>
+        PipelineScheduleRules.Validate(schedules, hasProcessor: _ => true, canReadCron: _ => true, checkFirstSlot: _ => null, disabledStages);
 
     private static bool IsValid(IReadOnlyDictionary<string, StepOverride> steps) =>
         steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));

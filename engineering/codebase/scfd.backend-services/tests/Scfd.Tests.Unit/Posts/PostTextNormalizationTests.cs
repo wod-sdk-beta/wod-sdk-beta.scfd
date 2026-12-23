@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace Scfd.Tests.Unit.Posts;
 
@@ -16,7 +16,7 @@ public sealed class PostTextNormalizationTests
     [InlineData("Cafe\u0301", "open", "caf\u00E9 open")]
     public void NormalizeText_ShouldLeaveOneSpaceBetweenWords(string? title, string? text, string expected)
     {
-        ModulePostBroker.NormalizeText(Envelope(title, text)).Should().Be(expected);
+        PostDuplicateRules.NormalizeText(Envelope(title, text)).Should().Be(expected);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public sealed class PostTextNormalizationTests
     {
         const int words = 4_000_000;
 
-        var normalized = ModulePostBroker.NormalizeText(Envelope(null, string.Concat(Enumerable.Repeat("a\n", words))));
+        var normalized = PostDuplicateRules.NormalizeText(Envelope(null, string.Concat(Enumerable.Repeat("a\n", words))));
 
         normalized.Should().HaveLength(words * 2 - 1, "no wall-clock limit cuts a long text");
     }

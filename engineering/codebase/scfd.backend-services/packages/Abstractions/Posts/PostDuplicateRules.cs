@@ -1,14 +1,22 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Posts;
 
-/// <summary>Holds what keeps two readings of one text apart as two posts; pure.</summary>
+/// <summary>Holds what makes two readings one post and what keeps them apart; pure.</summary>
 internal static class PostDuplicateRules
 {
+    /// <summary>Holds the shortest projection or post text whose equality alone joins two links.</summary>
+    internal const int MinJoinTextLength = 64;
+
+    /// <summary>Returns the text a post is matched by: composed, lower case, one space between words.</summary>
+    internal static string NormalizeText(PostEnvelope value) => Regex.Replace(
+        $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ").Trim();
+
     /// <summary>Tells whether a link may share a post with a link of another page; a part or a reply may not.</summary>
     internal static bool CanJoin(LinkRoleType roleType) => roleType is not (LinkRoleType.Part or LinkRoleType.Reply);
 

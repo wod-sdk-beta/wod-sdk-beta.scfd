@@ -17,7 +17,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <remarks>Each rule returns the first problem's error, or null; normalizers return the stored form.</remarks>
 internal static partial class RegistrationRules
 {
-    internal const string SchedulePathConflict = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
+    internal const string SchedulePathConflict = PipelineScheduleRules.PathConflictMessage;
 
 
     /// <summary>Normalizes a tenant slug: trimmed, lowercased, letters, digits and inner hyphens.</summary>
@@ -73,69 +73,9 @@ internal static partial class RegistrationRules
 
     /// <summary>Validates schedule rows: kinds, one row per kind, mode specs, a known zone and a first slot.</summary>
     public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules,
-        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
-    {
-        var kinds = new HashSet<WorkType>();
-        bool scheduledCapture = false;
-        bool scheduledStages = false;
-        foreach (var schedule in schedules)
-        {
-            if (!PipelineConstants.SchedulableTypes.Contains(schedule.Type))
-                return RegistrationErrors.Invalid($"A schedule row cannot run '{schedule.Type}'; declare a sweep as Post Preview Capture, refresh and check rows.");
-            if (!kinds.Add(schedule.Type))
-                return RegistrationErrors.Invalid($"A pipeline holds one schedule row per kind; '{schedule.Type}' repeats.");
-            if (ValidateScheduleSpec(schedule) is { } specError)
-                return specError;
-
-            if (schedule.Stage is { } stage)
-            {
-                if (stage.CatalogUrl is not null)
-                    return RegistrationErrors.Invalid("Discovery entry points come from the content source catalog.");
-                if (schedule.Type == WorkType.PostFollowUpCapture && stage.BatchSize is < 1 or > PipelineConstants.MaxPostFollowUpCaptureBatch)
-                    return RegistrationErrors.Invalid($"The Post FollowUp Capture batch size must be 1–{PipelineConstants.MaxPostFollowUpCaptureBatch}.");
-                if (schedule.Type == WorkType.PostContentProcessing && stage.BatchSize is < 1 or > PipelineConstants.MaxItemsCap)
-                    return RegistrationErrors.Invalid($"The Post Content Processing batch size must be 1–{PipelineConstants.MaxItemsCap}.");
-                if (schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing)
-                    || ((stage.TitleContains is not null || stage.PublishedSinceUtc is not null || stage.Model is not null || stage.Processor is not null
-                        || stage.PromptVersion is not null)
-                        && schedule.Type != WorkType.PostContentProcessing)
-                    || (stage.WalkType is not null && schedule.Type != WorkType.PostPreviewCapture)
-                    || (stage.Parallel is not null && schedule.Type != WorkType.PostFollowUpCapture)
-                    || (stage.GapMs is not null && schedule.Type is not (WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture)))
-                    return RegistrationErrors.Invalid("These stage settings do not apply to this work kind.");
-                if (stage.GapMs is < 0 or > PipelineConstants.MaxGapMs)
-                    return RegistrationErrors.Invalid($"The request gap must be 0–{PipelineConstants.MaxGapMs} ms.");
-                if (stage.Parallel is < 1 or > PipelineConstants.MaxParallel)
-                    return RegistrationErrors.Invalid($"Parallel fetches must be 1–{PipelineConstants.MaxParallel}.");
-                if (stage.TitleContains is { Length: > 200 } || stage.Model is { Length: > 100 } || stage.Processor is { Length: > 100 })
-                    return RegistrationErrors.Invalid("A stage setting is too long.");
-                if (stage.PromptVersion is <= 0)
-                    return RegistrationErrors.Invalid("The prompt version must be a positive integer.");
-                if (stage.Processor is { } processor && processor != ICaptureProcessor.DefaultKey
-                    && hasProcessor?.Invoke(processor) != true)
-                    return RegistrationErrors.Invalid("Select a registered capture processor.");
-                if ((stage.Processor ?? ICaptureProcessor.DefaultKey) == ICaptureProcessor.DefaultKey
-                    && (!string.IsNullOrWhiteSpace(stage.Model) || stage.PromptVersion is not null))
-                    return RegistrationErrors.Invalid("The saved-reading processor does not use a model; select a model processor.");
-            }
-
-            if (!TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZone, out _))
-                return RegistrationErrors.Invalid($"'{schedule.TimeZone}' is not a known time zone.");
-            if (schedule.Window is { } window && window.Start == window.End)
-                return RegistrationErrors.Invalid("A schedule window must not open and close at the same time.");
-            if (ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()) is { } slotError)
-                return slotError;
-
-            if (schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual)
-            {
-                scheduledCapture |= schedule.Type == WorkType.Capture;
-                scheduledStages |= schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
-                    && !(schedule.Stage?.IsDisabled ?? disabledStages?.Contains(schedule.Type) ?? false);
-            }
-        }
-
-        return scheduledCapture && scheduledStages ? RegistrationErrors.Invalid(SchedulePathConflict) : null;
-    }
+        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null) =>
+        PipelineScheduleRules.Validate(schedules, hasProcessor ?? (_ => false), ScheduleCron.CanParse,
+            schedule => ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()), disabledStages);
 
     /// <summary>Validates step overrides: keys and lanes, non-negative caps.</summary>
     public static AppError? ValidateStepOverrides(IReadOnlyDictionary<string, StepOverride> steps)
@@ -245,26 +185,6 @@ internal static partial class RegistrationRules
         return builder.ToString();
     }
 
-    private static AppError? ValidateScheduleSpec(ScheduleDeclaration schedule) => schedule.ModeType switch
-    {
-        ScheduleModeType.Interval when schedule.Every is not { } every || every < PipelineConstants.MinIntervalFor(schedule.Type) =>
-            RegistrationErrors.Invalid(schedule.Type == WorkType.PostFollowUpCapture
-                ? $"A Post FollowUp Capture interval schedule runs every {PipelineConstants.MinPostFollowUpCaptureInterval.TotalSeconds:0} seconds or more."
-                : $"An interval schedule runs every {PipelineConstants.MinInterval.TotalMinutes:0} minutes or more."),
-        ScheduleModeType.Interval when schedule.Cron is not null => RegistrationErrors.Invalid("An interval schedule takes no cron expression."),
-        ScheduleModeType.Cron when !IsCron(schedule.Cron) =>
-            RegistrationErrors.Invalid("A cron schedule needs a five- or six-field cron expression."),
-        ScheduleModeType.Cron when !ScheduleCron.CanParse(schedule.Cron) =>
-            RegistrationErrors.Invalid($"The {ScheduleKindName(schedule.Type)} schedule's cron expression '{schedule.Cron}' cannot be read."),
-        ScheduleModeType.Cron when schedule.Every is not null => RegistrationErrors.Invalid("A cron schedule takes no interval."),
-        ScheduleModeType.Adaptive when schedule.Every is not { } min || min < PipelineConstants.MinIntervalFor(schedule.Type)
-                                   || schedule.MaxEvery is not { } max || max < min =>
-            RegistrationErrors.Invalid(schedule.Type == WorkType.PostFollowUpCapture
-                ? "An adaptive schedule needs a shortest interval of at least fifteen seconds and a longest at or above it."
-                : "An adaptive schedule needs a shortest interval of at least five minutes and a longest at or above it."),
-        _ => null,
-    };
-
     /// <summary>Validates one step's lane and monthly cap.</summary>
     private static AppError? ValidateStep(string stepKey, string? lane, decimal? maxUsdPerMonth)
     {
@@ -275,9 +195,6 @@ internal static partial class RegistrationRules
     }
 
     private static bool IsKey(string value) => StepKeyRegex().IsMatch(value);
-
-    private static bool IsCron(string? cron) =>
-        cron is not null && cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length is 5 or 6;
 
     /// <summary>Refuses a non-manual row for which the scheduler can compute no first slot.</summary>
     private static AppError? ValidateFirstSlot(ScheduleDeclaration schedule, DateTimeOffset now)
@@ -300,13 +217,7 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Names a schedule kind in messages: a stage by its full name, any other kind in lower case.</summary>
-    internal static string ScheduleKindName(WorkType kind) => kind switch
-    {
-        WorkType.PostPreviewCapture => "Post Preview Capture",
-        WorkType.PostFollowUpCapture => "Post FollowUp Capture",
-        WorkType.PostContentProcessing => "Post Content Processing",
-        _ => kind.ToString().ToLowerInvariant(),
-    };
+    internal static string ScheduleKindName(WorkType kind) => PipelineScheduleRules.KindName(kind);
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugRegex();

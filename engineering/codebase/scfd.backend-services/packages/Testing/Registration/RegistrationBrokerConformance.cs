@@ -380,6 +380,66 @@ public abstract class RegistrationBrokerConformance
             Error(await Broker.DeclarePipelineAsync(declaration)).Type.Should().Be(AppErrorType.Validation, declaration.ToString());
     }
 
+    /// <summary>A row that does not fit its kind, or its neighbour, is refused in the same words by every form.</summary>
+    [Fact]
+    public async Task DeclarePipeline_ShouldNameTheProblem_WhenAScheduleRowDoesNotFit()
+    {
+        const string BothPaths = "A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.";
+        const string WrongKind = "These stage settings do not apply to this work kind.";
+        var source = await ContentSourceAsync();
+        var capture = Scheduled(WorkType.Capture, null);
+
+        (ScheduleDeclaration[] Schedules, string Problem)[] refused =
+        [
+            ([capture, Scheduled(WorkType.PostPreviewCapture, null)], BothPaths),
+            ([capture, Scheduled(WorkType.PostFollowUpCapture, null)], BothPaths),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 100_000 })], "The Post FollowUp Capture batch size must be 1–500."),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, Parallel = 1000 })], "Parallel fetches must be 1–16."),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, WalkType = DiscoveryWalkType.New })], WrongKind),
+            ([Scheduled(WorkType.Check, new() { BatchSize = 4 })], WrongKind),
+            ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 4, Model = "x" })],
+                "The saved-reading processor does not use a model; select a model processor."),
+            ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 100_000 })], "The Post Content Processing batch size must be 1–2000."),
+            ([Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, GapMs = -1 })], "The request gap must be 0–60000 ms."),
+            ([capture with { Window = new() { Start = new(1, 0), End = new(1, 0) } }], "A schedule window must not open and close at the same time."),
+            ([capture with { Every = TimeSpan.FromMinutes(1) }], "An interval schedule runs every 5 minutes or more."),
+        ];
+
+        foreach (var (schedules, problem) in refused)
+        {
+            var error = Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = schedules }));
+
+            (error.Type, error.Message).Should().Be((AppErrorType.Validation, problem));
+        }
+
+        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        {
+            Schedules = [capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, IsDisabled = true })],
+        })).Schedules.Should().HaveCount(2, "a stage that is turned off runs beside capture");
+    }
+
+    /// <summary>A stage stays turned off until an update states the switch, and then capture may not join it.</summary>
+    [Fact]
+    public async Task UpdatePipeline_ShouldKeepAStageTurnedOff_WhenItsNewSettingsLeaveTheSwitchOut()
+    {
+        var source = await ContentSourceAsync();
+        var capture = Scheduled(WorkType.Capture, null);
+        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        {
+            Schedules = [capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, IsDisabled = true })],
+        }));
+
+        Task<Result<PipelineModel>> SaveAsync(params ScheduleDeclaration[] schedules) =>
+            Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules });
+        PipelineStageOptions? Stage(PipelineModel pipeline) => pipeline.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage;
+
+        Stage(Value(await SaveAsync(capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5 }))))
+            .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = true });
+        var turnedOn = Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5, IsDisabled = false });
+        Error(await SaveAsync(capture, turnedOn)).Type.Should().Be(AppErrorType.Validation);
+        Stage(Value(await SaveAsync(turnedOn))).Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = false });
+    }
+
     /// <summary>Capture schedule rows read back as saved; a too short interval is refused.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldSaveTunedStages_AndRefuseIntervalsUnderTheirKindsFloor()
@@ -760,6 +820,9 @@ public abstract class RegistrationBrokerConformance
     /// <param name="source">The source the pipeline is declared over.</param>
     protected static PipelineDeclaration Pipeline(ContentSourceModel source) =>
         new() { ContentSourceId = source.Id };
+
+    private static ScheduleDeclaration Scheduled(WorkType type, PipelineStageOptions? stage) =>
+        new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), Stage = stage };
 
     /// <summary>Returns the success value, failing the test with the broker's own error otherwise.</summary>
     /// <typeparam name="T">The value's type.</typeparam>

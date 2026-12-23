@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -46,10 +45,12 @@ internal sealed partial class ModulePostBroker
     {
         if (!PostDuplicateRules.CanJoin(capture.RoleType)) return null;
 
-        var normalized = NormalizeText(envelope);
+        var normalized = PostDuplicateRules.NormalizeText(envelope);
         var candidates = await PostgresPostRepository.ReadDuplicateCandidatesAsync(connection, transaction, UrlKey(capture),
-            string.IsNullOrWhiteSpace(capture.OriginKey) ? null : capture.OriginKey, Kind(envelope), capture.ContentProjection.Length >= 64, contentHash,
-            normalized.Length >= 64, MD5.HashData(Encoding.UTF8.GetBytes(normalized)), NumberSignature(envelope), StoreJson.Write(envelope.Contacts), ct);
+            string.IsNullOrWhiteSpace(capture.OriginKey) ? null : capture.OriginKey, Kind(envelope),
+            capture.ContentProjection.Length >= PostDuplicateRules.MinJoinTextLength, contentHash,
+            normalized.Length >= PostDuplicateRules.MinJoinTextLength, MD5.HashData(Encoding.UTF8.GetBytes(normalized)), NumberSignature(envelope),
+            StoreJson.Write(envelope.Contacts), ct);
 
         return candidates.Count == 1 ? candidates[0] : null;
     }
@@ -78,7 +79,7 @@ internal sealed partial class ModulePostBroker
         if (onlyIfChanged && await PostgresPostRepository.IsBaseUnchangedAsync(connection, transaction, postId, resolved, ct))
             return null;
 
-        string normalizedText = NormalizeText(resolved);
+        string normalizedText = PostDuplicateRules.NormalizeText(resolved);
         int matchLength = Math.Min(1000, normalizedText.Length);
         if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
             matchLength--;
@@ -131,10 +132,6 @@ internal sealed partial class ModulePostBroker
         JsonValueKind.String => !string.IsNullOrWhiteSpace(value.GetString()),
         _ => true,
     };
-
-    /// <summary>Returns the text a post is matched by: composed, lower case, one space between words.</summary>
-    internal static string NormalizeText(PostEnvelope value) => Regex.Replace(
-        $"{value.Title}\n{value.Text}".Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"\s+", " ").Trim();
 
     /// <summary>Hashes an envelope's dates and prices as <c>num_sig</c> stores them.</summary>
     internal static byte[] NumberSignature(PostEnvelope value) =>

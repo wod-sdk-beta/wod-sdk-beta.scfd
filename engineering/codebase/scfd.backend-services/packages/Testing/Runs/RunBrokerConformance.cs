@@ -336,6 +336,24 @@ public abstract class RunBrokerConformance
         Value(await Runs.StartAsync(context.Pipeline)).Id.Should().Be(queued.Id);
     }
 
+    /// <summary>A stage that is turned off starts no run; the pipeline's other work still starts.</summary>
+    [Fact]
+    public async Task Start_ShouldAnswerConflict_WhenTheStageIsTurnedOff()
+    {
+        var context = await ContextAsync();
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource, Scope = new PipelineScope { Url = $"https://{context.Host}/turned-off" },
+            Schedules = [new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4, IsDisabled = true } }],
+        })).Id;
+
+        var refused = Error(await Runs.StartAsync(pipeline, WorkType.PostPreviewCapture));
+
+        (refused.Type, refused.Message).Should().Be((AppErrorType.Conflict, "This stage is disabled."));
+        Value(await ListAsync(pipeline)).Should().BeEmpty();
+        Value(await Runs.StartAsync(pipeline)).Status.Should().Be(RunStatus.Queued);
+    }
+
     /// <summary>List limits apply to the requested pipeline without mixing another pipeline's runs.</summary>
     [Fact]
     public async Task List_ShouldHonorPipelineAndPageLimit()

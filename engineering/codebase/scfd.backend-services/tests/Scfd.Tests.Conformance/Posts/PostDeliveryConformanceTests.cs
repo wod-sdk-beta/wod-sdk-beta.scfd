@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Scfd.Tests.Conformance.Runs;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -40,6 +41,8 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
 public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture) : PostDeliveryBrokerConformance, IClassFixture<PostClientFixture>
 {
+    // The client's serializer has no name for an undefined member, so the capture never leaves it.
+    protected override AppErrorType UnknownRoleRefusal => AppErrorType.SerializationFailed;
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();

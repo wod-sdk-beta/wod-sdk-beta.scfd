@@ -377,9 +377,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             }
             // Keep due times when only the name or URL changes; cadence edits are recomputed from the next tick.
             var previous = row.ToModel();
-            var stage = spec.Stage is { } options
-                ? options with { IsDisabled = options.IsDisabled ?? previous.Stage?.IsDisabled }
-                : null;
+            var stage = spec.Stage is { } options ? PipelineScheduleRules.KeepSwitch(options, previous.Stage) : null;
             var changed = previous.ModeType != spec.ModeType || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
                 || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
                 || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
