@@ -169,6 +169,10 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - An operator's decisions win over the verb. A schedule an operator turned off stays off with `--schedules`, and a suspended or
   archived subscription is neither resumed nor replaced; stderr names both, and the JSON line carries them as
   `schedulesLeftOff` and `subscriptionStatus`. Turn such a schedule on with `pipelines schedule … --on`.
+  - `pipelines schedule … --off` and a stage save that says off count as turned off even when the row was off already, so
+    `--off` before the first `--schedules` keeps a planned row off.
+  - `PUT api/pipelines/{id}` repeats every row, so it counts only for a row that was on. An off row it repeats, and a planned
+    row nobody turned off, are turned on by `--schedules`.
 - Schedules stay off unless `--schedules` is given; the flag also switches on the registry cadences of existing
   pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, plus a 24 h check where
   the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as
@@ -228,7 +232,9 @@ shouldResetSelector }` with the operator key or token: `engineering/architecture
 
 Files holds public publisher logos (SVG, at most 128 KiB) and the private source media below. Startup sync checks
 the stored logo hash for each declared publisher and uploads new, changed or confirmed missing logos. A missing
-Files binding or a failed lookup stops startup, including a warm restart. Set `Scfd:Assets:Files:BaseAddress`
+Files binding or a failed lookup stops startup, including a warm restart. Each of these startup calls gets at most
+`Scfd:Assets:Files:SyncTimeout` (§ Settings), so a Files service that takes the connection and never answers stops the start after
+that time, as a failure of the `Logos` stage. Set `Scfd:Assets:Files:BaseAddress`
 and either a dedicated Files tenant key in
 `Scfd:Assets:Files:ApiKey` or Files Identity client settings under `Scfd:Assets:Files:Identity`. The client needs
 `files.read` and `files.write` in the Files tenant used for SCFD. Use a policy allowing raster images, ICO and SVG files
@@ -515,6 +521,8 @@ pipeline ids are the setup output's `searches[].pipelineId`.
     on unless `--off` is given.
   - `--off` or `--on` alone switches the stored row and keeps its mode, cron, zone, interval and window, so an Ocharo cron
     capture turns off and back on unchanged; a kind with no row then exits `1`.
+  - A row this verb leaves off is recorded as turned off by an operator, also one that was off already: a setup with
+    `--schedules` and the startup stage seeds leave it off until an operator turns it on.
   - `--every` with `--cron`, `--off` with `--on`, or a cron or zone that does not parse is a usage error (exit `2`).
   - The last line is `{"pipelineId","schedules":[{"kind","mode","every","cron","timeZone","isEnabled","nextDueAtUtc","stage"}]}`.
   - A `post_preview_capture` or `post_follow_up_capture` row is a stage row, saved as `PUT api/pipelines/{id}/stages` saves it;
@@ -580,7 +588,7 @@ Post FollowUp Capture run that only found ads gone and any other `completed` run
 count nor reset. Post Content Processing schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
 `pipelines schedule … --on` (or `--every <d>`), the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,
-and the startup stage seeds, leave a turned-off pipeline as it is. The setups also leave off a single row an operator turned off.
+and the startup stage seeds, leave a turned-off pipeline as it is. Both also leave off a single row an operator turned off.
 
 The host's value is `Scfd:Worker:AutoOffAfter` (`Scfd__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
 pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before the release never count, so a pipeline on
@@ -669,7 +677,8 @@ Roll out historical data backfills separately in indexed batches for the sources
 
 An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
 `appsettings.Target.json`. Select a section by `PipelineId` or by its `Source` (the source's key) and section URL.
-Existing stage settings take precedence over the seed on restart. `Walk` is `Resume`, `Full` or `New`.
+Existing stage settings take precedence over the seed on restart, and a stage an operator turned off stays as stored,
+settings and all, whatever the seed says. `Walk` is `Resume`, `Full` or `New`.
 
 ```json
 {
@@ -836,9 +845,9 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 
 ## Settings
 
-The worker and fetch keys below are bound from target settings and validated at boot and by `config check`; a value outside its
+The keys below are bound from target settings and validated at boot and by `config check`; a value outside its
 range fails both. The other keys are in their sections: service access (§ Shared API access), browser sign-in (§ Browser
-sign-in), `Scfd:Sources:Audience` (§ Source profiles), `Scfd:Assets:Files` (§ Files service), `Scfd:Integrations` and
+sign-in), `Scfd:Sources:Audience` (§ Source profiles), the other `Scfd:Assets:Files` keys (§ Files service), `Scfd:Integrations` and
 `Scfd:Instagram` (§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
 ([ai-operations.md](../development/ai-operations.md) § Spend guard) and the AI keys
 ([post-tags.md](../development/post-tags.md), [extraction.md](../development/extraction.md), [olx-ai.md](../development/olx-ai.md),
@@ -862,6 +871,7 @@ unset key keeps the module's default, and its `ConnectionString` is always SCFD'
 | `Scfd:Fetch:MaximumRedirects` | `5` | 0–10 | same-host redirects followed |
 | `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused, plus one gap of the host |
 | `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first refusal pause; repeats widen it, up to one hour. A host that answers 401 or 403 on `robots.txt` is read as disallowing everything and is asked for it again after each pause, so about once an hour |
+| `Scfd:Assets:Files:SyncTimeout` | `00:00:30` | positive, up to 100 s | how long one Files call of the startup sync may take before the start fails |
 
 `deploy.yml` declares `Scfd:Worker:Enabled` only; set the other keys as owner keys on the target, with `__` for `:` in an
 environment variable (`Scfd__Worker__AutoOffAfter`).

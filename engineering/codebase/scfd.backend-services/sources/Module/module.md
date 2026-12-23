@@ -103,8 +103,9 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   save between the two is lost), is `IPipelineScheduleService.TurnOnAsync`, which turns the asked rows on as they are
   stored at that moment. A name, limit, cadence or switch an operator saves, or a newer plan another host syncs, while setup
   runs stays. Setup then reads the pipeline again, so its answer tells what is stored.
-- A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a row
-  that was never on, and the registration lists its kind in `SchedulesLeftOff`. Turning the row on again clears the mark.
+- A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a planned
+  row nobody touched, and the registration lists its kind in `SchedulesLeftOff`. `pipelines schedule … --off` and a stage save that
+  says off leave the mark on any row, a pipeline update only on a row that was on. Turning the row on again clears it.
 - A subscription setup made earlier is reused whatever its status, an active one before a suspended one before an archived one,
   and `SubscriptionStatus` reports it. Setup never replaces it, never resumes it and never makes a second one beside it.
 - The setup verbs print both on stderr and in their JSON line.

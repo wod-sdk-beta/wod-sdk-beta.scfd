@@ -236,6 +236,23 @@ public sealed class PlannedSetupTests
         (await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent)).Schedules.Should().OnlyContain(row => row.IsEnabled && row.TurnedOffAtUtc == null);
     }
 
+    [Fact]
+    public async Task Setup_ShouldLeaveAPlannedScheduleOff_WhenAnOperatorTurnedItOffBeforeItWasEverOn()
+    {
+        await using var host = await StartAsync();
+        var apartments = await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent);
+        apartments.Schedules.Should().OnlyContain(row => !row.IsEnabled && row.TurnedOffAtUtc == null, "the plan's rows start off and nobody touched them");
+        (await host.RunAsync<IPipelineScheduleService, Result>(schedules =>
+            schedules.ChangeAsync(apartments.Id, WorkType.Capture, row => row with { IsEnabled = false }))).Should().BeOfType<Result.Success>();
+
+        var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: true);
+
+        haven.Searches.Single(search => search.PipelineId == apartments.Id).SchedulesLeftOff.Should().Equal(WorkType.Capture);
+        (await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent)).Schedules.Select(row => (row.Type, row.IsEnabled)).Should()
+            .Equal((WorkType.Capture, false), (WorkType.Check, true));
+        (await PipelineAsync(host, OlxPipelinePlan.HousesRent)).Schedules.Should().OnlyContain(row => row.IsEnabled, "a row nobody touched starts");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

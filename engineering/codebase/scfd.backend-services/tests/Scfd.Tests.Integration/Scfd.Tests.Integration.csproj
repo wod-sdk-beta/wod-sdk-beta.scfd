@@ -25,6 +25,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <!-- The four-start test asks the store of the media copier for work beside the engine's. -->
+    <ProjectReference Include="..\..\service\Scfd.Persistence\Scfd.Persistence.csproj" />
     <ProjectReference Include="..\..\sources\OlxAdapter\WoD.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <ProjectReference Include="..\..\sources\Afisha\WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />

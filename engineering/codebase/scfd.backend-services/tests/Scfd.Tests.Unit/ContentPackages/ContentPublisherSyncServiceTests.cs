@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
@@ -10,6 +11,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
@@ -200,7 +202,8 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     {
         var scope = files.CreateScope();
         return new(store, scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
-            scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+            scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
+            new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
     }
 
     private ContentPublisherEntity Stored(string key, Guid? logoFileId = null)

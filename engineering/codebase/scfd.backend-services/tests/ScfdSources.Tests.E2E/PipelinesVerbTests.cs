@@ -295,6 +295,55 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
+    public async Task Schedule_ShouldKeepAnOffThroughASetup_WhenTheRowWasNeverOn()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(row => !row.IsEnabled && row.TurnedOffAtUtc == null, "the plan's rows start off");
+
+        var off = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "capture", "--off");
+        off.Exit.Should().Be(0, off.Error);
+        await Ocharo(host.Services, "setup", "--publisher", "afisha", "--schedules");
+
+        var stored = await ReadAsync(host.Services, pipelineId);
+        stored.Schedules.Select(row => (row.Type, row.IsEnabled)).Should().Equal((WorkType.Capture, false), (WorkType.Check, true));
+        stored.Schedules[0].TurnedOffAtUtc.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Schedule_ShouldKeepWhatAnotherWriterSaves_WhileItRuns()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services, "--schedules");
+        await using var connection = new NpgsqlConnection(host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]);
+        await connection.OpenAsync();
+        await using var held = await connection.BeginTransactionAsync();
+        await ExecuteAsync("SELECT pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))");
+
+        // The verb read what it needs before it waits; the auto-off and an operator's rename then commit first.
+        var verb = Task.Run(() => Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "check", "--every", "3h"));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (await ScalarAsync<long>(host.Services, "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND NOT granted "
+            + "AND database=(SELECT oid FROM pg_database WHERE datname=current_database())") == 0)
+            await Task.Delay(10, deadline.Token);
+        await ExecuteAsync($"UPDATE scfd.schedules SET is_enabled=false,next_due_at=NULL WHERE type='capture' AND pipeline_id='{pipelineId}'");
+        await ExecuteAsync($"UPDATE scfd.pipelines SET name='Renamed' WHERE id='{pipelineId}'");
+        await held.CommitAsync();
+
+        (await verb).Exit.Should().Be(0);
+        var stored = await ReadAsync(host.Services, pipelineId);
+        stored.Name.Should().Be("Renamed");
+        stored.Schedules.Select(row => (row.Type, row.IsEnabled)).Should().Equal((WorkType.Capture, false), (WorkType.Check, true));
+        stored.Schedules[1].Every.Should().Be(TimeSpan.FromHours(3));
+
+        async Task ExecuteAsync(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection, held);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Fact]
     public async Task Schedule_saves_the_post_preview_capture_and_post_follow_up_capture_rows_and_keeps_every_other_row_the_name_the_scope_and_the_limits()
     {
         await using var host = await StartAsync();

@@ -28,8 +28,9 @@
 - URL form: registration stores a source's URL as declared; the validator refuses any URL not already exact (every type: absolute http or https, no fragment, equal to its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly `https://t.me/{channel}`, lowercase 4-32 `[a-z0-9_]`; Instagram exactly `https://www.instagram.com/{account}/`); the scope key is `*`
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
 - `PipelineModel.targetKey` is the key of the declared target the pipeline collects; null for a pipeline no plan declared.
-  `ScheduleModel.turnedOffAtUtc` is when an operator turned the schedule off; null when no operator did. A setup verb never
-  turns such a schedule on. `packages/Module/ContentPackages/content-packages.md` § Pipeline plans.
+  `ScheduleModel.turnedOffAtUtc` is when an operator turned the schedule off; null when no operator did. `PUT
+  /api/pipelines/{id}/stages` sets it for every stage it saves off, `PUT /api/pipelines/{id}` only for a row that was on. No
+  setup verb and no stage seed turns such a schedule on. `packages/Module/Registration/registration.md`.
 - Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): only the startup sync
@@ -810,7 +811,7 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 | POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId, subscriptionStatus, schedulesLeftOff }], selectorSubscriptionId?, selectorStatus?, selectorVersion? }` |
 
 - For a source with a pipeline plan, both setups switch the planned pipelines and never create one: a target the sync has not
-  stored answers `Conflict`. `shouldEnableSchedules` turns on what the plan declares, except a schedule an operator turned off
+  stored answers `Conflict`. `shouldEnableSchedules` turns on what the plan declares, except a schedule with a `turnedOffAtUtc`
   (`schedulesLeftOff`). A subscription an operator suspended or archived stays as it is (`subscriptionStatus`,
   `selectorStatus`) and is never replaced.
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))

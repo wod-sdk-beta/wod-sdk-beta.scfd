@@ -166,6 +166,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Saves one stage without replacing any other schedule on its section.</summary>
+    /// <remarks>A saved "off" is marked as the operator's; a startup seed leaves a marked row as it is.</remarks>
     public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, ContentSourceModel source, ScheduleDeclaration schedule,
         bool seedOnly, CancellationToken ct)
     {
@@ -186,20 +187,20 @@ public sealed class PipelineStages(
         {
             await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND type=@kind AND stage_options IS NOT NULL),
+                           WHERE pipeline_id=@pipeline AND type=@kind AND (stage_options IS NOT NULL OR turned_off_at IS NOT NULL)),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
                            FROM scfd.schedules WHERE pipeline_id=@pipeline AND type=@kind), false)
                 """, ("pipeline", pipeline.Id), ("kind", kind), ("disabled", schedule.Stage.IsDisabled));
-            bool exists;
+            bool isKept;
             bool disabled;
             await using (var reader = await command.ExecuteReaderAsync(ct))
             {
                 await reader.ReadAsync(ct);
-                exists = reader.GetBoolean(0);
+                isKept = reader.GetBoolean(0);
                 disabled = reader.GetBoolean(1);
             }
 
-            if (seedOnly && exists)
+            if (seedOnly && isKept)
                 return Result<bool>.Ok(false);
             if (!disabled && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, schedule.Stage),
                     source, schedule.Stage, ct, automatic: true) is { } processingError)
@@ -209,7 +210,7 @@ public sealed class PipelineStages(
         {
             await using var command = connection.Command(transaction, """
                 SELECT EXISTS (SELECT 1 FROM scfd.schedules
-                           WHERE pipeline_id=@pipeline AND type=@kind AND stage_options IS NOT NULL),
+                           WHERE pipeline_id=@pipeline AND type=@kind AND (stage_options IS NOT NULL OR turned_off_at IS NOT NULL)),
                        COALESCE(@disabled::boolean, (SELECT stage_options->>'isDisabled'='true'
                            FROM scfd.schedules WHERE pipeline_id=@pipeline AND type=@kind), false),
                        EXISTS (SELECT 1 FROM scfd.schedules
@@ -236,14 +237,14 @@ public sealed class PipelineStages(
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,max_interval,cron,
-                time_zone,window_start,window_end,is_enabled,created_at,stage_options)
-            VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@now,@stage::jsonb)
+                time_zone,window_start,window_end,is_enabled,turned_off_at,created_at,stage_options)
+            VALUES(@id,@pipeline,@kind,@mode,@every,@max,@cron,@zone,@start,@end,@enabled,@off,@now,@stage::jsonb)
             ON CONFLICT(pipeline_id,type) DO UPDATE SET
                 mode_type=excluded.mode_type,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
                 is_enabled=excluded.is_enabled,
-                turned_off_at=CASE WHEN excluded.is_enabled THEN NULL WHEN scfd.schedules.is_enabled AND NOT @seed THEN @now
-                    ELSE scfd.schedules.turned_off_at END,
+                turned_off_at=CASE WHEN excluded.turned_off_at IS NOT NULL
+                    THEN coalesce(scfd.schedules.turned_off_at,excluded.turned_off_at) END,
                 stage_options=CASE WHEN excluded.stage_options->>'isDisabled' IS NULL
                     AND scfd.schedules.stage_options->>'isDisabled' IS NOT NULL
                     THEN jsonb_set(excluded.stage_options,'{isDisabled}',scfd.schedules.stage_options->'isDisabled')
@@ -256,11 +257,12 @@ public sealed class PipelineStages(
                     excluded.window_start,excluded.window_end,excluded.is_enabled,excluded.stage_options->>'startsOn',
                     coalesce(excluded.stage_options->>'isDisabled',scfd.schedules.stage_options->>'isDisabled','false'))
                     THEN NULL ELSE scfd.schedules.next_due_at END
-            WHERE NOT @seed OR scfd.schedules.stage_options IS NULL
+            WHERE NOT @seed OR (scfd.schedules.stage_options IS NULL AND scfd.schedules.turned_off_at IS NULL)
             """, ct, ("id", Guid.CreateVersion7(now)), ("pipeline", pipeline.Id),
             ("kind", kind), ("mode", SnakeCaseEnum<ScheduleModeType>.ToText(schedule.ModeType)),
             ("every", schedule.Every), ("max", schedule.MaxEvery), ("cron", schedule.Cron?.Trim()), ("zone", schedule.TimeZone),
             ("start", schedule.Window?.Start), ("end", schedule.Window?.End), ("enabled", schedule.IsEnabled), ("now", now),
+            ("off", schedule.IsEnabled || seedOnly ? null : now),
             ("stage", StoreJson.Write(schedule.Stage)), ("seed", seedOnly));
         // A row turned back on restarts the failed-run count and clears the turn-off record.
         if (tracksLiveness && !wasLive && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct))

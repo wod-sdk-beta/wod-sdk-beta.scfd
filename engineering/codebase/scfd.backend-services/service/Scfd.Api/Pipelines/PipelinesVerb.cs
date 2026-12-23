@@ -13,6 +13,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -100,7 +101,7 @@ public static partial class PipelinesVerb
                 "hosts" => await HostsAsync(runs, scope.ServiceProvider, error, ct),
                 "unpause-host" => await UnpauseHostAsync(scope.ServiceProvider.GetRequiredService<ScfdEngine>(), request, error, ct),
                 "pace" => await PaceAsync(registry, runs, request, error, ct),
-                "schedule" => await ScheduleAsync(registry, stages, request, error, ct),
+                "schedule" => await ScheduleAsync(registry, stages, scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>(), request, error, ct),
                 "auto-off" => await AutoOffAsync(autoOff, request, error, ct),
                 _ => await ShowAsync(registry, runs, autoOff, scope.ServiceProvider, request, ct),
             };
@@ -338,8 +339,8 @@ public static partial class PipelinesVerb
         return new { contentSourceId = source.ContentSource.Id, host = health.HostKey, minDelayMs = health.MinDelayMs };
     }
 
-    private static async Task<object> ScheduleAsync(IRegistrationBroker registry, PipelineStages stages, Request request, TextWriter error,
-        CancellationToken ct)
+    private static async Task<object> ScheduleAsync(IRegistrationBroker registry, PipelineStages stages, IPipelineScheduleService schedules,
+        Request request, TextWriter error, CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Type!.Value;
@@ -354,9 +355,12 @@ public static partial class PipelinesVerb
         if (request.Every is null && request.Cron is null && pipeline.Schedules.All(schedule => schedule.Type != kind))
             throw new Refusal($"Pipeline {pipelineId:D} has no {Snake(kind)} schedule to turn {(request.IsOff ? "off" : "on")}; give --every or --cron.");
 
-        var saved = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture
-            ? await SaveStageAsync(registry, stages, pipeline, kind, request, ct)
-            : await SaveScheduleAsync(registry, pipeline, kind, request, ct);
+        if (kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture)
+            await SaveStageAsync(registry, stages, pipeline, kind, request, ct);
+        else if (await schedules.ChangeAsync(pipelineId, kind, row => Apply(row, request), ct) is Result.Failure { Error: var refused })
+            throw new Refusal(refused.Message);
+
+        var saved = Value(await registry.GetPipelineAsync(pipelineId, ct));
         string cleared = pipeline.AutoOff is not null && saved.AutoOff is null
             ? "; the automatic turn-off is cleared and its failed-run count starts again" : "";
         var row = saved.Schedules.FirstOrDefault(schedule => schedule.Type == kind);
@@ -390,24 +394,8 @@ public static partial class PipelinesVerb
         return cadence with { IsEnabled = !request.IsOff };
     }
 
-    /// <summary>Sets a capture, check or refresh row through the pipeline update.</summary>
-    private static async Task<PipelineModel> SaveScheduleAsync(IRegistrationBroker registry, PipelineModel pipeline, WorkType kind,
-        Request request, CancellationToken ct)
-    {
-        var schedules = pipeline.Schedules.Select(Declare).ToList();
-        var index = schedules.FindIndex(schedule => schedule.Type == kind);
-        var changed = Apply(index >= 0 ? schedules[index] : new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Interval }, request);
-        if (index >= 0)
-            schedules[index] = changed;
-        else
-            schedules.Add(changed);
-
-        return Value(await registry.UpdatePipelineAsync(pipeline.Id,
-            new PipelineUpdate { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules }, ct));
-    }
-
     /// <summary>Sets a stage row as <c>PUT api/pipelines/{id}/stages</c> does, touching no other row.</summary>
-    private static async Task<PipelineModel> SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
+    private static async Task SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
         WorkType kind, Request request, CancellationToken ct)
     {
         bool isOff = request.IsOff;
@@ -427,11 +415,9 @@ public static partial class PipelinesVerb
             GapMs = request.HasHostGap ? null : request.GapMs ?? current.GapMs,
             Parallel = request.Parallel ?? current.Parallel,
         };
-        var stage = Apply(stored is null ? new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Interval } : Declare(stored), request)
+        var stage = Apply(stored?.ToDeclaration() ?? new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Interval }, request)
             with { Stage = tuned };
         Value(await stages.SaveAsync(pipeline, source, stage, seedOnly: false, ct));
-
-        return Value(await registry.GetPipelineAsync(pipeline.Id, ct));
     }
 
     /// <summary>Gives a stage with no stored row the batch a run of it would use.</summary>
@@ -542,13 +528,6 @@ public static partial class PipelinesVerb
     {
         batch = stage?.BatchSize, walkType = Snake(stage?.WalkType ?? DiscoveryWalkType.Resume),
         gapMs = stage?.GapMs is { } gap ? (object)gap : "host", parallel = stage?.Parallel ?? 1, isDisabled = stage?.IsDisabled is true,
-    };
-
-    /// <summary>Reads a stored schedule back as the declaration that keeps it as it is.</summary>
-    private static ScheduleDeclaration Declare(ScheduleModel schedule) => new()
-    {
-        Type = schedule.Type, ModeType = schedule.ModeType, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
-        TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled, Stage = schedule.Stage,
     };
 
     /// <summary>Reads a duration as the verb spells it: <c>15m</c>, <c>2h30m</c> or <c>01:00:00</c>.</summary>

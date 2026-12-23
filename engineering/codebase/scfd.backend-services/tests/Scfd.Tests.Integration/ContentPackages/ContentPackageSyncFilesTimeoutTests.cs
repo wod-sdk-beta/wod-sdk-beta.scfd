@@ -2,16 +2,18 @@ using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>A Files client timeout stops the sync like any other Files failure; a caller's cancellation does not.</summary>
+/// <summary>A Files call that takes too long fails the sync like any other one; a caller's cancellation does not.</summary>
 public sealed class ContentPackageSyncFilesTimeoutTests
 {
     private const string Marker = "planted-marker-4c1e";
@@ -20,15 +22,20 @@ public sealed class ContentPackageSyncFilesTimeoutTests
     private readonly ScopedErrors errors = new();
 
     [Theory]
-    [InlineData("lookup")]
-    [InlineData("upload")]
-    [InlineData("restore")]
-    public async Task Sync_ShouldFailAtTheLogosStageWithOneSafeEvent_WhenAFilesCallTimesOut(string call)
+    [InlineData("lookup", true)]
+    [InlineData("upload", true)]
+    [InlineData("restore", true)]
+    [InlineData("lookup", false)]
+    [InlineData("upload", false)]
+    [InlineData("restore", false)]
+    public async Task Sync_ShouldFailAtTheLogosStageWithOneSafeEvent_WhenAFilesCallTimesOut(string call, bool isClientTimeout)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString);
         // HttpClient reports its own timeout as a cancellation nobody asked for, and its message can name the URL.
-        Action timeOut = () => throw new TaskCanceledException($"https://files.invalid/{Marker}", new TimeoutException(Marker));
+        Action timeOut = isClientTimeout
+            ? () => throw new TaskCanceledException($"https://files.invalid/{Marker}", new TimeoutException(Marker))
+            : () => host.Parts.FileStore.IsSilent = host.Parts.FileUploads.IsSilent = true;
         switch (call)
         {
             case "upload":
@@ -53,8 +60,10 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         }
 
         host.Parts.Sql.Reset();
+        if (!isClientTimeout)
+            host.Services.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.SyncFilesTimeout = TimeSpan.FromMilliseconds(50);
 
-        var error = (await host.SyncAsync()).ShouldFail();
+        var error = (await host.SyncAsync().WaitAsync(TimeSpan.FromSeconds(30))).ShouldFail();
 
         error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
         error.Type.Should().Be(AppErrorType.ExternalUnavailable);
@@ -68,8 +77,10 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         logged.Exception.Should().BeNull();
     }
 
-    [Fact]
-    public async Task Sync_ShouldStayCancelledAndLogNoError_WhenTheCallerCancelsDuringAFilesCall()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sync_ShouldStayCancelledAndLogNoError_WhenTheCallerCancelsDuringAFilesCall(bool isAnsweredAtOnce)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await StartAsync(connectionString);
@@ -77,10 +88,12 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         host.Parts.FileUploads.Called = () =>
         {
             shutdown.Cancel();
-            shutdown.Token.ThrowIfCancellationRequested();
+            host.Parts.FileUploads.IsSilent = !isAnsweredAtOnce;
+            if (isAnsweredAtOnce)
+                shutdown.Token.ThrowIfCancellationRequested();
         };
 
-        var sync = () => host.SyncAsync(shutdown.Token);
+        var sync = () => host.SyncAsync(shutdown.Token).WaitAsync(TimeSpan.FromSeconds(30));
 
         await sync.Should().ThrowAsync<OperationCanceledException>();
         errors.Events.Should().BeEmpty();

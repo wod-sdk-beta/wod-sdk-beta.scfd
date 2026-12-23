@@ -34,7 +34,8 @@ declarations, distinct by reference, and runs these steps in order:
 3. `UploadLogosAsync` verifies each stored logo through Files, outside the transaction. It keeps the file when the
    SHA-256 matches, and restores it first when Files holds it deleted; the same applies to the file an idempotent
    upload answers with. It uploads for a new publisher, a different hash or a file Files reports as `FileNotFound`.
-   Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more. The
+   Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more, and so does a
+   call without an answer within `ScfdModuleOptions.SyncFilesTimeout`; the caller's own cancellation stays one. The
    upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
 4. The coordinator begins the transaction on `ScfdDbContext` and takes the sync lock through the SDK's transaction
    locks before the first range. The lock has one holder per database until commit or rollback.

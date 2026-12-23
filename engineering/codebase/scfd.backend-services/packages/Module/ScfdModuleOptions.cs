@@ -8,4 +8,7 @@ public sealed class ScfdModuleOptions
 
     /// <summary>Gets or sets the operator API key; empty turns operator access off.</summary>
     public string? OperatorApiKey { get; set; }
+
+    /// <summary>Gets or sets how long one Files call of the startup sync may take before the sync fails.</summary>
+    public TimeSpan SyncFilesTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }

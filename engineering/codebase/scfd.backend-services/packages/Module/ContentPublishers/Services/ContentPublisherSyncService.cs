@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
@@ -20,6 +21,7 @@ internal sealed class ContentPublisherSyncService(
     IContentPublisherRepository publishers,
     IFileStoreBroker files,
     IFileUploadsBroker uploads,
+    IOptions<ScfdModuleOptions> options,
     IUtcClock clock) : IContentPublisherSyncService
 {
     /// <summary>The error metadata key that names the type of the exception behind a failure.</summary>
@@ -42,7 +44,7 @@ internal sealed class ContentPublisherSyncService(
             }
             catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // The Files client timed out. Only the type is kept: the exception's message can name the URL.
+                // The call or the Files client timed out. Only the type is kept: the exception's message can name the URL.
                 logo = Result<Guid>.Fail(AppErrorFactory.ExternalUnavailable("Files did not answer in time.") with
                 {
                     Metadata = new Dictionary<string, object?> { [ExceptionTypeKey] = exception.GetType().Name },
@@ -99,7 +101,7 @@ internal sealed class ContentPublisherSyncService(
         var hash = Convert.ToHexStringLower(SHA256.HashData(spec.Logo.Content.Span));
         if (await publishers.GetByKeyAsync(spec.Key, cancellationToken) is { } stored)
         {
-            switch (await files.GetAsync(new FileId(stored.LogoFileId), cancellationToken))
+            switch (await CallFilesAsync(token => files.GetAsync(new FileId(stored.LogoFileId), token), cancellationToken))
             {
                 case Result<FileModel>.Success { Value: var kept }
                     when string.Equals(kept.Sha256, hash, StringComparison.OrdinalIgnoreCase):
@@ -111,13 +113,14 @@ internal sealed class ContentPublisherSyncService(
         }
 
         using var content = new MemoryStream(spec.Logo.Content.ToArray());
-        var uploaded = await uploads.UploadAsync(content, new UploadSpec
+        var upload = new UploadSpec
         {
             Name = $"{spec.Key.Value}{ExtensionOf(spec.Logo.ContentType)}",
             ContentType = spec.Logo.ContentType,
             Visibility = FileVisibility.Public,
             IdempotencyKey = $"eca:content-publisher-logo:{spec.Key.Value}:{hash}",
-        }, cancellationToken);
+        };
+        var uploaded = await CallFilesAsync(token => uploads.UploadAsync(content, upload, token), cancellationToken);
 
         return uploaded is Result<FileModel>.Success { Value: var file }
             ? await RestoreIfDeletedAsync(file, cancellationToken)
@@ -130,9 +133,18 @@ internal sealed class ContentPublisherSyncService(
         if (file.DeletedAtUtc is null)
             return Result<Guid>.Ok(file.Id.Value);
 
-        return await files.RestoreAsync(file.Id, cancellationToken) is Result<FileModel>.Failure { Error: var error }
+        return await CallFilesAsync(token => files.RestoreAsync(file.Id, token), cancellationToken) is Result<FileModel>.Failure { Error: var error }
             ? Result<Guid>.Fail(error)
             : Result<Guid>.Ok(file.Id.Value);
+    }
+
+    /// <summary>Runs one Files call, and cancels it as a client's timeout does once it took too long.</summary>
+    private async Task<Result<FileModel>> CallFilesAsync(Func<CancellationToken, Task<Result<FileModel>>> call, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(options.Value.SyncFilesTimeout);
+
+        return await call(deadline.Token);
     }
 
     private static string ExtensionOf(string contentType) => contentType switch

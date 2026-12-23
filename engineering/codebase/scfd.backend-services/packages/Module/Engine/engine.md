@@ -138,6 +138,10 @@ calls the adapter's brokers.
   asked capture and check rows as they are stored then, never one an operator turned off (`turned_off_at`), a manual one, capture
   beside a live stage, or any row of a pipeline that went off automatically (`ScheduleSwitchRules`). It clears the row's next
   slot, starts the failed-run count again and adds an asked row the pipeline lacks; it writes no name, scope, limit or cadence
+- `IPipelineScheduleService.ChangeAsync` is `pipelines schedule`'s one write to a capture, check or refresh row: under the same lock
+  it reads the row, applies the asked switch and cadence and writes that row alone, so what another writer saves meanwhile stays.
+  A row it leaves off gets `turned_off_at` (`Registration/registration.md`)
+- a startup stage seed writes only a row without stage settings that no operator turned off
 - each due schedule row works under its own savepoint: a row that throws rolls back alone, is logged and tried again after
   `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
   `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created

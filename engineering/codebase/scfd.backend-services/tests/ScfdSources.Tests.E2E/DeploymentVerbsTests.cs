@@ -57,6 +57,21 @@ public sealed class DeploymentVerbsTests
         (run.Output + run.Error).Should().Contain("config-result ").And.NotContain(credential);
     }
 
+    [Theory]
+    [InlineData("00:00:05", 0)]
+    [InlineData("00:00:00", 1)]
+    public async Task ContentSource_configuration_check_holds_the_files_timeout_of_the_startup_sync_to_its_range(string value, int expected)
+    {
+        var run = await Run(["config", "check"], new Dictionary<string, string?>
+        {
+            ["DB_CONNECTION"] = "Host=127.0.0.1;Port=1;Database=unreachable;Username=synthetic;Timeout=1",
+            ["Scfd:Operator:ApiKey"] = "hv_12345678901234567890123456789012",
+            ["Scfd:Assets:Files:SyncTimeout"] = value,
+        });
+
+        run.Exit.Should().Be(expected, run.Output + run.Error);
+    }
+
     private static async Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings)
     {
         using var output = new StringWriter();

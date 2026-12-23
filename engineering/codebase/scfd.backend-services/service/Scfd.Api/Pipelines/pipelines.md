@@ -108,8 +108,9 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
   failed-run count again; the report line says so
 - the report line spells the row's cadence (`runs every 1h`, `runs on cron '0 1 * * *' in Asia/Tashkent`, `runs only when
   queued`) and, for a stage row, its tuning (Post Preview Capture: walk and gap; Post FollowUp Capture: batch, gap, parallel)
-- a capture, check or refresh row is saved through the pipeline update (`PUT api/pipelines/{id}`), which carries every other
-  row as stored
+- a capture, check or refresh row is saved through `IPipelineScheduleService.ChangeAsync`, which writes that row alone under the
+  scheduler lock, over the row as it is stored then
+- a row left off is recorded as turned off by an operator (`turned_off_at`), also one that was off already or is added off
 
 ### Stage rows
 

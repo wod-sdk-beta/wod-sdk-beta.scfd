@@ -36,9 +36,13 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
   writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).
   `PipelineModel.TargetKey` names the target; an update that would change such a pipeline's scope key answers `Conflict`.
-- `scfd.schedules.turned_off_at` records when an operator's write turned a row off that was on: a pipeline update that states the
-  row off or omits its kind, and a stage save. Turning the row on clears it. Auto-off, the startup sync and the startup stage
-  seeds never set it. The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off.
+- `scfd.schedules.turned_off_at` records when an operator turned a row off. Turning the row on clears it.
+  - A write that names one row says what the operator wants, so it sets the time whenever it leaves the row off, also for a row
+    that was off or missing: `IPipelineScheduleService.ChangeAsync` (`pipelines schedule`) and a stage save. The first time stays.
+  - A pipeline update repeats every row, so an off row in it can be a copy. It sets the time only for a row that was on and that
+    it states off or omits, and keeps a time that is set.
+  - Auto-off, a declaration, the startup sync and the startup stage seeds never set it, so a planned row nobody touched has none.
+  - The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off. A stage seed leaves the whole row as stored.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources, only where the section

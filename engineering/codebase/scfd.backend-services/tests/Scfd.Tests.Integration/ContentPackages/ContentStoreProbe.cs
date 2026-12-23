@@ -37,12 +37,24 @@ internal static class ContentStoreProbe
     /// <summary>Reads every row of the content tables as JSON, one line per row, sorted.</summary>
     /// <param name="connectionString">The test database.</param>
     internal static async Task<string[]> AllRowsAsync(string connectionString) =>
-        await ReadAsync(connectionString, table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t");
+        await ReadAsync(connectionString, Tables, table => $"SELECT '{table}|' || row_to_json(t)::text FROM scfd.{table} t");
 
     /// <summary>Reads every row of the content tables with its <c>xmin</c>, so a rewrite of equal values shows.</summary>
     /// <param name="connectionString">The test database.</param>
     internal static async Task<string[]> AllRowVersionsAsync(string connectionString) =>
-        await ReadAsync(connectionString, table => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t");
+        await ReadAsync(connectionString, Tables, RowVersions);
+
+    /// <summary>Reads every row of the whole <c>scfd</c> schema with its <c>xmin</c>, one line per row, sorted.</summary>
+    /// <param name="connectionString">The test database.</param>
+    internal static async Task<string[]> SchemaRowVersionsAsync(string connectionString)
+    {
+        var tables = await ScalarAsync<string[]>(connectionString, """
+            SELECT array_agg(c.relname::text) FROM pg_class c
+            WHERE c.relnamespace = 'scfd'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+            """);
+
+        return await ReadAsync(connectionString, tables, RowVersions);
+    }
 
     /// <summary>Reads the rows one registry owns with their <c>xmin</c>, as sorted lines, its switch included.</summary>
     /// <param name="connectionString">The test database.</param>
@@ -60,15 +72,16 @@ internal static class ContentStoreProbe
             ["catalog_sources"] = $"t.key = '{catalogKey}'",
         };
 
-        return await ReadAsync(connectionString,
-            table => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t WHERE {filters[table]}");
+        return await ReadAsync(connectionString, Tables, table => $"{RowVersions(table)} WHERE {filters[table]}");
     }
 
-    private static async Task<string[]> ReadAsync(string connectionString, Func<string, string> queryOf)
+    private static string RowVersions(string table) => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t";
+
+    private static async Task<string[]> ReadAsync(string connectionString, string[] tables, Func<string, string> queryOf)
     {
         List<string> lines = [];
         await using var connection = await OpenAsync(connectionString);
-        foreach (var table in Tables)
+        foreach (var table in tables)
         {
             await using var command = new NpgsqlCommand(queryOf(table), connection);
             await using var reader = await command.ExecuteReaderAsync();

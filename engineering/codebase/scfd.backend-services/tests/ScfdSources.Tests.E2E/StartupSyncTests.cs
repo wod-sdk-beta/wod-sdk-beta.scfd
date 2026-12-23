@@ -94,6 +94,24 @@ public sealed class StartupSyncTests
         (await world.Pipelines(world.Absent.Id)).Should().Be(1, "an off source of an absent registry keeps its pipelines too");
     }
 
+    [Fact]
+    public async Task Startup_ShouldLeaveAStageOff_WhenAnOperatorTurnedItOffAndASeedAsksForIt()
+    {
+        await using var world = await WorldAsync();
+        // As a pipeline update stores a stage it was given no settings for, turned off after it was on.
+        await world.Execute("""
+            INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,time_zone,is_enabled,turned_off_at,created_at)
+            VALUES(gen_random_uuid(),@id,'post_follow_up_capture','interval','2 hours','Asia/Tashkent',false,now(),now())
+            """, ("id", world.LivePipeline));
+        const string row = "SELECT xmin::text || row_to_json(s)::text FROM scfd.schedules s";
+        var off = await world.Scalar<string>(row);
+        await using var host = await StartAsync(world, new FakeContentPackageSync { Accepted = [world.Live.Id] });
+
+        await host.ConfigureAsync();
+
+        (await world.Scalar<string>(row)).Should().Be(off);
+    }
+
     private static async Task<World> WorldAsync()
     {
         var database = await ContentSourcePostgres.NewDatabaseAsync();

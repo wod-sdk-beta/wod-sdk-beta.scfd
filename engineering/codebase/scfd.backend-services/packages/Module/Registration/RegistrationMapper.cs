@@ -114,4 +114,11 @@ internal static class RegistrationMapper
             && JsonSerializer.Deserialize<PipelineStageOptions>(row.StageOptions, JsonOptionsConstants.Default) is { } stage
             ? stage with { CatalogUrl = null } : null,
     };
+
+    /// <summary>Reads a stored schedule back as the declaration that keeps it as it is.</summary>
+    public static ScheduleDeclaration ToDeclaration(this ScheduleModel schedule) => new()
+    {
+        Type = schedule.Type, ModeType = schedule.ModeType, Every = schedule.Every, MaxEvery = schedule.MaxEvery, Cron = schedule.Cron,
+        TimeZone = schedule.TimeZone, Window = schedule.Window, IsEnabled = schedule.IsEnabled, Stage = schedule.Stage,
+    };
 }

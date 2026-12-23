@@ -19,12 +19,17 @@ internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploa
     /// <summary>Gets or sets what runs on every upload.</summary>
     internal Action? Called { get; set; }
 
+    /// <summary>Gets or sets whether an upload gets no answer and ends only with its token.</summary>
+    internal bool IsSilent { get; set; }
+
     /// <inheritdoc />
-    public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref uploads);
         Called?.Invoke();
+        if (IsSilent)
+            await Task.Delay(Timeout.Infinite, cancellationToken);
 
-        return Failure is { } failure ? Task.FromResult(Result<FileModel>.Fail(failure)) : inner.UploadAsync(content, spec, cancellationToken);
+        return Failure is { } failure ? Result<FileModel>.Fail(failure) : await inner.UploadAsync(content, spec, cancellationToken);
     }
 }

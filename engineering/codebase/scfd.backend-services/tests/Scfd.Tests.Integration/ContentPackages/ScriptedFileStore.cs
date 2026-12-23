@@ -21,13 +21,18 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     /// <summary>Gets or sets what runs on every lookup and restore.</summary>
     internal Action? Called { get; set; }
 
+    /// <summary>Gets or sets whether a lookup or a restore gets no answer and ends only with its token.</summary>
+    internal bool IsSilent { get; set; }
+
     /// <inheritdoc />
-    public Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
+    public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref lookups);
         Called?.Invoke();
+        if (IsSilent)
+            await Task.Delay(Timeout.Infinite, cancellationToken);
 
-        return Script?.Invoke(id) is { } scripted ? Task.FromResult(scripted) : inner.GetAsync(id, cancellationToken);
+        return Script?.Invoke(id) ?? await inner.GetAsync(id, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -51,10 +56,12 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
         inner.DeleteAsync(id, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)
+    public async Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)
     {
         Called?.Invoke();
+        if (IsSilent)
+            await Task.Delay(Timeout.Infinite, cancellationToken);
 
-        return RestoreFailure is { } failure ? Task.FromResult(Result<FileModel>.Fail(failure)) : inner.RestoreAsync(id, cancellationToken);
+        return RestoreFailure is { } failure ? Result<FileModel>.Fail(failure) : await inner.RestoreAsync(id, cancellationToken);
     }
 }

@@ -77,15 +77,23 @@ internal sealed class EngineHost : IAsyncDisposable
     private static ServiceProvider BuildServices(string connection, FakeTimeProvider clock, FixtureFetcher fetcher,
         Action<IServiceCollection>? configure)
     {
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock)
-            .AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFetchClientFactory, NoNetworkClients>()
-            .AddSingleton<IChallengeDetector, NoChallenges>();
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connection);
         services.AddFakeFiles();
-        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
-        services.AddScfdEngine().Configure(options => options.LeaseDuration = TimeSpan.FromSeconds(30));
+        AddOfflineEngine(services, fetcher);
         configure?.Invoke(services);
         return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    /// <summary>Adds the engine, readers, posts and delivery over a fetcher that stays in memory.</summary>
+    /// <param name="services">The host's services, with the module, its clock and its Files store.</param>
+    /// <param name="fetcher">The fetcher every page request goes to.</param>
+    internal static void AddOfflineEngine(IServiceCollection services, FixtureFetcher fetcher)
+    {
+        services.AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFetchClientFactory, NoNetworkClients>()
+            .AddSingleton<IChallengeDetector, NoChallenges>();
+        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
+        services.AddScfdEngine().Configure(options => options.LeaseDuration = TimeSpan.FromSeconds(30));
     }
 
     internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(

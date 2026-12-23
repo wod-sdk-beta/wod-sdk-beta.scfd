@@ -162,6 +162,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
 
             return written is Result<PipelineModel>.Failure failure ? Result.Fail(failure.Error) : Result.Ok();
         }
+
+        public Task<Result> ChangeAsync(Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException("No setup changes a schedule's cadence.");
     }
 
     /// <summary>Writes the mode into the fake registry and keeps every other column of the source.</summary>

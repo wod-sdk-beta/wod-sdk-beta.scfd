@@ -90,7 +90,10 @@ public static class ScfdModuleServiceCollectionExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "ScfdModuleOptions.ConnectionString must be set.")
             .Validate(
                 options => string.IsNullOrEmpty(options.OperatorApiKey) || IsScfdSecret(options.OperatorApiKey),
-                $"ScfdModuleOptions.OperatorApiKey must be '{ApiKeyConstants.Marker}' followed by {ApiKeyConstants.RandomLength} letters and digits."));
+                $"ScfdModuleOptions.OperatorApiKey must be '{ApiKeyConstants.Marker}' followed by {ApiKeyConstants.RandomLength} letters and digits.")
+            // The Files client ends a call itself at 100 seconds, so a longer value would promise what it does not keep.
+            .Validate(options => options.SyncFilesTimeout > TimeSpan.Zero && options.SyncFilesTimeout <= TimeSpan.FromSeconds(100),
+                "ScfdModuleOptions.SyncFilesTimeout (Scfd:Assets:Files:SyncTimeout) must be positive and at most 100 seconds."));
         return services.AddOptions<ScfdModuleOptions>();
     }
 

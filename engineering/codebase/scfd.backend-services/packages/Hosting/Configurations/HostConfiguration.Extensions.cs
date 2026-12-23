@@ -35,6 +35,9 @@ public static partial class HostConfiguration
     /// <summary>Holds the configuration section of the Files service.</summary>
     public const string FilesSettingsSection = "Scfd:Assets:Files";
 
+    /// <summary>Holds the configuration key of how long one Files call of the startup sync may take.</summary>
+    public const string FilesSyncTimeoutSetting = FilesSettingsSection + ":SyncTimeout";
+
     /// <summary>Hosts the Form 1 module on PostgreSQL, with its migration set and self-test.</summary>
     private static WebApplicationBuilder AddScfdModule(this WebApplicationBuilder builder)
     {
@@ -71,6 +74,7 @@ public static partial class HostConfiguration
         {
             options.ConnectionString = ResolveConnectionString(configuration);
             options.OperatorApiKey = configuration[OperatorApiKeySetting];
+            options.SyncFilesTimeout = configuration.GetValue(FilesSyncTimeoutSetting, options.SyncFilesTimeout);
         });
 
         // Declaring a publisher uploads its logo, so a Files service binds the client; a host with none is refused at boot.
