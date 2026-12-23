@@ -57,11 +57,11 @@ public sealed class SlowHostTests
     public async Task FetchAsync_ShouldReadOnePagePerCrawlDelay_WhenItIsLongerThanTheDeadline(bool paced)
     {
         var host = new FetchTestHost();
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 120\nAllow: /", redirected: null);
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 120\nAllow: /", null);
 
         for (int page = 0; page < 5; page++)
         {
-            (await host.Fetcher.FetchAsync(Request(paced, robots: true))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
+            (await ReadAsync(host, Request(paced, robots: true), asks: 2)).OutcomeType.Should().Be(FetchOutcomeType.Ok);
 
             var early = await host.Fetcher.FetchAsync(Request(paced, robots: true)).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -71,7 +71,7 @@ public sealed class SlowHostTests
         }
 
         starts.Select(start => start.Path).Should().Equal("/robots.txt", "/event", "/event", "/event", "/event", "/event");
-        starts.Skip(1).Zip(starts.Skip(2), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(120));
+        starts.Zip(starts.Skip(1), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(120));
     }
 
     [Theory]
@@ -80,7 +80,7 @@ public sealed class SlowHostTests
     public async Task FetchAsync_ShouldStillReadPages_WhenTheCrawlDelayIsAsLongAsRobotsIsKept(bool paced)
     {
         var host = new FetchTestHost();
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 86400\nAllow: /", redirected: null);
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 86400\nAllow: /", null);
 
         for (int day = 0; day < 7; day++)
         {
@@ -88,8 +88,8 @@ public sealed class SlowHostTests
             host.Clock.Now += Day;
         }
 
-        starts.Count(start => start.Path == "/event").Should().BeGreaterThanOrEqualTo(4, "robots.txt does not take every start");
-        starts.Skip(1).Zip(starts.Skip(2), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == Day);
+        starts.Count(start => start.Path == "/event").Should().BeGreaterThanOrEqualTo(3, "robots.txt does not take every start");
+        starts.Zip(starts.Skip(1), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == Day);
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public sealed class SlowHostTests
     {
         var host = new FetchTestHost();
         host.Hosts.State.CrawlDelaySeconds = 60;
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 60\nAllow: /", redirected: null);
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 60\nAllow: /", null);
 
         var waiting = await host.Fetcher.FetchAsync(Request(paced, robots: true)).WaitAsync(TimeSpan.FromSeconds(10));
         host.Clock.Now += TimeSpan.FromMinutes(1);
@@ -119,7 +119,7 @@ public sealed class SlowHostTests
         var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
         var due = host.Clock.Now.AddSeconds(29);
         host.Hosts.State.NextAllowedAt = due;
-        var starts = Serve(host, string.Empty, redirected: null);
+        var starts = Serve(host, string.Empty, null);
 
         (await host.Fetcher.FetchAsync(Request(paced, robots: false))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
 
@@ -161,11 +161,95 @@ public sealed class SlowHostTests
 
         var waiting = await host.Fetcher.FetchAsync(Request(paced, robots: true));
         host.Clock.Now += TimeSpan.FromSeconds(40);
-        var read = await host.Fetcher.FetchAsync(Request(paced, robots: true));
+        var read = await ReadAsync(host, Request(paced, robots: true), asks: 2);
 
-        waiting.RetryAfter.Should().Be(TimeSpan.FromSeconds(40), "the rules it read are kept, so the page alone is left to read");
+        waiting.RetryAfter.Should().Be(TimeSpan.FromSeconds(40), "the redirect it read is kept, so its target and the page are left to read");
         read.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         starts.Select(start => start.Path).Should().Equal("/robots.txt", "/moved", "/event");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldKeepTheCrawlDelayBetweenRobotsAndTheFirstPage(bool paced)
+    {
+        var host = new FetchTestHost();
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 120\nAllow: /", null);
+
+        (await ReadAsync(host, Request(paced, robots: true), asks: 3)).OutcomeType.Should().Be(FetchOutcomeType.Ok);
+
+        starts.Select(start => start.Path).Should().Equal("/robots.txt", "/event");
+        (starts[1].At - starts[0].At).Should().Be(TimeSpan.FromSeconds(120), "the delay robots.txt asks for binds the very next request");
+    }
+
+    [Theory]
+    [InlineData(false, 60)]
+    [InlineData(true, 60)]
+    [InlineData(false, 90)]
+    public async Task FetchAsync_ShouldFinishARobotsRedirect_WhenTheGapIsAsLongAsTheDeadline(bool paced, int gapSeconds)
+    {
+        var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
+        host.Hosts.State.MinimumDelayMilliseconds = gapSeconds * 1000;
+        var starts = Serve(host, "User-agent: *\nAllow: /", "/robots.txt");
+
+        (await ReadAsync(host, Request(paced, robots: true), asks: 4)).OutcomeType.Should().Be(FetchOutcomeType.Ok);
+
+        starts.Select(start => start.Path).Should().Equal("/robots.txt", "/moved", "/event");
+        starts.Zip(starts.Skip(1), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(gapSeconds));
+    }
+
+    [Fact]
+    public async Task FetchAsync_ShouldKeepTheRobotsOfEachOrigin_WhenTwoSchemesShareAHost()
+    {
+        var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
+        host.Hosts.State.MinimumDelayMilliseconds = 40_000;
+        var starts = Serve(host, "User-agent: *\nAllow: /", null);
+        var late = TimeSpan.FromSeconds(11);
+        var due = new Dictionary<string, DateTimeOffset?> { ["http"] = host.Clock.Now - late, ["https"] = host.Clock.Now };
+
+        // A busy queue asks for each item again eleven seconds after the time its refusal named.
+        for (int ask = 0; ask < 12 && due.Values.Any(at => at is not null); ask++)
+        {
+            var (scheme, at) = due.Where(item => item.Value is not null).MinBy(item => item.Value);
+            if (at + late > host.Clock.Now)
+                host.Clock.Now = at!.Value + late;
+            var result = await host.Fetcher.FetchAsync(Request(paced: false, robots: true) with { Uri = new Uri($"{scheme}://example.com/event") })
+                .WaitAsync(TimeSpan.FromSeconds(10));
+            due[scheme] = result.OutcomeType == FetchOutcomeType.Ok ? null : host.Clock.Now + result.RetryAfter!.Value;
+        }
+
+        due.Values.Should().OnlyContain(at => at == null, "both pages were read");
+        starts.Count(start => start.Path == "/robots.txt").Should().Be(2, "each origin's rules are read once");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FetchAsync_ShouldNameAWait_WhenItsDeadlineEndsWhileTheHostIsLocked(bool paced)
+    {
+        var host = new FetchTestHost();
+        host.Options.Timeout = TimeSpan.FromMilliseconds(300);
+        await using var held = await host.Hosts.AcquireAsync("example.com", CancellationToken.None);
+
+        var result = await host.Fetcher.FetchAsync(Request(paced, robots: false)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        result.RetryAfter.Should().NotBeNull("the page was not asked for, so the caller is told when to ask");
+        host.Transport.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>Asks for a page until it is read, moving the clock on by each wait a refusal names.</summary>
+    private static async Task<FetchResponse> ReadAsync(FetchTestHost host, FetchRequest request, int asks)
+    {
+        var result = await host.Fetcher.FetchAsync(request).WaitAsync(TimeSpan.FromSeconds(10));
+
+        for (int ask = 1; ask < asks && result is { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: { } wait }; ask++)
+        {
+            host.Clock.Now += wait;
+            result = await host.Fetcher.FetchAsync(request).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        return result;
     }
 
     /// <summary>Answers robots with the given body, one path with a redirect, the rest with a page.</summary>

@@ -17,7 +17,8 @@ internal sealed class SourceCollectionPipelines(
     IServiceScopeFactory scopes,
     IOptionsMonitor<SourceCollectionPipelineOptions> options,
     ISourceCollectionCheckpointRepository checkpoints,
-    IEnumerable<SourceCollectionPipelineRegistration> registrations) : ISourceCollectionPipelines
+    IEnumerable<SourceCollectionPipelineRegistration> registrations,
+    TimeProvider clock) : ISourceCollectionPipelines
 {
     private readonly Dictionary<string, SourceCollectionPipelineRegistration> pipelines =
         registrations.ToDictionary(registration => registration.Name, StringComparer.Ordinal);
@@ -73,7 +74,7 @@ internal sealed class SourceCollectionPipelines(
 
         while (pages < settings.MaxPages)
         {
-            var read = await broker.GetAllAsync(request, cancellationToken);
+            var read = await ReadAsync(() => broker.GetAllAsync(request, cancellationToken), cancellationToken);
             if (read is Result<SourceCollectionPage>.Failure failure)
                 return Result<SourceCollectionPipelineRun>.Fail(failure.Error);
 
@@ -93,8 +94,8 @@ internal sealed class SourceCollectionPipelines(
                 SourceCollectionItem? detail = null;
                 if (settings.Details)
                 {
-                    if (!Uri.TryCreate(summary.Url, UriKind.Absolute, out var url)
-                        || await broker.GetByIdAsync(new SourceGetByIdRequest { Url = url }, cancellationToken) is not Result<SourceCollectionItem>.Success found)
+                    if (!Uri.TryCreate(summary.Url, UriKind.Absolute, out var url) || await ReadAsync(() => broker.GetByIdAsync(
+                            new SourceGetByIdRequest { Url = url }, cancellationToken), cancellationToken) is not Result<SourceCollectionItem>.Success found)
                     {
                         failed++;
                         continue;
@@ -118,6 +119,21 @@ internal sealed class SourceCollectionPipelines(
         }
 
         return Result<SourceCollectionPipelineRun>.Ok(new SourceCollectionPipelineRun(name, pages, items, handled, skipped, failed, isComplete, resourceUsage));
+    }
+
+    /// <summary>Reads a page, asking again after each wait the fetch names for a page it did not ask for.</summary>
+    private async Task<Result<T>> ReadAsync<T>(Func<Task<Result<T>>> read, CancellationToken cancellationToken) where T : notnull
+    {
+        while (true)
+        {
+            var result = await read();
+
+            if (result is not Result<T>.Failure failure
+                || SourceCollectionErrors.Failure(failure.Error) is not { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: { } wait })
+                return result;
+
+            await Task.Delay(wait, clock, cancellationToken);
+        }
     }
 
     /// <summary>Hashes what the catalog shows of an ad, so a changed price or title reads the ad again.</summary>

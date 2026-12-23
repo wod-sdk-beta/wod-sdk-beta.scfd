@@ -7,6 +7,8 @@ public sealed class ScfdEngineOptions
     public bool Enabled { get; set; } = true;
     /// <summary>Gets or sets the claim lifetime; expired work is reclaimed after a worker dies.</summary>
     public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(3);
+    /// <summary>Gets how long one step may run before it is cancelled: the lease less five seconds to record its end.</summary>
+    public TimeSpan StepTimeout => LeaseDuration - TimeSpan.FromSeconds(5);
     /// <summary>Gets or sets the delay between idle queue scans.</summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
     /// <summary>Gets or sets the default item limit for a run.</summary>

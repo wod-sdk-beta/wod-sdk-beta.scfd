@@ -39,7 +39,8 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
 |---|---|---|
 | `Gone` | `NotFound` | `gone` |
 | `RobotsDisallowed`, `Restricted`, `NotApproved` | `Forbidden` | the outcome |
-| `Challenge`, `WaitingRoom`, `Blocked`, `RateLimited`, `LoginRequired` | `ExternalUnavailable`; only these keep the host's wait | the outcome |
+| `Challenge`, `WaitingRoom`, `Blocked`, `RateLimited`, `LoginRequired` | `ExternalUnavailable`; these keep the host's wait | the outcome |
+| `FetchTimeout` | `ExternalUnavailable`; a wait says the page was not asked for and when it may be | `fetch_timeout` |
 | `RenderRequired`, `CapabilityUnavailable` | `ExternalUnavailable` | `render_required` |
 | every other outcome | `ExternalUnavailable` | the outcome |
 | a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry's enums, a value its enum does not define, a category with no live route, a deal the category does not have | `Validation`, no `SourceFailure` | `invalid_request` |

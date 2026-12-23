@@ -142,7 +142,7 @@ calls the adapter's brokers.
 
 - a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
-- a `FetchTimeout` with a `RetryAfter` says the page was never asked for (`sources/Collection/README.md` § Slow hosts): the item goes back to
+- a `FetchTimeout` with a `RetryAfter` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
   retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again

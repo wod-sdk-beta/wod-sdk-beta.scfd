@@ -2706,6 +2706,37 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RobotsPerOrigin_ShouldReplaceTheHostsOneAnswer_KeepingItsRow_AndRollBackToEmptyColumns()
+    {
+        const string pace = "SELECT min_delay_ms FROM scfd.host_state WHERE host_key = 'slow.example'";
+        const string former = "table_name = 'scfd.host_state' AND column_name IN ('robots_origin', 'robots_status', 'robots_body', 'robots_cached_at')";
+        const string current = "table_name = 'scfd.host_state' AND column_name = 'robots'";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 101, CancellationToken.None)).Should().Equal(Migrations.Skip(101).Reverse());
+        (await ColumnCountAsync(former)).Should().Be(4);
+        await ExecuteAsync("""
+            INSERT INTO scfd.host_state(host_key, min_delay_ms, robots_origin, robots_body, robots_status)
+            VALUES ('slow.example', 15000, 'https://slow.example', 'User-agent: *', 200)
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(101));
+
+        (await ColumnCountAsync(former)).Should().Be(0);
+        (await ScalarAsync<int>(pace)).Should().Be(15000);
+        (await ScalarAsync<string>("SELECT robots::text FROM scfd.host_state WHERE host_key = 'slow.example'"))
+            .Should().Be("{}", "the answer of each origin is read again");
+        await ExecuteAsync(MigrationSql("102-robots-per-origin", "Apply"));
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 101, CancellationToken.None));
+
+        (await ColumnCountAsync(current)).Should().Be(0);
+        (await ColumnCountAsync(former)).Should().Be(4);
+        (await ScalarAsync<int>(pace)).Should().Be(15000);
+        await ExecuteAsync(MigrationSql("102-robots-per-origin", "Rollback"));
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task LinkLastRead_ShouldStartAtTheNewestChangedCapture_AndRollbackShouldKeepTheSchedule()
     {
         const string Reads = "SELECT string_agg(l.external_key || ':' || coalesce((GREATEST(s.last_read_at, l.latest_captured_at) AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY l.external_key) "

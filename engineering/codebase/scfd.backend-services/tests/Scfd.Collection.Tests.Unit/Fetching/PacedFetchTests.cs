@@ -459,10 +459,7 @@ public sealed class PacedFetchTests
     /// <summary>Caches a robots reply for the request's origin, so the fetch reads no <c>robots.txt</c>.</summary>
     private static void CacheRobots(FetchTestHost host, string body)
     {
-        host.Hosts.State.RobotsBody = body;
-        host.Hosts.State.RobotsOrigin = "https://example.com";
-        host.Hosts.State.RobotsStatus = 200;
-        host.Hosts.State.RobotsCachedAt = host.Clock.Now;
+        host.Hosts.State.Robots["https://example.com"] = new RobotsAnswer(200, body, host.Clock.Now, null, 0);
     }
 
     private static FetchRequest Request(TimeSpan? gap = null, RequestPace? pace = null) => new()

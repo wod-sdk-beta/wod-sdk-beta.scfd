@@ -26,12 +26,16 @@ public sealed class SourceCollectionPipelinesTests
         .Page(TestRegistry.Ad("2"), "ad 2")
         .Page(TestRegistry.Ad("3"), "ad 3");
     private readonly RecordingHandler.Log log = new();
+    private IPageFetcher? fetcher;
+    private TimeProvider? clock;
 
     private ServiceProvider Provider(Action<SourceCollectionPipelineOptions>? configure = null, IDictionary<string, string?>? settings = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IPageFetcher>(pages);
+        services.AddSingleton(fetcher ?? pages);
         services.AddSingleton(log);
+        if (clock is not null)
+            services.AddSingleton(clock);
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings ?? new Dictionary<string, string?>()).Build());
         services.AddSourceCollection()
             .AddSourceCollectionBroker<TestStaticBroker>(TestRegistry.Key)
@@ -104,6 +108,21 @@ public sealed class SourceCollectionPipelinesTests
         first.Failed.Should().Be(1);
         first.Handled.Should().Be(2);
         second.Handled.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Run_ShouldWaitAndAskAgain_WhenAPageWasNotAskedFor()
+    {
+        var waits = new Fetching.FetchTestHost.TestClock { IsSkippingWaits = true };
+        var started = waits.Now;
+        clock = waits;
+        fetcher = new PacedPages(pages, TimeSpan.FromSeconds(45));
+        await using var provider = Provider();
+
+        var run = Value(await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name));
+
+        run.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Failed = 0, IsComplete = true });
+        (waits.Now - started).Should().Be(TimeSpan.FromSeconds(5 * 45), "each of the two catalog pages and three ads waited for its start once");
     }
 
     [Fact]
@@ -205,6 +224,16 @@ public sealed class SourceCollectionPipelinesTests
     {
         result.Should().BeOfType<Result<T>.Failure>();
         return ((Result<T>.Failure)result).Error;
+    }
+
+    /// <summary>Answers the first ask for each page as a start too far off, then reads the page.</summary>
+    private sealed class PacedPages(IPageFetcher pages, TimeSpan wait) : IPageFetcher
+    {
+        private readonly HashSet<Uri> asked = [];
+
+        public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => asked.Add(request.Uri)
+            ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, Message = "Too far off." })
+            : pages.FetchAsync(request, cancellationToken);
     }
 
     /// <summary>Times out on its first run, as a handler's own <c>HttpClient</c> does.</summary>

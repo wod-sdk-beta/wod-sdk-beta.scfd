@@ -23,7 +23,7 @@ public static class SourceCollectionErrors
 
     /// <summary>Creates the error a refused or failed read maps to.</summary>
     /// <param name="outcome">The read's outcome; never <see cref="FetchOutcomeType.Ok"/>.</param>
-    /// <param name="retryAfter">The host's wait, when it named one.</param>
+    /// <param name="retryAfter">The wait before asking again, when the read named one.</param>
     /// <param name="message">The read's message; a default names the outcome.</param>
     /// <param name="challenge">The challenge kind, when the host answered one.</param>
     /// <param name="evidence">What the read saw; empty by default.</param>
@@ -44,7 +44,7 @@ public static class SourceCollectionErrors
         var code = outcome is FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable ? RenderRequiredCode : SnakeCase(outcome.ToString());
         var failure = new SourceFailure
         {
-            OutcomeType = outcome, ChallengeType = challenge, RetryAfter = IsRefusal(outcome) ? retryAfter : null,
+            OutcomeType = outcome, ChallengeType = challenge, RetryAfter = HasWait(outcome) ? retryAfter : null,
             Evidence = evidence ?? new(),
         };
         var metadata = new Dictionary<string, object?> { [CodeKey] = code, [FailureKey] = failure };
@@ -73,13 +73,14 @@ public static class SourceCollectionErrors
     /// <returns>The outcome; <see langword="null"/> for a validation error or an error it did not create.</returns>
     public static FetchOutcomeType? Outcome(AppError error) => Failure(error)?.OutcomeType;
 
-    /// <summary>Reads the host's wait back.</summary>
+    /// <summary>Reads the wait before asking again back.</summary>
     /// <param name="error">An error this class created.</param>
-    /// <returns>The wait; <see langword="null"/> when the host named none.</returns>
+    /// <returns>The wait; <see langword="null"/> when the read named none.</returns>
     public static TimeSpan? RetryAfter(AppError error) => Failure(error)?.RetryAfter;
 
-    private static bool IsRefusal(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
-        or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired;
+    /// <summary>Tells whether an outcome keeps its wait: a refusal, or a fetch timeout whose page was not asked for.</summary>
+    private static bool HasWait(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
+        or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired or FetchOutcomeType.FetchTimeout;
 
     private static object? Read(AppError error, string key)
     {

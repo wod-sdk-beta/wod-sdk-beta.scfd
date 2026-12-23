@@ -29,6 +29,8 @@ internal sealed class ContentSourceAssetWorker(
     ILogger<ContentSourceAssetWorker> logger,
     IOptions<ScfdEngineOptions>? engine = null) : BackgroundService
 {
+    // The icons still to ask for of a favicon whose host named a wait, by asset: its next claim goes on from them.
+    private readonly Dictionary<Guid, Uri[]> iconsLeft = [];
     private DateTimeOffset scanAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -95,7 +97,7 @@ internal sealed class ContentSourceAssetWorker(
         // An image served from a declared domain paces that host by the adapter's gap; the source's own host keeps its pacing.
         TimeSpan? imageDelay = rule is not null && !string.Equals(origin.IdnHost, asset.Host, StringComparison.OrdinalIgnoreCase) ? rule.MinDelay : null;
         var result = asset.IsFavicon
-            ? await FaviconAsync(asset.ContentSourceId, origin, policy, deadline.Token)
+            ? await FaviconAsync(asset, origin, policy, deadline.Token)
             : await ReadAsync(asset.ContentSourceId, origin, policy, deadline.Token,
                 asset.IsInstagram ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
         // The source left the eligible set: nothing is recorded, and the claim's lease makes the job due again.
@@ -140,33 +142,42 @@ internal sealed class ContentSourceAssetWorker(
         }
     }
 
-    private async Task<FetchResponse?> FaviconAsync(Guid contentSourceId, Uri home, ContentSourceAssetDestination policy, CancellationToken ct)
+    private async Task<FetchResponse?> FaviconAsync(ContentSourceAsset asset, Uri home, ContentSourceAssetDestination policy, CancellationToken ct)
     {
-        var page = await ReadAsync(contentSourceId, home, policy, ct);
-
-        if (page?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
-            return page;
-
-        var candidates = new List<Uri>();
-        if (page.Document is { } document && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true)
+        if (!iconsLeft.Remove(asset.Id, out Uri[]? icons))
         {
-            using var bytes = new MemoryStream(document.Body.ToArray(), writable: false);
-            var html = await new HtmlParser().ParseDocumentAsync(bytes, ct);
-            foreach (var link in html.QuerySelectorAll("link[rel~='icon'],link[rel='apple-touch-icon']"))
+            var page = await ReadAsync(asset.ContentSourceId, home, policy, ct);
+
+            if (page?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
+                return page;
+
+            var candidates = new List<Uri>();
+            if (page.Document is { } document && document.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true)
             {
-                if (string.IsNullOrWhiteSpace(link.GetAttribute("href")) || link.GetAttribute("type") == "image/svg+xml"
-                    || !Uri.TryCreate(document.FinalUrl, link.GetAttribute("href"), out Uri? icon) || !policy.IsAllowed(icon)
-                    || icon.AbsolutePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-                    continue;
+                using var bytes = new MemoryStream(document.Body.ToArray(), writable: false);
+                var html = await new HtmlParser().ParseDocumentAsync(bytes, ct);
+                foreach (var link in html.QuerySelectorAll("link[rel~='icon'],link[rel='apple-touch-icon']"))
+                {
+                    if (string.IsNullOrWhiteSpace(link.GetAttribute("href")) || link.GetAttribute("type") == "image/svg+xml"
+                        || !Uri.TryCreate(document.FinalUrl, link.GetAttribute("href"), out Uri? icon) || !policy.IsAllowed(icon)
+                        || icon.AbsolutePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                        continue;
 
-                candidates.Add(icon);
+                    candidates.Add(icon);
+                }
             }
+            candidates.Insert(Math.Min(2, candidates.Count), new Uri(home, "/favicon.ico"));
+            icons = [.. candidates.Distinct().Take(3)];
         }
-        candidates.Insert(Math.Min(2, candidates.Count), new Uri(home, "/favicon.ico"));
-        foreach (Uri candidate in candidates.Distinct().Take(3))
-        {
-            var result = await ReadAsync(contentSourceId, candidate, policy, ct);
 
+        for (int index = 0; index < icons.Length; index++)
+        {
+            var result = await ReadAsync(asset.ContentSourceId, icons[index], policy, ct);
+
+            // An icon its host was not asked for yet is asked first by the next claim, which then leaves the home page alone:
+            // starting over there would take the host's turn again, and on a slow host no icon would ever be reached.
+            if (result is { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: not null })
+                iconsLeft[asset.Id] = icons[index..];
             if ((result?.OutcomeType == FetchOutcomeType.Ok && ContentSourceImageFormat.From(result.Document?.ContentType) is not null)
                 || result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
                 return result;

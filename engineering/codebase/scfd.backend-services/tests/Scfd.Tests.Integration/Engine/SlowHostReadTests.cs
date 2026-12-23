@@ -24,7 +24,7 @@ public sealed class SlowHostReadTests
     public async Task Item_ShouldStayQueued_WhileItsHostsNextStartIsOverHalfTheFetchTimeoutAway(int? parallel)
     {
         await using var host = await EngineHost.StartAsync();
-        var pipeline = (await host.RegisterAsync(schedules: [FollowUp(parallel)])).PipelineId;
+        var pipeline = (await host.RegisterAsync(schedules: [FollowUp(parallel, gapMs: null)])).PipelineId;
         Publish(host, 1);
         await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
         await StartAsync(host, pipeline, WorkType.PostFollowUpCapture);
@@ -45,7 +45,7 @@ public sealed class SlowHostReadTests
         var pipeline = (await host.RegisterAsync()).PipelineId;
         Publish(host, 1);
         await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
-        RefuseStart(host, First, TimeSpan.FromSeconds(45));
+        RefuseStart(host, First, TimeSpan.FromSeconds(45), before: null);
         var run = await StartAsync(host, pipeline, WorkType.PostFollowUpCapture);
         int refusals = Math.Max(ScfdEngine.MaxAttemptsPerItem, PostgresDiscoveryRepository.DetailAttemptLimit) + 1;
 
@@ -103,7 +103,7 @@ public sealed class SlowHostReadTests
         var pipeline = (await host.RegisterAsync(schedules: [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }])).PipelineId;
         Publish(host, 1);
         await RunAsync(host, pipeline, WorkType.Capture);
-        RefuseStart(host, First, TimeSpan.FromSeconds(45));
+        RefuseStart(host, First, TimeSpan.FromSeconds(45), before: null);
         host.Clock.Advance(TimeSpan.FromDays(1));
         var run = await StartAsync(host, pipeline, WorkType.Check);
 
@@ -153,7 +153,7 @@ public sealed class SlowHostReadTests
 
         string[] pages = ["/robots.txt", "/sitemap.xml", "/events/1", "/events/2", "/events/3"];
         starts.Select(start => start.Path).Should().BeEquivalentTo(pages, "each page is asked for once");
-        starts.Skip(1).Zip(starts.Skip(2), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(seconds));
+        starts.Zip(starts.Skip(1), (first, second) => second.At - first.At).Should().OnlyContain(gap => gap == TimeSpan.FromSeconds(seconds));
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries WHERE detail_state='captured' AND detail_attempts=0")).Should().Be(3);
     }
 
@@ -167,7 +167,7 @@ public sealed class SlowHostReadTests
         services.Configure<ScfdEngineOptions>(options => options.LeaseDuration = TimeSpan.FromMinutes(3));
     }
 
-    private static void RefuseStart(EngineHost host, string url, TimeSpan wait, Action? before = null) => host.Fetcher.Set(url, (_, _) =>
+    private static void RefuseStart(EngineHost host, string url, TimeSpan wait, Action? before) => host.Fetcher.Set(url, (_, _) =>
     {
         before?.Invoke();
 
@@ -181,7 +181,7 @@ public sealed class SlowHostReadTests
             host.Fetcher.Set($"https://{Host}/events/{index}", Event(index));
     }
 
-    private static ScheduleDeclaration FollowUp(int? parallel, int? gapMs = null) => new()
+    private static ScheduleDeclaration FollowUp(int? parallel, int? gapMs) => new()
     {
         Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, Parallel = parallel, GapMs = gapMs },
     };
@@ -227,7 +227,8 @@ public sealed class SlowHostReadTests
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            if (dueTime <= TimeSpan.Zero)
+            // Task.Delay hands its own task as the state; a deadline's timer is no wait and keeps real time.
+            if (dueTime <= TimeSpan.Zero || state is not Task)
                 return base.CreateTimer(callback, state, dueTime, period);
 
             Advance(dueTime);

@@ -35,8 +35,9 @@ public sealed class SourceCollectionErrorsTests
     [Theory]
     [InlineData(FetchOutcomeType.RateLimited, true)]
     [InlineData(FetchOutcomeType.Challenge, true)]
+    [InlineData(FetchOutcomeType.FetchTimeout, true)]
     [InlineData(FetchOutcomeType.HttpError, false)]
-    public void FromOutcome_ShouldCarryTheWaitOfARefusalOnly(FetchOutcomeType outcome, bool carried)
+    public void FromOutcome_ShouldCarryTheWaitOfARefusalAndOfAPageNotAskedFor(FetchOutcomeType outcome, bool carried)
     {
         var wait = SourceCollectionErrors.RetryAfter(SourceCollectionErrors.FromOutcome(outcome, TimeSpan.FromMinutes(3)));
 

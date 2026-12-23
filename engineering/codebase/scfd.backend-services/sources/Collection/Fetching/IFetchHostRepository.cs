@@ -36,7 +36,7 @@ public interface IFetchHostLease : IAsyncDisposable
     Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken);
 }
 
-/// <summary>Holds a host's pacing and pause state and its cached robots data.</summary>
+/// <summary>Holds a host's pacing and pause state and the robots answers of its origins.</summary>
 public sealed class FetchHostState
 {
     /// <summary>Gets or sets the earliest start of the next request to the host.</summary>
@@ -63,17 +63,20 @@ public sealed class FetchHostState
     /// <summary>Gets or sets the gap a refusal raised above the minimum, in milliseconds.</summary>
     public int AdaptiveDelayMilliseconds { get; set; } = 2000;
 
-    /// <summary>Gets or sets the cached <c>robots.txt</c> body, kept without its NUL characters.</summary>
-    public string? RobotsBody { get; set => field = value?.Replace("\0", string.Empty); }
+    /// <summary>Gets what the <c>robots.txt</c> of each of the host's origins answered, by origin.</summary>
+    public IDictionary<string, RobotsAnswer> Robots { get; init; } = new Dictionary<string, RobotsAnswer>(StringComparer.Ordinal);
+}
 
-    /// <summary>Gets or sets the origin the cached robots were read from.</summary>
-    public string? RobotsOrigin { get; set; }
-
-    /// <summary>Gets or sets the HTTP status the robots request answered.</summary>
-    public int? RobotsStatus { get; set; }
-
-    /// <summary>Gets or sets when the robots were read.</summary>
-    public DateTimeOffset? RobotsCachedAt { get; set; }
+/// <summary>Represents what an origin's <c>robots.txt</c> answered, or the redirect its read stopped at.</summary>
+/// <param name="Status">The HTTP status of the answer.</param>
+/// <param name="Body">The rules, kept without their NUL characters; none while a redirect is followed.</param>
+/// <param name="CachedAt">When the answer was read.</param>
+/// <param name="RedirectsTo">The URL the next read asks, while a redirect is followed.</param>
+/// <param name="Redirects">The redirects followed so far.</param>
+public sealed record RobotsAnswer(int Status, string? Body, DateTimeOffset CachedAt, Uri? RedirectsTo, int Redirects)
+{
+    /// <summary>Gets the rules, kept without their NUL characters; none while a redirect is followed.</summary>
+    public string? Body { get; init; } = Body?.Replace("\0", string.Empty);
 }
 
 /// <summary>Represents a public response's validators and cached body.</summary>

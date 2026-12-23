@@ -412,8 +412,9 @@ rows intact and avoid a general checksum repair.
 - `096-capture-partition-upkeep` replaces `scfd.ensure_capture_partitions` so that any host may call it at any time. One
   caller works and the others return at once. A month that `scfd.captures_default` already holds captures of gets no
   partition, since PostgreSQL refuses it and no row is moved; a warning names the month and the months after it still
-  get theirs. A build waits at most 5 seconds for `scfd.captures`, then leaves the month to the next call. Rollback
-  restores 032's function; the partitions stay.
+  get theirs. A build waits at most 5 seconds for `scfd.captures`; then the call stops, and that month and the ones
+  after it wait for the next call. A call that fails at boot is logged and left to the daily upkeep, unless this month
+  has no partition: then the boot fails. Rollback restores 032's function; the partitions stay.
 - `097-pipeline-plan-targets` adds `scfd.pipelines.target_key` and `plan`: a pipeline a source's plan declares holds its
   target's key and the target as last applied, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
   (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
@@ -435,6 +436,10 @@ rows intact and avoid a general checksum repair.
     100,000 due rows of two kinds queued at one instant: a claim of 10 took 55 ms before and 0.5 ms with the index and a query
     per kind; either alone changes nothing. A claim scans the table while the index builds.
   - Rollback drops the columns and restores 012's key.
+- `102-robots-per-origin` adds `scfd.host_state.robots`: what the `robots.txt` of each of a host's origins (scheme, host,
+  port) answered, by origin, or the redirect its read stopped at (`sources/Collection/README.md` § Fetching). It drops the
+  four `robots_*` columns, which held one answer for the whole host, and copies nothing: each origin's file is read again
+  before its next page. Rollback brings the four back empty.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

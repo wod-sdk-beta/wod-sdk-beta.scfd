@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
@@ -43,9 +44,29 @@ public static class ScfdStoreStartupExtensions
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))
             probe = await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken);
         ThrowIfRefused(probe);
-        await services.GetRequiredService<CapturePartitions>().EnsureAsync(cancellationToken);
+        await EnsureCapturePartitionsAsync(services, cancellationToken);
 
         return applied;
+    }
+
+    /// <summary>Readies the capture partitions; a failure is left to the daily upkeep unless this month has none.</summary>
+    private static async Task EnsureCapturePartitionsAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await services.GetRequiredService<CapturePartitions>().EnsureAsync(cancellationToken);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Without this month's partition its captures go to the default one, and the month never gets its own.
+            await using var month = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).CreateCommand(
+                """SELECT to_regclass('scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY"m"MM')) IS NOT NULL""");
+            if (await month.ExecuteScalarAsync(cancellationToken) is not true)
+                throw;
+
+            services.GetRequiredService<ILogger<CapturePartitions>>()
+                .LogError(error, "Creating the capture partitions failed at boot; the daily upkeep tries again");
+        }
     }
 
     /// <summary>Checks the store without changing it.</summary>

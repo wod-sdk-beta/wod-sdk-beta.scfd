@@ -13,6 +13,8 @@ internal sealed class FetchResourceUsageCounters
     internal long? SentAt { get; set; }
     /// <summary>Gets or sets whether another fetch would have to send a request again that this one sent.</summary>
     internal bool IsCommitted { get; set; }
+    /// <summary>Gets or sets the host's next start as the fetch last saw it under the lock.</summary>
+    internal DateTimeOffset? NextStartAt { get; set; }
     internal FetchResourceUsage Snapshot() => new() { Requests = Requests, Bytes = Bytes };
 
     internal static FetchResourceUsage Read(HttpRequestMessage request) => request.Options.TryGetValue(Key, out var resourceUsage) ? resourceUsage.Snapshot() : new();

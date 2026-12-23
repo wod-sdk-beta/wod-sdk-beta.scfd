@@ -31,7 +31,7 @@ internal sealed class WorkExecutor(
     internal async Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        lifetime.CancelAfter(options.Value.LeaseDuration - TimeSpan.FromSeconds(5));
+        lifetime.CancelAfter(options.Value.StepTimeout);
         var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
 
         if (claim.Frozen.Type == WorkType.PostContentProcessing)

@@ -71,7 +71,8 @@ internal sealed class FetchTestHost
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            if (!IsSkippingWaits || dueTime <= TimeSpan.Zero)
+            // Task.Delay hands its own task as the state; a deadline's timer is no wait and keeps real time.
+            if (!IsSkippingWaits || dueTime <= TimeSpan.Zero || state is not Task)
                 return base.CreateTimer(callback, state, dueTime, period);
 
             Now += dueTime;

@@ -26,10 +26,8 @@ public sealed class PostgresFetchHostRepositoryTests
             first.State.NextAllowedAt = due;
             first.State.PausedUntil = due;
             first.State.PauseReason = "Challenge";
-            first.State.RobotsBody = "User-agent: *\nDisallow: /private";
-            first.State.RobotsOrigin = "https://example.com";
-            first.State.RobotsStatus = 200;
-            first.State.RobotsCachedAt = host.Clock.GetUtcNow();
+            first.State.Robots["https://example.com"] = new(200, "User-agent: *\nDisallow: /private", host.Clock.GetUtcNow(), null, 0);
+            first.State.Robots["http://example.com"] = new(301, null, host.Clock.GetUtcNow(), new Uri("http://example.com/robots"), 1);
             await first.SaveAsync(CancellationToken.None);
             await first.SaveValidatorsAsync("https://example.com/event", new("\"v1\"", host.Clock.GetUtcNow(), Encoding.UTF8.GetBytes("event"), "text/html; charset=utf-8"), CancellationToken.None);
         }
@@ -38,7 +36,8 @@ public sealed class PostgresFetchHostRepositoryTests
 
         second.State.NextAllowedAt.Should().Be(due);
         second.State.PausedUntil.Should().Be(due);
-        second.State.RobotsOrigin.Should().Be("https://example.com");
+        second.State.Robots["https://example.com"].Should().Be(new RobotsAnswer(200, "User-agent: *\nDisallow: /private", host.Clock.GetUtcNow(), null, 0));
+        second.State.Robots["http://example.com"].RedirectsTo.Should().Be(new Uri("http://example.com/robots"), "each origin keeps its own answer");
 
         var validators = await second.GetValidatorsAsync("https://example.com/event", CancellationToken.None);
 
@@ -103,13 +102,13 @@ public sealed class PostgresFetchHostRepositoryTests
         var repository = new PostgresFetchHostRepository(source, host.Clock);
         await using (var first = await repository.AcquireAsync("example.com", CancellationToken.None))
         {
-            first.State.RobotsBody = "User-agent: *\nDisallow: /private\0";
+            first.State.Robots["https://example.com"] = new(200, "User-agent: *\nDisallow: /private\0", host.Clock.GetUtcNow(), null, 0);
             await first.SaveAsync(CancellationToken.None);
         }
 
         await using var second = await repository.AcquireAsync("example.com", CancellationToken.None);
 
-        second.State.RobotsBody.Should().Be("User-agent: *\nDisallow: /private");
+        second.State.Robots["https://example.com"].Body.Should().Be("User-agent: *\nDisallow: /private");
     }
 
     [Fact]

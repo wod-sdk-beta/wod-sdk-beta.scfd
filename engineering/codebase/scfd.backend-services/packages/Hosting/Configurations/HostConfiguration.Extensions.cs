@@ -56,7 +56,10 @@ public static partial class HostConfiguration
             .Validate(value => value.LeaseDuration > TimeSpan.Zero && value.PollInterval > TimeSpan.Zero
                 && value.MaxItems > 0 && value.MaxRequests > 0 && value.MaxBytes > 0 && value.MaxDuration > TimeSpan.Zero
                 && value.RefusalBackoff > TimeSpan.Zero && value.AutoOffAfter is >= 0 and <= PipelineAutoOff.MaxAfter,
-                "Scfd:Worker limits and intervals must be positive, and AutoOffAfter must be between 0 and 1000."));
+                "Scfd:Worker limits and intervals must be positive, and AutoOffAfter must be between 0 and 1000.")
+            // A fetch that may wait longer than its step runs would be cancelled before its own deadline could name a wait.
+            .Validate<IOptions<SourceFetchOptions>>((value, fetch) => fetch.Value.Timeout <= value.StepTimeout,
+                "Scfd:Fetch:Timeout must not be longer than a step may run: Scfd:Worker:LeaseDuration less five seconds."));
         builder.Services.AddScfdWorker();
         return builder;
     }

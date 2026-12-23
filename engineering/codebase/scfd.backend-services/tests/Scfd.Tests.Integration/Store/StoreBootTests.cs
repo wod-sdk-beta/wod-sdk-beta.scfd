@@ -154,10 +154,57 @@ public sealed class StoreBootTests
         await using var first = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection, transaction);
         (await first.ExecuteScalarAsync()).Should().Be(1);
 
-        (await host.ScalarAsync<int>("SET lock_timeout = '2s'; SELECT scfd.ensure_capture_partitions(3)")).Should().Be(0);
+        var (created, warnings) = await EnsureAsync(host);
 
+        created.Should().Be(0);
+        warnings.Should().BeEmpty("the second caller leaves the work alone; it does not wait for captures and give up");
         await transaction.CommitAsync();
         (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
+    public async Task EnsureCapturePartitions_ShouldStopAtTheFirstMonth_WhenCapturesStaysInUse()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[^2]}, {partitions[^1]}");
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand("LOCK TABLE scfd.captures IN ACCESS EXCLUSIVE MODE", connection, transaction))
+            await hold.ExecuteNonQueryAsync();
+
+        var (created, warnings) = await EnsureAsync(host);
+
+        created.Should().Be(0);
+        warnings.Should().ContainSingle("a try for each month left would hold the writers back once more")
+            .Which.Should().Contain($"the partitions from {partitions[^2][^7..].Replace('m', '-')} on wait for the next call");
+        await transaction.RollbackAsync();
+        (await EnsureAsync(host)).Created.Should().Be(2);
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
+    public async Task Startup_ShouldLeaveAFailedUpkeepToTheDailyOne_UnlessThisMonthHasNoPartition()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        using var recorder = new SyncEventRecorder();
+        host.Services.GetRequiredService<ILoggerFactory>().AddProvider(recorder);
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, """
+            CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer) RETURNS integer
+            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the upkeep is broken'; END $$
+            """);
+
+        await host.Services.MigrateScfdOnStartupAsync("test");
+
+        recorder.Events.Where(item => item.Level >= LogLevel.Warning).Should().ContainSingle()
+            .Which.Message.Should().Contain("the daily upkeep tries again");
+        await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+
+        (await boot.Should().ThrowAsync<PostgresException>("this month's captures would go to the default partition"))
+            .WithMessage("*the upkeep is broken*");
     }
 
     [Fact]
@@ -184,6 +231,18 @@ public sealed class StoreBootTests
             """);
 
         partition.Should().MatchRegex("^scfd\\.captures_y\\d{4}m\\d{2}$");
+    }
+
+    /// <summary>Calls the upkeep on a connection of its own and returns its count with the warnings it raised.</summary>
+    private static async Task<(int Created, List<string> Warnings)> EnsureAsync(ModuleHost host)
+    {
+        var warnings = new List<string>();
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        connection.Notice += (_, raised) => warnings.Add(raised.Notice.MessageText);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection);
+
+        return ((int)(await command.ExecuteScalarAsync())!, warnings);
     }
 
     private static async Task ExecuteAsync(ModuleHost host, string sql)

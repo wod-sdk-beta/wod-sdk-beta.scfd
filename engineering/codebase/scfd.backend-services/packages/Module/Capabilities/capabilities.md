@@ -18,16 +18,11 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
   failures, last challenge and concurrency), `scfd.fetch_validators` (bounded public response validators and body).
   The engine owns lane pause state and request/byte attribution; fetching holds a PostgreSQL session advisory lock
   per IDNA host until each fetch finishes and updates the durable global gate.
-- A request with no `FetchRequest.Pace` holds its host's lock from the pause check through the body it reads (robots and
-  redirects included), so no two requests to a host overlap. A request with one (a pipeline's own `gapMs`, or `parallel`
-  fetches, which the engine freezes into the step's requirements) takes the paced path: under the host lock it checks any
-  pause, reads robots when they are due and reserves its start, the later of now and the host's
-  `NextAllowedAt`, which moves on by its gap; it releases the lock, waits for its start, sends and reads; then it takes a short
-  fresh lock to record the result. Requests with a gap of their own therefore start one gap apart and overlap in flight. Its gap
-  is its own and replaces the host pace, the reader's gap and the two-second minimum; a robots `Crawl-delay`, a `Retry-After` and
-  a delay a refusal raised above the minimum still raise it, and a paused host refuses it as it refuses any request. A reply that
-  was in flight clears the host's failure state only when no pause began after its start, keeps a sibling's later `Retry-After`,
-  and never moves `NextAllowedAt` back.
+- Pacing follows one model, `sources/Collection/README.md` § Fetching: a request is sent only after it took its host's
+  turn under this lock, which moves `next_allowed_at` on by its gap; nothing waits while holding the lock. A request with a
+  `FetchRequest.Pace` (a pipeline's own `gapMs`, or `parallel` fetches, which the engine freezes into the step's requirements)
+  is sent outside the lock, so such requests start one gap apart and overlap in flight. `scfd.host_state.robots` holds what
+  each origin's `robots.txt` answered, by origin (scheme, host, port), and is written only when an answer changed.
 - Provider SDK steps acquire a request lease, send only on `Ok`, complete it with the provider outcome, and dispose
   it after the response. The lease checks host pauses, saves the pacing reservation before I/O, and
   clears expired host failure state on success. The engine still records resource usage and applies lane refusal backoff.

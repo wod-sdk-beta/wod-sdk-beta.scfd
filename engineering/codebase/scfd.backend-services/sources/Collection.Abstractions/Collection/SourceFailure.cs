@@ -24,7 +24,7 @@ public sealed record SourceFailure
     /// <summary>Gets the challenge kind, when the host answered one.</summary>
     public ChallengeType? ChallengeType { get; init; }
 
-    /// <summary>Gets the host's wait, when it named one.</summary>
+    /// <summary>Gets the wait before asking again: a refusal's, or the time until a page not asked for may be.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
     /// <summary>Gets what the failed read saw; every part is empty when it saw nothing.</summary>

@@ -97,6 +97,28 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
+    public async Task Copy_ShouldGoOnFromTheIconItsHostWasNotAskedFor_WhenTheFaviconIsClaimedAgain()
+    {
+        await using var fixture = await Fixture.CreateAsync(useStartupPackages: true);
+        await fixture.QueueAssetsAsync();
+        var asset = (await fixture.ClaimAssetAsync())!;
+        asset.IsFavicon.Should().BeTrue();
+        // A host paced beyond one fetch's wait: its icon is not asked for right after its home page.
+        int icons = 0;
+        fixture.Fetcher.Reply = request => request.Uri.AbsolutePath == "/favicon.ico" && icons++ == 0
+            ? new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = TimeSpan.FromSeconds(45) } : null;
+        using var worker = fixture.Worker();
+
+        await worker.CopyAsync(asset, default);
+        await worker.CopyAsync(asset, default);
+
+        fixture.Fetcher.Requests.Select(request => request.Uri.PathAndQuery)
+            .Should().Equal([new Uri(asset.Url).PathAndQuery, "/favicon.ico", "/favicon.ico"],
+                "a favicon that starts over at its home page takes the host's turn again and never reaches its icon");
+        fixture.Files.Uploads.Should().ContainSingle(upload => upload.IdempotencyKey == asset.Id.ToString("D"));
+    }
+
+    [Fact]
     public async Task New_Instagram_posts_are_copied_privately_and_served_only_through_their_source()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -837,10 +859,14 @@ public sealed partial class ContentSourceAssetsTests
         public FetchOutcomeType OutcomeType { get; set; } = FetchOutcomeType.Ok;
         /// <summary>Gets or sets what happens while a request is in flight.</summary>
         public Action? OnRequest { get; set; }
+        /// <summary>Gets or sets the answer that replaces the fixture's own for a request; null keeps the fixture's.</summary>
+        public Func<FetchRequest, FetchResponse?>? Reply { get; set; }
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
             OnRequest?.Invoke();
+            if (Reply?.Invoke(request) is { } reply)
+                return Task.FromResult(reply);
 
             if (OutcomeType != FetchOutcomeType.Ok)
                 return Task.FromResult(new FetchResponse { OutcomeType = OutcomeType });
