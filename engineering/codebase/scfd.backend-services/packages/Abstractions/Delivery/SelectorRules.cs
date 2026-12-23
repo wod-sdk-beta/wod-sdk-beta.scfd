@@ -40,13 +40,13 @@ public static partial class SelectorRules
     /// <summary>Holds the longest allowed context value length.</summary>
     public const int MaxContextValueLength = 512;
 
-    /// <summary>Holds how many days back a selector change re-judges live posts when it names no window.</summary>
+    /// <summary>Holds how many days back a change without a window re-judges live and suspect posts.</summary>
     public const int DefaultWindowDays = 30;
 
     /// <summary>Holds the furthest back a change window or a preview may reach, in days.</summary>
     public const int MaxWindowDays = 365;
 
-    /// <summary>Holds the most posts a change window may judge; a larger window is refused.</summary>
+    /// <summary>Holds the most live and suspect posts, new to the log, a change window may judge; more are refused.</summary>
     public const int MaxWindowPosts = 10_000;
 
     /// <summary>Returns the first problem in the selector in plain English, or null when it is valid.</summary>

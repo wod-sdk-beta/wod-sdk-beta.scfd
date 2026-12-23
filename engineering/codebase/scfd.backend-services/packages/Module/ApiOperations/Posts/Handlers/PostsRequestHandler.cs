@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 
-internal sealed class PostsRequestHandler(IPostBroker posts)
+internal sealed class PostsRequestHandler(IPostBroker posts, TimeProvider time)
     : IQueryHandler<ListPostsQuery, AppResult<IReadOnlyList<PostModel>>>,
         IQueryHandler<GetPostByIdQuery, AppResult<PostModel>>,
         ICommandHandler<SavePostCaptureCommand, AppResult<CaptureSaveResult>>,
@@ -43,8 +43,12 @@ internal sealed class PostsRequestHandler(IPostBroker posts)
     {
         var request = message.Request;
 
+        // A reader in this host stamps a capture with the host's own clock; a caller's clock is another one.
+        if (PostEvidenceRules.IsAhead(request.Capture?.CapturedAtUtc, time.GetUtcNow()))
+            return AppResult<CaptureSaveResult>.Fail(AppErrorFactory.Validation(PostEvidenceRules.AheadMessage("CapturedAtUtc")));
+
         return (await posts.SaveCaptureAsync(request.ContentSourceId, request.RunId,
-            request.Capture, request.Envelope, ct)).ToAppResult();
+            request.Capture!, request.Envelope, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

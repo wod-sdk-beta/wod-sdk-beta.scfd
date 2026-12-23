@@ -327,6 +327,24 @@ public sealed class PostStoreTests
     }
 
     [Fact]
+    public async Task Unmerge_ShouldDropTheTextOfTheLinkThatLeft()
+    {
+        const string Locales = "SELECT string_agg(locale,',' ORDER BY locale) FROM scfd.post_texts WHERE post_id=@post";
+        await using var host = await PostHost.StartAsync();
+        var english = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, Capture(host, "en", "A concert"), Envelope("Concert", "A concert")));
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        var russian = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, Capture(host, "ru", "Концерт"),
+            Envelope("Концерт", "Концерт") with { Language = new PostLanguage { Code = "ru" } }));
+        var merge = PostHost.Value(await host.Posts.MergeAsync(english.Post.Id, russian.Post.Id));
+        (await host.ScalarAsync<string>(Locales, ("post", english.Post.Id))).Should().Be("en,ru");
+
+        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+
+        (await host.ScalarAsync<string>(Locales, ("post", english.Post.Id))).Should().Be("en", "the Russian link is on its own post again");
+        (await host.ScalarAsync<string>(Locales, ("post", russian.Post.Id))).Should().Be("ru");
+    }
+
+    [Fact]
     public async Task ListPosts_ShouldReturnEachPostAsItsSingleReadDoes_NewestChangedFirst_WhenPostsHaveSeveralLinks()
     {
         await using var host = await PostHost.StartAsync();

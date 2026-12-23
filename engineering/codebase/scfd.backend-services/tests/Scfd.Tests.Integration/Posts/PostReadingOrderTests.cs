@@ -127,6 +127,22 @@ public sealed class PostReadingOrderTests
     }
 
     [Fact]
+    public async Task SaveCapture_ShouldIgnoreAnOlderRead_WhenTheNewestWasStoredWithoutAReadTime()
+    {
+        await using var host = await PostHost.StartAsync();
+        var capture = PostStoreTests.Capture(host, "ad", "First");
+        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Ad", "First")));
+        // A host of the previous version stores a changed text and knows only the capture's time.
+        await host.ScalarAsync<DateTime>("UPDATE scfd.post_links SET latest_captured_at=@at RETURNING latest_captured_at", ("at", capture.CapturedAtUtc.AddMinutes(10)));
+
+        var older = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "Between" }, PostStoreTests.Envelope("Ad", "Between")));
+
+        older.IsUpdated.Should().BeFalse();
+        older.Post.Base.Text.Should().Be("First");
+    }
+
+    [Fact]
     public async Task ObserveLink_ShouldApplyAnUntimedAbsence_WhenTheCapturingHostsClockRunsAhead()
     {
         await using var host = await PostHost.StartAsync();

@@ -121,7 +121,7 @@ internal static class PostgresLinkRepository
     {
         await using var command = connection.Command(transaction,
             """
-            SELECT l.id,l.post_id,l.latest_content_hash,l.status,s.last_read_at,GREATEST(s.last_seen_at,s.last_checked_at)
+            SELECT l.id,l.post_id,l.latest_content_hash,l.status,GREATEST(s.last_read_at,l.latest_captured_at),GREATEST(s.last_seen_at,s.last_checked_at)
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
             WHERE l.content_source_id=@source AND l.external_key=@key
             """, ("source", contentSourceId), ("key", externalKey));

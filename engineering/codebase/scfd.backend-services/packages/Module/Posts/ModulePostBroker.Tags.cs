@@ -59,7 +59,7 @@ internal sealed partial class ModulePostBroker
         if (done && current && await ResolveAsync(connection, transaction, record.PostId, now, true, ct, onlyIfChanged: true))
         {
             var updated = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, updated, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);
             revised = updated.Revision;
         }
         if (done && current && record.Claim?.RunId is { } runId)
@@ -120,7 +120,7 @@ internal sealed partial class ModulePostBroker
         var now = Now();
         if (await ResolveAsync(connection, transaction, postId, now, true, ct, onlyIfChanged: true))
             await DeliveryEventWriter.AppendAsync(connection, transaction,
-                (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, ct);
+                (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);
         var current = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!;
         bool ruleTagged = await PostgresPostTagsRepository.IsRuleTaggedAsync(connection, transaction, postId, PostTagsContent.Hash(current.Base), ct);
         await transaction.CommitAsync(ct);

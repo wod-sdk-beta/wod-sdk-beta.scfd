@@ -68,7 +68,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             var entry = new Entry(subscription, pipeline);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
-                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.IsFoundBy(post.Id, pipelineId)
+                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.IsFoundBy(post.Id, pipeline)
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)).OrderBy(post => post.Id))
                     AppendChannel(entry, post, DeliveryEventType.PostNew, null, null, "backfill");
 
@@ -266,7 +266,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Tells whether a post a subscription never held may be delivered now.</summary>
     private static bool IsDeliverable(PostModel post) => post.Status is PostStatus.Live or PostStatus.Suspect && post.MergedInto is null;
 
-    private static bool IsLive(PostModel post) => post.Status == PostStatus.Live && post.MergedInto is null;
+    /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
+    private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
 
     private void Observe(PostModel post, DeliveryEventType? written, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
     {
@@ -278,7 +279,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 bool isFoundNow = !isHeld && foundBy.Contains(entry.Pipeline!.Id);
 
                 // An unchanged post goes only to the pipelines that found it with this capture.
-                if (written is null ? isFoundNow && IsDeliverable(post) : isHeld || posts.IsFoundBy(post.Id, entry.Pipeline!.Id))
+                if (written is null ? isFoundNow && IsDeliverable(post) : isHeld || posts.IsFoundBy(post.Id, entry.Pipeline!))
                     AppendChannel(entry, post, isFoundNow ? DeliveryEventType.PostNew : written!.Value, runId, linkId, "ingest");
             }
 
@@ -296,7 +297,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             {
                 var evaluation = SubscriptionSelectorMatcher.Evaluate(entry.Subscription.Selector!, facts, scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
                 var (wasSeen, isUnmatched, isStateUpdated) = History(entry, post);
-                if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, IsLive(post)) is { } delivered)
+                if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated, StatusOf(post)) is { } delivered)
                     AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation, string.Empty);
             }
         }
@@ -317,7 +318,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         if (verdict == true && type == DeliveryEventType.PostChanged && previous is not null && !isStateUpdated && !isUnmatched
             && ShouldIgnoreTagOnlyUpdate(entry.Subscription.FilterKey) && IsTagOnlyUpdate(previous.Data!.Value.GetProperty("base"), post.Base)) return;
 
-        if (ChannelDeliveryRules.Choose(type, verdict, previous is not null, isUnmatched, isStateUpdated, IsLive(post)) is not { } delivered) return;
+        if (ChannelDeliveryRules.Choose(type, verdict, previous is not null, isUnmatched, isStateUpdated, StatusOf(post)) is not { } delivered) return;
 
         type = delivered;
         var itemId = ItemId(post, type, string.Empty);

@@ -33,8 +33,8 @@ internal sealed partial class ModulePostBroker
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         var merged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
         var resolved = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
-        await DeliveryEventWriter.AppendAsync(connection, transaction, merged, DeliveryEventType.PostMerged, null, null, now, postFilters, cancellationToken);
-        await DeliveryEventWriter.AppendAsync(connection, transaction, resolved, DeliveryEventType.PostChanged, null, null, now, postFilters, cancellationToken);
+        await DeliveryEventWriter.AppendAsync(connection, transaction, merged, DeliveryEventType.PostMerged, null, null, now, postFilters, [], cancellationToken);
+        await DeliveryEventWriter.AppendAsync(connection, transaction, resolved, DeliveryEventType.PostChanged, null, null, now, postFilters, [], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = false });
@@ -65,8 +65,8 @@ internal sealed partial class ModulePostBroker
         await ResolveAsync(connection, transaction, loserId, now, true, cancellationToken);
         var survivor = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
         var loser = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
-        await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, DeliveryEventType.PostUnmerged, null, null, now, postFilters, cancellationToken);
-        await DeliveryEventWriter.AppendAsync(connection, transaction, loser, DeliveryEventType.PostUnmerged, null, null, now, postFilters, cancellationToken);
+        await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
+        await DeliveryEventWriter.AppendAsync(connection, transaction, loser, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = true });

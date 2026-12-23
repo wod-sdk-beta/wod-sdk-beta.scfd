@@ -23,6 +23,8 @@ internal sealed partial class ModulePostBroker
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
         if (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)
             return Invalid<PostModel>("ObservedAtUtc must use UTC.");
+        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, time.GetUtcNow()))
+            return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -77,7 +79,7 @@ internal sealed partial class ModulePostBroker
             await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status, next, observation.Reason, runId, now, cancellationToken);
             await ResolveAsync(connection, transaction, link.PostId, now, true, cancellationToken);
             var changed = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, cancellationToken);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, changed, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, [], cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(changed);

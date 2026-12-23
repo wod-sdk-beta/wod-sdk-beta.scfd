@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -57,11 +58,15 @@ internal static class PostgresSubscriptionRepository
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.tenants WHERE id=@id AND status='active'", ct, ("id", tenantId)) is not null;
 
-    /// <summary>Reads the stored scope of a pipeline as JSON text, or null when there is no such pipeline.</summary>
-    internal static async Task<string?> ReadPipelineScopeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
-        CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, "SELECT scope::text FROM scfd.pipelines WHERE id=@pipeline",
-            ct, ("pipeline", pipelineId)) as string;
+    /// <summary>Reads the source and scope of a pipeline, or null when there is no such pipeline.</summary>
+    internal static async Task<(Guid ContentSourceId, PipelineScope Scope)?> ReadPipelineSectionAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid pipelineId, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, "SELECT content_source_id,scope::text FROM scfd.pipelines WHERE id=@pipeline", ("pipeline", pipelineId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        return await reader.ReadAsync(ct) ? (reader.GetGuid(0), StoreJson.Read(reader.GetString(1), new PipelineScope())) : null;
+    }
 
     /// <summary>Reads whether the tenant has a subscription of the name that is not archived.</summary>
     internal static async Task<bool> IsNameTakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenantId, string? name,
@@ -88,23 +93,22 @@ internal static class PostgresSubscriptionRepository
             """, ct, ("id", id), ("tenant", declaration.TenantId), ("context", StoreJson.Write(declaration.Context)), ("schema", declaration.Schema),
             ("backfill", declaration.BackfillModeType.ToString().ToLowerInvariant()), ("since", since), ("name", declaration.Name), ("selector", selectorJson), ("now", now));
 
-    /// <summary>Reads the deliverable posts a pipeline found, with link urls, first seen since the bound.</summary>
-    internal static async Task<List<(Guid PostId, string Url)>> ReadChannelPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid? pipelineId, DateTimeOffset? sinceUtc, CancellationToken ct)
+    /// <summary>Reads the deliverable posts a pipeline found that were first seen since the bound, by id.</summary>
+    internal static async Task<List<Guid>> ReadChannelPostIdsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid pipelineId, DateTimeOffset? sinceUtc, CancellationToken ct)
     {
-        var rows = new List<(Guid PostId, string Url)>();
+        var posts = new List<Guid>();
         await using var command = connection.Command(transaction, $"""
-            SELECT DISTINCT p.id,l.url FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
+            SELECT DISTINCT p.id FROM scfd.post_link_pipelines f JOIN scfd.post_links l ON l.id=f.link_id
             JOIN scfd.posts p ON p.id=l.post_id
             WHERE f.pipeline_id=@pipeline AND {Deliverable}
               AND l.retired_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.first_seen_at>=@since)
             ORDER BY p.id
             """, ("pipeline", pipelineId), ("since", sinceUtc?.ToUniversalTime()));
         await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            rows.Add((reader.GetGuid(0), reader.GetString(1)));
+        while (await reader.ReadAsync(ct)) posts.Add(reader.GetGuid(0));
 
-        return rows;
+        return posts;
     }
 
     /// <summary>Reads the deliverable posts first seen since the lower bound, oldest first.</summary>

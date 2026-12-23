@@ -26,7 +26,7 @@ public sealed record SubscriptionPreviewModel
     /// <summary>Gets the window's start as judged.</summary>
     public required DateTimeOffset SinceUtc { get; init; }
 
-    /// <summary>Gets how many live posts the window held.</summary>
+    /// <summary>Gets how many live and suspect posts the window held.</summary>
     public int Considered { get; init; }
 
     /// <summary>Gets how many of them carry a Layer 1 answer.</summary>

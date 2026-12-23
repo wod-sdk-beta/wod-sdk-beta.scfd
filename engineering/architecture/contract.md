@@ -277,12 +277,15 @@ the step contract. Every type references the BCL and the kernel only.
   checks, refreshes and metrics find nothing. Several pipelines may read one source, and each of them can find one post:
   every subscription gets it once
 - the write by which a pipeline first finds a stored post appends `post.new` (reason `ingest`) for its subscribers that
-  never saw the post, the post unchanged or not; a later write of any kind reaches every subscription that holds the post
+  never saw the post, the post unchanged or not, and the post's stored listing answer after it (§ Listing delivery); a
+  later write of any kind reaches every subscription that holds the post
   or whose pipeline found one of its links. A link moved by a merge or an unmerge takes its pipelines with it
-- a capture an operator imports without a run counts for every pipeline of its source while no pipeline has found the link
+- a capture an operator imports without a run counts for every pipeline of its source, one declared later included, until
+  a run finds the link; the pipelines that own the link by then keep it
 - a backfill, an adoption and a selector's change window take live and suspect posts, each with its `status`: a suspect post
-  missed one check and may still be on offer. Gone, merged and purged posts are left out. A post that comes back
-  from suspect or gone reaches a matching subscription that never saw it as `post.new`
+  missed one check and may still be on offer. Gone, merged and purged posts are left out, and a write to a gone post
+  reaches no subscription that never saw it. A post that comes back from suspect or gone, by a check or by a capture,
+  reaches a matching subscription that never saw it as `post.new`
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
 - `SaveCaptureAsync`: only changed content creates a capture, so a hash-identical one creates no new capture or delivery
   revision; matching content still refreshes link evidence, scheduling and state, and a stale observation returns the
@@ -291,6 +294,9 @@ the step contract. Every type references the BCL and the kernel only.
   `capturedAtUtc`, an observation `observedAtUtc` (UTC, optional; left out it means "read when stored"). An observation read
   no later than the link's newest evidence is logged and moves no state, so a page read before an absence never revives a
   link; `lastCheckedAtUtc` and `lastSeenAtUtc` hold read times
+- an observation, and a capture that arrives over HTTP, may be dated at most 5 minutes ahead of the store's clock, so a
+  caller's clock that runs a little ahead keeps working. A later time is refused as `Validation` with a message that names
+  the field, never the value: it would outrank every true read until that time came
 - 404/410 evidence counts only for a link whose source declares a check schedule (check capability `full`); challenges and rate limits never establish disappearance
 - post links expose the last recorded availability observation and last confirmed-present time separately from
   their immutable content-capture time; outcome, HTTP status, run ID/kind and observation count explain the evidence
@@ -470,15 +476,16 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
 
 ### Deliverability
 
-`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged, live)` names the one event a write appends
+`SubscriptionSelectorMatcher.Choose(type, verdict, seen, unmatched, stateChanged, status)` names the one event a write appends
 to a selector subscription's log, or none. Content writes are `post.new`, `post.changed` and `post.extracted`; every
 other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `post.purged`, `post.relisted`).
 
 | Seen by the subscription | Verdict | Write type | Appends |
 |---|---|---|---|
-| no | match | `post.new` · `post.changed` · `post.extracted` | `post.new` |
+| no | match | `post.new` · `post.changed` · `post.extracted`, the post live or suspect | `post.new` |
 | no | match | lifecycle, the post live after it | `post.new` |
-| no | match | lifecycle, the post suspect or gone after it | nothing |
+| no | match | lifecycle, the post suspect after it | nothing |
+| no | match | any, the post gone or merged after it | nothing |
 | no | noMatch · pending | any | nothing |
 | yes | match | any | the write's own type |
 | yes | any | lifecycle | the write's own type |
@@ -487,8 +494,9 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 | yes | pending | content | the write's type only when the post's state changed, else nothing |
 
 "Seen" and "newest content record" are read as `DeliveryEventWriter.AppendAsync` reads them (the lateral `previous` and
-`revision` subqueries over the subscription's log). A pipeline subscription's lifecycle writes follow the same first
-three rows, its section and filter in the verdict's place (`ChannelDeliveryRules.Choose`).
+`revision` subqueries over the subscription's log). A pipeline subscription follows the same first four rows, its section
+and filter in the verdict's place (`ChannelDeliveryRules.Choose`). One thing differs: a `post.changed` of a post it never
+saw stays `post.changed`, unless its pipeline finds the post with that write or the write brings the post back.
 
 ### Event additions
 
@@ -939,6 +947,9 @@ since changed raise nothing.
   snapshot as any content write (§ Deliverability). A subscription that never held the post gets nothing: an apartment's
   answer does not reach the houses search, whose pipeline never found that ad. A subscription with no filter receives `post.extracted`
   like every other event type, as long as it already holds the post.
+- **A post that arrives after its answer.** A channel subscription that first gets a post whose answer is stored, because its
+  pipeline finds the ad now or because the ad came back, receives that answer right after the post. The answer must be about
+  the post's current title and text, and the filter must pass. A backfill and a selector subscription receive the post alone.
 - **`extras.listingAi`.** Seven keys, none about contacts: the prompt never saw a phone, the answer has no field for a name or
   contact, and a contact the model invents is removed with a flag.
 
@@ -947,7 +958,7 @@ since changed raise nothing.
 | `schema` | `extract-listing@2`, the answer's code schema (`development/extraction.md` § Answers); a later shape changes the number |
 | `promptVersion` | the prompt version that answered |
 | `model` | `{provider}/{model}` that answered |
-| `costMicroUsd` | the answering run's cost in millionths of a dollar, `0` for an answer from the cache; the AI inference log is the record |
+| `costMicroUsd` | the answering run's cost in millionths of a dollar, `0` for an answer from the cache or one sent from the store to a later finder; the AI inference log is the record |
 | `revision` | the post revision the answer read: the captured revision it answered |
 | `answer` | the checked `extract-listing@2` answer: offer, price with period, unit, location, author kind, `rentalTerms` with their quotes, and the rest of the schema |
 | `flags` | `[{ field, reason, proposed }]`: the model's and the checks', so a quote that failed or an `unsure` pick shows |
@@ -999,7 +1010,8 @@ since changed raise nothing.
 ```
 
 - **Ordering.** A subscription's log orders by commit. `post.new` is written with the capture, so it always precedes the
-  answer, which a worker stores later. Section-implied tags are part of that same write: an OLX ad's `post.new` already
+  answer, which a worker stores later; a stored answer is written right after the `post.new` of a later finder.
+  Section-implied tags are part of that same write: an OLX ad's `post.new` already
   carries them, and no tag-only `post.changed` follows. A `post.changed` for a new title or text can come before or after the
   answer about the older text: the answer describes the text of its own `listingAi.revision`, and when the new text is
   extracted a further `post.extracted` follows with the higher `revision`. A revision that only moved the tags raises no

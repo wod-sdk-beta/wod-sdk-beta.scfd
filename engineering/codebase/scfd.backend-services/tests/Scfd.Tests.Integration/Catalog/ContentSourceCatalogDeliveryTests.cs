@@ -106,7 +106,7 @@ public sealed class ContentSourceCatalogDeliveryTests
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await DeliveryEventWriter.AppendAsync(connection, transaction, post, type, null, null, host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([]),
-            CancellationToken.None);
+            [], CancellationToken.None);
         await transaction.CommitAsync();
     }
 

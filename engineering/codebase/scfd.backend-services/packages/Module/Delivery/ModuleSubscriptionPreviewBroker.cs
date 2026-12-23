@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Counts what a selector would deliver over the pool's live posts, before it is saved.</summary>
+/// <summary>Counts what a selector would deliver over the pool's live and suspect posts, before it is saved.</summary>
 /// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class ModuleSubscriptionPreviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,

@@ -27,7 +27,7 @@ public sealed class ListingCaptureEndpointTests(ScfdApiFixture fixture)
             contentSourceId,
             capture = new
             {
-                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
+                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
                 body = Convert.ToBase64String(Encoding.UTF8.GetBytes("Flat")), contentProjection = "Flat", contentType = "text/plain",
             },
             envelope = new

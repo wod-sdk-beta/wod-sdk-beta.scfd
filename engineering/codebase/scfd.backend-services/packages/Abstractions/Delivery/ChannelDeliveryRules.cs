@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
@@ -13,15 +14,19 @@ internal static class ChannelDeliveryRules
     /// <param name="wasSeen">Whether the subscription already holds the post.</param>
     /// <param name="isUnmatched">Whether the subscription's newest record of the post is <c>post.unmatched</c>.</param>
     /// <param name="isStateUpdated">Whether the post's state differs from the subscription's newest record.</param>
-    /// <param name="isLive">Whether the post is live after the write.</param>
+    /// <param name="status">The post's status after the write, or null when it is merged into another post.</param>
     /// <remarks>A passing revision goes out; a held post's first failure goes out as <c>post.unmatched</c>.</remarks>
-    internal static DeliveryEventType? Choose(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, bool isLive)
+    internal static DeliveryEventType? Choose(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, PostStatus? status)
     {
         bool isLifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
             or DeliveryEventType.PostPurged or DeliveryEventType.PostRelisted or DeliveryEventType.PostUnmatched;
 
         // A post that was never delivered starts with its content, and only while it is there to read.
-        if (!wasSeen) return verdict != true ? null : !isLifecycle ? type : isLive ? DeliveryEventType.PostNew : null;
+        if (!wasSeen)
+            return verdict != true ? null
+                : isLifecycle ? status == PostStatus.Live ? DeliveryEventType.PostNew : null
+                : status is PostStatus.Live or PostStatus.Suspect ? type
+                : null;
 
         return verdict == true || isLifecycle ? type
             : isUnmatched ? null

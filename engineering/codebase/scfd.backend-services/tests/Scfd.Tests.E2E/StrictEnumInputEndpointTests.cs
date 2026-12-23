@@ -112,7 +112,7 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
               "contentSourceId": "{{contentSourceId}}",
               "capture": {
                 "externalKey": "{{url}}", "url": "{{url}}", "requestUrl": "{{url}}", "finalUrl": "{{url}}", "httpStatus": 200,
-                "capturedAtUtc": "{{DateTimeOffset.UtcNow:O}}", "body": "{{Convert.ToBase64String("Flat"u8)}}",
+                "capturedAtUtc": "{{ScfdApiFixture.StartsAt:O}}", "body": "{{Convert.ToBase64String("Flat"u8)}}",
                 "contentProjection": "Flat", "contentType": "text/plain"
               },
               "envelope": {

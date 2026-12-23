@@ -7,19 +7,18 @@
 --   - a results page that listed the link, through its discovery
 --   - a finding run that read the link unchanged, which left a check row and no capture
 --   - a source with one pipeline: all its links; a link stored only without a run: every pipeline of its source
+-- is_imported marks a row no run stands behind: such a link also belongs to a pipeline declared later, until a run finds it.
 -- A pipeline that found a link and left none of these is not known. Its next run that finds the link adds the row.
--- A rerun finds the rows there and changes nothing.
+-- A rerun finds the rows there and changes nothing. The foreign keys come last: they stop every writer of post_links and
+-- pipelines until the commit, and checking the filled table once is faster than checking each row.
 
 CREATE TABLE IF NOT EXISTS scfd.post_link_pipelines (
     link_id       uuid         NOT NULL,
     pipeline_id   uuid         NOT NULL,
     first_seen_at timestamptz  NOT NULL,
-    CONSTRAINT pk_post_link_pipelines PRIMARY KEY (link_id, pipeline_id),
-    CONSTRAINT fk_post_link_pipelines_link FOREIGN KEY (link_id) REFERENCES scfd.post_links (id) ON DELETE CASCADE,
-    CONSTRAINT fk_post_link_pipelines_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines (id) ON DELETE CASCADE
+    is_imported   boolean      NOT NULL DEFAULT false,
+    CONSTRAINT pk_post_link_pipelines PRIMARY KEY (link_id, pipeline_id)
 );
-
-CREATE INDEX IF NOT EXISTS ix_post_link_pipelines_pipeline ON scfd.post_link_pipelines (pipeline_id);
 
 INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at)
 SELECT found.link_id, found.pipeline_id, min(found.at)
@@ -40,15 +39,23 @@ JOIN scfd.post_links l ON l.id = found.link_id
 GROUP BY found.link_id, found.pipeline_id
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
 
-INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at)
-SELECT l.id, p.id, l.first_seen_at
+INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at, is_imported)
+SELECT l.id, p.id, l.first_seen_at, NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL)
 FROM scfd.post_links l JOIN scfd.pipelines p ON p.content_source_id = l.content_source_id
 WHERE NOT EXISTS (SELECT 1 FROM scfd.pipelines other WHERE other.content_source_id = p.content_source_id AND other.id <> p.id)
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
 
-INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at)
-SELECT l.id, p.id, l.first_seen_at
+INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at, is_imported)
+SELECT l.id, p.id, l.first_seen_at, true
 FROM scfd.post_links l JOIN scfd.pipelines p ON p.content_source_id = l.content_source_id
 WHERE NOT EXISTS (SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id = l.id)
   AND NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL)
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
+
+CREATE INDEX IF NOT EXISTS ix_post_link_pipelines_pipeline ON scfd.post_link_pipelines (pipeline_id);
+
+ALTER TABLE scfd.post_link_pipelines
+    DROP CONSTRAINT IF EXISTS fk_post_link_pipelines_link,
+    DROP CONSTRAINT IF EXISTS fk_post_link_pipelines_pipeline,
+    ADD CONSTRAINT fk_post_link_pipelines_link FOREIGN KEY (link_id) REFERENCES scfd.post_links (id) ON DELETE CASCADE,
+    ADD CONSTRAINT fk_post_link_pipelines_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines (id) ON DELETE CASCADE;

@@ -23,6 +23,9 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     /// <summary>Holds the operator key the host is configured with — a test value, never a deployed one.</summary>
     public const string OperatorKey = "hv_EndToEndOperatorKey0000000000000";
 
+    /// <summary>Holds the first reading of the shared host's fake clock, which its captures carry.</summary>
+    public static readonly DateTimeOffset StartsAt = DateTimeOffset.UtcNow;
+
     /// <summary>Gets the booted API host.</summary>
     public WebApiTestHost<Program> Host { get; private set; } = null!;
 
@@ -85,7 +88,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     async Task IAsyncLifetime.InitializeAsync()
     {
         database = (await PostgresServer.SharedAsync()).NewDatabase("e2e");
-        Host = CreateHost(database);
+        Host = CreateHost(database, startAt: StartsAt);
 
         // Building a client starts the host, which creates the database, checks it and applies the migration set.
         using var client = Host.CreateClient();

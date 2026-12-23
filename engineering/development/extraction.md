@@ -275,9 +275,9 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
   listing answer, or one that changes nothing, writes no revision. Step C reads the done rows for the current content
   hash.
 - A done `extract-listing` answer about the post's current content is delivered: `post.extracted` on every active
-  subscription that holds the post, with `extras.listingAi` (`contract.md` § Listing delivery). The stored post never
-  holds it, and a failed or unavailable answer delivers nothing. The run's `costMicroUsd` rides only on the event; a
-  cached answer reads zero.
+  subscription that holds the post, with `extras.listingAi` (`contract.md` § Listing delivery). A pipeline that finds the
+  post later gets the stored answer after its `post.new`. The stored post never holds it, and a failed or unavailable
+  answer delivers nothing. The run's `costMicroUsd` rides only on the event; a cached or later sent answer reads zero.
 
 ## Estimated dates (S17)
 

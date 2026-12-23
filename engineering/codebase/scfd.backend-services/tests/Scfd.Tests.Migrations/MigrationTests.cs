@@ -2708,7 +2708,7 @@ public sealed class MigrationTests : IAsyncLifetime
     [Fact]
     public async Task LinkLastRead_ShouldStartAtTheNewestChangedCapture_AndRollbackShouldKeepTheSchedule()
     {
-        const string Reads = "SELECT string_agg(l.external_key || ':' || coalesce((s.last_read_at AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY l.external_key) "
+        const string Reads = "SELECT string_agg(l.external_key || ':' || coalesce((GREATEST(s.last_read_at, l.latest_captured_at) AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY l.external_key) "
             + "FROM scfd.post_links l JOIN scfd.link_schedule s ON s.link_id = l.id";
         const string Seen = "SELECT string_agg(coalesce((last_seen_at AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY last_seen_at) FROM scfd.link_schedule";
         await ApplyThroughAsync("094-link-last-read");
@@ -2733,7 +2733,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ApplyThroughAsync("094-link-last-read")).Should().Equal("094-link-last-read");
 
         (await ScalarAsync<string>(Reads)).Should().Be("read:2026-12-01 10:00:00.123456,unread:none", "a check read no text");
-        await ExecuteAsync("UPDATE scfd.link_schedule SET last_read_at = '2026-12-02 10:00:00Z' WHERE last_read_at IS NOT NULL");
+        await ExecuteAsync("UPDATE scfd.link_schedule SET last_read_at = '2026-12-02 10:00:00Z' WHERE last_seen_at IS NOT NULL");
         await ExecuteAsync(MigrationSql("094-link-last-read", "Apply"));
         (await ScalarAsync<string>(Reads)).Should().Be("read:2026-12-02 10:00:00,unread:none", "a rerun keeps a later read");
 
@@ -3107,6 +3107,7 @@ public sealed class MigrationTests : IAsyncLifetime
 
         const string Expected = "captured:a,checked:a,listed:a,listed:b,only:only,runless:a,runless:b,unchanged:a,unchanged:b";
         (await ScalarAsync<string>(Found)).Should().Be(Expected, "a check run finds nothing, and the capture of a run nobody kept names no pipeline");
+        (await ScalarAsync<string>(Found + " WHERE f.is_imported")).Should().Be("runless:a,runless:b", "only a link no run captured was imported");
         await ExecuteAsync(MigrationSql("093-post-link-pipelines", "Apply"));
         (await ScalarAsync<string>(Found)).Should().Be(Expected, "a rerun changes nothing");
 

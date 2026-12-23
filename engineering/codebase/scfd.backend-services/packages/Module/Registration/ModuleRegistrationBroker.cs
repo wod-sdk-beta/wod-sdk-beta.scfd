@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -8,6 +9,7 @@ using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
@@ -279,7 +281,17 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         db.Pipelines.Add(pipeline);
         db.Schedules.AddRange(schedules);
 
-        return await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
+        var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
+        if (result is Result<PipelineModel>.Success)
+        {
+            var stored = (NpgsqlTransaction)transaction.GetDbTransaction();
+            await PostgresLinkPipelineRepository.AddImportedAsync(stored.Connection!, stored, pipeline.ContentSourceId, pipeline.Id, now, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
     }
 
     /// <inheritdoc />

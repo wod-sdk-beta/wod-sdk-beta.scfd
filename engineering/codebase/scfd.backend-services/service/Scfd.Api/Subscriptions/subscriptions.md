@@ -23,8 +23,8 @@ selector subscriptions from the deployed host with no operator token, so it runs
   - `--by` defaults to `operator`; `--since` is the change window's start; both belong to `--set`
   - a selector equal to the stored one keeps the version
 - `state --subscription … --state active|suspended|archived` moves any subscription; `archived` is final
-- `preview --subscription … [--since <date>] [--samples N]` judges the saved selector over the shared pool's live posts
-  (`ISubscriptionPreviewBroker`), 10 samples by default
+- `preview --subscription … [--since <date>] [--samples N]` judges the saved selector over the shared pool's live and
+  suspect posts (`ISubscriptionPreviewBroker`), 10 samples by default
   - titles carry no contacts and stop at 140 characters: emails, messenger links, handles and phone numbers of nine or more
     digits are replaced, as the diff does, and the cut never splits a surrogate pair
 - `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` compares the

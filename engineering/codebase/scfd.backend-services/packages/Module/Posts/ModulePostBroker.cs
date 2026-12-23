@@ -124,8 +124,11 @@ internal sealed partial class ModulePostBroker(
             if (changed)
                 await RefreshDuplicatesAsync(connection, transaction, link.Id, now, cancellationToken);
 
+            // A post that comes back is found again by every pipeline of its links, the listing's own included.
+            if (restored)
+                foundBy = await PostgresLinkPipelineRepository.ListPipelineIdsAsync(connection, transaction, link.PostId, cancellationToken);
             var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, cancellationToken, foundBy);
+            await DeliveryEventWriter.AppendAsync(connection, transaction, post, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, foundBy, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });

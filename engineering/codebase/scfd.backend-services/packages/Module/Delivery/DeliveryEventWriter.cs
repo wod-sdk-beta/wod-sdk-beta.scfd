@@ -7,8 +7,11 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -31,8 +34,9 @@ internal static class DeliveryEventWriter
 {
     /// <summary>Appends a post write to the channel subscriptions that follow it, then to its selectors.</summary>
     /// <remarks>A pipeline in <paramref name="foundBy"/> found the post with this write: <c>post.new</c> to it.</remarks>
-    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct, IReadOnlyCollection<Guid>? foundBy = null)
+    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, DateTimeOffset at, DeliveryPostFilters filters, IReadOnlyCollection<Guid> foundBy, CancellationToken ct)
     {
+        var joined = new List<ChannelSubscription>();
         foreach (var subscription in await ReadChannelsAsync(connection, transaction, post, null, type == DeliveryEventType.PostChanged, ct))
         {
             var verdict = IsWithinSection(subscription, post) ? filters.IsPassing(subscription.FilterKey, post.Base) : false;
@@ -42,10 +46,16 @@ internal static class DeliveryEventWriter
                 && filters.ShouldIgnoreTagOnlyUpdate(subscription.FilterKey) && IsTagOnlyUpdate(received, post))
                 continue;
 
-            var written = !subscription.WasSeen && foundBy?.Contains(subscription.PipelineId) is true ? DeliveryEventType.PostNew : type;
-            if (ChannelDeliveryRules.Choose(written, verdict, subscription.WasSeen, subscription.IsUnmatched, isStateUpdated, IsLive(post)) is { } delivered)
-                await AppendOneAsync(connection, transaction, subscription.Id, post, delivered, runId, linkId, "ingest", at, ct);
+            var written = !subscription.WasSeen && foundBy.Contains(subscription.PipelineId) ? DeliveryEventType.PostNew : type;
+
+            if (ChannelDeliveryRules.Choose(written, verdict, subscription.WasSeen, subscription.IsUnmatched, isStateUpdated, StatusOf(post)) is not { } delivered)
+                continue;
+
+            await AppendOneAsync(connection, transaction, subscription.Id, post, delivered, runId, linkId, "ingest", at, ct);
+            if (!subscription.WasSeen && type != DeliveryEventType.PostNew)
+                joined.Add(subscription);
         }
+        await AppendStoredAnswerAsync(connection, transaction, post, joined, at, filters, ct);
         await AppendSelectorsAsync(connection, transaction, post, type, runId, linkId, at, ct);
     }
 
@@ -56,9 +66,14 @@ internal static class DeliveryEventWriter
     {
         if (foundBy.Count == 0 || post.MergedInto is not null || post.Status is not (PostStatus.Live or PostStatus.Suspect)) return;
 
+        var joined = new List<ChannelSubscription>();
         foreach (var subscription in await ReadChannelsAsync(connection, transaction, post, foundBy, false, ct))
             if (!subscription.WasSeen && IsWithinSection(subscription, post) && filters.IsPassing(subscription.FilterKey, post.Base) == true)
+            {
                 await AppendOneAsync(connection, transaction, subscription.Id, post, DeliveryEventType.PostNew, runId, linkId, "ingest", at, ct);
+                joined.Add(subscription);
+            }
+        await AppendStoredAnswerAsync(connection, transaction, post, joined, at, filters, ct);
     }
 
     /// <summary>Reads the channel subscriptions that hold the post or whose pipeline found it.</summary>
@@ -94,25 +109,23 @@ internal static class DeliveryEventWriter
         return subscriptions;
     }
 
-    private static bool IsWithinSection(ChannelSubscription subscription, PostModel post) => !subscription.Scope.IsRestrictedToPath
-        || post.Links.Any(link => link.ContentSourceId == subscription.ContentSourceId && subscription.Scope.HasUrl(link.Url));
+    private static bool IsWithinSection(ChannelSubscription subscription, PostModel post) => IsWithinSection(subscription.ContentSourceId, subscription.Scope, post);
+
+    /// <summary>Tells whether one of the post's live links lies in a pipeline's section of its source.</summary>
+    internal static bool IsWithinSection(Guid contentSourceId, PipelineScope scope, PostModel post) => !scope.IsRestrictedToPath
+        || post.Links.Any(link => link.ContentSourceId == contentSourceId && scope.HasUrl(link.Url));
 
     private static bool IsTagOnlyUpdate(string received, PostModel post) =>
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse(received), JsonNode.Parse(StoreJson.Write(post.Base)));
 
-    private static bool IsLive(PostModel post) => post.Status == PostStatus.Live && post.MergedInto is null;
+    /// <summary>Returns the post's status, or null when it is merged into another post.</summary>
+    private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
 
     /// <summary>Appends a done extraction answer to the holders of the post as <c>post.extracted</c>.</summary>
     internal static async Task AppendExtractedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, string extrasKey,
         JsonElement extras, string itemSuffix, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
     {
-        var carrying = post with
-        {
-            Base = post.Base with
-            {
-                Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [extrasKey] = extras },
-            },
-        };
+        var carrying = WithExtras(post, extrasKey, extras);
         var holders = new List<(Guid Id, string? FilterKey, Guid ContentSourceId, PipelineScope Scope)>();
         await using (var command = connection.Command(transaction, """
                          SELECT s.id,s.filter_key,p.content_source_id,p.scope::text
@@ -125,18 +138,47 @@ internal static class DeliveryEventWriter
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) holders.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                 reader.GetGuid(2), StoreJson.Read(reader.GetString(3), new PipelineScope())));
-        var tenant = holders.Count == 0 ? null : carrying;
-        if (tenant is not null)
-            foreach (var holder in holders)
-            {
-                bool withinSection = !holder.Scope.IsRestrictedToPath
-                    || tenant.Links.Any(link => link.ContentSourceId == holder.ContentSourceId && holder.Scope.HasUrl(link.Url));
-                if (withinSection && filters.IsPassing(holder.FilterKey, tenant.Base) == true)
-                    await AppendOneAsync(connection, transaction, holder.Id, tenant, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
-                        itemSuffix: itemSuffix);
-            }
+        foreach (var holder in holders)
+            if (IsWithinSection(holder.ContentSourceId, holder.Scope, carrying) && filters.IsPassing(holder.FilterKey, carrying.Base) == true)
+                await AppendOneAsync(connection, transaction, holder.Id, carrying, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
+                    itemSuffix: itemSuffix);
         await AppendSelectorsAsync(connection, transaction, carrying, DeliveryEventType.PostExtracted, null, null, at, ct, itemSuffix);
     }
+
+    /// <summary>Appends the post's stored listing answer to subscriptions that got the post only now.</summary>
+    private static async Task AppendStoredAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post,
+        IReadOnlyList<ChannelSubscription> joined, DateTimeOffset at, DeliveryPostFilters filters, CancellationToken ct)
+    {
+        if (joined.Count == 0 || await ReadStoredAnswerAsync(connection, transaction, post, ct) is not { } answer) return;
+
+        var carrying = WithExtras(post, ListingAiExtras.Key, ListingAiExtras.Build(answer));
+        // An answer about an earlier revision is its own item, or the next answer about this one would count as its repeat.
+        string itemSuffix = ListingAiExtras.ItemSuffix(answer) + (answer.Revision == post.Revision ? string.Empty : $":r{answer.Revision}");
+        foreach (var subscription in joined.Where(subscription => filters.IsPassing(subscription.FilterKey, carrying.Base) == true))
+            await AppendOneAsync(connection, transaction, subscription.Id, carrying, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
+                itemSuffix: itemSuffix);
+    }
+
+    /// <summary>Reads the done listing answer about the post's current title and text, or null when there is none.</summary>
+    private static async Task<PostExtractionRecord?> ReadStoredAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostModel post, CancellationToken ct)
+    {
+        var contentHash = PostTagsContent.Hash(post.Base);
+        await using var command = connection.Command(transaction, """
+            SELECT revision,prompt_version,model,role,answer::text,flags::text FROM scfd.post_extractions
+            WHERE post_id=@post AND content_hash=@hash AND use_case=@useCase AND status='done'
+            """, ("post", post.Id), ("hash", contentHash), ("useCase", PostExtractionConstants.ListingUseCase));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        if (!await reader.ReadAsync(ct)) return null;
+
+        return new PostExtractionRecord(post.Id, contentHash, PostExtractionConstants.ListingUseCase, reader.GetInt32(0), ExtractionStatus.Done,
+            Error: null, reader.IsDBNull(1) ? null : reader.GetInt32(1), PromptHash: null, InferenceId: null, reader.IsDBNull(2) ? null : reader.GetString(2),
+            new ValidatedExtraction(JsonElement.Parse(reader.GetString(4)), reader.GetString(3), PostgresPostTagsRepository.Read(reader.GetString(5), new List<PostTagsFlag>())),
+            Attempts: 1, RetryAtUtc: null, Claim: null, CostMicroUsd: 0);
+    }
+
+    private static PostModel WithExtras(PostModel post, string key, JsonElement extras) =>
+        post with { Base = post.Base with { Extras = new Dictionary<string, JsonElement>(post.Base.Extras) { [key] = extras } } };
 
     /// <summary>Appends a post write to the container's selector subscriptions, each judging the revision.</summary>
     /// <remarks>Every write reaches a selector; a post it cannot judge yet gets no event.</remarks>
@@ -155,7 +197,7 @@ internal static class DeliveryEventWriter
         foreach (var selector in selectors)
         {
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector.Selector, facts, scope.Sections, selector.Schema, selector.Context);
-            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state, IsLive(post)) is { } delivered)
+            if (SubscriptionSelectorMatcher.Choose(type, evaluation.VerdictType, selector.WasSeen, selector.IsUnmatched, selector.State != state, StatusOf(post)) is { } delivered)
                 await AppendOneAsync(connection, transaction, selector.Id, post, delivered, runId, linkId, "ingest", at, ct,
                     PostgresSelectorRepository.Matched(selector.Version, evaluation), itemSuffix);
         }

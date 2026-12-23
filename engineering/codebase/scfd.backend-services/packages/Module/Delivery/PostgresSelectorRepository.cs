@@ -196,6 +196,10 @@ internal static class PostgresSelectorRepository
     private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
+    /// <summary>Counts the queued extractions a worker holds now.</summary>
+    internal static async Task<long> CountHeldExtractionsAsync(NpgsqlConnection connection, CancellationToken ct) =>
+        (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.post_work WHERE lease_owner IS NOT NULL AND kind LIKE 'extract-%'", ct))!;
+
     /// <summary>Counts the posts an extraction backfill would take without a limit, and those not queued yet.</summary>
     /// <remarks>The conditions are <see cref="PostgresPostExtractionRepository.BackfillAsync"/>'s own.</remarks>
     internal static async Task<(long Matching, long Left)> CountExtractionsAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,

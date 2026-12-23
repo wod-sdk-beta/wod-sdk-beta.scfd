@@ -44,8 +44,9 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
 - a link ends on its newest read, whatever order workers store their results in. Reads are compared by the time their
   page was read (`Capture.CapturedAtUtc`, `LinkObservation.ObservedAtUtc`), in the microseconds PostgreSQL keeps, never
   by the time they were stored
-  - text: a capture older than `link_schedule.last_read_at`, the newest saved read whether it had changed or not, is
-    ignored. A check that only saw the page is no read of its text and does not move that time
+  - text: a capture older than the newest saved read, whether that one had changed or not, is ignored. That read is the
+    later of `link_schedule.last_read_at` and `post_links.latest_captured_at`, since a host of an earlier version sets only the
+    second. A check that only saw the page is no read of its text and does not move that time
   - state: the newest evidence is the later of `last_seen_at` and `last_checked_at`. An observation that is not newer is
     written to `scfd.link_check_log` and does not change the link; `last_checked_at` moves only with evidence the link
     took, and the read model shows the log row of that time
@@ -54,6 +55,8 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   - evidence of equal time moves no state again: a restoring capture and the sighting of the same read give one state
     and one revision, and the sighting still counts as a check
   - an observation without a time is taken as read when it is stored, and always applies
+  - an observation, and a capture over HTTP, dated more than 5 minutes ahead of the storing host's clock is refused
+    (`PostEvidenceRules`); a capture this host's own reader made carries the same clock and is not checked
   - two hosts whose clocks differ by seconds can order two reads within those seconds the wrong way; the next check,
     eligible six hours after the newest evidence, settles the link
 - a suspect link seen again is `live`; only a gone one is `relisted` and counts in `relist_count`. A relisted link stays

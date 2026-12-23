@@ -2,7 +2,7 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
-/// <summary>Represents a live post as a preview judges it: title, title's link and tag-only envelope.</summary>
+/// <summary>Represents a live or suspect post as a preview judges it: title, title's link and tag-only envelope.</summary>
 internal sealed record PreviewPostModel
 {
     /// <summary>Gets the post.</summary>

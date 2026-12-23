@@ -389,16 +389,21 @@ rows intact and avoid a general checksum repair.
   - the captures of runs that find links, the results pages that listed the link (`discovery_scopes`), and the check rows of
     finding runs that read it unchanged;
   - every link of a source with one pipeline;
-  - a link stored only without a run, for every pipeline of its source.
+  - a link stored only without a run, for every pipeline of its source;
+  - `is_imported` is true where no capture of the link names a run.
   - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
     row. Rollback drops the table; a later Apply fills it again.
+  - The foreign keys are added after the fill, so writers of `scfd.post_links` and `scfd.pipelines` wait only for their check,
+    under a second at 250,000 links, and not for the fill.
 - `094-link-last-read` adds `last_read_at` to `scfd.link_schedule`: when the link's newest saved text was read, changed
   or not. Neither stored time says that: `post_links.latest_captured_at` moves only with a changed capture and is joined
   to its `captures` row, and `link_schedule.last_seen_at` also moves with a check that read no text. The column sits on
   `link_schedule` because every read rewrites that row. No column holds the newest evidence: it is the later of
   `last_seen_at` and `last_checked_at`, which both hold the time a page was read.
-  - A stored link starts at its `latest_captured_at`. The check log says when an unchanged read was stored, not when its
-    page was read, so it is not used. Rollback drops the column; older code compares with `latest_captured_at`.
+  - A stored link has no value until its next read. Reads take the later of the column and `latest_captured_at`, so such a
+    link starts at its newest changed capture and no row is written under the lock. The check log says when an unchanged read
+    was stored, not when its page was read, so it is not used. Rollback drops the column; older code compares with
+    `latest_captured_at`.
 - `095-read-path-indexes` builds three indexes concurrently. `scfd.ix_posts_last_updated` holds the unmerged posts by
   their last update, for the newest posts and the selector preview; every post update maintains it.
   `scfd.ix_work_item_host_lane` tells the hosts health which lanes ever had work without a read of the finished items.

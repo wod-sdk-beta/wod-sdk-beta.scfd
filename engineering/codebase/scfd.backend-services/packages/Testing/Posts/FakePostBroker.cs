@@ -50,8 +50,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
             return Missing<CaptureSaveResult>("Source not found.");
-        var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed }
-            ? listed.Where(pipeline => pipeline.ContentSourceId == contentSourceId).ToArray() : [];
+        var every = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed } ? listed : [];
+        var pipelines = every.Where(pipeline => pipeline.ContentSourceId == contentSourceId).ToArray();
         var hasCheckSchedule = pipelines.Any(pipeline => pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
         lock (Gate)
@@ -93,6 +93,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
             var changed = entry.Hash != hash;
             var restored = isMissing && !isOutdated;
+            if (restored) foundBy = [.. every.Where(pipeline => IsFoundBy(entry.PostId, pipeline)).Select(pipeline => pipeline.Id)];
             Guid? captureId = null;
             if (changed)
             {
@@ -122,6 +123,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
             || (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)) return Invalid<PostModel>("Invalid observation.");
+        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, time.GetUtcNow()))
+            return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
 
         var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
 
@@ -245,18 +248,23 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         }
     }
 
-    /// <summary>Tells whether a pipeline found one of the post's links.</summary>
-    internal bool IsFoundBy(Guid postId, Guid pipelineId) => links.Values.Any(link => link.PostId == postId && link.FoundBy.Contains(pipelineId));
+    /// <summary>Tells whether a pipeline found one of the post's links, or owns one that was only imported.</summary>
+    internal bool IsFoundBy(Guid postId, PipelineModel pipeline) => links.Values.Any(link => link.PostId == postId
+        && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
-    /// <remarks>Without a run it counts for the whole source, but only while no pipeline has found the link.</remarks>
+    /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
     private Guid[] RecordFound(LinkEntry entry, Guid? runId, IReadOnlyList<PipelineModel> pipelines)
     {
+        // An imported link already belongs to the pipelines declared since.
+        if (entry.IsImported) entry.FoundBy.UnionWith(pipelines.Select(pipeline => pipeline.Id));
+
         Guid[] found = runId is { } id
             ? runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing ? [] : [runs[id].Pipeline]
-            : entry.FoundBy.Count > 0 ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
+            : entry.FoundBy.Count > 0 && !entry.IsImported ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
         if (entry.FoundBy.Count == 0 && found is [var only])
             entry.FoundFirstBy = only;
+        entry.IsImported = runId is null ? entry.IsImported || entry.FoundBy.Count == 0 : entry.IsImported && found.Length == 0;
 
         return [.. found.Where(entry.FoundBy.Add)];
     }
@@ -407,6 +415,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal Guid? FirstRun;
         internal HashSet<Guid> FoundBy { get; } = [];
         internal Guid? FoundFirstBy;
+        internal bool IsImported;
     }
 
     /// <summary>Represents a link as the fake overview reads it.</summary>

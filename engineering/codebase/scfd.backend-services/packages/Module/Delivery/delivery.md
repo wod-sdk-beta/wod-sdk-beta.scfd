@@ -29,12 +29,13 @@
   posts and captures remain available. Stored filter keys survive restarts. A throwing filter's warning (key and
   exception) logs at most once per key per minute across every owner, since the owners are scoped
 - known posts retain lifecycle events after a filter stops matching; new post identities always require a match
-- a lifecycle write that leaves a post live (a check that finds it again, an undone merge) sends `post.new` to a matching
-  subscription that never saw the post; a suspect or gone post is announced to nobody new. `ChannelDeliveryRules.Choose` and
-  `SubscriptionSelectorMatcher.Choose` hold the two rules, shared with the fake
+- a write that brings a post back (a check or a capture that finds it again, an undone merge) sends `post.new` to a
+  matching subscription that never saw the post. A gone or merged post is announced to nobody new, whatever is written to it;
+  a suspect one only by a content write. `ChannelDeliveryRules.Choose` and `SubscriptionSelectorMatcher.Choose` hold the two
+  rules, shared with the fake
 - a known post's first revision that fails its filter or section goes out as `post.unmatched`; later failing
   revisions, a `post.changed` that restores a gone post included, wait until one passes and goes out as its own type
-  (`DeliveryEventWriter.Deliverable`). An absent or throwing filter decides nothing: no `post.unmatched`, and
+  (`ChannelDeliveryRules.Choose`). An absent or throwing filter decides nothing: no `post.unmatched`, and
   rollup-state changes of a post not yet unmatched still go out
 - a pull cursor binds its subscription and reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())`;
   transactions that commit late cannot be skipped, and long-running transactions can delay visibility
@@ -58,7 +59,9 @@
   `post.new`, `post.changed` or `post.extracted`), inside its section and passing its filter, and to a selector subscription
   that follows it, with `extras.listingAi` on the delivered post (`contract.md` § Listing delivery). The item id adds
   `:ai{promptVersion}:{model}`, so a replay of the same answer is a no-op and another prompt version or model is its own
-  event; the reason is `ingest`. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
+  event; the reason is `ingest`. A subscription that gets a stored post for the first time in a write receives the stored
+  answer about its current title and text after it (`AppendStoredAnswerAsync`). When that answer read an earlier revision its
+  item id also adds `:r{revision}`, so the next answer about the present one is not taken for a repeat. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
   filter sends nothing, so an answer never raises `post.unmatched`; a selector judges the snapshot as it judges any content
   write (`AppendSelectorsAsync`), and both judge and receive the copy their tenant may see, as `AppendAsync` does
 - `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` runs the same
@@ -73,19 +76,24 @@ is its only SQL, and every write holds the posts lock.
 | Writer | Records |
 |---|---|
 | `ModulePostBroker.SaveCaptureAsync` with a run | the run's pipeline, when the run finds links: capture, preview, follow-up, sweep, link or intake |
-| the same without a run (operator import) | every pipeline of the source, only while no pipeline has found the link |
+| the same without a run (operator import) | every pipeline of the source with `is_imported`, only while no run has found the link |
+| `ModuleRegistrationBroker.DeclarePipelineAsync` | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
 | `LinkSightingWriter.RecordListedAsync`, on each completed results page | the run's pipeline for every listed link the store already holds, whether the run then reads its page or not |
 | `LinkSightingWriter.RecordDetailAsync`, on each captured discovery | every pipeline whose results page listed that discovery before it was captured |
 
+- `is_imported` marks a row no run stands behind. A run that finds the link clears it on its own pipeline's row; from then on
+  neither an import nor a pipeline declared later adds a row, and the pipelines that owned the link by the import keep it.
+  A link without rows whose capture names a run was found by a pipeline nobody recorded, so no new pipeline takes it.
 - A check, a refresh, a metrics pass, an availability observation and a tags or listing answer find nothing: they read
   known links of the whole source. They deliver to the subscriptions that hold the post or whose pipeline found one of
   its links.
 - A post is in reach of a pipeline when any of its links that is not retired is. A merge and an unmerge move links, and
   their rows go along; a subscription that holds a post keeps receiving it after its links part.
 - `DeliveryEventWriter.AppendFoundAsync` announces a stored post to the pipelines that just found it: `post.new`, reason
-  `ingest`, for a live or suspect post their subscriptions never saw. A capture that also changes the post does the same
+  `ingest`, for a live or suspect post their subscriptions never saw, then the post's stored listing answer. A capture that also changes the post does the same
   through `AppendAsync`, so each subscription gets one event of the write.
-- The section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one link of the post.
+- The section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one live link of the
+  post, whoever found that link (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
 - Migration 093 filled the stored links from captures, discoveries and checks. A pipeline that found a link and left none of
   these has no row until its next run finds the link; its subscribers keep every post they hold, and a new subscriber
   gets the post then.

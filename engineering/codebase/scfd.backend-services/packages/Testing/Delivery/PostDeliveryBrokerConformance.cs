@@ -389,6 +389,22 @@ public abstract class PostDeliveryBrokerConformance
             Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.ToOffset(TimeSpan.FromHours(5)) })).Type.Should().Be(AppErrorType.Validation);
     }
 
+    /// <summary>An observation dated far ahead of the store's clock is refused; a clock a little ahead is fine.</summary>
+    [Fact]
+    public async Task ObserveLink_ShouldRefuseATimeFarAheadOfTheStoresClock()
+    {
+        var context = await ContextAsync();
+        var capture = Capture("ahead");
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Ahead")));
+        LinkObservation Ahead(double minutes) => Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(minutes) };
+
+        var refused = Error(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 6)));
+
+        refused.Type.Should().Be(AppErrorType.Validation);
+        refused.Message.Should().Be("ObservedAtUtc is more than 5 minutes ahead of the store's clock.");
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 4))).Status.Should().Be(PostStatus.Gone, "the refused one left nothing behind");
+    }
+
     /// <summary>An older read never replaces a newer one, though the newer one found nothing changed.</summary>
     [Fact]
     public async Task SaveCapture_ShouldIgnoreAnOlderCapture_WhenANewerUnchangedOneWasSaved()
@@ -612,6 +628,101 @@ public abstract class PostDeliveryBrokerConformance
             .Should().Equal((DeliveryEventType.PostNew, 1), (DeliveryEventType.PostChanged, 2));
     }
 
+    /// <summary>A gone post a capture brings back is new to everyone who never saw it, whoever's run read it.</summary>
+    /// <param name="isUpdated">Whether the page came back with another text.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SiblingPipelines_ShouldReceivePostNew_WhenACaptureBringsAGonePostBack(bool isUpdated)
+    {
+        var siblings = await SiblingsAsync();
+        var capture = Capture("back");
+        var saved = await FindAsync(siblings, siblings.First, capture, "Back");
+        await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) }, "Back");
+        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var first = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
+        var second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
+
+        await FindAsync(siblings, siblings.Second, (isUpdated ? Later(capture, "Back again") : capture) with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(20) }, "Back");
+
+        foreach (var late in new[] { first, second })
+            (await PollAsync(late, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type, item.Reason))
+                .Should().Equal((saved.Post.Id, DeliveryEventType.PostNew, "ingest"));
+        (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 3)).Data.Select(item => item.Type)
+            .Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.LinkState, DeliveryEventType.PostChanged);
+    }
+
+    /// <summary>A write to a gone post reaches nobody who never saw it; the post's return does, once.</summary>
+    /// <param name="write">What is written while the post is gone.</param>
+    [Theory]
+    [InlineData("its last text")]
+    [InlineData("a tag answer")]
+    public async Task Subscription_ShouldNotLearnOfAPost_WhileItIsGone(string write)
+    {
+        var context = await ContextAsync();
+        var capture = Capture("while-gone");
+        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("While gone")));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+
+        if (write == "a tag answer") await AnswerTagsAsync(saved.Post.Id);
+        else
+            Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Last text"), Envelope("Last text"))).Post.Status.Should().Be(PostStatus.Gone);
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+
+        var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
+
+        (item.PostId, item.Type).Should().Be((saved.Post.Id, DeliveryEventType.PostNew));
+        item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
+    }
+
+    /// <summary>A pipeline declared later owns the links only imports brought, and none a run has found.</summary>
+    [Fact]
+    public async Task DeclarePipeline_ShouldOwnTheLinksOfItsSource_ThatOnlyImportsBrought()
+    {
+        var siblings = await SiblingsAsync();
+        async Task<Guid> DeclareAsync(string name) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = siblings.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{siblings.Host}/{name}" },
+        })).Id;
+        var imported = Capture("imported");
+        var found = Capture("found");
+        var saved = Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, imported, Envelope("Imported")));
+        await FindAsync(siblings, siblings.First, found, "Found");
+        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(found, "Found, then imported"), Envelope("Found, then imported")));
+
+        var late = await SubscribeAsync(siblings, await DeclareAsync("late"), BackfillModeType.Live);
+        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(imported, "Imported again"), Envelope("Imported again")));
+
+        (await PollAsync(late, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Type, item.Reason))
+            .Should().Equal((saved.Post.Id, DeliveryEventType.PostNew, "backfill"), (saved.Post.Id, DeliveryEventType.PostChanged, "ingest"));
+
+        await FindAsync(siblings, siblings.First, Later(imported, "Imported again") with { CapturedAtUtc = imported.CapturedAtUtc.AddMinutes(2) }, "Imported again");
+        var last = await SubscribeAsync(siblings, await DeclareAsync("last"), BackfillModeType.Live);
+        var again = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
+
+        (await PollAsync(again, page => page.Data.Count >= 1)).Data.Select(item => item.PostId).Should().Equal([saved.Post.Id], "a pipeline keeps the links it owned before a run found them");
+        Value(await Delivery.PullAsync(last)).Data.Should().BeEmpty("a run has found both links by now");
+    }
+
+    /// <summary>The first pipeline of a source owns the links imported before it.</summary>
+    [Fact]
+    public async Task DeclarePipeline_ShouldOwnTheImportedLinks_WhenItsSourceHadNoPipeline()
+    {
+        var context = await ContextAsync();
+        string host = Guid.NewGuid().ToString("N") + ".example";
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
+        })).Id;
+        var saved = Value(await Posts.SaveCaptureAsync(source, null, Capture("before"), Envelope("Before")));
+
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source })).Id;
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context with { Pipeline = pipeline })));
+
+        (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Select(item => item.PostId).Should().Equal(saved.Post.Id);
+    }
+
     /// <summary>A merge takes who found a post along with its links, and undoing it gives them back.</summary>
     [Fact]
     public async Task SiblingPipelines_ShouldFollowTheirLinks_WhenPostsMergeAndPart()
@@ -643,6 +754,24 @@ public abstract class PostDeliveryBrokerConformance
         var inside = await FindAsync(siblings, siblings.First, Capture("inside") with { Url = url, RequestUrl = url, FinalUrl = url }, "Inside");
 
         (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(inside.Post.Id);
+    }
+
+    /// <summary>A backfill takes a found post any of whose links lies in the section, as a live write does.</summary>
+    [Fact]
+    public async Task Subscribe_ShouldTestTheSectionOnEveryLinkOfAFoundPost()
+    {
+        var siblings = await SiblingsAsync(isRestricted: true);
+        string origin = "urn:event:" + Guid.NewGuid().ToString("N");
+        string url = $"https://{siblings.Host}/first/other-link";
+        await FindAsync(siblings, siblings.First, Capture("only-outside"), "Only outside");
+        var outside = await FindAsync(siblings, siblings.First, Capture("outside") with { OriginKey = origin }, "One post");
+        (await FindAsync(siblings, siblings.Second, Capture("inside") with { OriginKey = origin, Url = url, RequestUrl = url, FinalUrl = url }, "One post"))
+            .Post.Id.Should().Be(outside.Post.Id);
+
+        var late = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
+
+        foreach (var subscription in new[] { siblings.FirstSubscription, late })
+            (await PollAsync(subscription, page => page.Data.Count >= 1)).Data.Select(item => item.PostId).Should().Equal(outside.Post.Id);
     }
 
     /// <summary>A post that may be gone is still backfilled, with its status, and its return is delivered.</summary>
@@ -777,7 +906,7 @@ public abstract class PostDeliveryBrokerConformance
     private Capture Capture(string key) => new()
     {
         ExternalKey = key, Url = $"https://fixture.example/{run}/{key}", RequestUrl = $"https://fixture.example/{run}/{key}", FinalUrl = $"https://fixture.example/{run}/{key}",
-        CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
+        CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
     private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
     private static LinkObservation Missing(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };

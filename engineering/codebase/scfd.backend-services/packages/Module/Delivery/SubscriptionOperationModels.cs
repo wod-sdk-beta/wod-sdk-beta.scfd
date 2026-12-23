@@ -155,7 +155,7 @@ public sealed record SelectorAdoptRequest
 /// <remarks>A second run writes nothing: held posts count in <see cref="AlreadyHeld"/>, pending ones recount.</remarks>
 public sealed record SelectorAdoptModel
 {
-    /// <summary>Gets how many live posts some source subscription holds; its newest record is not an unmatch.</summary>
+    /// <summary>Gets how many live or suspect posts a source subscription holds whose newest record is no unmatch.</summary>
     public int Considered { get; init; }
 
     /// <summary>Gets how many of those the adopter's log already holds a record of; they are left alone.</summary>

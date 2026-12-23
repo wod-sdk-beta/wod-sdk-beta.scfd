@@ -340,7 +340,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             contentSourceId = lane.ContentSourceId,
             capture = new
             {
-                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
+                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
                 body = Convert.ToBase64String(Encoding.UTF8.GetBytes(title)), contentProjection = title, contentType = "text/plain",
             },
             envelope = new
@@ -365,7 +365,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
             contentSourceId = lane.ContentSourceId,
             capture = new
             {
-                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = DateTimeOffset.UtcNow,
+                externalKey = url, url, requestUrl = url, finalUrl = url, httpStatus = 200, capturedAtUtc = ScfdApiFixture.StartsAt,
                 body = Convert.ToBase64String("flat"u8), contentProjection = "flat", contentType = "text/plain",
             },
             envelope = new

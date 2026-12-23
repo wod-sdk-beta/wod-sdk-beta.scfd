@@ -89,7 +89,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
         return sources;
     }
 
-    /// <summary>Reads the window's live posts, newest first, one more than <paramref name="maxPosts"/>.</summary>
+    /// <summary>Reads the window's live and suspect posts, newest first, one more than <paramref name="maxPosts"/>.</summary>
     internal static async Task<(IReadOnlyList<PreviewPostModel> Posts, bool IsTruncated)> ReadPostsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DateTimeOffset since, int maxPosts, CancellationToken ct)
     {

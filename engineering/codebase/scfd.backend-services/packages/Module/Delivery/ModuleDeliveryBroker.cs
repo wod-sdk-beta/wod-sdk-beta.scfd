@@ -45,8 +45,8 @@ internal sealed class ModuleDeliveryBroker(
 
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
             return Missing<SubscriptionModel>("Active tenant not found.");
-        if (await PostgresSubscriptionRepository.ReadPipelineScopeAsync(connection, transaction, declaration.PipelineId.Value, cancellationToken)
-            is not { } scopeJson)
+        if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, declaration.PipelineId.Value, cancellationToken)
+            is not { } section)
             return Missing<SubscriptionModel>("Pipeline not found.");
 
         var now = time.GetUtcNow();
@@ -56,16 +56,13 @@ internal sealed class ModuleDeliveryBroker(
 
         if (declaration.BackfillModeType != BackfillModeType.None)
         {
-            var scope = StoreJson.Read(scopeJson, new PipelineScope());
-            var posts = new SortedSet<Guid>();
-            foreach (var (postId, url) in await PostgresSubscriptionRepository.ReadChannelPostsAsync(connection, transaction,
-                         declaration.PipelineId, declaration.BackfillSinceUtc, cancellationToken))
-                if (scope.HasUrl(url))
-                    posts.Add(postId);
+            var posts = await PostgresSubscriptionRepository.ReadChannelPostIdsAsync(connection, transaction,
+                declaration.PipelineId.Value, declaration.BackfillSinceUtc, cancellationToken);
             foreach (var chunk in posts.Chunk(DeliveryEventWriter.BackfillChunkSize))
             {
                 var read = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, chunk, cancellationToken);
-                var events = read.Where(post => postFilters.IsMatch(declaration.FilterKey, post.Base))
+                var events = read.Where(post => DeliveryEventWriter.IsWithinSection(section.ContentSourceId, section.Scope, post)
+                        && postFilters.IsMatch(declaration.FilterKey, post.Base))
                     .Select(post => new DeliveryBackfillEvent(post, DeliveryEventType.PostNew, "backfill", null, null)).ToArray();
                 await DeliveryEventWriter.AppendRangeAsync(connection, transaction, id, events, now, cancellationToken);
             }

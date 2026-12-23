@@ -253,6 +253,40 @@ public sealed class SelectorDemandTests
         warnings.Messages.Should().HaveCount(2).And.Subject.Last().Should().EndWith("extract backfill --since 2026-11-18T09:00:00Z --limit 1300");
     }
 
+    [Fact]
+    public async Task Hook_ShouldCountTheRest_OnlyWhenTheLimitWasReached()
+    {
+        var warnings = new WarningRecorder();
+        await using var host = await StartExtractingAsync(services => services.AddSingleton<ILoggerProvider>(warnings));
+        var saved = await host.SaveAsync("fw", Title, Text);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(await TenantAsync(host, "tenant-a"), "events")));
+        var hook = host.Scoped.GetServices<ISelectorUpdateHook>().OfType<SelectorExtractionHook>().Single();
+        async Task<int> TripsAsync()
+        {
+            using var trips = new RoundTripCounter();
+            await hook.OnUpdatedAsync(subscription.Id, null, CancellationToken.None);
+
+            return trips.Count;
+        }
+
+        int within = await TripsAsync();
+        await CloneTaggedAsync(host, saved.Post.Id, 1_000);
+        int past = await TripsAsync();
+
+        past.Should().Be(within + 1, "the count over every post is one more read");
+        warnings.Messages.Should().ContainSingle().Which.Should().Contain("left 1 matching posts");
+
+        await host.ScalarAsync<string>("""
+            UPDATE scfd.post_work SET lease_owner='worker',lease_until='infinity'
+            WHERE post_id=(SELECT post_id FROM scfd.post_work WHERE kind='extract-event' LIMIT 1) AND kind='extract-event' RETURNING lease_owner
+            """);
+        await hook.OnUpdatedAsync(subscription.Id, null, CancellationToken.None);
+
+        warnings.Messages.Should().HaveCount(2, "a row a worker holds takes a place in the limit");
+    }
+
     private static SubscriptionDeclaration Wanting(TenantSpace tenant, string name) => new()
     {
         TenantId = tenant.TenantId, Name = name, Selector = Fashion, BackfillModeType = BackfillModeType.Live,

@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -126,6 +127,29 @@ public abstract class SubscriptionPreviewConformance
         // The window holds every case's posts, so only what the case's own, empty source could match is asserted.
         (empty.Matched, empty.Pending).Should().Be((0, 0));
         empty.Samples.Should().BeEmpty();
+    }
+
+    /// <summary>A preview counts a post that may be gone, as a subscribe would deliver it, and no gone one.</summary>
+    [Fact]
+    public async Task Preview_ShouldCountASuspectPost_AndNoGoneOne()
+    {
+        var context = await ContextAsync();
+        Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource, Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
+        }));
+        await SaveAsync(context, context.ContentSource, "suspect", "Suspect", ["type:event", "domain:style-fashion"]);
+        async Task<PostStatus> MissAsync() => Value(await Posts.ObserveLinkAsync(context.ContentSource,
+            new LinkObservation { ExternalKey = "suspect", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).Status;
+        async Task<int> MatchedAsync() => Value(await Preview.PreviewAsync(Request(context, Fashion with
+        {
+            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] },
+        }))).Matched;
+
+        (await MissAsync()).Should().Be(PostStatus.Suspect);
+        (await MatchedAsync()).Should().Be(1);
+        (await MissAsync()).Should().Be(PostStatus.Gone);
+        (await MatchedAsync()).Should().Be(0);
     }
 
     private async Task<Context> ContextAsync()

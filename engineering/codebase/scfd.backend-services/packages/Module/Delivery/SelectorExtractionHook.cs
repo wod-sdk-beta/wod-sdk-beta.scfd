@@ -33,8 +33,12 @@ internal sealed class SelectorExtractionHook(
 
         logger.LogInformation("Selector subscription {SubscriptionId} queued {Count} extractions", subscriptionId, queued);
 
-        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        // A row a worker holds takes a place in the limit but is not queued again, so the count lacks it.
+        if (queued + await PostgresSelectorRepository.CountHeldExtractionsAsync(connection, cancellationToken) < BackfillLimit)
+            return;
+
+        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(cancellationToken);
         var (matching, left) = await PostgresSelectorRepository.CountExtractionsAsync(connection, wanted, windowSinceUtc, cancellationToken);
         // The verb takes the newest posts first and counts the queued ones again, so its limit covers them too.
         if (left > 0)

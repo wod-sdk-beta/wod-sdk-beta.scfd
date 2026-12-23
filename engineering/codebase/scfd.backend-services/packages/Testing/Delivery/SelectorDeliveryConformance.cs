@@ -473,6 +473,27 @@ public abstract class SelectorDeliveryConformance
         item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
     }
 
+    /// <summary>A write to a gone post reaches no selector that never held it; the post's return does.</summary>
+    [Fact]
+    public async Task SaveCapture_ShouldSendNothing_WhenAMatchingPostTheLogNeverHeldIsGone()
+    {
+        var context = await ContextAsync();
+        var saved = await SaveAsync(context, "gone-text", SportsTags);
+        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation
+        {
+            ExternalKey = "gone-text", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", ObservedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1),
+        })).Status.Should().Be(PostStatus.Gone);
+
+        (await SaveAsync(context, "gone-text", FashionTags, revision: 1)).Post.Status.Should().Be(PostStatus.Gone, "its last text was read before the absence");
+        await ObserveAsync(context, "gone-text", LinkSignalType.Present, "seen_again", PostStatus.Live);
+
+        var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
+
+        (item.PostId, item.Type).Should().Be((saved.Post.Id, DeliveryEventType.PostNew));
+        item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
+    }
+
     private async Task ObserveAsync(Context context, string key, LinkSignalType signal, string reason, PostStatus expected) =>
         Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).Status.Should().Be(expected);
 

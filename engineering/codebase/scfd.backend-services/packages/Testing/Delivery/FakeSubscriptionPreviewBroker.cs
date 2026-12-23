@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
-/// <summary>Counts what a selector would deliver over a <see cref="FakePostBroker"/>'s live posts.</summary>
+/// <summary>Counts what a selector would deliver over a <see cref="FakePostBroker"/>'s live and suspect posts.</summary>
 public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 {
     private const string PostTagsExtras = "postTags";
