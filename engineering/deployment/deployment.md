@@ -267,10 +267,10 @@ schema owner at startup.
    session-pinned PostgreSQL connection and allow two simultaneous connections for the session lock and SDK runner.
    Grant the upgrade connection migration rights. The separate `Migrations:ConnectionString` override applies to
    `migrate` only. Point it at the same database or unset it.
-3. Set `Command Timeout=300` (seconds) on the upgrade connection. In the [Haven rehearsal][rehearsal], the
-   original 040–091 batch took about 69 seconds. [Migration 070 took 44 seconds][window], exceeding the default
-   30 seconds. The database grew from 2.0 to 4.7 GB. Measure the split procedure on your restore before sizing
-   the window.
+3. Size the window on your restore. On the Haven copy (18,685 posts) preparation took 80 to 117 seconds, 50 to 80 of
+   them in migration 070, and `migrate apply` from 085 took 54, 49 of them in 106. The database grew from 2.0 to 3.8 GB.
+   SCFD's own connections put no time limit on a migration. A `Migrations:ConnectionString` override is used as it is:
+   give it `Command Timeout=0`, or the driver ends a script after 30 seconds and the run rolls back.
 4. Configure [Files](#files-service) with real `files.read` and `files.write` access in the corresponding tenant,
    including access to existing public logos for inactive publishers. Record IDs, schedules, switches and
    subscriptions for comparison after the upgrade.
@@ -310,8 +310,6 @@ traffic blocked. Verify all three skip or reject the absent source while a loade
 Check that the absent source's settings and historical data remain intact.
 
 [repair037]: ../codebase/scfd.backend-services/packages/Module/Migrations/migrations.md#guarded-037-repair
-[rehearsal]: ../planning/version-track/v0.4/upsert-range.md#rehearsal-results-2026-12-17
-[window]: ../planning/version-track/v0.4/v0.4.md#iteration-22--scfd-store-repositories-and-sync
 
 ## Private source media
 

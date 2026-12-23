@@ -71,6 +71,24 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MigrationConnection_ShouldOutlastTheHostsCommandTimeout()
+    {
+        const string slow = "SELECT pg_sleep(1.5)";
+        var collection = new ServiceCollection().AddLogging();
+        collection.AddScfd().Configure(options => options.ConnectionString =
+            new NpgsqlConnectionStringBuilder(connectionString) { CommandTimeout = 1 }.ConnectionString);
+        await using var host = collection.BuildServiceProvider();
+
+        await using var own = host.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).CreateCommand(slow);
+        await FluentActions.Awaiting(() => own.ExecuteNonQueryAsync()).Should().ThrowAsync<NpgsqlException>("the host's own statements keep their limit");
+
+        await using var connection = await host.GetRequiredKeyedService<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey).CreateOpenAsync();
+        await using var migration = connection.CreateCommand();
+        migration.CommandText = slow;
+        await migration.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
     public async Task ApplyPending_ShouldDropTheEscalationColumnsAndKeepTheLaneBackoff_WhenTheLadderIsGone()
     {
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));

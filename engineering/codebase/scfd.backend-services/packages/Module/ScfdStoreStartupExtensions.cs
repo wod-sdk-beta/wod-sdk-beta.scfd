@@ -40,7 +40,7 @@ public static class ScfdStoreStartupExtensions
 
         var runner = services.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         var applied = (await runner.ApplyPendingAsync(appliedBy, cancellationToken)).ValueOrThrow();
-        // The migrator shares the data source, which read the database's types before the set made its enums.
+        // A data source that was used before the set made its enums does not know them.
         await services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(cancellationToken);
 
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))

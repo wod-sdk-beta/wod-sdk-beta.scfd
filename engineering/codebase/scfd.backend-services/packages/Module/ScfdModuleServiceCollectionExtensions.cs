@@ -49,7 +49,7 @@ public static class ScfdModuleServiceCollectionExtensions
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.
         services.AddKeyedSingleton<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey, (provider, _) =>
-            new DataSourceConnectionFactory(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey)));
+            new StoreUpkeepConnectionFactory(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         services.AddSingleton<CapturePartitions>();
         services.AddDbContext<ScfdDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), ScfdEnumMappings.MapOnContext)

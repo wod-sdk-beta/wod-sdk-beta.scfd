@@ -470,7 +470,7 @@ rows intact and avoid a general checksum repair.
   reads that as a delete of the migration's own, so the file says why and carries the contract marker. Rollback drops the
   table, the trigger and its function; the names stand in `scfd.subjects`.
   - The fill holds the subjects against writers: 1.4 s for 15,317 of them, 11 to 23 s for 60,000 on a busy machine. A larger
-    store needs a longer `Command Timeout` than the driver's 30 s.
+    store takes longer; no command timeout ends a migration (`StoreUpkeepConnectionFactory`).
 - `105-olx-start-addresses` drops the newest-first parameter from OLX's start addresses, since OLX's `robots.txt` disallows a query
   with `search[` (`sources/OlxAdapter/olx-adapter.md` § Start addresses). A pipeline of an OLX source that starts at a catalog
   address with `search[order]=created_at:desc` alone, in either spelling, takes the plain address in `scope` and `scope_key`; its id,
@@ -499,14 +499,14 @@ rows intact and avoid a general checksum repair.
     `author`, which the listing check flags. A path clipped at 40 characters reads the same either way.
   - `post_revisions.updated_fields` takes `type` for `kind` and `formatType` for `eventKind`. A revision is written once, so
     Rollback renames back only those `106` recorded; one written since keeps its `type`.
-  - A run frozen before a source had a `key`, `url`, `platformInstanceType` and `readMethod` takes them from its source's row.
+  - A run frozen before a source had a `key`, `url`, `platformInstanceType` and `readMethod` takes them from its source's row
+    as it stands when `106` runs: OLX's 442 old runs say `sitemap`, since the package sync corrects the row to `page` later.
   - `scfd.stored_member_rewrites` records each document with the hash of its new text, and the old document only when renaming
     back would not give it exactly: one that held both names, where the new one stays, and every frozen run. A row per name would
     be 1.6 million rows for 18,685 posts; this is 189,000 rows and 42 MB. Rollback restores a document only while it still has
     that hash, so one written since stays, and drops the table.
-  - It takes 42 s for that store, nearly all in one statement, so `Command Timeout` must be above the driver's 30 s. It locks the
-    rows it rewrites and keeps their tables from schema changes only, but commits with `104` and `105`, so `104`'s lock holds the
-    writers of `scfd.subjects` for that time.
+  - It takes 42 s for that store, nearly all in one statement. It locks the rows it rewrites and keeps their tables from
+    schema changes only, but commits with `104` and `105`, so `104`'s lock holds the writers of `scfd.subjects` for that time.
 - `107-post-year-index` indexes the year a post without an occurrence counts in, its posted year or else its first-seen year, for the
   year of a subject search (`../Subjects/subjects.md` § Searching by year). It is built concurrently, so it blocks no writer, and a
   retry drops an unfinished build first. 144 kB and 0.4 s for 18,685 posts. Rollback drops it; the search then reads each document.
