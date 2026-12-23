@@ -28,7 +28,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
     /// <param name="ct">The token that cancels the read.</param>
     internal async Task<ImpliedTags?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<Guid> linkIds, CancellationToken ct)
     {
-        if (linkIds.Count == 0 || services.GetService<ScfdDbContext>() is not { } db)
+        if (linkIds.Count == 0 || services.GetService<DbContextOptions<ScfdDbContext>>() is null)
             return null;
 
         var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is IContentSourceSectionCatalog).ToArray();
@@ -52,6 +52,9 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         if (addresses.Count != linkIds.Count || addresses.Any(item => item.Address is null))
             return null;
 
+        // Read over the write's own connection: under the posts lock it must never wait for a second one.
+        await using var db = ActivatorUtilities.CreateInstance<ScfdDbContext>(services);
+        db.Database.SetDbConnection(connection);
         var declared = new List<SectionImpliedTags>();
         foreach (var (contentSourceId, address) in addresses)
         {

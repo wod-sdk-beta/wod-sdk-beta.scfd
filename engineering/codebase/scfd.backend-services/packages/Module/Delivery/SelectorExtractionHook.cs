@@ -41,7 +41,7 @@ internal sealed partial class SelectorExtractionHook(
         if (queued + await PostgresSelectorRepository.CountHeldExtractionsAsync(connection, cancellationToken) < BackfillLimit)
             return;
 
-        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(cancellationToken);
+        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(connection, cancellationToken);
         var (matching, left) = await PostgresSelectorRepository.CountExtractionsAsync(connection, wanted, windowSinceUtc, cancellationToken);
         // The verb takes the newest posts first and counts the queued ones again, so its limit covers them too.
         if (left > 0)

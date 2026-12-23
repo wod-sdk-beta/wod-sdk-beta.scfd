@@ -260,7 +260,7 @@ internal sealed partial class SubjectBroker(
                 await transaction.CommitAsync(cancellationToken);
                 if (result is Result<SubjectResolveModel>.Failure { Error: var error })
                     LogResolutionDropped(claim.PostId, error.Type);
-                await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
+                await PostgresPostWorkRepository.SettleAsync(connection, null, claim, null, null, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {

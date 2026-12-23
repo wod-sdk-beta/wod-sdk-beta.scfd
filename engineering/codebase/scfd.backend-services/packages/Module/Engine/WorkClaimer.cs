@@ -164,7 +164,8 @@ internal sealed partial class WorkClaimer(
             string? verdict = await FailUnrunnableAsync(connection, transaction, item, type, unrunnable!, now, ct);
             await transaction.CommitAsync(ct);
             LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
-            // After the commit, as a run's own completion does.
+            // After the commit, as a run's own completion does, and with this claim's connection given back.
+            await connection.CloseAsync();
             if (verdict == "failed")
                 await autoOff.AfterFailedRunAsync(item.PipelineId, ct);
 

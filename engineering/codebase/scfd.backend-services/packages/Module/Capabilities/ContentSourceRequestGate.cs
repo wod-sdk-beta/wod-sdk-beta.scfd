@@ -1,3 +1,4 @@
+using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -51,8 +52,10 @@ internal static class ContentSourceRequestGate
     }
 
     private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcomeType outcome,
-        TimeSpan? retryAfter) : IContentSourceRequestLease
+        TimeSpan? retryAfter) : IContentSourceRequestLease, IStoreHostLease
     {
+        /// <inheritdoc />
+        public NpgsqlConnection? Connection => (lease as IStoreHostLease)?.Connection;
         /// <inheritdoc />
         public FetchOutcomeType OutcomeType { get; } = outcome;
         /// <inheritdoc />

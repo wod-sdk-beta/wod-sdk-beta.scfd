@@ -8,6 +8,13 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 
+/// <summary>Exposes the store connection a host lease holds its lock on, for what its holder writes meanwhile.</summary>
+internal interface IStoreHostLease
+{
+    /// <summary>Gets the connection that holds the lock; null when the lock is not the store's.</summary>
+    NpgsqlConnection? Connection { get; }
+}
+
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
 internal sealed class PostgresFetchHostRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
@@ -73,9 +80,13 @@ internal sealed class PostgresFetchHostRepository(
     /// <summary>Returns the robots answers as the row stores them, so a save tells whether they changed.</summary>
     private static string Stored(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
 
-    private sealed class Lease(NpgsqlConnection connection, string host, FetchHostState state, string robots) : IFetchHostLease
+    private sealed class Lease(NpgsqlConnection connection, string host, FetchHostState state, string robots)
+        : IFetchHostLease, IStoreHostLease
     {
         private string robots = robots;
+
+        /// <inheritdoc />
+        public NpgsqlConnection? Connection => connection;
 
         /// <inheritdoc />
         public FetchHostState State { get; } = state;

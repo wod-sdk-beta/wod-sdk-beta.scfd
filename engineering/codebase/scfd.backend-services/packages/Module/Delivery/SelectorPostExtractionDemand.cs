@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -20,9 +21,13 @@ public sealed class SelectorPostExtractionDemand(
     private int generation;
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
+    public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
+        WantedAsync(null, cancellationToken);
+
+    /// <summary>Lists the pairs wanted now, reading over <paramref name="connection"/> when the caller holds one.</summary>
+    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(NpgsqlConnection? connection, CancellationToken ct)
     {
-        var selectorPairs = await SelectorPairsAsync(cancellationToken);
+        var selectorPairs = await SelectorPairsAsync(connection, ct);
 
         return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. selectorPairs]);
     }
@@ -37,7 +42,7 @@ public sealed class SelectorPostExtractionDemand(
         }
     }
 
-    private async ValueTask<IReadOnlyList<PostExtractionWant>> SelectorPairsAsync(CancellationToken ct)
+    private async ValueTask<IReadOnlyList<PostExtractionWant>> SelectorPairsAsync(NpgsqlConnection? connection, CancellationToken ct)
     {
         int seen;
 
@@ -50,8 +55,8 @@ public sealed class SelectorPostExtractionDemand(
         }
 
         var pairs = new List<PostExtractionWant>();
-        await using (var command = dataSource.CreateCommand(
-                         "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id"))
+        const string sql = "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id";
+        await using (var command = connection?.Command(null, sql) ?? dataSource.CreateCommand(sql))
         await using (var reader = await command.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct))
             {

@@ -44,14 +44,22 @@ internal sealed class EngineStepContext(
 
     /// <inheritdoc />
     public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
-        ContentSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
-            Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay, Plan.Requirements.ShouldQueueAtHostPace);
+        AcquireAsync(Plan.Requirements.MinDelay, Plan.Requirements.ShouldQueueAtHostPace, cancellationToken);
 
     /// <inheritdoc />
     public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
-        ContentSourceRequestGate.AcquireAsync(HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
-            Plan.HostKey, Clock, cancellationToken, Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay,
-            queueAtHostPace: true);
+        AcquireAsync(Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay, queueAtHostPace: true,
+            cancellationToken);
+
+    private async Task<IContentSourceRequestLease> AcquireAsync(TimeSpan? minimumDelay, bool queueAtHostPace, CancellationToken ct)
+    {
+        var lease = await ContentSourceRequestGate.AcquireAsync(
+            HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
+            Plan.HostKey, Clock, ct, minimumDelay, queueAtHostPace);
+        trace.LeaseConnection = (lease as IStoreHostLease)?.Connection;
+
+        return lease;
+    }
 
     /// <inheritdoc />
     public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)

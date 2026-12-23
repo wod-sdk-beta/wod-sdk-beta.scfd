@@ -124,6 +124,7 @@ calls the adapter's brokers.
 
 ## Scheduling
 
+- a transaction that holds an advisory lock opens no second connection, since its waiters can empty the pool (`PoolOfOneTests`)
 - lock order, for a transaction that takes more than one of them: the scheduler lock, the posts lock, the pipeline rows. A
   pipeline row is locked `FOR NO KEY UPDATE`, which waits for no foreign-key lock: an import, a finished item and any other
   insert that names a pipeline holds one until its commit. A statement that locks several rows takes them by id. So a tick, which

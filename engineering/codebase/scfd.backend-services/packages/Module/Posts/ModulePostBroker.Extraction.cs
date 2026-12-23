@@ -54,7 +54,7 @@ internal sealed partial class ModulePostBroker
             || await QueueLeaveAsync(connection, transaction, postId, contentHash, tags, null, now, ct) || !extraction.IsEnabled)
             return;
 
-        var wanted = await extraction.WantedAsync(ct);
+        var wanted = await extraction.WantedAsync(connection, ct);
         if (PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) is { } useCase)
             await PostgresPostExtractionRepository.QueueAsync(connection, transaction, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow, force: isRepriced && useCase == PostExtractionConstants.ListingUseCase);
@@ -97,7 +97,7 @@ internal sealed partial class ModulePostBroker
             || PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return;
 
-        var wanted = await extraction.WantedAsync(ct);
+        var wanted = await extraction.WantedAsync(connection, ct);
         bool demanded = PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) == useCase;
         var (asked, isNamed) = await PostgresReprocessingRepository.AskedAsync(connection, transaction, runId, ct);
         if (asked.Contains(useCase) && (isNamed || demanded) || changed && demanded)

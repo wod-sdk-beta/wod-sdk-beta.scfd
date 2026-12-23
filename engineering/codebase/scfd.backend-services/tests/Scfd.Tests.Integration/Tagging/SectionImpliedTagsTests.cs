@@ -37,7 +37,7 @@ public sealed class SectionImpliedTagsTests
 {
     private const string Title = "2 xonali kvartira";
     private const string Text = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.";
-    private const string ApartmentsUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
+    internal const string ApartmentsUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
     private const string HousesUrl = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/";
     private const string OtherUrl = "https://www.olx.uz/nedvizhimost/commercial/?section=other";
     private const string GhostUrl = "https://www.olx.uz/nedvizhimost/ghost/?section=ghost";
@@ -444,7 +444,7 @@ public sealed class SectionImpliedTagsTests
         return host;
     }
 
-    private static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingModeType mode = ModelProcessingModeType.Auto)
+    internal static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingModeType mode = ModelProcessingModeType.Auto)
     {
         var source = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
@@ -482,7 +482,7 @@ public sealed class SectionImpliedTagsTests
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
     /// <summary>One OLX source of the test: its pipelines are the sections.</summary>
-    private sealed record Olx(TagsHost Host, Guid ContentSourceId)
+    internal sealed record Olx(TagsHost Host, Guid ContentSourceId)
     {
         internal async Task<Guid> PipelineAsync(string searchUrl) =>
             (await Host.Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -528,7 +528,7 @@ public sealed class SectionImpliedTagsTests
     }
 
     /// <summary>Stands in for the OLX adapter: serves <c>olx.uz</c> and declares four sections.</summary>
-    private sealed class OlxCatalog : ISourceAdapter, IContentSourceSectionCatalog
+    internal sealed class OlxCatalog : ISourceAdapter, IContentSourceSectionCatalog
     {
         public string Key => "olx_uz_website";
 

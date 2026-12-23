@@ -1,8 +1,10 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -18,6 +20,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Implements execution control over the durable engine tables.</summary>
 internal sealed class ModuleRunBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    ScfdDbContext db,
     IRegistrationBroker registry,
     IEnumerable<ISourceAdapter> adapters,
     EligibleContentSources eligible,
@@ -29,8 +32,10 @@ internal sealed class ModuleRunBroker(
         if (!Enum.IsDefined(kind))
             return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));
 
-        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
+        // The context owns the transaction, so what the registry reads under the lock uses the lock's connection.
+        await using IDbContextTransaction owned = await db.Database.BeginTransactionAsync(cancellationToken);
+        var transaction = (NpgsqlTransaction)owned.GetDbTransaction();
+        NpgsqlConnection connection = transaction.Connection!;
         await PostgresRunRepository.LockSchedulerAsync(connection, transaction, cancellationToken);
 
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
@@ -44,7 +49,7 @@ internal sealed class ModuleRunBroker(
         if (queued is Result<Guid>.Failure failure)
             return Result<RunModel>.Fail(failure.Error);
 
-        await transaction.CommitAsync(cancellationToken);
+        await owned.CommitAsync(cancellationToken);
 
         return await GetAsync(((Result<Guid>.Success)queued).Value, cancellationToken);
     }
@@ -132,6 +137,8 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostgresRunRepository.CancelAsync(connection, transaction, runId, clock.GetUtcNow(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        // Given back first: the read opens a connection of its own.
+        await connection.CloseAsync();
 
         return await GetAsync(runId, cancellationToken);
     }
@@ -150,6 +157,9 @@ internal sealed class ModuleRunBroker(
 
         if (changed == 0)
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
+
+        // Given back first: the read opens a connection of its own.
+        await connection.CloseAsync();
 
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }

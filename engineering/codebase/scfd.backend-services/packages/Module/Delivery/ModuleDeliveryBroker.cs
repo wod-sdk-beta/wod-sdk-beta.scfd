@@ -200,6 +200,8 @@ internal sealed partial class ModuleDeliveryBroker(
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
+        // Given back first: the hooks open connections of their own.
+        await connection.CloseAsync();
         await RunHooksAsync(subscriptionId, window, cancellationToken);
 
         return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel
@@ -295,6 +297,8 @@ internal sealed partial class ModuleDeliveryBroker(
 
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
+        // Given back first: the hooks open connections of their own.
+        await connection.CloseAsync();
         await RunHooksAsync(id, since, cancellationToken);
 
         return Result<SubscriptionModel>.Ok(model);

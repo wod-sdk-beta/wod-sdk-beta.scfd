@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -15,6 +16,9 @@ internal sealed partial class StepTrace(
     : ICaptureProcessTrace
 {
     private readonly List<RunOperationModel> operations = [];
+
+    /// <summary>Gets or sets the connection of the step's last request lease, which holds a host's lock while open.</summary>
+    internal NpgsqlConnection? LeaseConnection { get; set; }
 
     internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(operations));
 
@@ -60,8 +64,9 @@ internal sealed partial class StepTrace(
     {
         try
         {
-            await using var connection = await database.OpenConnectionAsync(workerToken);
-            await connection.ExecuteAsync(null, """
+            // A held lease's connection carries the write: a second one could wait for that host lock's own waiters.
+            await using var own = LeaseConnection is { State: ConnectionState.Open } ? null : await database.OpenConnectionAsync(workerToken);
+            await (own ?? LeaseConnection!).ExecuteAsync(null, """
                 UPDATE scfd.step_attempts a SET operations=@operations::jsonb
                 FROM scfd.work_item w
                 WHERE a.work_item_id=@item AND a.attempt=@attempt AND a.finished_at IS NULL

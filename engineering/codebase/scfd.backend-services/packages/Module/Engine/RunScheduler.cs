@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
@@ -16,7 +16,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Queues due schedule rows into runs and turns a failing pipeline off.</summary>
 internal sealed partial class RunScheduler(
-    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    ScfdDbContext db,
     IRegistrationBroker registry,
     IEnumerable<ISourceAdapter> adapters,
     IServiceProvider services,
@@ -40,8 +40,10 @@ internal sealed partial class RunScheduler(
             return 0;
 
         DateTimeOffset now = clock.GetUtcNow();
-        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
+        // The context owns the transaction, so what the registry reads under the lock uses the lock's connection.
+        await using IDbContextTransaction owned = await db.Database.BeginTransactionAsync(cancellationToken);
+        var transaction = (NpgsqlTransaction)owned.GetDbTransaction();
+        NpgsqlConnection connection = transaction.Connection!;
         await using (NpgsqlCommand gate = connection.Command(transaction,
             AdvisoryLocks.TryLockScheduler))
         {
@@ -100,7 +102,7 @@ internal sealed partial class RunScheduler(
                     "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
             }
         }
-        await transaction.CommitAsync(cancellationToken);
+        await owned.CommitAsync(cancellationToken);
 
         return queued;
     }

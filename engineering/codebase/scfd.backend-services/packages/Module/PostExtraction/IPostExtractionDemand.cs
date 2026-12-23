@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -104,5 +106,13 @@ internal sealed class PostExtractionGate(IServiceProvider services, IServiceProv
     internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct) =>
         IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
             ? PostExtractionDemand.Normalize(await demand.WantedAsync(ct))
+            : [];
+
+    /// <summary>Lists the wanted pairs for a caller that holds a connection: the module's demand reads over it.</summary>
+    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(NpgsqlConnection connection, CancellationToken ct) =>
+        IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
+            ? PostExtractionDemand.Normalize(demand is SelectorPostExtractionDemand selectors
+                ? await selectors.WantedAsync(connection, ct)
+                : await demand.WantedAsync(ct))
             : [];
 }
